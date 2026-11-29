@@ -22,15 +22,16 @@ use crate::file_link_mode::{AcquireQuery, FileLinkMode};
 use crate::images::{self, ImageEntry, endpoint_url, source_url};
 use crate::jobs::{self, JobContext};
 use crate::kobload::CreateDownloadRequest as KobloadDownloadRequest;
+use crate::library_delete::{FileFate, Outcome, delete_title};
+use crate::repositories::storage_usage::{LibraryKind, StorageUsage};
 use crate::repositories::{
     PaginationDirection, audio_tracks, debrid_new_episodes, episode_skip_segments,
-    external_subtitles, media_roots, subtitle_tracks, tv_episode_files, tv_episodes, tv_seasons,
-    tv_show_ratings, tv_shows, tv_watch_states, wanted_attempts,
+    external_subtitles, media_roots, storage_usage, subtitle_tracks, tv_episode_files, tv_episodes,
+    tv_seasons, tv_show_ratings, tv_shows, tv_watch_states, wanted_attempts,
 };
 use crate::routes::helpers::build_kobload_client;
-use crate::routes::library::helpers::{
-    NameCursor, decode_name_cursor, encode_name_cursor, paginated_window,
-};
+use crate::routes::library::helpers::{NameCursor, encode_name_cursor, paginated_window};
+use crate::routes::library::list_page::ListPage;
 use crate::routes::library::types::PaginatedResponse;
 use crate::routes::{AuthUser, PlaybackAuth};
 use crate::sport_want::{EventWant, event_want};
@@ -102,6 +103,8 @@ struct ShowListResponse {
     aired_episode_count: i64,
     in_library_count: i64,
     watched: bool,
+    #[serde(flatten)]
+    storage: StorageUsage,
 }
 
 #[derive(Debug, Serialize)]
@@ -511,7 +514,7 @@ pub async fn list_shows(
             None
         };
 
-        let items = to_show_list_responses(&state, auth.user_id, combined).await?;
+        let items = to_show_list_responses(&state, &auth, combined).await?;
         return Ok(Json(PaginatedResponse {
             items,
             next_cursor,
@@ -520,33 +523,22 @@ pub async fn list_shows(
         }));
     }
 
-    // Normal cursor-based pagination
-    let direction = match params.direction.as_deref() {
-        Some("backward") => PaginationDirection::Backward,
-        _ => PaginationDirection::Forward,
-    };
-
-    let (cursor_title, cursor_id) = params
-        .cursor
-        .as_deref()
-        .and_then(decode_name_cursor)
-        .map(|c| (Some(c.name), Some(c.id)))
-        .unwrap_or((None, None));
-
-    let is_first_page = cursor_title.is_none();
-
-    // Cursor pagination only exists for title sort; the repo ignores cursors under
-    // any other sort, so a cursor there would make "load more" re-fetch page one.
-    let sort_by_title = matches!(params.sort.as_deref(), None | Some("title"));
+    let page = ListPage::parse(
+        params.sort.as_deref(),
+        params.cursor.as_deref(),
+        params.direction.as_deref(),
+    );
 
     let filters = tv_shows::TvShowListFilters {
         monitored: params.monitored,
         status: params.status,
         search: params.search,
         limit: limit + 1,
-        cursor_title,
-        cursor_id,
-        direction,
+        cursor_title: page.cursor_title.clone(),
+        cursor_id: page.cursor_id,
+        direction: page.direction,
+        offset: page.offset,
+        watched_by: auth.watching_visible(),
         cursor_inclusive: false,
         content_category: Some("tv".to_string()),
         sort: params.sort,
@@ -554,7 +546,7 @@ pub async fn list_shows(
         kids_only: auth.is_kids,
     };
 
-    let total_count = if is_first_page {
+    let total_count = if page.is_first() {
         Some(
             tv_shows::count(&state.pool, &filters)
                 .await
@@ -568,33 +560,16 @@ pub async fn list_shows(
         .await
         .map_err(|e| AppError::Internal(format!("Failed to list shows: {e}")))?;
 
-    let (items, has_previous, has_next) = paginated_window(rows, limit, direction, is_first_page);
+    let (items, has_previous, has_next) =
+        paginated_window(rows, limit, page.direction, page.is_first());
 
-    let next_cursor = if has_next && sort_by_title {
-        items.last().map(|last| {
-            let sort = last.sort_title.as_deref().unwrap_or(&last.title);
-            encode_name_cursor(&NameCursor {
-                id: last.id,
-                name: sort.to_string(),
-            })
-        })
-    } else {
-        None
-    };
+    let (next_cursor, prev_cursor) =
+        page.cursors(&items, has_previous, has_next, |row| NameCursor {
+            id: row.id,
+            name: row.sort_title.as_deref().unwrap_or(&row.title).to_string(),
+        });
 
-    let prev_cursor = if has_previous && sort_by_title {
-        items.first().map(|first| {
-            let sort = first.sort_title.as_deref().unwrap_or(&first.title);
-            encode_name_cursor(&NameCursor {
-                id: first.id,
-                name: sort.to_string(),
-            })
-        })
-    } else {
-        None
-    };
-
-    let response_items = to_show_list_responses(&state, auth.user_id, items).await?;
+    let response_items = to_show_list_responses(&state, &auth, items).await?;
 
     Ok(Json(PaginatedResponse {
         items: response_items,
@@ -606,13 +581,21 @@ pub async fn list_shows(
 
 async fn to_show_list_responses(
     state: &AppState,
-    user_id: Uuid,
+    auth: &AuthUser,
     rows: Vec<tv_shows::TvShowRow>,
 ) -> Result<Vec<ShowListResponse>, AppError> {
     let ids: Vec<Uuid> = rows.iter().map(|r| r.id).collect();
-    let watched = tv_watch_states::fully_watched_shows(&state.pool, &ids, user_id)
+    let watched = tv_watch_states::fully_watched_shows(&state.pool, &ids, auth.user_id)
         .await
         .map_err(|e| AppError::Internal(format!("Failed to load watch states: {e}")))?;
+    let usage = storage_usage::for_titles(
+        &state.pool,
+        LibraryKind::Show,
+        &ids,
+        auth.watching_visible(),
+    )
+    .await
+    .map_err(|e| AppError::Internal(format!("Failed to load storage usage: {e}")))?;
     Ok(rows
         .into_iter()
         .map(|r| {
@@ -652,6 +635,7 @@ async fn to_show_list_responses(
                 updated_at: r.updated_at,
                 aired_episode_count: r.aired_episode_count,
                 in_library_count: r.in_library_count,
+                storage: usage.get(&r.id).copied().unwrap_or_default(),
             }
         })
         .collect())
@@ -932,58 +916,22 @@ pub async fn delete_show(
     auth: AuthUser,
     Path(id): Path<Uuid>,
 ) -> Result<impl IntoResponse, AppError> {
-    // Capture title before delete for activity log
-    let show_title = sqlx::query_scalar!("SELECT title FROM tv_shows WHERE id = $1", id)
-        .fetch_optional(&state.pool)
-        .await
-        .ok()
-        .flatten();
-
-    // Collect all episode file paths before CASCADE delete
-    let file_entries = tv_episode_files::list_paths_by_show(&state.pool, id)
-        .await
-        .unwrap_or_default();
-
-    let deleted = tv_shows::delete(&state.pool, id)
-        .await
-        .map_err(|e| AppError::Internal(format!("Failed to delete show: {e}")))?;
-
-    if !deleted {
-        return Err(AppError::NotFound("Show not found".into()));
+    let outcome = delete_title(
+        &state,
+        auth.user_id,
+        LibraryKind::Show,
+        id,
+        FileFate::Delete,
+    )
+    .await
+    .map_err(|e| AppError::Internal(format!("Failed to delete show: {e}")))?;
+    match outcome {
+        Outcome::Deleted(_) => Ok(StatusCode::NO_CONTENT),
+        Outcome::NotFound => Err(AppError::NotFound("Show not found".into())),
+        Outcome::Stuck { reason, .. } => Err(AppError::Internal(format!(
+            "Failed to delete show files: {reason}"
+        ))),
     }
-
-    // Watchlist rows are polymorphic, so nothing cascades them.
-    if let Err(e) = crate::repositories::watchlist::remove_for_media(&state.pool, "show", id).await
-    {
-        tracing::warn!(error = %e, show_id = %id, "failed to clear watchlist rows for deleted show");
-    }
-
-    let _ = state.library_events.send(LibraryEvent::tv_show_updated(id));
-
-    // Record activity
-    if let Some(title) = &show_title {
-        crate::routes::library::helpers::record_activity(
-            &state.pool,
-            "deleted",
-            Some("show"),
-            Some(id),
-            title,
-            None,
-            None,
-            None,
-            Some(auth.user_id),
-        )
-        .await;
-    }
-
-    // Best-effort cleanup of physical files and thumbnails
-    let file_paths: Vec<String> = file_entries.iter().map(|f| f.file_path.clone()).collect();
-    crate::repositories::cleanup_replaced_files(&file_paths).await;
-    for entry in &file_entries {
-        crate::repositories::cleanup_thumbnail_dir(&state.config.storage_root, entry.id).await;
-    }
-
-    Ok(StatusCode::NO_CONTENT)
 }
 
 // =============================================================================
@@ -1877,27 +1825,10 @@ pub async fn add_episode_file(
 /// deletes remove one row, a whole-episode delete lets CASCADE take the
 /// junction and sweeps the rows separately.
 async fn purge_file_artifacts(state: &AppState, files: &[tv_episode_files::FilePathEntry]) {
-    for f in files {
-        if let Err(e) = crate::media_cache::episode_cache::remove(
-            &state.config.storage_root,
-            &crate::media_cache::episode_cache::MediaKind::TvFile { file_id: f.id },
-        )
-        .await
-        {
-            tracing::warn!(error = %e, file_id = %f.id, "failed to remove episode_cache for deleted tv_file");
-        }
-    }
-
     let paths: Vec<String> = files.iter().map(|f| f.file_path.clone()).collect();
     crate::repositories::cleanup_replaced_files(&paths).await;
-
-    for f in files {
-        crate::repositories::cleanup_thumbnail_dir(&state.config.storage_root, f.id).await;
-        if let Err(e) = crate::media_cache::remove_per_file(&state.config.storage_root, f.id).await
-        {
-            tracing::warn!(error = %e, file_id = %f.id, "failed to remove per-file media_cache");
-        }
-    }
+    let ids: Vec<Uuid> = files.iter().map(|f| f.id).collect();
+    crate::library_delete::forget_episode_files(&state.config.storage_root, &ids).await;
 }
 
 // =============================================================================

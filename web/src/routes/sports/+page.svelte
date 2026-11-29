@@ -28,6 +28,18 @@
   import IconChip from '#lib/components/shared/IconChip.svelte';
   import { WATCHED_CHIP } from '#lib/utils/chip-mappings.js';
   import BidirectionalScroll from '#lib/components/BidirectionalScroll.svelte';
+  import BulkDeleteModal from '#lib/components/shared/BulkDeleteModal.svelte';
+  import LibrarySelectionBar from '#lib/components/shared/LibrarySelectionBar.svelte';
+  import LibrarySortSelect from '#lib/components/shared/LibrarySortSelect.svelte';
+  import SelectCheck from '#lib/components/shared/SelectCheck.svelte';
+  import { RowSelection } from '#lib/utils/row-selection.svelte.js';
+  import {
+    isStorageSort,
+    storageLabel,
+    watchedLabel,
+    totalBytes,
+    type StorageSortValue
+  } from '#lib/utils/storage-sort.js';
   import VideoPlayer from '#lib/components/VideoPlayer/VideoPlayer.svelte';
   import { showMessage } from '#lib/context/app.svelte.js';
   import { usePlayback } from '#lib/composables/usePlayback.svelte.js';
@@ -50,7 +62,9 @@
   let loading = $state(true);
   let error = $state('');
   let filter = $state<FilterValue>('all');
-  let sort = $state<'title' | 'created_at'>('title');
+  type SortValue = 'title' | 'created_at' | StorageSortValue;
+
+  let sort = $state<SortValue>('title');
   let searchQuery = $state('');
   let showAddModal = $state(false);
   let searchTimer: ReturnType<typeof setTimeout> | undefined;
@@ -66,6 +80,12 @@
   let moveTargetItems = $state<Array<{ value: string; label: string }>>([]);
 
   let localSearchQuery = $state('');
+
+  const selection = new RowSelection();
+  let confirmDelete = $state(false);
+  const selectedLeagues = $derived(leagues.filter((i) => selection.has(i.id)));
+  const showStorage = $derived(selection.active || isStorageSort(sort));
+
   let loadGeneration = 0;
   const urlAround = $derived(page.url.searchParams.get('around'));
   const urlAroundBefore = $derived(page.url.searchParams.get('around_before'));
@@ -170,15 +190,14 @@
    * scrollTop to the new (much shorter) content.
    */
   function reloadInPlace(): Promise<void> {
-    // The around/anchor mechanism is name-cursor based and only works under title
-    // sort; under recently-added the server returns the same page for any cursor.
-    if (sort !== 'title' || leagues.length === 0) {
-      return loadLeagues();
-    }
     const anchor = captureScrollAnchor();
+    const limit = Math.min(Math.max(leagues.length, 50), 200);
+    // The around/anchor mechanism is name-cursor based and only works under title sort.
+    if (sort !== 'title' || leagues.length === 0) {
+      return loadLeagues({ limit }).then(() => restoreScrollAnchor(anchor));
+    }
     const anchorIndex = anchor ? leagues.findIndex((l) => l.id === anchor.id) : -1;
     const index = anchorIndex >= 0 ? anchorIndex : 0;
-    const limit = Math.min(Math.max(leagues.length, 50), 200);
     const before = Math.min(index, Math.floor(limit / 2));
     return loadLeagues({ around: leagues[index].id, around_before: before, limit }).then(() =>
       restoreScrollAnchor(anchor)
@@ -282,7 +301,7 @@
     loadLeagues().then(scrollContainerToTop);
   }
 
-  function handleSortChange(newSort: 'title' | 'created_at') {
+  function handleSortChange(newSort: SortValue) {
     sort = newSort;
     nextCursor = null;
     prevCursor = null;
@@ -301,7 +320,17 @@
     }, 300);
   }
 
-  function handleSelectLeague(league: TvShow) {
+  function handleBulkDeleted() {
+    clearStack();
+    reloadInPlace();
+    loadAvailableLetters();
+  }
+
+  function handleSelectLeague(league: TvShow, event: MouseEvent) {
+    if (selection.active) {
+      selection.toggle(league.id, leagues, event.shiftKey);
+      return;
+    }
     if (window.matchMedia('(max-width: 768px)').matches) {
       goto(`/sports/${league.id}`);
     } else {
@@ -761,20 +790,19 @@
           Ended
         </button>
       </div>
+      <div class="sort-controls">
+        <LibrarySortSelect
+          value={sort}
+          options={[
+            { value: 'title', label: 'A-Z' },
+            { value: 'created_at', label: 'Recently Added' }
+          ]}
+          onChange={handleSortChange}
+        />
+      </div>
     </div>
 
     <div class="toolbar-right">
-      <div class="sort-controls">
-        <select
-          class="sort-select"
-          value={sort}
-          onchange={(e) =>
-            handleSortChange((e.target as HTMLSelectElement).value as 'title' | 'created_at')}
-        >
-          <option value="title">A-Z</option>
-          <option value="created_at">Recently Added</option>
-        </select>
-      </div>
       <div class="search-box">
         <svg viewBox="0 0 24 24" width="14" height="14" fill="currentColor" class="search-icon">
           <path
@@ -810,6 +838,19 @@
       </div>
 
       <button
+        class="icon-btn"
+        class:active={selection.active}
+        type="button"
+        title={selection.active ? 'Exit selection' : 'Select leagues'}
+        aria-label={selection.active ? 'Exit selection' : 'Select leagues'}
+        onclick={() => selection.toggleMode()}
+      >
+        <span class="material-icons-outlined" style="font-size: 18px;">
+          {selection.active ? 'close' : 'checklist'}
+        </span>
+      </button>
+
+      <button
         class="icon-btn add-btn"
         type="button"
         title="Add league"
@@ -820,6 +861,16 @@
       </button>
     </div>
   </div>
+
+  {#if selection.active}
+    <LibrarySelectionBar
+      count={selectedLeagues.length}
+      bytes={totalBytes(selectedLeagues)}
+      onSelectAll={() => selection.selectMany(leagues)}
+      onClear={() => selection.clear()}
+      onDelete={() => (confirmDelete = true)}
+    />
+  {/if}
 
   {#if loading && leagues.length === 0}
     <div class="loading-card">Loading leagues...</div>
@@ -852,7 +903,8 @@
               class="league-card"
               type="button"
               data-item-id={league.id}
-              onclick={() => handleSelectLeague(league)}
+              onclick={(event) => handleSelectLeague(league, event)}
+              class:selected={selection.has(league.id)}
               in:fade={{ duration: 220 }}
             >
               <div class="poster" style={posterUrl ? `background-image: url(${posterUrl});` : ''}>
@@ -866,7 +918,9 @@
                 {#if badge}
                   <span class="status-badge {badge.cls}">{badge.label}</span>
                 {/if}
-                {#if league.watched}
+                {#if selection.active}
+                  <SelectCheck checked={selection.has(league.id)} />
+                {:else if league.watched}
                   <span class="watched-chip"><IconChip chip={WATCHED_CHIP} /></span>
                 {/if}
               </div>
@@ -880,6 +934,10 @@
                     <span>({league.year})</span>
                   {/if}
                 </div>
+                {#if showStorage}
+                  <div class="event-info">{storageLabel(league)}</div>
+                  <div class="event-info">{watchedLabel(league, 'watched') ?? ''}</div>
+                {/if}
                 {#if league.total_episode_count != null}
                   <div class="event-info">{league.total_episode_count} events</div>
                 {/if}
@@ -1063,6 +1121,20 @@
   {/if}
 </ExpandableSidebar>
 
+{#if confirmDelete}
+  <BulkDeleteModal
+    kind="show"
+    noun="league"
+    titles={selectedLeagues}
+    notify={showMessage}
+    onDeleted={() => {
+      selection.clear();
+      handleBulkDeleted();
+    }}
+    onClose={() => (confirmDelete = false)}
+  />
+{/if}
+
 {#if showAddModal}
   <SportsSearchModal onClose={() => (showAddModal = false)} onComplete={handleAddComplete} />
 {/if}
@@ -1134,6 +1206,7 @@
   }
 
   .toolbar-left {
+    flex-wrap: wrap;
     display: flex;
     align-items: center;
     gap: 12px;
@@ -1179,26 +1252,6 @@
   .sort-controls {
     display: flex;
     align-items: center;
-  }
-
-  .sort-select {
-    appearance: none;
-    background: var(--card);
-    border: 1px solid var(--ring);
-    border-radius: 6px;
-    padding: 6px 28px 6px 10px;
-    font-size: 12px;
-    font-weight: 600;
-    color: var(--muted);
-    cursor: pointer;
-    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='6' viewBox='0 0 10 6'%3E%3Cpath d='M0 0l5 6 5-6z' fill='%23888'/%3E%3C/svg%3E");
-    background-repeat: no-repeat;
-    background-position: right 8px center;
-  }
-
-  .sort-select:hover {
-    color: var(--ink);
-    border-color: var(--accent);
   }
 
   .search-box {
@@ -1272,6 +1325,12 @@
     color: var(--ink);
   }
 
+  .icon-btn.active {
+    background: var(--accent-dim);
+    color: var(--accent);
+    border-color: var(--accent);
+  }
+
   .section-header {
     display: flex;
     justify-content: space-between;
@@ -1321,6 +1380,10 @@
     transition:
       transform 0.15s ease,
       box-shadow 0.15s ease;
+  }
+
+  .league-card.selected {
+    border-color: var(--accent);
   }
 
   .league-card:hover {

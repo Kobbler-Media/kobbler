@@ -1,3 +1,5 @@
+import type { StorageUsage } from '#lib/utils/storage-sort.js';
+
 // Shared TypeScript types for Kobbler web UI
 
 export type AuthorRef = {
@@ -61,7 +63,7 @@ export type Book = {
   media_root_id?: string | null;
   series_memberships?: SeriesMembership[];
   shelves?: Array<{ id: string; name: string }>;
-};
+} & StorageUsage;
 
 export type SeriesMembership = {
   series_id: string;
@@ -1308,7 +1310,7 @@ export type Movie = {
   // Detail fields (present in get_movie response)
   cast?: CastMember[];
   crew?: CrewMember[];
-};
+} & StorageUsage;
 
 export type MovieWatchState = {
   id: string;
@@ -1364,6 +1366,17 @@ export type TvEpisode = {
  */
 export type BulkEpisodeAction =
   'delete_files' | 'delete_episodes' | 'want' | 'unwant' | 'mark_watched' | 'mark_unwatched';
+
+/** Sports leagues are shows too. */
+export type LibraryKind = 'movie' | 'show' | 'book';
+
+export type BulkDeleteResult = {
+  deleted: number;
+  files_deleted: number;
+  bytes_freed: number;
+  /** Titles still in the library, and why. */
+  failed: { id: string; title: string; reason: string }[];
+};
 
 export type BulkEpisodeResult = {
   episodes_affected: number;
@@ -1440,7 +1453,7 @@ export type TvShow = {
   cast?: CastMember[];
   crew?: CrewMember[];
   in_watchlist?: boolean;
-};
+} & StorageUsage;
 
 export type ContinueEpisode = {
   season_idx: number;

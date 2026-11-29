@@ -3,16 +3,24 @@
   import { tvStatusChip, WATCHED_CHIP } from '#lib/utils/chip-mappings.js';
   import IconChip from '#lib/components/shared/IconChip.svelte';
   import MediaCard from '#lib/components/shared/MediaCard.svelte';
+  import SelectCheck from '#lib/components/shared/SelectCheck.svelte';
+  import { storageLabel, watchedLabel } from '#lib/utils/storage-sort.js';
 
   interface Props {
     show: TvShow;
     selected?: boolean;
     selectionMode?: boolean;
-    onSelect: (show: TvShow) => void;
-    onToggleSelect?: (show: TvShow) => void;
+    showStorage?: boolean;
+    onSelect: (show: TvShow, event: MouseEvent) => void;
   }
 
-  let { show, selected = false, selectionMode = false, onSelect, onToggleSelect }: Props = $props();
+  let {
+    show,
+    selected = false,
+    selectionMode = false,
+    showStorage = false,
+    onSelect
+  }: Props = $props();
 
   const statusBadge = $derived.by(() => {
     if (show.is_monitored && show.status === 'ended') {
@@ -36,17 +44,15 @@
   const posterUrl = $derived(
     show.poster_url ? `${show.poster_url}?t=${encodeURIComponent(show.updated_at || '')}` : null
   );
-
-  function handleClick() {
-    if (selectionMode) {
-      onToggleSelect?.(show);
-    } else {
-      onSelect(show);
-    }
-  }
 </script>
 
-<MediaCard {posterUrl} placeholderIcon="tv" {selected} itemId={show.id} onclick={handleClick}>
+<MediaCard
+  {posterUrl}
+  placeholderIcon="tv"
+  {selected}
+  itemId={show.id}
+  onclick={(event) => onSelect(show, event)}
+>
   {#snippet posterOverlay()}
     {#if show.watched && !selectionMode}
       <span class="chip-pos-left">
@@ -60,11 +66,7 @@
       </span>
     {/if}
     {#if selectionMode}
-      <span class="select-check" class:checked={selected}>
-        {#if selected}
-          <span class="material-icons-outlined" style="font-size: 18px;">check</span>
-        {/if}
-      </span>
+      <SelectCheck checked={selected} />
     {/if}
     {#if aired > 0}
       <div class="progress-track" title={progressTitle}>
@@ -80,26 +82,8 @@
   {#if yearDisplay}
     <div class="card-sub">{yearDisplay}</div>
   {/if}
+  {#if showStorage}
+    <div class="card-sub">{storageLabel(show)}</div>
+    <div class="card-sub">{watchedLabel(show, 'watched') ?? ''}</div>
+  {/if}
 </MediaCard>
-
-<style>
-  .select-check {
-    position: absolute;
-    top: 8px;
-    left: 8px;
-    width: 22px;
-    height: 22px;
-    border-radius: 6px;
-    border: 2px solid rgba(255, 255, 255, 0.6);
-    background: rgba(0, 0, 0, 0.3);
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    color: white;
-  }
-
-  .select-check.checked {
-    background: var(--accent);
-    border-color: var(--accent);
-  }
-</style>

@@ -31,6 +31,7 @@ import {
 import { getAuthState, setAuthed } from '#lib/stores/auth.svelte.js';
 import { ensureStream, closeStream } from '#lib/services/eventstream.svelte.js';
 import * as api from '#lib/api/client.js';
+import { isStorageSort, type StorageSortValue } from '#lib/utils/storage-sort.js';
 import type { Book, PaginatedResponse } from '#lib/types.js';
 import type { ProxyLogsQuery } from '#lib/api/client.js';
 import { getFormatFilter } from '#lib/stores/format-filter.svelte.js';
@@ -93,8 +94,10 @@ export function toggleBook(bookId: string, event?: MouseEvent | KeyboardEvent) {
   setShowDetails(newSelection.size > 0);
 }
 
+export type BookSort = 'title' | 'created_at' | StorageSortValue;
+
 // Track the current sort order and filter for pagination consistency
-let currentBookSort: 'title' | 'created_at' = 'title';
+let currentBookSort: BookSort = 'title';
 let currentBookFilter: string | undefined;
 let currentOwnership: 'all' | 'owned' | 'wanted' | 'orphaned' = 'all';
 // Track search state for offset-based pagination with MeiliSearch
@@ -106,7 +109,7 @@ let searchHasMore = false;
 /**
  * Load library books
  * @param around - Optional ID to center the view around (for jump-to-item navigation)
- * @param sort - Sort order: 'title' (alphabetical) or 'created_at' (recent first)
+ * @param sort - Sort order: 'title' (alphabetical), 'created_at' (recent first) or by disk use
  * @param ownership - Ownership filter: 'all' (all books), 'owned' (in library), 'wanted' (want_status=wanted), 'orphaned' (no media root)
  * @param limit - Page size override; used to re-request a window at its current size
  */
@@ -115,7 +118,7 @@ export async function loadLibrary(
   search?: string,
   filter?: string,
   around?: string,
-  sort?: 'title' | 'created_at',
+  sort?: BookSort,
   aroundBefore?: number,
   ownership?: 'all' | 'owned' | 'wanted' | 'orphaned',
   limit?: number
@@ -268,7 +271,7 @@ export async function reloadLibraryInPlace(opts: {
   anchorId?: string;
   search?: string;
   filter?: string;
-  sort?: 'title' | 'created_at';
+  sort?: BookSort;
   ownership?: 'all' | 'owned' | 'wanted' | 'orphaned';
 }): Promise<void> {
   const books = getLibraryState().books;
@@ -288,13 +291,15 @@ export async function reloadLibraryInPlace(opts: {
   const anchorIndex = opts.anchorId ? books.findIndex((b) => b.id === opts.anchorId) : -1;
   const index = anchorIndex >= 0 ? anchorIndex : 0;
   const limit = Math.min(Math.max(books.length, 50), 200);
+  // Storage orders have no key to centre a window on, so they reload from the top.
+  const inPlace = !isStorageSort(opts.sort);
   await loadLibrary(
     undefined,
     opts.search,
     opts.filter,
-    books[index].id,
+    inPlace ? books[index].id : undefined,
     opts.sort,
-    Math.min(index, Math.floor(limit / 2)),
+    inPlace ? Math.min(index, Math.floor(limit / 2)) : undefined,
     opts.ownership,
     limit
   );

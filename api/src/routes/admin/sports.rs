@@ -21,15 +21,16 @@ use crate::file_link_mode::{AcquireQuery, FileLinkMode};
 use crate::images::{ImageEntry, endpoint_url, source_url};
 use crate::jobs::{self, JobContext};
 use crate::kobload::CreateDownloadRequest as KobloadDownloadRequest;
+use crate::library_delete::{FileFate, Outcome, delete_title};
+use crate::repositories::storage_usage::{LibraryKind, StorageUsage};
 use crate::repositories::{
-    PaginationDirection, media_roots, tv_episode_files, tv_episodes, tv_seasons, tv_shows,
-    tv_watch_states, wanted_attempts,
+    PaginationDirection, media_roots, storage_usage, tv_episode_files, tv_episodes, tv_seasons,
+    tv_shows, tv_watch_states, wanted_attempts,
 };
 use crate::routes::AuthUser;
 use crate::routes::helpers::build_kobload_client;
-use crate::routes::library::helpers::{
-    NameCursor, decode_name_cursor, encode_name_cursor, paginated_window,
-};
+use crate::routes::library::helpers::{NameCursor, encode_name_cursor, paginated_window};
+use crate::routes::library::list_page::ListPage;
 use crate::routes::library::types::PaginatedResponse;
 use crate::sport_want::{EventWant, event_want};
 use crate::video_metadata::{TvQuery, VideoProviderRegistry};
@@ -92,6 +93,8 @@ struct LeagueListResponse {
     #[serde(with = "time::serde::rfc3339")]
     updated_at: OffsetDateTime,
     watched: bool,
+    #[serde(flatten)]
+    storage: StorageUsage,
 }
 
 #[derive(Debug, Serialize)]
@@ -438,7 +441,7 @@ pub async fn list_leagues(
             None
         };
 
-        let items = to_league_list_responses(&state, auth.user_id, combined).await?;
+        let items = to_league_list_responses(&state, &auth, combined).await?;
         return Ok(Json(PaginatedResponse {
             items,
             next_cursor,
@@ -447,41 +450,28 @@ pub async fn list_leagues(
         }));
     }
 
-    // Normal cursor-based pagination
-    let direction = match params.direction.as_deref() {
-        Some("backward") => PaginationDirection::Backward,
-        _ => PaginationDirection::Forward,
-    };
-
-    let (cursor_title, cursor_id) = params
-        .cursor
-        .as_deref()
-        .and_then(decode_name_cursor)
-        .map(|c| (Some(c.name), Some(c.id)))
-        .unwrap_or((None, None));
-
-    let is_first_page = cursor_title.is_none();
-
-    // The repository only applies cursors to the name-keyed index, so cursors are
-    // only meaningful when sorting by title. Under any other sort (e.g. created_at)
-    // the repository ignores the cursor and every page returns the same first rows,
-    // which would turn "load more" into a dead end.
-    let cursor_sortable = params.sort.as_deref().is_none_or(|s| s == "title");
+    let page = ListPage::parse(
+        params.sort.as_deref(),
+        params.cursor.as_deref(),
+        params.direction.as_deref(),
+    );
 
     let filters = tv_shows::TvShowListFilters {
         monitored: params.monitored,
         search: params.search,
         limit: limit + 1,
-        cursor_title,
-        cursor_id,
-        direction,
+        cursor_title: page.cursor_title.clone(),
+        cursor_id: page.cursor_id,
+        direction: page.direction,
+        offset: page.offset,
+        watched_by: auth.watching_visible(),
         content_category: Some(CONTENT_CATEGORY.to_string()),
         sort: params.sort,
         kids_only: auth.is_kids,
         ..Default::default()
     };
 
-    let total_count = if is_first_page {
+    let total_count = if page.is_first() {
         Some(
             tv_shows::count(&state.pool, &filters)
                 .await
@@ -495,32 +485,16 @@ pub async fn list_leagues(
         .await
         .map_err(|e| AppError::Internal(format!("Failed to list leagues: {e}")))?;
 
-    let (items, has_previous, has_next) = paginated_window(rows, limit, direction, is_first_page);
+    let (items, has_previous, has_next) =
+        paginated_window(rows, limit, page.direction, page.is_first());
 
-    let next_cursor = if has_next && cursor_sortable {
-        items.last().map(|last| {
-            let sort = last.sort_title.as_deref().unwrap_or(&last.title);
-            encode_name_cursor(&NameCursor {
-                id: last.id,
-                name: sort.to_string(),
-            })
-        })
-    } else {
-        None
-    };
-    let prev_cursor = if has_previous && cursor_sortable {
-        items.first().map(|first| {
-            let sort = first.sort_title.as_deref().unwrap_or(&first.title);
-            encode_name_cursor(&NameCursor {
-                id: first.id,
-                name: sort.to_string(),
-            })
-        })
-    } else {
-        None
-    };
+    let (next_cursor, prev_cursor) =
+        page.cursors(&items, has_previous, has_next, |row| NameCursor {
+            id: row.id,
+            name: row.sort_title.as_deref().unwrap_or(&row.title).to_string(),
+        });
 
-    let response_items = to_league_list_responses(&state, auth.user_id, items).await?;
+    let response_items = to_league_list_responses(&state, &auth, items).await?;
 
     Ok(Json(PaginatedResponse {
         items: response_items,
@@ -532,13 +506,21 @@ pub async fn list_leagues(
 
 async fn to_league_list_responses(
     state: &AppState,
-    user_id: Uuid,
+    auth: &AuthUser,
     rows: Vec<tv_shows::TvShowRow>,
 ) -> Result<Vec<LeagueListResponse>, AppError> {
     let ids: Vec<Uuid> = rows.iter().map(|r| r.id).collect();
-    let watched = tv_watch_states::fully_watched_shows(&state.pool, &ids, user_id)
+    let watched = tv_watch_states::fully_watched_shows(&state.pool, &ids, auth.user_id)
         .await
         .map_err(|e| AppError::Internal(format!("Failed to load watch states: {e}")))?;
+    let usage = storage_usage::for_titles(
+        &state.pool,
+        LibraryKind::Show,
+        &ids,
+        auth.watching_visible(),
+    )
+    .await
+    .map_err(|e| AppError::Internal(format!("Failed to load storage usage: {e}")))?;
     Ok(rows
         .into_iter()
         .map(|r| {
@@ -563,6 +545,7 @@ async fn to_league_list_responses(
                 content_category: r.content_category,
                 created_at: r.created_at,
                 updated_at: r.updated_at,
+                storage: usage.get(&r.id).copied().unwrap_or_default(),
             }
         })
         .collect())
@@ -781,20 +764,19 @@ pub async fn update_league(
 /// DELETE /api/v1/admin/sports/leagues/:id
 pub async fn delete_league(
     State(state): State<AppState>,
-    _auth: AuthUser,
+    auth: AuthUser,
     Path(id): Path<Uuid>,
 ) -> Result<impl IntoResponse, AppError> {
-    let deleted = tv_shows::delete(&state.pool, id)
+    let outcome = delete_title(&state, auth.user_id, LibraryKind::Show, id, FileFate::Keep)
         .await
         .map_err(|e| AppError::Internal(format!("Failed to delete league: {e}")))?;
-
-    if !deleted {
-        return Err(AppError::NotFound("League not found".into()));
+    match outcome {
+        Outcome::Deleted(_) => Ok(StatusCode::NO_CONTENT),
+        Outcome::NotFound => Err(AppError::NotFound("League not found".into())),
+        Outcome::Stuck { reason, .. } => Err(AppError::Internal(format!(
+            "Failed to delete league files: {reason}"
+        ))),
     }
-
-    let _ = state.library_events.send(LibraryEvent::tv_show_updated(id));
-
-    Ok(StatusCode::NO_CONTENT)
 }
 
 // =============================================================================

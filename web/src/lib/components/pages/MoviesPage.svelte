@@ -3,9 +3,15 @@
   import type { Movie } from '#lib/types.js';
   import MovieCard from '#lib/components/movies/MovieCard.svelte';
   import BidirectionalScroll from '#lib/components/BidirectionalScroll.svelte';
+  import BulkDeleteModal from '#lib/components/shared/BulkDeleteModal.svelte';
+  import LibrarySelectionBar from '#lib/components/shared/LibrarySelectionBar.svelte';
+  import LibrarySortSelect from '#lib/components/shared/LibrarySortSelect.svelte';
+  import { showMessage } from '#lib/context/app.svelte.js';
+  import { RowSelection } from '#lib/utils/row-selection.svelte.js';
+  import { isStorageSort, totalBytes, type StorageSortValue } from '#lib/utils/storage-sort.js';
 
   type MovieFilter = 'all' | 'wanted' | 'in_library';
-  export type MovieSortValue = 'title' | 'created_at';
+  export type MovieSortValue = 'title' | 'created_at' | StorageSortValue;
 
   interface Props {
     movies: Movie[];
@@ -18,6 +24,7 @@
     onSearch: (query: string) => void;
     onSelectMovie: (movie: Movie) => void;
     onAdd: () => void;
+    onDeleted: () => void;
     selectedMovieId?: string | null;
     availableLetters?: string[];
     onJumpToLetter?: (letter: string | null) => void;
@@ -39,6 +46,7 @@
     onSearch,
     onSelectMovie,
     onAdd,
+    onDeleted,
     selectedMovieId = null,
     availableLetters = [],
     onJumpToLetter,
@@ -50,6 +58,19 @@
   }: Props = $props();
 
   let localSearchQuery = $state(untrack(() => searchQuery) || '');
+
+  const selection = new RowSelection();
+  let confirmDelete = $state(false);
+  const selectedMovies = $derived(movies.filter((i) => selection.has(i.id)));
+  const showStorage = $derived(selection.active || isStorageSort(sort));
+
+  function handleSelect(movie: Movie, event: MouseEvent) {
+    if (selection.active) {
+      selection.toggle(movie.id, movies, event.shiftKey);
+    } else {
+      onSelectMovie(movie);
+    }
+  }
 
   const sectionTitle = $derived(
     filter === 'wanted' ? 'Wanted Movies' : filter === 'in_library' ? 'In Library' : 'All Movies'
@@ -97,14 +118,14 @@
       </div>
 
       <div class="sort-controls">
-        <select
-          class="sort-select"
+        <LibrarySortSelect
           value={sort}
-          onchange={(e) => onSortChange((e.target as HTMLSelectElement).value as MovieSortValue)}
-        >
-          <option value="title">A-Z</option>
-          <option value="created_at">Recently Added</option>
-        </select>
+          options={[
+            { value: 'title', label: 'A-Z' },
+            { value: 'created_at', label: 'Recently Added' }
+          ]}
+          onChange={onSortChange}
+        />
       </div>
     </div>
 
@@ -144,6 +165,19 @@
       </div>
 
       <button
+        class="icon-btn"
+        class:active={selection.active}
+        type="button"
+        title={selection.active ? 'Exit selection' : 'Select movies'}
+        aria-label={selection.active ? 'Exit selection' : 'Select movies'}
+        onclick={() => selection.toggleMode()}
+      >
+        <span class="material-icons-outlined" style="font-size: 18px;">
+          {selection.active ? 'close' : 'checklist'}
+        </span>
+      </button>
+
+      <button
         class="icon-btn add-btn"
         type="button"
         title="Add movie"
@@ -154,6 +188,16 @@
       </button>
     </div>
   </div>
+
+  {#if selection.active}
+    <LibrarySelectionBar
+      count={selectedMovies.length}
+      bytes={totalBytes(selectedMovies)}
+      onSelectAll={() => selection.selectMany(movies)}
+      onClear={() => selection.clear()}
+      onDelete={() => (confirmDelete = true)}
+    />
+  {/if}
 
   {#if loading && movies.length === 0}
     <div class="loading-card">Loading movies...</div>
@@ -183,7 +227,13 @@
       >
         <section class="movie-grid">
           {#each movies as movie (movie.id)}
-            <MovieCard {movie} selected={selectedMovieId === movie.id} onSelect={onSelectMovie} />
+            <MovieCard
+              {movie}
+              selectionMode={selection.active}
+              selected={selection.active ? selection.has(movie.id) : selectedMovieId === movie.id}
+              {showStorage}
+              onSelect={handleSelect}
+            />
           {/each}
         </section>
       </BidirectionalScroll>
@@ -219,6 +269,7 @@
     }
 
     .toolbar-left {
+      flex-wrap: wrap;
       display: flex;
       align-items: center;
       gap: 12px;
@@ -264,26 +315,6 @@
     .sort-controls {
       display: flex;
       align-items: center;
-    }
-
-    .sort-select {
-      appearance: none;
-      background: var(--card);
-      border: 1px solid var(--ring);
-      border-radius: 6px;
-      padding: 6px 28px 6px 10px;
-      font-size: 12px;
-      font-weight: 600;
-      color: var(--muted);
-      cursor: pointer;
-      background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='6' viewBox='0 0 10 6'%3E%3Cpath d='M0 0l5 6 5-6z' fill='%23888'/%3E%3C/svg%3E");
-      background-repeat: no-repeat;
-      background-position: right 8px center;
-    }
-
-    .sort-select:hover {
-      color: var(--ink);
-      border-color: var(--accent);
     }
 
     .search-box {
@@ -355,6 +386,12 @@
     .icon-btn:hover {
       background: var(--bg-2);
       color: var(--ink);
+    }
+
+    .icon-btn.active {
+      background: var(--accent-dim);
+      color: var(--accent);
+      border-color: var(--accent);
     }
 
     .section-header {
@@ -486,3 +523,17 @@
     }
   </style>
 </div>
+
+{#if confirmDelete}
+  <BulkDeleteModal
+    kind="movie"
+    noun="movie"
+    titles={selectedMovies}
+    notify={showMessage}
+    onDeleted={() => {
+      selection.clear();
+      onDeleted();
+    }}
+    onClose={() => (confirmDelete = false)}
+  />
+{/if}

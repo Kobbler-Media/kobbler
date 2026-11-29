@@ -1073,7 +1073,8 @@ pub struct FilePathEntry {
     pub file_path: String,
 }
 
-/// List all episode file paths for a TV show (across all seasons/episodes).
+/// List the episode files only this show uses: one shared with another show is not its to
+/// delete.
 pub async fn list_paths_by_show<'e, E>(exec: E, show_id: Uuid) -> Result<Vec<FilePathEntry>>
 where
     E: Executor<'e, Database = Postgres>,
@@ -1087,6 +1088,13 @@ where
         JOIN tv_episodes te ON te.id = tefe.episode_id
         JOIN tv_seasons ts ON ts.id = te.season_id
         WHERE ts.show_id = $1
+          AND NOT EXISTS (
+              SELECT 1
+              FROM tv_episode_file_episodes other
+              JOIN tv_episodes oe ON oe.id = other.episode_id
+              JOIN tv_seasons os ON os.id = oe.season_id
+              WHERE other.episode_file_id = tef.id AND os.show_id != $1
+          )
         "#,
         show_id,
     )

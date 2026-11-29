@@ -1,5 +1,6 @@
 //! TV show repository operations.
 
+use super::storage_usage::{LibraryKind, StorageSort};
 use super::tv_episodes::EpisodeRow;
 use super::{PaginationDirection, Result, normalize_show_status, normalize_video_rating};
 use crate::images::ImageMap;
@@ -174,7 +175,11 @@ pub struct TvShowListFilters {
     pub cursor_inclusive: bool,
     /// Filter by content category: "tv" or "sport".
     pub content_category: Option<String>,
-    /// "title" (default) or "created_at".
+    /// Whose watching a watched order goes by; everyone's when `None`.
+    pub watched_by: Option<Uuid>,
+    /// Rows to skip under every order but title, which pages by cursor instead.
+    pub offset: i64,
+    /// "title" (default), "created_at", "next_airing" or a [`StorageSort`].
     pub sort: Option<String>,
     pub genre: Option<String>,
     pub kids_only: bool,
@@ -649,7 +654,58 @@ pub async fn list<'e, E>(exec: E, filters: &TvShowListFilters) -> Result<Vec<TvS
 where
     E: Executor<'e, Database = Postgres>,
 {
-    let mut sql = String::from(
+    let sort_mode = filters.sort.as_deref().unwrap_or("title");
+    let storage_sort = StorageSort::parse(sort_mode);
+
+    let mut params: Vec<String> = Vec::new();
+    let mut filter_sql = String::new();
+    push_list_filters(&mut filter_sql, &mut params, filters);
+
+    let usage_join = storage_sort.as_ref().map_or_else(String::new, |_| {
+        LibraryKind::Show.usage_join(
+            "tv_shows.id",
+            &format!("SELECT tv_shows.id FROM tv_shows WHERE TRUE{filter_sql}"),
+            filters.watched_by,
+        )
+    });
+
+    // Cursor-based pagination (only with title sort)
+    if sort_mode == "title"
+        && let (Some(cursor_title), Some(cursor_id)) = (&filters.cursor_title, filters.cursor_id)
+    {
+        let title_idx = params.len() + 1;
+        let id_idx = params.len() + 2;
+        let op = match (filters.direction, filters.cursor_inclusive) {
+            (PaginationDirection::Forward, false) => ">",
+            (PaginationDirection::Forward, true) => ">=",
+            (PaginationDirection::Backward, false) => "<",
+            (PaginationDirection::Backward, true) => "<=",
+        };
+        filter_sql.push_str(&format!(
+            " AND (COALESCE(sort_title, title), id) {} (${}, ${}::uuid)",
+            op, title_idx, id_idx
+        ));
+        params.push(cursor_title.clone());
+        params.push(cursor_id.to_string());
+    }
+
+    let order = match (&storage_sort, sort_mode, filters.direction) {
+        (Some(sort), _, _) => sort.order_by("tv_shows.id"),
+        (None, "created_at", _) => "tv_shows.created_at DESC, tv_shows.id DESC".to_string(),
+        (None, "next_airing", _) => {
+            "tv_shows.next_airing ASC NULLS LAST, COALESCE(tv_shows.sort_title, tv_shows.title) ASC, tv_shows.id ASC".to_string()
+        }
+        (None, _, PaginationDirection::Forward) => {
+            "COALESCE(tv_shows.sort_title, tv_shows.title) ASC, tv_shows.id ASC".to_string()
+        }
+        (None, _, PaginationDirection::Backward) => {
+            "COALESCE(tv_shows.sort_title, tv_shows.title) DESC, tv_shows.id DESC".to_string()
+        }
+    };
+
+    // The page is cut before the episode counts are joined: most orders read every show, and
+    // the counts are the expensive part.
+    let sql = format!(
         r#"
         SELECT tv_shows.id, tv_shows.title, tv_shows.sort_title, tv_shows.year,
                tv_shows.images, tv_shows.identifiers,
@@ -661,7 +717,13 @@ where
                tv_shows.created_at, tv_shows.updated_at,
                COALESCE(ep_counts.aired_count, 0) AS aired_episode_count,
                COALESCE(ep_counts.in_library_count, 0) AS in_library_count
-        FROM tv_shows
+        FROM (
+            SELECT tv_shows.*, row_number() OVER (ORDER BY {order}) AS list_position
+            FROM tv_shows{usage_join}
+            WHERE TRUE{filter_sql}
+            ORDER BY {order}
+            LIMIT ${limit_idx} OFFSET {offset}
+        ) tv_shows
         LEFT JOIN LATERAL (
             SELECT
                 COUNT(*) FILTER (WHERE e.air_date IS NOT NULL AND e.air_date <= CURRENT_DATE) AS aired_count,
@@ -670,60 +732,11 @@ where
             JOIN tv_seasons s ON s.id = e.season_id
             WHERE s.show_id = tv_shows.id AND s.is_special = FALSE
         ) ep_counts ON TRUE
-        WHERE TRUE
+        ORDER BY tv_shows.list_position
         "#,
+        limit_idx = params.len() + 1,
+        offset = filters.offset,
     );
-    let mut params: Vec<String> = Vec::new();
-    push_list_filters(&mut sql, &mut params, filters);
-
-    let sort_mode = filters.sort.as_deref().unwrap_or("title");
-    let sort_by_title = sort_mode == "title";
-
-    // Cursor-based pagination (only with title sort)
-    if sort_by_title
-        && let (Some(cursor_title), Some(cursor_id)) = (&filters.cursor_title, filters.cursor_id)
-    {
-        let title_idx = params.len() + 1;
-        let id_idx = params.len() + 2;
-        let op = match (filters.direction, filters.cursor_inclusive) {
-            (PaginationDirection::Forward, false) => ">",
-            (PaginationDirection::Forward, true) => ">=",
-            (PaginationDirection::Backward, false) => "<",
-            (PaginationDirection::Backward, true) => "<=",
-        };
-        sql.push_str(&format!(
-            " AND (COALESCE(sort_title, title), id) {} (${}, ${}::uuid)",
-            op, title_idx, id_idx
-        ));
-        params.push(cursor_title.clone());
-        params.push(cursor_id.to_string());
-    }
-
-    match sort_mode {
-        "created_at" => {
-            sql.push_str(" ORDER BY tv_shows.created_at DESC, tv_shows.id DESC");
-        }
-        "next_airing" => {
-            sql.push_str(
-                " ORDER BY tv_shows.next_airing ASC NULLS LAST, COALESCE(tv_shows.sort_title, tv_shows.title) ASC, tv_shows.id ASC",
-            );
-        }
-        _ => match filters.direction {
-            PaginationDirection::Forward => {
-                sql.push_str(
-                    " ORDER BY COALESCE(tv_shows.sort_title, tv_shows.title) ASC, tv_shows.id ASC",
-                );
-            }
-            PaginationDirection::Backward => {
-                sql.push_str(
-                    " ORDER BY COALESCE(tv_shows.sort_title, tv_shows.title) DESC, tv_shows.id DESC",
-                );
-            }
-        },
-    }
-
-    let limit_idx = params.len() + 1;
-    sql.push_str(&format!(" LIMIT ${}", limit_idx));
 
     let mut q = sqlx::query(sqlx::AssertSqlSafe(sql.as_str()));
     for param in &params {

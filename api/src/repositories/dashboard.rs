@@ -227,18 +227,20 @@ where
             WHERE sh.content_category = 'sport'
               AND sh.id IN (SELECT show_id FROM last_watched)
         ),
+        sport_ranked AS (
+            SELECT *, MAX(recency) FILTER (WHERE watched) OVER (PARTITION BY show_id)
+                AS last_watched_recency
+            FROM sport_events
+        ),
         sport_next AS (
             SELECT DISTINCT ON (se.show_id)
                 se.show_id, se.episode_id, se.season_sort_order, se.season_identifier,
                 se.episode_identifier, se.episode_title
-            FROM sport_events se
+            FROM sport_ranked se
             WHERE se.available
               AND NOT se.watched
               AND NOT EXISTS (SELECT 1 FROM in_progress ip WHERE ip.show_id = se.show_id)
-              AND se.recency > (
-                  SELECT MAX(w.recency) FROM sport_events w
-                  WHERE w.show_id = se.show_id AND w.watched
-              )
+              AND se.recency > se.last_watched_recency
             ORDER BY se.show_id, se.recency DESC
         ),
         up_next AS (
@@ -325,6 +327,7 @@ where
         JOIN tv_shows tshow ON tshow.id = c.show_id
             AND tshow.content_category IN ('tv', 'sport')
         JOIN show_activity sa ON sa.show_id = c.show_id
+        LEFT JOIN last_watched lw ON lw.show_id = c.show_id
         WHERE ($2 = FALSE OR kids_allowed(tshow.kids_override, tshow.content_rating))
           AND NOT EXISTS (
               SELECT 1 FROM up_next_dismissals d
@@ -337,10 +340,8 @@ where
                 SELECT 1 FROM tv_episodes te5
                 WHERE te5.id = c.episode_id AND te5.air_date >= CURRENT_DATE - 14
             ))
-            OR EXISTS (
-                SELECT 1 FROM last_watched lw
-                WHERE lw.show_id = c.show_id
-                  AND c.season_sort_order > lw.last_season_sort
+            OR (
+                  c.season_sort_order > lw.last_season_sort
                   AND lw.last_episode_sort = (
                       SELECT MAX(te2.episode_sort_order)
                       FROM tv_episodes te2

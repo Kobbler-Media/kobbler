@@ -4,6 +4,7 @@
 import type {
   AudiobookChapter,
   Book,
+  BulkDeleteResult,
   BulkEpisodeAction,
   BulkEpisodeResult,
   CalendarItem,
@@ -42,6 +43,7 @@ import type {
   TracksResponse,
   MovieSearchResult,
   TvSearchResult,
+  LibraryKind,
   Movie,
   MovieFile,
   MovieWatchState,
@@ -3211,6 +3213,17 @@ export async function updateMovie(id: string, data: Record<string, unknown>): Pr
   return request(`/api/v1/admin/movies/${id}`, {
     method: 'PATCH',
     body: JSON.stringify(data)
+  });
+}
+
+export async function bulkDeleteTitles(
+  kind: LibraryKind,
+  ids: string[],
+  deleteFiles: boolean
+): Promise<BulkDeleteResult> {
+  return request('/api/v1/admin/library/bulk-delete', {
+    method: 'POST',
+    body: JSON.stringify({ kind, ids, delete_files: deleteFiles })
   });
 }
 

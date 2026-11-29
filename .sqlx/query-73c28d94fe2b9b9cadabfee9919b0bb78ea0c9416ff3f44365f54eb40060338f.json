@@ -1,0 +1,14 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "UPDATE media_root_files\n         SET match_status = 'ignored', entity_type = NULL, entity_id = NULL, updated_at = NOW()\n         WHERE file_path = ANY($1)",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "TextArray"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "73c28d94fe2b9b9cadabfee9919b0bb78ea0c9416ff3f44365f54eb40060338f"
+}

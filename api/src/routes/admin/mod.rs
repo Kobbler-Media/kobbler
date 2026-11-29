@@ -35,6 +35,7 @@ pub mod for_you;
 pub mod inbox;
 pub mod iptv;
 mod kindle;
+pub mod library_delete;
 pub mod library_status;
 pub mod livetv;
 pub mod livetv_play;

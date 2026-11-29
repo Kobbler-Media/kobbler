@@ -69,10 +69,19 @@ pub struct DiscoverItemWithStatus {
 pub async fn list_discover(State(state): State<AppState>, auth: AuthUser) -> impl IntoResponse {
     let pool = &state.pool;
 
-    // Load library sections (watch next + recently added)
-    let (watch_next, recently_added) = fetch_home_sections(&state, auth.user_id, auth.is_kids)
-        .await
-        .unwrap_or_default();
+    let (home, cached, for_you) = tokio::join!(
+        fetch_home_sections(&state, auth.user_id, auth.is_kids),
+        metadata_cache::list_by_provider(pool, DISCOVER_PROVIDER),
+        crate::for_you::for_you(pool, auth.user_id, auth.is_kids),
+    );
+    let (watch_next, recently_added) = home.unwrap_or_else(|e| {
+        warn!("Failed to load home sections: {e}");
+        Default::default()
+    });
+    let cached = cached.unwrap_or_else(|e| {
+        warn!("Failed to load discover cache: {e}");
+        vec![]
+    });
     let movie_ids: Vec<Uuid> = watch_next
         .iter()
         .filter_map(|w| w.library_movie_id())
@@ -83,15 +92,6 @@ pub async fn list_discover(State(state): State<AppState>, auth: AuthUser) -> imp
         .collect();
     let stremio_continue =
         continue_watching(pool, auth.user_id, auth.is_kids, &movie_ids, &episode_ids).await;
-
-    // Load all cached discover sections
-    let cached = match metadata_cache::list_by_provider(pool, DISCOVER_PROVIDER).await {
-        Ok(entries) => entries,
-        Err(e) => {
-            warn!("Failed to load discover cache: {e}");
-            vec![]
-        }
-    };
 
     // Deserialize all sections
     let mut sections: Vec<DiscoverSection> = cached
@@ -133,8 +133,6 @@ pub async fn list_discover(State(state): State<AppState>, auth: AuthUser) -> imp
                 .collect(),
         })
         .collect();
-
-    let for_you = crate::for_you::for_you(pool, auth.user_id, auth.is_kids).await;
 
     Json(DiscoverResponse {
         watch_next,

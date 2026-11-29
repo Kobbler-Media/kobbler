@@ -21,14 +21,15 @@ use crate::LibraryEvent;
 use crate::file_link_mode::{AcquireQuery, FileLinkMode};
 use crate::images::{self, ImageEntry, endpoint_url};
 use crate::kobload::CreateDownloadRequest as KobloadDownloadRequest;
+use crate::library_delete::{FileFate, Outcome, delete_title};
+use crate::repositories::storage_usage::{LibraryKind, StorageUsage};
 use crate::repositories::{
     PaginationDirection, audio_tracks, external_subtitles, media_roots, movie_files,
-    movie_watch_states, movies, subtitle_tracks, wanted_attempts,
+    movie_watch_states, movies, storage_usage, subtitle_tracks, wanted_attempts,
 };
 use crate::routes::helpers::build_kobload_client;
-use crate::routes::library::helpers::{
-    NameCursor, decode_name_cursor, encode_name_cursor, paginated_window,
-};
+use crate::routes::library::helpers::{NameCursor, encode_name_cursor, paginated_window};
+use crate::routes::library::list_page::ListPage;
 use crate::routes::library::types::PaginatedResponse;
 use crate::routes::{AuthUser, PlaybackAuth};
 use crate::streaming::language::{Named, named};
@@ -97,6 +98,8 @@ struct MovieListResponse {
     created_at: OffsetDateTime,
     #[serde(with = "time::serde::rfc3339")]
     updated_at: OffsetDateTime,
+    #[serde(flatten)]
+    storage: StorageUsage,
 }
 
 #[derive(Debug, Serialize)]
@@ -334,6 +337,7 @@ pub async fn list_movies(
             sort: None,
             genre: params.genre.clone(),
             kids_only: auth.is_kids,
+            ..Default::default()
         };
         let mut before_rows = movies::list(&state.pool, &before_filters)
             .await
@@ -370,6 +374,7 @@ pub async fn list_movies(
             sort: None,
             genre: params.genre.clone(),
             kids_only: auth.is_kids,
+            ..Default::default()
         };
 
         let after_rows = movies::list(&state.pool, &after_filters)
@@ -406,7 +411,7 @@ pub async fn list_movies(
             None
         };
 
-        let mut items = to_movie_list_responses(combined);
+        let mut items = to_movie_list_responses(&state, &auth, combined).await?;
         let movie_ids: Vec<Uuid> = items.iter().map(|m| m.id).collect();
         if let Ok(ws) =
             movie_watch_states::list_for_movie_ids(&state.pool, &movie_ids, auth.user_id).await
@@ -421,33 +426,22 @@ pub async fn list_movies(
         }));
     }
 
-    // Normal cursor-based pagination
-    let direction = match params.direction.as_deref() {
-        Some("backward") => PaginationDirection::Backward,
-        _ => PaginationDirection::Forward,
-    };
-
-    let (cursor_title, cursor_id) = params
-        .cursor
-        .as_deref()
-        .and_then(decode_name_cursor)
-        .map(|c| (Some(c.name), Some(c.id)))
-        .unwrap_or((None, None));
-
-    let is_first_page = cursor_title.is_none();
-
-    // Cursor pagination only exists for title sort; the repo ignores cursors under
-    // any other sort, so a cursor there would make "load more" re-fetch page one.
-    let sort_by_title = params.sort.as_deref() != Some("created_at");
+    let page = ListPage::parse(
+        params.sort.as_deref(),
+        params.cursor.as_deref(),
+        params.direction.as_deref(),
+    );
 
     let filters = movies::MovieListFilters {
         want_status: params.want_status,
         is_in_library: params.is_in_library,
         search: params.search,
         limit: limit + 1, // +1 for has_more detection
-        cursor_title,
-        cursor_id,
-        direction,
+        cursor_title: page.cursor_title.clone(),
+        cursor_id: page.cursor_id,
+        direction: page.direction,
+        offset: page.offset,
+        watched_by: auth.watching_visible(),
         cursor_inclusive: false,
         sort: params.sort,
         genre: params.genre.clone(),
@@ -455,7 +449,7 @@ pub async fn list_movies(
     };
 
     // Count on first page only
-    let total_count = if is_first_page {
+    let total_count = if page.is_first() {
         Some(
             movies::count(&state.pool, &filters)
                 .await
@@ -469,33 +463,16 @@ pub async fn list_movies(
         .await
         .map_err(|e| AppError::Internal(format!("Failed to list movies: {e}")))?;
 
-    let (items, has_previous, has_next) = paginated_window(rows, limit, direction, is_first_page);
+    let (items, has_previous, has_next) =
+        paginated_window(rows, limit, page.direction, page.is_first());
 
-    let next_cursor = if has_next && sort_by_title {
-        items.last().map(|last| {
-            let sort = last.sort_title.as_deref().unwrap_or(&last.title);
-            encode_name_cursor(&NameCursor {
-                id: last.id,
-                name: sort.to_string(),
-            })
-        })
-    } else {
-        None
-    };
+    let (next_cursor, prev_cursor) =
+        page.cursors(&items, has_previous, has_next, |row| NameCursor {
+            id: row.id,
+            name: row.sort_title.as_deref().unwrap_or(&row.title).to_string(),
+        });
 
-    let prev_cursor = if has_previous && sort_by_title {
-        items.first().map(|first| {
-            let sort = first.sort_title.as_deref().unwrap_or(&first.title);
-            encode_name_cursor(&NameCursor {
-                id: first.id,
-                name: sort.to_string(),
-            })
-        })
-    } else {
-        None
-    };
-
-    let mut response_items = to_movie_list_responses(items);
+    let mut response_items = to_movie_list_responses(&state, &auth, items).await?;
     let movie_ids: Vec<Uuid> = response_items.iter().map(|m| m.id).collect();
     if let Ok(ws) =
         movie_watch_states::list_for_movie_ids(&state.pool, &movie_ids, auth.user_id).await
@@ -511,8 +488,22 @@ pub async fn list_movies(
     }))
 }
 
-fn to_movie_list_responses(rows: Vec<movies::MovieRow>) -> Vec<MovieListResponse> {
-    rows.into_iter()
+async fn to_movie_list_responses(
+    state: &AppState,
+    auth: &AuthUser,
+    rows: Vec<movies::MovieRow>,
+) -> Result<Vec<MovieListResponse>, AppError> {
+    let ids: Vec<Uuid> = rows.iter().map(|r| r.id).collect();
+    let usage = storage_usage::for_titles(
+        &state.pool,
+        LibraryKind::Movie,
+        &ids,
+        auth.watching_visible(),
+    )
+    .await
+    .map_err(|e| AppError::Internal(format!("Failed to load storage usage: {e}")))?;
+    Ok(rows
+        .into_iter()
         .map(|r| {
             let poster_url = endpoint_url(
                 &r.images,
@@ -545,9 +536,10 @@ fn to_movie_list_responses(rows: Vec<movies::MovieRow>) -> Vec<MovieListResponse
                 streamed_at: r.streamed_at,
                 created_at: r.created_at,
                 updated_at: r.updated_at,
+                storage: usage.get(&r.id).copied().unwrap_or_default(),
             }
         })
-        .collect()
+        .collect())
 }
 
 fn annotate_movie_list_with_watch_states(
@@ -803,73 +795,22 @@ pub async fn delete_movie(
     auth: AuthUser,
     Path(id): Path<Uuid>,
 ) -> Result<impl IntoResponse, AppError> {
-    // Capture title before delete for activity log
-    let movie_title = sqlx::query_scalar!("SELECT title FROM movies WHERE id = $1", id)
-        .fetch_optional(&state.pool)
-        .await
-        .ok()
-        .flatten();
-
-    // Collect file paths before CASCADE delete removes movie_files rows
-    let files = movie_files::list_by_movie(&state.pool, id)
-        .await
-        .unwrap_or_default();
-    let file_paths: Vec<String> = files.iter().map(|f| f.file_path.clone()).collect();
-    let file_ids: Vec<Uuid> = files.iter().map(|f| f.id).collect();
-
-    let deleted = movies::delete(&state.pool, id)
-        .await
-        .map_err(|e| AppError::Internal(format!("Failed to delete movie: {e}")))?;
-
-    if !deleted {
-        return Err(AppError::NotFound("Movie not found".into()));
-    }
-
-    // Watchlist rows are polymorphic, so nothing cascades them.
-    if let Err(e) = crate::repositories::watchlist::remove_for_media(&state.pool, "movie", id).await
-    {
-        tracing::warn!(error = %e, movie_id = %id, "failed to clear watchlist rows for deleted movie");
-    }
-
-    // Drop the persistent episode_cache/movie/{id}/ copy. Best-effort — the
-    // periodic gc job catches any stragglers.
-    if let Err(e) = crate::media_cache::episode_cache::remove(
-        &state.config.storage_root,
-        &crate::media_cache::episode_cache::MediaKind::Movie { movie_id: id },
+    let outcome = delete_title(
+        &state,
+        auth.user_id,
+        LibraryKind::Movie,
+        id,
+        FileFate::Delete,
     )
     .await
-    {
-        tracing::warn!(error = %e, movie_id = %id, "failed to remove episode_cache for deleted movie");
+    .map_err(|e| AppError::Internal(format!("Failed to delete movie: {e}")))?;
+    match outcome {
+        Outcome::Deleted(_) => Ok(StatusCode::NO_CONTENT),
+        Outcome::NotFound => Err(AppError::NotFound("Movie not found".into())),
+        Outcome::Stuck { reason, .. } => Err(AppError::Internal(format!(
+            "Failed to delete movie files: {reason}"
+        ))),
     }
-
-    let _ = state.library_events.send(LibraryEvent::movie_updated(id));
-
-    // Record activity
-    if let Some(title) = &movie_title {
-        crate::routes::library::helpers::record_activity(
-            &state.pool,
-            "deleted",
-            Some("movie"),
-            Some(id),
-            title,
-            None,
-            None,
-            None,
-            Some(auth.user_id),
-        )
-        .await;
-    }
-
-    // Best-effort cleanup of physical files, thumbnails, and per-file media_cache
-    crate::repositories::cleanup_replaced_files(&file_paths).await;
-    for fid in file_ids {
-        crate::repositories::cleanup_thumbnail_dir(&state.config.storage_root, fid).await;
-        if let Err(e) = crate::media_cache::remove_per_file(&state.config.storage_root, fid).await {
-            tracing::warn!(error = %e, file_id = %fid, "failed to remove per-file media_cache");
-        }
-    }
-
-    Ok(StatusCode::NO_CONTENT)
 }
 
 // =============================================================================

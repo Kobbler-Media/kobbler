@@ -53,6 +53,7 @@
   } from '#lib/services/eventstream.svelte.js';
 
   import {
+    type BookSort,
     loadLibrary,
     reloadLibraryInPlace,
     loadMoreBooks,
@@ -62,6 +63,8 @@
     loadDevices,
     showMessage
   } from '#lib/context/app.svelte.js';
+  import BulkDeleteModal from '#lib/components/shared/BulkDeleteModal.svelte';
+  import { isStorageSort, type StorageSortValue } from '#lib/utils/storage-sort.js';
   import { updateUrlParams } from '#lib/utils/url-state.js';
   import {
     captureScrollAnchor,
@@ -206,6 +209,11 @@
     (page.url.searchParams.get('ownership') as 'all' | 'owned' | 'wanted' | 'orphaned') || 'owned'
   );
 
+  const storageSort = $derived.by(() => {
+    const sort = page.url.searchParams.get('sort');
+    return isStorageSort(sort) ? sort : null;
+  });
+
   // Track current around value to detect changes
   let lastAround = $state<string | null>(null);
   $effect(() => {
@@ -232,8 +240,11 @@
   // Determine sort order based on filter
   // 'all' filter uses alphabetical (title) sort for proper pagination
   // 'recent' filter uses created_at sort to show newest first
-  const sortForFilter = (filter: string): 'title' | 'created_at' =>
-    filter === 'recent' ? 'created_at' : 'title';
+  // A storage order, when one is picked, overrides both
+  const sortForFilter = (filter: string): BookSort =>
+    storageSort ?? (filter === 'recent' ? 'created_at' : 'title');
+
+  let showBulkDelete = $state(false);
 
   // Track the last ownership filter to detect changes
   let lastOwnership = $state<string>('owned');
@@ -578,6 +589,23 @@
     }
   });
 
+  let lastStorageSort = $state<StorageSortValue | null>(null);
+  $effect(() => {
+    if (storageSort !== lastStorageSort) {
+      lastStorageSort = storageSort;
+      if (urlAround) return;
+      loadLibrary(
+        undefined,
+        searchQuery || undefined,
+        urlFilter,
+        undefined,
+        sortForFilter(urlFilter),
+        undefined,
+        urlOwnership
+      ).then(scrollContainerToTop);
+    }
+  });
+
   // Reload library when ownership changes
   $effect(() => {
     if (urlOwnership !== lastOwnership) {
@@ -887,36 +915,11 @@
     }
   };
 
-  const handleBulkDelete = async () => {
-    if (selected.size === 0) return;
-
-    const confirmed = confirm(`Delete ${selected.size} book(s)? This cannot be undone.`);
-    if (!confirmed) return;
-
-    loading = true;
-    try {
-      for (const bookId of selected) {
-        await api.deleteBook(bookId);
-      }
-      showMessage(`${selected.size} book(s) deleted`);
-      setSelection(new Set());
-      setShowDetails(false);
-      updateUrlParams({ book: null });
-      const sort = sortForFilter(urlFilter);
-      await loadLibrary(
-        undefined,
-        searchQuery || undefined,
-        urlFilter,
-        undefined,
-        sort,
-        undefined,
-        urlOwnership
-      );
-    } catch (e) {
-      showMessage(e instanceof Error ? e.message : 'Failed to delete books');
-    } finally {
-      loading = false;
-    }
+  const handleBulkDeleted = () => {
+    setSelection(new Set());
+    setShowDetails(false);
+    updateUrlParams({ book: null });
+    reloadPreservingScroll();
   };
 
   const handleOpenShelfPicker = () => {
@@ -1093,6 +1096,8 @@
       {showRefresh}
       filter={urlFilter}
       ownership={urlOwnership}
+      {storageSort}
+      onStorageSortChange={(sort) => updateUrlParams({ sort })}
       {searchQuery}
       onToggleBook={handleToggleBook}
       onLoadMore={handleLoadMore}
@@ -1321,13 +1326,24 @@
   onSync={handleForceResync}
   onSendToDevice={() => (showDevicePicker = true)}
   onAddToShelf={handleOpenShelfPicker}
-  onDelete={handleBulkDelete}
+  onDelete={() => (showBulkDelete = true)}
   onClear={() => {
     setSelection(new Set());
     setShowDetails(false);
     updateUrlParams({ book: null });
   }}
 />
+
+{#if showBulkDelete}
+  <BulkDeleteModal
+    kind="book"
+    noun="book"
+    titles={books.filter((b) => selected.has(b.id))}
+    notify={showMessage}
+    onDeleted={handleBulkDeleted}
+    onClose={() => (showBulkDelete = false)}
+  />
+{/if}
 
 <!-- Edit Modal -->
 {#if showEditModal && selectedBook}

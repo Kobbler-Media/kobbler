@@ -1,5 +1,6 @@
 //! Movie repository operations.
 
+use super::storage_usage::{LibraryKind, StorageSort};
 use super::{PaginationDirection, Result, normalize_video_rating};
 use crate::images::ImageMap;
 use crate::video_metadata::release_dates::ReleaseDatesByRegion;
@@ -129,7 +130,11 @@ pub struct MovieListFilters {
     pub direction: PaginationDirection,
     /// Include the cursor row itself in the result instead of paging past it.
     pub cursor_inclusive: bool,
-    /// "title" (default) or "created_at".
+    /// Whose watching a watched order goes by; everyone's when `None`.
+    pub watched_by: Option<Uuid>,
+    /// Rows to skip under every order but title, which pages by cursor instead.
+    pub offset: i64,
+    /// "title" (default), "created_at" or a [`StorageSort`].
     pub sort: Option<String>,
     pub genre: Option<String>,
     pub kids_only: bool,
@@ -367,23 +372,34 @@ pub async fn list<'e, E>(exec: E, filters: &MovieListFilters) -> Result<Vec<Movi
 where
     E: Executor<'e, Database = Postgres>,
 {
-    let mut sql = String::from(
+    let sort_by_created = filters.sort.as_deref() == Some("created_at");
+    let storage_sort = filters.sort.as_deref().and_then(StorageSort::parse);
+
+    let mut params: Vec<String> = Vec::new();
+    let mut filter_sql = String::new();
+    push_list_filters(&mut filter_sql, &mut params, filters);
+
+    let usage_join = storage_sort.as_ref().map_or_else(String::new, |_| {
+        LibraryKind::Movie.usage_join(
+            "movies.id",
+            &format!("SELECT movies.id FROM movies WHERE TRUE{filter_sql}"),
+            filters.watched_by,
+        )
+    });
+    let mut sql = format!(
         r#"
         SELECT id, title, sort_title, year, images, identifiers,
                EXISTS (SELECT 1 FROM movie_files mf WHERE mf.movie_id = movies.id) AS is_in_library,
                want_status, release_date, quality_profile_id,
                preferred_languages, alternate_titles, media_root_id, streamed_at, created_at, updated_at
-        FROM movies
-        WHERE TRUE
+        FROM movies{usage_join}
+        WHERE TRUE{filter_sql}
         "#,
     );
-    let mut params: Vec<String> = Vec::new();
-    push_list_filters(&mut sql, &mut params, filters);
-
-    let sort_by_created = filters.sort.as_deref() == Some("created_at");
 
     // Cursor-based pagination (only with title sort)
     if !sort_by_created
+        && storage_sort.is_none()
         && let (Some(cursor_title), Some(cursor_id)) = (&filters.cursor_title, filters.cursor_id)
     {
         let title_idx = params.len() + 1;
@@ -402,7 +418,10 @@ where
         params.push(cursor_id.to_string());
     }
 
-    if sort_by_created {
+    if let Some(sort) = storage_sort {
+        sql.push_str(" ORDER BY ");
+        sql.push_str(&sort.order_by("movies.id"));
+    } else if sort_by_created {
         sql.push_str(" ORDER BY created_at DESC, id DESC");
     } else {
         match filters.direction {
@@ -416,7 +435,7 @@ where
     }
 
     let limit_idx = params.len() + 1;
-    sql.push_str(&format!(" LIMIT ${}", limit_idx));
+    sql.push_str(&format!(" LIMIT ${} OFFSET {}", limit_idx, filters.offset));
 
     let mut q = sqlx::query(sqlx::AssertSqlSafe(sql.as_str()));
     for param in &params {

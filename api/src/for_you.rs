@@ -85,14 +85,19 @@ pub async fn history(pool: &PgPool, user_id: Uuid) -> sqlx::Result<Vec<HistoryEn
             JOIN movies m ON m.id = ws.movie_id
             WHERE ws.user_id = $1 AND (ws.watched OR ws.position_seconds > 0)
             UNION ALL
-            SELECT 'tv', s.identifiers->>'tmdb_id', s.title,
-                   CASE WHEN ws.source = 'local' THEN COALESCE(ws.watched_at, ws.updated_at)
-                        ELSE ws.watched_at END
-            FROM tv_watch_states ws
-            JOIN tv_episodes e ON e.id = ws.episode_id
-            JOIN tv_seasons se ON se.id = e.season_id
-            JOIN tv_shows s ON s.id = se.show_id
-            WHERE ws.user_id = $1 AND (ws.watched OR ws.position_seconds > 0)
+            SELECT 'tv', s.identifiers->>'tmdb_id', s.title, w.at
+            FROM (
+                SELECT se.show_id,
+                       MAX(CASE WHEN ws.source = 'local'
+                                THEN COALESCE(ws.watched_at, ws.updated_at)
+                                ELSE ws.watched_at END) AS at
+                FROM tv_watch_states ws
+                JOIN tv_episodes e ON e.id = ws.episode_id
+                JOIN tv_seasons se ON se.id = e.season_id
+                WHERE ws.user_id = $1 AND (ws.watched OR ws.position_seconds > 0)
+                GROUP BY se.show_id
+            ) w
+            JOIN tv_shows s ON s.id = w.show_id
             UNION ALL
             SELECT h.media_type, h.tmdb_id, COALESCE(h.title, h.name), h.last_watched
             FROM stremio_history_items h

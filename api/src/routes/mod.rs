@@ -44,6 +44,12 @@ impl AuthUser {
         }
     }
 
+    /// Whose watching this user may see: everyone's (`None`) for those who curate the library,
+    /// otherwise their own.
+    pub fn watching_visible(&self) -> Option<Uuid> {
+        self.require_contributor().is_err().then_some(self.user_id)
+    }
+
     /// Require at least contributor role (admin or contributor), returning 403 otherwise.
     pub fn require_contributor(&self) -> Result<(), RoleRejection> {
         if self.role == "admin" || self.role == "contributor" {

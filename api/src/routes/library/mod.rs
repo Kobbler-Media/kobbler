@@ -12,6 +12,7 @@ mod devices;
 mod genres;
 pub mod helpers;
 mod images;
+pub mod list_page;
 mod monitoring;
 pub mod search_download;
 mod series;

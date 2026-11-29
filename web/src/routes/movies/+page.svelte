@@ -148,16 +148,15 @@
    * scrollTop to the new (much shorter) content.
    */
   function reloadInPlace(): Promise<void> {
-    // `around` windows are always title-ordered server-side (cursor pagination only
-    // exists for that sort), so anchoring under any other sort would silently re-sort
-    // the page out from under the reader. Those sorts are a single page anyway.
-    if (movies.length === 0 || sort !== 'title') {
-      return loadMovies();
-    }
     const anchor = captureScrollAnchor();
+    const limit = Math.min(Math.max(movies.length, 50), 200);
+    // `around` windows are always title-ordered server-side, so anchoring under any other
+    // sort would silently re-sort the page out from under the reader.
+    if (movies.length === 0 || sort !== 'title') {
+      return loadMovies({ limit }).then(() => restoreScrollAnchor(anchor));
+    }
     const anchorIndex = anchor ? movies.findIndex((m) => m.id === anchor.id) : -1;
     const index = anchorIndex >= 0 ? anchorIndex : 0;
-    const limit = Math.min(Math.max(movies.length, 50), 200);
     const before = Math.min(index, Math.floor(limit / 2));
     return loadMovies({ around: movies[index].id, around_before: before, limit }).then(() =>
       restoreScrollAnchor(anchor)
@@ -275,6 +274,12 @@
     // A new sort is a new list: start it at the top, since the scroll
     // container keeps its offset across the swap.
     loadMovies().then(scrollContainerToTop);
+  }
+
+  function handleBulkDeleted() {
+    clearStack();
+    reloadInPlace();
+    loadAvailableLetters();
   }
 
   function handleSearch(query: string) {
@@ -574,6 +579,7 @@
   onLoadMore={loadMoreMovies}
   onLoadPrevious={loadPreviousMovies}
   onAdd={() => (showAddModal = true)}
+  onDeleted={handleBulkDeleted}
 />
 
 <ExpandableSidebar

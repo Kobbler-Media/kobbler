@@ -4,9 +4,15 @@
   import TvShowCard from '#lib/components/tv/TvShowCard.svelte';
   import TvBatchActions from '#lib/components/tv/TvBatchActions.svelte';
   import BidirectionalScroll from '#lib/components/BidirectionalScroll.svelte';
+  import BulkDeleteModal from '#lib/components/shared/BulkDeleteModal.svelte';
+  import LibrarySelectionBar from '#lib/components/shared/LibrarySelectionBar.svelte';
+  import LibrarySortSelect from '#lib/components/shared/LibrarySortSelect.svelte';
+  import { showMessage } from '#lib/context/app.svelte.js';
+  import { RowSelection } from '#lib/utils/row-selection.svelte.js';
+  import { isStorageSort, totalBytes, type StorageSortValue } from '#lib/utils/storage-sort.js';
 
   export type FilterValue = 'all' | 'monitored' | 'returning' | 'ended';
-  export type SortValue = 'title' | 'next_airing' | 'created_at';
+  export type SortValue = 'title' | 'next_airing' | 'created_at' | StorageSortValue;
 
   interface Props {
     shows: TvShow[];
@@ -19,6 +25,7 @@
     onSearch: (query: string) => void;
     onSelectShow: (show: TvShow) => void;
     onAdd: () => void;
+    onDeleted: () => void;
     onBulkUpdate?: (
       ids: string[],
       updates: { auto_want_mode?: string; quality_profile_id?: string | null }
@@ -43,6 +50,7 @@
     onSearch,
     onSelectShow,
     onAdd,
+    onDeleted,
     onBulkUpdate,
     availableLetters = [],
     onJumpToLetter,
@@ -54,8 +62,11 @@
   }: Props = $props();
 
   let localSearchQuery = $state(untrack(() => searchQuery) || '');
-  let selectionMode = $state(false);
-  let selectedIds = $state(new Set<string>());
+
+  const selection = new RowSelection();
+  let confirmDelete = $state(false);
+  const selectedShows = $derived(shows.filter((i) => selection.has(i.id)));
+  const showStorage = $derived(selection.active || isStorageSort(sort));
 
   const sectionTitle = $derived.by(() => {
     switch (filter) {
@@ -74,45 +85,30 @@
     totalCount != null ? `${totalCount} shows` : `${shows.length} shows`
   );
 
-  const showAlphaJump = $derived(sort === 'title' && !selectionMode && onJumpToLetter);
+  const showAlphaJump = $derived(sort === 'title' && !selection.active && onJumpToLetter);
 
   const handleLetterClick = (letter: string | null) => {
     onJumpToLetter?.(letter);
   };
 
-  function toggleSelectionMode() {
-    selectionMode = !selectionMode;
-    if (!selectionMode) {
-      selectedIds = new Set();
-    }
-  }
-
-  function handleToggleSelect(show: TvShow) {
-    const next = new Set(selectedIds);
-    if (next.has(show.id)) {
-      next.delete(show.id);
+  function handleSelect(show: TvShow, event: MouseEvent) {
+    if (selection.active) {
+      selection.toggle(show.id, shows, event.shiftKey);
     } else {
-      next.add(show.id);
+      onSelectShow(show);
     }
-    selectedIds = next;
-  }
-
-  function handleSelectAll() {
-    selectedIds = new Set(shows.map((s) => s.id));
-  }
-
-  function handleClearSelection() {
-    selectedIds = new Set();
   }
 
   function handleBulkApply(updates: {
     auto_want_mode?: string;
     quality_profile_id?: string | null;
   }) {
-    if (selectedIds.size === 0) return;
-    onBulkUpdate?.([...selectedIds], updates);
-    selectionMode = false;
-    selectedIds = new Set();
+    if (selectedShows.length === 0) return;
+    onBulkUpdate?.(
+      selectedShows.map((s) => s.id),
+      updates
+    );
+    selection.toggleMode();
   }
 
   const ALPHABET = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ#'.split('');
@@ -156,15 +152,15 @@
         </button>
       </div>
       <div class="sort-controls">
-        <select
-          class="sort-select"
+        <LibrarySortSelect
           value={sort}
-          onchange={(e) => onSortChange((e.target as HTMLSelectElement).value as SortValue)}
-        >
-          <option value="title">A-Z</option>
-          <option value="next_airing">Next Airing</option>
-          <option value="created_at">Recently Added</option>
-        </select>
+          options={[
+            { value: 'title', label: 'A-Z' },
+            { value: 'next_airing', label: 'Next Airing' },
+            { value: 'created_at', label: 'Recently Added' }
+          ]}
+          onChange={onSortChange}
+        />
       </div>
     </div>
 
@@ -205,14 +201,14 @@
 
       <button
         class="icon-btn"
-        class:active={selectionMode}
+        class:active={selection.active}
         type="button"
-        title={selectionMode ? 'Exit selection' : 'Select shows'}
-        aria-label={selectionMode ? 'Exit selection' : 'Select shows'}
-        onclick={toggleSelectionMode}
+        title={selection.active ? 'Exit selection' : 'Select shows'}
+        aria-label={selection.active ? 'Exit selection' : 'Select shows'}
+        onclick={() => selection.toggleMode()}
       >
         <span class="material-icons-outlined" style="font-size: 18px;">
-          {selectionMode ? 'close' : 'checklist'}
+          {selection.active ? 'close' : 'checklist'}
         </span>
       </button>
 
@@ -228,14 +224,16 @@
     </div>
   </div>
 
-  {#if selectionMode}
-    <TvBatchActions
-      selectedCount={selectedIds.size}
-      {loading}
-      onSelectAll={handleSelectAll}
-      onClearSelection={handleClearSelection}
-      onApply={handleBulkApply}
-    />
+  {#if selection.active}
+    <LibrarySelectionBar
+      count={selectedShows.length}
+      bytes={totalBytes(selectedShows)}
+      onSelectAll={() => selection.selectMany(shows)}
+      onClear={() => selection.clear()}
+      onDelete={() => (confirmDelete = true)}
+    >
+      <TvBatchActions selectedCount={selectedShows.length} {loading} onApply={handleBulkApply} />
+    </LibrarySelectionBar>
   {/if}
 
   {#if loading && shows.length === 0}
@@ -263,10 +261,10 @@
           {#each shows as show (show.id)}
             <TvShowCard
               {show}
-              {selectionMode}
-              selected={selectedIds.has(show.id)}
-              onSelect={onSelectShow}
-              onToggleSelect={handleToggleSelect}
+              selectionMode={selection.active}
+              selected={selection.has(show.id)}
+              {showStorage}
+              onSelect={handleSelect}
             />
           {/each}
         </section>
@@ -303,6 +301,7 @@
     }
 
     .toolbar-left {
+      flex-wrap: wrap;
       display: flex;
       align-items: center;
       gap: 12px;
@@ -348,26 +347,6 @@
     .sort-controls {
       display: flex;
       align-items: center;
-    }
-
-    .sort-select {
-      appearance: none;
-      background: var(--card);
-      border: 1px solid var(--ring);
-      border-radius: 6px;
-      padding: 6px 28px 6px 10px;
-      font-size: 12px;
-      font-weight: 600;
-      color: var(--muted);
-      cursor: pointer;
-      background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='6' viewBox='0 0 10 6'%3E%3Cpath d='M0 0l5 6 5-6z' fill='%23888'/%3E%3C/svg%3E");
-      background-repeat: no-repeat;
-      background-position: right 8px center;
-    }
-
-    .sort-select:hover {
-      color: var(--ink);
-      border-color: var(--accent);
     }
 
     .search-box {
@@ -579,3 +558,17 @@
     }
   </style>
 </div>
+
+{#if confirmDelete}
+  <BulkDeleteModal
+    kind="show"
+    noun="show"
+    titles={selectedShows}
+    notify={showMessage}
+    onDeleted={() => {
+      selection.clear();
+      onDeleted();
+    }}
+    onClose={() => (confirmDelete = false)}
+  />
+{/if}

@@ -11,6 +11,7 @@
     scrollItemToTop
   } from '#lib/utils/scroll-anchor.js';
   import TvShowsPage from '#lib/components/pages/TvShowsPage.svelte';
+  import { isStorageSort } from '#lib/utils/storage-sort.js';
   import VideoSearchModal from '#lib/components/movies/VideoSearchModal.svelte';
   import TvShowDetailsPanel from '#lib/components/tv/TvShowDetailsPanel.svelte';
   import TvShowForm from '#lib/components/tv/TvShowForm.svelte';
@@ -58,11 +59,11 @@
       : 'all'
   );
 
-  const sort = $derived(
-    VALID_SORTS.includes(page.url.searchParams.get('sort') as SortValue)
-      ? (page.url.searchParams.get('sort') as SortValue)
-      : 'title'
-  );
+  const sort = $derived.by((): SortValue => {
+    const param = page.url.searchParams.get('sort');
+    if (isStorageSort(param)) return param;
+    return VALID_SORTS.find((s) => s === param) ?? 'title';
+  });
 
   const searchQuery = $derived(page.url.searchParams.get('q') || '');
   const urlAround = $derived(page.url.searchParams.get('around'));
@@ -181,16 +182,15 @@
    * to fling the page somewhere random.
    */
   function reloadInPlace(): Promise<void> {
-    // `around` windows are always title-ordered server-side (cursor pagination only
-    // exists for that sort), so anchoring under any other sort would silently re-sort
-    // the page out from under the reader. Those sorts are a single page anyway.
-    if (shows.length === 0 || sort !== 'title') {
-      return loadShows();
-    }
     const anchor = captureScrollAnchor();
+    const limit = Math.min(Math.max(shows.length, 50), 200);
+    // `around` windows are always title-ordered server-side, so anchoring under any other
+    // sort would silently re-sort the page out from under the reader.
+    if (shows.length === 0 || sort !== 'title') {
+      return loadShows({ limit }).then(() => restoreScrollAnchor(anchor));
+    }
     const anchorIndex = anchor ? shows.findIndex((s) => s.id === anchor.id) : -1;
     const index = anchorIndex >= 0 ? anchorIndex : 0;
-    const limit = Math.min(Math.max(shows.length, 50), 200);
     const before = Math.min(index, Math.floor(limit / 2));
     return loadShows({ around: shows[index].id, around_before: before, limit }).then(() =>
       restoreScrollAnchor(anchor)
@@ -319,6 +319,12 @@
     } catch (e) {
       showMessage(e instanceof Error ? e.message : 'Failed to bulk update shows');
     }
+  }
+
+  function handleBulkDeleted() {
+    clearStack();
+    reloadInPlace();
+    loadAvailableLetters();
   }
 
   function handleSearch(query: string) {
@@ -882,6 +888,7 @@
   onLoadMore={loadMoreShows}
   onLoadPrevious={loadPreviousShows}
   onAdd={() => (showAddModal = true)}
+  onDeleted={handleBulkDeleted}
 />
 
 <ExpandableSidebar

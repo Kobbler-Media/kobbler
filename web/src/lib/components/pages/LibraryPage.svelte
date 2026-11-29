@@ -3,6 +3,9 @@
   import type { Book, LoadState, BookSelectHandler } from '#lib/types.js';
   import BookCard from '#lib/components/BookCard.svelte';
   import BidirectionalScroll from '#lib/components/BidirectionalScroll.svelte';
+  import LibrarySortSelect from '#lib/components/shared/LibrarySortSelect.svelte';
+  import { formatSize } from '#lib/utils/format.js';
+  import { isStorageSort, totalBytes, type StorageSortValue } from '#lib/utils/storage-sort.js';
   import { createDelayedLoading } from '#lib/utils/delayed-loading.svelte.js';
 
   type BrowseFilter = 'all' | 'recent' | 'pending' | 'synced';
@@ -22,6 +25,9 @@
     // URL-driven state
     filter?: BrowseFilter;
     ownership?: OwnershipFilter;
+    /** Null when the filter tab decides the order. */
+    storageSort?: StorageSortValue | null;
+    onStorageSortChange: (sort: StorageSortValue | null) => void;
     searchQuery?: string;
     // Callbacks
     onToggleBook: BookSelectHandler;
@@ -56,6 +62,8 @@
     showRefresh,
     filter = 'recent',
     ownership = 'all',
+    storageSort = null,
+    onStorageSortChange,
     searchQuery = '',
     onToggleBook,
     onLoadMore,
@@ -87,6 +95,9 @@
   // Use props for view state (URL-driven)
   const browseFilter = $derived(filter);
   const ownershipFilter = $derived(ownership);
+
+  const showStorage = $derived(multiSelect || storageSort !== null);
+  const selectedBytes = $derived(totalBytes(books.filter((b) => selected.has(b.id))));
 
   const setFilter = (f: BrowseFilter) => {
     if (onNavigate) {
@@ -186,6 +197,14 @@
         </button>
       {/if}
     </div>
+
+    <!-- A search ranks by relevance, so an order would not apply to it. -->
+    <LibrarySortSelect
+      value={storageSort ?? 'default'}
+      options={[{ value: 'default', label: browseFilter === 'recent' ? 'Recently Added' : 'A-Z' }]}
+      disabled={localSearchQuery.trim() !== ''}
+      onChange={(sort) => onStorageSortChange(isStorageSort(sort) ? sort : null)}
+    />
   </div>
 
   <div class="toolbar-right">
@@ -292,6 +311,9 @@
               : 'Wanted Books'}
     </h2>
     <div class="section-row">
+      {#if multiSelect && selectedBytes > 0}
+        <span>{formatSize(selectedBytes)} selected</span>
+      {/if}
       <span>{booksTotal} books</span>
     </div>
   </div>
@@ -306,14 +328,14 @@
     >
       <section class="library-grid" class:large={viewSize === 'large'}>
         {#each books as book (book.id)}
-          <BookCard {book} selected={selected.has(book.id)} onSelect={onToggleBook} />
+          <BookCard {book} selected={selected.has(book.id)} {showStorage} onSelect={onToggleBook} />
         {/each}
       </section>
     </BidirectionalScroll>
   </div>
 
   <!-- Alpha Jump Bar (fixed right edge) -->
-  {#if browseFilter === 'all'}
+  {#if browseFilter === 'all' && storageSort === null}
     {@const availableSet = new Set(availableLetters)}
     <aside class="alpha-jump">
       <button type="button" class="alpha-btn" onclick={() => handleLetterClick(null)}>*</button>
@@ -342,6 +364,7 @@
   }
 
   .toolbar-left {
+    flex-wrap: wrap;
     display: flex;
     align-items: center;
     gap: 12px;

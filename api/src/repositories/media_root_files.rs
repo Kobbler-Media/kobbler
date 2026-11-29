@@ -1805,6 +1805,94 @@ where
     Ok(result.rows_affected() > 0)
 }
 
+/// Forget files by path; the ids of those forgotten.
+pub async fn delete_by_paths<'e, E>(exec: E, paths: &[String]) -> Result<Vec<Uuid>>
+where
+    E: Executor<'e, Database = Postgres>,
+{
+    let ids = sqlx::query_scalar!(
+        "DELETE FROM media_root_files WHERE file_path = ANY($1) RETURNING id",
+        paths,
+    )
+    .fetch_all(exec)
+    .await?;
+    Ok(ids)
+}
+
+/// Whether any library title has a file under this path prefix, or a scan found one there
+/// that is still to be placed.
+pub async fn folder_is_in_use<'e, E>(exec: E, prefix: &str) -> Result<bool>
+where
+    E: Executor<'e, Database = Postgres>,
+{
+    let in_use = sqlx::query_scalar!(
+        r#"
+        SELECT EXISTS (SELECT 1 FROM movie_files WHERE starts_with(file_path, $1))
+            OR EXISTS (SELECT 1 FROM tv_episode_files WHERE starts_with(file_path, $1))
+            OR EXISTS (
+                SELECT 1 FROM book_files
+                WHERE starts_with(file_path, $1) OR starts_with(source_path, $1)
+            )
+            OR EXISTS (
+                SELECT 1 FROM audiobook_files
+                WHERE starts_with(file_path, $1) OR starts_with(source_path, $1)
+            )
+            OR EXISTS (
+                SELECT 1 FROM media_root_files
+                WHERE starts_with(file_path, $1) AND available
+                  AND match_status NOT IN ('added', 'ignored')
+            ) AS "in_use!"
+        "#,
+        prefix,
+    )
+    .fetch_one(exec)
+    .await?;
+    Ok(in_use)
+}
+
+pub async fn count_known<'e, E>(exec: E, paths: &[String]) -> Result<i64>
+where
+    E: Executor<'e, Database = Postgres>,
+{
+    let count = sqlx::query_scalar!(
+        r#"SELECT COUNT(*) AS "count!" FROM media_root_files WHERE file_path = ANY($1)"#,
+        paths,
+    )
+    .fetch_one(exec)
+    .await?;
+    Ok(count)
+}
+
+/// Forget every file under a path prefix; the ids of those forgotten.
+pub async fn delete_under<'e, E>(exec: E, prefix: &str) -> Result<Vec<Uuid>>
+where
+    E: Executor<'e, Database = Postgres>,
+{
+    let ids = sqlx::query_scalar!(
+        "DELETE FROM media_root_files WHERE starts_with(file_path, $1) RETURNING id",
+        prefix,
+    )
+    .fetch_all(exec)
+    .await?;
+    Ok(ids)
+}
+
+/// Ignore files whose title was removed from the library while they stay on disk.
+pub async fn ignore_by_paths<'e, E>(exec: E, paths: &[String]) -> Result<()>
+where
+    E: Executor<'e, Database = Postgres>,
+{
+    sqlx::query!(
+        "UPDATE media_root_files
+         SET match_status = 'ignored', entity_type = NULL, entity_id = NULL, updated_at = NOW()
+         WHERE file_path = ANY($1)",
+        paths,
+    )
+    .execute(exec)
+    .await?;
+    Ok(())
+}
+
 /// Reassign entity_id for a media_root_files entry matching a file path.
 /// Used when a book file is moved to a different book to keep media_root_files in sync.
 pub async fn reassign_entity_by_path<'e, E>(

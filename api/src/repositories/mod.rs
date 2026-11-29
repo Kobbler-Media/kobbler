@@ -113,6 +113,7 @@ pub mod series;
 pub mod shelf_items;
 pub mod shelves;
 pub mod skip_detect_candidates;
+pub mod storage_usage;
 pub mod stremio_accounts;
 pub mod stremio_continue;
 pub mod stremio_history;
@@ -153,6 +154,24 @@ pub enum RepositoryError {
 
 /// Result type for repository operations.
 pub type Result<T> = std::result::Result<T, RepositoryError>;
+
+/// Where a book's file is, and the original it was imported from when that is kept too.
+#[derive(Debug)]
+pub struct DiskFile {
+    pub id: uuid::Uuid,
+    pub file_path: String,
+    pub source_path: Option<String>,
+}
+
+impl DiskFile {
+    pub fn paths(&self) -> impl Iterator<Item = &str> {
+        std::iter::once(self.file_path.as_str()).chain(
+            self.source_path
+                .as_deref()
+                .filter(|source| *source != self.file_path),
+        )
+    }
+}
 
 /// Best-effort deletion of physical files from disk.
 /// Logs warnings on failure but never propagates errors.

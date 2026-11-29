@@ -6,28 +6,44 @@ use axum::{
     http::StatusCode,
     response::IntoResponse,
 };
-use std::path::PathBuf;
+use std::collections::HashMap;
 use tokio::fs;
 use uuid::Uuid;
 
 use crate::AppState;
 use crate::events::LibraryEvent;
+use crate::library_delete::{FileFate, Outcome, delete_title};
+use crate::repositories::storage_usage::{LibraryKind, StorageSort, StorageUsage};
 use crate::repositories::{
     PaginationDirection, audiobook_files, authors, book_files, book_ingest_source, books,
-    entitlements, genres, ingest_queue, media_root_files, reading_states, series, shelf_items,
+    entitlements, genres, ingest_queue, media_root_files, series, shelf_items, storage_usage,
 };
 use crate::routes::AuthUser;
 
 use super::helpers::{
     Cursor, NameCursor, book_cover_url, decode_cursor, decode_name_cursor, encode_cursor,
     encode_name_cursor, extracted_cover_url, fetch_author_ids, normalize_optional_string,
-    parse_flexible_date, parse_search_query, record_activity, record_event,
+    parse_flexible_date, parse_search_query, record_event,
 };
+use super::list_page::{decode_offset_cursor, encode_offset_cursor};
 use super::types::{
     AudioFileInfo, AudioSummary, AvailableLettersQuery, AvailableLettersResponse,
     BookCreateRequest, BookFileInfo, BookFilesResponse, BookUpdate, DebugQuery, FirstByLetterQuery,
     FirstByLetterResponse, LibraryBook, ListBooksQuery, PaginatedResponse,
 };
+
+async fn book_usage(
+    state: &AppState,
+    auth: &AuthUser,
+    ids: &[Uuid],
+) -> HashMap<Uuid, StorageUsage> {
+    storage_usage::for_titles(&state.pool, LibraryKind::Book, ids, auth.watching_visible())
+        .await
+        .unwrap_or_else(|e| {
+            tracing::warn!(error = %e, "failed to load book storage usage");
+            HashMap::new()
+        })
+}
 
 /// Batch request for book operations
 #[derive(serde::Deserialize)]
@@ -62,6 +78,7 @@ pub async fn list_books(
         .as_deref()
         .map(books::BookSortField::parse)
         .unwrap_or(books::BookSortField::Title);
+    let storage_sort = params.sort.as_deref().and_then(StorageSort::parse);
 
     // Try MeiliSearch first for typo-tolerant search, fall back to ILIKE
     // When searching, we use offset-based pagination with MeiliSearch
@@ -165,6 +182,8 @@ pub async fn list_books(
             has_audiobook: params.has_audiobook,
             format: format_filter.clone(),
             orphaned: params.orphaned,
+            storage: None,
+            watched_by: None,
             limit: before_limit + 1, // +1 to detect if there are more
         };
         let before_rows = match books::list_with_filters(&state.pool, &before_filter).await {
@@ -200,6 +219,8 @@ pub async fn list_books(
             has_audiobook: params.has_audiobook,
             format: format_filter.clone(),
             orphaned: params.orphaned,
+            storage: None,
+            watched_by: None,
             limit: after_limit + 1, // +1 to detect if there are more
         };
         let after_rows = match books::list_with_filters(&state.pool, &after_filter).await {
@@ -223,6 +244,7 @@ pub async fn list_books(
         let window_last_cursor = combined.last().map(|r| encode_row_cursor(r, sort_field));
 
         let book_ids: Vec<_> = combined.iter().map(|r| r.id).collect();
+        let usage = book_usage(&state, &auth, &book_ids).await;
         let mut shelf_map =
             shelf_items::list_shelves_for_books(&state.pool, auth.user_id, &book_ids)
                 .await
@@ -266,6 +288,7 @@ pub async fn list_books(
                     has_audiobook: row.has_audiobook,
                     media_root_id: row.media_root_id,
                     series_memberships: None,
+                    storage: usage.get(&row.id).copied().unwrap_or_default(),
                 }
             })
             .collect();
@@ -296,7 +319,13 @@ pub async fn list_books(
 
     // Normal cursor-based pagination
     // Decode cursor based on sort field
+    let offset = params
+        .cursor
+        .as_deref()
+        .and_then(decode_offset_cursor)
+        .unwrap_or(0);
     let cursor = params.cursor.as_deref().and_then(|c| match sort_field {
+        _ if storage_sort.is_some() => None,
         books::BookSortField::Title => {
             decode_name_cursor(c).map(|nc| books::BookCursor::Title(nc.name, nc.id))
         }
@@ -304,7 +333,7 @@ pub async fn list_books(
             decode_cursor(c).map(|tc| books::BookCursor::CreatedAt(tc.ts, tc.id))
         }
     });
-    let is_first_page = cursor.is_none();
+    let is_first_page = cursor.is_none() && offset == 0;
 
     let filter = books::BookListFilter {
         user_id: auth.user_id,
@@ -319,6 +348,8 @@ pub async fn list_books(
         has_audiobook: params.has_audiobook,
         format: format_filter,
         orphaned: params.orphaned,
+        storage: storage_sort.clone().map(|sort| (sort, offset)),
+        watched_by: auth.watching_visible(),
         limit: limit + 1, // +1 to detect if there are more
     };
 
@@ -355,9 +386,13 @@ pub async fn list_books(
 
     // Cursors are encoded from the rows: LibraryBook drops the sort key.
     let page_first_cursor = rows.first().map(|r| encode_row_cursor(r, sort_field));
-    let page_last_cursor = rows.last().map(|r| encode_row_cursor(r, sort_field));
+    let page_last_cursor = match storage_sort {
+        Some(_) => Some(encode_offset_cursor(offset + rows.len() as i64)),
+        None => rows.last().map(|r| encode_row_cursor(r, sort_field)),
+    };
 
     let book_ids: Vec<_> = rows.iter().map(|r| r.id).collect();
+    let usage = book_usage(&state, &auth, &book_ids).await;
     let mut shelf_map = shelf_items::list_shelves_for_books(&state.pool, auth.user_id, &book_ids)
         .await
         .unwrap_or_default();
@@ -400,6 +435,7 @@ pub async fn list_books(
                 has_audiobook: row.has_audiobook,
                 media_root_id: row.media_root_id,
                 series_memberships: None,
+                storage: usage.get(&row.id).copied().unwrap_or_default(),
             }
         })
         .collect();
@@ -513,6 +549,10 @@ pub async fn get_book(
                 has_audiobook: row.has_audiobook,
                 media_root_id: row.media_root_id,
                 series_memberships,
+                storage: book_usage(&state, &auth, &[row.id])
+                    .await
+                    .remove(&row.id)
+                    .unwrap_or_default(),
             };
             AxumJson(book).into_response()
         }
@@ -957,122 +997,25 @@ pub async fn delete_book(
         Ok(id) => id,
         Err(_) => return (StatusCode::BAD_REQUEST, "invalid book id").into_response(),
     };
-
-    // Check if book exists and get want_status + title for cleanup / activity log
-    let (want_status, book_title): (Option<String>, String) = match sqlx::query!(
-        "SELECT want_status, title FROM books WHERE id = $1",
-        book_id
+    match delete_title(
+        &state,
+        auth.user_id,
+        LibraryKind::Book,
+        book_id,
+        FileFate::Keep,
     )
-    .fetch_optional(&state.pool)
     .await
     {
-        Ok(Some(row)) => (Some(row.want_status), row.title),
-        Ok(None) => return (StatusCode::NOT_FOUND, "book not found").into_response(),
-        Err(e) => {
-            tracing::error!(error = %e, "failed to check book existence");
-            return (StatusCode::INTERNAL_SERVER_ERROR, "database error").into_response();
+        Ok(Outcome::Deleted(_)) => StatusCode::NO_CONTENT.into_response(),
+        Ok(Outcome::NotFound) => (StatusCode::NOT_FOUND, "book not found").into_response(),
+        Ok(Outcome::Stuck { reason, .. }) => {
+            (StatusCode::INTERNAL_SERVER_ERROR, reason).into_response()
         }
-    };
-
-    // Clean up watch patterns for books with active want statuses
-    if matches!(
-        want_status.as_deref(),
-        Some("wanted" | "searching" | "downloading" | "watching")
-    ) {
-        crate::wanted::book_source::delete_book_patterns(state.nats.publisher(), book_id).await;
-    }
-
-    // Start a transaction to delete all related data
-    let mut tx = match state.pool.begin().await {
-        Ok(tx) => tx,
         Err(e) => {
-            tracing::error!(error = %e, "failed to begin transaction for delete book");
-            return (StatusCode::INTERNAL_SERVER_ERROR, "database error").into_response();
+            tracing::error!(error = %e, %book_id, "failed to delete book");
+            (StatusCode::INTERNAL_SERVER_ERROR, "failed to delete book").into_response()
         }
-    };
-
-    // Delete all related data in the correct order (respecting foreign key constraints)
-    // Note: shelf_items, entitlements, reading_states, book_authors, book_files reference books
-
-    // Delete shelf items
-    if let Err(e) = shelf_items::delete_by_book(&mut *tx, book_id).await {
-        tracing::error!(error = %e, book_id = %book_id, "failed to delete shelf items");
-        let _ = tx.rollback().await;
-        return (StatusCode::INTERNAL_SERVER_ERROR, "failed to delete book").into_response();
     }
-
-    // Delete entitlements
-    if let Err(e) = entitlements::delete_by_book(&mut *tx, book_id).await {
-        tracing::error!(error = %e, book_id = %book_id, "failed to delete entitlements");
-        let _ = tx.rollback().await;
-        return (StatusCode::INTERNAL_SERVER_ERROR, "failed to delete book").into_response();
-    }
-
-    // Delete reading states
-    if let Err(e) = reading_states::delete_by_book(&mut *tx, book_id).await {
-        tracing::error!(error = %e, book_id = %book_id, "failed to delete reading states");
-        let _ = tx.rollback().await;
-        return (StatusCode::INTERNAL_SERVER_ERROR, "failed to delete book").into_response();
-    }
-
-    // Delete book authors
-    if let Err(e) = authors::clear_book_authors(&mut *tx, book_id).await {
-        tracing::error!(error = %e, book_id = %book_id, "failed to delete book authors");
-        let _ = tx.rollback().await;
-        return (StatusCode::INTERNAL_SERVER_ERROR, "failed to delete book").into_response();
-    }
-
-    // Delete book files
-    if let Err(e) = book_files::delete_by_book(&mut *tx, book_id).await {
-        tracing::error!(error = %e, book_id = %book_id, "failed to delete book files");
-        let _ = tx.rollback().await;
-        return (StatusCode::INTERNAL_SERVER_ERROR, "failed to delete book").into_response();
-    }
-
-    // Delete the book itself
-    if let Err(e) = books::delete(&mut *tx, book_id).await {
-        tracing::error!(error = %e, book_id = %book_id, "failed to delete book");
-        let _ = tx.rollback().await;
-        return (StatusCode::INTERNAL_SERVER_ERROR, "failed to delete book").into_response();
-    }
-
-    // Commit the transaction
-    if let Err(e) = tx.commit().await {
-        tracing::error!(error = %e, book_id = %book_id, "failed to commit delete transaction");
-        return (StatusCode::INTERNAL_SERVER_ERROR, "failed to delete book").into_response();
-    }
-
-    // Delete cover from blob storage if it exists
-    let covers_dir = PathBuf::from("data/covers");
-    let cover_path = covers_dir.join(format!("{}.jpg", book_id));
-    if cover_path.exists()
-        && let Err(e) = fs::remove_file(&cover_path).await
-    {
-        tracing::warn!(error = %e, book_id = %book_id, "failed to delete cover file");
-        // Continue anyway - cover deletion is not critical
-    }
-
-    tracing::info!(book_id = %book_id, "deleted book and all associated data");
-    record_event(&state, "book.delete", Some(book_id), "ok", None, None).await;
-    record_activity(
-        &state.pool,
-        "deleted",
-        Some("book"),
-        Some(book_id),
-        &book_title,
-        None,
-        None,
-        None,
-        Some(auth.user_id),
-    )
-    .await;
-
-    // Broadcast library updated event with book_id so search index deletes the entry
-    let _ = state
-        .library_events
-        .send(LibraryEvent::library_updated(Some(book_id)));
-
-    StatusCode::NO_CONTENT.into_response()
 }
 
 pub async fn touch_books(

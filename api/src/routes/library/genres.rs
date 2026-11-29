@@ -98,6 +98,7 @@ pub async fn list_genre_books(
                 has_audiobook: row.has_audiobook,
                 media_root_id: row.media_root_id,
                 series_memberships: None,
+                storage: Default::default(),
             }
         })
         .collect();

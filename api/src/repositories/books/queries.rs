@@ -2,6 +2,7 @@
 
 use super::Result;
 use crate::images::ImageMap;
+use crate::repositories::storage_usage::{LibraryKind, StorageSort};
 use serde_json::Value;
 use sqlx::{Executor, Postgres, Row};
 use time::OffsetDateTime;
@@ -702,6 +703,26 @@ where
         title: r.title,
         authors: r.authors,
     }))
+}
+
+#[derive(Debug)]
+pub struct BookWantState {
+    pub title: String,
+    pub want_status: String,
+}
+
+pub async fn get_wanted_state<'e, E>(exec: E, book_id: Uuid) -> Result<Option<BookWantState>>
+where
+    E: Executor<'e, Database = Postgres>,
+{
+    let row = sqlx::query_as!(
+        BookWantState,
+        "SELECT title, want_status FROM books WHERE id = $1",
+        book_id,
+    )
+    .fetch_optional(exec)
+    .await?;
+    Ok(row)
 }
 
 /// Check if a book is one someone wanted and is not yet in the library.
@@ -1733,6 +1754,10 @@ pub struct BookListFilter {
     pub format: Option<String>,
     /// Filter to books with no media root (orphaned).
     pub orphaned: Option<bool>,
+    /// Orders by disk use instead of `sort_field`, starting this many rows in.
+    pub storage: Option<(StorageSort, i64)>,
+    /// Whose watching a watched order goes by; everyone's when `None`.
+    pub watched_by: Option<Uuid>,
     /// Limit results (fetches limit+1 for has_more).
     pub limit: i64,
 }
@@ -1895,6 +1920,19 @@ where
         format!("WHERE {}", where_parts.join(" AND "))
     };
 
+    let usage_join = filter.storage.as_ref().map_or_else(String::new, |_| {
+        LibraryKind::Book.usage_join(
+            "b.id",
+            &format!("SELECT b.id FROM books b {where_clause}"),
+            filter.watched_by,
+        )
+    });
+    let usage_group = if filter.storage.is_some() {
+        ", usage.title_id, usage.size_bytes, usage.file_date, usage.last_watched"
+    } else {
+        ""
+    };
+
     // Build ORDER BY clause - use relevance ordering when search_ids provided
     let order_clause = if use_relevance_order {
         // Use array_position to preserve MeiliSearch's relevance ordering
@@ -1903,6 +1941,8 @@ where
             "array_position(${}::uuid[], b.id), b.id",
             search_ids_param_idx.unwrap()
         )
+    } else if let Some((sort, offset)) = &filter.storage {
+        format!("{} OFFSET {offset}", sort.order_by("b.id"))
     } else {
         format!("{} {}, b.id {}", sort_col, order_dir, order_dir)
     };
@@ -1911,8 +1951,9 @@ where
         r#"
         SELECT {select}
         {joins}
+        {usage_join}
         {where_clause}
-        GROUP BY b.id, bs.series_id, bs.series_index, s.name
+        GROUP BY b.id, bs.series_id, bs.series_index, s.name{usage_group}
         HAVING {having}
         ORDER BY {order_clause}
         LIMIT ${limit_param}

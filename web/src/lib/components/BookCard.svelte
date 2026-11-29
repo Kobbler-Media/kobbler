@@ -4,14 +4,16 @@
   import { statusChip } from '#lib/utils/chip-mappings.js';
   import IconChip from '#lib/components/shared/IconChip.svelte';
   import MediaCard from '#lib/components/shared/MediaCard.svelte';
+  import { storageLabel, watchedLabel } from '#lib/utils/storage-sort.js';
 
   interface Props {
     book: Book;
     selected: boolean;
+    showStorage?: boolean;
     onSelect: BookSelectHandler;
   }
 
-  let { book, selected, onSelect }: Props = $props();
+  let { book, selected, showStorage = false, onSelect }: Props = $props();
 
   const isWanted = $derived(
     book.want_status === 'wanted' ||
@@ -72,5 +74,9 @@
     <div class="card-accent">
       {book.series_name}{book.series_index != null ? ` #${book.series_index}` : ''}
     </div>
+  {/if}
+  {#if showStorage}
+    <div class="card-sub">{storageLabel(book)}</div>
+    <div class="card-sub">{watchedLabel(book, 'read') ?? ''}</div>
   {/if}
 </MediaCard>

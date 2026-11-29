@@ -55,7 +55,10 @@ pub struct ListBooksQuery {
     pub around_before: Option<i64>,
     /// Pagination direction: "forward" (default) or "backward"
     pub direction: Option<String>,
-    /// Sort order: "title" (alphabetical, default) or "created_at" (recent first)
+    /// Sort order: "title" (alphabetical, default), "created_at" (recent first), or a storage
+    /// order: "size", "file_date" or "watched" with "_desc" or "_asc", or several stacked with
+    /// commas. A storage order does
+    /// not apply to a search, which ranks by relevance, nor to "around", which needs a key.
     pub sort: Option<String>,
     /// Offset for search pagination (0-indexed). When searching, use this instead of cursor
     /// to page through MeiliSearch results. Each page should increment by limit.
@@ -184,6 +187,9 @@ pub struct LibraryBook {
     pub media_root_id: Option<Uuid>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub series_memberships: Option<Vec<crate::repositories::book_series::BookSeriesEntry>>,
+    /// Filled in by the books list; other lists leave it out.
+    #[serde(flatten)]
+    pub storage: crate::repositories::storage_usage::StorageUsage,
 }
 
 /// Author input with optional external ID for linking.

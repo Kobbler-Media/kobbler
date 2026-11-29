@@ -39,6 +39,7 @@ pub mod kobload;
 pub mod kobload_bridge;
 pub mod kobo;
 pub mod kobo_handler;
+pub mod library_delete;
 pub mod library_edits;
 pub mod livetv;
 pub mod media_cache;
@@ -1169,6 +1170,10 @@ pub fn create_router(state: AppState) -> Router {
         .route(
             "/api/v1/admin/subtitle-providers/{id}",
             patch(subtitle_provider_routes::update_provider),
+        )
+        .route(
+            "/api/v1/admin/library/bulk-delete",
+            post(routes::admin::library_delete::bulk_delete),
         )
         // Movies
         .route(

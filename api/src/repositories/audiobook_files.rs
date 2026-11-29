@@ -1,6 +1,6 @@
 //! Audiobook files repository — stores multiple audio files per book.
 
-use super::Result;
+use super::{DiskFile, Result};
 use serde_json::Value;
 use sqlx::{Executor, Postgres};
 use time::OffsetDateTime;
@@ -505,4 +505,18 @@ where
     .await?;
 
     Ok(id)
+}
+
+pub async fn list_disk_files<'e, E>(exec: E, book_id: Uuid) -> Result<Vec<DiskFile>>
+where
+    E: Executor<'e, Database = Postgres>,
+{
+    let rows = sqlx::query_as!(
+        DiskFile,
+        "SELECT id, file_path, source_path FROM audiobook_files WHERE book_id = $1",
+        book_id,
+    )
+    .fetch_all(exec)
+    .await?;
+    Ok(rows)
 }

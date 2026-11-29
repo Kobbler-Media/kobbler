@@ -1,6 +1,6 @@
 //! Book files repository operations.
 
-use super::Result;
+use super::{DiskFile, Result};
 use serde_json::Value;
 use sqlx::{Executor, Postgres};
 use time::OffsetDateTime;
@@ -898,5 +898,50 @@ where
     .fetch_all(exec)
     .await?;
 
+    Ok(rows)
+}
+
+pub async fn list_disk_files<'e, E>(exec: E, book_id: Uuid) -> Result<Vec<DiskFile>>
+where
+    E: Executor<'e, Database = Postgres>,
+{
+    let rows = sqlx::query_as!(
+        DiskFile,
+        "SELECT id, file_path, source_path FROM book_files WHERE book_id = $1",
+        book_id,
+    )
+    .fetch_all(exec)
+    .await?;
+    Ok(rows)
+}
+
+/// Which of these paths a book other than this one also uses.
+pub async fn list_paths_used_by_others<'e, E>(
+    exec: E,
+    book_id: Uuid,
+    paths: &[String],
+) -> Result<Vec<String>>
+where
+    E: Executor<'e, Database = Postgres>,
+{
+    let rows = sqlx::query_scalar!(
+        r#"
+        SELECT file_path AS "path!" FROM book_files
+        WHERE book_id <> $1 AND file_path = ANY($2)
+        UNION
+        SELECT source_path FROM book_files
+        WHERE book_id <> $1 AND source_path = ANY($2)
+        UNION
+        SELECT file_path FROM audiobook_files
+        WHERE book_id <> $1 AND file_path = ANY($2)
+        UNION
+        SELECT source_path FROM audiobook_files
+        WHERE book_id <> $1 AND source_path = ANY($2)
+        "#,
+        book_id,
+        paths,
+    )
+    .fetch_all(exec)
+    .await?;
     Ok(rows)
 }
