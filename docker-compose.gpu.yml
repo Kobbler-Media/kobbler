@@ -156,10 +156,11 @@ services:
       retries: 3
       start_period: 180s
 
-  # embed-text: text only (no mmproj, ~0.4 GB), always loaded, so search queries
-  # and zero-shot prompts never wait on a GPU cold start. Inputs are capped at
-  # 1024 tokens. Optional — without it, text goes to embed-vision. To keep it
-  # off the GPU entirely, add `--device none -t 4` to the command (~20 ms/query).
+  # embed-text: text only (no mmproj, ~0.4 GB), always loaded, so semantic search
+  # queries never wait on a GPU cold start. Inputs are capped at 1024 tokens.
+  # Optional — without it, text goes to embed-vision. Skip detection always uses
+  # embed-vision. To keep it off the GPU entirely, add `--device none -t 4` to the
+  # command (~20 ms/query).
   embed-text:
     image: "${EMBED_IMAGE:-ghcr.io/ggml-org/llama.cpp:server-cuda}"
     init: true

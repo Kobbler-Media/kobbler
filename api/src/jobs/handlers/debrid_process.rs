@@ -432,11 +432,9 @@ impl DebridProcessHandler {
             return Ok(());
         }
         let config_tag = skip_detect_config_tag(&mode, &config.effective_vision_url());
-        // Detection classifies cached frame vectors, which needs only the text
-        // embedder (prompt vectors).
-        let text_url = config
-            .effective_text_embedding_url()
-            .filter(|s| !s.is_empty());
+        // Detection classifies cached frame vectors against prompt vectors from
+        // the same vision service, so both sit in one space.
+        let vision_url = config.effective_vision_url().filter(|s| !s.is_empty());
 
         let results = match file.media_type.as_str() {
             "episode" => {
@@ -450,7 +448,7 @@ impl DebridProcessHandler {
                     .collect();
                 detect_season_from_cache(
                     &self.pool,
-                    text_url.as_deref(),
+                    vision_url.as_deref(),
                     &episodes,
                     &self.storage_root,
                 )
@@ -467,7 +465,7 @@ impl DebridProcessHandler {
                 };
                 let (segments, diag) = detect_movie_from_cache(
                     &self.pool,
-                    text_url.as_deref(),
+                    vision_url.as_deref(),
                     &handle,
                     &self.storage_root,
                 )

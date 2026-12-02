@@ -184,7 +184,7 @@ pub struct FileConfig {
     /// Image embedding server (EmbeddingGemma-2), or koblem.
     #[serde(default)]
     pub vision_service_url: Option<String>,
-    /// Always-on text embedding server; unset → text goes to `vision_service_url`.
+    /// Always-on text embedder for semantic search; unset → `vision_service_url`.
     #[serde(default)]
     pub text_embedding_service_url: Option<String>,
 

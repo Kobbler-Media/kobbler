@@ -1060,7 +1060,7 @@ pub fn get_static_settings() -> Vec<SettingDocument> {
             "text_embedding_service_url",
             "text_embedding_service_url",
             "Text Embedding Service URL",
-            "Always-on text embedder for search queries and zero-shot prompts; defaults to the embedding service",
+            "Always-on text embedder for semantic search queries and summaries; defaults to the embedding service",
             "/settings/processing",
             "Processing",
             &["text embeddings", "embed-text", "semantic search"],

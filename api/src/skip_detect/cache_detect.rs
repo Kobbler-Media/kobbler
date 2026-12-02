@@ -229,28 +229,23 @@ struct EpisodeCache {
 /// detection" for video.
 pub async fn detect_season_from_cache(
     pool: &PgPool,
-    text_embed_url: Option<&str>,
+    vision_url: Option<&str>,
     episodes: &[EpisodeFile],
     storage_root: &str,
 ) -> Vec<(Uuid, Vec<DetectedSegment>, EpisodeDiagnostics)> {
     let chapters_by_file = season_chapters(pool, episodes).await;
-    detect_season_from_cache_with_chapters(
-        text_embed_url,
-        episodes,
-        storage_root,
-        &chapters_by_file,
-    )
-    .await
+    detect_season_from_cache_with_chapters(vision_url, episodes, storage_root, &chapters_by_file)
+        .await
 }
 
 /// Pure variant: takes pre-loaded chapters, returns segments + diagnostics.
 ///
 /// Does not touch the database — the only I/O is cache reads under
-/// `storage_root` and (optionally) an HTTP call to `text_embed_url`.
+/// `storage_root` and (optionally) an HTTP call to `vision_url` (prompt vectors).
 /// Mirrors `detect_season_from_cache` exactly; that function is a thin DB
 /// wrapper around this one.
 pub async fn detect_season_from_cache_with_chapters(
-    text_embed_url: Option<&str>,
+    vision_url: Option<&str>,
     episodes: &[EpisodeFile],
     storage_root: &str,
     chapters_by_file: &HashMap<Uuid, Vec<(f64, Option<String>)>>,
@@ -297,7 +292,7 @@ pub async fn detect_season_from_cache_with_chapters(
                 .cloned()
                 .unwrap_or_default();
             let (segments, mut diag) =
-                detect_single_file_with_diag(cache, text_embed_url, &chapters).await;
+                detect_single_file_with_diag(cache, vision_url, &chapters).await;
             diag.notes.push(
                 "fallback: single-file path (needed ≥2 episodes for cross-correlation)".into(),
             );
@@ -346,13 +341,14 @@ pub async fn detect_season_from_cache_with_chapters(
         .await
         .expect("skip-detect pairwise matching task panicked");
 
-    // Classification only needs prompt vectors — the frame vectors are cached —
-    // so this is the text service, not the image one.
-    let vision_client = text_embed_url
+    // Classification only needs prompt vectors (the frame vectors are cached),
+    // but they must share the frames' space, so they come from the same vision
+    // service and never from `text_embedding_service_url`.
+    let vision_client = vision_url
         .filter(|u| !u.is_empty())
         .map(EmbeddingClient::for_url);
     let vision_healthy = match vision_client.as_ref() {
-        Some(c) => c.text_health().await,
+        Some(c) => c.health().await,
         None => false,
     };
 
@@ -810,18 +806,18 @@ pub async fn detect_season_from_cache_with_chapters(
 /// No cross-correlation — audio/visual for credits only + post-credits.
 pub async fn detect_movie_from_cache(
     pool: &PgPool,
-    text_embed_url: Option<&str>,
+    vision_url: Option<&str>,
     movie: &MovieHandle,
     storage_root: &str,
 ) -> (Vec<DetectedSegment>, EpisodeDiagnostics) {
     let chapters = file_chapters(pool, movie.file_id, &movie.cache).await;
-    detect_movie_from_cache_with_chapters(text_embed_url, movie, storage_root, &chapters).await
+    detect_movie_from_cache_with_chapters(vision_url, movie, storage_root, &chapters).await
 }
 
 /// Pure variant: takes pre-loaded chapters, returns segments + diagnostics.
 /// No DB access.
 pub async fn detect_movie_from_cache_with_chapters(
-    text_embed_url: Option<&str>,
+    vision_url: Option<&str>,
     movie: &MovieHandle,
     storage_root: &str,
     chapters: &[(f64, Option<String>)],
@@ -844,12 +840,12 @@ pub async fn detect_movie_from_cache_with_chapters(
         diag.notes.push("cache incomplete — not analyzed".into());
         return (Vec::new(), diag);
     };
-    detect_single_file_with_diag(&cache, text_embed_url, chapters).await
+    detect_single_file_with_diag(&cache, vision_url, chapters).await
 }
 
 async fn detect_single_file_with_diag(
     cache: &EpisodeCache,
-    text_embed_url: Option<&str>,
+    vision_url: Option<&str>,
     chapters: &[(f64, Option<String>)],
 ) -> (Vec<DetectedSegment>, EpisodeDiagnostics) {
     let mut diag = EpisodeDiagnostics {
@@ -864,11 +860,11 @@ async fn detect_single_file_with_diag(
     };
     let mut candidates: Vec<Candidate> = Vec::new();
 
-    let vision_client = text_embed_url
+    let vision_client = vision_url
         .filter(|u| !u.is_empty())
         .map(EmbeddingClient::for_url);
     let vision_healthy = match vision_client.as_ref() {
-        Some(c) => c.text_health().await,
+        Some(c) => c.health().await,
         None => false,
     };
 

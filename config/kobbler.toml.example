@@ -240,9 +240,10 @@ route_gpu_via_koblem = false
 # containers run. Either may point at koblem instead.
 #
 # `vision_service_url` embeds video frames and posters (EmbeddingGemma-2, GPU).
-# `text_embedding_service_url` is an always-on text embedder for search queries,
-# summaries and zero-shot prompts; leave it empty to send text to
-# `vision_service_url` as well.
+# `text_embedding_service_url` is an always-on text embedder for semantic search
+# queries and summaries. It must serve the same model as `vision_service_url`
+# (queries are matched against poster vectors); leave it empty to send that text
+# to `vision_service_url` as well. Skip detection always uses `vision_service_url`.
 
 skip_detect_mode = "off"           # off | full
 vision_service_url = ""             # e.g. "http://embed-vision:8080"

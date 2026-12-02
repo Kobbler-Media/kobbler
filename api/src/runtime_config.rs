@@ -167,8 +167,10 @@ pub struct RuntimeConfig {
     /// http://embed-vision:8080, or koblem). Also serves text when
     /// `text_embedding_service_url` is unset.
     pub vision_service_url: Option<String>,
-    /// Always-on text embedding server (e.g. http://embed-text:8080). Optional;
-    /// unset → text goes to the vision URL.
+    /// Always-on text embedding server for semantic search (e.g.
+    /// http://embed-text:8080). Must serve the vision URL's model, since queries
+    /// are matched against artwork vectors. Optional; unset → the vision URL.
+    /// Skip detection never uses it: its prompt vectors come from the vision URL.
     pub text_embedding_service_url: Option<String>,
 
     // IPTV configuration
@@ -565,8 +567,8 @@ impl RuntimeConfig {
         self.vision_service_url.clone()
     }
 
-    /// Where text is embedded: `text_embedding_service_url` when set (an
-    /// always-on instance needs no GPU gate), otherwise the vision URL.
+    /// Where semantic search embeds text: `text_embedding_service_url` when set
+    /// (an always-on instance needs no GPU gate), otherwise the vision URL.
     pub fn effective_text_embedding_url(&self) -> Option<String> {
         if let Some(url) = self.text_embedding_service_url.as_deref()
             && !url.trim().is_empty()

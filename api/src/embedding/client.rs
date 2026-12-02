@@ -101,11 +101,6 @@ impl EmbeddingClient {
         health(&self.image_url).await
     }
 
-    /// The text service answers `/health`.
-    pub async fn text_health(&self) -> bool {
-        health(&self.text_url).await
-    }
-
     /// One vector per JPEG, in order.
     pub async fn embed_images(&self, jpegs: &[Vec<u8>]) -> Result<Vec<Vec<f32>>, String> {
         if jpegs.is_empty() {

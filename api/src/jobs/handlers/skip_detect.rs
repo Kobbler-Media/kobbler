@@ -161,11 +161,9 @@ impl JobHandler for SkipDetectHandler {
         }
         let vision_url = config.effective_vision_url();
         let config_tag = skip_detect_config_tag(&mode, &vision_url);
-        // Frames were embedded through the vision URL; classifying them only
-        // needs prompt vectors, which come from the text service.
         let embed = DetectEmbedding {
             vision_on: vision_url.as_deref().is_some_and(|s| !s.is_empty()),
-            text_url: config.effective_text_embedding_url(),
+            vision_url: vision_url.clone(),
         };
 
         info!(
@@ -343,7 +341,7 @@ async fn run_movie(
         },
     };
     let (segments, diag) =
-        detect_movie_from_cache(pool, embed.text_url.as_deref(), &handle, storage_root).await;
+        detect_movie_from_cache(pool, embed.vision_url.as_deref(), &handle, storage_root).await;
 
     // Chapter-sourced segments (reads already-persisted video_chapters).
     let chapter_segments = load_chapter_segments(pool, file_id, "movie").await;
@@ -571,7 +569,7 @@ async fn run_episode(
 
     // 4) Run the cache-driven season detector.
     let per_ep_segments =
-        detect_season_from_cache(pool, embed.text_url.as_deref(), &episodes, storage_root).await;
+        detect_season_from_cache(pool, embed.vision_url.as_deref(), &episodes, storage_root).await;
 
     // 5) Per-episode chapter-sourced segments.
     let mut chapter_by_file: std::collections::HashMap<
@@ -661,8 +659,9 @@ struct DetectEmbedding {
     /// Frames are being embedded (a vision URL is configured), so caches are
     /// expected to carry current-model embeddings.
     vision_on: bool,
-    /// Where prompt vectors come from for zero-shot classification.
-    text_url: Option<String>,
+    /// Where prompt vectors come from for zero-shot classification: the service
+    /// that embedded the frames, so both sit in one space.
+    vision_url: Option<String>,
 }
 
 /// The cache holds an embeddings entry — vectors or a failed attempt — that was
