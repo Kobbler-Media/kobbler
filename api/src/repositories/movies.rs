@@ -627,6 +627,30 @@ where
     Ok(result.rows_affected() > 0)
 }
 
+pub struct WantSyncRow {
+    pub id: Uuid,
+    pub want_status: String,
+    pub has_file: bool,
+}
+
+/// Every movie that is wanted, or that Kobload holds a pattern for.
+pub async fn want_sync_rows<'e, E>(exec: E, pattern_ids: &[Uuid]) -> Result<Vec<WantSyncRow>>
+where
+    E: Executor<'e, Database = Postgres>,
+{
+    let rows = sqlx::query_as!(
+        WantSyncRow,
+        r#"SELECT m.id, m.want_status,
+                  EXISTS(SELECT 1 FROM movie_files f WHERE f.movie_id = m.id) AS "has_file!"
+           FROM movies m
+           WHERE m.want_status <> 'none' OR m.id = ANY($1)"#,
+        pattern_ids,
+    )
+    .fetch_all(exec)
+    .await?;
+    Ok(rows)
+}
+
 /// Upsert a movie by a provider-specific identifier.
 ///
 /// Tries atomic `ON CONFLICT` first; falls back to advisory-locked

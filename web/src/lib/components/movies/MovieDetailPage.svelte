@@ -369,6 +369,12 @@
             onSelect: () => onWatchlistToggle(!movie.in_watchlist)
           },
           files.length === 0 && titleKeep.action,
+          files.length === 0 &&
+            stats.kobload_configured && {
+              label: 'Search Releases',
+              icon: 'search',
+              onSelect: () => (showReleaseSearch = true)
+            },
           isActivelyWanted(movie.want_status)
             ? { label: 'Remove from Wanted', icon: 'close', onSelect: onUnwant }
             : !movie.is_in_library && {

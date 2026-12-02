@@ -142,6 +142,7 @@ mod media_probe_test;
 mod media_roots_test;
 mod metadata_test;
 mod movie_release_dates_test;
+mod movie_want_sync_test;
 mod nats_event_consumers_test;
 mod nats_queue_test;
 mod newest_file_selection_test;

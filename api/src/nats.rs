@@ -483,6 +483,7 @@ pub async fn start_nats_worker(
     )));
     worker.register_handler(HandlerAdapter::new(MovieWantCheckHandler::new(
         pool.clone(),
+        runtime_config.clone(),
         nats_publisher.clone(),
     )));
     worker.register_handler(HandlerAdapter::new(BookWantCheckHandler::new(

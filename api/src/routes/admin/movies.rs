@@ -902,6 +902,7 @@ pub async fn unwant_movie(
     movies::set_want_status(&state.pool, id, "none")
         .await
         .map_err(|e| AppError::Internal(format!("Failed to set want status: {e}")))?;
+    crate::wanted::movie_sync::drop_pattern(state.nats.publisher(), id).await;
 
     let _ = state.library_events.send(LibraryEvent::movie_updated(id));
 
@@ -1051,6 +1052,13 @@ pub async fn delete_movie_file(
     tx.commit()
         .await
         .map_err(|e| AppError::Internal(format!("Failed to commit transaction: {e}")))?;
+
+    crate::wanted::movie_sync::on_file_removed(&state.pool, state.nats.publisher(), file.movie_id)
+        .await
+        .map_err(|e| AppError::Internal(format!("Failed to update the movie's want: {e}")))?;
+    let _ = state
+        .library_events
+        .send(LibraryEvent::movie_updated(file.movie_id));
 
     // Best-effort cleanup of physical file, thumbnails, and per-file media_cache
     crate::repositories::cleanup_replaced_files(&[file.file_path]).await;
