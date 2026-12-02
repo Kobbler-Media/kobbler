@@ -313,8 +313,8 @@
               <span class="field-hint"
                 >Optional. An always-on EmbeddingGemma-2 text embedder (compose service
                 <code>embed-text</code>) for semantic search queries and summaries, so they never
-                wait on the GPU instance. It must serve the same model as the Embedding Service
-                URL. Skip detection never uses it. Empty = use the Embedding Service URL.</span
+                wait on the GPU instance. It must serve the same model as the Embedding Service URL.
+                Skip detection never uses it. Empty = use the Embedding Service URL.</span
               >
             </div>
           </div>
