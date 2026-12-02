@@ -1162,6 +1162,29 @@ pub struct WantedSyncRow {
 
 /// List all wanted books that should be synced to watch patterns.
 /// Returns books with no files (not in library) and want_status is an active wanted state.
+pub struct BookSyncState {
+    pub id: Uuid,
+    pub want_status: String,
+    pub has_file: bool,
+}
+
+pub async fn sync_states<'e, E>(exec: E, ids: &[Uuid]) -> Result<Vec<BookSyncState>>
+where
+    E: Executor<'e, Database = Postgres>,
+{
+    let rows = sqlx::query_as!(
+        BookSyncState,
+        r#"SELECT b.id, b.want_status,
+                  (EXISTS (SELECT 1 FROM book_files bf WHERE bf.book_id = b.id)
+                   OR EXISTS (SELECT 1 FROM audiobook_files af WHERE af.book_id = b.id)) AS "has_file!"
+           FROM books b WHERE b.id = ANY($1)"#,
+        ids,
+    )
+    .fetch_all(exec)
+    .await?;
+    Ok(rows)
+}
+
 pub async fn list_syncable_wanted<'e, E>(exec: E) -> Result<Vec<WantedSyncRow>>
 where
     E: Executor<'e, Database = Postgres>,

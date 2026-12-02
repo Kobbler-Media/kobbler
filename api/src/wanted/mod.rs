@@ -8,9 +8,12 @@ pub mod acquisition;
 pub mod alternate_titles;
 pub mod book_media_want;
 pub mod book_source;
+pub mod book_sync;
 pub mod book_titles;
+pub mod episode_sync;
 pub mod movie_sync;
 pub mod verify;
+pub mod want_sync;
 
 pub use acquisition::*;
 

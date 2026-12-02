@@ -1,67 +1,31 @@
-//! Keeps a movie's want and its Kobload pattern in step. Kobload measures
-//! upgrades against what it imported, so a pattern is only right while the
-//! film is wanted, or while the library still holds the file it upgrades.
+//! Keeps a movie's want and its Kobload pattern in step.
 
 use nats_jobs::{JobContext, Publisher};
 use serde_json::json;
 use sqlx::PgPool;
-use tracing::warn;
 use uuid::Uuid;
 
-use super::SOURCE_SYSTEM;
+use super::want_sync::{self, is_active};
 use crate::repositories::{movie_files, movies};
 
-pub const ACTIVE_STATUSES: [&str; 5] = [
-    "wanted",
-    "searching",
-    "downloading",
-    "watching",
-    "search_failed",
-];
-
-pub fn is_active(want_status: &str) -> bool {
-    ACTIVE_STATUSES.contains(&want_status)
-}
-
 pub fn should_have_pattern(want_status: &str, has_file: bool) -> bool {
-    is_active(want_status) || (want_status == "imported" && has_file)
+    want_sync::should_have_pattern(want_status, has_file, "imported")
 }
 
 pub async fn queue_want(pool: &PgPool, publisher: &Publisher, movie_id: Uuid) -> bool {
-    if crate::jobs::has_active_job(pool, "movie_want", "movie_id", &movie_id.to_string())
-        .await
-        .unwrap_or(false)
-    {
-        return false;
-    }
-    match crate::jobs::enqueue_routine(
+    want_sync::queue(
         pool,
         publisher,
         "movie_want",
+        ("movie_id", movie_id),
         json!({ "movie_id": movie_id }),
         JobContext::for_entity("movie", movie_id, "Wanting movie".to_string()),
     )
     .await
-    {
-        Ok(_) => true,
-        Err(e) => {
-            warn!(movie_id = %movie_id, error = %e, "Failed to enqueue movie_want");
-            false
-        }
-    }
 }
 
 pub async fn drop_pattern(publisher: &Publisher, movie_id: Uuid) {
-    let delete = nats_jobs::WatchPatternDelete {
-        source_system: SOURCE_SYSTEM.to_string(),
-        source_id: movie_id.to_string(),
-    };
-    if let Err(e) = publisher
-        .enqueue_job("kobload", "watch_pattern_delete", json!(delete))
-        .await
-    {
-        warn!(movie_id = %movie_id, error = %e, "Failed to drop the movie's Kobload pattern");
-    }
+    want_sync::drop_pattern(publisher, movie_id.to_string()).await;
 }
 
 /// A film that loses its last file is wanted again if it was wanted; otherwise

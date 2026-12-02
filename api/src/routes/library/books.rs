@@ -1204,6 +1204,14 @@ pub async fn delete_book_file(
         return (StatusCode::INTERNAL_SERVER_ERROR, "database error").into_response();
     }
 
+    if let Err(e) =
+        crate::wanted::book_sync::on_file_removed(&state.pool, state.nats.publisher(), book_id)
+            .await
+    {
+        tracing::error!(error = %e, book_id = %book_id, "Failed to update the book's want");
+        return (StatusCode::INTERNAL_SERVER_ERROR, "failed to update want").into_response();
+    }
+
     // Try to delete the physical file(s) - non-critical if this fails
     let on_disk: Vec<String> = [source_path, file_path].into_iter().flatten().collect();
     crate::repositories::cleanup_replaced_files(&on_disk).await;

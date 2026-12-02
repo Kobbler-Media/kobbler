@@ -932,6 +932,9 @@ pub async fn unwant_all_missing(
     let cleared = tv_episodes::clear_wanted_in_show(&state.pool, id)
         .await
         .map_err(|e| AppError::Internal(format!("Failed to clear want status: {e}")))?;
+    crate::wanted::episode_sync::resync(&state.pool, state.nats.publisher(), &cleared)
+        .await
+        .map_err(|e| AppError::Internal(format!("Failed to update episode wants: {e}")))?;
 
     // sports_monitor re-applies auto-want on its own schedule, so a refilling
     // mode has to come off or the events are back within the hour.
@@ -1495,6 +1498,9 @@ pub async fn unwant_season(
     let cleared = tv_episodes::clear_wanted_in_season(&state.pool, id)
         .await
         .map_err(|e| AppError::Internal(format!("Failed to clear want status: {e}")))?;
+    crate::wanted::episode_sync::resync(&state.pool, state.nats.publisher(), &cleared)
+        .await
+        .map_err(|e| AppError::Internal(format!("Failed to update episode wants: {e}")))?;
 
     // Pinning the season to 'none' overrides the league default for this season
     // only, which is what unwanting one season should mean.
@@ -1791,6 +1797,9 @@ pub async fn unwant_event(
     tv_episodes::set_want_status(&state.pool, id, "none")
         .await
         .map_err(|e| AppError::Internal(format!("Failed to set want status: {e}")))?;
+    crate::wanted::episode_sync::resync(&state.pool, state.nats.publisher(), &[id])
+        .await
+        .map_err(|e| AppError::Internal(format!("Failed to update episode wants: {e}")))?;
 
     let _ = state
         .library_events

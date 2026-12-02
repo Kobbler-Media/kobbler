@@ -91,6 +91,7 @@ mod edit_roles_test;
 mod enrichment_test;
 mod entitlements_test;
 mod episode_cast_test;
+mod episode_want_sync_test;
 mod event_subscriber_test;
 mod events_test;
 mod file_replacement_test;

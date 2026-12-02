@@ -1188,6 +1188,7 @@ pub async fn unwant_all(
     let cleared = tv_episodes::clear_wanted_in_show(&state.pool, id)
         .await
         .map_err(|e| AppError::Internal(format!("Failed to clear want status: {e}")))?;
+    resync_unwanted(&state, &cleared).await?;
 
     // Leaving a refilling auto-want mode on would have tv_monitor re-want
     // everything within the hour, so the unwant has to turn it off to stick.
@@ -1354,6 +1355,7 @@ pub async fn unwant_season(
     let cleared = tv_episodes::clear_wanted_in_season(&state.pool, id)
         .await
         .map_err(|e| AppError::Internal(format!("Failed to clear want status: {e}")))?;
+    resync_unwanted(&state, &cleared).await?;
 
     // As with the show-level unwant, a refilling auto-want mode would put the
     // episodes straight back. Pinning the season to 'none' overrides the show
@@ -1685,6 +1687,7 @@ pub async fn unwant_episode(
     tv_episodes::set_want_status(&state.pool, id, "none")
         .await
         .map_err(|e| AppError::Internal(format!("Failed to set want status: {e}")))?;
+    resync_unwanted(&state, &[id]).await?;
 
     let _ = state
         .library_events
@@ -1857,6 +1860,7 @@ pub async fn delete_episode_file(
     if let Err(e) = tv_episodes::clear_imported_without_files(&state.pool, &linked).await {
         tracing::warn!(error = %e, file_id = %path.file_id, "failed to reset want_status after file delete");
     }
+    rewant_episodes_without_files(&state, &linked).await?;
 
     purge_file_artifacts(
         &state,
@@ -1868,6 +1872,27 @@ pub async fn delete_episode_file(
     .await;
 
     Ok(StatusCode::NO_CONTENT)
+}
+
+/// Kobload's pattern stops hunting what was just unwanted.
+async fn resync_unwanted(state: &AppState, episodes: &[Uuid]) -> Result<(), AppError> {
+    crate::wanted::episode_sync::resync(&state.pool, state.nats.publisher(), episodes)
+        .await
+        .map_err(|e| AppError::Internal(format!("Failed to update episode wants: {e}")))
+}
+
+/// A wanted episode that lost its last copy is wanted again; the season or event
+/// pattern then follows what the library holds.
+async fn rewant_episodes_without_files(
+    state: &AppState,
+    episodes: &[Uuid],
+) -> Result<(), AppError> {
+    tv_episodes::rewant_active_without_files(&state.pool, episodes)
+        .await
+        .map_err(|e| AppError::Internal(format!("Failed to re-want episodes: {e}")))?;
+    crate::wanted::episode_sync::resync(&state.pool, state.nats.publisher(), episodes)
+        .await
+        .map_err(|e| AppError::Internal(format!("Failed to update episode wants: {e}")))
 }
 
 // =============================================================================

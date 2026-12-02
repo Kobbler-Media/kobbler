@@ -11,7 +11,7 @@ use crate::kobload::KobloadClient;
 use crate::repositories::books;
 use crate::runtime_config::RuntimeConfigManager;
 use crate::wanted::SOURCE_SYSTEM;
-use crate::wanted::book_source;
+use crate::wanted::{book_source, book_sync};
 use async_trait::async_trait;
 use nats_jobs::{JobContext, Publisher};
 use serde_json::{Value, json};
@@ -39,7 +39,9 @@ impl BookWantCheckHandler {
         }
     }
 
-    /// `None` when Kobload cannot be listed.
+    /// Patterns to remove: a wanted book's under a key its format no longer
+    /// uses, and any book's that nothing wants (see `book_sync`). `None` when
+    /// Kobload cannot be listed.
     async fn stale_sources(&self, wanted: &HashMap<Uuid, String>) -> Option<Vec<String>> {
         let config = self.runtime_config.get().await;
         let (Some(base_url), Some(api_key)) = (
@@ -56,11 +58,30 @@ impl BookWantCheckHandler {
                 return None;
             }
         };
+        let others: Vec<Uuid> = patterns
+            .iter()
+            .filter_map(|p| book_source::entity_id(&p.source_id))
+            .filter(|id| !wanted.contains_key(id))
+            .collect();
+        let unwanted: HashSet<Uuid> = match books::sync_states(&self.pool, &others).await {
+            Ok(states) => states
+                .into_iter()
+                .filter(|s| !book_sync::should_have_pattern(&s.want_status, s.has_file))
+                .map(|s| s.id)
+                .collect(),
+            Err(e) => {
+                warn!(error = %e, "Failed to read book states for the book want check");
+                HashSet::new()
+            }
+        };
         Some(
             patterns
                 .into_iter()
                 .filter_map(|p| {
                     let book_id = book_source::entity_id(&p.source_id)?;
+                    if unwanted.contains(&book_id) {
+                        return Some(p.source_id);
+                    }
                     let want_format = wanted.get(&book_id)?;
                     let current: HashSet<String> = book_source::want_sources(book_id, want_format)
                         .into_iter()

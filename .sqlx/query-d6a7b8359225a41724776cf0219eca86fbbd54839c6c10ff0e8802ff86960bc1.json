@@ -1,0 +1,47 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT b.id, b.want_status,\n                  (EXISTS (SELECT 1 FROM book_files bf WHERE bf.book_id = b.id)\n                   OR EXISTS (SELECT 1 FROM audiobook_files af WHERE af.book_id = b.id)) AS \"has_file!\"\n           FROM books b WHERE b.id = ANY($1)",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "id",
+        "type_info": "Uuid",
+        "origin": {
+          "Table": {
+            "table": "books",
+            "name": "id"
+          }
+        }
+      },
+      {
+        "ordinal": 1,
+        "name": "want_status",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "books",
+            "name": "want_status"
+          }
+        }
+      },
+      {
+        "ordinal": 2,
+        "name": "has_file!",
+        "type_info": "Bool",
+        "origin": "Expression"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "UuidArray"
+      ]
+    },
+    "nullable": [
+      false,
+      false,
+      null
+    ]
+  },
+  "hash": "d6a7b8359225a41724776cf0219eca86fbbd54839c6c10ff0e8802ff86960bc1"
+}

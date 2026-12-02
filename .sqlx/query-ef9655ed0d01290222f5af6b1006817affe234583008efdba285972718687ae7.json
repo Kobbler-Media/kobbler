@@ -1,0 +1,78 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT e.id, e.season_id, s.show_id,\n                  sh.content_category = 'sport' AS \"sport!\",\n                  e.want_status,\n                  EXISTS(SELECT 1 FROM tv_episode_file_episodes efe WHERE efe.episode_id = e.id) AS \"has_file!\"\n           FROM tv_episodes e\n           JOIN tv_seasons s ON s.id = e.season_id\n           JOIN tv_shows sh ON sh.id = s.show_id\n           WHERE e.season_id IN (SELECT season_id FROM tv_episodes WHERE id = ANY($1))\n           ORDER BY e.season_id, e.episode_sort_order",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "id",
+        "type_info": "Uuid",
+        "origin": {
+          "Table": {
+            "table": "tv_episodes",
+            "name": "id"
+          }
+        }
+      },
+      {
+        "ordinal": 1,
+        "name": "season_id",
+        "type_info": "Uuid",
+        "origin": {
+          "Table": {
+            "table": "tv_episodes",
+            "name": "season_id"
+          }
+        }
+      },
+      {
+        "ordinal": 2,
+        "name": "show_id",
+        "type_info": "Uuid",
+        "origin": {
+          "Table": {
+            "table": "tv_seasons",
+            "name": "show_id"
+          }
+        }
+      },
+      {
+        "ordinal": 3,
+        "name": "sport!",
+        "type_info": "Bool",
+        "origin": "Expression"
+      },
+      {
+        "ordinal": 4,
+        "name": "want_status",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "tv_episodes",
+            "name": "want_status"
+          }
+        }
+      },
+      {
+        "ordinal": 5,
+        "name": "has_file!",
+        "type_info": "Bool",
+        "origin": "Expression"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "UuidArray"
+      ]
+    },
+    "nullable": [
+      false,
+      false,
+      false,
+      null,
+      false,
+      null
+    ]
+  },
+  "hash": "ef9655ed0d01290222f5af6b1006817affe234583008efdba285972718687ae7"
+}

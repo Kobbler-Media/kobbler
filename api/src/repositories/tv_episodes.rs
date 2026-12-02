@@ -576,6 +576,77 @@ where
         .collect())
 }
 
+pub struct EpisodeWantState {
+    pub id: Uuid,
+    pub season_id: Uuid,
+    pub show_id: Uuid,
+    pub sport: bool,
+    pub want_status: String,
+    pub has_file: bool,
+}
+
+/// Episodes among `ids` that are still wanted but have no file go back to 'wanted'.
+pub async fn rewant_active_without_files(pool: &sqlx::PgPool, ids: &[Uuid]) -> Result<Vec<Uuid>> {
+    let ids = sqlx::query_scalar!(
+        r#"UPDATE tv_episodes SET want_status = 'wanted', updated_at = NOW()
+           WHERE id = ANY($1)
+             AND want_status IN ('wanted', 'searching', 'downloading', 'watching', 'ingesting', 'search_failed')
+             AND NOT EXISTS (SELECT 1 FROM tv_episode_file_episodes efe WHERE efe.episode_id = tv_episodes.id)
+           RETURNING id"#,
+        ids,
+    )
+    .fetch_all(pool)
+    .await?;
+    Ok(ids)
+}
+
+/// Every episode in the seasons that hold `episode_ids`.
+pub async fn want_states_in_seasons_of(
+    pool: &sqlx::PgPool,
+    episode_ids: &[Uuid],
+) -> Result<Vec<EpisodeWantState>> {
+    let rows = sqlx::query_as!(
+        EpisodeWantState,
+        r#"SELECT e.id, e.season_id, s.show_id,
+                  sh.content_category = 'sport' AS "sport!",
+                  e.want_status,
+                  EXISTS(SELECT 1 FROM tv_episode_file_episodes efe WHERE efe.episode_id = e.id) AS "has_file!"
+           FROM tv_episodes e
+           JOIN tv_seasons s ON s.id = e.season_id
+           JOIN tv_shows sh ON sh.id = s.show_id
+           WHERE e.season_id IN (SELECT season_id FROM tv_episodes WHERE id = ANY($1))
+           ORDER BY e.season_id, e.episode_sort_order"#,
+        episode_ids,
+    )
+    .fetch_all(pool)
+    .await?;
+    Ok(rows)
+}
+
+/// Every episode that is wanted or was imported, plus any a Kobload pattern
+/// (keyed by season or by event) covers.
+pub async fn want_states_for_check(
+    pool: &sqlx::PgPool,
+    pattern_ids: &[Uuid],
+) -> Result<Vec<EpisodeWantState>> {
+    let rows = sqlx::query_as!(
+        EpisodeWantState,
+        r#"SELECT e.id, e.season_id, s.show_id,
+                  sh.content_category = 'sport' AS "sport!",
+                  e.want_status,
+                  EXISTS(SELECT 1 FROM tv_episode_file_episodes efe WHERE efe.episode_id = e.id) AS "has_file!"
+           FROM tv_episodes e
+           JOIN tv_seasons s ON s.id = e.season_id
+           JOIN tv_shows sh ON sh.id = s.show_id
+           WHERE e.want_status <> 'none' OR e.id = ANY($1) OR e.season_id = ANY($1)
+           ORDER BY e.season_id, e.episode_sort_order"#,
+        pattern_ids,
+    )
+    .fetch_all(pool)
+    .await?;
+    Ok(rows)
+}
+
 pub async fn set_want_status_batch(pool: &sqlx::PgPool, ids: &[Uuid], status: &str) -> Result<()> {
     sqlx::query!(
         "UPDATE tv_episodes SET want_status = $2, updated_at = NOW() WHERE id = ANY($1)",

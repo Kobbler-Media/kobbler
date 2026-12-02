@@ -125,22 +125,45 @@ async fn check(server: &TestServer) {
     .unwrap();
 }
 
+/// Without a pattern, or still waiting on its first answer, a wanted film
+/// without a file is sent again; one Kobload is already watching is left be.
 #[tokio::test]
-async fn the_check_resends_every_wanted_film_without_a_file() {
+async fn the_check_resends_every_wanted_film_kobload_is_not_watching() {
     let (server, kobload) = rig().await;
-    let mut fileless = Vec::new();
+    let mut unwatched = Vec::new();
     for status in ACTIVE {
-        fileless.push(movie(&server, status, false).await);
+        unwatched.push(movie(&server, status, false).await);
     }
+    let watched: Vec<(&str, Uuid, usize)> = vec![
+        ("wanted", movie(&server, "wanted", false).await, 1),
+        (
+            "search_failed",
+            movie(&server, "search_failed", false).await,
+            1,
+        ),
+        ("watching", movie(&server, "watching", false).await, 0),
+        ("downloading", movie(&server, "downloading", false).await, 0),
+    ];
     let owned = movie(&server, "wanted", true).await;
     let unwanted = movie(&server, "none", false).await;
-    kobload_holds(&kobload, &fileless[..2]).await;
+    kobload_holds(&kobload, &watched.iter().map(|w| w.1).collect::<Vec<_>>()).await;
 
     check(&server).await;
     check(&server).await;
 
-    for (status, id) in ACTIVE.iter().zip(&fileless) {
-        assert_eq!(wants_queued(&server, *id).await, 1, "{status}");
+    for (status, id) in ACTIVE.iter().zip(&unwatched) {
+        assert_eq!(
+            wants_queued(&server, *id).await,
+            1,
+            "{status} without a pattern"
+        );
+    }
+    for (status, id, expected) in watched {
+        assert_eq!(
+            wants_queued(&server, id).await,
+            expected,
+            "{status} with a pattern"
+        );
     }
     assert_eq!(wants_queued(&server, owned).await, 0);
     assert_eq!(wants_queued(&server, unwanted).await, 0);

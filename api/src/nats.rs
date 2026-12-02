@@ -53,6 +53,7 @@ use crate::jobs::handlers::{
     EntityWriteImagesHandler,
     EpisodeCacheGcHandler,
     EpisodeCacheMigrateHandler,
+    EpisodeWantCheckHandler,
     FileAvailabilityHandler,
     ForcedSubtitleCheckHandler,
     FormatConversionHandler,
@@ -482,6 +483,11 @@ pub async fn start_nats_worker(
         library_events.clone(),
     )));
     worker.register_handler(HandlerAdapter::new(MovieWantCheckHandler::new(
+        pool.clone(),
+        runtime_config.clone(),
+        nats_publisher.clone(),
+    )));
+    worker.register_handler(HandlerAdapter::new(EpisodeWantCheckHandler::new(
         pool.clone(),
         runtime_config.clone(),
         nats_publisher.clone(),
@@ -1225,6 +1231,14 @@ pub async fn start_scheduler(nats: NatsClient, shutdown_rx: watch::Receiver<bool
         "movie-want-check",
         "kobbler",
         "movie_want_check",
+        std::time::Duration::from_secs(24 * 3600), // daily
+    ));
+
+    // Episode want check - the TV/sport counterpart of the movie want check
+    scheduler.register(ScheduledJob::new(
+        "episode-want-check",
+        "kobbler",
+        "episode_want_check",
         std::time::Duration::from_secs(24 * 3600), // daily
     ));
 

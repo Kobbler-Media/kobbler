@@ -1,0 +1,28 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "UPDATE tv_episodes SET want_status = 'wanted', updated_at = NOW()\n           WHERE id = ANY($1)\n             AND want_status IN ('wanted', 'searching', 'downloading', 'watching', 'ingesting', 'search_failed')\n             AND NOT EXISTS (SELECT 1 FROM tv_episode_file_episodes efe WHERE efe.episode_id = tv_episodes.id)\n           RETURNING id",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "id",
+        "type_info": "Uuid",
+        "origin": {
+          "Table": {
+            "table": "tv_episodes",
+            "name": "id"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "UuidArray"
+      ]
+    },
+    "nullable": [
+      false
+    ]
+  },
+  "hash": "b3a537422e8452e2c1acb77221fc36474ad933a4fa50d43655814945a8b24aad"
+}
