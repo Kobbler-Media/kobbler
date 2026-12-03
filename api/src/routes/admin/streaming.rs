@@ -30,7 +30,9 @@ use crate::repositories::{
     subtitle_tracks, tv_episode_files, video_chapters,
 };
 use crate::routes::{AuthUser, PlaybackAuth};
-use crate::streaming::byte_range::{ByteRange, file_stream, parse_byte_range};
+use crate::streaming::byte_range::{
+    ByteRange, RangeRequest, file_stream, not_satisfiable, requested_range,
+};
 use crate::streaming::decision::{
     self, AudioTrackMeta, ClientCapabilities, FileMeta, PlaybackMethod, SubtitleTrackMeta,
     ViewerPrefs,
@@ -3932,25 +3934,24 @@ pub async fn direct_play(
     )
     .await;
 
-    let mut response = if let Some(range_header) = headers.get(header::RANGE)
-        && let Ok(range_str) = range_header.to_str()
-        && let Some(range) = parse_byte_range(range_str, file_size)
-    {
-        serve_range(file, file_size, content_type, range, patch).await
-    } else {
-        let stream = file_stream(file);
-        let body = match patch {
-            Some(p) => Body::from_stream(patched_stream(stream, 0, p)),
-            None => Body::from_stream(stream),
-        };
-        Response::builder()
-            .status(StatusCode::OK)
-            .header(header::CONTENT_TYPE, content_type)
-            .header(header::CONTENT_LENGTH, file_size.to_string())
-            .header(header::ACCEPT_RANGES, "bytes")
-            .body(body)
-            .unwrap()
-            .into_response()
+    let mut response = match requested_range(&headers, file_size) {
+        RangeRequest::Unsatisfiable => not_satisfiable(file_size),
+        RangeRequest::Part(range) => serve_range(file, file_size, content_type, range, patch).await,
+        RangeRequest::Whole => {
+            let stream = file_stream(file);
+            let body = match patch {
+                Some(p) => Body::from_stream(patched_stream(stream, 0, p)),
+                None => Body::from_stream(stream),
+            };
+            Response::builder()
+                .status(StatusCode::OK)
+                .header(header::CONTENT_TYPE, content_type)
+                .header(header::CONTENT_LENGTH, file_size.to_string())
+                .header(header::ACCEPT_RANGES, "bytes")
+                .body(body)
+                .unwrap()
+                .into_response()
+        }
     };
     dlna::add_headers(response.headers_mut(), &headers, dlna::Resource::Original);
     activity::touching_response(response, state.playback_sessions.clone(), session_id)

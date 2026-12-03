@@ -304,6 +304,14 @@ async fn an_export_is_transcoded_to_one_mp4_served_with_ranges() {
         tail.assert_status(StatusCode::PARTIAL_CONTENT);
         assert_eq!(tail.bytes(), &full.bytes()[size as usize - 10..]);
 
+        let past = server
+            .admin_client()
+            .get_with_header(&file_url, "Range", &format!("bytes={size}-"))
+            .await;
+        past.assert_status(StatusCode::RANGE_NOT_SATISFIABLE);
+        past.assert_header("content-range", &format!("bytes */{size}"));
+        assert!(past.bytes().is_empty());
+
         let dir = export_dir(&server.storage_root(), id.parse().unwrap());
         let mut left: Vec<String> = std::fs::read_dir(&dir)
             .unwrap()

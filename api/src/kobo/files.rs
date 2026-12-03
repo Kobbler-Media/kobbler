@@ -232,33 +232,6 @@ async fn build_cover_variant_bytes(
     .map_err(|err| err.to_string())?
 }
 
-/// Parse HTTP Range header.
-#[allow(dead_code)]
-pub fn parse_range(header: &str, file_size: usize) -> Option<(usize, usize)> {
-    let range = header.strip_prefix("bytes=")?;
-    let mut parts = range.split('-');
-    let start_str = parts.next()?;
-    let end_str = parts.next()?;
-
-    let start: usize = if start_str.is_empty() {
-        0
-    } else {
-        start_str.parse().ok()?
-    };
-
-    let end: usize = if end_str.is_empty() {
-        file_size.saturating_sub(1)
-    } else {
-        end_str.parse().ok()?
-    };
-
-    if start <= end && end < file_size {
-        Some((start, end))
-    } else {
-        None
-    }
-}
-
 /// Parse dimension string to u32.
 pub fn parse_dimension(value: &str) -> Option<u32> {
     let parsed = value.parse::<u32>().ok()?;

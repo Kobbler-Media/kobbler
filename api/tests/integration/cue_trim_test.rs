@@ -193,6 +193,38 @@ async fn a_suffix_range_is_served_correctly() {
     assert_eq!(got.bytes, h.served.body[FIXTURE.len() - 500..]);
 }
 
+/// VLC on 32-bit ARM once asked for an offset past the end of a 1.2 GB file, and took the
+/// whole file it got back for the bytes it had asked for.
+#[tokio::test]
+async fn a_range_past_the_end_is_not_satisfiable() {
+    let h = serve(false, true).await;
+    let total = FIXTURE.len();
+    for start in [total, total + 1, 1_886_999_668] {
+        let got = fetch(&h.server, h.session_id, Some(&format!("bytes={start}-"))).await;
+        assert_eq!(
+            got.status,
+            StatusCode::RANGE_NOT_SATISFIABLE,
+            "bytes={start}-"
+        );
+        assert_eq!(
+            got.content_range.as_deref(),
+            Some(format!("bytes */{total}").as_str()),
+            "bytes={start}-"
+        );
+        assert!(got.bytes.is_empty(), "bytes={start}- came with a body");
+    }
+}
+
+#[tokio::test]
+async fn a_range_it_cannot_parse_gets_the_whole_file() {
+    let h = serve(false, true).await;
+    for header in ["bytes=x-", "items=0-10", "bytes=20-10"] {
+        let got = fetch(&h.server, h.session_id, Some(header)).await;
+        assert_eq!(got.status, StatusCode::OK, "{header}");
+        assert_eq!(got.bytes, h.served.body, "{header}");
+    }
+}
+
 #[tokio::test]
 async fn extracted_sidecars_drop_more_of_the_index() {
     let with_sidecars = serve(true, true).await.served;

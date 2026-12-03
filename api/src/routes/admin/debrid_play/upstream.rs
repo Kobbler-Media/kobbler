@@ -20,7 +20,7 @@ use crate::repositories::debrid_stream_sessions;
 use crate::routes::admin::debrid_errors::StreamFailure;
 use crate::routes::admin::debrid_open::episode;
 use crate::routes::helpers::build_kobload_client;
-use crate::streaming::byte_range::{ByteRange, content_range_start, parse_byte_range};
+use crate::streaming::byte_range::{ByteRange, content_range_start, requested_range};
 use crate::streaming::session::SessionError;
 
 /// 5-minute buffer before considering a cached URL expired.
@@ -188,10 +188,7 @@ pub(super) async fn proxy_stream(
     incoming_headers: &HeaderMap,
     gate: Arc<CueGate>,
 ) -> Proxied {
-    let range = incoming_headers
-        .get(header::RANGE)
-        .and_then(|v| v.to_str().ok())
-        .and_then(|v| parse_byte_range(v, filesize));
+    let range = requested_range(incoming_headers, filesize).part();
     if let Some(range) = range
         && let Some(bytes) = gate.whole_range(range.start, range.length()).await
     {

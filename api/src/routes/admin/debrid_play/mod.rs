@@ -29,7 +29,7 @@ use crate::debrid_outcomes::StreamRelease;
 use crate::repositories::debrid_cache_files::{self as cache_files, CacheRelease};
 use crate::routes::PlaybackAuth;
 use crate::routes::admin::debrid_stream::session_owner;
-use crate::streaming::byte_range::{ByteRange, parse_byte_range};
+use crate::streaming::byte_range::{ByteRange, RangeRequest, not_satisfiable, requested_range};
 use crate::streaming::cache_download;
 use crate::streaming::decision::PlaybackMethod;
 use crate::streaming::dlna;
@@ -255,6 +255,10 @@ async fn respond(
     // DirectPlay clients accept the raw container, so partial MKV/AVI bytes are fine.
     let remux = !live.is_direct_play && needs_remux(&session.filename);
     let local_path = session.cache_path.as_deref().map(PathBuf::from);
+    let requested = requested_range(headers, total);
+    if requested == RangeRequest::Unsatisfiable && !remux {
+        return not_satisfiable(total);
+    }
 
     if let Some(path) = &local_path
         && total > 0
@@ -271,7 +275,7 @@ async fn respond(
                 return remux::remux_local_file(path, live.audio_stream).await;
             }
         }
-        let (range, partial) = requested_range(headers, total);
+        let (range, partial) = served_range(requested, total);
         let reachable = complete
             || range.end < on_disk
             || live
@@ -374,20 +378,17 @@ fn gate_spec<'a>(
     }
 }
 
-/// The range to serve and whether it is a 206. A missing or unusable Range header is
-/// answered with the whole file.
-fn requested_range(headers: &HeaderMap, total: u64) -> (ByteRange, bool) {
-    let whole = ByteRange {
-        start: 0,
-        end: total - 1,
-    };
-    match headers
-        .get(header::RANGE)
-        .and_then(|v| v.to_str().ok())
-        .and_then(|v| parse_byte_range(v, total))
-    {
+/// The range to serve and whether it is a 206.
+fn served_range(requested: RangeRequest, total: u64) -> (ByteRange, bool) {
+    match requested.part() {
         Some(range) => (range, true),
-        None => (whole, false),
+        None => (
+            ByteRange {
+                start: 0,
+                end: total - 1,
+            },
+            false,
+        ),
     }
 }
 

@@ -39,10 +39,41 @@ impl ByteRange {
     }
 }
 
+/// What a `Range` header asks of a file.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum RangeRequest {
+    /// No header, or one that cannot be parsed, which RFC 9110 §14.2 says to ignore.
+    Whole,
+    Part(ByteRange),
+    /// A range wholly past the end of the file: a 416, never the whole file in its place.
+    Unsatisfiable,
+}
+
+impl RangeRequest {
+    pub fn part(self) -> Option<ByteRange> {
+        match self {
+            RangeRequest::Part(r) => Some(r),
+            _ => None,
+        }
+    }
+}
+
+/// The `Range` header of a request for a file of `file_size` bytes.
+pub fn requested_range(headers: &HeaderMap, file_size: u64) -> RangeRequest {
+    headers
+        .get(header::RANGE)
+        .and_then(|v| v.to_str().ok())
+        .map_or(RangeRequest::Whole, |v| parse_byte_range(v, file_size))
+}
+
 /// Parse a single-range `Range` header value against a file of `file_size` bytes.
-pub fn parse_byte_range(header_val: &str, file_size: u64) -> Option<ByteRange> {
-    // No byte of an empty file is satisfiable, and every branch below indexes the
-    // last one.
+pub fn parse_byte_range(header_val: &str, file_size: u64) -> RangeRequest {
+    parse_range(header_val, file_size).unwrap_or(RangeRequest::Whole)
+}
+
+fn parse_range(header_val: &str, file_size: u64) -> Option<RangeRequest> {
+    // `filesize` on a debrid session is zero until the resolve reports one, so an empty
+    // file is one of unknown size: served whole, and every branch below indexes its last byte.
     if file_size == 0 {
         return None;
     }
@@ -51,26 +82,42 @@ pub fn parse_byte_range(header_val: &str, file_size: u64) -> Option<ByteRange> {
 
     if start_str.is_empty() {
         let suffix: u64 = end_str.parse().ok()?;
-        // bytes=-0 is semantically empty per RFC 7233.
         if suffix == 0 {
-            return None;
+            return Some(RangeRequest::Unsatisfiable);
         }
-        Some(ByteRange {
+        return Some(RangeRequest::Part(ByteRange {
             start: file_size.saturating_sub(suffix),
             end: file_size - 1,
-        })
+        }));
+    }
+    let start: u64 = start_str.parse().ok()?;
+    let end = if end_str.is_empty() {
+        u64::MAX
     } else {
-        let start: u64 = start_str.parse().ok()?;
-        let end = if end_str.is_empty() {
-            file_size - 1
-        } else {
-            end_str.parse().ok()?
-        };
-        (start <= end && start < file_size).then(|| ByteRange {
+        end_str.parse().ok()?
+    };
+    if start > end {
+        return None;
+    }
+    Some(if start >= file_size {
+        RangeRequest::Unsatisfiable
+    } else {
+        RangeRequest::Part(ByteRange {
             start,
             end: end.min(file_size - 1),
         })
-    }
+    })
+}
+
+/// RFC 9110 §15.5.17: the answer to a range past the end, naming the file's length.
+pub fn not_satisfiable(file_size: u64) -> Response {
+    Response::builder()
+        .status(StatusCode::RANGE_NOT_SATISFIABLE)
+        .header(header::CONTENT_RANGE, format!("bytes */{file_size}"))
+        .header(header::ACCEPT_RANGES, "bytes")
+        .header(header::CONTENT_LENGTH, "0")
+        .body(Body::empty())
+        .unwrap()
 }
 
 /// First byte offset of a `bytes 123-456/789` response.
@@ -85,8 +132,8 @@ pub fn content_range_start(value: &str) -> Option<u64> {
         .ok()
 }
 
-/// A whole-file response, or the single range a `Range` header asks for. An unsatisfiable
-/// or malformed range gets the whole file.
+/// A whole-file response, or the single range a `Range` header asks for: a malformed one
+/// gets the whole file, and one past the end a 416.
 pub async fn file_response(
     file: tokio::fs::File,
     file_size: u64,
@@ -126,10 +173,10 @@ pub async fn spliced_response(
     headers: &HeaderMap,
 ) -> Response {
     let total: u64 = parts.iter().map(Part::len).sum();
-    let range = headers
-        .get(header::RANGE)
-        .and_then(|v| v.to_str().ok())
-        .and_then(|v| parse_byte_range(v, total));
+    let range = match requested_range(headers, total) {
+        RangeRequest::Unsatisfiable => return not_satisfiable(total),
+        requested => requested.part(),
+    };
     let (start, length) = range.map_or((0, total), |r| (r.start, r.length()));
 
     let mut pieces = Vec::new();
@@ -188,32 +235,35 @@ mod tests {
     /// `filesize` on a debrid session row is zero until the resolve has reported one —
     /// and a suffix range then underflowed `file_size - 1`.
     #[test]
-    fn a_zero_length_file_has_no_satisfiable_range() {
+    fn a_zero_length_file_is_served_whole() {
         for header in ["bytes=0-", "bytes=-500", "bytes=0-99", "bytes=10-20"] {
-            assert!(
-                parse_byte_range(header, 0).is_none(),
-                "{header} parsed against an empty file"
+            assert_eq!(
+                parse_byte_range(header, 0),
+                RangeRequest::Whole,
+                "{header} against an empty file"
             );
         }
     }
 
     #[test]
     fn ordinary_ranges_parse() {
-        let cases: &[(&str, Option<(u64, u64)>)] = &[
-            ("bytes=0-99", Some((0, 99))),
-            ("bytes=500-", Some((500, 999))),
-            ("bytes=-100", Some((900, 999))),
-            ("bytes=900-99999", Some((900, 999))),
-            ("bytes=1000-", None),
-            ("bytes=-0", None),
-            ("nonsense", None),
+        let part = |start, end| RangeRequest::Part(ByteRange { start, end });
+        let cases = [
+            ("bytes=0-99", part(0, 99)),
+            ("bytes=500-", part(500, 999)),
+            ("bytes=-100", part(900, 999)),
+            ("bytes=900-99999", part(900, 999)),
+            ("bytes=999-", part(999, 999)),
+            ("bytes=1000-", RangeRequest::Unsatisfiable),
+            ("bytes=1886999668-", RangeRequest::Unsatisfiable),
+            ("bytes=1000-2000", RangeRequest::Unsatisfiable),
+            ("bytes=-0", RangeRequest::Unsatisfiable),
+            ("bytes=20-10", RangeRequest::Whole),
+            ("bytes=x-", RangeRequest::Whole),
+            ("nonsense", RangeRequest::Whole),
         ];
         for (header, want) in cases {
-            assert_eq!(
-                parse_byte_range(header, 1000).map(|r| (r.start, r.end)),
-                *want,
-                "{header}"
-            );
+            assert_eq!(parse_byte_range(header, 1000), want, "{header}");
         }
     }
 

@@ -238,8 +238,9 @@ async fn mp3_as_mp4_ranges_reassemble_into_the_same_audio() {
         let unsatisfiable = client
             .get_with_header(&url, "range", &format!("bytes={total}-"))
             .await;
-        unsatisfiable.assert_ok();
-        assert_eq!(unsatisfiable.bytes(), whole, "{label}");
+        unsatisfiable.assert_status(StatusCode::RANGE_NOT_SATISFIABLE);
+        unsatisfiable.assert_header("content-range", &format!("bytes */{total}"));
+        assert!(unsatisfiable.bytes().is_empty(), "{label}");
     }
 }
 

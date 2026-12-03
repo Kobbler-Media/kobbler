@@ -171,6 +171,22 @@ async fn a_stalled_download_hands_the_rest_to_the_proxy() {
 }
 
 #[tokio::test]
+async fn a_range_past_the_end_of_the_file_is_not_satisfiable() {
+    let data = noise(2 * MB);
+    let rig = Rig::start(UpstreamPlan::new(data.clone()), "film.mp4").await;
+    let session_id = rig.resolve("pasthash").await;
+
+    let played = play(&rig.server, session_id, &format!("bytes={}-", data.len())).await;
+
+    assert_eq!(played.status, StatusCode::RANGE_NOT_SATISFIABLE);
+    assert_eq!(
+        played.content_range.as_deref(),
+        Some(format!("bytes */{}", data.len()).as_str())
+    );
+    assert!(played.body.is_empty());
+}
+
+#[tokio::test]
 async fn a_seek_far_past_the_download_goes_straight_to_the_proxy() {
     let data = noise(8 * MB);
     let mut plan = UpstreamPlan::new(data.clone());
