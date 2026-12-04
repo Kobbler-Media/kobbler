@@ -933,10 +933,7 @@ fn is_valid_series_name(name: &str) -> bool {
     static DATE_LIKE_RE: LazyLock<Regex> = LazyLock::new(|| {
         Regex::new(r"(?i)(?:jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)\w*[\s./-]*\d|\d[\s./-]*(?:jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)").unwrap()
     });
-    if DATE_LIKE_RE.is_match(trimmed) {
-        return false;
-    }
-    true
+    !DATE_LIKE_RE.is_match(trimmed)
 }
 
 /// Detect ordinal-patterned chapter/track titles like "Book The 1st-" or
@@ -1154,10 +1151,7 @@ fn is_chapter_title(title: &str) -> bool {
     }
     let lower = t.to_lowercase();
     // "Chapter N", "Part N", "Track N"
-    if lower.starts_with("chapter ") || lower.starts_with("part ") || lower.starts_with("track ") {
-        return true;
-    }
-    false
+    lower.starts_with("chapter ") || lower.starts_with("part ") || lower.starts_with("track ")
 }
 
 /// Check if two titles agree using fuzzy title matching.

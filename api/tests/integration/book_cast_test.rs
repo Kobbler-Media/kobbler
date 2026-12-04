@@ -944,6 +944,79 @@ async fn pooled_speakers_share_a_voice_by_the_gender_and_age_their_chapters_gave
 }
 
 #[tokio::test]
+async fn a_cast_takes_names_other_books_and_the_owners_own_presets_already_hold() {
+    let rig = rig_of(
+        never_failing(),
+        &[(
+            "One",
+            &[
+                "“Hi,” said Ann. “Bye,” said Tom.",
+                "“One,” said Ann. “Two,” said Ann. “Three,” said Ann.",
+            ],
+        )],
+    )
+    .await;
+    rig.start(json!({}))
+        .await
+        .assert_status(StatusCode::ACCEPTED);
+    rig.run_chapters().await;
+    rig.run_bible().await;
+
+    let pool = &rig.server.pool;
+    let owner: Uuid = sqlx::query_scalar("SELECT owner_id FROM book_casts WHERE book_id = $1")
+        .bind(rig.book_id)
+        .fetch_one(pool)
+        .await
+        .unwrap();
+    let earlier = create_book(&rig.server, "Earlier Book").await;
+    upload_epub(
+        &rig.server,
+        earlier,
+        epub_with(&[chapter_xhtml("One", &["Text."])]),
+    )
+    .await;
+    sqlx::query(
+        "INSERT INTO book_casts (book_id, book_file_id, owner_id, state)
+         SELECT book_id, id, $2, 'casting' FROM book_files WHERE book_id = $1",
+    )
+    .bind(earlier)
+    .bind(owner)
+    .execute(pool)
+    .await
+    .unwrap();
+    for (name, cast_book) in [
+        ("Pooled neutral adult", Some(earlier)),
+        ("Pooled male child", Some(earlier)),
+        (api::book_cast_vetting::NARRATOR_NAME, None),
+    ] {
+        sqlx::query(
+            "INSERT INTO user_voice_presets (user_id, name, cast_book_id) VALUES ($1, $2, $3)",
+        )
+        .bind(owner)
+        .bind(name)
+        .bind(cast_book)
+        .execute(pool)
+        .await
+        .unwrap();
+    }
+
+    rig.run_voices().await;
+    let cast = rig.cast().await;
+    assert_eq!(cast["state"], "casting", "{:?}", cast["error"]);
+    let names: Vec<String> = sqlx::query_scalar(
+        "SELECT name FROM user_voice_presets WHERE cast_book_id = $1 ORDER BY name",
+    )
+    .bind(rig.book_id)
+    .fetch_all(pool)
+    .await
+    .unwrap();
+    assert_eq!(
+        names,
+        ["Narrator", "Pooled male child", "Pooled neutral adult"]
+    );
+}
+
+#[tokio::test]
 async fn cancelling_a_pass_stops_it_waiting_out_a_retry() {
     const LONG: &[Duration] = &[Duration::from_secs(600)];
     let rig = rig(Resident {

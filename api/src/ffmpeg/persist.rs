@@ -213,10 +213,7 @@ fn is_junk_title(title: Option<&str>) -> bool {
     }
     // Bare numbers: "1", "10", "3." (digits with optional trailing dot)
     let stripped = t.strip_suffix('.').unwrap_or(t);
-    if !stripped.is_empty() && stripped.bytes().all(|b| b.is_ascii_digit()) {
-        return true;
-    }
-    false
+    !stripped.is_empty() && stripped.bytes().all(|b| b.is_ascii_digit())
 }
 
 /// Returns true if ALL chapters in the set are auto-generated junk and should be discarded.
