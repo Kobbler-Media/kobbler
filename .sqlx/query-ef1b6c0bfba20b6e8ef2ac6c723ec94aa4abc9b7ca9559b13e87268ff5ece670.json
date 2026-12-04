@@ -1,0 +1,30 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "INSERT INTO book_cast_characters (id, book_id, name, edits)\n           VALUES ($1, $2, $3, '{\"pooled\": true}')\n           ON CONFLICT (book_id, name)\n               DO UPDATE SET edits = book_cast_characters.edits || '{\"pooled\": true}'\n           RETURNING id",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "id",
+        "type_info": "Uuid",
+        "origin": {
+          "Table": {
+            "table": "book_cast_characters",
+            "name": "id"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Uuid",
+        "Text"
+      ]
+    },
+    "nullable": [
+      false
+    ]
+  },
+  "hash": "ef1b6c0bfba20b6e8ef2ac6c723ec94aa4abc9b7ca9559b13e87268ff5ece670"
+}

@@ -25,7 +25,7 @@
   let index = $state(0);
   let busy = $state(false);
   let expanded = $state(false);
-  let attachTo = $state('');
+  let attachTo = $state<api.CastSpeakerTo | undefined>();
 
   let items = $derived<Item[]>([
     ...cast.unattached.map((u) => ({
@@ -88,7 +88,7 @@
   $effect(() => {
     void itemKey;
     expanded = false;
-    attachTo = '';
+    attachTo = undefined;
   });
 
   async function resolve(work: () => Promise<unknown>, after: () => void) {
@@ -113,16 +113,22 @@
     );
   }
 
-  function attach(characterId: string) {
+  function attach(to: api.CastSpeakerTo) {
     if (item?.kind !== 'speaker') return;
     const speaker = item.speaker;
     resolve(
       async () => {
-        const res = await api.attachCastSpeaker(bookId, speaker, characterId);
-        showMessage(`“${speaker}” attached — ${res.attached} line(s)`);
+        const res = await api.attachCastSpeaker(bookId, speaker, to);
+        showMessage(`“${speaker}” sorted — ${res.attached} line(s)`);
       },
       () => {}
     );
+  }
+
+  function attachTarget(to: api.CastSpeakerTo): string {
+    if (to === null) return 'narration';
+    if (to === 'minor') return 'a minor part of its own';
+    return cast.characters.find((c) => c.id === to)?.name ?? 'that character';
   }
 
   function pick(characterId: string) {
@@ -143,8 +149,10 @@
     else if (e.key === 'ArrowLeft') go(-1);
     else if (item.kind === 'line' && e.key === 'n') assign(null);
     else if (item.kind === 'line' && e.key === 'x') assign('not_speech');
+    else if (item.kind === 'speaker' && e.key === 'n') attachTo = null;
+    else if (item.kind === 'speaker' && e.key === 'm') attachTo = 'minor';
     else if (e.key === 'c') expanded = !expanded;
-    else if (e.key === 'Enter' && attachTo) attach(attachTo);
+    else if (e.key === 'Enter' && attachTo !== undefined) attach(attachTo);
     else return;
     e.preventDefault();
   }
@@ -190,14 +198,36 @@
         {/each}
       </div>
       <CastSpeakerPicker characters={cast.characters} {suggestions} disabled={busy} onPick={pick} />
-      {#if attachTo}
-        {@const target = cast.characters.find((c) => c.id === attachTo)}
+      <div class="row">
+        <button
+          type="button"
+          class="btn alt small"
+          disabled={busy}
+          onclick={() => (attachTo = 'minor')}
+        >
+          <kbd>M</kbd> Minor part
+        </button>
+        <button
+          type="button"
+          class="btn alt small"
+          disabled={busy}
+          onclick={() => (attachTo = null)}
+        >
+          <kbd>N</kbd> Narration
+        </button>
+        <span class="muted">
+          A minor part shares a pooled voice with others like it; narration is read by the narrator.
+        </span>
+      </div>
+      {#if attachTo !== undefined}
+        {@const to = attachTo}
         <div class="confirm">
-          <span>Attach every “{item.speaker}” line to <strong>{target?.name}</strong>?</span>
-          <button type="button" class="btn small" disabled={busy} onclick={() => attach(attachTo)}>
-            <kbd>↵</kbd> Attach
+          <span>Give every “{item.speaker}” line to <strong>{attachTarget(to)}</strong>?</span>
+          <button type="button" class="btn small" disabled={busy} onclick={() => attach(to)}>
+            <kbd>↵</kbd> Confirm
           </button>
-          <button type="button" class="btn alt small" onclick={() => (attachTo = '')}>Cancel</button
+          <button type="button" class="btn alt small" onclick={() => (attachTo = undefined)}
+            >Cancel</button
           >
         </div>
       {/if}

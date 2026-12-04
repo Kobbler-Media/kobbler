@@ -7232,14 +7232,18 @@ export async function splitCastCharacter(
   });
 }
 
+/** A character's id, `null` for narration, or `'minor'` for a minor part of its own under the speaker's name. */
+export type CastSpeakerTo = string | null | 'minor';
+
 export async function attachCastSpeaker(
   bookId: string,
   speaker: string,
-  characterId: string
+  to: CastSpeakerTo
 ): Promise<{ attached: number }> {
+  const body = to === 'minor' ? { speaker, minor: true } : { speaker, character_id: to };
   return request(castPath(bookId, '/speakers/attach'), {
     method: 'POST',
-    body: JSON.stringify({ speaker, character_id: characterId })
+    body: JSON.stringify(body)
   });
 }
 

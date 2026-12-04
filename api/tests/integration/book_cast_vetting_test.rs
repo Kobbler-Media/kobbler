@@ -775,6 +775,73 @@ async fn a_voice_can_be_an_existing_preset_or_its_own_description() {
 }
 
 #[tokio::test]
+async fn an_unknown_speaker_can_be_a_minor_part_or_narration() {
+    let sadeas_says = "I am Sadeas, and I came for you,";
+    for minor in [true, false] {
+        let rig = rig().await;
+        rig.seed().await;
+        let admin = rig.admin();
+        let attach = rig.url("/speakers/attach");
+        let body = if minor {
+            json!({"speaker": "sadeas", "minor": true})
+        } else {
+            json!({"speaker": "sadeas", "character_id": null})
+        };
+        let resp = admin.post_json(&attach, &body).await;
+        resp.assert_ok();
+        assert_eq!(resp.json::<Value>()["attached"], 1, "minor: {minor}");
+        assert_eq!(rig.cast().await["unattached"], json!([]), "minor: {minor}");
+        let line = rig.line(sadeas_says).await;
+        assert_eq!(line["source"], "user", "minor: {minor}");
+        if !minor {
+            assert_eq!(line["speaker"], Value::Null);
+            assert_eq!(
+                line["voice"]["character_id"].as_str(),
+                Some(rig.id("Narrator").await.as_str())
+            );
+            continue;
+        }
+        let part = rig.id("sadeas").await;
+        assert_eq!(line["speaker"], "sadeas");
+        for text in [
+            "Hello there, my old friend,",
+            "One more thing before we go,",
+            "And another,",
+            "We should leave before the rain,",
+        ] {
+            let (segment, span) = rig.lines[text];
+            admin
+                .put_json(
+                    &rig.url(&format!("/lines/{segment}/{span}")),
+                    &json!({"character_id": part}),
+                )
+                .await
+                .assert_status(StatusCode::NO_CONTENT);
+        }
+        let sadeas = rig.character("sadeas").await;
+        assert_eq!(
+            (sadeas["line_count"].clone(), sadeas["pooled"].clone()),
+            (json!(5), json!(true)),
+            "a minor part stays one however many lines it gets"
+        );
+        assert!(
+            voices(&sadeas)[0]["preset_name"]
+                .as_str()
+                .unwrap()
+                .starts_with("Pooled"),
+            "{sadeas}"
+        );
+        admin
+            .post_json(
+                &attach,
+                &json!({"speaker": "soldier", "minor": true, "character_id": part}),
+            )
+            .await
+            .assert_status(StatusCode::BAD_REQUEST);
+    }
+}
+
+#[tokio::test]
 async fn corrections_move_lines_names_and_voices() {
     let rig = rig().await;
     rig.seed().await;

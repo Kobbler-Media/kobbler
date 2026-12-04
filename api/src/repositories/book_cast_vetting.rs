@@ -571,6 +571,23 @@ async fn insert_character(
     Ok(id)
 }
 
+/// Pinned pooled in `edits`, so a part with many lines (a crowd of guards all
+/// called "soldier") still shares a pooled voice rather than getting its own.
+async fn minor_part(tx: &mut sqlx::PgConnection, book_id: Uuid, name: &str) -> Result<Uuid> {
+    Ok(sqlx::query_scalar!(
+        r#"INSERT INTO book_cast_characters (id, book_id, name, edits)
+           VALUES ($1, $2, $3, '{"pooled": true}')
+           ON CONFLICT (book_id, name)
+               DO UPDATE SET edits = book_cast_characters.edits || '{"pooled": true}'
+           RETURNING id"#,
+        Uuid::now_v7(),
+        book_id,
+        name
+    )
+    .fetch_one(&mut *tx)
+    .await?)
+}
+
 async fn drop_aliases(
     tx: &mut sqlx::PgConnection,
     character_id: Uuid,
@@ -649,22 +666,38 @@ pub async fn move_name(
     Ok(id)
 }
 
+#[derive(Clone, Copy)]
+pub enum SpeakerTo<'a> {
+    Character(&'a VettingCharacter),
+    /// A part of its own under the speaker's name, voiced from the pools.
+    MinorPart,
+    Narration,
+}
+
 /// Gives a speaker name no character claimed to one, lines and all.
 pub async fn attach_speaker(
     pool: &PgPool,
     book_id: Uuid,
     speaker: &str,
-    to: &VettingCharacter,
+    to: SpeakerTo<'_>,
     pool_below: i32,
 ) -> Result<u64> {
     let mut tx = pool.begin().await?;
+    let by = match to {
+        SpeakerTo::Character(c) => Some((c.id, c.name.clone())),
+        SpeakerTo::MinorPart => Some((
+            minor_part(&mut tx, book_id, speaker).await?,
+            speaker.to_string(),
+        )),
+        SpeakerTo::Narration => None,
+    };
     let attached = sqlx::query!(
         r#"UPDATE book_cast_lines SET character_id = $3, speaker = $4, source = 'user'
            WHERE book_id = $1 AND character_id IS NULL AND lower(speaker) = lower($2)"#,
         book_id,
         speaker,
-        to.id,
-        to.name
+        by.as_ref().map(|(id, _)| *id),
+        by.as_ref().map(|(_, name)| name.as_str())
     )
     .execute(&mut *tx)
     .await?
@@ -672,7 +705,9 @@ pub async fn attach_speaker(
     if attached == 0 {
         return Ok(0);
     }
-    claim_name(&mut tx, to, speaker).await?;
+    if let SpeakerTo::Character(c) = to {
+        claim_name(&mut tx, c, speaker).await?;
+    }
     recount(&mut tx, book_id, pool_below).await?;
     tx.commit().await?;
     Ok(attached)

@@ -16,7 +16,7 @@ use crate::book_cast::POOL_BELOW;
 use crate::book_cast::chapters::same_name;
 use crate::repositories::RepositoryError;
 use crate::repositories::book_cast_vetting::{
-    self as vetting, CharacterEdit, LineRef, NameTo, Said, Split, VettingCharacter,
+    self as vetting, CharacterEdit, LineRef, NameTo, Said, SpeakerTo, Split, VettingCharacter,
 };
 use crate::repositories::book_casts::BookCast;
 use crate::routes::AuthUser;
@@ -316,13 +316,16 @@ pub async fn move_name(
 #[derive(Debug, Deserialize)]
 pub struct AttachRequest {
     pub speaker: String,
-    pub character_id: Uuid,
+    pub character_id: Option<Uuid>,
+    #[serde(default)]
+    pub minor: bool,
 }
 
 /// POST /api/v1/admin/books/{book_id}/cast/speakers/attach
 ///
-/// A speaker name the analysis left to nobody goes to a character, with all
-/// its lines, and becomes one of their aliases.
+/// A speaker name the analysis left to nobody goes, with all its lines, to a
+/// character (and becomes one of their aliases), to a minor part of its own
+/// (`minor`), or to narration (`character_id` null, or the narrator's).
 pub async fn attach_speaker(
     State(state): State<AppState>,
     auth: AuthUser,
@@ -333,14 +336,26 @@ pub async fn attach_speaker(
         Ok(c) => c,
         Err(r) => return r,
     };
-    let to = match character(&state, book_id, req.character_id).await {
-        Ok(c) => c,
-        Err(r) => return r,
+    let to = match (req.character_id, req.minor) {
+        (Some(_), true) => {
+            return fail(
+                StatusCode::BAD_REQUEST,
+                "a minor part is a character of its own",
+            );
+        }
+        (Some(id), false) => match character(&state, book_id, id).await {
+            Ok(c) if c.narrator => None,
+            Ok(c) => Some(c),
+            Err(r) => return r,
+        },
+        (None, _) => None,
     };
-    if let Err(r) = not_narrator(&to) {
-        return r;
-    }
-    match vetting::attach_speaker(&state.pool, book_id, req.speaker.trim(), &to, POOL_BELOW).await {
+    let to = match &to {
+        Some(c) => SpeakerTo::Character(c),
+        None if req.minor => SpeakerTo::MinorPart,
+        None => SpeakerTo::Narration,
+    };
+    match vetting::attach_speaker(&state.pool, book_id, req.speaker.trim(), to, POOL_BELOW).await {
         Ok(0) => fail(
             StatusCode::NOT_FOUND,
             "no unattached lines have that speaker",
