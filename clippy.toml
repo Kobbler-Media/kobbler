@@ -1,0 +1,18 @@
+# A DashMap guard is a blocking lock on its shard. Held across an `.await`, it parks any
+# runtime worker that reaches the same shard in futex until the holder is polled again:
+# the playback-session reaper sat 6.6 s that way (watchdog, 2026-11-20).
+await-holding-invalid-types = [
+    { path = "dashmap::mapref::one::Ref", reason = "DashMap shard read lock" },
+    { path = "dashmap::mapref::one::RefMut", reason = "DashMap shard write lock" },
+    { path = "dashmap::mapref::one::MappedRef", reason = "DashMap shard read lock" },
+    { path = "dashmap::mapref::one::MappedRefMut", reason = "DashMap shard write lock" },
+    { path = "dashmap::mapref::multiple::RefMulti", reason = "DashMap shard read lock" },
+    { path = "dashmap::mapref::multiple::RefMutMulti", reason = "DashMap shard write lock" },
+    { path = "dashmap::mapref::entry::Entry", reason = "DashMap shard write lock" },
+    { path = "dashmap::mapref::entry::OccupiedEntry", reason = "DashMap shard write lock" },
+    { path = "dashmap::mapref::entry::VacantEntry", reason = "DashMap shard write lock" },
+    { path = "dashmap::iter::Iter", reason = "holds a DashMap shard read lock while iterating" },
+    { path = "dashmap::iter::IterMut", reason = "holds a DashMap shard write lock while iterating" },
+    { path = "dashmap::setref::one::Ref", reason = "DashSet shard read lock" },
+    { path = "dashmap::setref::multiple::RefMulti", reason = "DashSet shard read lock" },
+]
