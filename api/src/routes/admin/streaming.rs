@@ -1606,34 +1606,39 @@ pub async fn stream_playlist(
     // These sessions have no meaningful SegmentCache (duration is infinite),
     // and ffmpeg manages its own HLS playlist with fMP4 segments.
     {
-        let mut session = match state.playback_sessions.get_mut(&session_id) {
-            Some(s) => s,
-            None => {
+        let live = {
+            let Some(mut session) = state.playback_sessions.get_mut(&session_id) else {
                 return session_missing(&state, session_id);
+            };
+            if session.is_live {
+                session.touch();
+                let ffmpeg_dead = session
+                    .transcode
+                    .as_mut()
+                    .map(|t| !t.is_running())
+                    .unwrap_or(true);
+                let source_disconnected = session
+                    .transcode
+                    .as_ref()
+                    .and_then(|t| t.stream_health.as_ref())
+                    .map(|h| {
+                        let health = h.lock().unwrap();
+                        !health.is_source_connected
+                    })
+                    .unwrap_or(false);
+                if ffmpeg_dead {
+                    tracing::warn!(session_id = %session_id, "live ffmpeg process has exited");
+                }
+                Some((
+                    ffmpeg_dead,
+                    source_disconnected,
+                    session.segment_cache.base_dir.join("stream.m3u8"),
+                ))
+            } else {
+                None
             }
         };
-        if session.is_live {
-            session.touch();
-            let ffmpeg_dead = session
-                .transcode
-                .as_mut()
-                .map(|t| !t.is_running())
-                .unwrap_or(true);
-            let source_disconnected = session
-                .transcode
-                .as_ref()
-                .and_then(|t| t.stream_health.as_ref())
-                .map(|h| {
-                    let health = h.lock().unwrap();
-                    !health.is_source_connected
-                })
-                .unwrap_or(false);
-            if ffmpeg_dead {
-                tracing::warn!(session_id = %session_id, "live ffmpeg process has exited");
-            }
-            let playlist_path = session.segment_cache.base_dir.join("stream.m3u8");
-            drop(session);
-
+        if let Some((ffmpeg_dead, source_disconnected, playlist_path)) = live {
             // If both FFmpeg and the source are dead, return a terminal HTTP
             // 500 with `source_disconnected`. The frontend surfaces this as a
             // proper error UI rather than the player thinking the stream
@@ -1735,6 +1740,9 @@ pub async fn stream_playlist(
         });
     if let Some(refresher) = refresher {
         let _ = tokio::task::spawn_blocking(move || refresher.update()).await;
+        // A variant start on another request can take the session out of the map while
+        // the refresh runs.
+        wait_out_restart(&state, session_id).await;
     }
 
     let (ffmpeg_running, ffmpeg_crashed) = {
@@ -3894,22 +3902,22 @@ pub async fn direct_play(
         Err(_) => return (StatusCode::BAD_REQUEST, "invalid session_id").into_response(),
     };
 
-    let mut session = match state.playback_sessions.get_mut(&session_id) {
-        Some(s) => s,
-        None => return (StatusCode::NOT_FOUND, "session not found").into_response(),
+    let (file_path, container, sidecars_available) = {
+        let Some(mut session) = state.playback_sessions.get_mut(&session_id) else {
+            return (StatusCode::NOT_FOUND, "session not found").into_response();
+        };
+        session.touch();
+        if session.file_path.as_os_str().is_empty() {
+            return session_pending_response();
+        }
+        // Extracted sidecars mean the client never selects an embedded subtitle track,
+        // so none of them need to keep their cue points.
+        (
+            session.file_path.clone(),
+            session.container.clone(),
+            !session.subtitle_files.is_empty(),
+        )
     };
-    session.touch();
-
-    if session.file_path.as_os_str().is_empty() {
-        return session_pending_response();
-    }
-
-    let file_path = session.file_path.clone();
-    let container = session.container.clone();
-    // Extracted sidecars mean the client never selects an embedded subtitle track,
-    // so none of them need to keep their cue points.
-    let sidecars_available = !session.subtitle_files.is_empty();
-    drop(session);
 
     let file = match crate::async_file::AsyncFile::open(&file_path).await {
         Ok(f) => f,
@@ -4030,38 +4038,42 @@ pub async fn serve_subtitle(
         Err(_) => return (StatusCode::BAD_REQUEST, "invalid session_id").into_response(),
     };
 
-    let mut session = match state.playback_sessions.get_mut(&session_id) {
-        Some(s) => s,
-        None => return (StatusCode::NOT_FOUND, "session not found").into_response(),
-    };
-    session.touch();
-
     // Parse track_id from filename (e.g., "uuid.vtt" or "uuid.ass")
     let track_id_str = track_filename
         .rsplit_once('.')
         .map(|(id, _)| id)
         .unwrap_or(&track_filename);
 
-    let track_id = match Uuid::parse_str(track_id_str) {
-        Ok(id) => id,
-        Err(_) => return (StatusCode::BAD_REQUEST, "invalid track_id").into_response(),
+    let (sub_file, needs_extract, file_id, input_path) = {
+        let Some(mut session) = state.playback_sessions.get_mut(&session_id) else {
+            return (StatusCode::NOT_FOUND, "session not found").into_response();
+        };
+        session.touch();
+
+        let track_id = match Uuid::parse_str(track_id_str) {
+            Ok(id) => id,
+            Err(_) => return (StatusCode::BAD_REQUEST, "invalid track_id").into_response(),
+        };
+        let Some(sf) = session
+            .subtitle_files
+            .iter()
+            .find(|sf| sf.track_id == track_id)
+            .cloned()
+        else {
+            return (StatusCode::NOT_FOUND, "subtitle track not found").into_response();
+        };
+        if session.file_path.as_os_str().is_empty() {
+            return session_pending_response();
+        }
+        let needs_extract = !sf.extracted;
+        (
+            sf,
+            needs_extract,
+            session.file_id,
+            session.file_path.clone(),
+        )
     };
-
-    let (sub_file, needs_extract, file_id) = match session
-        .subtitle_files
-        .iter()
-        .find(|sf| sf.track_id == track_id)
-    {
-        Some(sf) => (sf.clone(), !sf.extracted, session.file_id),
-        None => return (StatusCode::NOT_FOUND, "subtitle track not found").into_response(),
-    };
-
-    if session.file_path.as_os_str().is_empty() {
-        return session_pending_response();
-    }
-
-    let input_path = session.file_path.clone();
-    drop(session);
+    let track_id = sub_file.track_id;
 
     // Extract on-demand if not yet extracted — write to persistent cache so
     // future sessions find it pre-extracted.
@@ -4668,22 +4680,24 @@ fn session_gone() -> Response<Body> {
     (StatusCode::GONE, "Session not found").into_response()
 }
 
+fn session_thumbnail_dir(state: &AppState, session_id: Uuid) -> Option<PathBuf> {
+    let session = state.playback_sessions.get(&session_id)?;
+    Some(match session.thumbnail_dir {
+        Some(ref dir) => dir.clone(),
+        None => PathBuf::from(&state.config.storage_root)
+            .join("thumbnails")
+            .join(session.file_id.to_string()),
+    })
+}
+
 /// Serve the WebVTT thumbnails file for a session.
 pub async fn serve_thumbnails_vtt(
     State(state): State<AppState>,
     Path(session_id): Path<Uuid>,
 ) -> impl IntoResponse {
-    let session = match state.playback_sessions.get(&session_id) {
-        Some(s) => s,
-        None => return session_gone(),
+    let Some(thumb_dir) = session_thumbnail_dir(&state, session_id) else {
+        return session_gone();
     };
-    let thumb_dir = match session.thumbnail_dir {
-        Some(ref dir) => dir.clone(),
-        None => PathBuf::from(&state.config.storage_root)
-            .join("thumbnails")
-            .join(session.file_id.to_string()),
-    };
-    drop(session);
 
     let vtt_path = thumb_dir.join("thumbnails.vtt");
 
@@ -4711,17 +4725,9 @@ pub async fn serve_thumbnail_sprite(
         return (StatusCode::BAD_REQUEST, "Invalid filename").into_response();
     }
 
-    let session = match state.playback_sessions.get(&session_id) {
-        Some(s) => s,
-        None => return session_gone(),
+    let Some(thumb_dir) = session_thumbnail_dir(&state, session_id) else {
+        return session_gone();
     };
-    let thumb_dir = match session.thumbnail_dir {
-        Some(ref dir) => dir.clone(),
-        None => PathBuf::from(&state.config.storage_root)
-            .join("thumbnails")
-            .join(session.file_id.to_string()),
-    };
-    drop(session);
 
     let sprite_path = thumb_dir.join(&filename);
 

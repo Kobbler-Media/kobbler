@@ -249,14 +249,13 @@ impl ProviderCooldown {
     pub(crate) async fn wait_if_needed(&self, provider: &str) {
         // 1. Reactive 429 backoff — sleep before hitting governor so we
         //    don't burn a token during a known cooldown period.
-        if let Some(state) = self.cooldowns.get(provider) {
-            let now = Instant::now();
-            if state.until > now {
-                let wait = state.until - now;
-                debug!(provider = %provider, wait_secs = wait.as_secs(), "Waiting for 429 cooldown");
-                drop(state);
-                tokio::time::sleep(wait).await;
-            }
+        let wait = self
+            .cooldowns
+            .get(provider)
+            .and_then(|state| state.until.checked_duration_since(Instant::now()));
+        if let Some(wait) = wait.filter(|w| !w.is_zero()) {
+            debug!(provider = %provider, wait_secs = wait.as_secs(), "Waiting for 429 cooldown");
+            tokio::time::sleep(wait).await;
         }
 
         // 2. Proactive rate limit (governor GCRA token bucket).

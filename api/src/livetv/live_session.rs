@@ -1255,17 +1255,18 @@ async fn write_watch_event(state: &crate::AppState, session: &SessionState) {
 }
 
 pub async fn heartbeat(state: &crate::AppState, session_id: &str, source: Option<&str>) -> bool {
-    let Some(mut session) = state.livetv.sessions.get_mut(session_id) else {
-        return false;
+    let tune_key = {
+        let Some(mut session) = state.livetv.sessions.get_mut(session_id) else {
+            return false;
+        };
+        session.last_seen = std::time::Instant::now();
+        if let Some(src) = source
+            && matches!(src, "live" | "buffer" | "recording")
+        {
+            session.source = src.to_string();
+        }
+        session.tune_key.clone()
     };
-    session.last_seen = std::time::Instant::now();
-    if let Some(src) = source
-        && matches!(src, "live" | "buffer" | "recording")
-    {
-        session.source = src.to_string();
-    }
-    let tune_key = session.tune_key.clone();
-    drop(session);
     if let Some(tune) = state.livetv.tunes.get(&tune_key) {
         state.livetv.leases.heartbeat(tune.lease.id());
     }

@@ -223,13 +223,12 @@ pub async fn stream_resolve(
             if let Some(resp) = dedup_hit(&state, key, &body).await {
                 return resp;
             }
-            let guard = state
+            let lock = state
                 .debrid_resolve_locks
                 .entry(key.clone())
                 .or_insert_with(|| Arc::new(tokio::sync::Mutex::new(())))
-                .clone()
-                .lock_owned()
-                .await;
+                .clone();
+            let guard = lock.lock_owned().await;
             if let Some(resp) = dedup_hit(&state, key, &body).await {
                 return resp;
             }
