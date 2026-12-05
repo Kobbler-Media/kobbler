@@ -81,7 +81,7 @@ pub async fn stream_audio(
     let full_path =
         crate::audio::path::resolve_file_path(&state.config.storage_root, &storage_path);
 
-    let file = match tokio::fs::File::open(&full_path).await {
+    let file = match crate::async_file::AsyncFile::open(&full_path).await {
         Ok(f) => f,
         Err(e) if e.kind() == std::io::ErrorKind::NotFound => {
             warn!(path = %full_path.display(), "audio file not found on disk");

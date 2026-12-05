@@ -1929,7 +1929,7 @@ pub async fn stream_recording(
         .ok_or_else(|| AppError::BadRequest("Recording has no file yet".to_string()))?;
 
     // Stream the recording file
-    let file = tokio::fs::File::open(&file_path)
+    let file = crate::async_file::AsyncFile::open(&file_path)
         .await
         .map_err(|e| AppError::Internal(format!("Failed to open recording file: {e}")))?;
 

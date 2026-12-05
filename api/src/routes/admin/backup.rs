@@ -57,7 +57,7 @@ pub async fn download_backup(
     {
         Ok(_manifest) => {
             // Read the backup file and stream it
-            let file = match tokio::fs::File::open(&backup_path).await {
+            let file = match crate::async_file::AsyncFile::open(&backup_path).await {
                 Ok(f) => f,
                 Err(e) => {
                     tracing::error!(error = %e, "Failed to open backup file");

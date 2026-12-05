@@ -537,7 +537,7 @@ pub async fn recording_segment(
         .clone()
         .ok_or_else(|| AppError::NotFound("Nothing has been captured yet".to_string()))?;
     let path = std::path::Path::new(&dir).join(&file);
-    let f = tokio::fs::File::open(&path)
+    let f = crate::async_file::AsyncFile::open(&path)
         .await
         .map_err(|_| AppError::NotFound("Segment not found".to_string()))?;
     let content_type = if file.ends_with("init.mp4") {

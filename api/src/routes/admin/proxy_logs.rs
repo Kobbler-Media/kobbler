@@ -458,7 +458,7 @@ pub async fn download_proxy_log_blob(
 
     // Open file for streaming - don't load into memory
     let file_path = std::path::Path::new(&blob_path);
-    let file = match tokio::fs::File::open(file_path).await {
+    let file = match crate::async_file::AsyncFile::open(file_path).await {
         Ok(f) => f,
         Err(e) if e.kind() == std::io::ErrorKind::NotFound => {
             return (StatusCode::NOT_FOUND, "blob file not found").into_response();

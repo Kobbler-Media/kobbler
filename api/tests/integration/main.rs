@@ -7,6 +7,7 @@ mod common;
 
 mod admin_test;
 mod around_pagination_test;
+mod async_file_test;
 mod audio_pick_test;
 mod audiobook_chapter_repair_test;
 mod audiobook_chapter_sources_test;

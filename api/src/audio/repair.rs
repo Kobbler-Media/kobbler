@@ -82,7 +82,7 @@ fn tmp_path_for(path: &Path) -> PathBuf {
 }
 
 async fn has_xing_header(path: &Path) -> Result<bool, std::io::Error> {
-    let mut f = fs::File::open(path).await?;
+    let mut f = crate::async_file::AsyncFile::open(path).await?;
     let mut head = Vec::with_capacity(16384);
     (&mut f).take(16384).read_to_end(&mut head).await?;
 

@@ -286,7 +286,7 @@ pub async fn download_export(
     }
 
     let path = export_file(&state.config.storage_root, id);
-    let file = match tokio::fs::File::open(&path).await {
+    let file = match crate::async_file::AsyncFile::open(&path).await {
         Ok(f) => f,
         Err(e) if e.kind() == std::io::ErrorKind::NotFound => {
             // A failed export is what a client re-requests, which rebuilds it.

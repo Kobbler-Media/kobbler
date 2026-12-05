@@ -29,7 +29,7 @@ pub struct VirtualMp4 {
 }
 
 impl VirtualMp4 {
-    pub fn parts(&self, source: tokio::fs::File) -> Vec<Part> {
+    pub fn parts(&self, source: crate::async_file::AsyncFile) -> Vec<Part> {
         vec![
             Part::Bytes(self.header.clone()),
             Part::File {

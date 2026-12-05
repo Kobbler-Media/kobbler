@@ -1,5 +1,6 @@
 use super::placement;
 use crate::AppState;
+use crate::async_file::AsyncFile;
 use crate::events::LibraryEvent;
 use crate::file_link_mode::FileLinkMode;
 use crate::media_root_naming::{self, NamingContext};
@@ -78,12 +79,12 @@ fn note_failure(slot: &mut Option<(FailureKind, String)>, kind: FailureKind, rea
 /// report write-back errors at commit time, and a download that could not be
 /// committed is exactly the thing that must not be renamed into the library.
 ///
-/// Dropping a `tokio::fs::File` only *schedules* the close on the blocking
-/// pool, which is no ordering guarantee against the rename that follows, so
-/// this takes the std handle and closes it on a blocking task it waits for.
-async fn finalize_download(mut file: fs::File) -> std::io::Result<()> {
+/// Dropping an `AsyncFile` only *schedules* the close on the blocking pool,
+/// which is no ordering guarantee against the rename that follows, so this
+/// takes the std handle and closes it on a blocking task it waits for.
+async fn finalize_download(mut file: AsyncFile) -> std::io::Result<()> {
     file.flush().await?;
-    let std_file = file.into_std().await;
+    let std_file = file.into_inner().into_std().await;
     tokio::task::spawn_blocking(move || std_file.sync_all())
         .await
         .map_err(|e| std::io::Error::other(format!("close task panicked: {e}")))?
@@ -1397,7 +1398,7 @@ async fn ingest_single_book(
             continue;
         }
 
-        let mut file = match fs::File::create(&file_path).await {
+        let mut file = match AsyncFile::create(&file_path).await {
             Ok(file) => file,
             Err(err) => {
                 tracing::error!(error = %err, "Failed to create ingest file");
@@ -2175,7 +2176,7 @@ async fn ingest_movie(
             continue;
         }
 
-        let mut out_file = match fs::File::create(&temp_path).await {
+        let mut out_file = match AsyncFile::create(&temp_path).await {
             Ok(f) => f,
             Err(err) => {
                 tracing::error!(error = %err, "Failed to create movie temp file on disk");
@@ -2681,7 +2682,7 @@ async fn ingest_tv_episode(
             continue;
         }
 
-        let mut out_file = match fs::File::create(&temp_path).await {
+        let mut out_file = match AsyncFile::create(&temp_path).await {
             Ok(f) => f,
             Err(err) => {
                 tracing::error!(error = %err, "Failed to create TV episode temp file on disk");
@@ -3316,7 +3317,7 @@ async fn ingest_tv_season(
             continue;
         }
 
-        let mut out_file = match fs::File::create(&temp_path).await {
+        let mut out_file = match AsyncFile::create(&temp_path).await {
             Ok(f) => f,
             Err(err) => {
                 tracing::error!(error = %err, "Failed to create TV season temp file on disk");

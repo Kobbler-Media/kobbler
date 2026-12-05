@@ -54,7 +54,7 @@ pub async fn download_book_file(
     let matched_format = reader_file.format;
     let full_path = reader_file.path;
 
-    let file = match tokio::fs::File::open(&full_path).await {
+    let file = match crate::async_file::AsyncFile::open(&full_path).await {
         Ok(f) => f,
         Err(e) if e.kind() == std::io::ErrorKind::NotFound => {
             tracing::warn!(path = %full_path.display(), "book file not found on disk");

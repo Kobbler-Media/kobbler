@@ -89,7 +89,7 @@ fn follow(
     remainder: Remainder,
 ) -> impl futures::Stream<Item = std::io::Result<Bytes>> + Send + 'static {
     async_stream::try_stream! {
-        let mut file = tokio::fs::File::open(&path).await?;
+        let mut file = crate::async_file::AsyncFile::open(&path).await?;
         file.seek(std::io::SeekFrom::Start(range.start)).await?;
         let end = range.end + 1;
         let mut pos = range.start;

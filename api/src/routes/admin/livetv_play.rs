@@ -393,7 +393,7 @@ pub async fn serve_segment(
         return Err(AppError::BadRequest("invalid segment path".to_string()));
     }
     let path = buffer_dir_for(&state, &sid)?.join(&file);
-    let f = tokio::fs::File::open(&path)
+    let f = crate::async_file::AsyncFile::open(&path)
         .await
         .map_err(|_| AppError::NotFound("Segment not found".to_string()))?;
     let content_type = if file == "init.mp4" {
@@ -445,7 +445,7 @@ pub async fn serve_sprite(
         return Err(AppError::BadRequest("invalid sprite path".to_string()));
     }
     let path = buffer_dir_for(&state, &sid)?.join("trickplay").join(&file);
-    let f = tokio::fs::File::open(&path)
+    let f = crate::async_file::AsyncFile::open(&path)
         .await
         .map_err(|_| AppError::NotFound("Sprite not found".to_string()))?;
     Ok(axum::response::Response::builder()

@@ -2316,7 +2316,7 @@ pub async fn serve_segment(
         "application/octet-stream"
     };
 
-    match tokio::fs::File::open(&segment_path).await {
+    match crate::async_file::AsyncFile::open(&segment_path).await {
         Ok(file) => {
             let stream = file_stream(file);
             Response::builder()
@@ -2374,7 +2374,7 @@ async fn serve_live_segment(
         "video/iso.segment"
     };
 
-    match tokio::fs::File::open(&segment_path).await {
+    match crate::async_file::AsyncFile::open(&segment_path).await {
         Ok(file) => {
             let stream = file_stream(file);
             Response::builder()
@@ -3898,7 +3898,7 @@ pub async fn direct_play(
     let sidecars_available = !session.subtitle_files.is_empty();
     drop(session);
 
-    let file = match tokio::fs::File::open(&file_path).await {
+    let file = match crate::async_file::AsyncFile::open(&file_path).await {
         Ok(f) => f,
         Err(e) => {
             error!(error = %e, path = %file_path.display(), "Failed to open file for direct play");
@@ -3959,7 +3959,7 @@ pub async fn direct_play(
 
 /// Serve a byte range from a file.
 async fn serve_range(
-    mut file: tokio::fs::File,
+    mut file: crate::async_file::AsyncFile,
     file_size: u64,
     content_type: &str,
     range: ByteRange,
@@ -4150,7 +4150,7 @@ pub async fn serve_subtitle(
             _ => "text/plain; charset=utf-8",
         };
 
-        match tokio::fs::File::open(&serve_path).await {
+        match crate::async_file::AsyncFile::open(&serve_path).await {
             Ok(file) => {
                 let stream = file_stream(file);
                 Response::builder()

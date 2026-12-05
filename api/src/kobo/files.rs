@@ -6,11 +6,12 @@ use percent_encoding::{NON_ALPHANUMERIC, utf8_percent_encode};
 use sha2::{Digest, Sha256};
 use sqlx::PgPool;
 use std::path::PathBuf;
-use tokio::fs::{self, File};
+use tokio::fs;
 use tokio::task;
 use tracing::warn;
 use uuid::Uuid;
 
+use crate::async_file::AsyncFile;
 use crate::repositories::{authors, book_files, books};
 
 /// Cover variant parameters.
@@ -24,7 +25,7 @@ pub struct CoverVariant {
 
 /// Result of preparing a download.
 pub struct DownloadInfo {
-    pub file: File,
+    pub file: AsyncFile,
     pub file_size: usize,
     pub content_type: &'static str,
     #[allow(dead_code)]
@@ -74,7 +75,7 @@ pub async fn prepare_download(
     };
 
     // Open file
-    let file = File::open(&path).await.map_err(|e| {
+    let file = AsyncFile::open(&path).await.map_err(|e| {
         warn!(book_id = %book_id, format = %format, error = %e, "Failed opening book file");
         FileError::NotFound
     })?;

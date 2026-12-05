@@ -40,7 +40,7 @@ pub struct FileByteSource {
 #[async_trait::async_trait]
 impl ByteSource for FileByteSource {
     async fn read_at(&self, offset: u64, len: usize) -> std::io::Result<Vec<u8>> {
-        let mut f = tokio::fs::File::open(&self.path).await?;
+        let mut f = crate::async_file::AsyncFile::open(&self.path).await?;
         f.seek(std::io::SeekFrom::Start(offset)).await?;
         let mut buf = vec![0u8; len];
         let mut read = 0usize;

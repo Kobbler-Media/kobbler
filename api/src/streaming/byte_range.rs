@@ -1,3 +1,4 @@
+use crate::async_file::AsyncFile;
 use axum::body::Body;
 use axum::http::{HeaderMap, StatusCode, header};
 use axum::response::{IntoResponse, Response};
@@ -135,7 +136,7 @@ pub fn content_range_start(value: &str) -> Option<u64> {
 /// A whole-file response, or the single range a `Range` header asks for: a malformed one
 /// gets the whole file, and one past the end a 416.
 pub async fn file_response(
-    file: tokio::fs::File,
+    file: AsyncFile,
     file_size: u64,
     content_type: &str,
     headers: &HeaderMap,
@@ -151,7 +152,7 @@ pub async fn file_response(
 pub enum Part {
     Bytes(Bytes),
     File {
-        file: tokio::fs::File,
+        file: AsyncFile,
         offset: u64,
         len: u64,
     },
