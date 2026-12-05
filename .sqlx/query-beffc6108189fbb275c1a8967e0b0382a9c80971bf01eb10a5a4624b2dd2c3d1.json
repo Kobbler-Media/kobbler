@@ -1,0 +1,15 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "\n        UPDATE books SET\n            want_status = 'wanted',\n            want_format = CASE\n                WHEN want_format IN ($2, 'both') THEN want_format\n                WHEN ($2 = 'ebook' AND EXISTS (SELECT 1 FROM audiobook_files WHERE book_id = $1))\n                  OR ($2 = 'audiobook' AND EXISTS (SELECT 1 FROM book_files WHERE book_id = $1))\n                    THEN 'both'\n                ELSE $2\n            END,\n            updated_at = NOW()\n        WHERE id = $1\n        ",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Text"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "beffc6108189fbb275c1a8967e0b0382a9c80971bf01eb10a5a4624b2dd2c3d1"
+}

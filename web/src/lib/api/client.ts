@@ -2703,10 +2703,11 @@ export async function rejectDownload(
 
 /**
  * Replace a bad file: delete it, record the rejection, and re-want.
+ * 'audiobook' takes the book id and any of its tracks, and replaces every track.
  * POST /api/v1/admin/library/{media_type}/{entity_id}/replace
  */
 export async function replaceFile(
-  mediaType: 'book' | 'movie' | 'tv_episode',
+  mediaType: 'book' | 'audiobook' | 'movie' | 'tv_episode',
   entityId: string,
   fileId: string,
   reason?: string

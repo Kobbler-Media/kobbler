@@ -12,6 +12,7 @@ mod audio_pick_test;
 mod audiobook_chapter_repair_test;
 mod audiobook_chapter_sources_test;
 mod audiobook_editions_test;
+mod audiobook_replace_test;
 mod audiobook_stream_test;
 mod audiobook_transcribe_test;
 mod auth_logout_test;

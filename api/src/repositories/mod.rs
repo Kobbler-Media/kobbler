@@ -12,6 +12,7 @@ pub mod audiobook_bookmarks;
 pub mod audiobook_chapters;
 pub mod audiobook_editions;
 pub mod audiobook_files;
+pub mod audiobook_replace;
 pub mod audiobook_transcripts;
 pub mod auth_tokens;
 pub mod authors;

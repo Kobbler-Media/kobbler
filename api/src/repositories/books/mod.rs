@@ -19,7 +19,7 @@ pub use crud::{
     set_identifiers, set_ingest_status, set_media_root_id, set_want_status, set_want_status_if,
     set_want_status_if_not_in_library, touch, touch_many, unwant_all_for_author,
     unwant_all_for_series, update, update_identifiers, upsert_library_book,
-    want_all_pending_for_author, want_all_pending_for_series,
+    want_all_pending_for_author, want_all_pending_for_series, want_format_again,
 };
 pub use linking::{clear_authors, link_author, set_authors};
 pub use queries::{

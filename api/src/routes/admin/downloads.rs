@@ -988,6 +988,8 @@ pub struct ReplaceFileRequest {
 /// person with no file and no replacement.
 ///
 /// POST /api/v1/admin/library/{media_type}/{entity_id}/replace
+///
+/// `audiobook` takes a book id and any of its tracks, and replaces them all.
 pub async fn replace_file(
     State(state): State<AppState>,
     auth: AuthUser,
@@ -1004,6 +1006,9 @@ pub async fn replace_file(
     let media_type = path.media_type.as_str();
     let entity_id = path.entity_id;
 
+    if media_type == "audiobook" {
+        return super::replace_audiobook::replace_audiobook(&state, &auth, entity_id, body).await;
+    }
     if !matches!(media_type, "movie" | "tv_episode" | "book") {
         return (
             StatusCode::BAD_REQUEST,
@@ -1134,7 +1139,7 @@ pub async fn replace_file(
             let _ = tv_episodes::set_want_status(&mut *tx, entity_id, "wanted").await;
         }
         "book" => {
-            let _ = books::set_want_status(&mut *tx, entity_id, "wanted").await;
+            let _ = books::want_format_again(&mut *tx, entity_id, "ebook").await;
         }
         _ => unreachable!(),
     }
@@ -1186,17 +1191,25 @@ pub async fn replace_file(
             }
         }
         "book" => {
-            let _ = nats
-                .enqueue_job(
-                    "kobbler",
-                    "book_want",
-                    serde_json::json!({
-                        "book_id": entity_id,
-                        "user_id": auth.user_id,
-                        "manual": true,
-                    }),
-                )
-                .await;
+            // `format` limits the search to the ebook, and lets it run although
+            // the book may still hold its audiobook.
+            let _ = crate::jobs::enqueue(
+                &state.pool,
+                nats,
+                "book_want",
+                serde_json::json!({
+                    "book_id": entity_id,
+                    "user_id": auth.user_id,
+                    "manual": true,
+                    "format": "ebook",
+                }),
+                nats_jobs::JobContext::for_entity(
+                    "book",
+                    entity_id,
+                    "Replacing book file".to_string(),
+                ),
+            )
+            .await;
         }
         _ => unreachable!(),
     }

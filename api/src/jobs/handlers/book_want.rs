@@ -34,6 +34,9 @@ pub struct BookWantPayload {
     /// quality profile.
     #[serde(default)]
     pub manual: bool,
+    /// Want only this format ("ebook" or "audiobook"), as replacing one does.
+    #[serde(default)]
+    pub format: Option<String>,
 }
 
 /// Handler for wanting a book via Kobload (search + watch).
@@ -96,9 +99,10 @@ impl JobHandler for BookWantHandler {
         let min_score = runtime.wanted_min_score.unwrap_or(0.65);
 
         // Fetch book data for pattern generation
-        let Some(book_data) = books::get_wanted_for_sync(&self.pool, payload.book_id)
-            .await
-            .map_err(|e| JobError::ExecutionFailed(format!("Failed to fetch book: {}", e)))?
+        let Some(book_data) =
+            books::get_wanted_for_sync(&self.pool, payload.book_id, payload.format.as_deref())
+                .await
+                .map_err(|e| JobError::ExecutionFailed(format!("Failed to fetch book: {}", e)))?
         else {
             info!(book_id = %payload.book_id, "Book is not wanted or already owned, skipping book_want");
             return Ok(json!({
@@ -137,6 +141,10 @@ impl JobHandler for BookWantHandler {
             }
             _ => Vec::new(),
         };
+        let sources: Vec<_> = sources
+            .into_iter()
+            .filter(|(format, _)| payload.format.as_deref().is_none_or(|only| *format == only))
+            .collect();
         let media_wants: Vec<(String, nats_jobs::MediaWant)> = sources
             .into_iter()
             .map(|(format, source_id)| (source_id, book_want.media_want(format == "audiobook")))

@@ -57,6 +57,7 @@ mod reader_pack;
 mod reading;
 mod recents;
 pub(crate) mod release_key_param;
+mod replace_audiobook;
 mod search;
 pub mod session_restore;
 pub mod sessions;

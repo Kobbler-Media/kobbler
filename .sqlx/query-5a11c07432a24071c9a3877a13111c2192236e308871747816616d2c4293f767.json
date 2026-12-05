@@ -1,0 +1,14 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "\n        WITH offsets AS (\n            SELECT id, COALESCE(SUM(COALESCE(duration_seconds, 0)) OVER (\n                ORDER BY file_index, file_path\n                ROWS BETWEEN UNBOUNDED PRECEDING AND 1 PRECEDING\n            ), 0) AS start\n            FROM audiobook_files\n            WHERE book_id = $1\n        )\n        UPDATE audiobook_bookmarks b\n        SET position_seconds = o.start + b.position_seconds, audiobook_file_id = NULL\n        FROM offsets o\n        WHERE b.audiobook_file_id = o.id\n        ",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Uuid"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "5a11c07432a24071c9a3877a13111c2192236e308871747816616d2c4293f767"
+}

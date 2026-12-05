@@ -326,7 +326,16 @@ pub async fn get_audio_position(
         Ok(Some(row)) => {
             if row.location_type.as_deref() == Some("audiobook") {
                 // location_value stores "file_id:seconds" for audiobook positions
-                let (file_id, position) = parse_audio_location(row.location_value.as_deref());
+                let (mut file_id, mut position) =
+                    parse_audio_location(row.location_value.as_deref());
+                if file_id.is_none()
+                    && let Some(seconds) = position
+                    && let Ok(files) = audiobook_files::list_by_book(&state.pool, book_id).await
+                    && let Some((id, offset)) = locate_in_book(&files, seconds)
+                {
+                    file_id = Some(id.to_string());
+                    position = Some(offset);
+                }
                 Json(AudioPositionResponse {
                     file_id,
                     position_seconds: position,
@@ -353,6 +362,23 @@ pub async fn get_audio_position(
             (StatusCode::INTERNAL_SERVER_ERROR, "database error").into_response()
         }
     }
+}
+
+/// The track and the time into it of a place kept as seconds into the whole
+/// book, which is how a place outlives the release it was saved in.
+fn locate_in_book(
+    files: &[audiobook_files::AudiobookFileInfo],
+    seconds: f64,
+) -> Option<(Uuid, f64)> {
+    let mut start = 0.0;
+    for file in files {
+        let end = start + file.duration_seconds?;
+        if seconds < end {
+            return Some((file.id, seconds - start));
+        }
+        start = end;
+    }
+    None
 }
 
 /// Parse "file_id:seconds" from location_value.

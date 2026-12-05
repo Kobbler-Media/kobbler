@@ -3,6 +3,7 @@
 //! Files go before records: a file that will not delete keeps its title in the library,
 //! where the space it holds can still be seen, instead of becoming an orphan on disk.
 
+pub mod audiobook;
 mod book;
 mod files;
 mod folders;

@@ -79,6 +79,21 @@
     }
   };
 
+  const handleReplaceAudiobook = async () => {
+    if (
+      !confirm('Replace this audiobook? All of its files will be deleted and a new search started.')
+    )
+      return;
+    try {
+      await api.replaceFile('audiobook', bookId, audioFiles[0].id);
+      showMessage('Replacement search started');
+      await loadFiles();
+      onFileDeleted?.();
+    } catch (e) {
+      showMessage(e instanceof Error ? e.message : 'Replace failed');
+    }
+  };
+
   const handleRejectAndResearch = async () => {
     rejecting = true;
     try {
@@ -249,6 +264,21 @@
               {audioExpanded ? 'expand_less' : 'expand_more'}
             </span>
           </button>
+        {/if}
+        {#if onSearchReleases && audioFiles.length > 0}
+          <OverflowMenu
+            variant="icon"
+            icon="more_vert"
+            label="Audiobook actions"
+            items={[
+              {
+                label: 'Replace audiobook',
+                icon: 'find_replace',
+                danger: true,
+                onSelect: handleReplaceAudiobook
+              }
+            ]}
+          />
         {/if}
       </div>
     </div>

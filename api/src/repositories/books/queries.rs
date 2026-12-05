@@ -1229,7 +1229,13 @@ where
 
 /// Get a single wanted book for sync operations.
 /// Returns book with no files (not in library), no want_status filter.
-pub async fn get_wanted_for_sync<'e, E>(exec: E, id: Uuid) -> Result<Option<WantedSyncRow>>
+/// `format` narrows "already owned" to files of that format, for a want of
+/// just one format of a book that holds the other.
+pub async fn get_wanted_for_sync<'e, E>(
+    exec: E,
+    id: Uuid,
+    format: Option<&str>,
+) -> Result<Option<WantedSyncRow>>
 where
     E: Executor<'e, Database = Postgres>,
 {
@@ -1246,10 +1252,14 @@ where
         LEFT JOIN book_series bs ON bs.book_id = b.id AND bs.is_primary = TRUE
         LEFT JOIN series s ON s.id = bs.series_id
         WHERE b.id = $1
-          AND NOT (EXISTS (SELECT 1 FROM book_files bf WHERE bf.book_id = b.id) OR EXISTS (SELECT 1 FROM audiobook_files af WHERE af.book_id = b.id))
+          AND NOT (
+              ($2::text IS DISTINCT FROM 'audiobook' AND EXISTS (SELECT 1 FROM book_files bf WHERE bf.book_id = b.id))
+              OR ($2::text IS DISTINCT FROM 'ebook' AND EXISTS (SELECT 1 FROM audiobook_files af WHERE af.book_id = b.id))
+          )
           AND b.want_status IN ('wanted', 'searching', 'downloading', 'watching', 'search_failed')
         "#,
         id,
+        format,
     )
     .fetch_optional(exec)
     .await?;

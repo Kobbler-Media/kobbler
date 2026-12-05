@@ -930,6 +930,35 @@ where
 // Rejected Releases
 // =============================================================================
 
+/// Wants one format of a book again, as replacing its file does. A book wanted
+/// in the other format only is wanted in this one instead, or in both when it
+/// keeps the other's files.
+pub async fn want_format_again<'e, E>(exec: E, id: Uuid, format: &str) -> Result<()>
+where
+    E: Executor<'e, Database = Postgres>,
+{
+    sqlx::query!(
+        r#"
+        UPDATE books SET
+            want_status = 'wanted',
+            want_format = CASE
+                WHEN want_format IN ($2, 'both') THEN want_format
+                WHEN ($2 = 'ebook' AND EXISTS (SELECT 1 FROM audiobook_files WHERE book_id = $1))
+                  OR ($2 = 'audiobook' AND EXISTS (SELECT 1 FROM book_files WHERE book_id = $1))
+                    THEN 'both'
+                ELSE $2
+            END,
+            updated_at = NOW()
+        WHERE id = $1
+        "#,
+        id,
+        format,
+    )
+    .execute(exec)
+    .await?;
+    Ok(())
+}
+
 /// Append a rejected release entry to a book's rejected_releases array.
 pub async fn add_rejected_release<'e, E>(
     exec: E,
