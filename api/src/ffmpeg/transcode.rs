@@ -596,6 +596,14 @@ impl TranscodeProcess {
         }
     }
 
+    /// [`update_segments`](Self::update_segments), detached so it can run off the runtime.
+    pub fn segment_refresher(&self) -> Option<kob_ffmpeg::session::SegmentRefresher> {
+        match &self.backend {
+            TranscodeBackend::Session { session } => Some(session.segment_refresher()),
+            TranscodeBackend::Library { .. } => None,
+        }
+    }
+
     /// Resolve an absolute segment index to its file path.
     pub fn resolve_segment(&self, abs_index: u32) -> Option<kob_ffmpeg::session::ResolvedSegment> {
         match &self.backend {
@@ -762,7 +770,7 @@ impl TranscodeProcess {
                 // Wait for the thread to exit on a blocking task so we don't
                 // block the tokio runtime. This ensures NVDEC/NVENC sessions
                 // and CUDA contexts are released before we return.
-                while session.is_running() {
+                while session.is_running() || session.overlays_running() {
                     tokio::time::sleep(std::time::Duration::from_millis(10)).await;
                 }
             }

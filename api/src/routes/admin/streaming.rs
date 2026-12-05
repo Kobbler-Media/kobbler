@@ -1716,7 +1716,27 @@ pub async fn stream_playlist(
         }
     }
 
-    // Update segment counts from disk via the library, then check health.
+    // Update segment counts from disk, then check health. The refresh lists and stats every
+    // generation's segments, so it runs off the runtime and before the session guard (a
+    // blocking lock on its shard) is taken.
+    let refresher = state
+        .playback_sessions
+        .get(&session_id)
+        .and_then(|session| {
+            let transcode = match variant_id.as_deref() {
+                Some(vid) => session
+                    .variants
+                    .as_ref()
+                    .and_then(|v| v.get(vid))
+                    .and_then(|qv| qv.transcode.as_ref()),
+                None => session.transcode.as_ref(),
+            };
+            transcode.and_then(|t| t.segment_refresher())
+        });
+    if let Some(refresher) = refresher {
+        let _ = tokio::task::spawn_blocking(move || refresher.update()).await;
+    }
+
     let (ffmpeg_running, ffmpeg_crashed) = {
         let mut session = match state.playback_sessions.get_mut(&session_id) {
             Some(s) => s,
@@ -1725,20 +1745,6 @@ pub async fn stream_playlist(
             }
         };
         session.touch();
-
-        // Update segment state from disk via TranscodeSession
-        if let Some(ref vid) = variant_id {
-            if let Some(qv) = session
-                .variants
-                .as_mut()
-                .and_then(|v| v.get_mut(vid.as_str()))
-                && let Some(ref transcode) = qv.transcode
-            {
-                transcode.update_segments();
-            }
-        } else if let Some(ref transcode) = session.transcode {
-            transcode.update_segments();
-        }
 
         // Lazy overlay scheduler: pre-emptively transcode known-corrupt ranges
         // that are within preroll of the current playback position.
