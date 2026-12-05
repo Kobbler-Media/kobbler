@@ -117,12 +117,22 @@ impl WatcherService {
             if let Entry::Vacant(entry) = watchers.entry(root.id) {
                 let path = PathBuf::from(&root.path);
 
-                if !path.exists() {
+                // Both checks reach the NAS for a network root, so they stay off the runtime.
+                let probe = path.clone();
+                let (exists, network) = tokio::task::spawn_blocking(move || {
+                    let exists = probe.exists();
+                    (exists, exists && is_network_mount(&probe))
+                })
+                .await
+                .unwrap_or((false, false));
+                if !exists {
                     warn!("Media root directory does not exist: {}", root.path);
                     continue;
                 }
 
-                let debouncer = self.setup_media_root_notify_watcher(&root, &path).await;
+                let debouncer = self
+                    .setup_media_root_notify_watcher(&root, &path, network)
+                    .await;
 
                 let has_realtime = debouncer.is_some();
                 entry.insert(ActiveWatcher {
@@ -155,8 +165,9 @@ impl WatcherService {
         &self,
         root: &media_roots::EnabledMediaRoot,
         path: &Path,
+        network: bool,
     ) -> Option<Debouncer<RecommendedWatcher>> {
-        if is_network_mount(path) {
+        if network {
             info!(
                 "Media root {} ({}) is on a network filesystem, skipping inotify (polling only)",
                 root.name,
