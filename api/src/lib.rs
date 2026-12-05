@@ -8,6 +8,7 @@ pub mod auth;
 pub mod auto_sync;
 pub mod backup;
 pub mod blob_storage;
+pub mod blocking_drop;
 pub mod book_cast;
 pub mod book_cast_render;
 pub mod book_cast_vetting;

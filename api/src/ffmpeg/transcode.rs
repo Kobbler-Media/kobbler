@@ -280,7 +280,7 @@ pub struct TranscodeProcess {
 
 pub(crate) enum TranscodeBackend {
     Session {
-        session: kob_ffmpeg::session::TranscodeSession,
+        session: crate::blocking_drop::BlockingDrop<kob_ffmpeg::session::TranscodeSession>,
     },
     /// kob-ffmpeg in `spawn_blocking` with `CancellationToken`.
     /// Used for IPTV live transcoding where input comes via custom I/O (pipe),
@@ -431,7 +431,9 @@ impl TranscodeProcess {
         let playlist_path = session.gen_dir(initial_gen).join("stream.m3u8");
 
         Ok(Self {
-            backend: TranscodeBackend::Session { session },
+            backend: TranscodeBackend::Session {
+                session: crate::blocking_drop::BlockingDrop::new(session),
+            },
             segment_dir,
             playlist_path,
             stream_health: None,
@@ -534,7 +536,9 @@ impl TranscodeProcess {
         );
 
         Ok(Self {
-            backend: TranscodeBackend::Session { session },
+            backend: TranscodeBackend::Session {
+                session: crate::blocking_drop::BlockingDrop::new(session),
+            },
             segment_dir,
             playlist_path,
             stream_health: None,
