@@ -51,7 +51,7 @@ pub async fn sync_epg(
     );
 
     // Parse and batch-insert in chunks to limit memory usage
-    let programmes = parse_xmltv(&body, &epg_map)?;
+    let programmes = parse_off_runtime(body, epg_map).await?;
     info!(programmes = programmes.len(), "parsed XMLTV programmes");
 
     let (synced, pruned) = insert_epg_entries(pool, &programmes).await?;
@@ -62,7 +62,9 @@ pub async fn sync_epg(
 
 /// Sync EPG from a local file (for testing).
 pub async fn sync_epg_from_file(pool: &PgPool, file_path: &std::path::Path) -> Result<u32> {
-    let body = std::fs::read(file_path).context("reading EPG file")?;
+    let body = tokio::fs::read(file_path)
+        .await
+        .context("reading EPG file")?;
 
     let epg_map = build_epg_channel_map(pool).await?;
     if epg_map.is_empty() {
@@ -76,7 +78,7 @@ pub async fn sync_epg_from_file(pool: &PgPool, file_path: &std::path::Path) -> R
         "parsing XMLTV from file"
     );
 
-    let programmes = parse_xmltv(&body, &epg_map)?;
+    let programmes = parse_off_runtime(body, epg_map).await?;
     info!(programmes = programmes.len(), "parsed XMLTV programmes");
 
     let (synced, pruned) = insert_epg_entries(pool, &programmes).await?;
@@ -172,6 +174,17 @@ async fn build_epg_channel_map(pool: &PgPool) -> Result<HashMap<String, Uuid>> {
 }
 
 /// Parse XMLTV XML into programme entries.
+/// A provider's XMLTV runs to ~100 MB and takes seconds of CPU to parse: long enough on a
+/// runtime worker for the watchdog to call a stall.
+async fn parse_off_runtime(
+    data: impl AsRef<[u8]> + Send + 'static,
+    epg_map: HashMap<String, Uuid>,
+) -> Result<Vec<EpgEntry>> {
+    tokio::task::spawn_blocking(move || parse_xmltv(data.as_ref(), &epg_map))
+        .await
+        .context("XMLTV parse task")?
+}
+
 fn parse_xmltv(data: &[u8], epg_map: &HashMap<String, Uuid>) -> Result<Vec<EpgEntry>> {
     let mut reader = Reader::from_reader(data);
 

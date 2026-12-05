@@ -3379,15 +3379,17 @@ pub async fn download_subtitle_to_session(
         }
     };
 
-    // Now lock the session to save the file and update subtitle_files
-    let mut session = match state.playback_sessions.get_mut(&session_id) {
-        Some(s) => s,
+    // The session guard holds a DashMap shard write lock, which blocks any worker thread
+    // that reaches the same shard, so it is never held across the file writes below.
+    let sub_dir = match state.playback_sessions.get_mut(&session_id) {
+        Some(mut s) => {
+            s.touch();
+            s.segment_dir().to_path_buf()
+        }
         None => return (StatusCode::NOT_FOUND, "session not found").into_response(),
     };
-    session.touch();
 
     let track_id = Uuid::new_v4();
-    let sub_dir = session.segment_dir().to_path_buf();
     let _ = tokio::fs::create_dir_all(&sub_dir).await;
 
     // Determine format and file extension
@@ -3416,6 +3418,11 @@ pub async fn download_subtitle_to_session(
         )
             .into_response();
     }
+
+    let Some(mut session) = state.playback_sessions.get_mut(&session_id) else {
+        let _ = tokio::fs::remove_file(&sub_path).await;
+        return (StatusCode::NOT_FOUND, "session not found").into_response();
+    };
 
     // Use a stream_index that won't collide with embedded tracks
     // (external subs use negative indices as a convention)
