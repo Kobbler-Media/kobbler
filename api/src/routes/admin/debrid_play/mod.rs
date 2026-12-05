@@ -97,7 +97,7 @@ pub async fn stream_play(
         }
     };
 
-    let live = touch(&state, &session);
+    let live = touch(&state, &session).await;
     if let Some(cancel) = live.resume.clone() {
         resume_download(&state, &session, live.meter.clone(), cancel).await;
     }
@@ -116,10 +116,31 @@ pub async fn stream_play(
 
 /// Keep the in-memory session alive, and restart its download if the idle reaper
 /// stopped it short.
-fn touch(state: &AppState, session: &PlaySession) -> Live {
-    let Some(mut ps) = state.playback_sessions.get_mut(&session.id) else {
+async fn touch(state: &AppState, session: &PlaySession) -> Live {
+    let Some((mut live, stopped)) = touch_session(state, session) else {
         return Live::default();
     };
+    // The cache file is sized with no session guard held: the guard is a blocking lock
+    // on its DashMap shard, and the stat goes to disk.
+    if stopped && on_disk(session).await < session.filesize.max(0) as u64 {
+        // Another request may have restarted the download while the file was sized.
+        if let Some(mut ps) = state.playback_sessions.get_mut(&session.id)
+            && ps
+                .download_cancel
+                .as_ref()
+                .is_some_and(|c| c.is_cancelled())
+        {
+            let fresh = CancellationToken::new();
+            ps.download_cancel = Some(fresh.clone());
+            live.resume = Some(fresh);
+        }
+    }
+    live
+}
+
+/// The session's live state, and whether the idle reaper stopped its download.
+fn touch_session(state: &AppState, session: &PlaySession) -> Option<(Live, bool)> {
+    let mut ps = state.playback_sessions.get_mut(&session.id)?;
     ps.touch();
     // A session reading along with a download ahead has no writer of its own to restart.
     let stopped = ps
@@ -131,25 +152,20 @@ fn touch(state: &AppState, session: &PlaySession) -> Live {
             session.file_id,
         )
         .is_some_and(|k| state.downloads_ahead.contains(&k));
-    let incomplete = || {
-        let on_disk = session
-            .cache_path
-            .as_ref()
-            .and_then(|p| std::fs::metadata(p).ok())
-            .map_or(0, |m| m.len());
-        on_disk < session.filesize.max(0) as u64
-    };
-    let resume = (stopped && incomplete()).then(|| {
-        let fresh = CancellationToken::new();
-        ps.download_cancel = Some(fresh.clone());
-        fresh
-    });
-    Live {
+    let live = Live {
         feed: ps.feed.clone(),
         meter: ps.download.clone(),
         is_direct_play: ps.decision.method == PlaybackMethod::DirectPlay,
         audio_stream: (!ps.audio_metas.is_empty()).then_some(ps.decision.audio_stream_index),
-        resume,
+        resume: None,
+    };
+    Some((live, stopped))
+}
+
+async fn on_disk(session: &PlaySession) -> u64 {
+    match session.cache_path.as_deref() {
+        Some(p) => tokio::fs::metadata(p).await.map_or(0, |m| m.len()),
+        None => 0,
     }
 }
 

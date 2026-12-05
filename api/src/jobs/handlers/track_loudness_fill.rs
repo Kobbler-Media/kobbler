@@ -59,14 +59,17 @@ impl TrackLoudnessFillHandler {
         .fetch_optional(&self.pool)
         .await
         .map_err(|e| JobError::ExecutionFailed(format!("DB error: {e}")))?;
-        Ok(path
-            .map(|p| match kind {
-                FileKind::Audiobook => {
-                    crate::audio::path::resolve_file_path(&self.storage_root, &p)
-                }
-                _ => PathBuf::from(p),
-            })
-            .filter(|p| kind != FileKind::Debrid || p.is_file()))
+        let Some(path) = path.map(|p| match kind {
+            FileKind::Audiobook => crate::audio::path::resolve_file_path(&self.storage_root, &p),
+            _ => PathBuf::from(p),
+        }) else {
+            return Ok(None);
+        };
+        if kind == FileKind::Debrid && !tokio::fs::metadata(&path).await.is_ok_and(|m| m.is_file())
+        {
+            return Ok(None);
+        }
+        Ok(Some(path))
     }
 
     async fn has_gap(&self, kind: FileKind, file_id: Uuid) -> JobResult<bool> {

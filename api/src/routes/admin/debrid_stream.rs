@@ -714,7 +714,7 @@ pub async fn stream_status(
                     let thumb_dir =
                         crate::media_cache::debrid_file_cache_dir(&path).join("trickplay");
                     let vtt_path = thumb_dir.join("thumbnails.vtt");
-                    if vtt_path.exists() {
+                    if tokio::fs::try_exists(&vtt_path).await.unwrap_or(false) {
                         let url = format!(
                             "/api/v1/admin/playback/sessions/{session_id}/thumbnails.vtt"
                         );
