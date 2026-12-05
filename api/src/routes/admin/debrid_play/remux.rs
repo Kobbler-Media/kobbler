@@ -25,12 +25,14 @@ pub(super) async fn remux_proxy_stream(url: &str, audio_stream: Option<i32>) -> 
         }
     };
 
-    let mut ffmpeg = match tokio::process::Command::new("ffmpeg")
-        .args(fmp4_args("pipe:0", audio_stream))
-        .stdin(std::process::Stdio::piped())
-        .stdout(std::process::Stdio::piped())
-        .stderr(std::process::Stdio::null())
-        .spawn()
+    let mut ffmpeg = match crate::process::spawn(
+        tokio::process::Command::new("ffmpeg")
+            .args(fmp4_args("pipe:0", audio_stream))
+            .stdin(std::process::Stdio::piped())
+            .stdout(std::process::Stdio::piped())
+            .stderr(std::process::Stdio::null()),
+    )
+    .await
     {
         Ok(child) => child,
         Err(e) => {
@@ -84,12 +86,14 @@ pub(super) async fn remux_local_file(
 ) -> Response {
     let path_str = path.to_string_lossy().to_string();
 
-    let mut ffmpeg = match tokio::process::Command::new("ffmpeg")
-        .args(fmp4_args(&path_str, audio_stream))
-        .stdin(std::process::Stdio::null())
-        .stdout(std::process::Stdio::piped())
-        .stderr(std::process::Stdio::null())
-        .spawn()
+    let mut ffmpeg = match crate::process::spawn(
+        tokio::process::Command::new("ffmpeg")
+            .args(fmp4_args(&path_str, audio_stream))
+            .stdin(std::process::Stdio::null())
+            .stdout(std::process::Stdio::piped())
+            .stderr(std::process::Stdio::null()),
+    )
+    .await
     {
         Ok(child) => child,
         Err(e) => {

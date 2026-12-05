@@ -39,13 +39,14 @@ pub async fn ensure_xing_header(path: &Path) -> Result<bool, RepairError> {
 
     let tmp_path = tmp_path_for(path);
 
-    let output = Command::new("ffmpeg")
-        .args(["-y", "-hide_banner", "-loglevel", "error", "-i"])
-        .arg(path)
-        .args(["-c", "copy", "-write_xing", "1", "-f", "mp3"])
-        .arg(&tmp_path)
-        .output()
-        .await?;
+    let output = crate::process::output(
+        Command::new("ffmpeg")
+            .args(["-y", "-hide_banner", "-loglevel", "error", "-i"])
+            .arg(path)
+            .args(["-c", "copy", "-write_xing", "1", "-f", "mp3"])
+            .arg(&tmp_path),
+    )
+    .await?;
 
     if !output.status.success() {
         let _ = fs::remove_file(&tmp_path).await;

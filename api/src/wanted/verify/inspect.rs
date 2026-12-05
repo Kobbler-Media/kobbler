@@ -95,13 +95,14 @@ async fn opening_text(path: &Path, ext: &str, inspector: &Inspector) -> Option<S
     match ext {
         "epub" | "kepub" => epub_opening(path.to_path_buf()).await,
         "pdf" => {
-            let out = Command::new("pdftotext")
-                .args(["-l", &OPENING_PDF_PAGES.to_string()])
-                .arg(path)
-                .arg("-")
-                .output()
-                .await
-                .ok()?;
+            let out = crate::process::output(
+                Command::new("pdftotext")
+                    .args(["-l", &OPENING_PDF_PAGES.to_string()])
+                    .arg(path)
+                    .arg("-"),
+            )
+            .await
+            .ok()?;
             out.status
                 .success()
                 .then(|| String::from_utf8_lossy(&out.stdout).into_owned())
@@ -144,7 +145,7 @@ async fn epub_opening(path: PathBuf) -> Option<String> {
 }
 
 async fn pdf_info(path: &Path) -> Found {
-    let Ok(out) = Command::new("pdfinfo").arg(path).output().await else {
+    let Ok(out) = crate::process::output(Command::new("pdfinfo").arg(path)).await else {
         return Found::default();
     };
     let text = String::from_utf8_lossy(&out.stdout);
@@ -174,21 +175,22 @@ async fn narration_mentions(
     let clip = inspector
         .scratch_dir
         .join(format!("{}-opening.wav", Uuid::now_v7()));
-    let cut = Command::new("ffmpeg")
-        .args([
-            "-v",
-            "error",
-            "-y",
-            "-t",
-            &OPENING_SECONDS.to_string(),
-            "-i",
-        ])
-        .arg(path)
-        .args(["-ac", "1", "-ar", "16000"])
-        .arg(&clip)
-        .status()
-        .await
-        .ok()?;
+    let cut = crate::process::status(
+        Command::new("ffmpeg")
+            .args([
+                "-v",
+                "error",
+                "-y",
+                "-t",
+                &OPENING_SECONDS.to_string(),
+                "-i",
+            ])
+            .arg(path)
+            .args(["-ac", "1", "-ar", "16000"])
+            .arg(&clip),
+    )
+    .await
+    .ok()?;
     let result = if cut.success() {
         tokio::time::timeout(
             STT_TIMEOUT,

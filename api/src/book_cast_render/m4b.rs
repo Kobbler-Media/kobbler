@@ -71,37 +71,38 @@ pub async fn mux(tags: &Tags, markers: &[Marker], work: &Path, out: &Path) -> Re
         .await
         .map_err(err)?;
 
-    let output = Command::new("ffmpeg")
-        .args([
-            "-y",
-            "-hide_banner",
-            "-loglevel",
-            "error",
-            "-f",
-            "aac",
-            "-i",
-        ])
-        .arg(&joined)
-        .args(["-f", "ffmetadata", "-i"])
-        .arg(&meta)
-        .args([
-            "-map",
-            "0:a",
-            "-map_metadata",
-            "1",
-            "-map_chapters",
-            "1",
-            "-c",
-            "copy",
-            "-movflags",
-            "+faststart",
-            "-f",
-            "ipod",
-        ])
-        .arg(out)
-        .output()
-        .await
-        .map_err(err)?;
+    let output = crate::process::output(
+        Command::new("ffmpeg")
+            .args([
+                "-y",
+                "-hide_banner",
+                "-loglevel",
+                "error",
+                "-f",
+                "aac",
+                "-i",
+            ])
+            .arg(&joined)
+            .args(["-f", "ffmetadata", "-i"])
+            .arg(&meta)
+            .args([
+                "-map",
+                "0:a",
+                "-map_metadata",
+                "1",
+                "-map_chapters",
+                "1",
+                "-c",
+                "copy",
+                "-movflags",
+                "+faststart",
+                "-f",
+                "ipod",
+            ])
+            .arg(out),
+    )
+    .await
+    .map_err(err)?;
     let _ = fs::remove_file(&joined).await;
     let _ = fs::remove_file(&meta).await;
     if !output.status.success() {

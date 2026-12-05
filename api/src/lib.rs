@@ -52,6 +52,7 @@ pub mod metadata;
 pub mod nas_health;
 pub mod nats;
 pub mod notifications;
+pub mod process;
 pub mod rate_limit;
 pub mod reader_pack;
 pub mod repositories;

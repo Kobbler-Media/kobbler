@@ -40,12 +40,13 @@ impl EbookConvert {
 
     /// Check if ebook-convert is available and working.
     pub async fn is_available(&self) -> bool {
-        match Command::new(&self.binary_path)
-            .arg("--version")
-            .stdout(Stdio::null())
-            .stderr(Stdio::null())
-            .status()
-            .await
+        match crate::process::status(
+            Command::new(&self.binary_path)
+                .arg("--version")
+                .stdout(Stdio::null())
+                .stderr(Stdio::null()),
+        )
+        .await
         {
             Ok(status) => status.success(),
             Err(e) => {
@@ -57,9 +58,7 @@ impl EbookConvert {
 
     /// Get the ebook-convert version string.
     pub async fn version(&self) -> Option<String> {
-        let output = Command::new(&self.binary_path)
-            .arg("--version")
-            .output()
+        let output = crate::process::output(Command::new(&self.binary_path).arg("--version"))
             .await
             .ok()?;
 
@@ -115,11 +114,9 @@ impl EbookConvert {
 
         // Run ebook-convert
         // ebook-convert input.epub output.mobi
-        let output = Command::new(&self.binary_path)
-            .arg(input)
-            .arg(&output_path)
-            .output()
-            .await?;
+        let output =
+            crate::process::output(Command::new(&self.binary_path).arg(input).arg(&output_path))
+                .await?;
 
         if output.status.success() {
             debug!(
@@ -202,12 +199,13 @@ impl EbookMeta {
 
     /// Check if ebook-meta is available and working.
     pub async fn is_available(&self) -> bool {
-        match Command::new(&self.binary_path)
-            .arg("--version")
-            .stdout(Stdio::null())
-            .stderr(Stdio::null())
-            .status()
-            .await
+        match crate::process::status(
+            Command::new(&self.binary_path)
+                .arg("--version")
+                .stdout(Stdio::null())
+                .stderr(Stdio::null()),
+        )
+        .await
         {
             Ok(status) => status.success(),
             Err(e) => {
@@ -245,7 +243,7 @@ impl EbookMeta {
         }
 
         // Calibre fallback for PDF/FB2/RTF/TXT/HTML/DOCX/LIT/PDB.
-        let output = Command::new(&self.binary_path).arg(input).output().await?;
+        let output = crate::process::output(Command::new(&self.binary_path).arg(input)).await?;
 
         if !output.status.success() {
             let stderr = String::from_utf8_lossy(&output.stderr);
@@ -296,12 +294,13 @@ impl EbookMeta {
             cover_path.display()
         );
 
-        let output = Command::new(&self.binary_path)
-            .arg(input)
-            .arg("--get-cover")
-            .arg(&cover_path)
-            .output()
-            .await?;
+        let output = crate::process::output(
+            Command::new(&self.binary_path)
+                .arg(input)
+                .arg("--get-cover")
+                .arg(&cover_path),
+        )
+        .await?;
 
         if output.status.success() && cover_path.exists() {
             debug!("Cover extracted: {}", cover_path.display());
@@ -360,7 +359,7 @@ impl EbookMeta {
 
         debug!("Writing metadata to {} with ebook-meta", input.display());
 
-        let output = cmd.output().await?;
+        let output = crate::process::output(&mut cmd).await?;
 
         if output.status.success() {
             debug!("Metadata written successfully to {}", input.display());

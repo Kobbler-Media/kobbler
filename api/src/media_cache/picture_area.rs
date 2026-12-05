@@ -57,23 +57,22 @@ fn sample_times(duration_secs: f64) -> Vec<f64> {
 }
 
 async fn grab(source: &str, at: f64) -> Option<GrayImage> {
-    let run = tokio::process::Command::new("ffmpeg")
-        .args([
-            "-v",
-            "error",
-            "-nostdin",
-            "-ss",
-            &format!("{at:.3}"),
-            "-i",
-            source,
-        ])
-        .args(["-frames:v", "1", "-an", "-sn"])
-        .args(["-vf", &format!("scale={SAMPLE_WIDTH}:-2")])
-        .args(["-f", "image2pipe", "-c:v", "mjpeg", "-q:v", "4", "-"])
-        .stdin(std::process::Stdio::null())
-        .stderr(std::process::Stdio::null())
-        .kill_on_drop(true)
-        .output();
+    let run = crate::process::output(
+        tokio::process::Command::new("ffmpeg")
+            .args([
+                "-v",
+                "error",
+                "-nostdin",
+                "-ss",
+                &format!("{at:.3}"),
+                "-i",
+                source,
+            ])
+            .args(["-frames:v", "1", "-an", "-sn"])
+            .args(["-vf", &format!("scale={SAMPLE_WIDTH}:-2")])
+            .args(["-f", "image2pipe", "-c:v", "mjpeg", "-q:v", "4", "-"])
+            .kill_on_drop(true),
+    );
     let out = tokio::time::timeout(GRAB_TIMEOUT, run).await.ok()?.ok()?;
     image::load_from_memory_with_format(&out.stdout, image::ImageFormat::Jpeg)
         .ok()
