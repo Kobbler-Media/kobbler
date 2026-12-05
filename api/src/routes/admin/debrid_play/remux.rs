@@ -1,143 +1,84 @@
-use crate::streaming::byte_range::pipe_stream;
 use axum::body::Body;
 use axum::http::{StatusCode, header};
 use axum::response::{IntoResponse, Response};
-use tracing::{error, warn};
+use futures::StreamExt;
+use kob_ffmpeg::format::input::InputContext;
+use tracing::{debug, error};
 
-/// Pipe a reqwest response body through ffmpeg for on-the-fly remux to fMP4.
+/// Chunks of muxed output (up to 32 KiB each) held for a client that reads slower than the
+/// remux runs. When they are full the remux waits.
+const CHUNKS_IN_FLIGHT: usize = 32;
+/// How long a read from the debrid host may stall before the remux gives up on it.
+const UPSTREAM_READ_TIMEOUT_US: &str = "30000000";
+
+/// Remux a debrid stream to fragmented MP4 as it downloads.
 ///
 /// Video is copied as-is (zero CPU), audio is transcoded to AAC for browser
 /// compatibility. Output is fragmented MP4 with `frag_keyframe+empty_moov`
 /// so it's streamable without needing the moov atom at the end.
 pub(super) async fn remux_proxy_stream(url: &str, audio_stream: Option<i32>) -> Response {
-    let http_client = crate::http::new_client();
-
-    // Fetch full file from debrid — no range for remux (ffmpeg needs sequential input)
-    let upstream = match http_client.get(url).send().await {
-        Ok(r) if r.status().is_success() => r,
-        Ok(r) => {
-            error!(status = %r.status(), "debrid upstream returned error for remux");
-            return (StatusCode::BAD_GATEWAY, "upstream error").into_response();
-        }
-        Err(e) => {
-            error!(error = %e.without_url(), "failed to connect to debrid stream for remux");
-            return (StatusCode::BAD_GATEWAY, "upstream connection failed").into_response();
-        }
-    };
-
-    let mut ffmpeg = match crate::process::spawn(
-        tokio::process::Command::new("ffmpeg")
-            .args(fmp4_args("pipe:0", audio_stream))
-            .stdin(std::process::Stdio::piped())
-            .stdout(std::process::Stdio::piped())
-            .stderr(std::process::Stdio::null()),
+    let url = url.to_string();
+    stream_fmp4(
+        move || InputContext::open_with_options(&url, &[("rw_timeout", UPSTREAM_READ_TIMEOUT_US)]),
+        audio_stream,
+        StatusCode::BAD_GATEWAY,
     )
     .await
-    {
-        Ok(child) => child,
-        Err(e) => {
-            error!(error = %e, "failed to spawn ffmpeg for remux");
-            return (StatusCode::INTERNAL_SERVER_ERROR, "remux unavailable").into_response();
-        }
-    };
-
-    let mut stdin = ffmpeg.stdin.take().expect("ffmpeg stdin was piped");
-    let stdout = ffmpeg.stdout.take().expect("ffmpeg stdout was piped");
-
-    // Spawn a task to pipe the upstream body into ffmpeg stdin
-    tokio::spawn(async move {
-        use futures::StreamExt;
-        let mut stream = upstream.bytes_stream();
-        while let Some(chunk) = stream.next().await {
-            match chunk {
-                Ok(bytes) => {
-                    if tokio::io::AsyncWriteExt::write_all(&mut stdin, &bytes)
-                        .await
-                        .is_err()
-                    {
-                        break; // ffmpeg closed stdin (e.g. output consumer disconnected)
-                    }
-                }
-                Err(e) => {
-                    warn!(error = %e.without_url(), "upstream read error during remux");
-                    break;
-                }
-            }
-        }
-        drop(stdin); // Close stdin to signal EOF to ffmpeg
-    });
-
-    // Stream ffmpeg stdout back to the client
-    let reader_stream = pipe_stream(stdout);
-
-    Response::builder()
-        .status(StatusCode::OK)
-        .header(header::CONTENT_TYPE, "video/mp4")
-        // No Content-Length — chunked transfer since we don't know remuxed size
-        .body(Body::from_stream(reader_stream))
-        .unwrap()
-        .into_response()
 }
 
-/// Remux a local file through ffmpeg to fragmented MP4.
+/// Remux a local file to fragmented MP4.
 pub(super) async fn remux_local_file(
     path: &std::path::Path,
     audio_stream: Option<i32>,
 ) -> Response {
-    let path_str = path.to_string_lossy().to_string();
-
-    let mut ffmpeg = match crate::process::spawn(
-        tokio::process::Command::new("ffmpeg")
-            .args(fmp4_args(&path_str, audio_stream))
-            .stdin(std::process::Stdio::null())
-            .stdout(std::process::Stdio::piped())
-            .stderr(std::process::Stdio::null()),
+    let path = path.to_path_buf();
+    stream_fmp4(
+        move || InputContext::open_path(&path),
+        audio_stream,
+        StatusCode::INTERNAL_SERVER_ERROR,
     )
     .await
-    {
-        Ok(child) => child,
+}
+
+/// Opens the source, then remuxes it on the blocking pool while the response streams what
+/// it muxes. The channel paces the remux to the client; when the client goes, the next
+/// send fails and the remux stops. `open_failed` is the status for a source that will not
+/// open, which is decided before any of the response is sent.
+async fn stream_fmp4(
+    open: impl FnOnce() -> kob_ffmpeg::Result<InputContext> + Send + 'static,
+    audio_stream: Option<i32>,
+    open_failed: StatusCode,
+) -> Response {
+    let input = match tokio::task::spawn_blocking(open).await {
+        Ok(Ok(input)) => input,
+        Ok(Err(e)) => {
+            error!(error = %e, "remux source would not open");
+            return (open_failed, "remux source unavailable").into_response();
+        }
         Err(e) => {
-            error!(error = %e, "failed to spawn ffmpeg for local remux");
+            error!(error = %e, "remux open task failed");
             return (StatusCode::INTERNAL_SERVER_ERROR, "remux unavailable").into_response();
         }
     };
 
-    let stdout = ffmpeg.stdout.take().expect("ffmpeg stdout was piped");
-    let reader_stream = pipe_stream(stdout);
+    // Without an explicit track the remux keeps whichever audio it rates best, not the one
+    // the viewer's language preference picked.
+    let audio = audio_stream.and_then(|i| u32::try_from(i).ok());
+    let (tx, rx) = tokio::sync::mpsc::channel::<Vec<u8>>(CHUNKS_IN_FLIGHT);
+    tokio::task::spawn_blocking(move || {
+        let sink = Box::new(move |chunk: &[u8]| tx.blocking_send(chunk.to_vec()).is_ok());
+        if let Err(e) = kob_ffmpeg::remux::remux_to_fmp4_stream(input, audio, sink, None) {
+            // Also how a client that stopped reading ends it.
+            debug!(error = %e, "fMP4 remux ended early");
+        }
+    });
 
+    let body = tokio_stream::wrappers::ReceiverStream::new(rx).map(Ok::<_, std::io::Error>);
     Response::builder()
         .status(StatusCode::OK)
         .header(header::CONTENT_TYPE, "video/mp4")
-        .body(Body::from_stream(reader_stream))
+        // No Content-Length — chunked transfer since we don't know remuxed size
+        .body(Body::from_stream(body))
         .unwrap()
         .into_response()
-}
-
-/// Without explicit maps ffmpeg keeps whichever audio track it rates best, not the one
-/// the viewer's language preference picked.
-fn fmp4_args(input: &str, audio_stream: Option<i32>) -> Vec<String> {
-    let mut args = vec!["-i".to_string(), input.to_string()];
-    if let Some(index) = audio_stream {
-        args.extend([
-            "-map".to_string(),
-            "0:v:0".to_string(),
-            "-map".to_string(),
-            format!("0:{index}"),
-        ]);
-    }
-    args.extend(
-        [
-            "-c:v",
-            "copy",
-            "-c:a",
-            "aac",
-            "-f",
-            "mp4",
-            "-movflags",
-            "frag_keyframe+empty_moov",
-            "pipe:1",
-        ]
-        .map(String::from),
-    );
-    args
 }

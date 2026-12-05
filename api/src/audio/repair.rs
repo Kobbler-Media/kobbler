@@ -10,7 +10,6 @@
 use std::path::{Path, PathBuf};
 use tokio::fs;
 use tokio::io::{AsyncReadExt, AsyncSeekExt};
-use tokio::process::Command;
 use tracing::info;
 
 #[derive(Debug, thiserror::Error)]
@@ -26,9 +25,9 @@ pub enum RepairError {
 /// Ensure an MP3 file has a Xing/Info header. No-op for non-MP3 files or
 /// files that already have one. Returns `Ok(true)` if the file was repaired.
 ///
-/// Uses `ffmpeg -c copy -write_xing 1` so audio frames are byte-identical;
-/// only the leading header changes. Repair is atomic (write to temp file
-/// alongside, then rename).
+/// Remuxes in process with `write_xing` and every stream and tag copied, so audio
+/// frames are byte-identical; only the leading header changes. Repair is atomic
+/// (write to temp file alongside, then rename).
 pub async fn ensure_xing_header(path: &Path) -> Result<bool, RepairError> {
     if !is_mp3_extension(path) {
         return Ok(false);
@@ -39,19 +38,25 @@ pub async fn ensure_xing_header(path: &Path) -> Result<bool, RepairError> {
 
     let tmp_path = tmp_path_for(path);
 
-    let output = crate::process::output(
-        Command::new("ffmpeg")
-            .args(["-y", "-hide_banner", "-loglevel", "error", "-i"])
-            .arg(path)
-            .args(["-c", "copy", "-write_xing", "1", "-f", "mp3"])
-            .arg(&tmp_path),
-    )
-    .await?;
-
-    if !output.status.success() {
+    let (source, target) = (path.to_path_buf(), tmp_path.clone());
+    let remuxed = tokio::task::spawn_blocking(move || {
+        kob_ffmpeg::remux::remux_with(
+            &source,
+            &target,
+            &kob_ffmpeg::remux::RemuxOptions {
+                format: Some("mp3"),
+                muxer_options: &[("write_xing", "1")],
+                copy_tags: true,
+                ..Default::default()
+            },
+            None,
+        )
+    })
+    .await
+    .map_err(|e| RepairError::Ffmpeg(e.to_string()))?;
+    if let Err(e) = remuxed {
         let _ = fs::remove_file(&tmp_path).await;
-        let stderr = String::from_utf8_lossy(&output.stderr).into_owned();
-        return Err(RepairError::Ffmpeg(stderr));
+        return Err(RepairError::Ffmpeg(e.to_string()));
     }
 
     if !has_xing_header(&tmp_path).await? {

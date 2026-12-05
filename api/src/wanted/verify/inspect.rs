@@ -12,6 +12,8 @@ const OPENING_SEGMENTS: usize = 12;
 const OPENING_PDF_PAGES: u32 = 12;
 /// Audiobooks open with "Title, written by Author, read by Narrator".
 const OPENING_SECONDS: u32 = 240;
+/// Mono, at the rate the speech-to-text service takes.
+const OPENING_SAMPLE_RATE: u32 = 16_000;
 const STT_TIMEOUT: Duration = Duration::from_secs(600);
 
 const AUDIO_EXTENSIONS: &[&str] = &["m4b", "m4a", "mp3", "flac", "ogg", "opus", "aac", "wav"];
@@ -175,23 +177,28 @@ async fn narration_mentions(
     let clip = inspector
         .scratch_dir
         .join(format!("{}-opening.wav", Uuid::now_v7()));
-    let cut = crate::process::status(
-        Command::new("ffmpeg")
-            .args([
-                "-v",
-                "error",
-                "-y",
-                "-t",
-                &OPENING_SECONDS.to_string(),
-                "-i",
-            ])
-            .arg(path)
-            .args(["-ac", "1", "-ar", "16000"])
-            .arg(&clip),
-    )
+    let (source, clip_path) = (path.to_path_buf(), clip.clone());
+    let cut = tokio::task::spawn_blocking(move || {
+        let mut pcm = Vec::new();
+        kob_ffmpeg::audio::extract_pcm_range(
+            &source,
+            OPENING_SAMPLE_RATE as i32,
+            0.0,
+            OPENING_SECONDS as f64,
+            None,
+            &mut |data| {
+                pcm.extend_from_slice(data);
+                true
+            },
+        )
+        .ok()?;
+        crate::audio::clip::write_pcm_as_wav(&clip_path, OPENING_SAMPLE_RATE, 1, &pcm).ok()
+    })
     .await
-    .ok()?;
-    let result = if cut.success() {
+    .ok()
+    .flatten()
+    .is_some();
+    let result = if cut {
         tokio::time::timeout(
             STT_TIMEOUT,
             crate::audio::stt::transcribe_audio(stt_url, &clip),

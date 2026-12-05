@@ -57,24 +57,36 @@ fn sample_times(duration_secs: f64) -> Vec<f64> {
 }
 
 async fn grab(source: &str, at: f64) -> Option<GrayImage> {
-    let run = crate::process::output(
-        tokio::process::Command::new("ffmpeg")
-            .args([
-                "-v",
-                "error",
-                "-nostdin",
-                "-ss",
-                &format!("{at:.3}"),
-                "-i",
-                source,
-            ])
-            .args(["-frames:v", "1", "-an", "-sn"])
-            .args(["-vf", &format!("scale={SAMPLE_WIDTH}:-2")])
-            .args(["-f", "image2pipe", "-c:v", "mjpeg", "-q:v", "4", "-"])
-            .kill_on_drop(true),
-    );
-    let out = tokio::time::timeout(GRAB_TIMEOUT, run).await.ok()?.ok()?;
-    image::load_from_memory_with_format(&out.stdout, image::ImageFormat::Jpeg)
+    let source = source.to_string();
+    let run = tokio::task::spawn_blocking(move || grab_frame(&source, at));
+    tokio::time::timeout(GRAB_TIMEOUT, run).await.ok()?.ok()?
+}
+
+/// The frame at `at`, scaled to [`SAMPLE_WIDTH`]. A URL is read with a timeout: the
+/// blocking thread outlives [`GRAB_TIMEOUT`], and only the read timeout ends a stalled one.
+fn grab_frame(source: &str, at: f64) -> Option<GrayImage> {
+    let rw_timeout = GRAB_TIMEOUT.as_micros().to_string();
+    let mut options = Vec::new();
+    if source.contains("://") {
+        options.push(("rw_timeout", rw_timeout.as_str()));
+    }
+    let input =
+        kob_ffmpeg::format::input::InputContext::open_with_options(source, &options).ok()?;
+    // One grid slot in the second after `at`: the first frame decoded from there.
+    let frame = kob_ffmpeg::thumbnails::extract_frames_sequential_from(
+        input,
+        at,
+        1.0,
+        0.5,
+        Some(SAMPLE_WIDTH as i32),
+        4,
+        true,
+        None,
+    )
+    .ok()?
+    .into_iter()
+    .next()?;
+    image::load_from_memory_with_format(&frame.jpeg_data, image::ImageFormat::Jpeg)
         .ok()
         .map(|frame| frame.to_luma8())
 }
