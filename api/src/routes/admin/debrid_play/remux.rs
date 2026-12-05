@@ -67,7 +67,8 @@ async fn stream_fmp4(
     let (tx, rx) = tokio::sync::mpsc::channel::<Vec<u8>>(CHUNKS_IN_FLIGHT);
     tokio::task::spawn_blocking(move || {
         let sink = Box::new(move |chunk: &[u8]| tx.blocking_send(chunk.to_vec()).is_ok());
-        if let Err(e) = kob_ffmpeg::remux::remux_to_fmp4_stream(input, audio, sink, None) {
+        let encoder = crate::streaming::decision::aac_encoder();
+        if let Err(e) = kob_ffmpeg::remux::remux_to_fmp4_stream(input, audio, encoder, sink, None) {
             // Also how a client that stopped reading ends it.
             debug!(error = %e, "fMP4 remux ended early");
         }
