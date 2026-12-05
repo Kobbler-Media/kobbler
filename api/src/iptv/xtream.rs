@@ -163,7 +163,9 @@ impl XtreamClient {
             .await
             .context("reading live categories body")?;
 
-        parse_json_array::<XtreamCategory>(&body).context("parsing live categories")
+        parse_json_array_off_runtime::<XtreamCategory>(body)
+            .await
+            .context("parsing live categories")
     }
 
     /// GET VOD streams.
@@ -209,8 +211,18 @@ impl XtreamClient {
             .await
             .with_context(|| format!("reading {action} body"))?;
 
-        parse_json_array::<XtreamStream>(&body).with_context(|| format!("parsing {action}"))
+        parse_json_array_off_runtime::<XtreamStream>(body)
+            .await
+            .with_context(|| format!("parsing {action}"))
     }
+}
+
+/// A provider's full VOD and live lists are large enough that parsing them is too much
+/// work for one poll of a runtime worker.
+async fn parse_json_array_off_runtime<T: serde::de::DeserializeOwned + Send + 'static>(
+    body: String,
+) -> Result<Vec<T>> {
+    tokio::task::spawn_blocking(move || parse_json_array::<T>(&body)).await?
 }
 
 /// Parse a JSON body that should be an array, handling providers that wrap

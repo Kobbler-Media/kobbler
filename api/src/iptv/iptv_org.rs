@@ -76,8 +76,17 @@ impl IptvOrgDatabase {
             .send()
             .await?
             .error_for_status()?;
-        let raw_channels: Vec<RawChannel> = resp.json().await?;
+        let body = resp.bytes().await?;
+        // The whole iptv-org channel list, every name and alt-name normalized: too much
+        // CPU for one poll of a runtime worker.
+        tokio::task::spawn_blocking(move || -> anyhow::Result<Self> {
+            let raw_channels: Vec<RawChannel> = serde_json::from_slice(&body)?;
+            Ok(Self::index(raw_channels))
+        })
+        .await?
+    }
 
+    fn index(raw_channels: Vec<RawChannel>) -> Self {
         let mut by_name: HashMap<String, Vec<IptvOrgChannel>> =
             HashMap::with_capacity(raw_channels.len() * 2);
 
@@ -118,7 +127,7 @@ impl IptvOrgDatabase {
             }
         }
 
-        Ok(Self { by_name })
+        Self { by_name }
     }
 
     /// Build from a JSON string (for testing with saved data).
@@ -133,48 +142,12 @@ impl IptvOrgDatabase {
             }
         };
 
-        let mut by_name: HashMap<String, Vec<IptvOrgChannel>> =
-            HashMap::with_capacity(raw_channels.len() * 2);
-        for raw in raw_channels {
-            let Some(id) = raw.id else { continue };
-            let Some(name) = raw.name else { continue };
-
-            let language = if let Some(lang) = raw.languages.into_iter().next() {
-                Some(lang)
-            } else {
-                normalization::country_to_language(&raw.country).map(String::from)
-            };
-
-            let channel = IptvOrgChannel {
-                id,
-                name: name.clone(),
-                alt_names: raw.alt_names.clone(),
-                country: raw.country,
-                language,
-                categories: raw.categories,
-                logo: raw.logo.clone(),
-            };
-
-            let normalized = normalization::normalize_stream_name(&name);
-            by_name
-                .entry(normalized.normalized_name)
-                .or_default()
-                .push(channel.clone());
-
-            for alt in &raw.alt_names {
-                let norm_alt = normalization::normalize_stream_name(alt);
-                by_name
-                    .entry(norm_alt.normalized_name)
-                    .or_default()
-                    .push(channel.clone());
-            }
-        }
-
+        let db = Self::index(raw_channels);
         info!(
-            channels = by_name.len(),
+            channels = db.by_name.len(),
             "loaded iptv-org database from JSON"
         );
-        Self { by_name }
+        db
     }
 
     /// Look up a channel by normalized name, preferring a match for the given country.
