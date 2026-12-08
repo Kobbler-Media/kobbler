@@ -322,3 +322,41 @@ async fn test_debrid_show_streamed_at_protected() {
     );
     assert!(show_exists(&server.pool, show_id).await);
 }
+
+/// A show added by streaming one episode keeps every episode and season of it. The stub
+/// show has no files and no want, so without this its unstreamed episodes were swept,
+/// their seasons after them, leaving only the one episode that had a stream session.
+#[tokio::test]
+async fn test_streamed_show_keeps_unstreamed_episodes_and_seasons() {
+    let server = TestServer::start_api_only().await;
+    let (show_id, season_id, episode_id) =
+        create_unwanted_tv_chain(&server, "Streamed Show Siblings").await;
+
+    sqlx::query("UPDATE tv_shows SET streamed_at = NOW() WHERE id = $1")
+        .bind(show_id)
+        .execute(&server.pool)
+        .await
+        .unwrap();
+
+    let deleted_eps = tv_episodes::delete_orphaned_episodes(&server.pool)
+        .await
+        .unwrap();
+    assert!(
+        !deleted_eps.contains(&episode_id),
+        "Episode of a streamed show should NOT be deleted"
+    );
+    assert!(episode_exists(&server.pool, episode_id).await);
+
+    // Even once empty, a streamed show's season is part of the show's listing.
+    sqlx::query("DELETE FROM tv_episodes WHERE id = $1")
+        .bind(episode_id)
+        .execute(&server.pool)
+        .await
+        .unwrap();
+    let deleted_seasons = tv_seasons::delete_orphaned(&server.pool).await.unwrap();
+    assert!(
+        !deleted_seasons.contains(&season_id),
+        "Season of a streamed show should NOT be deleted"
+    );
+    assert!(season_exists(&server.pool, season_id).await);
+}

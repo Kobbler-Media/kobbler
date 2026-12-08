@@ -875,8 +875,11 @@ where
 }
 
 /// Delete orphaned episodes: no *available* files, not wanted, no *available*
-/// media root file pointing to them, not debrid-streamed, and not recently
-/// updated (grace period for in-progress jobs).
+/// media root file pointing to them, not debrid-streamed, not of a show that was
+/// streamed, and not recently updated (grace period for in-progress jobs).
+///
+/// A show streamed into the library is kept whole: its episodes are the listing
+/// the next episode is picked from, not leftovers.
 /// Returns IDs of deleted episodes for cascading cleanup.
 pub async fn delete_orphaned_episodes<'e, E>(exec: E) -> Result<Vec<Uuid>>
 where
@@ -899,6 +902,11 @@ where
           AND NOT EXISTS (
               SELECT 1 FROM debrid_stream_sessions dss
               WHERE dss.media_id = tv_episodes.id AND dss.media_type = 'episode'
+          )
+          AND NOT EXISTS (
+              SELECT 1 FROM tv_seasons s
+              JOIN tv_shows sh ON sh.id = s.show_id
+              WHERE s.id = tv_episodes.season_id AND sh.streamed_at IS NOT NULL
           )
         RETURNING id
         "#,

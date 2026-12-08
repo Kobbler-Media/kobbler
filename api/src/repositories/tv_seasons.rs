@@ -484,7 +484,7 @@ where
 }
 
 /// Delete orphaned seasons: not monitored or auto_want_mode resolves to 'none',
-/// no episodes remain.
+/// no episodes remain, and the show was never streamed.
 /// Returns IDs of deleted seasons for cascading cleanup.
 pub async fn delete_orphaned<'e, E>(exec: E) -> Result<Vec<Uuid>>
 where
@@ -501,6 +501,10 @@ where
             ))
         )
           AND NOT EXISTS (SELECT 1 FROM tv_episodes WHERE season_id = tv_seasons.id)
+          AND NOT EXISTS (
+              SELECT 1 FROM tv_shows
+              WHERE tv_shows.id = tv_seasons.show_id AND tv_shows.streamed_at IS NOT NULL
+          )
         RETURNING id
         "#,
     )
