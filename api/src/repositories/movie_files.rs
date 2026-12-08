@@ -71,6 +71,14 @@ pub struct MovieFileRow {
     pub container: Option<String>,
     pub overall_bitrate_kbps: Option<i32>,
     pub keyframes: Option<Value>,
+    pub disc_playlist: Option<i32>,
+}
+
+impl MovieFileRow {
+    /// What ffmpeg opens: the file, or the disc's main playlist.
+    pub fn media_input(&self) -> std::path::PathBuf {
+        crate::bluray::media_input(std::path::Path::new(&self.file_path), self.disc_playlist)
+    }
 }
 
 // =============================================================================
@@ -317,7 +325,7 @@ where
                languages, subtitles, source_type, source_metadata, available, created_at,
                video_codec, video_width, video_height, video_bitrate_kbps,
                framerate, bit_depth, is_hdr, hdr_format, is_interlaced, dv_profile, dv_bl_compat_id,
-               duration_seconds, container, overall_bitrate_kbps, keyframes
+               duration_seconds, container, overall_bitrate_kbps, keyframes, disc_playlist
         FROM movie_files
         WHERE id = $1
         "#,
@@ -355,6 +363,7 @@ where
         container: r.container,
         overall_bitrate_kbps: r.overall_bitrate_kbps,
         keyframes: r.keyframes,
+        disc_playlist: r.disc_playlist,
     }))
 }
 
@@ -369,7 +378,7 @@ where
                languages, subtitles, source_type, source_metadata, available, created_at,
                video_codec, video_width, video_height, video_bitrate_kbps,
                framerate, bit_depth, is_hdr, hdr_format, is_interlaced, dv_profile, dv_bl_compat_id,
-               duration_seconds, container, overall_bitrate_kbps, keyframes
+               duration_seconds, container, overall_bitrate_kbps, keyframes, disc_playlist
         FROM movie_files
         WHERE movie_id = $1
         ORDER BY created_at DESC
@@ -410,6 +419,7 @@ where
             container: r.container,
             overall_bitrate_kbps: r.overall_bitrate_kbps,
             keyframes: r.keyframes,
+            disc_playlist: r.disc_playlist,
         })
         .collect())
 }
@@ -487,7 +497,7 @@ where
                languages, subtitles, source_type, source_metadata, available, created_at,
                video_codec, video_width, video_height, video_bitrate_kbps,
                framerate, bit_depth, is_hdr, hdr_format, is_interlaced, dv_profile, dv_bl_compat_id,
-               duration_seconds, container, overall_bitrate_kbps, keyframes
+               duration_seconds, container, overall_bitrate_kbps, keyframes, disc_playlist
         FROM movie_files
         WHERE movie_id = $1 AND available = TRUE
         ORDER BY created_at DESC, id DESC
@@ -527,6 +537,7 @@ where
         container: r.container,
         overall_bitrate_kbps: r.overall_bitrate_kbps,
         keyframes: r.keyframes,
+        disc_playlist: r.disc_playlist,
     }))
 }
 

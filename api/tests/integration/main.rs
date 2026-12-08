@@ -24,6 +24,8 @@ mod auto_completion_test;
 mod backfill_failure_test;
 mod backup_test;
 mod blocking_drop_test;
+mod bluray_disc_test;
+mod bluray_playback_test;
 mod book_alternates_test;
 mod book_cast_attribution_test;
 mod book_cast_guards_test;

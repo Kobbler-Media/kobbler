@@ -109,6 +109,12 @@ pub struct PlaybackDecision {
     pub h264_level: Option<u32>,
 }
 
+/// [FileMeta::container] of a Blu-ray image, which a client opens whole when it names
+/// the format in [ClientCapabilities::disc_formats].
+pub const BLURAY_IMAGE: &str = "bluray";
+/// [FileMeta::container] of a BDMV folder: no client opens one, so it is always remuxed.
+pub const BLURAY_FOLDER: &str = "bdmv";
+
 /// Metadata about a file needed for the decision.
 #[derive(Debug, Clone)]
 pub struct FileMeta {
@@ -272,6 +278,9 @@ pub struct ClientCapabilities {
     /// Highest H.264 level the client decodes, as level_idc (4.1 is 41).
     #[serde(default)]
     pub max_h264_level: Option<u32>,
+    /// Disc images the client opens itself (`"bluray"`), playing the title it is given.
+    #[serde(default)]
+    pub disc_formats: Vec<String>,
 }
 
 impl Default for ClientCapabilities {
@@ -285,6 +294,7 @@ impl Default for ClientCapabilities {
             max_height: None,
             hdr_formats: None,
             max_h264_level: None,
+            disc_formats: Vec::new(),
         }
     }
 }
@@ -363,7 +373,11 @@ pub fn decide(
             .any(|c| normalize_codec(c) == normalize_codec(&a.codec))
     });
 
-    let container_supported = is_container_compatible(&file.container, &capabilities.containers);
+    let container_supported = match file.container.as_str() {
+        BLURAY_IMAGE => capabilities.disc_formats.iter().any(|f| f == BLURAY_IMAGE),
+        BLURAY_FOLDER => false,
+        container => is_container_compatible(container, &capabilities.containers),
+    };
 
     // Subtitle decision. Auto-selection depends on whether the audio we just
     // picked is a language the viewer understands.
@@ -844,6 +858,7 @@ mod tests {
             max_height: None,
             hdr_formats: None,
             max_h264_level: None,
+            disc_formats: Vec::new(),
         }
     }
 
@@ -856,6 +871,7 @@ mod tests {
             max_height: None,
             hdr_formats: None,
             max_h264_level: None,
+            disc_formats: Vec::new(),
         }
     }
 
@@ -868,6 +884,7 @@ mod tests {
             max_height: None,
             hdr_formats: None,
             max_h264_level: None,
+            disc_formats: Vec::new(),
         }
     }
 
@@ -885,6 +902,7 @@ mod tests {
             max_height: None,
             hdr_formats: None,
             max_h264_level: None,
+            disc_formats: Vec::new(),
         };
         assert!(is_container_compatible("mpegts", &caps.containers));
         assert!(is_container_compatible("ts", &caps.containers));
@@ -2015,6 +2033,7 @@ mod tests {
             max_height: None,
             hdr_formats: None,
             max_h264_level: None,
+            disc_formats: Vec::new(),
         };
         let d = decide(
             &file,
@@ -2059,6 +2078,7 @@ mod tests {
             max_height: None,
             hdr_formats: None,
             max_h264_level: None,
+            disc_formats: Vec::new(),
         };
         let d = decide(
             &file,
@@ -2114,6 +2134,7 @@ mod tests {
             max_height: None,
             hdr_formats: None,
             max_h264_level: None,
+            disc_formats: Vec::new(),
         };
         let d = decide(
             &file,

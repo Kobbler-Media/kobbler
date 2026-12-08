@@ -159,6 +159,7 @@ pub const TABLES_IN_ORDER: &[&str] = &[
     "audio_tracks",
     "subtitle_tracks",
     "external_subtitles",
+    "disc_titles",
     // Depends on tv_shows, people
     "tv_cast",
     "tv_crew",

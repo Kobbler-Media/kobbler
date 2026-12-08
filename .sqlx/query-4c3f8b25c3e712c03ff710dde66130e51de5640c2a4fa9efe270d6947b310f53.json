@@ -1,0 +1,26 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "\n        DELETE FROM tv_seasons\n        WHERE (\n            is_monitored = false\n            OR auto_want_mode = 'none'\n            OR (auto_want_mode = 'inherit' AND EXISTS (\n                SELECT 1 FROM tv_shows WHERE tv_shows.id = tv_seasons.show_id AND tv_shows.auto_want_mode = 'none'\n            ))\n        )\n          AND NOT EXISTS (SELECT 1 FROM tv_episodes WHERE season_id = tv_seasons.id)\n          AND NOT EXISTS (\n              SELECT 1 FROM tv_shows\n              WHERE tv_shows.id = tv_seasons.show_id AND tv_shows.streamed_at IS NOT NULL\n          )\n        RETURNING id\n        ",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "id",
+        "type_info": "Uuid",
+        "origin": {
+          "Table": {
+            "table": "tv_seasons",
+            "name": "id"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Left": []
+    },
+    "nullable": [
+      false
+    ]
+  },
+  "hash": "4c3f8b25c3e712c03ff710dde66130e51de5640c2a4fa9efe270d6947b310f53"
+}

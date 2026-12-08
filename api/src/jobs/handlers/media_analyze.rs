@@ -166,7 +166,7 @@ impl MediaAnalyzeHandler {
     async fn run_embeddings_supplement(
         &self,
         payload: MediaAnalyzePayload,
-        full_path: PathBuf,
+        input: PathBuf,
         used_spool: bool,
         known_duration: Option<f64>,
         mut manifest: crate::media_cache::writers::Manifest,
@@ -242,7 +242,7 @@ impl MediaAnalyzeHandler {
 
         let mut outcome = run_analysis(
             AnalyzeInputs {
-                input_path: full_path,
+                input_path: input,
                 cache_dir,
                 trickplay_dir,
                 is_video: true,
@@ -476,7 +476,7 @@ impl JobHandler for MediaAnalyzeHandler {
         // `known_duration` is used to narrow vhash/embed_src to the V1-equivalent
         // windows. When the DB row has no duration (fresh ingest), fall back to
         // whole-file extraction — safer than guessing.
-        let (media_root_path, known_duration, episode_cache_target) =
+        let (media_root_path, disc_playlist, known_duration, episode_cache_target) =
             match payload.media_type.as_str() {
                 "movie" => {
                     let row = movie_files::get(&self.pool, payload.file_id)
@@ -491,7 +491,12 @@ impl JobHandler for MediaAnalyzeHandler {
                     let target = crate::media_cache::episode_cache::MediaKind::Movie {
                         movie_id: row.movie_id,
                     };
-                    (row.file_path, row.duration_seconds, Some(target))
+                    (
+                        row.file_path,
+                        row.disc_playlist,
+                        row.duration_seconds,
+                        Some(target),
+                    )
                 }
                 "episode" => {
                     let row = tv_episode_files::get(&self.pool, payload.file_id)
@@ -505,7 +510,7 @@ impl JobHandler for MediaAnalyzeHandler {
                         })?;
                     let target =
                         crate::media_cache::episode_cache::MediaKind::TvFile { file_id: row.id };
-                    (row.file_path, row.duration_seconds, Some(target))
+                    (row.file_path, None, row.duration_seconds, Some(target))
                 }
                 "audiobook" => (
                     sqlx::query_scalar!(
@@ -521,6 +526,7 @@ impl JobHandler for MediaAnalyzeHandler {
                             payload.file_id
                         ))
                     })?,
+                    None,
                     None,
                     // Audiobooks don't get cross-episode skip-detect — only
                     // the per-file audio_peaks in media_cache. No
@@ -550,7 +556,7 @@ impl JobHandler for MediaAnalyzeHandler {
 
         let is_file = {
             let fp = full_path.clone();
-            tokio::task::spawn_blocking(move || fp.is_file())
+            tokio::task::spawn_blocking(move || fp.exists())
                 .await
                 .unwrap_or(false)
         };
@@ -696,7 +702,7 @@ impl JobHandler for MediaAnalyzeHandler {
                 return self
                     .run_embeddings_supplement(
                         payload,
-                        full_path,
+                        crate::bluray::media_input(&full_path, disc_playlist),
                         used_spool,
                         known_duration,
                         supplement_manifest,
@@ -872,7 +878,7 @@ impl JobHandler for MediaAnalyzeHandler {
         let started = Instant::now();
         let mut outcome = run_analysis(
             AnalyzeInputs {
-                input_path: full_path.clone(),
+                input_path: crate::bluray::media_input(&full_path, disc_playlist),
                 cache_dir: cache_dir.clone(),
                 trickplay_dir: trickplay_dir.clone(),
                 is_video,

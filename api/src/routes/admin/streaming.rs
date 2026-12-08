@@ -144,6 +144,8 @@ pub struct CreateSessionRequest {
     pub subtitles_enabled: Option<bool>,
     #[serde(default)]
     pub delivery: Delivery,
+    /// A Blu-ray title other than the one that plays as the movie: an extra.
+    pub disc_playlist: Option<i32>,
 }
 
 /// How a transcoded session reaches the player. Direct play is unaffected.
@@ -166,12 +168,33 @@ pub(crate) fn progressive_url(
 }
 
 #[derive(Debug, Clone, Serialize)]
+pub struct DiscPlayback {
+    pub format: &'static str,
+    pub playlist: i32,
+}
+
+fn disc_playback(
+    disc: Option<crate::bluray::DiscSource>,
+    method: PlaybackMethod,
+) -> Option<DiscPlayback> {
+    disc.filter(|_| method == PlaybackMethod::DirectPlay)
+        .map(|d| DiscPlayback {
+            format: decision::BLURAY_IMAGE,
+            playlist: d.playlist,
+        })
+}
+
+#[derive(Debug, Clone, Serialize)]
 pub struct SessionResponse {
     pub session_id: String,
     pub method: PlaybackMethod,
     pub playlist_url: Option<String>,
     pub direct_url: Option<String>,
     pub progressive_url: Option<String>,
+    /// Set on a raw Blu-ray: [direct_url] is the whole disc image, to be opened
+    /// at this title.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub disc: Option<DiscPlayback>,
     pub duration_seconds: f64,
     pub subtitles: Vec<SubtitleTrackResponse>,
     pub audio_tracks: Vec<AudioTrackResponse>,
@@ -499,6 +522,7 @@ pub(crate) async fn open_file_session(
             video_height,
             interlaced,
             dynamic_range,
+            disc,
             ..
         },
     ) = load_playable_file(
@@ -506,8 +530,11 @@ pub(crate) async fn open_file_session(
         req.media_type,
         file_id,
         req.capabilities.supports_interlaced == Some(false),
+        req.disc_playlist,
     )
     .await?;
+    let media_input = crate::bluray::media_input(&full_path, disc.map(|d| d.playlist));
+    let main_title = disc.is_none_or(|d| d.main);
 
     // Resolve preferred audio/subtitle from language settings when the client
     // didn't explicitly request a track. Per-profile prefs (sent by the client)
@@ -534,12 +561,16 @@ pub(crate) async fn open_file_session(
     let preferred_subtitle = req.subtitle_track_index.filter(|_| subtitles_enabled);
 
     let video_level = if decision::h264_level_matters(&req.capabilities, &video_codec) {
-        crate::ffmpeg::probe::video_level(&full_path).await
+        crate::ffmpeg::probe::video_level(&media_input).await
     } else {
         None
     };
     let file_meta = FileMeta {
-        container: container.clone(),
+        container: match disc {
+            Some(d) if d.image => decision::BLURAY_IMAGE.to_string(),
+            Some(_) => decision::BLURAY_FOLDER.to_string(),
+            None => container.clone(),
+        },
         video_codec: video_codec.clone(),
         video_width,
         video_height,
@@ -671,7 +702,7 @@ pub(crate) async fn open_file_session(
         };
 
         let args = TranscodeArgs {
-            input_path: full_path.clone(),
+            input_path: media_input.clone(),
             output_dir: segment_dir.clone(),
             video_mode,
             audio_mode,
@@ -747,12 +778,14 @@ pub(crate) async fn open_file_session(
 
     let audio_loudness =
         match crate::repositories::file_loudness::FileKind::of_session(req.media_type) {
-            Some(kind) => crate::repositories::file_loudness::tracks(&state.pool, kind, file_id)
-                .await
-                .ok()
-                .flatten()
-                .unwrap_or_default(),
-            None => Vec::new(),
+            Some(kind) if main_title => {
+                crate::repositories::file_loudness::tracks(&state.pool, kind, file_id)
+                    .await
+                    .ok()
+                    .flatten()
+                    .unwrap_or_default()
+            }
+            _ => Vec::new(),
         };
 
     // Build audio track responses
@@ -763,6 +796,7 @@ pub(crate) async fn open_file_session(
 
     // Load video chapters
     let chapters = match req.media_type {
+        MediaType::Movie if !main_title => Vec::new(),
         MediaType::Movie => video_chapters::list_by_movie_file(&state.pool, file_id)
             .await
             .unwrap_or_default(),
@@ -784,6 +818,7 @@ pub(crate) async fn open_file_session(
                 .unwrap_or_default()
                 .unwrap_or_default()
         }
+        MediaType::Movie if !main_title => Vec::new(),
         MediaType::Movie => {
             crate::repositories::movie_files::get_corrupt_ranges(&state.pool, file_id)
                 .await
@@ -810,7 +845,11 @@ pub(crate) async fn open_file_session(
         .collect();
 
     // Load skip segments for episodes and movies
-    let skip_segment_responses = load_skip_segments(&state.pool, req.media_type, file_id).await;
+    let skip_segment_responses = if main_title {
+        load_skip_segments(&state.pool, req.media_type, file_id).await
+    } else {
+        Vec::new()
+    };
 
     // Derive thumbnail availability from the media_analyze manifest, falling
     // back to a filesystem VTT check so legacy thumbnails (pre-manifest era)
@@ -818,6 +857,7 @@ pub(crate) async fn open_file_session(
     // for movies/episodes (written by media_analyze's loudness branch
     // post-processing) — recordings don't have LUFS.
     let thumbnails_generated = match req.media_type {
+        MediaType::Movie if !main_title => false,
         MediaType::Movie | MediaType::Episode => {
             let storage_root = state.config.storage_root.clone();
             tokio::task::spawn_blocking(move || {
@@ -865,10 +905,14 @@ pub(crate) async fn open_file_session(
         }
     };
 
-    let picture = crate::repositories::file_pictures::get(&state.pool, req.media_type, file_id)
-        .await
-        .ok()
-        .flatten();
+    let picture = if main_title {
+        crate::repositories::file_pictures::get(&state.pool, req.media_type, file_id)
+            .await
+            .ok()
+            .flatten()
+    } else {
+        None
+    };
 
     let response = SessionResponse {
         session_id: session_id.to_string(),
@@ -884,6 +928,7 @@ pub(crate) async fn open_file_session(
             None
         },
         progressive_url: progressive_url(session_id, decision.method, req.delivery),
+        disc: disc_playback(disc, decision.method),
         duration_seconds: duration,
         subtitles: subtitle_responses,
         audio_tracks: audio_responses,
@@ -963,6 +1008,7 @@ pub(crate) async fn open_file_session(
         media_type: req.media_type,
         file_id,
         file_path: full_path,
+        disc,
         decision,
         transcode: transcode_process,
         segment_cache,
@@ -3152,6 +3198,7 @@ pub async fn switch_audio(
                 None
             },
             progressive_url: None,
+            disc: None,
             duration_seconds: duration,
             subtitles: vec![],
             audio_tracks: audio_responses,
@@ -3314,6 +3361,7 @@ pub async fn switch_audio(
             None
         },
         progressive_url: None,
+        disc: disc_playback(session.disc, method),
         duration_seconds: session.duration_seconds,
         subtitles: session
             .subtitle_files
@@ -3736,7 +3784,7 @@ async fn start_ffmpeg_for_session(
     };
 
     let args = TranscodeArgs {
-        input_path: session.file_path.clone(),
+        input_path: session.media_input(),
         output_dir,
         video_mode,
         audio_mode,
@@ -4066,12 +4114,7 @@ pub async fn serve_subtitle(
             return session_pending_response();
         }
         let needs_extract = !sf.extracted;
-        (
-            sf,
-            needs_extract,
-            session.file_id,
-            session.file_path.clone(),
-        )
+        (sf, needs_extract, session.file_id, session.media_input())
     };
     let track_id = sub_file.track_id;
 
@@ -4228,8 +4271,9 @@ pub(crate) async fn load_playable_file(
     media_type: MediaType,
     file_id: Uuid,
     field_order_needed: bool,
+    disc_playlist: Option<i32>,
 ) -> Result<(PathBuf, StoredFileMeta), Response<Body>> {
-    let stored = match media_type {
+    let mut stored = match media_type {
         MediaType::Movie => load_movie_file_meta(state, file_id).await?,
         MediaType::Episode => load_episode_file_meta(state, file_id).await?,
         MediaType::Recording => load_recording_file_meta(state, file_id).await?,
@@ -4240,6 +4284,9 @@ pub(crate) async fn load_playable_file(
     if !tokio::fs::try_exists(&full_path).await.unwrap_or(false) {
         return Err((StatusCode::NOT_FOUND, "file not found on disk").into_response());
     }
+    stored.disc = resolve_disc(state, file_id, &full_path, stored.disc, disc_playlist).await?;
+    // An extra's tracks are nowhere but on the disc: it is probed every time.
+    let extra = stored.disc.is_some_and(|d| !d.main);
 
     // If the file hasn't been probed yet (no video_codec in DB), or its cached
     // duration is missing/zero (e.g. just content-replaced at the same path, so
@@ -4252,8 +4299,17 @@ pub(crate) async fn load_playable_file(
         || stored.container.is_empty()
         || stored.duration <= 0.0
         || interlace_unknown
+        || extra
     {
-        match crate::ffmpeg::probe::probe(&full_path).await {
+        let probed = match stored.disc {
+            Some(d) => crate::bluray::probe_playlist(&full_path, d.playlist)
+                .await
+                .map_err(|e| e.to_string()),
+            None => crate::ffmpeg::probe::probe(&full_path)
+                .await
+                .map_err(|e| e.to_string()),
+        };
+        match probed {
             Ok(probe) => {
                 let probed_container = probe.format.format_name.clone();
                 let probed_video_codec = probe
@@ -4300,6 +4356,7 @@ pub(crate) async fn load_playable_file(
                 // Persist probe results for movie/episode (recordings store
                 // metadata via update_media_metadata in the record job).
                 if matches!(media_type, MediaType::Movie | MediaType::Episode)
+                    && !extra
                     && let Err(e) = crate::ffmpeg::persist::persist_probe_result(
                         &state.pool,
                         file_id,
@@ -4320,6 +4377,7 @@ pub(crate) async fn load_playable_file(
                 StoredFileMeta {
                     file_path: stored.file_path,
                     title: stored.title,
+                    disc: stored.disc,
                     container: probed_container,
                     video_codec: probed_video_codec,
                     duration: probed_duration,
@@ -4339,6 +4397,14 @@ pub(crate) async fn load_playable_file(
                         .bit_rate_kbps
                         .and_then(|k| u32::try_from(k).ok()),
                 }
+            }
+            Err(e) if extra => {
+                warn!(error = %e, "Probing a disc extra failed");
+                return Err((
+                    StatusCode::UNPROCESSABLE_ENTITY,
+                    "the disc title could not be read",
+                )
+                    .into_response());
             }
             Err(e) => {
                 warn!(error = %e, "Inline probe failed, using DB metadata");
@@ -4362,9 +4428,48 @@ pub(crate) async fn load_playable_file(
     Ok((full_path, meta))
 }
 
+/// Which title of a Blu-ray a session plays: the movie's own unless the request names
+/// one of the disc's listed extras. Asking for a title of something that is not a disc
+/// is a bad request.
+async fn resolve_disc(
+    state: &AppState,
+    file_id: Uuid,
+    full_path: &std::path::Path,
+    main: Option<crate::bluray::DiscSource>,
+    requested: Option<i32>,
+) -> Result<Option<crate::bluray::DiscSource>, Response<Body>> {
+    let Some(main) = main else {
+        return match requested {
+            Some(_) => Err((StatusCode::BAD_REQUEST, "not a disc").into_response()),
+            None => Ok(None),
+        };
+    };
+    let image = !tokio::fs::metadata(full_path)
+        .await
+        .is_ok_and(|m| m.is_dir());
+    let playlist = requested.unwrap_or(main.playlist);
+    if playlist != main.playlist {
+        let listed = crate::repositories::disc_titles::get(&state.pool, file_id, playlist)
+            .await
+            .map_err(|e| {
+                error!(error = %e, "DB error loading a disc title");
+                (StatusCode::INTERNAL_SERVER_ERROR, "database error").into_response()
+            })?;
+        if listed.is_none() {
+            return Err((StatusCode::NOT_FOUND, "no such title on the disc").into_response());
+        }
+    }
+    Ok(Some(crate::bluray::DiscSource {
+        playlist,
+        image,
+        main: playlist == main.playlist,
+    }))
+}
+
 pub(crate) struct StoredFileMeta {
     pub(crate) file_path: String,
     pub(crate) title: Option<Title>,
+    pub(crate) disc: Option<crate::bluray::DiscSource>,
     pub(crate) container: String,
     pub(crate) video_codec: String,
     pub(crate) duration: f64,
@@ -4502,6 +4607,13 @@ async fn load_movie_file_meta(
     let keyframes: Option<Vec<f64>> = file.keyframes.and_then(|v| serde_json::from_value(v).ok());
 
     Ok(StoredFileMeta {
+        disc: file
+            .disc_playlist
+            .map(|playlist| crate::bluray::DiscSource {
+                playlist,
+                image: true,
+                main: true,
+            }),
         file_path: file.file_path,
         title: Some(Title::Movie(file.movie_id)),
         container: file.container.unwrap_or_default(),
@@ -4571,6 +4683,7 @@ async fn load_episode_file_meta(
     let keyframes: Option<Vec<f64>> = file.keyframes.and_then(|v| serde_json::from_value(v).ok());
 
     Ok(StoredFileMeta {
+        disc: None,
         file_path: file.file_path,
         title: Some(Title::EpisodeFile(file_id)),
         container: file.container.unwrap_or_default(),
@@ -4616,6 +4729,7 @@ async fn load_recording_file_meta(
     // Recordings store absolute paths and have no separate audio/subtitle track
     // tables — the inline probe fallback in create_session handles discovery.
     Ok(StoredFileMeta {
+        disc: None,
         file_path,
         title: None,
         container: rec.container.unwrap_or_default(),

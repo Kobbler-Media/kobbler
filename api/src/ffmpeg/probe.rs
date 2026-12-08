@@ -124,6 +124,7 @@ mod tests {
                 .enumerate()
                 .map(|(i, codec)| AudioStream {
                     index: (i + 1) as i32,
+                    id: (i + 1) as i64,
                     codec: codec.to_string(),
                     channels: 2,
                     sample_rate: Some(48000),

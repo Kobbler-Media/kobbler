@@ -1,6 +1,6 @@
 {
   "db_name": "PostgreSQL",
-  "query": "\n        SELECT id, movie_id, file_path, file_size, file_fingerprint, format, quality,\n               languages, subtitles, source_type, source_metadata, available, created_at,\n               video_codec, video_width, video_height, video_bitrate_kbps,\n               framerate, bit_depth, is_hdr, hdr_format, is_interlaced, dv_profile, dv_bl_compat_id,\n               duration_seconds, container, overall_bitrate_kbps, keyframes\n        FROM movie_files\n        WHERE id = $1\n        ",
+  "query": "\n        SELECT id, movie_id, file_path, file_size, file_fingerprint, format, quality,\n               languages, subtitles, source_type, source_metadata, available, created_at,\n               video_codec, video_width, video_height, video_bitrate_kbps,\n               framerate, bit_depth, is_hdr, hdr_format, is_interlaced, dv_profile, dv_bl_compat_id,\n               duration_seconds, container, overall_bitrate_kbps, keyframes, disc_playlist\n        FROM movie_files\n        WHERE movie_id = $1 AND available = TRUE\n        ORDER BY created_at DESC, id DESC\n        LIMIT 1\n        ",
   "describe": {
     "columns": [
       {
@@ -310,6 +310,17 @@
             "name": "keyframes"
           }
         }
+      },
+      {
+        "ordinal": 28,
+        "name": "disc_playlist",
+        "type_info": "Int4",
+        "origin": {
+          "Table": {
+            "table": "movie_files",
+            "name": "disc_playlist"
+          }
+        }
       }
     ],
     "parameters": {
@@ -345,8 +356,9 @@
       true,
       true,
       true,
+      true,
       true
     ]
   },
-  "hash": "461c729cd8b3b74cb1a8146b979a735a0ba8dcdc5805224e4fb0c8b6edbed32a"
+  "hash": "806442e5d09cb978440e768f83e09b8c463f6a7fd14f159ef35ecb3b656c3f20"
 }

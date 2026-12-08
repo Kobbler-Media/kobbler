@@ -33,7 +33,7 @@ use uuid::Uuid;
 
 /// Video file extensions to scan for.
 const VIDEO_EXTENSIONS: &[&str] = &[
-    "mkv", "mp4", "avi", "mov", "wmv", "flv", "webm", "m4v", "ts", "m2ts",
+    "mkv", "mp4", "avi", "mov", "wmv", "flv", "webm", "m4v", "ts", "m2ts", "iso",
 ];
 
 /// Subtitle file extensions to discover as sidecar files.
@@ -138,7 +138,7 @@ impl JobHandler for MediaRootScanHandler {
             let full_path = root_path.join(single_file);
             let fp_is_file = {
                 let fp = full_path.clone();
-                tokio::task::spawn_blocking(move || fp.is_file())
+                tokio::task::spawn_blocking(move || fp.exists())
                     .await
                     .unwrap_or(false)
             };
@@ -607,6 +607,23 @@ fn walk_directory_sync(
                 if dir_name.starts_with('.') || dir_name.starts_with('@') {
                     continue;
                 }
+                // A Blu-ray folder is one movie: the folder holding BDMV, whose
+                // streams are never files of their own.
+                if dir_name.eq_ignore_ascii_case("BDMV") {
+                    if media_type == "movie" && crate::bluray::is_disc(&dir) {
+                        let disc = dir.to_string_lossy().to_string();
+                        if !unchanged_since_scan(known_files, &disc, &dir) {
+                            changed_entries.push(DiscoveredEntry {
+                                path: dir.clone(),
+                                in_extras,
+                            });
+                        } else {
+                            skipped_unchanged += 1;
+                        }
+                        all_discovered_paths.push(disc);
+                    }
+                    continue;
+                }
                 let is_extras = in_extras || dir_name.eq_ignore_ascii_case("extras");
                 stack.push((path, is_extras));
             } else if file_type.is_file() {
@@ -619,21 +636,10 @@ fn walk_directory_sync(
                 }
 
                 let path_str = path.to_string_lossy().to_string();
-
-                // Check if file is unchanged since last scan
-                if let Some((known_size, known_mtime, _known_fp)) = known_files.get(&path_str)
-                    && let Ok(metadata) = std::fs::metadata(&path)
-                {
-                    let cur_size = metadata.len() as i64;
-                    let cur_mtime = metadata
-                        .modified()
-                        .ok()
-                        .map(media_root_files::mtime_from_system_time);
-                    if *known_size == Some(cur_size) && *known_mtime == cur_mtime {
-                        all_discovered_paths.push(path_str);
-                        skipped_unchanged += 1;
-                        continue;
-                    }
+                if unchanged_since_scan(known_files, &path_str, &path) {
+                    all_discovered_paths.push(path_str);
+                    skipped_unchanged += 1;
+                    continue;
                 }
 
                 all_discovered_paths.push(path_str);
@@ -658,6 +664,23 @@ fn walk_directory_sync(
         mtime_upserts,
         mtime_deletes,
     ))
+}
+
+fn unchanged_since_scan(
+    known_files: &HashMap<String, media_root_files::KnownFileState>,
+    path_str: &str,
+    path: &Path,
+) -> bool {
+    let (Some((known_size, known_mtime, _)), Ok(metadata)) =
+        (known_files.get(path_str), std::fs::metadata(path))
+    else {
+        return false;
+    };
+    let cur_mtime = metadata
+        .modified()
+        .ok()
+        .map(media_root_files::mtime_from_system_time);
+    *known_size == Some(metadata.len() as i64) && *known_mtime == cur_mtime
 }
 
 /// Process a single file - upsert into media_root_files, then discover sidecar metadata.
@@ -786,10 +809,16 @@ async fn process_file(
     // Discover adjacent image sidecar files (poster.jpg, fanart.jpg, cover.jpg, etc.)
     let images = match media_type {
         "movie" => {
-            if let Some(dir) = file_path.parent() {
-                sidecar_images::discover_movie_images(dir).await
+            let is_folder = tokio::fs::metadata(file_path)
+                .await
+                .is_ok_and(|m| m.is_dir());
+            match if is_folder {
+                Some(file_path)
             } else {
-                vec![]
+                file_path.parent()
+            } {
+                Some(dir) => sidecar_images::discover_movie_images(dir).await,
+                None => vec![],
             }
         }
         "tv" => sidecar_images::discover_episode_images(file_path).await,
@@ -827,10 +856,17 @@ pub(crate) fn is_media_file(path: &Path, media_type: &str) -> bool {
             .extension()
             .and_then(|ext| ext.to_str())
             .is_some_and(|ext| AUDIOBOOK_EXTENSIONS.contains(&ext.to_lowercase().as_str())),
-        _ => path
-            .extension()
-            .and_then(|ext| ext.to_str())
-            .is_some_and(|ext| VIDEO_EXTENSIONS.contains(&ext.to_lowercase().as_str())),
+        _ => {
+            let inside_disc = path
+                .components()
+                .any(|c| c.as_os_str().eq_ignore_ascii_case("BDMV"));
+            !inside_disc
+                && (path
+                    .extension()
+                    .and_then(|ext| ext.to_str())
+                    .is_some_and(|ext| VIDEO_EXTENSIONS.contains(&ext.to_lowercase().as_str()))
+                    || (media_type == "movie" && path.is_dir() && crate::bluray::is_disc(path)))
+        }
     }
 }
 

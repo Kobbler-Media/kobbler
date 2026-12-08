@@ -78,6 +78,7 @@ pub struct Config {
     pub nas_health_stats_path: String,
     pub pin_service_url: String,
     pub stremio_api_url: String,
+    pub thediscdb_url: String,
 }
 
 impl Config {
@@ -145,6 +146,12 @@ impl Config {
             .filter(|v| !v.is_empty())
             .unwrap_or_else(|| "https://api.strem.io".to_string());
 
+        let thediscdb_url = env::var("KOBBLER_THEDISCDB_URL")
+            .ok()
+            .map(|v| v.trim().to_string())
+            .filter(|v| !v.is_empty())
+            .unwrap_or_else(|| crate::bluray::thediscdb::ENDPOINT.to_string());
+
         Self {
             database_url,
             bind_addr,
@@ -163,6 +170,7 @@ impl Config {
             nas_health_stats_path,
             pin_service_url,
             stremio_api_url,
+            thediscdb_url,
         }
     }
 

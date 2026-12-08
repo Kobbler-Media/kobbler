@@ -509,6 +509,7 @@ async fn build_session(
         media_type: MediaType::Episode, // Reuse Episode for live TV
         file_id: channel_id,            // Store channel_id as file_id
         file_path: PathBuf::from(stream_url),
+        disc: None,
         decision: decision.clone(),
         transcode,
         segment_cache,

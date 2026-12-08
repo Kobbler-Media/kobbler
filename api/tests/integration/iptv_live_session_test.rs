@@ -80,6 +80,7 @@ fn test_probe_result_to_meta_valid() {
         audio_streams: vec![
             AudioStream {
                 index: 1,
+                id: 0,
                 codec: "ac3".to_string(),
                 channels: 6,
                 sample_rate: Some(48000),
@@ -90,6 +91,7 @@ fn test_probe_result_to_meta_valid() {
             },
             AudioStream {
                 index: 2,
+                id: 0,
                 codec: "aac".to_string(),
                 channels: 2,
                 sample_rate: Some(48000),
@@ -142,6 +144,7 @@ fn test_probe_result_to_meta_no_video() {
         video_streams: vec![],
         audio_streams: vec![AudioStream {
             index: 0,
+            id: 0,
             codec: "aac".to_string(),
             channels: 2,
             sample_rate: Some(48000),

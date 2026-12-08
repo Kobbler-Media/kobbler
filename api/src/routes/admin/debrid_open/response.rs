@@ -38,6 +38,7 @@ pub(crate) fn live_response(
         playlist_url: None,
         direct_url: None,
         progressive_url: None,
+        disc: None,
         duration_seconds: 0.0,
         subtitles: vec![],
         audio_tracks: vec![],

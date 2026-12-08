@@ -45,6 +45,7 @@ pub mod debrid_stream_sessions;
 pub mod deferred_ingests;
 pub mod device_sync_state;
 pub mod devices;
+pub mod disc_titles;
 pub mod discord;
 pub mod ebook_segments;
 pub mod enrichment_attempts;

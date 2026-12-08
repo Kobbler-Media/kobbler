@@ -3,12 +3,14 @@
   import { onMount } from 'svelte';
   import type {
     Movie,
+    MovieExtra,
     MovieFile,
     MovieWatchState,
     SubtitleTrackInfo,
     ExternalSubtitleInfo
   } from '#lib/types.js';
   import {
+    getMovieExtras,
     getMovieFiles,
     getMovieWatchState,
     updateMovieWatchState,
@@ -29,6 +31,7 @@
   import CastSection from '#lib/components/shared/CastSection.svelte';
   import PlaybackArea from '#lib/components/shared/PlaybackArea.svelte';
   import FilesList from '#lib/components/shared/FilesList.svelte';
+  import MovieExtras from './MovieExtras.svelte';
   import GenreChips from '#lib/components/GenreChips.svelte';
   import { isActivelyWanted } from '#lib/utils/want-status.js';
   import DualRatingStars from '#lib/components/DualRatingStars.svelte';
@@ -82,6 +85,7 @@
   const auth = getAuthState();
 
   let files = $state<MovieFile[]>([]);
+  let extras = $state<MovieExtra[]>([]);
   let watchState = $state<MovieWatchState | null>(null);
   let loadingWatch = $state(false);
   let deletingFileId = $state<string | null>(null);
@@ -142,8 +146,13 @@
   async function loadDetails() {
     loadingWatch = true;
     try {
-      const [f, ws] = await Promise.all([getMovieFiles(movie.id), getMovieWatchState(movie.id)]);
+      const [f, ws, x] = await Promise.all([
+        getMovieFiles(movie.id),
+        getMovieWatchState(movie.id),
+        getMovieExtras(movie.id)
+      ]);
       files = f;
+      extras = x;
       watchState = ws;
       if (f.length === 0) void titleKeep.refresh(movie.id);
     } catch (e) {
@@ -497,6 +506,17 @@
         </div>
       {/if}
 
+      {#if extras.length > 0}
+        <div class="section card-section">
+          <div class="label">Extras</div>
+          <MovieExtras
+            {extras}
+            startingPlaybackFileId={playback.startingFileId}
+            onPlay={(extra) => playback.playExtra(extra.file_id, extra.disc_playlist)}
+          />
+        </div>
+      {/if}
+
       {#if files.length > 0}
         <div class="section card-section">
           <SubtitlesList
@@ -517,16 +537,22 @@
       ? {
           media_type: 'movie',
           file_id: playback.playingFileId!,
-          capabilities: playback.capabilities!
+          capabilities: playback.capabilities!,
+          disc_playlist: playback.discPlaylist ?? undefined
         }
       : undefined}
-    mediaId={movie.id}
+    mediaId={playback.discPlaylist === null ? movie.id : undefined}
     mediaInfo={{
-      title: movie.title,
+      title:
+        playback.discPlaylist === null
+          ? movie.title
+          : (extras.find((x) => x.disc_playlist === playback.discPlaylist)?.name ?? movie.title),
       artworkUrl: movie.poster_url ?? undefined,
       backdropUrl: movie.backdrop_url ?? undefined
     }}
-    initialPosition={watchState?.watched ? undefined : (watchState?.position_seconds ?? undefined)}
+    initialPosition={watchState?.watched || playback.discPlaylist !== null
+      ? undefined
+      : (watchState?.position_seconds ?? undefined)}
     onClose={closePlayer}
     {...stream.playerProps}
   />

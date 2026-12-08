@@ -206,7 +206,15 @@ pub struct SidecarMetadata {
 /// Returns the first successfully parsed sidecar, preferring more specific files
 /// (e.g. `{stem}.nfo` over `movie.nfo`).
 pub async fn read_sidecar(media_path: &Path, media_type: MediaType) -> Option<SidecarMetadata> {
-    let parent = media_path.parent()?;
+    // A Blu-ray folder is the movie's own directory, sidecars and all.
+    let is_folder = tokio::fs::metadata(media_path)
+        .await
+        .is_ok_and(|m| m.is_dir());
+    let parent = if is_folder {
+        media_path
+    } else {
+        media_path.parent()?
+    };
 
     match media_type {
         MediaType::Movie => {

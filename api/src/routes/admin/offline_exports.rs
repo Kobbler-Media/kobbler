@@ -95,7 +95,8 @@ pub async fn create_export(
     }
 
     let file_id = preferred_file_id(&state, media_type, media_id).await?;
-    let (input_path, meta) = load_playable_file(&state, media_type, file_id, true).await?;
+    let (path, meta) = load_playable_file(&state, media_type, file_id, true, None).await?;
+    let input_path = crate::bluray::media_input(&path, meta.disc.map(|d| d.playlist));
 
     let config = state.runtime_config.get().await;
     let language = decision::audio_language_pref(
@@ -135,7 +136,9 @@ pub async fn create_export(
         .iter()
         .find(|a| a.stream_index == playable.audio_stream_index);
     let audio_bitrate_kbps = decision::suggest_audio_bitrate(audio_track);
-    if !meta.dynamic_range.dolby_vision_only()
+    // A disc's original is the whole image, never something to keep offline.
+    if meta.disc.is_none()
+        && !meta.dynamic_range.dolby_vision_only()
         && !quality.worth_making(
             meta.video_width,
             meta.video_height,

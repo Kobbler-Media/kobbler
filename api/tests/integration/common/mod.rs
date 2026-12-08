@@ -1,6 +1,7 @@
 pub mod analyze;
 pub mod assertions;
 pub mod audiobooks;
+pub mod bluray;
 pub mod client;
 pub mod debrid_rig;
 pub mod debrid_upstream;

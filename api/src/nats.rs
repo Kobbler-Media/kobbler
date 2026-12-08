@@ -755,6 +755,7 @@ pub async fn start_nats_worker(
         nats_publisher.clone(),
         runtime_config.clone(),
         fs_semaphore.clone(),
+        app_state.config.thediscdb_url.clone(),
     )));
 
     // Media extract handler (heavy I/O: keyframes + subtitle pre-extraction)

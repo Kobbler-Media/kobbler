@@ -188,6 +188,7 @@ fn stremio_capabilities() -> crate::streaming::decision::ClientCapabilities {
         max_height: None,
         hdr_formats: None,
         max_h264_level: None,
+        disc_formats: Vec::new(),
     }
 }
 

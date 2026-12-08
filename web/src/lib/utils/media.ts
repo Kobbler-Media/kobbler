@@ -9,6 +9,8 @@ export type ClientCapabilities = {
   containers: string[];
   max_height?: number;
   hdr_formats?: HdrFormat[];
+  /** Disc images the player opens itself; a browser opens none. */
+  disc_formats?: string[];
 };
 
 export type HdrFormat = 'hdr10' | 'hlg' | 'dolby_vision';

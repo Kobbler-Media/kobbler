@@ -1,0 +1,14 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "DELETE FROM disc_titles WHERE movie_file_id = $1",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Uuid"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "5903f973075bd9b0f18ce3438ac5f3397c6e4e57bb531cf766a5cc85e6ff62fb"
+}

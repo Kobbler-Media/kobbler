@@ -37,6 +37,7 @@ pub struct MediaProbeHandler {
     publisher: Publisher,
     runtime_config: RuntimeConfigManager,
     fs_semaphore: Arc<Semaphore>,
+    thediscdb_url: String,
 }
 
 impl MediaProbeHandler {
@@ -45,12 +46,41 @@ impl MediaProbeHandler {
         publisher: Publisher,
         runtime_config: RuntimeConfigManager,
         fs_semaphore: Arc<Semaphore>,
+        thediscdb_url: String,
     ) -> Self {
         Self {
             pool,
             publisher,
             runtime_config,
             fs_semaphore,
+            thediscdb_url,
+        }
+    }
+
+    async fn probe_disc(
+        &self,
+        file_id: Uuid,
+        path: &std::path::Path,
+    ) -> JobResult<Option<probe::ProbeResult>> {
+        use crate::bluray::ingest::{Outcome, scan_and_probe};
+        match scan_and_probe(&self.pool, &self.thediscdb_url, file_id, path)
+            .await
+            .map_err(JobError::ExecutionFailed)?
+        {
+            Outcome::Probed(result) => {
+                persist::persist_probe_result(&self.pool, file_id, "movie", &result)
+                    .await
+                    .map_err(JobError::ExecutionFailed)?;
+                Ok(Some(result))
+            }
+            Outcome::Encrypted => {
+                warn!(file_id = %file_id, path = %path.display(), "Blu-ray is still encrypted; it cannot be played");
+                Ok(None)
+            }
+            Outcome::Unreadable(reason) => {
+                warn!(file_id = %file_id, path = %path.display(), reason, "Blu-ray could not be read");
+                Ok(None)
+            }
         }
     }
 }
@@ -128,27 +158,26 @@ impl JobHandler for MediaProbeHandler {
 
         // Resolve the full path — file_path is already absolute on disk
         let full_path = PathBuf::from(&file_path);
-        let is_file = {
+        let (exists, is_disc) = {
             let fp = full_path.clone();
-            tokio::task::spawn_blocking(move || fp.is_file())
+            tokio::task::spawn_blocking(move || (fp.exists(), crate::bluray::is_disc(&fp)))
                 .await
-                .unwrap_or(false)
+                .unwrap_or((false, false))
         };
-        if !is_file {
+        if !exists {
             return Err(JobError::ExecutionFailed(format!(
                 "File not found on disk: {}",
                 full_path.display()
             )));
         }
 
-        let result = persist::probe_and_persist(
-            &self.pool,
-            payload.file_id,
-            &full_path,
-            &payload.media_type,
-        )
-        .await
-        .map_err(JobError::ExecutionFailed)?;
+        let result = if is_disc && payload.media_type == "movie" {
+            self.probe_disc(payload.file_id, &full_path).await?
+        } else {
+            persist::probe_and_persist(&self.pool, payload.file_id, &full_path, &payload.media_type)
+                .await
+                .map_err(JobError::ExecutionFailed)?
+        };
 
         // Completeness gate.
         //
@@ -163,7 +192,7 @@ impl JobHandler for MediaProbeHandler {
         // broken, and quarantining it would take it out of `list_needing_probe`
         // for good. Skipping the analyze chain leaves the metadata that was
         // just persisted and lets the next scan re-probe once the file settles.
-        if result.is_some() {
+        if result.is_some() && !is_disc {
             let size = tokio::fs::metadata(&full_path)
                 .await
                 .map(|m| m.len())

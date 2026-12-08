@@ -9,6 +9,7 @@ pub mod auto_sync;
 pub mod backup;
 pub mod blob_storage;
 pub mod blocking_drop;
+pub mod bluray;
 pub mod book_cast;
 pub mod book_cast_render;
 pub mod book_cast_vetting;
@@ -1196,6 +1197,10 @@ pub fn create_router(state: AppState) -> Router {
         .route(
             "/api/v1/admin/movies/{id}/files",
             get(movie_routes::list_movie_files).post(movie_routes::add_movie_file),
+        )
+        .route(
+            "/api/v1/admin/movies/{id}/extras",
+            get(routes::admin::movie_extras::list),
         )
         .route(
             "/api/v1/admin/movies/{id}/files/{file_id}",

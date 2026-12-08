@@ -17,7 +17,7 @@ use std::path::{Path, PathBuf};
 
 /// Video file extensions (mirrors `media_root_scan.rs`).
 const VIDEO_EXTENSIONS: &[&str] = &[
-    "mkv", "mp4", "avi", "mov", "wmv", "flv", "webm", "m4v", "ts", "m2ts",
+    "mkv", "mp4", "avi", "mov", "wmv", "flv", "webm", "m4v", "ts", "m2ts", "iso",
 ];
 
 /// Subtitle file extensions.

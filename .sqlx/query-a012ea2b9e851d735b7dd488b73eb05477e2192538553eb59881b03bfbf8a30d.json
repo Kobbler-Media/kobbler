@@ -1,0 +1,26 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "\n        DELETE FROM tv_episodes\n        WHERE want_status = 'none'\n          AND updated_at < NOW() - INTERVAL '30 minutes'\n          AND NOT EXISTS (\n              SELECT 1 FROM tv_episode_file_episodes tefe\n              JOIN tv_episode_files tef ON tef.id = tefe.episode_file_id AND tef.available = true\n              WHERE tefe.episode_id = tv_episodes.id\n          )\n          AND NOT EXISTS (\n              SELECT 1 FROM media_root_files mrf\n              WHERE mrf.entity_id = tv_episodes.id AND mrf.entity_type = 'tv_episode' AND mrf.available = true\n          )\n          AND NOT EXISTS (\n              SELECT 1 FROM debrid_stream_sessions dss\n              WHERE dss.media_id = tv_episodes.id AND dss.media_type = 'episode'\n          )\n          AND NOT EXISTS (\n              SELECT 1 FROM tv_seasons s\n              JOIN tv_shows sh ON sh.id = s.show_id\n              WHERE s.id = tv_episodes.season_id AND sh.streamed_at IS NOT NULL\n          )\n        RETURNING id\n        ",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "id",
+        "type_info": "Uuid",
+        "origin": {
+          "Table": {
+            "table": "tv_episodes",
+            "name": "id"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Left": []
+    },
+    "nullable": [
+      false
+    ]
+  },
+  "hash": "a012ea2b9e851d735b7dd488b73eb05477e2192538553eb59881b03bfbf8a30d"
+}

@@ -124,6 +124,7 @@ dependencies = [
  "koblem-client",
  "kobo-proxy",
  "libc",
+ "md-5",
  "meilisearch-sdk",
  "nats-jobs",
  "nix",

@@ -19,6 +19,8 @@ export function usePlayback(opts: {
   let startingPlayback = $state<string | null>(null);
   let playingFileId = $state<string | null>(null);
   let playbackCapabilities = $state<ClientCapabilities | null>(null);
+  /** Set while one of a movie's disc extras plays rather than the movie. */
+  let playingDiscPlaylist = $state<number | null>(null);
 
   // Pending state: player is open but waiting for a stream to resolve
   let pending = $state(false);
@@ -30,6 +32,7 @@ export function usePlayback(opts: {
   let preWarmPromise: Promise<void> | null = null;
 
   async function play(fileId: string, sourceId?: string, resumePosition?: number) {
+    playingDiscPlaylist = null;
     startingPlayback = fileId;
     try {
       // If a pre-warm is in flight for this file, await it instead of
@@ -110,7 +113,33 @@ export function usePlayback(opts: {
     }
   }
 
+  /** One of the titles on a movie's Blu-ray other than the film, always from the start. */
+  async function playExtra(fileId: string, discPlaylist: number) {
+    teardownPreWarmQuietly();
+    startingPlayback = fileId;
+    pending = true;
+    try {
+      const capabilities = detectCapabilities();
+      const session = await createPlaybackSession({
+        media_type: 'movie',
+        file_id: fileId,
+        capabilities,
+        disc_playlist: discPlaylist
+      });
+      playingDiscPlaylist = discPlaylist;
+      playingFileId = fileId;
+      playbackCapabilities = capabilities;
+      playbackSession = session;
+    } catch (e) {
+      showMessage(e instanceof Error ? e.message : 'Failed to start playback');
+    } finally {
+      pending = false;
+      startingPlayback = null;
+    }
+  }
+
   async function close() {
+    playingDiscPlaylist = null;
     pending = false;
     playbackSession = null;
     playingFileId = null;
@@ -205,6 +234,9 @@ export function usePlayback(opts: {
     get capabilities() {
       return playbackCapabilities;
     },
+    get discPlaylist() {
+      return playingDiscPlaylist;
+    },
     get isActive() {
       return (
         pending ||
@@ -218,6 +250,7 @@ export function usePlayback(opts: {
       return opts.mediaType === 'live';
     },
     play,
+    playExtra,
     playSession,
     openPending,
     close,

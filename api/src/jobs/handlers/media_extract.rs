@@ -156,7 +156,7 @@ impl JobHandler for MediaExtractHandler {
         );
 
         // Look up the file record: where it is, and which of this job's parts it still needs.
-        let (file_path, has_keyframes, duration) = match payload.media_type.as_str() {
+        let (file_path, input, has_keyframes, duration) = match payload.media_type.as_str() {
             "movie" => {
                 let file = movie_files::get(&self.pool, payload.file_id)
                     .await
@@ -168,7 +168,8 @@ impl JobHandler for MediaExtractHandler {
                         ))
                     })?;
                 (
-                    file.file_path,
+                    file.file_path.clone(),
+                    file.media_input(),
                     file.keyframes.is_some(),
                     file.duration_seconds,
                 )
@@ -184,7 +185,8 @@ impl JobHandler for MediaExtractHandler {
                         ))
                     })?;
                 (
-                    file.file_path,
+                    file.file_path.clone(),
+                    PathBuf::from(&file.file_path),
                     file.keyframes.is_some(),
                     file.duration_seconds,
                 )
@@ -203,7 +205,7 @@ impl JobHandler for MediaExtractHandler {
         let full_path = PathBuf::from(&file_path);
         let is_file = {
             let fp = full_path.clone();
-            tokio::task::spawn_blocking(move || fp.is_file())
+            tokio::task::spawn_blocking(move || fp.exists())
                 .await
                 .unwrap_or(false)
         };
@@ -232,8 +234,8 @@ impl JobHandler for MediaExtractHandler {
             // For MKV files, read the Cues element (a few hundred KB) instead of scanning
             // every packet header in the entire file (~14GB). Falls back to ffprobe if
             // Cues are unavailable.
-            let keyframe_result = if is_matroska_path(&full_path) {
-                match mkv_cues::read_mkv_keyframes(&full_path).await {
+            let keyframe_result = if is_matroska_path(&input) {
+                match mkv_cues::read_mkv_keyframes(&input).await {
                     Ok(kf) if !kf.is_empty() => {
                         info!(
                             file_id = %payload.file_id,
@@ -244,7 +246,7 @@ impl JobHandler for MediaExtractHandler {
                     }
                     Ok(_) => {
                         info!(file_id = %payload.file_id, "MKV Cues empty, falling back to ffprobe");
-                        probe::probe_keyframes(&full_path).await
+                        probe::probe_keyframes(&input).await
                     }
                     Err(e) => {
                         info!(
@@ -252,12 +254,12 @@ impl JobHandler for MediaExtractHandler {
                             error = %e,
                             "MKV Cues unavailable, falling back to ffprobe"
                         );
-                        probe::probe_keyframes(&full_path).await
+                        probe::probe_keyframes(&input).await
                     }
                 }
             } else {
                 // MP4 and other containers: ffprobe reads from container index (already fast)
-                probe::probe_keyframes(&full_path).await
+                probe::probe_keyframes(&input).await
             };
 
             match keyframe_result {
@@ -353,7 +355,7 @@ impl JobHandler for MediaExtractHandler {
             .unwrap_or_default();
 
             if !text_subs.is_empty() {
-                match transcode::extract_all_subtitles(&full_path, &text_subs).await {
+                match transcode::extract_all_subtitles(&input, &text_subs).await {
                     Ok(()) => {
                         info!(
                             file_id = %payload.file_id,

@@ -210,6 +210,12 @@ impl WatcherService {
                 }
 
                 // Filter to media files only
+                // A change inside a Blu-ray folder is a change to that one movie.
+                let mut batch: Vec<PathBuf> = batch
+                    .into_iter()
+                    .map(|p| crate::bluray::folder_of(&p).unwrap_or(p))
+                    .collect();
+                batch.dedup();
                 let media_files: Vec<PathBuf> = batch
                     .into_iter()
                     .filter(|p| {

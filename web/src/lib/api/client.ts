@@ -45,6 +45,7 @@ import type {
   TvSearchResult,
   LibraryKind,
   Movie,
+  MovieExtra,
   MovieFile,
   MovieWatchState,
   TvShow,
@@ -3267,6 +3268,10 @@ export async function getMovieFiles(id: string): Promise<MovieFile[]> {
   return dedup(`movieFiles:${id}`, () => request(`/api/v1/admin/movies/${id}/files`));
 }
 
+export async function getMovieExtras(id: string): Promise<MovieExtra[]> {
+  return dedup(`movieExtras:${id}`, () => request(`/api/v1/admin/movies/${id}/extras`));
+}
+
 export async function refreshMovieMetadata(id: string): Promise<void> {
   return request(`/api/v1/admin/movies/${id}/refresh-metadata`, { method: 'POST' });
 }
@@ -4337,6 +4342,8 @@ export async function createPlaybackSession(params: {
   audio_track_index?: number;
   subtitle_track_index?: number;
   start_time?: number;
+  /** A Blu-ray title other than the film: one of the movie's extras. */
+  disc_playlist?: number;
 }): Promise<PlaybackSessionResponse> {
   return request('/api/v1/admin/playback/sessions', {
     method: 'POST',

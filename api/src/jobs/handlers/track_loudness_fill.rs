@@ -7,7 +7,7 @@ use crate::jobs::worker::JobHandler;
 use crate::jobs::{JobError, JobResult, MediaRootIoGate};
 use crate::media_cache;
 use crate::repositories::file_loudness::{self, FileKind};
-use crate::repositories::media_roots;
+use crate::repositories::{media_roots, movie_files};
 use crate::streaming::loudness::PlaybackLoudness;
 use async_trait::async_trait;
 use serde::{Deserialize, Serialize};
@@ -43,7 +43,10 @@ impl TrackLoudnessFillHandler {
     async fn file_path(&self, kind: FileKind, file_id: Uuid) -> JobResult<Option<PathBuf>> {
         let path: Option<String> = match kind {
             FileKind::Movie => {
-                sqlx::query_scalar("SELECT file_path FROM movie_files WHERE id = $1")
+                let file = movie_files::get(&self.pool, file_id)
+                    .await
+                    .map_err(|e| JobError::ExecutionFailed(format!("DB error: {e}")))?;
+                return Ok(file.map(|f| f.media_input()));
             }
             FileKind::Episode => {
                 sqlx::query_scalar("SELECT file_path FROM tv_episode_files WHERE id = $1")

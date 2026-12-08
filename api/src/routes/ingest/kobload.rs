@@ -120,7 +120,7 @@ pub const EBOOK_EXTENSIONS: &[&str] =
 
 /// Supported video file extensions
 pub const VIDEO_EXTENSIONS: &[&str] = &[
-    "mkv", "mp4", "avi", "mov", "wmv", "flv", "webm", "m4v", "ts", "m2ts",
+    "mkv", "mp4", "avi", "mov", "wmv", "flv", "webm", "m4v", "ts", "m2ts", "iso",
 ];
 
 /// Supported audiobook file extensions

@@ -95,6 +95,8 @@
       media_type: 'movie' | 'episode' | 'live' | 'recording';
       file_id: string;
       capabilities: ClientCapabilities;
+      /** A Blu-ray extra rather than the film; pass no `mediaId` with it, so nothing saves its progress as the movie's. */
+      disc_playlist?: number;
     };
     mediaId?: string;
     mediaInfo?: MediaInfo;
@@ -154,8 +156,8 @@
   }: Props = $props();
 
   // Default creation params for pending state (no session yet)
-  const defaultCreationParams = {
-    media_type: 'movie' as const,
+  const defaultCreationParams: NonNullable<Props['creationParams']> = {
+    media_type: 'movie',
     file_id: '',
     capabilities: {} as ClientCapabilities
   };
@@ -198,6 +200,7 @@
       media_type: activeCreationParams.media_type,
       file_id: activeCreationParams.file_id,
       capabilities: activeCreationParams.capabilities,
+      disc_playlist: activeCreationParams.disc_playlist,
       ...extra
     });
   }
@@ -386,6 +389,7 @@
         media_type: mediaType,
         file_id: activeCreationParams.file_id,
         capabilities,
+        disc_playlist: activeCreationParams.disc_playlist,
         audio_track_index: activeAudioIndex ?? undefined,
         start_time: position > 5 ? position : undefined
       });

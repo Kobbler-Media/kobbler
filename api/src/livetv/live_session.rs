@@ -1651,6 +1651,7 @@ mod tests {
             max_height: None,
             hdr_formats: None,
             max_h264_level: None,
+            disc_formats: Vec::new(),
         }
     }
 
@@ -1733,6 +1734,7 @@ mod tests {
             max_height: None,
             hdr_formats: None,
             max_h264_level: None,
+            disc_formats: Vec::new(),
         };
         assert_eq!(
             decide_mode(&tuner_facts("h264", "aac", true), &browser),

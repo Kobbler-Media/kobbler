@@ -225,6 +225,7 @@ pub(super) async fn open(
             media_type: crate::streaming::session::MediaType::Movie,
             file_id: session_id,
             file_path: PathBuf::new(),
+            disc: None,
             decision: crate::streaming::decision::PlaybackDecision {
                 method: initial_method,
                 video_mode: crate::streaming::decision::VideoMode::Copy,
@@ -302,6 +303,7 @@ pub(super) async fn open(
             .then(|| format!("/api/v1/admin/playback/sessions/{session_id}/master.m3u8")),
         direct_url: direct_play.then(|| format!("/api/v1/admin/stream/{session_id}/play")),
         progressive_url: progressive_url(session_id, initial_method, body.delivery),
+        disc: None,
         duration_seconds: estimated_duration,
         subtitles: vec![],
         audio_tracks: vec![],

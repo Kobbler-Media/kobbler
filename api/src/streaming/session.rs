@@ -72,6 +72,8 @@ pub struct PlaybackSession {
     pub file_id: Uuid,
     /// Absolute path to the media file on disk.
     pub file_path: PathBuf,
+    /// The title played when [file_path] is a Blu-ray.
+    pub disc: Option<crate::bluray::DiscSource>,
     /// The decision engine result.
     pub decision: PlaybackDecision,
     /// FFmpeg process (None for DirectPlay).
@@ -198,6 +200,7 @@ impl PlaybackSession {
             media_type: MediaType::Movie,
             file_id: id,
             file_path,
+            disc: None,
             decision: PlaybackDecision {
                 method: crate::streaming::decision::PlaybackMethod::DirectPlay,
                 video_mode: crate::streaming::decision::VideoMode::Copy,
@@ -247,6 +250,11 @@ impl PlaybackSession {
     }
 
     /// The session's base directory (containing gen_N/ subdirs and subtitles).
+    /// What ffmpeg opens for this session.
+    pub fn media_input(&self) -> PathBuf {
+        crate::bluray::media_input(&self.file_path, self.disc.map(|d| d.playlist))
+    }
+
     pub fn segment_dir(&self) -> &Path {
         &self.segment_cache.base_dir
     }

@@ -44,6 +44,7 @@ pub mod livetv_series_rules;
 pub mod livetv_watch;
 pub mod media_roots;
 pub mod migration;
+pub mod movie_extras;
 pub mod movies;
 pub mod notification_prefs;
 pub mod notifications;

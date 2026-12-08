@@ -1927,6 +1927,17 @@ export type PlaybackSessionResponse = {
   preferred_audio_stream_index?: number;
   /** Where the picture sits inside the frame when bars are baked into the encode, as fractions of it. */
   picture?: { x: number; y: number; width: number; height: number };
+  /** A raw Blu-ray: `direct_url` is the whole disc image, to be opened at this title. */
+  disc?: { format: 'bluray'; playlist: number };
+};
+
+/** A title on a movie's Blu-ray other than the film itself. */
+export type MovieExtra = {
+  file_id: string;
+  disc_playlist: number;
+  kind: 'extra' | 'deleted_scene' | 'trailer';
+  name: string | null;
+  duration_seconds: number;
 };
 
 export type VideoChapter = {
