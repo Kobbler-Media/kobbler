@@ -1,0 +1,65 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT picture_x, picture_y, picture_width, picture_height FROM disc_titles\n         WHERE movie_file_id = $1 AND playlist = $2",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "picture_x",
+        "type_info": "Float8",
+        "origin": {
+          "Table": {
+            "table": "disc_titles",
+            "name": "picture_x"
+          }
+        }
+      },
+      {
+        "ordinal": 1,
+        "name": "picture_y",
+        "type_info": "Float8",
+        "origin": {
+          "Table": {
+            "table": "disc_titles",
+            "name": "picture_y"
+          }
+        }
+      },
+      {
+        "ordinal": 2,
+        "name": "picture_width",
+        "type_info": "Float8",
+        "origin": {
+          "Table": {
+            "table": "disc_titles",
+            "name": "picture_width"
+          }
+        }
+      },
+      {
+        "ordinal": 3,
+        "name": "picture_height",
+        "type_info": "Float8",
+        "origin": {
+          "Table": {
+            "table": "disc_titles",
+            "name": "picture_height"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Int4"
+      ]
+    },
+    "nullable": [
+      true,
+      true,
+      true,
+      true
+    ]
+  },
+  "hash": "47f4534e7f72e56096fd9ac7ad4b35527f79571acb5886c69e44f2911101b4d3"
+}

@@ -94,3 +94,75 @@ async fn an_analysed_file_gets_only_the_missing_bar_check_and_its_session_report
         "picture {picture} is {shape:.2}:1"
     );
 }
+
+async fn disc_session(
+    server: &crate::common::server::TestServer,
+    file_id: Uuid,
+    playlist: i32,
+) -> Value {
+    server
+        .admin_client()
+        .post_json(
+            "/api/v1/admin/playback/sessions",
+            &json!({
+                "media_type": "movie",
+                "file_id": file_id.to_string(),
+                "capabilities": { "video_codecs": ["h264"], "audio_codecs": ["aac", "ac3"], "containers": ["mp4", "mkv", "ts"] },
+                "disc_playlist": playlist,
+            }),
+        )
+        .await
+        .json()
+}
+
+#[tokio::test]
+async fn each_extra_on_a_disc_gets_its_own_bars_measured() {
+    let server = TestServer::start_api_only().await;
+    let (file_id, _) = crate::common::bluray::probed_folder(&server).await;
+    sqlx::query("UPDATE movie_files SET media_cache_version = 2 WHERE id = $1")
+        .bind(file_id)
+        .execute(&server.pool)
+        .await
+        .unwrap();
+    server
+        .admin_client()
+        .patch_json(
+            "/api/v1/admin/config",
+            &json!({ "enrichment_enabled": true }),
+        )
+        .await
+        .assert_ok();
+
+    let backfill = analyze_backfill(&server);
+    let walked = backfill
+        .execute(Uuid::now_v7(), json!({}), CancellationToken::new())
+        .await
+        .unwrap();
+    assert_eq!(walked["gaps_enqueued"], 1, "{walked}");
+    server.process_pending_jobs(&analyzer(&server)).await;
+
+    let again = backfill
+        .execute(Uuid::now_v7(), json!({}), CancellationToken::new())
+        .await
+        .unwrap();
+    assert_eq!(
+        again["gaps_found"], 0,
+        "a measured disc is not queued again: {again}"
+    );
+
+    let extra = disc_session(&server, file_id, 250).await;
+    let picture = &extra["picture"];
+    let close = |key: &str, want: f64| (picture[key].as_f64().unwrap() - want).abs() < 0.03;
+    assert!(
+        close("x", 0.0)
+            && close("y", 12.0 / 90.0)
+            && close("width", 1.0)
+            && close("height", 66.0 / 90.0),
+        "the extra's picture sits between bars 12 of its 90 rows high: {extra}"
+    );
+    let film = disc_session(&server, file_id, 800).await;
+    assert!(
+        film.get("picture").is_none(),
+        "the film fills its frame: {film}"
+    );
+}

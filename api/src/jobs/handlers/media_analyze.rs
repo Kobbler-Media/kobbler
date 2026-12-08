@@ -151,6 +151,9 @@ impl MediaAnalyzeHandler {
             "episode" => MediaType::Episode,
             _ => return None,
         };
+        if media_type == MediaType::Movie {
+            self.check_disc_extras(payload.file_id).await;
+        }
         match picture_area::check_file(&self.pool, &self.storage_root, media_type, payload.file_id)
             .await
         {
@@ -159,6 +162,23 @@ impl MediaAnalyzeHandler {
                 warn!(file_id = %payload.file_id, error = %e, "Picture area check failed");
                 None
             }
+        }
+    }
+
+    async fn check_disc_extras(&self, file_id: Uuid) {
+        let disc = match movie_files::get(&self.pool, file_id).await {
+            Ok(Some(row)) if row.disc_playlist.is_some() => row.file_path,
+            Ok(_) => return,
+            Err(e) => {
+                warn!(file_id = %file_id, error = %e, "Disc extras picture check failed");
+                return;
+            }
+        };
+        if let Err(e) =
+            crate::bluray::pictures::check_extras(&self.pool, file_id, std::path::Path::new(&disc))
+                .await
+        {
+            warn!(file_id = %file_id, error = %e, "Disc extras picture check failed");
         }
     }
 

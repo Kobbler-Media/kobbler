@@ -1,6 +1,6 @@
 {
   "db_name": "PostgreSQL",
-  "query": "SELECT id FROM movie_files WHERE picture_checked_at IS NULL AND media_cache_version > 0 LIMIT $1",
+  "query": "SELECT id FROM movie_files m WHERE media_cache_version > 0\n           AND (picture_checked_at IS NULL OR EXISTS (\n               SELECT 1 FROM disc_titles d\n               WHERE d.movie_file_id = m.id AND d.kind <> 'main' AND d.picture_checked_at IS NULL))\n           LIMIT $1",
   "describe": {
     "columns": [
       {
@@ -24,5 +24,5 @@
       false
     ]
   },
-  "hash": "5f9fa14e21ed01f3550f021590b2471f4fd95dcc1fda33a50c889a9febac4fe3"
+  "hash": "6970b27eb175675d6ed74084067763b1b2b59b36e71e5400705853a96fe4e17f"
 }

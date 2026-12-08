@@ -12,10 +12,15 @@ pub struct PictureCheckFile {
     pub file_id: Uuid,
 }
 
-/// Files the analyze pipeline has run on, so their trickplay is on disk.
+/// Files the analyze pipeline has run on, so their trickplay is on disk, and discs with an
+/// extra not yet measured.
 pub async fn list_needing_check(pool: &PgPool, limit: i64) -> Result<Vec<PictureCheckFile>> {
     let movies = sqlx::query_scalar!(
-        r#"SELECT id FROM movie_files WHERE picture_checked_at IS NULL AND media_cache_version > 0 LIMIT $1"#,
+        r#"SELECT id FROM movie_files m WHERE media_cache_version > 0
+           AND (picture_checked_at IS NULL OR EXISTS (
+               SELECT 1 FROM disc_titles d
+               WHERE d.movie_file_id = m.id AND d.kind <> 'main' AND d.picture_checked_at IS NULL))
+           LIMIT $1"#,
         limit,
     )
     .fetch_all(pool)

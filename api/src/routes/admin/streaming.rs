@@ -905,14 +905,14 @@ pub(crate) async fn open_file_session(
         }
     };
 
-    let picture = if main_title {
-        crate::repositories::file_pictures::get(&state.pool, req.media_type, file_id)
-            .await
-            .ok()
-            .flatten()
-    } else {
-        None
-    };
+    let picture = match disc {
+        Some(d) if !d.main => {
+            crate::repositories::disc_titles::picture(&state.pool, file_id, d.playlist).await
+        }
+        _ => crate::repositories::file_pictures::get(&state.pool, req.media_type, file_id).await,
+    }
+    .ok()
+    .flatten();
 
     let response = SessionResponse {
         session_id: session_id.to_string(),

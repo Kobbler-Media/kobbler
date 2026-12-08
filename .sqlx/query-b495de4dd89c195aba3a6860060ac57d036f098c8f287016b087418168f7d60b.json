@@ -1,0 +1,19 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "UPDATE disc_titles SET picture_x = $3, picture_y = $4, picture_width = $5,\n                picture_height = $6, picture_checked_at = NOW()\n         WHERE movie_file_id = $1 AND playlist = $2",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Int4",
+        "Float8",
+        "Float8",
+        "Float8",
+        "Float8"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "b495de4dd89c195aba3a6860060ac57d036f098c8f287016b087418168f7d60b"
+}

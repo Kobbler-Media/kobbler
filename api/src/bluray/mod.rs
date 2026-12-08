@@ -6,6 +6,7 @@ pub mod classify;
 pub mod disc;
 pub mod ingest;
 pub mod mpls;
+pub mod pictures;
 mod probe;
 pub mod thediscdb;
 mod udf;

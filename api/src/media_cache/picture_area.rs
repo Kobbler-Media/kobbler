@@ -65,13 +65,15 @@ async fn grab(source: &str, at: f64) -> Option<GrayImage> {
 /// The frame at `at`, scaled to [`SAMPLE_WIDTH`]. A URL is read with a timeout: the
 /// blocking thread outlives [`GRAB_TIMEOUT`], and only the read timeout ends a stalled one.
 fn grab_frame(source: &str, at: f64) -> Option<GrayImage> {
-    let rw_timeout = GRAB_TIMEOUT.as_micros().to_string();
-    let mut options = Vec::new();
-    if source.contains("://") {
-        options.push(("rw_timeout", rw_timeout.as_str()));
+    use kob_ffmpeg::format::input::InputContext;
+    let input = if source.contains("://") {
+        let rw_timeout = GRAB_TIMEOUT.as_micros().to_string();
+        InputContext::open_with_options(source, &[("rw_timeout", rw_timeout.as_str())])
+    } else {
+        // A path may name one playlist of a disc, which only the path opener reads.
+        InputContext::open_path(Path::new(source))
     }
-    let input =
-        kob_ffmpeg::format::input::InputContext::open_with_options(source, &options).ok()?;
+    .ok()?;
     // One grid slot in the second after `at`: the first frame decoded from there.
     let frame = kob_ffmpeg::thumbnails::extract_frames_sequential_from(
         input,

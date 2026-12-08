@@ -1,0 +1,40 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT playlist, duration_seconds FROM disc_titles\n         WHERE movie_file_id = $1 AND kind <> 'main' AND picture_checked_at IS NULL\n         ORDER BY playlist",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "playlist",
+        "type_info": "Int4",
+        "origin": {
+          "Table": {
+            "table": "disc_titles",
+            "name": "playlist"
+          }
+        }
+      },
+      {
+        "ordinal": 1,
+        "name": "duration_seconds",
+        "type_info": "Float8",
+        "origin": {
+          "Table": {
+            "table": "disc_titles",
+            "name": "duration_seconds"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Uuid"
+      ]
+    },
+    "nullable": [
+      false,
+      false
+    ]
+  },
+  "hash": "1e705d65bb0389a08afa450e7530b13a3780ec19ec15b69c89963760a9623c96"
+}

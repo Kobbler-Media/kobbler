@@ -2,6 +2,7 @@
 
 use super::Result;
 use crate::bluray::classify::{Title, TitleKind};
+use crate::media_cache::picture_area::PictureArea;
 use sqlx::PgPool;
 use uuid::Uuid;
 
@@ -83,4 +84,73 @@ pub async fn get(
     )
     .fetch_optional(pool)
     .await?)
+}
+
+pub struct UncheckedTitle {
+    pub playlist: i32,
+    pub duration_seconds: f64,
+}
+
+/// The extras of a disc not yet looked at for bars.
+pub async fn list_needing_picture(
+    pool: &PgPool,
+    movie_file_id: Uuid,
+) -> Result<Vec<UncheckedTitle>> {
+    Ok(sqlx::query_as!(
+        UncheckedTitle,
+        "SELECT playlist, duration_seconds FROM disc_titles
+         WHERE movie_file_id = $1 AND kind <> 'main' AND picture_checked_at IS NULL
+         ORDER BY playlist",
+        movie_file_id,
+    )
+    .fetch_all(pool)
+    .await?)
+}
+
+/// `None` records a title checked and found to have no bars, or none that could be told.
+pub async fn record_picture(
+    pool: &PgPool,
+    movie_file_id: Uuid,
+    playlist: i32,
+    area: Option<PictureArea>,
+) -> Result<()> {
+    let area = area.filter(|a| *a != PictureArea::FULL);
+    sqlx::query!(
+        "UPDATE disc_titles SET picture_x = $3, picture_y = $4, picture_width = $5,
+                picture_height = $6, picture_checked_at = NOW()
+         WHERE movie_file_id = $1 AND playlist = $2",
+        movie_file_id,
+        playlist,
+        area.map(|a| a.x),
+        area.map(|a| a.y),
+        area.map(|a| a.width),
+        area.map(|a| a.height),
+    )
+    .execute(pool)
+    .await?;
+    Ok(())
+}
+
+/// The bars-free picture of a title, when it has bars.
+pub async fn picture(
+    pool: &PgPool,
+    movie_file_id: Uuid,
+    playlist: i32,
+) -> Result<Option<PictureArea>> {
+    let row = sqlx::query!(
+        "SELECT picture_x, picture_y, picture_width, picture_height FROM disc_titles
+         WHERE movie_file_id = $1 AND playlist = $2",
+        movie_file_id,
+        playlist,
+    )
+    .fetch_optional(pool)
+    .await?;
+    Ok(row.and_then(|r| {
+        Some(PictureArea {
+            x: r.picture_x?,
+            y: r.picture_y?,
+            width: r.picture_width?,
+            height: r.picture_height?,
+        })
+    }))
 }

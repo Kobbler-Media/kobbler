@@ -20,7 +20,8 @@ fn fixture(name: &str) -> PathBuf {
 }
 
 /// Playlist 800 runs 181s with English and French audio, a PGS track and
-/// chapters every 5s; 250 runs 61s of video; 0 runs 3s.
+/// chapters every 5s; 250 runs 61s of video with black bars 12 of its 90 rows high baked
+/// in above and below; 0 runs 3s.
 pub fn unpack_folder(into: &Path) {
     let archive = std::fs::File::open(fixture("folder.tar.gz")).unwrap();
     tar::Archive::new(flate2::read::GzDecoder::new(archive))
