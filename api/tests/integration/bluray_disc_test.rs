@@ -32,6 +32,24 @@ async fn disc_playlist(server: &TestServer, file_id: Uuid) -> Option<i32> {
         .unwrap()
 }
 
+async fn scan(server: &TestServer, root_id: Uuid) {
+    MediaRootScanHandler::new(
+        server.pool.clone(),
+        server.nats_publisher.clone(),
+        server.search_backend_arc(),
+        Arc::new(Semaphore::new(1)),
+        server.runtime_config.clone(),
+        Arc::new(AtomicBool::new(false)),
+    )
+    .execute(
+        Uuid::now_v7(),
+        json!({"media_root_id": root_id}),
+        CancellationToken::new(),
+    )
+    .await
+    .unwrap();
+}
+
 #[tokio::test]
 async fn scan_takes_a_disc_image_and_a_bdmv_folder_as_one_file_each() {
     let server = TestServer::start_api_only().await;
@@ -54,21 +72,7 @@ async fn scan_takes_a_disc_image_and_a_bdmv_folder_as_one_file_each() {
     .await
     .unwrap();
 
-    MediaRootScanHandler::new(
-        server.pool.clone(),
-        server.nats_publisher.clone(),
-        server.search_backend_arc(),
-        Arc::new(Semaphore::new(1)),
-        server.runtime_config.clone(),
-        Arc::new(AtomicBool::new(false)),
-    )
-    .execute(
-        Uuid::now_v7(),
-        json!({"media_root_id": root_id}),
-        CancellationToken::new(),
-    )
-    .await
-    .unwrap();
+    scan(&server, root_id).await;
 
     let mut found: Vec<String> =
         sqlx::query_scalar("SELECT file_path FROM media_root_files WHERE media_root_id = $1")
@@ -86,6 +90,38 @@ async fn scan_takes_a_disc_image_and_a_bdmv_folder_as_one_file_each() {
     ];
     want.sort();
     assert_eq!(found, want);
+}
+
+// A disc of episodes has no way to say which episode is which.
+#[tokio::test]
+async fn scan_of_a_tv_library_passes_over_discs() {
+    let server = TestServer::start_api_only().await;
+    let root = tempfile::tempdir().unwrap();
+    let season = root.path().join("Disc Show/Season 1");
+    std::fs::create_dir_all(&season).unwrap();
+    std::fs::write(season.join("Disc Show S01 D1.iso"), b"").unwrap();
+    std::fs::write(season.join("Disc Show S01E01.mkv"), b"").unwrap();
+    unpack_folder(&season.join("Disc Show S01 D2"));
+    let root_id = Uuid::now_v7();
+    sqlx::query("INSERT INTO media_roots (id, name, path, media_type) VALUES ($1, 'TV', $2, 'tv')")
+        .bind(root_id)
+        .bind(root.path().to_string_lossy().as_ref())
+        .execute(&server.pool)
+        .await
+        .unwrap();
+
+    scan(&server, root_id).await;
+
+    let found: Vec<String> =
+        sqlx::query_scalar("SELECT file_path FROM media_root_files WHERE media_root_id = $1")
+            .bind(root_id)
+            .fetch_all(&server.pool)
+            .await
+            .unwrap();
+    assert_eq!(
+        found,
+        [season.join("Disc Show S01E01.mkv").to_string_lossy()]
+    );
 }
 
 #[tokio::test]

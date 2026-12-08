@@ -33,7 +33,7 @@ use uuid::Uuid;
 
 /// Video file extensions to scan for.
 const VIDEO_EXTENSIONS: &[&str] = &[
-    "mkv", "mp4", "avi", "mov", "wmv", "flv", "webm", "m4v", "ts", "m2ts", "iso",
+    "mkv", "mp4", "avi", "mov", "wmv", "flv", "webm", "m4v", "ts", "m2ts",
 ];
 
 /// Subtitle file extensions to discover as sidecar files.
@@ -865,7 +865,7 @@ pub(crate) fn is_media_file(path: &Path, media_type: &str) -> bool {
                     .extension()
                     .and_then(|ext| ext.to_str())
                     .is_some_and(|ext| VIDEO_EXTENSIONS.contains(&ext.to_lowercase().as_str()))
-                    || (media_type == "movie" && path.is_dir() && crate::bluray::is_disc(path)))
+                    || (media_type == "movie" && crate::bluray::is_disc(path)))
         }
     }
 }

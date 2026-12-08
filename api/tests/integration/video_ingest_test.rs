@@ -354,6 +354,77 @@ async fn test_tv_season_ingest_no_video_files_returns_error() {
     );
 }
 
+// A disc image of episodes has no way to say which episode is which; a film's is the film.
+#[tokio::test]
+async fn only_a_movie_ingest_takes_a_disc_image() {
+    let server = TestServer::start_api_only().await;
+    let movie_id = Uuid::now_v7();
+    sqlx::query("INSERT INTO movies (id, title, year) VALUES ($1, 'Disc Movie', 2024)")
+        .bind(movie_id)
+        .execute(&server.pool)
+        .await
+        .unwrap();
+    let show_id = Uuid::now_v7();
+    sqlx::query("INSERT INTO tv_shows (id, title, year) VALUES ($1, 'Disc Show', 2024)")
+        .bind(show_id)
+        .execute(&server.pool)
+        .await
+        .unwrap();
+    let season_id = Uuid::now_v7();
+    sqlx::query("INSERT INTO tv_seasons (id, show_id, season_identifier, season_sort_order, is_monitored, is_special) VALUES ($1, $2, '1', 1, true, false)")
+        .bind(season_id)
+        .bind(show_id)
+        .execute(&server.pool)
+        .await
+        .unwrap();
+    let episode_id = Uuid::now_v7();
+    sqlx::query("INSERT INTO tv_episodes (id, season_id, episode_identifier, episode_sort_order, title) VALUES ($1, $2, '1', 1, 'Pilot')")
+        .bind(episode_id)
+        .bind(season_id)
+        .execute(&server.pool)
+        .await
+        .unwrap();
+
+    for (metadata, taken) in [
+        (json!({"source_type": "movie", "movie_id": movie_id}), true),
+        (
+            json!({"source_type": "tv_episode", "show_id": show_id, "season_id": season_id, "episode_id": episode_id}),
+            false,
+        ),
+        (
+            json!({"source_type": "tv_season", "show_id": show_id, "season_id": season_id, "episode_map": {"1": episode_id}}),
+            false,
+        ),
+    ] {
+        server
+            .api_client()
+            .post_json(
+                &format!("/api/v1/ingest/{}", server.ingest_token),
+                &json!({
+                    "download_id": Uuid::now_v7(),
+                    "status": "completed",
+                    "metadata": metadata,
+                    "files": [{"path": "Disc.Show.S01.D1.iso", "size": 4096, "extension": "iso"}]
+                }),
+            )
+            .await
+            .assert_success();
+        server.process_pending_ingest_jobs().await;
+
+        let result: serde_json::Value = sqlx::query_scalar(
+            "SELECT COALESCE(result, '{}'::jsonb) FROM job_status WHERE job_type = 'kobload_ingest' ORDER BY created_at DESC LIMIT 1",
+        )
+        .fetch_one(&server.pool)
+        .await
+        .unwrap();
+        assert_eq!(
+            !result.to_string().contains("400 Bad Request"),
+            taken,
+            "{metadata}: {result}"
+        );
+    }
+}
+
 // =============================================================================
 // Auth
 // =============================================================================

@@ -120,7 +120,7 @@ pub const EBOOK_EXTENSIONS: &[&str] =
 
 /// Supported video file extensions
 pub const VIDEO_EXTENSIONS: &[&str] = &[
-    "mkv", "mp4", "avi", "mov", "wmv", "flv", "webm", "m4v", "ts", "m2ts", "iso",
+    "mkv", "mp4", "avi", "mov", "wmv", "flv", "webm", "m4v", "ts", "m2ts",
 ];
 
 /// Supported audiobook file extensions
@@ -390,6 +390,7 @@ pub trait FileInfoExt {
     fn is_ebook(&self) -> bool;
     fn is_audiobook(&self) -> bool;
     fn is_video(&self) -> bool;
+    fn is_disc_image(&self) -> bool;
     fn is_subtitle(&self) -> bool;
     fn is_main_content(&self) -> bool;
     fn is_non_content(&self) -> bool;
@@ -417,6 +418,10 @@ impl FileInfoExt for KobloadFileInfo {
     /// Check if this file is a video based on extension.
     fn is_video(&self) -> bool {
         VIDEO_EXTENSIONS.contains(&self.extension.to_lowercase().as_str())
+    }
+
+    fn is_disc_image(&self) -> bool {
+        self.extension.eq_ignore_ascii_case("iso")
     }
 
     /// Check if this file is a subtitle based on classification role or extension.
@@ -2032,7 +2037,7 @@ async fn ingest_movie(
     let media_files: Vec<&KobloadFileInfo> = payload
         .files
         .iter()
-        .filter(|f| (f.is_video() || f.is_subtitle()) && !f.is_non_content())
+        .filter(|f| (f.is_video() || f.is_disc_image() || f.is_subtitle()) && !f.is_non_content())
         .collect();
 
     if media_files.is_empty() {
