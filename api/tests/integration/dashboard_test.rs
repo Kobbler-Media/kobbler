@@ -1046,3 +1046,86 @@ async fn test_recently_added_carries_viewer_watched_state() {
     let recent = watched_by_id(&resp.json::<Value>()["recently_added"], "id");
     assert!(recent.values().all(|w| !w));
 }
+
+const MOVIE_IMAGES: &str = "UPDATE movies SET images = $1 WHERE id = $2";
+const SHOW_IMAGES: &str = "UPDATE tv_shows SET images = $1 WHERE id = $2";
+
+async fn set_logo(pool: &sqlx::PgPool, update: &'static str, id: Uuid) {
+    sqlx::query(update)
+        .bind(json!({ "logo": { "source_url": "https://image.tmdb.org/t/p/original/l.png" } }))
+        .bind(id)
+        .execute(pool)
+        .await
+        .unwrap();
+}
+
+/// Players show the title's logo while a continue item starts, so every card
+/// kind carries it — and a title with no logo says so rather than pointing at a 404.
+#[tokio::test]
+async fn test_watch_next_items_carry_logo() {
+    let server = TestServer::start_api_only().await;
+    let pool = &server.pool;
+
+    let resumed = create_movie(&server, "Resumed").await;
+    create_stub_movie_file(pool, resumed).await;
+    server
+        .admin_client()
+        .put_json(
+            &format!("/api/v1/admin/movies/{resumed}/watch-state"),
+            &json!({ "watched": false, "position_seconds": 120 }),
+        )
+        .await
+        .assert_ok();
+    set_logo(pool, MOVIE_IMAGES, resumed).await;
+
+    let wanted = create_movie(&server, "Wanted").await;
+    create_stub_movie_file(pool, wanted).await;
+    add_watchlist(&server, "movie", wanted).await;
+    set_logo(pool, MOVIE_IMAGES, wanted).await;
+
+    let bare = create_movie(&server, "No Logo").await;
+    create_stub_movie_file(pool, bare).await;
+    add_watchlist(&server, "movie", bare).await;
+
+    let going = create_show(&server, "Going").await;
+    let season = create_season(pool, going, 1).await;
+    let g1 = create_episode(pool, season, 1).await;
+    let g2 = create_episode(pool, season, 2).await;
+    create_stub_episode_file(pool, g1).await;
+    create_stub_episode_file(pool, g2).await;
+    mark_watched(&server, g1).await;
+    set_logo(pool, SHOW_IMAGES, going).await;
+
+    let unstarted = create_show(&server, "Unstarted").await;
+    let season = create_season(pool, unstarted, 1).await;
+    let u1 = create_episode(pool, season, 1).await;
+    create_stub_episode_file(pool, u1).await;
+    add_watchlist(&server, "show", unstarted).await;
+    set_logo(pool, SHOW_IMAGES, unstarted).await;
+
+    let json = get_discover(&server).await;
+    let logo_of = |id: Uuid| {
+        json["watch_next"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .find(|i| i["media_id"] == id.to_string())
+            .unwrap_or_else(|| panic!("{id} missing from watch_next"))["logo_url"]
+            .clone()
+    };
+    for (item, expected) in [
+        (
+            resumed,
+            json!(format!("/api/v1/admin/movies/{resumed}/logo")),
+        ),
+        (wanted, json!(format!("/api/v1/admin/movies/{wanted}/logo"))),
+        (bare, Value::Null),
+        (g2, json!(format!("/api/v1/admin/tv/shows/{going}/logo"))),
+        (
+            u1,
+            json!(format!("/api/v1/admin/tv/shows/{unstarted}/logo")),
+        ),
+    ] {
+        assert_eq!(logo_of(item), expected, "{item}");
+    }
+}

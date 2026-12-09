@@ -92,3 +92,61 @@ async fn shelves_point_their_art_at_the_cache() {
         "/api/v1/discover/art?src=https%3A%2F%2Fimage.tmdb.org%2Ft%2Fp%2Fw1280%2Fb.jpg"
     );
 }
+
+async fn tmdb_with(server: &TestServer, routes: &[(&str, Value)]) -> wiremock::MockServer {
+    use wiremock::matchers::{method, path};
+    use wiremock::{Mock, MockServer, ResponseTemplate};
+    let tmdb = MockServer::start().await;
+    for (p, body) in routes {
+        Mock::given(method("GET"))
+            .and(path(*p))
+            .respond_with(ResponseTemplate::new(200).set_body_json(body))
+            .mount(&tmdb)
+            .await;
+    }
+    sqlx::query(
+        "UPDATE video_metadata_providers
+         SET config = jsonb_build_object('api_key', 'k', 'base_url', $1), enabled = true
+         WHERE provider_type = 'tmdb'",
+    )
+    .bind(tmdb.uri())
+    .execute(&server.pool)
+    .await
+    .unwrap();
+    tmdb
+}
+
+/// A streamed title starts on its logo, so discover detail hands one out — through the
+/// cache, like the rest of its art.
+#[tokio::test]
+async fn discover_detail_logos_point_at_the_cache() {
+    let server = TestServer::start_api_only().await;
+    let logos = json!({ "logos": [{ "file_path": "/l.png", "iso_639_1": "en" }], "backdrops": [], "posters": [] });
+    let _tmdb = tmdb_with(
+        &server,
+        &[
+            (
+                "/movie/1",
+                json!({ "id": 1, "title": "Pick", "genres": [], "images": logos }),
+            ),
+            (
+                "/tv/2",
+                json!({ "id": 2, "name": "Show", "genres": [], "images": logos }),
+            ),
+        ],
+    )
+    .await;
+    let cached = "/api/v1/discover/art?src=https%3A%2F%2Fimage.tmdb.org%2Ft%2Fp%2Fw500%2Fl.png";
+    for detail in [
+        "/api/v1/admin/discover/movie/tmdb/1",
+        "/api/v1/admin/discover/tv/tmdb/2",
+    ] {
+        let resp = server.admin_client().get(detail).await;
+        resp.assert_ok();
+        assert_eq!(
+            resp.json::<Value>()["details"]["logo_url"],
+            cached,
+            "{detail}"
+        );
+    }
+}

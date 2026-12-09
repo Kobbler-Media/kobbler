@@ -1535,6 +1535,7 @@ export type WatchNextItem = {
   subtitle: string | null;
   image_url: string | null;
   backdrop_url: string | null;
+  logo_url: string | null;
   link: string;
   progress_percent: number | null;
   position_seconds: number | null;

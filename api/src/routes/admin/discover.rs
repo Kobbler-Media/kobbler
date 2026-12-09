@@ -350,6 +350,7 @@ async fn get_video_detail(
             Ok(mut details) => {
                 details.poster_url = details.poster_url.as_deref().map(art_url);
                 details.backdrop_url = details.backdrop_url.as_deref().map(art_url);
+                details.logo_url = details.logo_url.as_deref().map(art_url);
                 let library_status = batch_movie_status(pool, &[provider_id.to_string()]).await;
                 let status = library_status.get(provider_id);
                 Json(json!({
@@ -372,6 +373,7 @@ async fn get_video_detail(
             Ok(mut details) => {
                 details.poster_url = details.poster_url.as_deref().map(art_url);
                 details.backdrop_url = details.backdrop_url.as_deref().map(art_url);
+                details.logo_url = details.logo_url.as_deref().map(art_url);
                 let library_status = batch_tv_status(pool, &[provider_id.to_string()]).await;
                 let status = library_status.get(provider_id);
                 Json(json!({
