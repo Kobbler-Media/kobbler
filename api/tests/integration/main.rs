@@ -90,6 +90,7 @@ mod download_ahead_lane_test;
 mod download_ahead_retry_test;
 mod download_ahead_test;
 mod download_ahead_walk_test;
+mod download_remove_test;
 mod e2e_want_flow_test;
 mod ebook_repair_test;
 mod edit_roles_test;

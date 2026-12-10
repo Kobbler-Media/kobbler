@@ -14,7 +14,7 @@ use serde_json::json;
 use time::OffsetDateTime;
 use uuid::Uuid;
 
-use tracing::{info, warn};
+use tracing::warn;
 
 use crate::AppState;
 use crate::LibraryEvent;
@@ -834,53 +834,28 @@ pub async fn want_movie(
         .await
         .map_err(|e| AppError::Internal(format!("Failed to set want status: {e}")))?;
 
-    // Enqueue movie_want job via NATS
-    let _ = state
-        .nats
-        .publisher()
-        .enqueue_job(
-            "kobbler",
-            "movie_want",
-            json!({
-                "movie_id": id,
-                "user_id": auth.user_id,
-                "additional_copy": copy.additional_copy,
-                "manual": copy.manual,
-            }),
-        )
-        .await;
+    let kept = !copy.additional_copy
+        && crate::routes::admin::stream_keep::keep_cached(&state, "movie", id).await;
+    if !kept {
+        let _ = state
+            .nats
+            .publisher()
+            .enqueue_job(
+                "kobbler",
+                "movie_want",
+                json!({
+                    "movie_id": id,
+                    "user_id": auth.user_id,
+                    "additional_copy": copy.additional_copy,
+                    "manual": copy.manual,
+                }),
+            )
+            .await;
+    }
 
     let _ = state.library_events.send(LibraryEvent::movie_updated(id));
 
-    // Check if we have a complete debrid cache for this movie
-    if let Ok(Some(session)) = sqlx::query!(
-        r#"
-        SELECT id, cache_path AS "cache_path?", filesize
-        FROM debrid_stream_sessions
-        WHERE media_type = 'movie' AND media_id = $1 AND cache_path IS NOT NULL
-        ORDER BY updated_at DESC
-        LIMIT 1
-        "#,
-        id,
-    )
-    .fetch_optional(&state.pool)
-    .await
-        && let Some(ref cache_path) = session.cache_path
-    {
-        let path = std::path::PathBuf::from(cache_path);
-        if let Ok(meta) = tokio::fs::metadata(&path).await
-            && meta.len() as i64 >= session.filesize - 1024
-        {
-            info!(movie_id = %id, cache_path = %cache_path, "Complete debrid cache available for wanted movie");
-            return Ok(Json(json!({
-                "cached_stream_available": true,
-                "stream_session_id": session.id,
-            }))
-            .into_response());
-        }
-    }
-
-    Ok(StatusCode::NO_CONTENT.into_response())
+    Ok(StatusCode::NO_CONTENT)
 }
 
 // =============================================================================

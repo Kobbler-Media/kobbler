@@ -49,43 +49,7 @@ pub async fn keep(
             .into_response();
     }
 
-    match debrid_keeps::begin(&state.pool, session_id).await {
-        Ok(true) => {
-            let _ = cache_files::set_pinned_for_session(&state.pool, session_id, true).await;
-            let job = crate::jobs::enqueue(
-                &state.pool,
-                state.nats.publisher(),
-                KEEP_JOB,
-                json!({ "session_id": session_id }),
-                JobContext::for_entity(
-                    "debrid_session",
-                    session_id,
-                    "Keeping streamed file in library",
-                ),
-            )
-            .await;
-            match job {
-                Ok(job_id) => {
-                    let _ = debrid_keeps::set_job(&state.pool, session_id, job_id).await;
-                }
-                Err(e) => {
-                    let message = format!("could not queue the keep: {e}");
-                    let _ = debrid_keeps::set_state(
-                        &state.pool,
-                        session_id,
-                        "failed",
-                        0.0,
-                        Some(&message),
-                    )
-                    .await;
-                }
-            }
-        }
-        Ok(false) => {}
-        Err(e) => return db_error(e),
-    }
-
-    match debrid_keeps::get(&state.pool, session_id).await {
+    match start(&state, session_id).await {
         Ok(Some(k)) => (
             StatusCode::ACCEPTED,
             Json(json!({ "job_id": k.job_id, "state": k.state })),
@@ -94,6 +58,70 @@ pub async fn keep(
         Ok(None) => (StatusCode::NOT_FOUND, "session not found").into_response(),
         Err(e) => db_error(e),
     }
+}
+
+/// Claims the keep for a session and queues its job unless one is already under way
+/// or done; returns the keep as it now stands.
+async fn start(
+    state: &AppState,
+    session_id: Uuid,
+) -> crate::repositories::Result<Option<debrid_keeps::Keep>> {
+    if debrid_keeps::begin(&state.pool, session_id).await? {
+        let _ = cache_files::set_pinned_for_session(&state.pool, session_id, true).await;
+        let job = crate::jobs::enqueue(
+            &state.pool,
+            state.nats.publisher(),
+            KEEP_JOB,
+            json!({ "session_id": session_id }),
+            JobContext::for_entity(
+                "debrid_session",
+                session_id,
+                "Keeping streamed file in library",
+            ),
+        )
+        .await;
+        match job {
+            Ok(job_id) => debrid_keeps::set_job(&state.pool, session_id, job_id).await?,
+            Err(e) => {
+                let message = format!("could not queue the keep: {e}");
+                debrid_keeps::set_state(&state.pool, session_id, "failed", 0.0, Some(&message))
+                    .await?;
+            }
+        }
+    }
+    debrid_keeps::get(&state.pool, session_id).await
+}
+
+/// A want for a title that was streamed takes the stream's cached file, which the keep
+/// finishes downloading if it has to, instead of searching for another release.
+/// `false` when no stream of it left a file on disk, or its keep could not start.
+pub async fn keep_cached(state: &AppState, media_type: &str, media_id: Uuid) -> bool {
+    let sessions = sqlx::query!(
+        r#"SELECT id, cache_path AS "cache_path!" FROM debrid_stream_sessions
+           WHERE media_type = $1 AND media_id = $2 AND cache_path IS NOT NULL
+           ORDER BY updated_at DESC"#,
+        media_type,
+        media_id,
+    )
+    .fetch_all(&state.pool)
+    .await
+    .unwrap_or_default();
+    for session in sessions {
+        if tokio::fs::try_exists(&session.cache_path)
+            .await
+            .unwrap_or(false)
+        {
+            return match start(state, session.id).await {
+                Ok(Some(k)) => matches!(k.state.as_str(), "queued" | "downloading" | "importing"),
+                Ok(None) => false,
+                Err(e) => {
+                    error!(error = %e, %media_id, "keep: could not start for a want");
+                    false
+                }
+            };
+        }
+    }
+    false
 }
 
 /// GET /api/v1/admin/stream/{session_id}/keep

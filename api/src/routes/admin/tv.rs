@@ -1609,22 +1609,26 @@ pub async fn want_episode(
         .await
         .map_err(|e| AppError::Internal(format!("Failed to set want status: {e}")))?;
 
-    let _ = state
-        .nats
-        .publisher()
-        .enqueue_job(
-            "kobbler",
-            "tv_want",
-            json!({
-                "show_id": season.show_id,
-                "season_id": season.id,
-                "episode_ids": [id],
-                "user_id": auth.user_id,
-                "additional_copy": copy.additional_copy,
-                "manual": copy.manual,
-            }),
-        )
-        .await;
+    let kept = !copy.additional_copy
+        && crate::routes::admin::stream_keep::keep_cached(&state, "episode", id).await;
+    if !kept {
+        let _ = state
+            .nats
+            .publisher()
+            .enqueue_job(
+                "kobbler",
+                "tv_want",
+                json!({
+                    "show_id": season.show_id,
+                    "season_id": season.id,
+                    "episode_ids": [id],
+                    "user_id": auth.user_id,
+                    "additional_copy": copy.additional_copy,
+                    "manual": copy.manual,
+                }),
+            )
+            .await;
+    }
 
     let _ = state
         .library_events
@@ -1633,35 +1637,7 @@ pub async fn want_episode(
         .library_events
         .send(LibraryEvent::tv_episode_updated(id));
 
-    // Check if we have a complete debrid cache for this episode
-    if let Ok(Some(session)) = sqlx::query!(
-        r#"
-        SELECT id, cache_path AS "cache_path?", filesize
-        FROM debrid_stream_sessions
-        WHERE media_type = 'episode' AND media_id = $1 AND cache_path IS NOT NULL
-        ORDER BY updated_at DESC
-        LIMIT 1
-        "#,
-        id,
-    )
-    .fetch_optional(&state.pool)
-    .await
-        && let Some(ref cache_path) = session.cache_path
-    {
-        let path = std::path::PathBuf::from(cache_path);
-        if let Ok(meta) = tokio::fs::metadata(&path).await
-            && meta.len() as i64 >= session.filesize - 1024
-        {
-            info!(episode_id = %id, cache_path = %cache_path, "Complete debrid cache available for wanted episode");
-            return Ok(Json(json!({
-                "cached_stream_available": true,
-                "stream_session_id": session.id,
-            }))
-            .into_response());
-        }
-    }
-
-    Ok(StatusCode::NO_CONTENT.into_response())
+    Ok(StatusCode::NO_CONTENT)
 }
 
 // =============================================================================

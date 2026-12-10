@@ -148,7 +148,8 @@ pub use sessions::{list_sessions, refresh_session, revoke_session};
 
 // Downloads (Kobload proxy)
 pub use downloads::{
-    cancel_download, list_downloads, reject_download, replace_file, retry_callback, retry_download,
+    cancel_download, list_downloads, reject_download, remove_download, replace_file,
+    retry_callback, retry_download,
 };
 
 // Filesystem browsing

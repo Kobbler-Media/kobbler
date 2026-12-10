@@ -76,7 +76,16 @@ pub async fn kobload_jobs_of_type_since(
     after_seq: u64,
     job_type: &str,
 ) -> Vec<Value> {
-    let subject = format!("jobs.kobload.{job_type}");
+    jobs_of_type_since(server, after_seq, "kobload", job_type).await
+}
+
+pub async fn jobs_of_type_since(
+    server: &TestServer,
+    after_seq: u64,
+    queue: &str,
+    job_type: &str,
+) -> Vec<Value> {
+    let subject = format!("jobs.{queue}.{job_type}");
     let mut stream = jobs_stream(server).await;
     let tip = stream
         .info()

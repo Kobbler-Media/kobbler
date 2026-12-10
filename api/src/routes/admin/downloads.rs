@@ -590,63 +590,89 @@ pub async fn cancel_download(
     if let Err(e) = auth.require_contributor() {
         return e.into_response();
     }
+    // cancel=true also removes it from the download client
+    if let Err(e) = delete_from_kobload(&state, download_id, true).await {
+        return e;
+    }
+    let _ = sqlx::query!(
+        "UPDATE wanted_attempts SET status = 'cancelled', message = 'Cancelled by user' WHERE external_id = $1",
+        download_id.to_string(),
+    )
+    .execute(&state.pool)
+    .await;
+    StatusCode::NO_CONTENT.into_response()
+}
+
+/// DELETE /api/v1/admin/downloads/{download_id}
+///
+/// Takes it off the list only. Cancelling would also make the client drop a usenet job's
+/// files, which may be what the library imported.
+pub async fn remove_download(
+    State(state): State<AppState>,
+    auth: AuthUser,
+    Path(download_id): Path<Uuid>,
+) -> impl IntoResponse {
+    if let Err(e) = auth.require_contributor() {
+        return e.into_response();
+    }
+    match delete_from_kobload(&state, download_id, false).await {
+        Ok(()) => StatusCode::NO_CONTENT.into_response(),
+        Err(e) => e,
+    }
+}
+
+async fn delete_from_kobload(
+    state: &AppState,
+    download_id: Uuid,
+    cancel: bool,
+) -> Result<(), axum::response::Response> {
     let config = state.runtime_config.get().await;
-
+    let unavailable = |error: &str| {
+        (
+            StatusCode::SERVICE_UNAVAILABLE,
+            Json(serde_json::json!({ "error": error })),
+        )
+            .into_response()
+    };
     let Some(base_url) = config.kobload_base_url.filter(|s| !s.is_empty()) else {
-        return (
-            StatusCode::SERVICE_UNAVAILABLE,
-            Json(serde_json::json!({ "error": "Kobload not configured" })),
-        )
-            .into_response();
+        return Err(unavailable("Kobload not configured"));
     };
-
     let Some(api_key) = config.kobload_api_key.filter(|s| !s.is_empty()) else {
-        return (
-            StatusCode::SERVICE_UNAVAILABLE,
-            Json(serde_json::json!({ "error": "Kobload API key not configured" })),
-        )
-            .into_response();
+        return Err(unavailable("Kobload API key not configured"));
     };
 
-    // DELETE with cancel=true to remove from download client
-    let url = format!(
-        "{}/api/v1/downloads/{}?cancel=true",
+    let mut url = format!(
+        "{}/api/v1/downloads/{}",
         base_url.trim_end_matches('/'),
         download_id
     );
+    if cancel {
+        url.push_str("?cancel=true");
+    }
 
-    let client = crate::http::new_client();
-    let response = client
+    let response = crate::http::new_client()
         .delete(&url)
         .header("Authorization", format!("Bearer {}", api_key))
         .send()
         .await;
 
     match response {
-        Ok(resp) => {
-            if resp.status().is_success() || resp.status() == StatusCode::NO_CONTENT {
-                // Also update local wanted_attempt status
-                let _ = sqlx::query!(
-                    "UPDATE wanted_attempts SET status = 'cancelled', message = 'Cancelled by user' WHERE external_id = $1",
-                    download_id.to_string(),
-                )
-                .execute(&state.pool)
-                .await;
-
-                StatusCode::NO_CONTENT.into_response()
-            } else {
-                (
-                    StatusCode::BAD_GATEWAY,
-                    Json(serde_json::json!({ "error": format!("Kobload returned status: {}", resp.status()) })),
-                )
-                    .into_response()
-            }
-        }
-        Err(e) => (
+        Ok(resp) if resp.status().is_success() => Ok(()),
+        Ok(resp) if resp.status() == StatusCode::NOT_FOUND => Err((
+            StatusCode::NOT_FOUND,
+            Json(serde_json::json!({ "error": "Download not found" })),
+        )
+            .into_response()),
+        Ok(resp) => Err((
+            StatusCode::BAD_GATEWAY,
+            Json(serde_json::json!({ "error": format!("Kobload returned status: {}", resp.status()) })),
+        )
+            .into_response()),
+        Err(e) => Err((
             StatusCode::BAD_GATEWAY,
             Json(serde_json::json!({ "error": format!("Failed to connect to Kobload: {}", e) })),
         )
-            .into_response(),
+            .into_response()),
     }
 }
 

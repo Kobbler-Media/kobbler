@@ -1979,6 +1979,10 @@ pub fn create_router(state: AppState) -> Router {
         // Downloads (Kobload proxy)
         .route("/api/v1/admin/downloads", get(admin::list_downloads))
         .route(
+            "/api/v1/admin/downloads/{download_id}",
+            delete(admin::remove_download),
+        )
+        .route(
             "/api/v1/admin/downloads/{download_id}/cancel",
             post(admin::cancel_download),
         )

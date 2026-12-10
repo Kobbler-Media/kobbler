@@ -77,9 +77,53 @@ impl JobHandler for DebridKeepHandler {
             }
             Err(message) => {
                 debrid_keeps::set_state(pool, session_id, "failed", 0.0, Some(&message)).await?;
+                search_instead(&self.state, session_id).await;
                 Err(JobError::ExecutionFailed(message))
             }
         }
+    }
+}
+
+/// A want answered with this keep (`stream_keep::keep_cached`) skipped its search, so a
+/// title still wanted searches now rather than waiting for the daily want check.
+async fn search_instead(state: &AppState, session_id: Uuid) {
+    let Ok(Some(row)) = sqlx::query!(
+        "SELECT media_type, media_id FROM debrid_stream_sessions WHERE id = $1",
+        session_id,
+    )
+    .fetch_optional(&state.pool)
+    .await
+    else {
+        return;
+    };
+    let publisher = state.nats.publisher();
+    match row.media_type.as_str() {
+        "movie" => {
+            if let Ok(Some(movie)) = movies::get(&state.pool, row.media_id).await
+                && movie.want_status == "wanted"
+            {
+                crate::wanted::movie_sync::queue_want(&state.pool, publisher, movie.id).await;
+            }
+        }
+        "episode" => {
+            if let Ok(Some(episode)) = tv_episodes::get(&state.pool, row.media_id).await
+                && episode.want_status == "wanted"
+                && let Ok(Some(season)) = tv_seasons::get(&state.pool, episode.season_id).await
+            {
+                let _ = publisher
+                    .enqueue_job(
+                        "kobbler",
+                        "tv_want",
+                        json!({
+                            "show_id": season.show_id,
+                            "season_id": season.id,
+                            "episode_ids": [episode.id],
+                        }),
+                    )
+                    .await;
+            }
+        }
+        _ => {}
     }
 }
 
