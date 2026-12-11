@@ -346,15 +346,17 @@ pub async fn replace_baselines(
     Ok(())
 }
 
-/// Writes what Plex holds into kobbler's watch state, marked as having come from Plex.
+/// Writes what Plex holds into kobbler's watch state, marked as having come from Plex. The row
+/// is dated when it was played in Plex, not when it was synced: Up Next and Continue Watching
+/// rank by that date, and old Plex history would otherwise all look like it happened today.
 pub async fn set_kobbler_state(
     pool: &PgPool,
     user_id: Uuid,
     title: Title,
     state: WatchState,
-    watched_at: OffsetDateTime,
+    played_at: OffsetDateTime,
 ) -> Result<()> {
-    let watched_at = state.watched.then_some(watched_at);
+    let watched_at = state.watched.then_some(played_at);
     let mut tx = pool.begin().await?;
     sqlx::query_scalar!("SELECT set_config('kobbler.plex_sync', 'on', true)")
         .fetch_one(&mut *tx)
@@ -364,14 +366,14 @@ pub async fn set_kobbler_state(
             sqlx::query!(
                 r#"
                 INSERT INTO movie_watch_states (id, movie_id, user_id, watched, watched_at,
-                                                position_seconds, source)
-                VALUES ($1, $2, $3, $4, $5, $6, 'plex')
+                                                position_seconds, source, updated_at)
+                VALUES ($1, $2, $3, $4, $5, $6, 'plex', $7)
                 ON CONFLICT (movie_id, user_id) DO UPDATE SET
                     watched = EXCLUDED.watched,
                     watched_at = EXCLUDED.watched_at,
                     position_seconds = EXCLUDED.position_seconds,
                     source = 'plex',
-                    updated_at = NOW()
+                    updated_at = $7
                 "#,
                 Uuid::now_v7(),
                 movie_id,
@@ -379,6 +381,7 @@ pub async fn set_kobbler_state(
                 state.watched,
                 watched_at,
                 state.position_seconds,
+                played_at,
             )
             .execute(&mut *tx)
             .await?;
@@ -387,14 +390,14 @@ pub async fn set_kobbler_state(
             sqlx::query!(
                 r#"
                 INSERT INTO tv_watch_states (id, episode_id, user_id, watched, watched_at,
-                                             position_seconds, source)
-                VALUES ($1, $2, $3, $4, $5, $6, 'plex')
+                                             position_seconds, source, updated_at)
+                VALUES ($1, $2, $3, $4, $5, $6, 'plex', $7)
                 ON CONFLICT (episode_id, user_id) DO UPDATE SET
                     watched = EXCLUDED.watched,
                     watched_at = EXCLUDED.watched_at,
                     position_seconds = EXCLUDED.position_seconds,
                     source = 'plex',
-                    updated_at = NOW()
+                    updated_at = $7
                 "#,
                 Uuid::now_v7(),
                 episode_id,
@@ -402,6 +405,7 @@ pub async fn set_kobbler_state(
                 state.watched,
                 watched_at,
                 state.position_seconds,
+                played_at,
             )
             .execute(&mut *tx)
             .await?;

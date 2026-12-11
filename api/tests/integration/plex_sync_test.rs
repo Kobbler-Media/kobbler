@@ -556,3 +556,67 @@ async fn kobbler_changes_reach_plex_once_they_settle() {
         "everyone gets a full sync every ten minutes"
     );
 }
+
+#[tokio::test]
+async fn plex_history_keeps_when_it_happened() {
+    let (server, mock) = connected_server().await;
+    let owner = get_admin_user_id(&server).await;
+    link(&server, owner, OWNER, None).await.assert_ok();
+    let old_show = add_show(
+        &server,
+        "Old Show",
+        "91",
+        &["/media/old/1.mkv", "/media/old/2.mkv", "/media/old/3.mkv"],
+    )
+    .await;
+    let new_show = add_show(
+        &server,
+        "New Show",
+        "92",
+        &["/media/new/1.mkv", "/media/new/2.mkv"],
+    )
+    .await;
+    let old_movie = add_movie(&server, "Old Movie", "/media/old-movie.mkv", "93").await;
+    let new_movie = add_movie(&server, "New Movie", "/media/new-movie.mkv", "94").await;
+
+    serve(
+        &mock,
+        ADMIN_TOKEN,
+        &PlexLibrary {
+            movies: vec![
+                part_watched(movie("81", "/media/old-movie.mkv", &[]), 1200, 400),
+                part_watched(movie("82", "/media/new-movie.mkv", &[]), 1200, 2),
+            ],
+            shows: vec![show("70", &["tvdb://91"]), show("75", &["tvdb://92"])],
+            episodes: vec![
+                watched(episode("71", "70", 1, 1, "/media/old/1.mkv"), 401),
+                part_watched(episode("72", "70", 1, 2, "/media/old/2.mkv"), 600, 400),
+                watched(episode("76", "75", 1, 1, "/media/new/1.mkv"), 2),
+            ],
+        },
+    )
+    .await;
+    let summary = run_sync(&server).await;
+    assert_eq!(summary["errors"], json!([]), "{summary}");
+
+    let watch_next: Vec<String> = server
+        .admin_client()
+        .get("/api/v1/admin/discover")
+        .await
+        .json::<Value>()["watch_next"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|w| w["media_id"].as_str().unwrap().to_string())
+        .collect();
+    assert_eq!(
+        watch_next,
+        vec![
+            new_movie.to_string(),
+            new_show[1].to_string(),
+            old_movie.to_string()
+        ],
+        "a show last played in Plex a year ago is not up next, and old positions sort last"
+    );
+    assert!(!watch_next.contains(&old_show[1].to_string()));
+}

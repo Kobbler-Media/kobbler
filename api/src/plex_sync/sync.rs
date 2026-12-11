@@ -205,8 +205,8 @@ async fn sync_link(
             }
         }
         if plan.to_kobbler {
-            let watched_at = item.last_viewed().unwrap_or_else(OffsetDateTime::now_utc);
-            match plex_sync::set_kobbler_state(pool, link.user_id, *title, plan.target, watched_at)
+            let played_at = item.last_viewed().unwrap_or_else(OffsetDateTime::now_utc);
+            match plex_sync::set_kobbler_state(pool, link.user_id, *title, plan.target, played_at)
                 .await
             {
                 Ok(()) => {
