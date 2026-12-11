@@ -11,6 +11,7 @@ pub mod iptv_rig;
 pub mod kobo_mock;
 pub mod library_files;
 pub mod mp3;
+pub mod plex_mock;
 pub mod server;
 pub mod stremio_mock;
 pub mod tone;

@@ -1,0 +1,26 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT machine_id FROM plex_servers",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "machine_id",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "plex_servers",
+            "name": "machine_id"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Left": []
+    },
+    "nullable": [
+      false
+    ]
+  },
+  "hash": "366453012961877330925e9a6956c0fd48afca700ed4443bc2c1c7de89c290e7"
+}

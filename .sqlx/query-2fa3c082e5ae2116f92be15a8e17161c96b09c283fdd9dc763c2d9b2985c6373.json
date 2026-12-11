@@ -1,0 +1,19 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "\n                INSERT INTO tv_watch_states (id, episode_id, user_id, watched, watched_at,\n                                             position_seconds, source)\n                VALUES ($1, $2, $3, $4, $5, $6, 'plex')\n                ON CONFLICT (episode_id, user_id) DO UPDATE SET\n                    watched = EXCLUDED.watched,\n                    watched_at = EXCLUDED.watched_at,\n                    position_seconds = EXCLUDED.position_seconds,\n                    source = 'plex',\n                    updated_at = NOW()\n                ",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Uuid",
+        "Uuid",
+        "Bool",
+        "Timestamptz",
+        "Int4"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "2fa3c082e5ae2116f92be15a8e17161c96b09c283fdd9dc763c2d9b2985c6373"
+}

@@ -348,6 +348,7 @@ const ROUTINE_JOB_TYPES: &[&str] = &[
     "tmdb_titles_sync",
     "hardcover_titles_sync",
     "stremio_sync",
+    "plex_sync",
     "sports_monitor",
     "iptv_sync",
     "iptv_sync_check",

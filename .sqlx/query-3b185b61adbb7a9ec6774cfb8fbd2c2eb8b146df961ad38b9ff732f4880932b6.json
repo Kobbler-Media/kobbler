@@ -1,0 +1,122 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "\n        SELECT user_id, plex_user_id, plex_account_id, plex_title, token, last_synced_at,\n               last_error, pending_since, changed_at\n        FROM plex_links\n        ORDER BY created_at\n        ",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "user_id",
+        "type_info": "Uuid",
+        "origin": {
+          "Table": {
+            "table": "plex_links",
+            "name": "user_id"
+          }
+        }
+      },
+      {
+        "ordinal": 1,
+        "name": "plex_user_id",
+        "type_info": "Int8",
+        "origin": {
+          "Table": {
+            "table": "plex_links",
+            "name": "plex_user_id"
+          }
+        }
+      },
+      {
+        "ordinal": 2,
+        "name": "plex_account_id",
+        "type_info": "Int8",
+        "origin": {
+          "Table": {
+            "table": "plex_links",
+            "name": "plex_account_id"
+          }
+        }
+      },
+      {
+        "ordinal": 3,
+        "name": "plex_title",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "plex_links",
+            "name": "plex_title"
+          }
+        }
+      },
+      {
+        "ordinal": 4,
+        "name": "token",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "plex_links",
+            "name": "token"
+          }
+        }
+      },
+      {
+        "ordinal": 5,
+        "name": "last_synced_at",
+        "type_info": "Timestamptz",
+        "origin": {
+          "Table": {
+            "table": "plex_links",
+            "name": "last_synced_at"
+          }
+        }
+      },
+      {
+        "ordinal": 6,
+        "name": "last_error",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "plex_links",
+            "name": "last_error"
+          }
+        }
+      },
+      {
+        "ordinal": 7,
+        "name": "pending_since",
+        "type_info": "Timestamptz",
+        "origin": {
+          "Table": {
+            "table": "plex_links",
+            "name": "pending_since"
+          }
+        }
+      },
+      {
+        "ordinal": 8,
+        "name": "changed_at",
+        "type_info": "Timestamptz",
+        "origin": {
+          "Table": {
+            "table": "plex_links",
+            "name": "changed_at"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Left": []
+    },
+    "nullable": [
+      false,
+      false,
+      false,
+      false,
+      false,
+      true,
+      true,
+      true,
+      true
+    ]
+  },
+  "hash": "3b185b61adbb7a9ec6774cfb8fbd2c2eb8b146df961ad38b9ff732f4880932b6"
+}

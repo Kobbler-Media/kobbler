@@ -83,6 +83,29 @@ export type UserSummary = {
   avatar_url?: string | null;
 };
 
+export type PlexHomeUser = {
+  id: number;
+  title: string;
+  admin: boolean;
+  protected: boolean;
+};
+
+export type PlexLink = {
+  user_id: string;
+  plex_user_id: number;
+  plex_account_id: number;
+  plex_title: string;
+  last_synced_at: string | null;
+  last_error: string | null;
+};
+
+export type PlexStatus = {
+  server: { base_url: string; machine_id: string; webhook_path: string } | null;
+  links: PlexLink[];
+  plex_users: PlexHomeUser[];
+  plex_users_error?: string | null;
+};
+
 export type ChatIdentityStatus = 'disabled' | 'awaiting_first_message' | 'active';
 
 export type ChatIdentity = {

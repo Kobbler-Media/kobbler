@@ -260,6 +260,7 @@ the API container, so library and watch paths you configure in the UI are `/medi
 - [Deployment & storage](docs/deployment-storage.md)
 - [NAS health monitoring](docs/nas-health-monitoring.md) (CIFS/SMB media shares)
 - [PIN app pairing](docs/pin-login.md) (the pairing relay and how to self-host it)
+- [Plex watch-state sync](docs/plex-sync.md) (keeping watched marks in step with a Plex server)
 - [Calibre plugin](plugins/calibre/send_to_kobbler/README.md)
 - [NATS deployment](docs/nats-deployment.md) (only for multi-host setups)
 - [Text to speech: tts-breeze API](docs/tts-breeze.md) and [building it](docker/tts-breeze/README.md)

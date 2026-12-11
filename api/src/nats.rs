@@ -517,6 +517,9 @@ pub async fn start_nats_worker(
         ),
     ));
     worker.register_handler(HandlerAdapter::new(
+        crate::jobs::handlers::PlexSyncHandler::new(pool.clone(), nats_publisher.clone()),
+    ));
+    worker.register_handler(HandlerAdapter::new(
         crate::jobs::handlers::StremioSyncHandler::new(
             pool.clone(),
             app_state.config.stremio_api_url.clone(),
@@ -1291,6 +1294,18 @@ pub async fn start_scheduler(nats: NatsClient, shutdown_rx: watch::Receiver<bool
             "kobbler",
             "stremio_sync",
             std::time::Duration::from_secs(600), // every 10 minutes
+        )
+        .run_immediately(),
+    );
+
+    // Plex events arrive by webhook. This sends kobbler's changes once they settle, and gives
+    // everyone a full sync every ten minutes for what a webhook missed; most runs do nothing.
+    scheduler.register(
+        ScheduledJob::new(
+            "plex-sync",
+            "kobbler",
+            "plex_sync",
+            std::time::Duration::from_secs(30),
         )
         .run_immediately(),
     );

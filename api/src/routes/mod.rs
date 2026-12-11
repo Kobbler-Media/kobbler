@@ -8,6 +8,7 @@ pub mod jobs;
 pub mod jobs_concurrency;
 pub mod library;
 pub mod metadata;
+pub mod plex_webhook;
 pub mod providers;
 pub mod stremio;
 pub mod sync;

@@ -53,6 +53,7 @@ pub mod metadata;
 pub mod nas_health;
 pub mod nats;
 pub mod notifications;
+pub mod plex_sync;
 pub mod process;
 pub mod rate_limit;
 pub mod reader_pack;
@@ -2118,6 +2119,20 @@ pub fn create_router(state: AppState) -> Router {
         .route(
             "/api/v1/admin/settings/stremio-keys/{key_id}",
             delete(debrid_stream_routes::delete_stremio_key),
+        )
+        .route("/api/v1/admin/plex", get(routes::admin::plex::get_status))
+        .route(
+            "/api/v1/admin/plex/server",
+            put(routes::admin::plex::connect_server).delete(routes::admin::plex::disconnect_server),
+        )
+        .route(
+            "/api/v1/admin/plex/links/{user_id}",
+            put(routes::admin::plex::link_user).delete(routes::admin::plex::unlink_user),
+        )
+        .route("/api/v1/admin/plex/sync", post(routes::admin::plex::sync_now))
+        .route(
+            "/api/v1/plex/webhook/{secret}",
+            post(routes::plex_webhook::plex_webhook),
         )
         .route(
             "/api/v1/admin/stremio/account",

@@ -1,0 +1,18 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "\n        INSERT INTO plex_servers (id, base_url, admin_token, machine_id, webhook_secret)\n        VALUES ($1, $2, $3, $4, $5)\n        ON CONFLICT ((TRUE)) DO UPDATE SET\n            base_url = EXCLUDED.base_url,\n            admin_token = EXCLUDED.admin_token,\n            machine_id = EXCLUDED.machine_id,\n            updated_at = NOW()\n        ",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Text",
+        "Text",
+        "Text",
+        "Text"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "d44a69594751bfa8614e9571b3bab8b07e319a307887e5a9ee3873bd79ca8a0e"
+}

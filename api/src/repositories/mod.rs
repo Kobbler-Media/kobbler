@@ -104,6 +104,7 @@ pub mod original_language;
 pub mod people;
 pub mod playback_sessions;
 pub mod playback_tokens;
+pub mod plex_sync;
 pub mod provider_reconcile;
 pub mod proxy_logs;
 pub mod reading_states;

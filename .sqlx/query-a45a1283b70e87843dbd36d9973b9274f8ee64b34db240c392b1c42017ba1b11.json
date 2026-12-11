@@ -1,0 +1,18 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "\n        INSERT INTO plex_sync_baselines (user_id, movie_id, episode_id, watched, position_seconds)\n        SELECT $1, m, e, w, p\n        FROM UNNEST($2::uuid[], $3::uuid[], $4::bool[], $5::int[]) AS t(m, e, w, p)\n        ",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "UuidArray",
+        "UuidArray",
+        "BoolArray",
+        "Int4Array"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "a45a1283b70e87843dbd36d9973b9274f8ee64b34db240c392b1c42017ba1b11"
+}

@@ -1,0 +1,64 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "\n        SELECT movie_id, episode_id, watched, position_seconds\n        FROM plex_sync_baselines WHERE user_id = $1\n        ",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "movie_id",
+        "type_info": "Uuid",
+        "origin": {
+          "Table": {
+            "table": "plex_sync_baselines",
+            "name": "movie_id"
+          }
+        }
+      },
+      {
+        "ordinal": 1,
+        "name": "episode_id",
+        "type_info": "Uuid",
+        "origin": {
+          "Table": {
+            "table": "plex_sync_baselines",
+            "name": "episode_id"
+          }
+        }
+      },
+      {
+        "ordinal": 2,
+        "name": "watched",
+        "type_info": "Bool",
+        "origin": {
+          "Table": {
+            "table": "plex_sync_baselines",
+            "name": "watched"
+          }
+        }
+      },
+      {
+        "ordinal": 3,
+        "name": "position_seconds",
+        "type_info": "Int4",
+        "origin": {
+          "Table": {
+            "table": "plex_sync_baselines",
+            "name": "position_seconds"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Uuid"
+      ]
+    },
+    "nullable": [
+      true,
+      true,
+      false,
+      true
+    ]
+  },
+  "hash": "ab84505acfc1c1cbac3286be52093a8be56bed1bec5c5afddf27d9d1b54802f1"
+}

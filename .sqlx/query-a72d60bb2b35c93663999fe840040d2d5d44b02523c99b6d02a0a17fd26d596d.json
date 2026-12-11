@@ -1,0 +1,74 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT id, base_url, admin_token, machine_id, webhook_secret FROM plex_servers",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "id",
+        "type_info": "Uuid",
+        "origin": {
+          "Table": {
+            "table": "plex_servers",
+            "name": "id"
+          }
+        }
+      },
+      {
+        "ordinal": 1,
+        "name": "base_url",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "plex_servers",
+            "name": "base_url"
+          }
+        }
+      },
+      {
+        "ordinal": 2,
+        "name": "admin_token",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "plex_servers",
+            "name": "admin_token"
+          }
+        }
+      },
+      {
+        "ordinal": 3,
+        "name": "machine_id",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "plex_servers",
+            "name": "machine_id"
+          }
+        }
+      },
+      {
+        "ordinal": 4,
+        "name": "webhook_secret",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "plex_servers",
+            "name": "webhook_secret"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Left": []
+    },
+    "nullable": [
+      false,
+      false,
+      false,
+      false,
+      false
+    ]
+  },
+  "hash": "a72d60bb2b35c93663999fe840040d2d5d44b02523c99b6d02a0a17fd26d596d"
+}

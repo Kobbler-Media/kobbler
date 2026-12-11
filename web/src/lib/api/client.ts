@@ -26,6 +26,7 @@ import type {
   GenreSummary,
   IngestTokenSummary,
   PlaybackReport,
+  PlexStatus,
   SessionSummary,
   PaginatedResponse,
   PersonDetail,
@@ -5740,6 +5741,40 @@ export interface DiscoverResponse {
   stremio_continue: StremioContinueItem[];
   for_you: ForYouItem[];
   sections: DiscoverSection[];
+}
+
+export async function getPlexStatus(): Promise<PlexStatus> {
+  return request('/api/v1/admin/plex');
+}
+
+export async function connectPlexServer(base_url: string, token: string): Promise<PlexStatus> {
+  return request('/api/v1/admin/plex/server', {
+    method: 'PUT',
+    body: JSON.stringify({ base_url, token })
+  });
+}
+
+export async function disconnectPlexServer(): Promise<void> {
+  return request('/api/v1/admin/plex/server', { method: 'DELETE' });
+}
+
+export async function linkPlexUser(
+  userId: string,
+  plexUserId: number,
+  pin?: string
+): Promise<PlexStatus> {
+  return request(`/api/v1/admin/plex/links/${userId}`, {
+    method: 'PUT',
+    body: JSON.stringify({ plex_user_id: plexUserId, pin: pin || undefined })
+  });
+}
+
+export async function unlinkPlexUser(userId: string): Promise<void> {
+  return request(`/api/v1/admin/plex/links/${userId}`, { method: 'DELETE' });
+}
+
+export async function syncPlex(): Promise<void> {
+  return request('/api/v1/admin/plex/sync', { method: 'POST' });
 }
 
 export interface StremioAccount {

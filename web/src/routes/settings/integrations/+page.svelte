@@ -2,6 +2,7 @@
   import { onMount } from 'svelte';
   import { showMessage } from '#lib/context/app.svelte.js';
   import { getAuthState } from '#lib/stores/auth.svelte.js';
+  import PlexSync from './PlexSync.svelte';
   import {
     getSyncProviders,
     updateSyncProvider,
@@ -295,6 +296,7 @@
       <p class="muted description">No reading tracker providers available.</p>
     {/if}
   </div>
+  <PlexSync />
 {/if}
 
 <style>
