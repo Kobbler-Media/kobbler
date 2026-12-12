@@ -1020,6 +1020,44 @@ async fn test_dashboard_in_progress_movies() {
 }
 
 #[tokio::test]
+async fn in_progress_movies_drop_off_after_14_days() {
+    let server = TestServer::start_api_only().await;
+    let recent = create_movie(&server, "Recent Movie").await;
+    let stale = create_movie(&server, "Stale Movie").await;
+    for (id, days_ago) in [(&recent, 13), (&stale, 15)] {
+        server
+            .admin_client()
+            .patch_json(
+                &format!("/api/v1/admin/movies/{id}/watch-state/position"),
+                &json!({ "position_seconds": 200 }),
+            )
+            .await
+            .assert_ok();
+        sqlx::query(
+            "UPDATE movie_watch_states SET updated_at = NOW() - make_interval(days => $2) \
+             WHERE movie_id = $1::uuid",
+        )
+        .bind(id)
+        .bind(days_ago)
+        .execute(&server.pool)
+        .await
+        .unwrap();
+    }
+
+    let resp = server.admin_client().get("/api/v1/admin/discover").await;
+    resp.assert_ok();
+    let dash: Value = resp.json();
+    let ids: Vec<&Value> = dash["watch_next"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .filter(|i| i["media_type"] == "movie")
+        .map(|i| &i["media_id"])
+        .collect();
+    assert_eq!(ids, [&json!(recent)]);
+}
+
+#[tokio::test]
 async fn test_dashboard_in_progress_excludes_watched() {
     let server = TestServer::start_api_only().await;
     let id = create_movie(&server, "Finished Movie").await;

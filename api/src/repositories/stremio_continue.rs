@@ -89,7 +89,7 @@ async fn insert(conn: &mut PgConnection, account_id: Uuid, r: &ContinueRow) -> R
 /// Visibility follows `dashboard::watch_next_episodes`: TV drops out 14 days after it was last
 /// watched unless the episode waiting is a season premiere that aired in the last 30 days, and a
 /// caught-up show only comes back for an episode that aired (plus a day for release lag) after
-/// the last watch. In-progress movies never expire.
+/// the last watch. In-progress movies drop out 14 days after they were last watched.
 ///
 /// A dismissal hides the row until the title is played again, and dismissing the library copy
 /// counts too: the library row going away would otherwise surface this one in its place.
@@ -129,7 +129,7 @@ pub async fn list_for_user(
             LIMIT 1
         ) ls ON TRUE
         WHERE (
-            i.media_type = 'movie'
+            (i.media_type = 'movie' AND i.last_watched >= NOW() - INTERVAL '14 days')
             OR (
                 (i.kind <> 'new_episode'
                  OR (i.air_date > i.last_watched::date

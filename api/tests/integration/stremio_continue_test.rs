@@ -105,6 +105,7 @@ async fn seed_catalogue(mock: &MockServer) {
     )
     .await;
     mount_movie(mock, "tt0000007", 107, "Removed Movie", "G").await;
+    mount_movie(mock, "tt0000009", 109, "Abandoned Movie", "G").await;
     mount_show(
         mock,
         "tt0000008",
@@ -127,7 +128,8 @@ async fn seed_catalogue(mock: &MockServer) {
     mount_library(
         mock,
         json!([
-            library_item("tt0000001", "movie", 1_800_000, None, 30),
+            library_item("tt0000001", "movie", 1_800_000, None, 10),
+            library_item("tt0000009", "movie", 1_800_000, None, 20),
             library_item("tt0000002", "series", 600_000, Some("tt0000002:1:3"), 2),
             library_item("tt0000003", "series", 1, Some("tt0000003:1:5"), 20),
             library_item("tt0000004", "series", 0, Some("tt0000004:1:8"), 200),
@@ -156,8 +158,7 @@ async fn row_follows_up_next_retention_rules() {
             "Resumed Show".into(),
             "Premiere Show".into()
         ]),
-        "in-progress movies never expire; TV expires after 14 days unless a season premiere aired \
-         in the last 30; a caught-up show returns only for an episode aired since the last watch; \
+        "in-progress movies expire after 14 days; TV too unless a season premiere aired in the last 30; a caught-up show returns only for an episode aired since the last watch; \
          removed, ended and non-IMDb items never show"
     );
 

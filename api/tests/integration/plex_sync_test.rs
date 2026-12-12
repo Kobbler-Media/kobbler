@@ -611,12 +611,9 @@ async fn plex_history_keeps_when_it_happened() {
         .collect();
     assert_eq!(
         watch_next,
-        vec![
-            new_movie.to_string(),
-            new_show[1].to_string(),
-            old_movie.to_string()
-        ],
-        "a show last played in Plex a year ago is not up next, and old positions sort last"
+        vec![new_movie.to_string(), new_show[1].to_string()],
+        "titles last played in Plex a year ago are not up next"
     );
     assert!(!watch_next.contains(&old_show[1].to_string()));
+    assert!(!watch_next.contains(&old_movie.to_string()));
 }

@@ -119,6 +119,7 @@ where
           AND ws.position_seconds IS NOT NULL
           AND ws.position_seconds >= 60
           AND ws.watched = FALSE
+          AND ws.updated_at >= NOW() - INTERVAL '14 days'
           AND ($2 = FALSE OR kids_allowed(m.kids_override, m.content_rating))
           AND NOT EXISTS (
               SELECT 1 FROM up_next_dismissals d
