@@ -303,7 +303,7 @@ async fn enqueue_loudness_fill(
     }
 }
 
-enum BackfillEnqueue {
+pub(super) enum BackfillEnqueue {
     Enqueued,
     Skipped,
 }
@@ -311,7 +311,7 @@ enum BackfillEnqueue {
 /// Enqueue a `media_analyze` job for one file, skipping if one is already
 /// active. The job's own short-circuit handles "already up-to-date" (manifest
 /// covers all branches at PIPELINE_VERSION).
-async fn enqueue_media_analyze(
+pub(super) async fn enqueue_media_analyze(
     pool: &PgPool,
     publisher: &Publisher,
     file_id: Uuid,

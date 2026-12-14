@@ -14,6 +14,9 @@
 //!    Catches the "download reported complete, got analyzed, then a retry
 //!    re-created it" case. Blind to a file that was already partial when it
 //!    was analyzed, and to caches written before the manifest carried a stamp.
+//!    A mismatch is not damage by itself — a re-import rewrites a good file too —
+//!    so a mismatched file gets the content sample whichever mode is running. If
+//!    that is clean it is queued for re-analysis and nobody is notified.
 //!
 //! 2. **Sample** — read a few 64 KB blocks spread through the file and look for
 //!    any that is entirely zero. Compressed video essentially never produces a
@@ -37,6 +40,8 @@
 
 use std::path::Path;
 
+use super::media_analyze_backfill::{BackfillEnqueue, enqueue_media_analyze};
+use crate::RuntimeConfigManager;
 use crate::jobs::worker::JobHandler;
 use crate::jobs::{JobError, JobResult};
 use crate::media_cache::episode_cache::read_manifest;
@@ -53,9 +58,9 @@ use uuid::Uuid;
 
 #[derive(Debug, Default, Deserialize)]
 pub struct MediaIntegrityCheckPayload {
-    /// Skip tier 2. Stamp-only is effectively free and touches no file data,
-    /// so it is the right mode for a frequent schedule; the content sample
-    /// suits an occasional deep pass.
+    /// Skip tier 2 for files whose stamp matches. Reads no file data beyond the
+    /// few that do not, so it is the right mode for a frequent schedule; the
+    /// content sample suits an occasional deep pass.
     #[serde(default)]
     pub stamp_only: bool,
     /// Stop after this many files. Unset means the whole library.
@@ -91,14 +96,21 @@ pub struct MediaIntegrityCheckPayload {
 pub struct MediaIntegrityCheckHandler {
     pool: PgPool,
     publisher: Publisher,
+    runtime_config: RuntimeConfigManager,
     storage_root: String,
 }
 
 impl MediaIntegrityCheckHandler {
-    pub fn new(pool: PgPool, publisher: Publisher, storage_root: String) -> Self {
+    pub fn new(
+        pool: PgPool,
+        publisher: Publisher,
+        runtime_config: RuntimeConfigManager,
+        storage_root: String,
+    ) -> Self {
         Self {
             pool,
             publisher,
+            runtime_config,
             storage_root,
         }
     }
@@ -109,7 +121,8 @@ impl MediaIntegrityCheckHandler {
 enum Verdict {
     Ok,
     Missing,
-    /// Size or mtime differs from what the cache was built against.
+    /// Size or mtime differs from what the cache was built against, and the
+    /// content sample found nothing wrong.
     StampMismatch,
     /// At least one sampled block was entirely zero.
     ZeroBlocks(u64),
@@ -236,8 +249,28 @@ impl JobHandler for MediaIntegrityCheckHandler {
             }
         }
 
-        if !suspects.is_empty() {
-            let sample: Vec<String> = suspects
+        // The cache is out of date, not the file. `media_analyze` refreshes the
+        // stamp when the content is intact and rebuilds when it was replaced.
+        let mut reanalyzing = 0usize;
+        if self.runtime_config.get().await.enrichment_enabled {
+            for (id, _, kind, _) in suspects
+                .iter()
+                .filter(|(_, _, _, v)| *v == Verdict::StampMismatch)
+            {
+                if let BackfillEnqueue::Enqueued =
+                    enqueue_media_analyze(&self.pool, &self.publisher, *id, kind, false).await
+                {
+                    reanalyzing += 1;
+                }
+            }
+        }
+
+        let alarming: Vec<_> = suspects
+            .iter()
+            .filter(|(_, _, _, v)| *v != Verdict::StampMismatch)
+            .collect();
+        if !alarming.is_empty() {
+            let sample: Vec<String> = alarming
                 .iter()
                 .take(5)
                 .map(|(_, path, _, v)| {
@@ -248,7 +281,7 @@ impl JobHandler for MediaIntegrityCheckHandler {
                     format!("{name} ({v:?})")
                 })
                 .collect();
-            let more = suspects.len().saturating_sub(sample.len());
+            let more = alarming.len().saturating_sub(sample.len());
             let tail = if more > 0 {
                 format!(" …and {more} more")
             } else {
@@ -261,8 +294,8 @@ impl JobHandler for MediaIntegrityCheckHandler {
                     trigger: crate::notifications::NotificationTrigger::OnMediaCorrupt,
                     title: format!(
                         "{} file{} failed the integrity check",
-                        suspects.len(),
-                        if suspects.len() == 1 { "" } else { "s" }
+                        alarming.len(),
+                        if alarming.len() == 1 { "" } else { "s" }
                     ),
                     message: format!(
                         "Checked {checked} files. {}{}{}",
@@ -298,6 +331,7 @@ impl JobHandler for MediaIntegrityCheckHandler {
             suspects = suspects.len(),
             unverifiable,
             remediated,
+            reanalyzing,
             stamp_only,
             "media_integrity_check complete"
         );
@@ -308,6 +342,7 @@ impl JobHandler for MediaIntegrityCheckHandler {
             "unverifiable": unverifiable,
             "stamp_only": stamp_only,
             "remediated": remediated,
+            "reanalyzing": reanalyzing,
             "remediation_skipped_roots_unavailable": wants_remediation && !roots_ok,
             "suspects": suspects
                 .iter()
@@ -449,7 +484,10 @@ fn check_one(
             .ok()
             .map(chrono::DateTime::<chrono::Utc>::from);
         if cached_size != size as i64 || now_mtime != Some(cached_mtime) {
-            return Verdict::StampMismatch;
+            return match count_zero_blocks(path, size) {
+                Some(n) if n > 0 => Verdict::ZeroBlocks(n),
+                _ => Verdict::StampMismatch,
+            };
         }
     }
 

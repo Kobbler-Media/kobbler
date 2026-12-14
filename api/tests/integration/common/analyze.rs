@@ -1,7 +1,8 @@
 use super::TestServer;
 use api::jobs::MediaRootIoGate;
 use api::jobs::handlers::{
-    MediaAnalyzeBackfillHandler, MediaAnalyzeHandler, TrackLoudnessFillHandler,
+    MediaAnalyzeBackfillHandler, MediaAnalyzeHandler, MediaIntegrityCheckHandler,
+    TrackLoudnessFillHandler,
 };
 use api::repositories::{movie_files, tv_episode_files};
 use serde_json::{Value, json};
@@ -150,6 +151,15 @@ pub fn analyzer(server: &TestServer) -> MediaAnalyzeHandler {
         kob_gpu_gate::GpuLock::new(),
         server.storage_root(),
         MediaRootIoGate::new(server.pool.clone()),
+    )
+}
+
+pub fn integrity_checker(server: &TestServer) -> MediaIntegrityCheckHandler {
+    MediaIntegrityCheckHandler::new(
+        server.pool.clone(),
+        server.nats_publisher.clone(),
+        server.runtime_config.clone(),
+        server.storage_root(),
     )
 }
 

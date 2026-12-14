@@ -29,7 +29,7 @@ use crate::jobs::{JobError, JobResult, MediaRootIoGate, PhaseTimings};
 use crate::media_cache::analyze::{AnalyzeInputs, run_analysis};
 use crate::media_cache::embeddings::{embed_frames, embeddings_failure, ready_vision_gpu};
 use crate::media_cache::picture_area::{self, PictureArea};
-use crate::media_cache::writers::{ArtefactInfo, write_manifest_at_async};
+use crate::media_cache::writers::{ArtefactInfo, Manifest, write_manifest_at_async};
 use crate::media_cache::{self, Branch, PIPELINE_VERSION};
 use crate::repositories::file_loudness::FileKind;
 use crate::repositories::media_cache_runs::{self, TriggeredBy};
@@ -128,6 +128,50 @@ impl MediaAnalyzeHandler {
                 file_id,
             })),
             _ => Ok(None),
+        }
+    }
+
+    /// Bring an episode manifest's source stamp up to date with the file on
+    /// disk. Returns whether the file was replaced, so its cache must be rebuilt.
+    ///
+    /// Left alone, a stamp from before a same-size re-import never matches
+    /// again and `media_integrity_check` reports the file every day.
+    async fn reconcile_episode_stamp(
+        &self,
+        file_id: Uuid,
+        path: &Path,
+        manifest: &mut Manifest,
+    ) -> bool {
+        let (Some(size), Some(mtime)) = (manifest.input_size_bytes, manifest.input_mtime) else {
+            return false;
+        };
+        let check = check_source(path, (size, mtime)).await;
+        match check.verdict {
+            SourceVerdict::Unchanged => false,
+            SourceVerdict::TouchedButIntact => {
+                manifest.input_mtime = check.after.map(|(_, mtime)| mtime);
+                let dir = crate::media_cache::episode_cache::episode_cache_dir(
+                    &self.storage_root,
+                    &crate::media_cache::episode_cache::MediaKind::TvFile { file_id },
+                );
+                if let Err(e) = write_manifest_at_async(dir, manifest.clone()).await {
+                    warn!(error = %e, file_id = %file_id, "manifest stamp refresh failed");
+                }
+                false
+            }
+            // Zeros mean the copy on disk is the damaged one. Rebuilding from it
+            // would stamp the damage as the known-good state and hide it from
+            // the integrity check.
+            SourceVerdict::Changed if check.zero_blocks.is_some_and(|n| n > 0) => {
+                warn!(
+                    file_id = %file_id,
+                    path = %path.display(),
+                    zero_blocks = ?check.zero_blocks,
+                    "media_analyze: source was rewritten and looks incomplete — keeping the old cache"
+                );
+                false
+            }
+            SourceVerdict::Changed => check.after.is_some(),
         }
     }
 
@@ -619,9 +663,22 @@ impl JobHandler for MediaAnalyzeHandler {
         // folds everything back into the per-file manifest.
         let per_file_manifest =
             media_cache::readers::read_manifest(&self.storage_root, payload.file_id);
-        let content_manifest = episode_cache_target
+        let mut content_manifest = episode_cache_target
             .as_ref()
             .and_then(|t| crate::media_cache::episode_cache::read_manifest(&self.storage_root, t));
+
+        // A re-import can rewrite an episode at the same path and size, which
+        // leaves the row looking untouched, so the manifest's stamp is what says
+        // whether this cache still describes the file.
+        let source_replaced = match content_manifest.as_mut() {
+            Some(manifest)
+                if payload.media_type == "episode" && !payload.force_regen && !used_spool =>
+            {
+                self.reconcile_episode_stamp(payload.file_id, &full_path, manifest)
+                    .await
+            }
+            _ => false,
+        };
 
         // Pick whichever manifest the supplement path will mutate + write back
         // to: episode_cache for video (target Some), per-file for audiobooks
@@ -685,6 +742,7 @@ impl JobHandler for MediaAnalyzeHandler {
 
         if !payload.force_regen
             && !cache_invalidated
+            && !source_replaced
             && per_file_pv_ok
             && content_pv_ok
             && needed_branches.iter().all(|&b| branch_present(b))
@@ -943,30 +1001,12 @@ impl JobHandler for MediaAnalyzeHandler {
         // same library, which is why the sampler skips the container's edges.
         let mut verified_stamp = stamp_before;
         if let Some(before) = stamp_before {
-            let after = source_stamp_async(&full_path).await;
-            // Sample only when the cheap signals are ambiguous -- same size,
-            // moved mtime. Identical stamps need no read at all, and a changed
-            // size is already decided.
-            //
-            // Below MIN_SAMPLE_SIZE `count_zero_blocks` reports a clean Some(0)
-            // without reading anything, because there is not enough middle to
-            // sample. Taking that as evidence of health would wave through every
-            // small file on a signal nobody checked, so leave such a file to the
-            // strict path: the whole reason to be lenient is to protect an
-            // expensive decode, and there is no expensive decode to protect
-            // under eight megabytes.
-            let zero_blocks = match after {
-                Some((size, mtime))
-                    if size == before.0
-                        && mtime != before.1
-                        && size as u64 >= crate::media_cache::integrity::MIN_SAMPLE_SIZE =>
-                {
-                    crate::media_cache::integrity::count_zero_blocks_async(&full_path, size as u64)
-                        .await
-                }
-                _ => None,
-            };
-            match source_verdict(before, after, zero_blocks) {
+            let SourceCheck {
+                verdict,
+                after,
+                zero_blocks,
+            } = check_source(&full_path, before).await;
+            match verdict {
                 SourceVerdict::Unchanged => {}
                 SourceVerdict::TouchedButIntact => {
                     info!(
@@ -1314,6 +1354,43 @@ fn source_verdict(
             SourceVerdict::TouchedButIntact
         }
         _ => SourceVerdict::Changed,
+    }
+}
+
+struct SourceCheck {
+    verdict: SourceVerdict,
+    after: Option<(i64, chrono::DateTime<chrono::Utc>)>,
+    zero_blocks: Option<u64>,
+}
+
+/// Compare the file as it stands now against an earlier stamp of it.
+///
+/// Samples content only when the cheap signals are ambiguous -- same size,
+/// moved mtime. Identical stamps need no read at all, and a changed size is
+/// already decided.
+///
+/// Below MIN_SAMPLE_SIZE `count_zero_blocks` reports a clean Some(0) without
+/// reading anything, because there is not enough middle to sample. Taking that
+/// as evidence of health would wave through every small file on a signal nobody
+/// checked, so leave such a file to the strict path: the whole reason to be
+/// lenient is to protect an expensive decode, and there is no expensive decode
+/// to protect under eight megabytes.
+async fn check_source(path: &Path, before: (i64, chrono::DateTime<chrono::Utc>)) -> SourceCheck {
+    let after = source_stamp_async(path).await;
+    let zero_blocks = match after {
+        Some((size, mtime))
+            if size == before.0
+                && mtime != before.1
+                && size as u64 >= crate::media_cache::integrity::MIN_SAMPLE_SIZE =>
+        {
+            crate::media_cache::integrity::count_zero_blocks_async(path, size as u64).await
+        }
+        _ => None,
+    };
+    SourceCheck {
+        verdict: source_verdict(before, after, zero_blocks),
+        after,
+        zero_blocks,
     }
 }
 

@@ -600,6 +600,7 @@ pub async fn start_nats_worker(
     worker.register_handler(HandlerAdapter::new(MediaIntegrityCheckHandler::new(
         pool.clone(),
         nats_publisher.clone(),
+        runtime_config.clone(),
         storage_root.clone(),
     )));
     worker.register_handler(HandlerAdapter::new(EpisodeCacheMigrateHandler::new(
