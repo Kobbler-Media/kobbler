@@ -2969,6 +2969,28 @@ fn announce_pack(
     }
 }
 
+/// Every episode a file holds, starting with the one Kobload matched it to.
+///
+/// `matched_episode` names only the first episode of an `S05E21E22` file. The
+/// full list is in the file's own classification, or in the release title when
+/// the filename is obfuscated. It is used only when it starts with the matched
+/// episode, since a scene-mapped match is numbered differently from the title.
+fn episodes_in_file(
+    matched: u32,
+    file: &KobloadFileInfo,
+    release: Option<&nats_jobs::ParsedRelease>,
+) -> Vec<u32> {
+    file.classification
+        .as_ref()
+        .and_then(|c| c.parsed.as_ref())
+        .and_then(|parsed| parsed.as_tv())
+        .filter(|tv| !tv.episodes.is_empty())
+        .or_else(|| release.and_then(|r| r.media.as_tv()))
+        .filter(|tv| tv.episodes.first() == Some(&matched))
+        .map(|tv| tv.episodes.clone())
+        .unwrap_or_else(|| vec![matched])
+}
+
 /// Ingest a TV season download from Kobload.
 ///
 /// Downloads video/subtitle files for an entire season, matches filenames to episodes via
@@ -3402,11 +3424,15 @@ async fn ingest_tv_season(
 
         // Determine episode number from Kobload's structured data.
         // Priority: per-file matched_episode > release_info.matched_target > legacy fallback
+        let release = payload
+            .release_interpretation
+            .as_ref()
+            .filter(|_| video_file_count == 1);
         let ep_numbers: Vec<u32> = if let Some(ref ep_str) = file.matched_episode
             && let Ok(ep_num) = ep_str.parse::<u32>()
         {
             // Per-file identification from Kobload's classification
-            vec![ep_num]
+            episodes_in_file(ep_num, file, release)
         } else if let Some(ref ri) = payload.release_info
             && let Some(nats_jobs::MatchedTarget::Episode { ref episode, .. }) = ri.matched_target
             && let Ok(ep_num) = episode.parse::<u32>()
@@ -3418,7 +3444,7 @@ async fn ingest_tv_season(
                 episode = ep_num,
                 "Using release_info.matched_target for episode identification"
             );
-            vec![ep_num]
+            episodes_in_file(ep_num, file, release)
         } else if let Some(ref ri) = payload.release_info
             && let Some(nats_jobs::MatchedTarget::SceneEpisode { tvdb_episode, .. }) =
                 ri.matched_target
@@ -3616,6 +3642,21 @@ async fn ingest_tv_season(
             }
         };
 
+        // Another episode in this file may already have a file of its own, which
+        // linking in `Replace` mode would delete. Only the episode this import
+        // was matched to may lose its old copy.
+        if let Some((&primary, rest)) = episode_ids.split_first()
+            && !rest.is_empty()
+        {
+            match tv_episode_files::episodes_with_separate_file(&state.pool, primary, rest).await {
+                Ok(separate) => episode_ids.retain(|id| !separate.contains(id)),
+                Err(err) => {
+                    tracing::warn!(error = %err, "Could not check the file's other episodes, linking only the first");
+                    episode_ids.truncate(1);
+                }
+            }
+        }
+
         // Link file to all episodes via junction table
         match tv_episode_files::link_episodes_with_mode(
             &state.pool,
@@ -3730,7 +3771,7 @@ async fn ingest_tv_season(
 
         // Confirm the season-level want to Kobload (watch pattern cleanup) and let
         // the pack announce itself once, as the season. `false` back means either
-        // that there was only ever one episode to talk about, or that Kobload
+        // that there was only ever one file to talk about, or that Kobload
         // still has episodes outstanding on this pattern — the season is not here,
         // so saying it is would claim episodes nobody has. Either way the episodes
         // go back to speaking for themselves.
@@ -3740,7 +3781,7 @@ async fn ingest_tv_season(
             crate::wanted::SOURCE_SYSTEM,
             &season_id.to_string(),
             season_id,
-            matched_episodes.len() > 1,
+            video_file_count > 1 && matched_episodes.len() > 1,
             payload.is_upgrade || matched_episodes.iter().all(|ep| had_files.contains(ep)),
         )
         .await;

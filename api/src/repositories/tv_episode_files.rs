@@ -173,6 +173,33 @@ async fn replace_exclusive_files_for_episodes(
     Ok(paths)
 }
 
+/// Which of `episode_ids` have a file that does not also hold `primary`.
+pub async fn episodes_with_separate_file(
+    pool: &sqlx::PgPool,
+    primary: Uuid,
+    episode_ids: &[Uuid],
+) -> Result<Vec<Uuid>> {
+    let rows = sqlx::query_scalar(
+        r#"
+        SELECT DISTINCT tefe.episode_id
+        FROM tv_episode_file_episodes tefe
+        JOIN tv_episode_files tef ON tef.id = tefe.episode_file_id
+        WHERE tefe.episode_id = ANY($2)
+          AND tef.available
+          AND NOT EXISTS (
+              SELECT 1 FROM tv_episode_file_episodes shared
+              WHERE shared.episode_file_id = tefe.episode_file_id
+                AND shared.episode_id = $1
+          )
+        "#,
+    )
+    .bind(primary)
+    .bind(episode_ids)
+    .fetch_all(pool)
+    .await?;
+    Ok(rows)
+}
+
 /// Get all episode IDs linked to a file.
 pub async fn get_episode_ids<'e, E>(exec: E, file_id: Uuid) -> Result<Vec<Uuid>>
 where
