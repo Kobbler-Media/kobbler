@@ -395,6 +395,7 @@ pub fn decide(
         audio_understood,
         prefs.understood_language,
         prefs.subtitle_language,
+        audio.as_ref().and_then(|a| a.language.as_deref()),
     );
 
     // Audio stream index (fallback to 0 if no tracks)
@@ -539,6 +540,7 @@ fn decide_subtitles(
     audio_understood: bool,
     understood_language: &str,
     subtitle_language: &str,
+    audio_language: Option<&str>,
 ) -> SubtitleHandling {
     let track = if let Some(idx) = preferred_index {
         tracks.iter().find(|t| t.stream_index == idx)
@@ -547,14 +549,23 @@ fn decide_subtitles(
         // only as the viewer's subtitle language under foreign audio.
         let is_text = |t: &SubtitleTrackMeta| !is_bitmap_codec(&t.codec);
         // Releases ship a forced track per dubbed language; one in a language
-        // the viewer doesn't read translates nothing for them.
+        // the viewer doesn't read translates nothing for them. With no language
+        // set, the audio they chose is the one they read.
+        let mut read: Vec<&str> = [understood_language, subtitle_language]
+            .into_iter()
+            .filter(|l| !l.is_empty())
+            .collect();
+        if read.is_empty()
+            && let Some(heard) = audio_language.filter(|l| !is_untagged(Some(l)))
+        {
+            read.push(heard);
+        }
         let readable = |t: &SubtitleTrackMeta| {
-            let read = [understood_language, subtitle_language];
             is_untagged(t.language.as_deref())
-                || read.iter().all(|l| l.is_empty())
+                || read.is_empty()
                 || read
                     .iter()
-                    .any(|l| !l.is_empty() && language_matches(t.language.as_deref(), l))
+                    .any(|l| language_matches(t.language.as_deref(), l))
         };
         if let Some(forced) = tracks
             .iter()
@@ -1794,6 +1805,44 @@ mod tests {
             d.subtitle_handling,
             SubtitleHandling::ExtractToVtt { stream_index: 2 }
         );
+    }
+
+    #[test]
+    fn a_forced_track_with_no_language_set_is_read_against_the_audio() {
+        // A Shrek release ships "French (Forced)" beside English audio; a viewer
+        // with no language set was shown it.
+        let cases = [
+            (Some("fre"), Some("eng"), None),
+            (Some("eng"), Some("eng"), Some(2)),
+            (Some("fre"), None, Some(2)),
+            (None, Some("eng"), Some(2)),
+        ];
+        for (forced, heard, expected) in cases {
+            let (file, mut audio) = mp4_h264_aac();
+            audio[0].language = heard.map(str::to_string);
+            let subs = vec![SubtitleTrackMeta {
+                stream_index: 2,
+                codec: "subrip".to_string(),
+                language: forced.map(str::to_string),
+                title: None,
+                is_default: false,
+                is_forced: true,
+                is_hearing_impaired: false,
+            }];
+            let d = decide(
+                &file,
+                &audio,
+                &subs,
+                &firefox_caps(),
+                ViewerPrefs::default(),
+                H264_ONLY,
+            );
+            let shown = match d.subtitle_handling {
+                SubtitleHandling::ExtractToVtt { stream_index } => Some(stream_index),
+                _ => None,
+            };
+            assert_eq!(shown, expected, "forced {forced:?} under audio {heard:?}");
+        }
     }
 
     #[test]
