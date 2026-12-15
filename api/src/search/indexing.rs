@@ -1645,10 +1645,13 @@ pub async fn index_iptv_channel(
     search.index_iptv_channels(&[doc]).await
 }
 
-/// Fetch all IPTV EPG documents for search indexing.
-///
-/// Only includes entries whose stop_time is in the future (minus a 1-hour grace window).
-pub async fn fetch_all_iptv_epg_docs(pool: &PgPool) -> Result<Vec<IptvEpgDocument>, SearchError> {
+/// One page of IPTV EPG search documents after `after` in id order, limited to
+/// entries still airing or within the hour since they ended.
+pub async fn fetch_iptv_epg_docs_page(
+    pool: &PgPool,
+    after: Option<Uuid>,
+    limit: i64,
+) -> Result<Vec<IptvEpgDocument>, SearchError> {
     use sqlx::Row;
 
     let rows = sqlx::query(
@@ -1657,7 +1660,7 @@ pub async fn fetch_all_iptv_epg_docs(pool: &PgPool) -> Result<Vec<IptvEpgDocumen
             e.id,
             e.channel_id,
             c.name AS channel_name,
-            COALESCE(e.title, '') AS title,
+            e.title,
             e.description,
             e.categories,
             e.start_time,
@@ -1666,8 +1669,14 @@ pub async fn fetch_all_iptv_epg_docs(pool: &PgPool) -> Result<Vec<IptvEpgDocumen
         FROM iptv_epg e
         JOIN iptv_channels c ON c.id = e.channel_id
         WHERE e.stop_time > NOW() - INTERVAL '1 hour'
+          AND e.title <> ''
+          AND ($1::uuid IS NULL OR e.id > $1)
+        ORDER BY e.id
+        LIMIT $2
         "#,
     )
+    .bind(after)
+    .bind(limit)
     .fetch_all(pool)
     .await
     .map_err(|e| SearchError::Backend(format!("Failed to fetch IPTV EPG: {e}")))?;
@@ -1676,35 +1685,22 @@ pub async fn fetch_all_iptv_epg_docs(pool: &PgPool) -> Result<Vec<IptvEpgDocumen
 
     Ok(rows
         .into_iter()
-        .filter_map(|r| {
-            let title: String = r.get("title");
-            if title.is_empty() {
-                return None;
-            }
+        .map(|r| {
             let id: Uuid = r.get("id");
             let channel_id: Uuid = r.get("channel_id");
-            let channel_name: String = r.get("channel_name");
-            let description: Option<String> = r.get("description");
-            let categories: Vec<String> = r.get("categories");
             let start_time: time::OffsetDateTime = r.get("start_time");
             let stop_time: time::OffsetDateTime = r.get("stop_time");
             let icon_url: Option<String> = r.get("icon_url");
-
             let start_epoch = start_time.unix_timestamp();
             let stop_epoch = stop_time.unix_timestamp();
-            let ch_icon = if icon_url.is_some() {
-                Some(format!("/api/v1/admin/iptv/channels/{}/icon", channel_id))
-            } else {
-                None
-            };
 
-            Some(IptvEpgDocument {
+            IptvEpgDocument {
                 id: id.to_string(),
                 channel_id: channel_id.to_string(),
-                channel_name,
-                title,
-                description,
-                categories,
+                channel_name: r.get("channel_name"),
+                title: r.get("title"),
+                description: r.get("description"),
+                categories: r.get("categories"),
                 start_time: start_epoch,
                 stop_time: stop_epoch,
                 start_time_iso: start_time
@@ -1713,11 +1709,35 @@ pub async fn fetch_all_iptv_epg_docs(pool: &PgPool) -> Result<Vec<IptvEpgDocumen
                 stop_time_iso: stop_time
                     .format(&time::format_description::well_known::Rfc3339)
                     .unwrap_or_default(),
-                channel_icon_url: ch_icon,
+                channel_icon_url: icon_url
+                    .map(|_| format!("/api/v1/admin/iptv/channels/{channel_id}/icon")),
                 is_live: now >= start_epoch && now < stop_epoch,
-            })
+            }
         })
         .collect())
+}
+
+/// The guide runs to six figures of entries; building and uploading it whole held a
+/// runtime worker for seconds (watchdog stalls), so it goes up a page at a time.
+const IPTV_EPG_REINDEX_PAGE: i64 = 2_000;
+
+/// Clears the IPTV EPG index and rebuilds it from the database.
+pub async fn reindex_iptv_epg(
+    search: &dyn SearchBackend,
+    pool: &PgPool,
+) -> Result<usize, SearchError> {
+    search.clear_iptv_epg().await?;
+    let mut count = 0;
+    let mut after = None;
+    loop {
+        let page = fetch_iptv_epg_docs_page(pool, after, IPTV_EPG_REINDEX_PAGE).await?;
+        let Some(last) = page.last() else { break };
+        after = Some(Uuid::parse_str(&last.id).map_err(|e| SearchError::Backend(e.to_string()))?);
+        search.index_iptv_epg(&page).await?;
+        count += page.len();
+    }
+    tracing::info!(count, "Reindexed all IPTV EPG entries");
+    Ok(count)
 }
 
 // =============================================================================

@@ -28,6 +28,20 @@ use super::{
 };
 use semantic::SemanticQuery;
 
+/// A single upload serializes every document in one poll; at tens of thousands of
+/// documents that held a runtime worker long enough to trip the watchdog.
+const UPLOAD_CHUNK: usize = 2_000;
+
+async fn upload_in_chunks<T: serde::Serialize + Send + Sync>(
+    index: &meilisearch_sdk::indexes::Index,
+    docs: &[T],
+) -> Result<(), SearchError> {
+    for chunk in docs.chunks(UPLOAD_CHUNK) {
+        index.add_or_update(chunk, Some("id")).await?;
+    }
+    Ok(())
+}
+
 /// Convert a Meilisearch facet distribution for `field` into buckets sorted by
 /// descending count (then value, for stable ordering).
 fn facet_buckets(
@@ -1303,7 +1317,7 @@ impl SearchBackend for MeiliState {
         }
         let (client, _url) = self.get_client().await;
         let index = client.index(indexes::TV_SEASONS);
-        index.add_or_update(&docs, Some("id")).await?;
+        upload_in_chunks(&index, &docs).await?;
         Ok(())
     }
 
@@ -1316,7 +1330,7 @@ impl SearchBackend for MeiliState {
         }
         let (client, _url) = self.get_client().await;
         let index = client.index(indexes::TV_EPISODES);
-        index.add_or_update(&docs, Some("id")).await?;
+        upload_in_chunks(&index, &docs).await?;
         Ok(())
     }
 
@@ -1364,7 +1378,7 @@ impl SearchBackend for MeiliState {
         }
         let (client, _url) = self.get_client().await;
         let index = client.index(indexes::MEDIA_ROOT_FILES);
-        index.add_or_update(&docs, Some("id")).await?;
+        upload_in_chunks(&index, &docs).await?;
         Ok(())
     }
 
@@ -1409,7 +1423,7 @@ impl SearchBackend for MeiliState {
             let (client, _url) = self.get_client().await;
             let index = client.index(indexes::MEDIA_ROOT_FILES);
             index.delete_all_documents().await?;
-            index.add_or_update(&docs, Some("id")).await?;
+            upload_in_chunks(&index, &docs).await?;
             info!(count, "Reindexed all media root files");
         }
         Ok(count)
@@ -1435,7 +1449,7 @@ impl SearchBackend for MeiliState {
             let (client, _url) = self.get_client().await;
             let index = client.index(indexes::BOOKS);
             index.delete_all_documents().await?;
-            index.add_or_update(&docs, Some("id")).await?;
+            upload_in_chunks(&index, &docs).await?;
             info!(count, "Reindexed all books");
         }
         Ok(count)
@@ -1447,7 +1461,7 @@ impl SearchBackend for MeiliState {
             let (client, _url) = self.get_client().await;
             let index = client.index(indexes::AUTHORS);
             index.delete_all_documents().await?;
-            index.add_or_update(&docs, Some("id")).await?;
+            upload_in_chunks(&index, &docs).await?;
             info!(count, "Reindexed all authors");
         }
         Ok(count)
@@ -1459,7 +1473,7 @@ impl SearchBackend for MeiliState {
             let (client, _url) = self.get_client().await;
             let index = client.index(indexes::SERIES);
             index.delete_all_documents().await?;
-            index.add_or_update(&docs, Some("id")).await?;
+            upload_in_chunks(&index, &docs).await?;
             info!(count, "Reindexed all series");
         }
         Ok(count)
@@ -1471,7 +1485,7 @@ impl SearchBackend for MeiliState {
             let (client, _url) = self.get_client().await;
             let index = client.index(indexes::GENRES);
             index.delete_all_documents().await?;
-            index.add_or_update(&docs, Some("id")).await?;
+            upload_in_chunks(&index, &docs).await?;
             info!(count, "Reindexed all genres");
         }
         Ok(count)
@@ -1483,7 +1497,7 @@ impl SearchBackend for MeiliState {
             let (client, _url) = self.get_client().await;
             let index = client.index(indexes::MOVIES);
             index.delete_all_documents().await?;
-            index.add_or_update(&docs, Some("id")).await?;
+            upload_in_chunks(&index, &docs).await?;
             info!(count, "Reindexed all movies");
         }
         Ok(count)
@@ -1495,7 +1509,7 @@ impl SearchBackend for MeiliState {
             let (client, _url) = self.get_client().await;
             let index = client.index(indexes::TV_SHOWS);
             index.delete_all_documents().await?;
-            index.add_or_update(&docs, Some("id")).await?;
+            upload_in_chunks(&index, &docs).await?;
             info!(count, "Reindexed all TV shows");
         }
         Ok(count)
@@ -1510,7 +1524,7 @@ impl SearchBackend for MeiliState {
             let (client, _url) = self.get_client().await;
             let index = client.index(indexes::TV_SEASONS);
             index.delete_all_documents().await?;
-            index.add_or_update(&docs, Some("id")).await?;
+            upload_in_chunks(&index, &docs).await?;
             info!(count, "Reindexed all TV seasons");
         }
         Ok(count)
@@ -1525,7 +1539,7 @@ impl SearchBackend for MeiliState {
             let (client, _url) = self.get_client().await;
             let index = client.index(indexes::TV_EPISODES);
             index.delete_all_documents().await?;
-            index.add_or_update(&docs, Some("id")).await?;
+            upload_in_chunks(&index, &docs).await?;
             info!(count, "Reindexed all TV episodes");
         }
         Ok(count)
@@ -1537,7 +1551,7 @@ impl SearchBackend for MeiliState {
             let (client, _url) = self.get_client().await;
             let index = client.index(indexes::PEOPLE);
             index.delete_all_documents().await?;
-            index.add_or_update(&docs, Some("id")).await?;
+            upload_in_chunks(&index, &docs).await?;
             info!(count, "Reindexed all people");
         }
         Ok(count)
@@ -1549,7 +1563,7 @@ impl SearchBackend for MeiliState {
             let (client, _url) = self.get_client().await;
             let index = client.index(indexes::PAGES);
             index.delete_all_documents().await?;
-            index.add_or_update(&docs, Some("id")).await?;
+            upload_in_chunks(&index, &docs).await?;
             info!(count, "Reindexed all pages");
         }
         Ok(count)
@@ -1561,7 +1575,7 @@ impl SearchBackend for MeiliState {
             let (client, _url) = self.get_client().await;
             let index = client.index(indexes::COMMANDS);
             index.delete_all_documents().await?;
-            index.add_or_update(&docs, Some("id")).await?;
+            upload_in_chunks(&index, &docs).await?;
             info!(count, "Reindexed all commands");
         }
         Ok(count)
@@ -1573,7 +1587,7 @@ impl SearchBackend for MeiliState {
             let (client, _url) = self.get_client().await;
             let index = client.index(indexes::SETTINGS);
             index.delete_all_documents().await?;
-            index.add_or_update(&docs, Some("id")).await?;
+            upload_in_chunks(&index, &docs).await?;
             info!(count, "Reindexed all settings");
         }
         Ok(count)
@@ -1588,22 +1602,19 @@ impl SearchBackend for MeiliState {
         let index = client.index(indexes::IPTV_CHANNELS);
         index.delete_all_documents().await?;
         if count > 0 {
-            index.add_or_update(&docs, Some("id")).await?;
+            upload_in_chunks(&index, &docs).await?;
         }
         info!(count, "Reindexed all IPTV channels");
         Ok(count)
     }
 
-    async fn reindex_all_iptv_epg(&self, docs: Vec<IptvEpgDocument>) -> Result<usize, SearchError> {
-        let count = docs.len();
+    async fn clear_iptv_epg(&self) -> Result<(), SearchError> {
         let (client, _url) = self.get_client().await;
-        let index = client.index(indexes::IPTV_EPG);
-        index.delete_all_documents().await?;
-        if count > 0 {
-            index.add_or_update(&docs, Some("id")).await?;
-        }
-        info!(count, "Reindexed all IPTV EPG entries");
-        Ok(count)
+        client
+            .index(indexes::IPTV_EPG)
+            .delete_all_documents()
+            .await?;
+        Ok(())
     }
 
     async fn reindex_all_livetv_channels(
@@ -1615,7 +1626,7 @@ impl SearchBackend for MeiliState {
         let index = client.index(indexes::LIVETV_CHANNELS);
         index.delete_all_documents().await?;
         if count > 0 {
-            index.add_or_update(&docs, Some("id")).await?;
+            upload_in_chunks(&index, &docs).await?;
         }
         info!(count, "Reindexed all Live TV channels");
         Ok(count)
@@ -1630,7 +1641,7 @@ impl SearchBackend for MeiliState {
         let index = client.index(indexes::LIVETV_GUIDE);
         index.delete_all_documents().await?;
         if count > 0 {
-            index.add_or_update(&docs, Some("id")).await?;
+            upload_in_chunks(&index, &docs).await?;
         }
         info!(count, "Reindexed all Live TV guide entries");
         Ok(count)
@@ -1665,7 +1676,7 @@ impl SearchBackend for MeiliState {
         if !docs.is_empty() {
             let (client, _url) = self.get_client().await;
             let index = client.index(indexes::TRANSCRIPT_SEGMENTS);
-            index.add_or_update(&docs, Some("id")).await?;
+            upload_in_chunks(&index, &docs).await?;
         }
         Ok(())
     }

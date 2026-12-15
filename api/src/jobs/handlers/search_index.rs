@@ -1808,16 +1808,12 @@ impl JobHandler for SearchReindexHandler {
                 .iter()
                 .any(|t| t == "iptv_epg" || t == "iptv_channels")
         {
-            let docs = search::fetch_all_iptv_epg_docs(&self.pool)
+            iptv_epg_count = search::reindex_iptv_epg(self.search.as_ref(), &self.pool)
                 .await
                 .map_err(|e| {
-                    error!(error = %e, "Failed to fetch IPTV EPG for reindex");
-                    JobError::retryable(format!("Failed to fetch IPTV EPG: {}", e))
+                    error!(error = %e, "Failed to reindex IPTV EPG");
+                    JobError::retryable(format!("Failed to reindex IPTV EPG: {}", e))
                 })?;
-            iptv_epg_count = self.search.reindex_all_iptv_epg(docs).await.map_err(|e| {
-                error!(error = %e, "Failed to reindex IPTV EPG");
-                JobError::retryable(format!("Failed to reindex IPTV EPG: {}", e))
-            })?;
         }
 
         // Reindex Live TV channels

@@ -550,8 +550,7 @@ pub trait SearchBackend: Send + Sync {
         docs: Vec<IptvChannelDocument>,
     ) -> Result<usize, SearchError>;
 
-    /// Reindex all IPTV EPG entries (clears and rebuilds).
-    async fn reindex_all_iptv_epg(&self, docs: Vec<IptvEpgDocument>) -> Result<usize, SearchError>;
+    async fn clear_iptv_epg(&self) -> Result<(), SearchError>;
 
     /// Reindex all Live TV channels (clears and rebuilds).
     async fn reindex_all_livetv_channels(
@@ -995,8 +994,8 @@ impl SearchBackend for SqlFallbackBackend {
         Ok(docs.len())
     }
 
-    async fn reindex_all_iptv_epg(&self, docs: Vec<IptvEpgDocument>) -> Result<usize, SearchError> {
-        Ok(docs.len())
+    async fn clear_iptv_epg(&self) -> Result<(), SearchError> {
+        Ok(())
     }
 
     async fn reindex_all_livetv_channels(

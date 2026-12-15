@@ -991,3 +991,98 @@ async fn test_iptv_proxied_playlist_segments_resolve() {
         assert_eq!(segment.text(), format!("bytes of seg{i}.ts"), "{uri}");
     }
 }
+
+// =============================================================================
+// EPG search reindex pages through the guide
+// =============================================================================
+
+#[tokio::test]
+async fn test_iptv_epg_reindex_pages_through_live_entries() {
+    let server = TestServer::start_api_only().await;
+    let channel = uuid::Uuid::new_v4();
+    sqlx::query("INSERT INTO iptv_channels (id, name, normalized_name, enabled) VALUES ($1, 'Paged', 'paged', true)")
+        .bind(channel)
+        .execute(&server.pool)
+        .await
+        .unwrap();
+
+    let now = time::OffsetDateTime::now_utc();
+    let mut live = std::collections::BTreeSet::new();
+    for i in 0..5i64 {
+        let id = uuid::Uuid::new_v4();
+        live.insert(id.to_string());
+        insert_epg(
+            &server.pool,
+            id,
+            channel,
+            &format!("Show {i}"),
+            now + time::Duration::hours(i),
+            now + time::Duration::hours(i + 1),
+        )
+        .await;
+    }
+    insert_epg(
+        &server.pool,
+        uuid::Uuid::new_v4(),
+        channel,
+        "",
+        now - time::Duration::minutes(30),
+        now + time::Duration::hours(1),
+    )
+    .await;
+    insert_epg(
+        &server.pool,
+        uuid::Uuid::new_v4(),
+        channel,
+        "Long gone",
+        now - time::Duration::hours(4),
+        now - time::Duration::hours(3),
+    )
+    .await;
+
+    let mut seen = Vec::new();
+    let mut after = None;
+    loop {
+        let page = api::search::fetch_iptv_epg_docs_page(&server.pool, after, 2)
+            .await
+            .unwrap();
+        assert!(page.len() <= 2, "page exceeded its limit: {}", page.len());
+        let Some(last) = page.last() else { break };
+        after = Some(last.id.parse().unwrap());
+        seen.extend(page.into_iter().map(|d| d.id));
+    }
+    assert_eq!(
+        seen.len(),
+        live.len(),
+        "every live entry exactly once: {seen:?}"
+    );
+    assert_eq!(
+        seen.into_iter().collect::<std::collections::BTreeSet<_>>(),
+        live
+    );
+
+    let indexed =
+        api::search::reindex_iptv_epg(&api::search::SqlFallbackBackend::new(), &server.pool)
+            .await
+            .unwrap();
+    assert_eq!(indexed, 5);
+}
+
+async fn insert_epg(
+    pool: &sqlx::PgPool,
+    id: uuid::Uuid,
+    channel: uuid::Uuid,
+    title: &str,
+    start: time::OffsetDateTime,
+    stop: time::OffsetDateTime,
+) {
+    sqlx::query("INSERT INTO iptv_epg (id, channel_id, title, start_time, stop_time, categories) VALUES ($1, $2, $3, $4, $5, '{}'::text[])")
+        .bind(id)
+        .bind(channel)
+        .bind(title)
+        .bind(start)
+        .bind(stop)
+        .execute(pool)
+        .await
+        .unwrap();
+}

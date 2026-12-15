@@ -107,13 +107,8 @@ impl JobHandler for IptvSyncHandler {
                     }
                     Err(e) => warn!(error = %e, "Failed to fetch IPTV channel docs for reindex"),
                 }
-                match search::fetch_all_iptv_epg_docs(&self.pool).await {
-                    Ok(docs) => {
-                        if let Err(e) = self.search.reindex_all_iptv_epg(docs).await {
-                            warn!(error = %e, "Failed to reindex IPTV EPG in MeiliSearch");
-                        }
-                    }
-                    Err(e) => warn!(error = %e, "Failed to fetch IPTV EPG docs for reindex"),
+                if let Err(e) = search::reindex_iptv_epg(self.search.as_ref(), &self.pool).await {
+                    warn!(error = %e, "Failed to reindex IPTV EPG in MeiliSearch");
                 }
 
                 // Spawn non-blocking icon caching

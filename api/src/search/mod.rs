@@ -22,13 +22,13 @@ pub use meili::MeiliState;
 // Re-export indexing functions (they work with any SearchBackend)
 pub use indexing::{
     batch_index_media_root_files, fetch_all_author_docs, fetch_all_book_docs, fetch_all_genre_docs,
-    fetch_all_iptv_channel_docs, fetch_all_iptv_epg_docs, fetch_all_livetv_channel_docs,
-    fetch_all_livetv_guide_docs, fetch_all_media_root_file_docs, fetch_all_movie_docs,
-    fetch_all_people_docs, fetch_all_series_docs, fetch_all_tv_episode_docs,
-    fetch_all_tv_season_docs, fetch_all_tv_show_docs, index_author, index_book, index_iptv_channel,
+    fetch_all_iptv_channel_docs, fetch_all_livetv_channel_docs, fetch_all_livetv_guide_docs,
+    fetch_all_media_root_file_docs, fetch_all_movie_docs, fetch_all_people_docs,
+    fetch_all_series_docs, fetch_all_tv_episode_docs, fetch_all_tv_season_docs,
+    fetch_all_tv_show_docs, fetch_iptv_epg_docs_page, index_author, index_book, index_iptv_channel,
     index_livetv_channel, index_media_root_file, index_movie, index_person, index_series,
     index_transcript_segments_for_book, index_tv_episode, index_tv_season, index_tv_show,
-    index_tv_show_children,
+    index_tv_show_children, reindex_iptv_epg,
 };
 
 use serde::{Deserialize, Serialize};
