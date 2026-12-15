@@ -1,0 +1,17 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "\n        INSERT INTO stremio_plays (option_id, stremio_id, user_id, session_id)\n        VALUES ($1, $2, $3, $4)\n        ON CONFLICT (option_id, stremio_id) DO UPDATE\n            SET user_id = EXCLUDED.user_id, session_id = EXCLUDED.session_id, played_at = NOW()\n        ",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Text",
+        "Text",
+        "Uuid",
+        "Uuid"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "e6dcd8a3298afdb355e17090afa60e1f367aaa07cefcfc1d6d2050dffa584641"
+}

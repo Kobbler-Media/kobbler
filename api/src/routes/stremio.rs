@@ -18,6 +18,9 @@ use nats_jobs::StreamOption;
 
 use crate::AppState;
 use crate::routes::helpers::build_kobload_client;
+use crate::routes::stremio_listing::{self, StremioStreamResponse};
+use crate::routes::stremio_media::{StremioMedia, media_of};
+use crate::routes::stremio_next;
 
 /// Per-phase wall-clock timings for a single Stremio stream request so we can
 /// see kobbler-side overhead vs the kobload round-trip at a glance.
@@ -70,8 +73,14 @@ pub struct CachedStremioRedirect {
     pub fallbacks: Vec<StreamOption>,
 }
 
-/// Check cache for a live session. Returns the redirect URL if found.
-fn check_stremio_cache(state: &AppState, key: &PlayKey) -> Option<String> {
+/// A live session a play of the option goes to.
+struct Hit {
+    session_id: Uuid,
+    url: String,
+    binge_group: String,
+}
+
+fn check_stremio_cache(state: &AppState, key: &PlayKey) -> Option<Hit> {
     let option_id = &key.0;
     if let Some(mut entry) = state.stremio_play_cache.get_mut(key) {
         let cached = entry.value_mut();
@@ -81,10 +90,14 @@ fn check_stremio_cache(state: &AppState, key: &PlayKey) -> Option<String> {
         }
         if state.playback_sessions.contains_key(&cached.session_id) {
             cached.last_accessed_at = std::time::Instant::now();
-            let url = cached.redirect_url.clone();
+            let hit = Hit {
+                session_id: cached.session_id,
+                url: cached.redirect_url.clone(),
+                binge_group: binge_group(&cached.option),
+            };
             drop(entry);
             info!(option_id = %option_id, "stremio play cache hit — reusing session");
-            return Some(url);
+            return Some(hit);
         }
         // Session is gone from memory — clear the resolved session but keep fallbacks
         let cached = entry.value_mut();
@@ -104,6 +117,116 @@ fn sweep_stremio_cache(
     // Sweep orphaned locks (no corresponding cache entry)
     locks.retain(|k, _| cache.contains_key(k));
 }
+
+/// Point a play of `key` at a session, keeping what a listing knew of it.
+fn remember_session(
+    state: &AppState,
+    key: PlayKey,
+    option: &StreamOption,
+    fallbacks: &[StreamOption],
+    session_id: Uuid,
+    redirect_url: &str,
+) {
+    let now = std::time::Instant::now();
+    state
+        .stremio_play_cache
+        .entry(key)
+        .and_modify(|e| {
+            e.session_id = session_id;
+            e.redirect_url = redirect_url.to_string();
+            e.last_accessed_at = now;
+        })
+        .or_insert_with(|| CachedStremioRedirect {
+            session_id,
+            redirect_url: redirect_url.to_string(),
+            last_accessed_at: now,
+            option: option.clone(),
+            fallbacks: fallbacks.to_vec(),
+        });
+}
+
+/// What a stream listing offers for the episode, each option with the ones listed after it
+/// to fall back to. A relisting keeps the session a play already found.
+pub(super) fn remember_listing(
+    state: &AppState,
+    episode: Option<nats_jobs::StreamEpisode>,
+    options: &[StreamOption],
+) {
+    let now = std::time::Instant::now();
+    for (i, opt) in options.iter().enumerate() {
+        let chain = fallbacks(&options[i + 1..]);
+        state
+            .stremio_play_cache
+            .entry(play_key(&opt.id, episode))
+            .and_modify(|e| {
+                e.option = opt.clone();
+                e.fallbacks = chain.clone();
+                e.last_accessed_at = now;
+            })
+            .or_insert_with(|| CachedStremioRedirect {
+                session_id: Uuid::nil(),
+                redirect_url: String::new(),
+                last_accessed_at: now,
+                option: opt.clone(),
+                fallbacks: chain,
+            });
+    }
+}
+
+pub(super) fn resolution(opt: &StreamOption) -> &str {
+    opt.quality
+        .as_ref()
+        .and_then(|q| q.get("resolution").and_then(|r| r.as_str()))
+        .unwrap_or("SD")
+}
+
+fn put_first(options: &mut Vec<StreamOption>, which: impl Fn(&StreamOption) -> bool) {
+    if let Some(i) = options.iter().position(which) {
+        let picked = options.remove(i);
+        options.insert(0, picked);
+    }
+}
+
+/// Lead with the library title's release on disk, which plays with no debrid host; returns
+/// the id it is listed under.
+async fn put_on_disk_first(
+    state: &AppState,
+    media_type: &str,
+    id: &str,
+    options: &mut Vec<StreamOption>,
+) -> Option<String> {
+    let target = match library_target(&state.pool, media_type, id).await {
+        (Some(movie), _) => ("movie", movie),
+        (_, Some(episode)) => ("episode", episode),
+        _ => return None,
+    };
+    let local = crate::routes::admin::stream_local::local_option(state, target.0, target.1)
+        .await
+        .ok()??;
+    let local: StreamOption = serde_json::from_value(local).ok()?;
+    let same = |o: &StreamOption| {
+        o.release_key.is_some() && o.release_key == local.release_key
+            || o.nzb_ref.is_some() && o.nzb_ref == local.nzb_ref
+    };
+    match options.iter().position(same) {
+        Some(i) => {
+            let listed = options.remove(i);
+            let id = listed.id.clone();
+            options.insert(0, listed);
+            Some(id)
+        }
+        None => {
+            let id = local.id.clone();
+            options.insert(0, local);
+            Some(id)
+        }
+    }
+}
+
+/// Stremio's autoplay picks the next episode's stream from the same group.
+pub(super) fn binge_group(opt: &StreamOption) -> String {
+    format!("kobbler-{}-{}", opt.debrid_provider, resolution(opt))
+}
 use crate::video_metadata::VideoProviderRegistry;
 
 // =============================================================================
@@ -121,26 +244,6 @@ struct StremioManifest {
     catalogs: Vec<()>,
     #[serde(rename = "idPrefixes")]
     id_prefixes: Vec<&'static str>,
-}
-
-#[derive(Serialize)]
-struct StremioStreamResponse {
-    streams: Vec<StremioStream>,
-}
-
-#[derive(Serialize)]
-struct StremioStream {
-    name: String,
-    title: String,
-    url: String,
-    #[serde(rename = "behaviorHints")]
-    behavior_hints: StemioBehaviorHints,
-}
-
-#[derive(Serialize)]
-struct StemioBehaviorHints {
-    #[serde(rename = "bingeGroup")]
-    binge_group: String,
 }
 
 // =============================================================================
@@ -197,7 +300,7 @@ fn stremio_capabilities() -> crate::streaming::decision::ClientCapabilities {
 // =============================================================================
 
 /// The library movie or episode a Stremio id names, when the library has it.
-async fn library_target(
+pub(super) async fn library_target(
     pool: &crate::DbPool,
     media_type: &str,
     id: &str,
@@ -364,95 +467,31 @@ pub async fn stream(
     let base_url = derive_base_url(&headers, &runtime);
 
     let assemble_start = std::time::Instant::now();
-    let options = search_result.options;
-
-    let streams: Vec<StremioStream> = options
-        .iter()
-        .map(|opt| {
-            let resolution = opt
-                .quality
-                .as_ref()
-                .and_then(|q| q.get("resolution").and_then(|r| r.as_str()))
-                .unwrap_or("SD");
-
-            // Name: provider badge + resolution (like Torrentio does)
-            let provider_short = match opt.debrid_provider.as_str() {
-                "realdebrid" => "RD",
-                "alldebrid" => "AD",
-                "torbox" => "TB",
-                "premiumize" => "PM",
-                "debridlink" => "DL",
-                other => other,
-            };
-            let name = format!("Kobbler {provider_short}\n{resolution}");
-
-            // Title: release name + metadata line
-            let mut meta_parts: Vec<String> = Vec::new();
-
-            // Size
-            if opt.size > 0 {
-                let gb = opt.size as f64 / 1_073_741_824.0;
-                if gb >= 1.0 {
-                    meta_parts.push(format!("\u{1F4BE} {gb:.1} GB"));
-                } else {
-                    meta_parts.push(format!("\u{1F4BE} {} MB", opt.size / 1_048_576));
-                }
-            }
-
-            // Quality badges
-            let quality_badges = build_quality_badges(opt);
-            if !quality_badges.is_empty() {
-                meta_parts.push(quality_badges);
-            }
-
-            // Source (codec + audio)
-            let codec_audio = build_codec_audio_line(opt);
-            if !codec_audio.is_empty() {
-                meta_parts.push(codec_audio);
-            }
-
-            // Release group
-            if let Some(group) = opt
-                .quality
-                .as_ref()
-                .and_then(|q| q.get("release_group").and_then(|v| v.as_str()))
-            {
-                meta_parts.push(format!("\u{2699}\u{FE0F} {group}"));
-            }
-
-            let title = format!("{}\n{}", opt.release_title, meta_parts.join(" \u{00b7} "));
-
-            StremioStream {
-                name,
-                title,
-                // type/id let play() re-run the search for fallbacks when its
-                // in-memory chain is gone (API restart, cache TTL) but Stremio
-                // is still replaying a stream list it cached earlier.
-                url: format!(
-                    "{}/stremio/{}/play/{}?type={}&id={}",
-                    base_url, api_key, opt.id, media_type, id
-                ),
-                behavior_hints: StemioBehaviorHints {
-                    binge_group: format!("kobbler-{}-{}", opt.debrid_provider, resolution),
-                },
-            }
-        })
-        .collect();
-
-    // Pre-populate fallback chains so play() can retry on failure
+    let mut options = search_result.options;
     let episode = episode_of(Some(&media_type), Some(id));
-    for (i, opt) in options.iter().enumerate() {
-        state.stremio_play_cache.insert(
-            play_key(&opt.id, episode),
-            CachedStremioRedirect {
-                session_id: Uuid::nil(),
-                redirect_url: String::new(),
-                last_accessed_at: std::time::Instant::now(),
-                option: opt.clone(),
-                fallbacks: fallbacks(&options[i + 1..]),
-            },
-        );
+    let on_disk = put_on_disk_first(&state, &media_type, id, &mut options).await;
+    let warm = state
+        .stream_prewarms
+        .warm_option_id(user_id, &format!("stremio:{id}"));
+    if let Some(warm) = &warm
+        && on_disk.is_none()
+    {
+        put_first(&mut options, |o| &o.id == warm);
     }
+    let streams = stremio_listing::streams(
+        &options,
+        &stremio_listing::Listing {
+            base_url: &base_url,
+            api_key: &api_key,
+            media_type: &media_type,
+            id,
+            episode,
+            on_disk: on_disk.as_deref(),
+            warm: warm.as_deref(),
+        },
+    );
+
+    remember_listing(&state, episode, &options);
     timings.assemble_ms = assemble_start.elapsed().as_millis() as u64;
     timings.total_ms = stream_start.elapsed().as_millis() as u64;
     timings.log_summary(streams.len());
@@ -465,7 +504,10 @@ fn series_episode(query: &PlayQuery) -> Option<nats_jobs::StreamEpisode> {
     episode_of(query.media_type.as_deref(), query.id.as_deref())
 }
 
-fn episode_of(media_type: Option<&str>, id: Option<&str>) -> Option<nats_jobs::StreamEpisode> {
+pub(super) fn episode_of(
+    media_type: Option<&str>,
+    id: Option<&str>,
+) -> Option<nats_jobs::StreamEpisode> {
     if media_type != Some("series") {
         return None;
     }
@@ -476,34 +518,28 @@ fn episode_of(media_type: Option<&str>, id: Option<&str>) -> Option<nats_jobs::S
     })
 }
 
-async fn try_resolve_option(
-    state: &AppState,
-    user_id: Uuid,
+/// How a Stremio play of the option resolves: a session of the title, as kobbler's own
+/// players would open it.
+pub(super) fn resolve_body(
     option: &StreamOption,
     episode: Option<nats_jobs::StreamEpisode>,
-    base_url: &str,
-    api_key: &str,
-) -> Option<(Uuid, String)> {
-    let auth = crate::routes::PlaybackAuth {
-        user_id,
-        role: "admin".to_string(),
-        is_kids: false,
-    };
+    media: &StremioMedia,
+) -> crate::routes::admin::debrid_stream::StreamResolveBody {
     let mut body = crate::routes::admin::debrid_stream::StreamResolveBody {
         debrid_provider_id: Uuid::nil(),
         release_key: None,
         magnet_url: None,
         nzb_ref: None,
         file_id: None,
-        media_type: "movie".to_string(),
-        media_id: Some(Uuid::new_v4()),
+        media_type: media.media_type.clone(),
+        media_id: media.media_id,
         release_title: String::new(),
         debrid_provider: String::new(),
         quality: None,
         capabilities: Some(stremio_capabilities()),
         estimated_duration: None,
         start_time: None,
-        auto_create: None,
+        auto_create: media.auto_create.clone(),
         preferred_audio_language: None,
         preferred_audio_title: None,
         delivery: crate::routes::admin::streaming::Delivery::Hls,
@@ -516,7 +552,38 @@ async fn try_resolve_option(
     if episode.is_some() {
         body.file_id = None;
     }
+    body
+}
 
+/// What every resolve of one Stremio play shares.
+struct PlayContext<'a> {
+    state: &'a AppState,
+    user_id: Uuid,
+    episode: Option<nats_jobs::StreamEpisode>,
+    media: StremioMedia,
+    base_url: String,
+    api_key: &'a str,
+}
+
+async fn try_resolve_option(
+    ctx: &PlayContext<'_>,
+    option: &StreamOption,
+) -> Option<(Uuid, String)> {
+    let PlayContext {
+        state,
+        user_id,
+        episode,
+        base_url,
+        api_key,
+        ..
+    } = ctx;
+    let (state, episode) = (*state, *episode);
+    let auth = crate::routes::PlaybackAuth {
+        user_id: *user_id,
+        role: "admin".to_string(),
+        is_kids: false,
+    };
+    let body = resolve_body(option, episode, &ctx.media);
     let resolve_resp =
         crate::routes::admin::debrid_stream::stream_resolve(State(state.clone()), auth, Json(body))
             .await
@@ -537,25 +604,56 @@ async fn try_resolve_option(
         .and_then(|s| Uuid::parse_str(s).ok())?;
 
     let redirect_url = format!("{base_url}/stremio/{api_key}/file/{sid}");
-
-    let key = play_key(&option.id, episode);
-    let existing_fallbacks = state
-        .stremio_play_cache
-        .get(&key)
-        .map(|e| e.fallbacks.clone())
-        .unwrap_or_default();
-    state.stremio_play_cache.insert(
-        key,
-        CachedStremioRedirect {
-            session_id: sid,
-            redirect_url: redirect_url.clone(),
-            last_accessed_at: std::time::Instant::now(),
-            option: option.clone(),
-            fallbacks: existing_fallbacks,
-        },
+    remember_session(
+        state,
+        play_key(&option.id, episode),
+        option,
+        &[],
+        sid,
+        &redirect_url,
     );
-
     Some((sid, redirect_url))
+}
+
+async fn record_play(
+    state: &AppState,
+    option_id: &str,
+    stremio_id: Option<&str>,
+    user_id: Uuid,
+    session_id: Uuid,
+) {
+    let Some(stremio_id) = stremio_id else {
+        return;
+    };
+    if let Err(e) = crate::repositories::stremio_plays::record(
+        &state.pool,
+        option_id,
+        stremio_id,
+        user_id,
+        session_id,
+    )
+    .await
+    {
+        warn!(error = %e, option_id, "stremio play not recorded");
+    }
+}
+
+/// The release a play of this URL reached before the API last started, as an option.
+async fn played_before(
+    state: &AppState,
+    option_id: &str,
+    stremio_id: Option<&str>,
+) -> Option<StreamOption> {
+    let session =
+        crate::repositories::stremio_plays::session_of(&state.pool, option_id, stremio_id?)
+            .await
+            .ok()??;
+    let option = crate::routes::admin::stream_local::session_option(state, session)
+        .await
+        .ok()??;
+    let mut option: StreamOption = serde_json::from_value(option).ok()?;
+    option.id = option_id.to_string();
+    Some(option)
 }
 
 /// Content the option was listed for, carried on the play URL.
@@ -577,35 +675,40 @@ async fn relist(
     let (Some(media_type), Some(id)) = (query.media_type.as_deref(), query.id.as_deref()) else {
         return (None, vec![]);
     };
+    let Some(options) = search(state, user_id, media_type, id).await else {
+        return (None, vec![]);
+    };
+    let (listed, others): (Vec<_>, Vec<_>) = options.into_iter().partition(|o| o.id == option_id);
+    info!(
+        option_id,
+        found = !listed.is_empty(),
+        "stremio play: relisted from a fresh search"
+    );
+    (listed.into_iter().next(), fallbacks(&others))
+}
+
+/// The options a listing of the Stremio id offers, ranked as `stream` ranks them.
+pub(super) async fn search(
+    state: &AppState,
+    user_id: Uuid,
+    media_type: &str,
+    id: &str,
+) -> Option<Vec<StreamOption>> {
     let search_request = match media_type {
         "movie" => build_movie_search(id, state).await,
         "series" => build_series_search(id, state).await,
-        _ => return (None, vec![]),
+        _ => return None,
     };
-    let Ok(mut search_request) = search_request else {
-        return (None, vec![]);
-    };
+    let mut search_request = search_request.ok()?;
     apply_preference(state, user_id, media_type, id, &mut search_request).await;
     let runtime = state.runtime_config.get().await;
-    let Ok(client) = build_kobload_client(&runtime) else {
-        return (None, vec![]);
-    };
-    match client.stream_search(&search_request).await {
-        Ok(r) => {
-            let (listed, others): (Vec<_>, Vec<_>) =
-                r.options.into_iter().partition(|o| o.id == option_id);
-            info!(
-                option_id,
-                found = !listed.is_empty(),
-                "stremio play: relisted from a fresh search"
-            );
-            (listed.into_iter().next(), fallbacks(&others))
-        }
-        Err(e) => {
-            warn!(error = %e, media_type, id, "stremio relist search failed");
-            (None, vec![])
-        }
-    }
+    let client = build_kobload_client(&runtime).ok()?;
+    client
+        .stream_search(&search_request)
+        .await
+        .map_err(|e| warn!(error = %e, media_type, id, "stremio search failed"))
+        .map(|r| r.options)
+        .ok()
 }
 
 /// GET /stremio/{api_key}/play/{option_id}
@@ -629,9 +732,20 @@ pub async fn play(
 
     let episode = series_episode(&query);
     let key = play_key(&option_id, episode);
+    let watch = |session_id: Uuid, binge_group: String| {
+        stremio_next::watching(
+            &state,
+            session_id,
+            user_id,
+            query.id.as_deref(),
+            episode,
+            binge_group,
+        )
+    };
     // Fast path: check cache without locking
-    if let Some(url) = check_stremio_cache(&state, &key) {
-        return Redirect::temporary(&url).into_response();
+    if let Some(hit) = check_stremio_cache(&state, &key) {
+        watch(hit.session_id, hit.binge_group);
+        return Redirect::temporary(&hit.url).into_response();
     }
 
     // Serialize concurrent resolves for the same option and episode
@@ -643,29 +757,45 @@ pub async fn play(
     let _guard = resolve_lock.lock().await;
 
     // Double-check: another request may have resolved while we waited
-    if let Some(url) = check_stremio_cache(&state, &key) {
-        return Redirect::temporary(&url).into_response();
+    if let Some(hit) = check_stremio_cache(&state, &key) {
+        watch(hit.session_id, hit.binge_group);
+        return Redirect::temporary(&hit.url).into_response();
     }
 
     // Opportunistically sweep expired entries
     sweep_stremio_cache(&state.stremio_play_cache, &state.stremio_resolve_locks);
+    stremio_next::sweep(&state);
 
-    let base_url = derive_base_url(&headers, &state.runtime_config.get().await);
+    let ctx = PlayContext {
+        state: &state,
+        user_id,
+        episode,
+        media: media_of(&state, query.media_type.as_deref(), query.id.as_deref()).await,
+        base_url: derive_base_url(&headers, &state.runtime_config.get().await),
+        api_key: &api_key,
+    };
+    let played = |sid: Uuid| record_play(&state, &option_id, query.id.as_deref(), user_id, sid);
 
-    let cached = state
+    let mut known = state
         .stremio_play_cache
         .get(&key)
         .map(|e| (e.option.clone(), e.fallbacks.clone()));
-    let mut relisted = cached.is_none();
-    let (primary, mut chain) = match cached {
+    if known.is_none() {
+        known = played_before(&state, &option_id, query.id.as_deref())
+            .await
+            .map(|option| (option, vec![]));
+    }
+    let mut relisted = known.is_none();
+    let (primary, mut chain) = match known {
         Some((option, chain)) => (Some(option), chain),
         None => relist(&state, user_id, &query, &option_id).await,
     };
 
     if let Some(option) = &primary
-        && let Some((_sid, redirect_url)) =
-            try_resolve_option(&state, user_id, option, episode, &base_url, &api_key).await
+        && let Some((sid, redirect_url)) = try_resolve_option(&ctx, option).await
     {
+        watch(sid, binge_group(option));
+        played(sid).await;
         return Redirect::temporary(&redirect_url).into_response();
     }
 
@@ -674,16 +804,22 @@ pub async fn play(
         relisted = true;
     }
 
-    for alt in &chain {
-        if let Some(url) = check_stremio_cache(&state, &play_key(&alt.id, episode)) {
-            info!(option_id = %option_id, fallback = %alt.id, "stremio fallback cache hit");
-            return Redirect::temporary(&url).into_response();
-        }
-
-        if let Some((_sid, redirect_url)) =
-            try_resolve_option(&state, user_id, alt, episode, &base_url, &api_key).await
-        {
-            info!(option_id = %option_id, fallback = %alt.id, "stremio fallback succeeded");
+    for (i, alt) in chain.iter().enumerate() {
+        let found = match check_stremio_cache(&state, &play_key(&alt.id, episode)) {
+            Some(hit) => {
+                info!(option_id = %option_id, fallback = %alt.id, "stremio fallback cache hit");
+                Some((hit.session_id, hit.url))
+            }
+            None => try_resolve_option(&ctx, alt).await.inspect(|_| {
+                info!(option_id = %option_id, fallback = %alt.id, "stremio fallback succeeded");
+            }),
+        };
+        if let Some((sid, redirect_url)) = found {
+            let listed = primary.as_ref().unwrap_or(alt);
+            // Stremio replays this option's URL on every reopen of the stream.
+            remember_session(&state, key, listed, &chain[i + 1..], sid, &redirect_url);
+            watch(sid, binge_group(listed));
+            played(sid).await;
             return Redirect::temporary(&redirect_url).into_response();
         }
     }
@@ -718,13 +854,14 @@ pub async fn stream_file(
         is_kids: false,
     };
     let resp = crate::routes::admin::debrid_play::stream_play(
-        State(state),
+        State(state.clone()),
         auth,
         axum::extract::Path(session_id),
         headers,
     )
     .await
     .into_response();
+    stremio_next::on_read(&state, session_id, resp.headers()).await;
 
     info!(session_id = %session_id, status = %resp.status(), "stremio stream_file: stream_play returned");
     resp
@@ -1239,78 +1376,6 @@ async fn resolve_imdb_tv_episode(
 // =============================================================================
 // Helpers
 // =============================================================================
-
-/// Build HDR/DV/Atmos badges from quality data.
-fn build_quality_badges(opt: &StreamOption) -> String {
-    let Some(quality) = &opt.quality else {
-        return String::new();
-    };
-    let mut badges = Vec::new();
-
-    if quality
-        .get("dolby_vision")
-        .and_then(|v| v.as_bool())
-        .unwrap_or(false)
-    {
-        badges.push("DV");
-    }
-    if quality
-        .get("hdr10plus")
-        .and_then(|v| v.as_bool())
-        .unwrap_or(false)
-    {
-        badges.push("HDR10+");
-    } else if quality
-        .get("hdr10")
-        .and_then(|v| v.as_bool())
-        .unwrap_or(false)
-    {
-        badges.push("HDR10");
-    } else if quality
-        .get("hdr")
-        .and_then(|v| v.as_bool())
-        .unwrap_or(false)
-    {
-        badges.push("HDR");
-    }
-    if quality
-        .get("atmos")
-        .and_then(|v| v.as_bool())
-        .unwrap_or(false)
-    {
-        badges.push("Atmos");
-    }
-
-    badges.join(" ")
-}
-
-/// Build codec + audio description from quality data.
-fn build_codec_audio_line(opt: &StreamOption) -> String {
-    let Some(quality) = &opt.quality else {
-        return String::new();
-    };
-    let mut parts = Vec::new();
-
-    if let Some(source) = quality.get("source").and_then(|v| v.as_str()) {
-        parts.push(source.to_uppercase());
-    }
-
-    if let Some(codec) = quality.get("codec").and_then(|v| v.as_str()) {
-        let display = match codec {
-            "avc" => "H.264",
-            "hevc" => "H.265",
-            "av1" => "AV1",
-            other => other,
-        };
-        parts.push(display.to_string());
-    }
-
-    if let Some(audio) = quality.get("audio").and_then(|v| v.as_str()) {
-        parts.push(audio.to_string());
-    }
-
-    parts.join(" ")
-}
 
 /// Derive the external base URL for Stremio play links.
 ///

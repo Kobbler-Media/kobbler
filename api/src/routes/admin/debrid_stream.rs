@@ -314,7 +314,7 @@ pub(crate) async fn kids_may_resolve(pool: &sqlx::PgPool, body: &StreamResolveBo
 }
 
 /// Metadata for auto-creating a movie/show when streaming from discover.
-#[derive(Debug, Clone, Deserialize)]
+#[derive(Debug, Clone, Default, Deserialize)]
 pub struct AutoCreateMedia {
     pub title: String,
     #[serde(default)]

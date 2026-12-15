@@ -40,6 +40,7 @@ pub(crate) struct Prewarm {
     pub gate: WarmGate,
     pub created_at: Instant,
     pub touched_at: Instant,
+    pub untouched_for: Duration,
     pub ended_at: Option<Instant>,
     pub phase: Phase,
 }
@@ -50,7 +51,7 @@ impl Prewarm {
     }
 
     pub fn untouched_too_long(&self) -> bool {
-        self.is_warm() && self.touched_at.elapsed() > UNTOUCHED_FOR
+        self.is_warm() && self.touched_at.elapsed() > self.untouched_for
     }
 }
 
@@ -75,6 +76,13 @@ impl PrewarmStore {
     pub(crate) fn for_title(&self, user_id: Uuid, title: &str) -> Option<Prewarm> {
         let id = *self.titles.get(&(user_id, title.to_string()))?;
         self.entries.get(&id).map(|e| e.clone())
+    }
+
+    /// The search option a viewer's live prewarm of the title warmed.
+    pub(crate) fn warm_option_id(&self, user_id: Uuid, title: &str) -> Option<String> {
+        self.for_title(user_id, title)
+            .filter(Prewarm::is_warm)
+            .and_then(|p| p.option["id"].as_str().map(String::from))
     }
 
     pub(crate) fn get(&self, id: Uuid) -> Option<Prewarm> {

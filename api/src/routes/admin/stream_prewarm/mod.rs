@@ -8,7 +8,7 @@ mod tried;
 pub use store::PrewarmStore;
 pub(crate) use tried::TriedReleases;
 
-use std::time::Instant;
+use std::time::{Duration, Instant};
 
 use axum::Json;
 use axum::extract::{Path, State};
@@ -33,7 +33,7 @@ use crate::routes::helpers::build_kobload_client;
 use crate::streaming::cache_download;
 use crate::streaming::decision::ClientCapabilities;
 use crate::streaming::progressive::DownloadTarget;
-use store::{PER_USER, Phase, Prewarm, SAME_PREWARM_FOR};
+use store::{PER_USER, Phase, Prewarm, SAME_PREWARM_FOR, UNTOUCHED_FOR};
 
 #[derive(Debug, Deserialize)]
 pub struct PrewarmBody {
@@ -177,14 +177,13 @@ pub async fn prewarm(
 
     if let Some(existing) = state.stream_prewarms.for_title(auth.user_id, &title.key) {
         if reusable(&state, &existing) {
-            state.stream_prewarms.touch(existing.id);
-            touch_session(&state, existing.session_id);
+            keep_warm(&state, existing.id);
             return warm_reply(&state, &existing);
         }
         end(&state, existing.id, Phase::Released).await;
     }
 
-    let Some((option, mut resolve_body)) =
+    let Some((option, resolve_body)) =
         pick(&state, auth.user_id, &title, &mut TriedReleases::default()).await
     else {
         return StatusCode::NO_CONTENT.into_response();
@@ -192,11 +191,57 @@ pub async fn prewarm(
     if auth.is_kids && !kids_may_resolve(&state.pool, &resolve_body).await {
         return (StatusCode::NOT_FOUND, "not available on a Kids profile").into_response();
     }
-    if let Err(resp) =
-        debrid_open::pin_file(&state, &mut resolve_body, nats_jobs::StreamPriority::Warm).await
+    match open_warm(
+        &state,
+        auth.user_id,
+        title.key,
+        option,
+        resolve_body,
+        UNTOUCHED_FOR,
+    )
+    .await
     {
-        info!(status = %resp.status(), title = %title.key, "prewarm resolve did not name a file");
-        return StatusCode::NO_CONTENT.into_response();
+        Some(prewarm) => warm_reply(&state, &prewarm),
+        None => StatusCode::NO_CONTENT.into_response(),
+    }
+}
+
+/// The viewer's live prewarm of `title`, or a new one of `body` kept while touched
+/// within `untouched_for`.
+pub(crate) async fn warm_release(
+    state: &AppState,
+    user_id: Uuid,
+    title: String,
+    option: Value,
+    body: StreamResolveBody,
+    untouched_for: Duration,
+) -> Option<Uuid> {
+    let lock = state.stream_prewarms.title_lock(user_id, &title);
+    let _guard = lock.lock().await;
+    if let Some(existing) = state.stream_prewarms.for_title(user_id, &title)
+        && reusable(state, &existing)
+    {
+        keep_warm(state, existing.id);
+        return Some(existing.id);
+    }
+    open_warm(state, user_id, title, option, body, untouched_for)
+        .await
+        .map(|p| p.id)
+}
+
+async fn open_warm(
+    state: &AppState,
+    user_id: Uuid,
+    title: String,
+    option: Value,
+    mut resolve_body: StreamResolveBody,
+    untouched_for: Duration,
+) -> Option<Prewarm> {
+    if let Err(resp) =
+        debrid_open::pin_file(state, &mut resolve_body, nats_jobs::StreamPriority::Warm).await
+    {
+        info!(status = %resp.status(), title = %title, "prewarm resolve did not name a file");
+        return None;
     }
     let release_key =
         debrid_open::release_key(resolve_body.release_key.as_deref(), resolve_body.file_id);
@@ -207,18 +252,18 @@ pub async fn prewarm(
             || state.downloads_ahead.contains(key)
             || state.stream_prewarms.warm_for_release(key).is_some())
     {
-        return StatusCode::NO_CONTENT.into_response();
+        return None;
     }
 
-    let warm = state.stream_prewarms.warm_for_user(auth.user_id);
+    let warm = state.stream_prewarms.warm_for_user(user_id);
     for oldest in warm.iter().take((warm.len() + 1).saturating_sub(PER_USER)) {
-        end(&state, oldest.id, Phase::Released).await;
+        end(state, oldest.id, Phase::Released).await;
     }
 
     let gate = WarmGate::default();
     let opened = match debrid_open::open(
-        &state,
-        auth.user_id,
+        state,
+        user_id,
         &resolve_body,
         OpenMode::Warm(gate.clone()),
     )
@@ -226,8 +271,8 @@ pub async fn prewarm(
     {
         Ok(o) => o,
         Err(resp) => {
-            info!(status = %resp.status(), title = %title.key, "prewarm resolve did not produce a session");
-            return StatusCode::NO_CONTENT.into_response();
+            info!(status = %resp.status(), title = %title, "prewarm resolve did not produce a session");
+            return None;
         }
     };
     let now = Instant::now();
@@ -237,8 +282,8 @@ pub async fn prewarm(
             .or(release_key);
     let prewarm = Prewarm {
         id: Uuid::now_v7(),
-        user_id: auth.user_id,
-        title: title.key,
+        user_id,
+        title,
         session_id: opened.session_id,
         release_key,
         option,
@@ -249,13 +294,22 @@ pub async fn prewarm(
         gate,
         created_at: now,
         touched_at: now,
+        untouched_for,
         ended_at: None,
         phase: Phase::Warm,
     };
     info!(prewarm_id = %prewarm.id, session_id = %prewarm.session_id, title = %prewarm.title, "prewarmed stream");
-    let reply = warm_reply(&state, &prewarm);
-    state.stream_prewarms.insert(prewarm);
-    reply
+    state.stream_prewarms.insert(prewarm.clone());
+    Some(prewarm)
+}
+
+/// Hold a warm prewarm and its session a while longer.
+pub(crate) fn keep_warm(state: &AppState, id: Uuid) {
+    let Some(prewarm) = state.stream_prewarms.get(id).filter(Prewarm::is_warm) else {
+        return;
+    };
+    state.stream_prewarms.touch(id);
+    touch_session(state, prewarm.session_id);
 }
 
 fn reusable(state: &AppState, prewarm: &Prewarm) -> bool {
@@ -375,15 +429,19 @@ fn next_pick(
     })
 }
 
-fn pickable(title: &Title, raw: &Value) -> Option<(Value, StreamResolveBody)> {
-    let option: nats_jobs::StreamOption = serde_json::from_value(raw.clone()).ok()?;
+/// Cached or about to be, and never failed for this viewer.
+pub(crate) fn warmable(option: &nats_jobs::StreamOption) -> bool {
     let available = option.cached
         || matches!(
             option.availability,
             Some(nats_jobs::StreamAvailability::Ready | nats_jobs::StreamAvailability::Likely)
         );
-    let failed = option.playback == Some(nats_jobs::StreamPlayback::Failed);
-    (available && !failed).then(|| {
+    available && option.playback != Some(nats_jobs::StreamPlayback::Failed)
+}
+
+fn pickable(title: &Title, raw: &Value) -> Option<(Value, StreamResolveBody)> {
+    let option: nats_jobs::StreamOption = serde_json::from_value(raw.clone()).ok()?;
+    warmable(&option).then(|| {
         let mut body = title.template.clone();
         body.apply_option(&option);
         (raw.clone(), body)

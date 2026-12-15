@@ -214,6 +214,7 @@ mod stream_prewarm_test;
 mod stream_season_premiere_test;
 mod stremio_continue_test;
 mod stremio_history_test;
+mod stremio_play_test;
 mod subtitle_autoselect_test;
 mod subtitle_insight_test;
 mod test_db_sweep_test;

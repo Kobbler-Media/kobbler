@@ -133,6 +133,78 @@ async fn a_stremio_pack_play_of_the_next_episode_plays_that_episode() {
     }
 }
 
+/// Stremio's player reading the file on from `offset`, as it does after a seek or a reopen.
+async fn read_from(pack: &Pack, session: Uuid, offset: usize) {
+    let resp = reqwest::Client::new()
+        .get(format!(
+            "{}/stremio/{STREMIO_KEY}/file/{session}",
+            pack.rig.server.api_url
+        ))
+        .header(reqwest::header::RANGE, format!("bytes={offset}-"))
+        .send()
+        .await
+        .unwrap();
+    assert_eq!(resp.status(), StatusCode::PARTIAL_CONTENT);
+    resp.bytes().await.unwrap();
+}
+
+fn warm_sessions(pack: &Pack) -> Vec<Uuid> {
+    pack.rig
+        .server
+        .app_state
+        .stream_prewarms
+        .entries_snapshot()
+        .into_iter()
+        .map(|(_, session)| session)
+        .collect()
+}
+
+#[tokio::test]
+async fn stremio_reading_late_into_an_episode_warms_the_next_for_its_play() {
+    let pack = pack().await;
+    stremio(&pack).await;
+    let e05 = stremio_play(&pack, &pack.e05).await;
+
+    let size = pack.e05.data.len();
+    for (early, what) in [
+        (size / 10, "early in the episode"),
+        (size - 1024, "for the cues"),
+    ] {
+        read_from(&pack, e05, early).await;
+        tokio::time::sleep(Duration::from_millis(300)).await;
+        assert!(warm_sessions(&pack).is_empty(), "warmed on a read {what}");
+    }
+
+    read_from(&pack, e05, size * 3 / 4).await;
+    wait_until(Duration::from_secs(15), "E06 warm", || {
+        !warm_sessions(&pack).is_empty()
+    })
+    .await;
+    let warm = warm_sessions(&pack)[0];
+
+    let e06 = stremio_play(&pack, &pack.e06).await;
+    assert_eq!(
+        e06, warm,
+        "Stremio's play of E06 did not claim the warm one"
+    );
+    assert_plays(&pack, e06, &pack.e06).await;
+}
+
+#[tokio::test]
+async fn stremio_reading_late_after_a_restart_still_warms_the_next_episode() {
+    let pack = pack().await;
+    stremio(&pack).await;
+    let e05 = stremio_play(&pack, &pack.e05).await;
+    pack.rig.server.app_state.stremio_watches.clear();
+
+    read_from(&pack, e05, pack.e05.data.len() * 3 / 4).await;
+
+    wait_until(Duration::from_secs(15), "E06 warm", || {
+        !warm_sessions(&pack).is_empty()
+    })
+    .await;
+}
+
 #[tokio::test]
 async fn a_downloaded_pack_episode_plays_from_disk_with_kobload_down() {
     let pack = pack().await;

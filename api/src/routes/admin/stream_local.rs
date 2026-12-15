@@ -43,7 +43,8 @@ pub(crate) async fn local_option(
     media_type: &str,
     media_id: Uuid,
 ) -> Result<Option<Value>, sqlx::Error> {
-    let Some(r) = sqlx::query!(
+    let Some(r) = sqlx::query_as!(
+        Release,
         r#"
         SELECT release_key AS "release_key!", file_id, release_title, filename, filesize, quality,
                debrid_provider, debrid_provider_id AS "debrid_provider_id!", nzb_ref
@@ -70,11 +71,47 @@ pub(crate) async fn local_option(
     {
         return Ok(None);
     }
+    Ok(Some(option_of(r)))
+}
+
+/// The release a session played, in the shape of a search result.
+pub(crate) async fn session_option(
+    state: &AppState,
+    session_id: Uuid,
+) -> Result<Option<Value>, sqlx::Error> {
+    let row = sqlx::query_as!(
+        Release,
+        r#"
+        SELECT release_key AS "release_key!", file_id, release_title, filename, filesize, quality,
+               debrid_provider, debrid_provider_id AS "debrid_provider_id!", nzb_ref
+        FROM debrid_stream_sessions
+        WHERE id = $1 AND release_key IS NOT NULL AND debrid_provider_id IS NOT NULL
+        "#,
+        session_id,
+    )
+    .fetch_optional(&state.pool)
+    .await?;
+    Ok(row.map(option_of))
+}
+
+struct Release {
+    release_key: String,
+    file_id: Option<i32>,
+    release_title: String,
+    filename: String,
+    filesize: i64,
+    quality: Option<Value>,
+    debrid_provider: String,
+    debrid_provider_id: Uuid,
+    nzb_ref: Option<Value>,
+}
+
+fn option_of(r: Release) -> Value {
     let files = r
         .file_id
         .map(|id| vec![json!({ "id": id, "path": r.filename, "size": r.filesize })])
         .unwrap_or_default();
-    Ok(Some(json!({
+    json!({
             "id": format!("local-{}-{}", r.release_key, r.file_id.unwrap_or(-1)),
             "release_title": r.release_title,
             "size": r.filesize,
@@ -91,5 +128,5 @@ pub(crate) async fn local_option(
             "nzb_ref": r.nzb_ref,
             "availability": "ready",
             "files": files,
-    })))
+    })
 }

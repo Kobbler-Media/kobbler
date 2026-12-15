@@ -120,6 +120,7 @@ pub mod storage_usage;
 pub mod stremio_accounts;
 pub mod stremio_continue;
 pub mod stremio_history;
+pub mod stremio_plays;
 pub mod subtitle_providers;
 pub mod subtitle_tracks;
 pub mod sync_log;
