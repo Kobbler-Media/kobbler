@@ -14,7 +14,7 @@ use time::OffsetDateTime;
 use tracing::warn;
 use uuid::Uuid;
 
-use super::livetv::{AppError, require_admin, require_contributor};
+use super::livetv::{AppError, require_admin};
 
 /// Generous, but not a hole: `detail` carries a stack trace and the diagnostic
 /// block the dialog showed, and anything past this is a client bug rather than a
@@ -66,8 +66,6 @@ pub async fn report_playback_failure(
     user: AuthUser,
     Json(input): Json<PlaybackReportInput>,
 ) -> Result<impl IntoResponse, AppError> {
-    require_contributor(&user)?;
-
     let detail = input.detail.trim();
     if detail.is_empty() {
         return Err(AppError::BadRequest("detail is required".to_string()));

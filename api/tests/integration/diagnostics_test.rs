@@ -85,33 +85,26 @@ async fn an_empty_report_is_rejected() {
         .assert_status(StatusCode::BAD_REQUEST);
 }
 
-/// Reporting is a contributor action — anyone who can play can say it broke — but
-/// reading everyone's reports is not. The bodies are valid on purpose: the role
-/// check runs inside the handler, so a malformed one would 422 before the 403.
+/// Anyone who can play can say it broke — viewers included, since a stall on a
+/// viewer's TV is otherwise invisible — but reading everyone's reports is admin-only.
 #[tokio::test]
 async fn a_viewer_may_report_but_may_not_read_the_pile() {
     let server = TestServer::start_api_only().await;
-    let viewer = create_user_client(&server, "viewer@example.com", "viewer").await;
-
-    viewer
-        .post_json(
-            "/api/v1/admin/diagnostics/playback",
-            &json!({ "detail": "it broke" }),
-        )
-        .await
-        .assert_status(StatusCode::FORBIDDEN);
-
-    let contributor = create_user_client(&server, "contrib@example.com", "contributor").await;
-    contributor
-        .post_json(
-            "/api/v1/admin/diagnostics/playback",
-            &json!({ "detail": "it broke" }),
-        )
-        .await
-        .assert_status(StatusCode::CREATED);
-
-    contributor
-        .get("/api/v1/admin/diagnostics/playback")
-        .await
-        .assert_status(StatusCode::FORBIDDEN);
+    for (email, role) in [
+        ("viewer@example.com", "viewer"),
+        ("contrib@example.com", "contributor"),
+    ] {
+        let client = create_user_client(&server, email, role).await;
+        client
+            .post_json(
+                "/api/v1/admin/diagnostics/playback",
+                &json!({ "detail": "it broke" }),
+            )
+            .await
+            .assert_status(StatusCode::CREATED);
+        client
+            .get("/api/v1/admin/diagnostics/playback")
+            .await
+            .assert_status(StatusCode::FORBIDDEN);
+    }
 }
