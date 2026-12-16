@@ -1,6 +1,5 @@
 //! A Stremio listing in the shape Torrentio made familiar: the picture and what playing it
-//! takes in the name, the release and where it was found below. Stremio already groups the
-//! streams under the addon, so nothing names kobbler.
+//! takes in the name, the release and where it was found below.
 
 use std::collections::HashSet;
 
@@ -9,7 +8,12 @@ use serde::Serialize;
 use serde_json::Value;
 
 use crate::routes::admin::stream_prewarm::warmable;
-use crate::routes::stremio::{binge_group, resolution};
+use crate::routes::stremio::resolution;
+
+/// Stremio fetches the next episode's listing as an episode starts and autoplays the first
+/// stream there in the playing stream's group, so one group makes that the listing's lead,
+/// which is what `stremio_next` warms.
+const BINGE_GROUP: &str = "kobbler";
 
 #[derive(Serialize)]
 pub(super) struct StremioStreamResponse {
@@ -88,7 +92,7 @@ fn stream(opt: &StreamOption, listing: &Listing) -> StremioStream {
             listing.base_url, listing.api_key, opt.id, listing.media_type, listing.id
         ),
         behavior_hints: BehaviorHints {
-            binge_group: binge_group(opt),
+            binge_group: BINGE_GROUP.to_string(),
             filename: file.map(|(name, _)| name.to_string()),
             video_size: file.map(|(_, size)| size),
         },

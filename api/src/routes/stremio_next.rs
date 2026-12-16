@@ -10,8 +10,10 @@ use uuid::Uuid;
 
 use crate::AppState;
 use crate::routes::admin::stream_prewarm;
+use nats_jobs::StreamOption;
+
 use crate::routes::stremio::{
-    binge_group, episode_of, library_target, remember_listing, resolve_body, search,
+    arrange, episode_of, library_target, remember_listing, resolve_body, search,
 };
 use crate::routes::stremio_media::media_of;
 use crate::video_metadata::VideoProviderRegistry;
@@ -23,11 +25,18 @@ const WARM_BEFORE: f64 = 0.95;
 /// Stremio's players read in large spans, minutes apart, and are the only touch a prewarm
 /// gets until the next play claims it.
 const HELD_UNTOUCHED: Duration = Duration::from_secs(30 * 60);
+/// Stremio holds the next episode's listing for as long as the episode before it plays.
+const LEAD_KEPT: Duration = Duration::from_secs(6 * 3600);
+
+/// The stream a listing led with, which Stremio's autoplay will play.
+pub struct Lead {
+    option: StreamOption,
+    listed_at: std::time::Instant,
+}
 
 pub struct Watch {
     user_id: Uuid,
     stremio_id: String,
-    binge_group: Option<String>,
     warming: bool,
     prewarm: Option<Uuid>,
 }
@@ -39,7 +48,6 @@ pub(super) fn watching(
     user_id: Uuid,
     stremio_id: Option<&str>,
     episode: Option<nats_jobs::StreamEpisode>,
-    binge_group: String,
 ) {
     let (Some(stremio_id), Some(_)) = (stremio_id, episode) else {
         return;
@@ -50,7 +58,6 @@ pub(super) fn watching(
         .or_insert_with(|| Watch {
             user_id,
             stremio_id: stremio_id.to_string(),
-            binge_group: Some(binge_group),
             warming: false,
             prewarm: None,
         });
@@ -68,13 +75,11 @@ async fn rewatch(state: &AppState, session_id: Uuid) {
             warming: episode_of(Some("series"), Some(&p.stremio_id)).is_none(),
             user_id: p.user_id,
             stremio_id: p.stremio_id,
-            binge_group: None,
             prewarm: None,
         },
         None => Watch {
             user_id: Uuid::nil(),
             stremio_id: String::new(),
-            binge_group: None,
             warming: true,
             prewarm: None,
         },
@@ -98,26 +103,38 @@ pub(super) async fn on_read(state: &AppState, session_id: Uuid, served: &HeaderM
         return;
     }
     watch.warming = true;
-    let (user_id, stremio_id, group) = (
-        watch.user_id,
-        watch.stremio_id.clone(),
-        watch.binge_group.clone(),
-    );
+    let (user_id, stremio_id) = (watch.user_id, watch.stremio_id.clone());
     drop(watch);
     let state = state.clone();
     tokio::spawn(async move {
-        let prewarm = warm_next(&state, user_id, &stremio_id, group.as_deref()).await;
+        let prewarm = warm_next(&state, user_id, &stremio_id).await;
         if let Some(mut watch) = state.stremio_watches.get_mut(&session_id) {
             watch.prewarm = prewarm;
         }
     });
 }
 
-/// Forget the watches of ended sessions.
+/// Note the stream a listing Stremio was sent leads with.
+pub(super) fn listed(state: &AppState, user_id: Uuid, stremio_id: &str, options: &[StreamOption]) {
+    if let Some(lead) = options.first() {
+        state.stremio_leads.insert(
+            (user_id, stremio_id.to_string()),
+            Lead {
+                option: lead.clone(),
+                listed_at: std::time::Instant::now(),
+            },
+        );
+    }
+}
+
+/// Forget the watches of ended sessions and listings Stremio no longer holds.
 pub(super) fn sweep(state: &AppState) {
     state
         .stremio_watches
         .retain(|session_id, _| state.playback_sessions.contains_key(session_id));
+    state
+        .stremio_leads
+        .retain(|_, lead| lead.listed_at.elapsed() < LEAD_KEPT);
 }
 
 /// Where in the file a read started, as a share of its size.
@@ -129,20 +146,30 @@ fn read_from(served: &HeaderMap) -> Option<f64> {
     (total > 0).then(|| start as f64 / total as f64)
 }
 
-async fn warm_next(
-    state: &AppState,
-    user_id: Uuid,
-    stremio_id: &str,
-    group: Option<&str>,
-) -> Option<Uuid> {
+async fn warm_next(state: &AppState, user_id: Uuid, stremio_id: &str) -> Option<Uuid> {
     let next = next_episode(state, stremio_id).await?;
-    let options = search(state, user_id, "series", &next).await?;
     let episode = episode_of(Some("series"), Some(&next));
-    remember_listing(state, episode, &options);
-    let warmable = || options.iter().filter(|o| stream_prewarm::warmable(o));
-    let option = warmable()
-        .find(|o| Some(binge_group(o).as_str()) == group)
-        .or_else(|| warmable().next())?;
+    let lead = state
+        .stremio_leads
+        .get(&(user_id, next.clone()))
+        .map(|l| l.option.clone());
+    // Stremio asks for the listing as the episode starts; without it (an API restart since,
+    // say) the listing it was sent is rebuilt the same way.
+    let lead = match lead {
+        Some(lead) => lead,
+        None => {
+            let mut options = search(state, user_id, "series", &next).await?;
+            arrange(state, user_id, "series", &next, &mut options).await;
+            remember_listing(state, episode, &options);
+            listed(state, user_id, &next, &options);
+            options.into_iter().next()?
+        }
+    };
+    if !stream_prewarm::warmable(&lead) {
+        info!(next, option_id = %lead.id, "stremio: the next episode's lead needs a download, not warming");
+        return None;
+    }
+    let option = &lead;
     let prewarm = stream_prewarm::warm_release(
         state,
         user_id,

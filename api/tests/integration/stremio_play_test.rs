@@ -232,7 +232,7 @@ async fn the_listing_reads_like_torrentio_and_hides_repeats() {
     let hints = &listed[0]["behaviorHints"];
     assert_eq!(hints["filename"], "Stremio.Movie.mkv", "{hints}");
     assert_eq!(hints["videoSize"], 5_000, "{hints}");
-    assert_eq!(hints["bingeGroup"], "kobbler-realdebrid-2160p", "{hints}");
+    assert_eq!(hints["bingeGroup"], "kobbler", "{hints}");
 }
 
 #[tokio::test]

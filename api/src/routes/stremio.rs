@@ -77,7 +77,6 @@ pub struct CachedStremioRedirect {
 struct Hit {
     session_id: Uuid,
     url: String,
-    binge_group: String,
 }
 
 fn check_stremio_cache(state: &AppState, key: &PlayKey) -> Option<Hit> {
@@ -93,7 +92,6 @@ fn check_stremio_cache(state: &AppState, key: &PlayKey) -> Option<Hit> {
             let hit = Hit {
                 session_id: cached.session_id,
                 url: cached.redirect_url.clone(),
-                binge_group: binge_group(&cached.option),
             };
             drop(entry);
             info!(option_id = %option_id, "stremio play cache hit — reusing session");
@@ -223,9 +221,25 @@ async fn put_on_disk_first(
     }
 }
 
-/// Stremio's autoplay picks the next episode's stream from the same group.
-pub(super) fn binge_group(opt: &StreamOption) -> String {
-    format!("kobbler-{}-{}", opt.debrid_provider, resolution(opt))
+/// Order a listing as Stremio is shown it: the release on disk, else the warm one, leads.
+/// Returns the ids listed as on disk and as warm.
+pub(super) async fn arrange(
+    state: &AppState,
+    user_id: Uuid,
+    media_type: &str,
+    id: &str,
+    options: &mut Vec<StreamOption>,
+) -> (Option<String>, Option<String>) {
+    let on_disk = put_on_disk_first(state, media_type, id, options).await;
+    let warm = state
+        .stream_prewarms
+        .warm_option_id(user_id, &format!("stremio:{id}"));
+    if let Some(warm) = &warm
+        && on_disk.is_none()
+    {
+        put_first(options, |o| &o.id == warm);
+    }
+    (on_disk, warm)
 }
 use crate::video_metadata::VideoProviderRegistry;
 
@@ -469,15 +483,7 @@ pub async fn stream(
     let assemble_start = std::time::Instant::now();
     let mut options = search_result.options;
     let episode = episode_of(Some(&media_type), Some(id));
-    let on_disk = put_on_disk_first(&state, &media_type, id, &mut options).await;
-    let warm = state
-        .stream_prewarms
-        .warm_option_id(user_id, &format!("stremio:{id}"));
-    if let Some(warm) = &warm
-        && on_disk.is_none()
-    {
-        put_first(&mut options, |o| &o.id == warm);
-    }
+    let (on_disk, warm) = arrange(&state, user_id, &media_type, id, &mut options).await;
     let streams = stremio_listing::streams(
         &options,
         &stremio_listing::Listing {
@@ -492,6 +498,7 @@ pub async fn stream(
     );
 
     remember_listing(&state, episode, &options);
+    stremio_next::listed(&state, user_id, id, &options);
     timings.assemble_ms = assemble_start.elapsed().as_millis() as u64;
     timings.total_ms = stream_start.elapsed().as_millis() as u64;
     timings.log_summary(streams.len());
@@ -732,19 +739,12 @@ pub async fn play(
 
     let episode = series_episode(&query);
     let key = play_key(&option_id, episode);
-    let watch = |session_id: Uuid, binge_group: String| {
-        stremio_next::watching(
-            &state,
-            session_id,
-            user_id,
-            query.id.as_deref(),
-            episode,
-            binge_group,
-        )
+    let watch = |session_id: Uuid| {
+        stremio_next::watching(&state, session_id, user_id, query.id.as_deref(), episode)
     };
     // Fast path: check cache without locking
     if let Some(hit) = check_stremio_cache(&state, &key) {
-        watch(hit.session_id, hit.binge_group);
+        watch(hit.session_id);
         return Redirect::temporary(&hit.url).into_response();
     }
 
@@ -758,7 +758,7 @@ pub async fn play(
 
     // Double-check: another request may have resolved while we waited
     if let Some(hit) = check_stremio_cache(&state, &key) {
-        watch(hit.session_id, hit.binge_group);
+        watch(hit.session_id);
         return Redirect::temporary(&hit.url).into_response();
     }
 
@@ -794,7 +794,7 @@ pub async fn play(
     if let Some(option) = &primary
         && let Some((sid, redirect_url)) = try_resolve_option(&ctx, option).await
     {
-        watch(sid, binge_group(option));
+        watch(sid);
         played(sid).await;
         return Redirect::temporary(&redirect_url).into_response();
     }
@@ -818,7 +818,7 @@ pub async fn play(
             let listed = primary.as_ref().unwrap_or(alt);
             // Stremio replays this option's URL on every reopen of the stream.
             remember_session(&state, key, listed, &chain[i + 1..], sid, &redirect_url);
-            watch(sid, binge_group(listed));
+            watch(sid);
             played(sid).await;
             return Redirect::temporary(&redirect_url).into_response();
         }

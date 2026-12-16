@@ -191,6 +191,29 @@ async fn stremio_reading_late_into_an_episode_warms_the_next_for_its_play() {
 }
 
 #[tokio::test]
+async fn stremio_warms_the_stream_its_autoplay_was_listed_asking_kobload_nothing() {
+    let pack = pack().await;
+    stremio(&pack).await;
+    let e05 = stremio_play(&pack, &pack.e05).await;
+    // stremio-core fetches the next episode's listing as an episode starts.
+    let autoplay = listed(&pack, &pack.e06).await;
+    let searches = pack.rig.kobload_requests("/stream/search").await.len();
+
+    read_from(&pack, e05, pack.e05.data.len() * 3 / 4).await;
+    wait_until(Duration::from_secs(15), "E06 warm", || {
+        !warm_sessions(&pack).is_empty()
+    })
+    .await;
+
+    assert_eq!(
+        pack.rig.kobload_requests("/stream/search").await.len(),
+        searches,
+        "warming searched kobload again"
+    );
+    assert_eq!(follow(&pack, &autoplay).await, warm_sessions(&pack)[0]);
+}
+
+#[tokio::test]
 async fn stremio_reading_late_after_a_restart_still_warms_the_next_episode() {
     let pack = pack().await;
     stremio(&pack).await;

@@ -180,6 +180,7 @@ pub struct AppState {
         Arc<dashmap::DashMap<routes::stremio::PlayKey, std::sync::Arc<tokio::sync::Mutex<()>>>>,
     /// Series episodes Stremio plays, by session, for warming the next one.
     pub stremio_watches: Arc<dashmap::DashMap<uuid::Uuid, routes::stremio_next::Watch>>,
+    pub stremio_leads: Arc<dashmap::DashMap<(uuid::Uuid, String), routes::stremio_next::Lead>>,
     pub debrid_session_index: Arc<crate::streaming::release_sessions::ReleaseSessions>,
     /// Per-key locks for serializing debrid session creation.
     pub debrid_resolve_locks: Arc<dashmap::DashMap<String, std::sync::Arc<tokio::sync::Mutex<()>>>>,
@@ -2641,6 +2642,7 @@ pub fn create_app_state(
         stremio_play_cache: Arc::new(dashmap::DashMap::new()),
         stremio_resolve_locks: Arc::new(dashmap::DashMap::new()),
         stremio_watches: Arc::default(),
+        stremio_leads: Arc::default(),
         debrid_session_index: Arc::default(),
         debrid_resolve_locks: Arc::new(dashmap::DashMap::new()),
         stream_prewarms: Arc::default(),
