@@ -36,11 +36,16 @@
 			<h1>Shelves</h1>
 			<p class="muted">Your own lists of books.</p>
 		</div>
-		<button class="btn btn-primary" onclick={() => (creating = true)}><Plus size={18} /> New shelf</button>
+		<button class="btn btn-primary" onclick={() => (creating = true)}>
+			<Plus size={18} /> New shelf
+		</button>
 	</header>
 	{#if data.shelves.length === 0}
 		<div class="empty">
-			<p>No shelves yet. Make one, then add books from a book's page or by selecting several on Books.</p>
+			<p>
+				No shelves yet. Make one, then add books from a book's page or by selecting several on
+				Books.
+			</p>
 		</div>
 	{:else}
 		<ul class="grid">
@@ -54,11 +59,24 @@
 {#if creating}
 	<Modal title="New shelf" onClose={() => (creating = false)} width="420px">
 		<form id="new-shelf" onsubmit={create}>
-			<input class="input" bind:value={name} placeholder="Shelf name" aria-label="Shelf name" maxlength="120" />
+			<input
+				class="input"
+				bind:value={name}
+				placeholder="Shelf name"
+				aria-label="Shelf name"
+				maxlength="120"
+			/>
 		</form>
 		{#snippet footer()}
 			<button class="btn btn-quiet" onclick={() => (creating = false)}>Cancel</button>
-			<button class="btn btn-primary" type="submit" form="new-shelf" disabled={busy || !name.trim()}>Create</button>
+			<button
+				class="btn btn-primary"
+				type="submit"
+				form="new-shelf"
+				disabled={busy || !name.trim()}
+			>
+				Create
+			</button>
 		{/snippet}
 	</Modal>
 {/if}

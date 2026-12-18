@@ -55,7 +55,13 @@ export function movieQueryString(q: MovieQuery): Record<string, string | undefin
 
 export const PAGE_SIZE = 60;
 
-export type MoviePage = { cursor?: string; direction?: 'forward' | 'backward'; around?: string; around_before?: number; limit?: number };
+export type MoviePage = {
+	cursor?: string;
+	direction?: 'forward' | 'backward';
+	around?: string;
+	around_before?: number;
+	limit?: number;
+};
 
 export function movieListParams(q: MovieQuery, page: MoviePage = {}) {
 	return {
@@ -79,7 +85,11 @@ export function letterJumpAvailable(q: MovieQuery): boolean {
 
 function shortDate(iso: string, now: Date): string {
 	const d = new Date(iso);
-	return d.toLocaleDateString('en-GB', { day: 'numeric', month: 'short', ...(d.getFullYear() === now.getFullYear() ? {} : { year: 'numeric' }) });
+	return d.toLocaleDateString('en-GB', {
+		day: 'numeric',
+		month: 'short',
+		...(d.getFullYear() === now.getFullYear() ? {} : { year: 'numeric' })
+	});
 }
 
 /** The one line a card shows under its title for the current order. */
@@ -95,7 +105,10 @@ export function sortMeta(m: Movie, sort: MovieSort, now = new Date()): string | 
 			return m.last_watched ? `Watched ${shortDate(m.last_watched, now)}` : 'Never watched';
 		default:
 			if (m.size_bytes == null) return 'No files';
-			return joinMeta(formatBytes(m.size_bytes) || '0 B', m.file_date ? shortDate(m.file_date, now) : null);
+			return joinMeta(
+				formatBytes(m.size_bytes) || '0 B',
+				m.file_date ? shortDate(m.file_date, now) : null
+			);
 	}
 }
 
@@ -107,13 +120,24 @@ export function movieTile(m: Movie, sort: MovieSort, now = new Date()): Tile {
 		meta: sortMeta(m, sort, now),
 		poster: m.poster_url,
 		backdrop: m.backdrop_url,
-		progress: !m.watched && m.watch_position_seconds && m.runtime ? Math.min(100, (m.watch_position_seconds / (m.runtime * 60)) * 100) : null,
-		status: m.is_in_library ? 'library' : m.want_status && m.want_status !== 'none' ? 'wanted' : undefined
+		progress:
+			!m.watched && m.watch_position_seconds && m.runtime
+				? Math.min(100, (m.watch_position_seconds / (m.runtime * 60)) * 100)
+				: null,
+		status: m.is_in_library
+			? 'library'
+			: m.want_status && m.want_status !== 'none'
+				? 'wanted'
+				: undefined
 	};
 }
 
 /** Appends or prepends a page, dropping rows already shown (windows overlap after a letter jump). */
-export function mergePage<T extends { id: string }>(have: T[], page: T[], where: 'append' | 'prepend'): T[] {
+export function mergePage<T extends { id: string }>(
+	have: T[],
+	page: T[],
+	where: 'append' | 'prepend'
+): T[] {
 	const seen = new Set(have.map((m) => m.id));
 	const fresh = page.filter((m) => !seen.has(m.id));
 	return where === 'append' ? [...have, ...fresh] : [...fresh, ...have];

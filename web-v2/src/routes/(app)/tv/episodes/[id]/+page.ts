@@ -1,4 +1,13 @@
-import { getEpisode, getEpisodeCast, getEpisodeFiles, getEpisodeTracks, getEpisodeWatchState, getNextEpisode, getSeason, getTvShow } from '#lib/api/index.js';
+import {
+	getEpisode,
+	getEpisodeCast,
+	getEpisodeFiles,
+	getEpisodeTracks,
+	getEpisodeWatchState,
+	getNextEpisode,
+	getSeason,
+	getTvShow
+} from '#lib/api/index.js';
 import { must } from '#lib/api/load.js';
 
 export async function load({ params }) {

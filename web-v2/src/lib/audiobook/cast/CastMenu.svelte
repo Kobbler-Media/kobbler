@@ -18,7 +18,14 @@
 </script>
 
 <div class="more">
-	<button class="icon-btn ringed" aria-label="Analysis options" aria-haspopup="menu" aria-expanded={open} disabled={busy} onclick={() => (open = !open)}>
+	<button
+		class="icon-btn ringed"
+		aria-label="Analysis options"
+		aria-haspopup="menu"
+		aria-expanded={open}
+		disabled={busy}
+		onclick={() => (open = !open)}
+	>
 		<Ellipsis size={22} />
 	</button>
 	<Menu {open} onClose={() => (open = false)} label="Analysis options" width="300px">

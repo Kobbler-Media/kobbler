@@ -31,7 +31,10 @@
 	onDestroy(() => clearTimeout(typing));
 	function onInput() {
 		clearTimeout(typing);
-		typing = setTimeout(() => goto(link('/people', { q: text.trim() || undefined }), { replace: true, reset: false }), 300);
+		typing = setTimeout(
+			() => goto(link('/people', { q: text.trim() || undefined }), { replace: true, reset: false }),
+			300
+		);
 	}
 
 	async function more() {
@@ -62,9 +65,18 @@
 		<div class="list-tools">
 			<label class="list-search">
 				<Search size={18} aria-hidden="true" />
-				<input class="input" type="search" placeholder="Search people" aria-label="Search people" bind:value={text} oninput={onInput} />
+				<input
+					class="input"
+					type="search"
+					placeholder="Search people"
+					aria-label="Search people"
+					bind:value={text}
+					oninput={onInput}
+				/>
 			</label>
-			{#if auth.canManage}<button class="btn btn-primary" onclick={() => (adding = true)}><Plus size={18} /> Add a person</button>{/if}
+			{#if auth.canManage}<button class="btn btn-primary" onclick={() => (adding = true)}>
+					<Plus size={18} /> Add a person
+				</button>{/if}
 		</div>
 	</header>
 
@@ -73,7 +85,9 @@
 			{#each items as p (p.id)}
 				<li>
 					<a href={route('/people/[id]', { id: p.id })}>
-						<span class="ph"><Art src={p.image_url} alt="" ratio="3 / 4" seed={p.name} position="50% 20%" /></span>
+						<span class="ph">
+							<Art src={p.image_url} alt="" ratio="3 / 4" seed={p.name} position="50% 20%" />
+						</span>
 						<strong>{p.name}</strong>
 					</a>
 				</li>
@@ -81,7 +95,11 @@
 		</ul>
 		<InfiniteScroll hasMore={!!next} {loading} onLoadMore={more} />
 	{:else}
-		<p class="empty">{data.q ? `Nobody matches "${data.q}".` : 'No people yet. They arrive with the cast and crew of your movies and shows.'}</p>
+		<p class="empty">
+			{data.q
+				? `Nobody matches "${data.q}".`
+				: 'No people yet. They arrive with the cast and crew of your movies and shows.'}
+		</p>
 	{/if}
 </div>
 

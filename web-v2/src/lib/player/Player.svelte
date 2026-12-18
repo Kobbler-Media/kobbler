@@ -4,7 +4,13 @@
 	import { page } from '$app/state';
 	import { asset } from '$app/paths';
 	import * as api from '#lib/api/index.js';
-	import type { NextEpisodeInfo, PlaybackSubtitleTrack, SkipSegment, TvEpisode, WatchProgress } from '#lib/api/types.js';
+	import type {
+		NextEpisodeInfo,
+		PlaybackSubtitleTrack,
+		SkipSegment,
+		TvEpisode,
+		WatchProgress
+	} from '#lib/api/types.js';
 	import { auth } from '#lib/state/auth.svelte.js';
 	import { toasts } from '@koblibs/ui';
 	import { off, on, offReconnect, onReconnect } from '#lib/state/events.svelte.js';
@@ -22,11 +28,24 @@
 	import { activeTrackLoudness } from './loudness.js';
 	import type { PlayMeta } from './meta.js';
 	import { engineDeps } from './open.js';
-	import { cropArea, cuePlacement, frameStyle, resolveFit, sessionPicture, videoFrameRect } from './pictureCrop.js';
+	import {
+		cropArea,
+		cuePlacement,
+		frameStyle,
+		resolveFit,
+		sessionPicture,
+		videoFrameRect
+	} from './pictureCrop.js';
 	import { ASPECT_LABELS, prefs } from './prefs.svelte.js';
 	import { createProgressReporter, type ProgressReporter } from './progress.js';
 	import { qualityChip } from './quality.js';
-	import { isLiveKind, progressTarget, resumeHref, startPosition, type PlayRequest } from './request.js';
+	import {
+		isLiveKind,
+		progressTarget,
+		resumeHref,
+		startPosition,
+		type PlayRequest
+	} from './request.js';
 	import { creditsSkipTarget, isVisibleSkipSegment, SEGMENT_LABELS } from './segments.js';
 	import { SubtitleRenderer } from './subtitles.js';
 	import { sections } from './timeline.js';
@@ -103,15 +122,22 @@
 	/** The library title; a Discover stream has none until its first resolve adds it. */
 	const mediaId = $derived(stream ? stream.mediaId : req.id);
 	const session = $derived(engine.session);
-	const position = $derived(casting && castState.media ? castState.media.currentTime : engine.position);
-	const duration = $derived(casting && castState.media?.duration ? castState.media.duration : engine.duration);
+	const position = $derived(
+		casting && castState.media ? castState.media.currentTime : engine.position
+	);
+	const duration = $derived(
+		casting && castState.media?.duration ? castState.media.duration : engine.duration
+	);
 	const chapterSections = $derived(sections(session?.chapters, duration));
 	const segments = $derived(session?.skip_segments ?? []);
 	const activeSkip = $derived(
 		live || casting
 			? null
 			: (segments.find(
-					(s) => s.segment_type !== 'post_credits_scene' && position >= s.start_seconds && position < s.end_seconds - 1
+					(s) =>
+						s.segment_type !== 'post_credits_scene' &&
+						position >= s.start_seconds &&
+						position < s.end_seconds - 1
 				) ?? null)
 	);
 	const showSkip = $derived(activeSkip !== null && activeSkip !== dismissedSkip);
@@ -119,13 +145,27 @@
 	// A stream carries on into episodes that have no file either.
 	const nextPlayable = $derived(!!next && (!!next.file_id || !!stream));
 	const nextHref = $derived(
-		next && nextPlayable ? route('/play/[kind]/[id]', { kind: req.kind, id: next.episode_id }, next.file_id ? { from: 0 } : { from: 0, debrid: 1 }) : null
+		next && nextPlayable
+			? route(
+					'/play/[kind]/[id]',
+					{ kind: req.kind, id: next.episode_id },
+					next.file_id ? { from: 0 } : { from: 0, debrid: 1 }
+				)
+			: null
 	);
 	const showUpNext = $derived(
-		nextPlayable && !upNextHidden && !casting && duration > 0 && (engine.ended || duration - position <= UP_NEXT_LEAD_S)
+		nextPlayable &&
+			!upNextHidden &&
+			!casting &&
+			duration > 0 &&
+			(engine.ended || duration - position <= UP_NEXT_LEAD_S)
 	);
-	const skipEdit = $derived(session && auth.canManage && !stream && !live && !casting ? skipTarget(session, req, api) : null);
-	const canSearchSubs = $derived(!!target && !!mediaId && !!session && engine.managed && !auth.isKids);
+	const skipEdit = $derived(
+		session && auth.canManage && !stream && !live && !casting ? skipTarget(session, req, api) : null
+	);
+	const canSearchSubs = $derived(
+		!!target && !!mediaId && !!session && engine.managed && !auth.isKids
+	);
 	const keep = stream
 		? bindStream(stream, engine, {
 				req: untrack(() => req),
@@ -134,7 +174,9 @@
 				fraction: () => (duration > 0 ? position / duration : 0)
 			})
 		: null;
-	const streamOpening = $derived(!!stream && (engine.phase === 'opening' || engine.phase === 'idle'));
+	const streamOpening = $derived(
+		!!stream && (engine.phase === 'opening' || engine.phase === 'idle')
+	);
 
 	async function badCopy() {
 		panel = null;
@@ -147,14 +189,31 @@
 
 	const crop = $derived(
 		prefs.trimBars && session
-			? cropArea(sessionPicture(session, null), session.subtitles.find((s) => s.track_id === activeSub)?.format)
+			? cropArea(
+					sessionPicture(session, null),
+					session.subtitles.find((s) => s.track_id === activeSub)?.format
+				)
 			: null
 	);
 	const fit = $derived(
-		resolveFit(prefs.aspect, engine.videoWidth * (crop?.width ?? 1), engine.videoHeight * (crop?.height ?? 1), width, height)
+		resolveFit(
+			prefs.aspect,
+			engine.videoWidth * (crop?.width ?? 1),
+			engine.videoHeight * (crop?.height ?? 1),
+			width,
+			height
+		)
 	);
-	const frame = $derived(crop ? videoFrameRect(fit, engine.videoWidth, engine.videoHeight, width, height, crop) : null);
-	const cues = $derived(cueLayout(frame ? cuePlacement(frame, width, height) : null, controls, panel === 'tracks' || panel === 'episodes'));
+	const frame = $derived(
+		crop ? videoFrameRect(fit, engine.videoWidth, engine.videoHeight, width, height, crop) : null
+	);
+	const cues = $derived(
+		cueLayout(
+			frame ? cuePlacement(frame, width, height) : null,
+			controls,
+			panel === 'tracks' || panel === 'episodes'
+		)
+	);
 
 	$effect(() => {
 		const p = cues;
@@ -176,7 +235,8 @@
 	});
 	$effect(() => {
 		const s = engine.session;
-		if (s && video) leveller.apply(video, activeTrackLoudness(s.audio_tracks, engine.activeAudio), prefs.level);
+		if (s && video)
+			leveller.apply(video, activeTrackLoudness(s.audio_tracks, engine.activeAudio), prefs.level);
 	});
 	$effect(() => {
 		const held = !engine.playing || engine.phase !== 'ready' || !!engine.error;
@@ -190,7 +250,13 @@
 	$effect(() => {
 		const id = mediaId;
 		if (target !== 'episode' || !id) return;
-		untrack(() => void api.getNextEpisode(id).then((n) => (next = n)).catch(() => {}));
+		untrack(
+			() =>
+				void api
+					.getNextEpisode(id)
+					.then((n) => (next = n))
+					.catch(() => {})
+		);
 	});
 
 	// Progress is saved from here on, so a reload or a sign-in round trip should resume, not reopen at ?from.
@@ -210,7 +276,8 @@
 			if (!s) return;
 			const current = s.subtitles.find((t) => t.track_id === activeSub);
 			if (activeSub === null && lastSub === null && !subsChosen) {
-				activeSub = s.subtitles.find((t) => t.is_default && t.format !== 'burn_in')?.track_id ?? null;
+				activeSub =
+					s.subtitles.find((t) => t.is_default && t.format !== 'burn_in')?.track_id ?? null;
 			} else if (!current && activeSub !== null) {
 				activeSub = null;
 			}
@@ -247,7 +314,8 @@
 		const s = engine.session;
 		if (!s) return;
 		if (activeSub) void selectSub(null);
-		else void selectSub(lastSub ?? s.subtitles.find((t) => t.format !== 'burn_in')?.track_id ?? null);
+		else
+			void selectSub(lastSub ?? s.subtitles.find((t) => t.format !== 'burn_in')?.track_id ?? null);
 	}
 
 	function onDownloaded(track: PlaybackSubtitleTrack) {
@@ -401,7 +469,14 @@
 			return;
 		}
 		if (p.media_type === 'episode') {
-			void goto(route('/play/[kind]/[id]', { kind: 'episode', id: p.media_id }, { from: p.watched ? 0 : Math.floor(p.position_seconds) }), { replace: true });
+			void goto(
+				route(
+					'/play/[kind]/[id]',
+					{ kind: 'episode', id: p.media_id },
+					{ from: p.watched ? 0 : Math.floor(p.position_seconds) }
+				),
+				{ replace: true }
+			);
 		}
 	}
 
@@ -514,7 +589,10 @@
 		if (seek) {
 			const d = tap.zone === 'back' ? -10 : 10;
 			seekBy(d);
-			seekHint = { zone: tap.zone, seconds: (seekHint?.zone === tap.zone ? seekHint.seconds : 0) + Math.abs(d) };
+			seekHint = {
+				zone: tap.zone,
+				seconds: (seekHint?.zone === tap.zone ? seekHint.seconds : 0) + Math.abs(d)
+			};
 			if (hintTimer) clearTimeout(hintTimer);
 			hintTimer = setTimeout(() => (seekHint = null), 700);
 			return;
@@ -582,11 +660,24 @@
 			// Read at save time: a Discover stream learns its library id from the first resolve.
 			const withId = <T,>(fn: (id: string) => T, none: T): T => (mediaId ? fn(mediaId) : none);
 			progress = createProgressReporter({
-				save: (s) => withId((id) => (target === 'movie' ? api.updateMoviePosition(id, s) : api.updateEpisodePosition(id, s)), Promise.resolve<unknown>(undefined)),
+				save: (s) =>
+					withId(
+						(id) =>
+							target === 'movie'
+								? api.updateMoviePosition(id, s)
+								: api.updateEpisodePosition(id, s),
+						Promise.resolve<unknown>(undefined)
+					),
 				saveOnExit: (s) => withId((id) => api.savePositionKeepalive(target, id, s), undefined),
 				markWatched: () => {
 					const w = { watched: true, watched_at: new Date().toISOString() };
-					return withId((id) => (target === 'movie' ? api.updateMovieWatchState(id, w) : api.updateEpisodeWatchState(id, w)), Promise.resolve<unknown>(undefined));
+					return withId(
+						(id) =>
+							target === 'movie'
+								? api.updateMovieWatchState(id, w)
+								: api.updateEpisodeWatchState(id, w),
+						Promise.resolve<unknown>(undefined)
+					);
 				},
 				position: () => engine.position,
 				duration: () => engine.duration,
@@ -607,7 +698,8 @@
 		const onPipOut = () => (pip = false);
 		v.addEventListener('enterpictureinpicture', onPipIn);
 		v.addEventListener('leavepictureinpicture', onPipOut);
-		pipSupported = !!document.pictureInPictureEnabled && typeof v.requestPictureInPicture === 'function';
+		pipSupported =
+			!!document.pictureInPictureEnabled && typeof v.requestPictureInPicture === 'function';
 		fsSupported = canFullscreen(document.documentElement, v as never);
 		window.addEventListener('keydown', onKey);
 
@@ -629,7 +721,11 @@
 		void syncHandoff(true);
 		mediaSession();
 		if (target === 'episode') {
-			if (meta.seasonId) void api.getSeason(meta.seasonId).then((s) => (episodes = s.episodes)).catch(() => {});
+			if (meta.seasonId)
+				void api
+					.getSeason(meta.seasonId)
+					.then((s) => (episodes = s.episodes))
+					.catch(() => {});
 		}
 
 		return () => {
@@ -673,7 +769,6 @@
 	role="application"
 	aria-label="{meta.title} player"
 >
-	<!-- svelte-ignore a11y_media_has_caption: captions come from the session's tracks, added at runtime -->
 	<video
 		bind:this={video}
 		class:framed={!!frame}
@@ -682,7 +777,8 @@
 		playsinline
 	></video>
 
-	<!-- svelte-ignore a11y_no_static_element_interactions: the picture itself; keyboard users have Space -->
+	<!-- The picture itself; keyboard users have Space. -->
+	<!-- svelte-ignore a11y_no_static_element_interactions -->
 	<div class="surface" onpointerup={onSurface}></div>
 
 	{#if casting}
@@ -700,7 +796,9 @@
 			{backHref}
 			{backLabel}
 			{onBack}
-			cast={castState.available ? { connected: castState.connected, device: castState.deviceName } : null}
+			cast={castState.available
+				? { connected: castState.connected, device: castState.deviceName }
+				: null}
 			onCast={toggleCast}
 			{pip}
 			onPip={pipSupported ? togglePip : null}
@@ -760,7 +858,12 @@
 						onTrimBars={(on) => prefs.setTrimBars(on)}
 						onFixSkips={skipEdit ? () => (panel = 'skips') : null}
 					>
-						{#if stream}<StreamMenu {stream} {keep} showRelease={auth.canManage} onBadCopy={badCopy} />{/if}
+						{#if stream}<StreamMenu
+								{stream}
+								{keep}
+								showRelease={auth.canManage}
+								onBadCopy={badCopy}
+							/>{/if}
 					</SettingsMenu>
 				{/snippet}
 			</ControlBar>
@@ -769,7 +872,8 @@
 
 	<StatusOverlay
 		art={meta.art}
-		starting={engine.phase !== 'ready' || (engine.waiting && engine.mediaTime === 0 && !engine.playing)}
+		starting={engine.phase !== 'ready' ||
+			(engine.waiting && engine.mediaTime === 0 && !engine.playing)}
 		busy={!streamOpening && (engine.phase === 'opening' || (engine.waiting && !engine.startHeld))}
 		note={stream?.note ?? engine.startNote}
 		error={engine.error}
@@ -782,7 +886,9 @@
 	{/if}
 
 	{#if seekHint}
-		<div class="seek-hint {seekHint.zone}" aria-hidden="true">{seekHint.zone === 'back' ? '−' : '+'}{seekHint.seconds} s</div>
+		<div class="seek-hint {seekHint.zone}" aria-hidden="true">
+			{seekHint.zone === 'back' ? '−' : '+'}{seekHint.seconds} s
+		</div>
 	{/if}
 
 	{#if showSkip && activeSkip}
@@ -806,7 +912,9 @@
 			subtitles={session.subtitles}
 			activeSubtitle={activeSub}
 			delay={subDelay}
-			search={canSearchSubs && target && mediaId && session ? { mediaType: target, mediaId, sessionId: session.session_id } : null}
+			search={canSearchSubs && target && mediaId && session
+				? { mediaType: target, mediaId, sessionId: session.session_id }
+				: null}
 			onAudio={(i) => void engine.switchAudio(i)}
 			onSubtitle={(id) => void selectSub(id)}
 			onDelay={(d) => (subDelay = d)}
@@ -834,7 +942,12 @@
 		<EpisodesPanel
 			{episodes}
 			currentId={req.id}
-			hrefFor={(ep) => route('/play/[kind]/[id]', { kind: req.kind, id: ep.id }, stream && !ep.is_in_library ? { debrid: 1 } : undefined)}
+			hrefFor={(ep) =>
+				route(
+					'/play/[kind]/[id]',
+					{ kind: req.kind, id: ep.id },
+					stream && !ep.is_in_library ? { debrid: 1 } : undefined
+				)}
 			onClose={() => (panel = null)}
 		/>
 	{/if}
@@ -895,7 +1008,13 @@
 		position: absolute;
 		inset: 0;
 		pointer-events: none;
-		background: linear-gradient(180deg, rgba(0, 0, 0, 0.72) 0, transparent 22%, transparent 58%, rgba(0, 0, 0, 0.85) 100%);
+		background: linear-gradient(
+			180deg,
+			rgba(0, 0, 0, 0.72) 0,
+			transparent 22%,
+			transparent 58%,
+			rgba(0, 0, 0, 0.85) 100%
+		);
 	}
 	.bottom {
 		position: absolute;

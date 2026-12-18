@@ -1,4 +1,6 @@
 <script lang="ts">
+  import { getAuthState } from '#lib/stores/auth.svelte.js';
+  const authState = getAuthState();
   import type { TvSeason } from '#lib/types.js';
   import { getWantStatusDisplay, hasOutstandingWants } from '#lib/utils/want-status.js';
   import { SearchSelect } from '@koblibs/ui';
@@ -20,12 +22,16 @@
     leagueTitle,
     onEventClick,
     onPlayEvent,
-    onWantSeason,
-    onUnwantSeason,
-    onAutoWantChange,
+    onWantSeason: wantSeasonProp,
+    onUnwantSeason: unwantSeasonProp,
+    onAutoWantChange: autoWantChangeProp,
     onEdit,
     onDelete
   }: Props = $props();
+
+  const onWantSeason = $derived(authState.canManageContent ? wantSeasonProp : undefined);
+  const onUnwantSeason = $derived(authState.canManageContent ? unwantSeasonProp : undefined);
+  const onAutoWantChange = $derived(authState.canManageContent ? autoWantChangeProp : undefined);
 
   const sortedEvents = $derived(
     [...season.episodes].sort((a, b) => a.episode_sort_order - b.episode_sort_order)

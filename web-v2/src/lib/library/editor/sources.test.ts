@@ -1,5 +1,19 @@
 import { describe, expect, it } from 'vitest';
-import { COMBINE, CURRENT, EDITED, changedKeys, combined, compareRows, formValue, optionsFor, pickedOption, same, useAll, type FieldSpec, type Source } from './sources.js';
+import {
+	COMBINE,
+	CURRENT,
+	EDITED,
+	changedKeys,
+	combined,
+	compareRows,
+	formValue,
+	optionsFor,
+	pickedOption,
+	same,
+	useAll,
+	type FieldSpec,
+	type Source
+} from './sources.js';
 
 const title: FieldSpec = { key: 'title', label: 'Title', kind: 'text' };
 const year: FieldSpec = { key: 'year', label: 'Year', kind: 'text' };
@@ -7,9 +21,35 @@ const overview: FieldSpec = { key: 'description', label: 'Description', kind: 'l
 const genres: FieldSpec = { key: 'genres', label: 'Genres', kind: 'list', combine: true };
 const poster: FieldSpec = { key: 'poster', label: 'Poster', kind: 'art' };
 
-const current = { title: 'The Bear', year: '2022', description: 'A chef comes home.', genres: 'Drama', poster: '/api/v1/admin/tv/shows/1/poster' };
-const tmdb: Source = { id: 'tmdb', label: 'TMDB', values: { title: 'The Bear', year: '2022', description: 'Carmy comes home to Chicago.', genres: ['Comedy', 'Drama'], poster: 'https://img/tmdb.jpg' } };
-const tvdb: Source = { id: 'tvdb', label: 'TVDB', values: { title: 'The Bear', year: '', description: 'A young chef returns.', genres: ['drama', 'Food'], poster: null } };
+const current = {
+	title: 'The Bear',
+	year: '2022',
+	description: 'A chef comes home.',
+	genres: 'Drama',
+	poster: '/api/v1/admin/tv/shows/1/poster'
+};
+const tmdb: Source = {
+	id: 'tmdb',
+	label: 'TMDB',
+	values: {
+		title: 'The Bear',
+		year: '2022',
+		description: 'Carmy comes home to Chicago.',
+		genres: ['Comedy', 'Drama'],
+		poster: 'https://img/tmdb.jpg'
+	}
+};
+const tvdb: Source = {
+	id: 'tvdb',
+	label: 'TVDB',
+	values: {
+		title: 'The Bear',
+		year: '',
+		description: 'A young chef returns.',
+		genres: ['drama', 'Food'],
+		poster: null
+	}
+};
 
 describe('same', () => {
 	it.each([
@@ -26,7 +66,11 @@ describe('same', () => {
 
 describe('combined', () => {
 	it('keeps the first spelling and the order things were met', () => {
-		expect(combined(['Drama', ['Comedy', 'Drama'], 'drama, Food'])).toEqual(['Drama', 'Comedy', 'Food']);
+		expect(combined(['Drama', ['Comedy', 'Drama'], 'drama, Food'])).toEqual([
+			'Drama',
+			'Comedy',
+			'Food'
+		]);
 	});
 });
 
@@ -43,7 +87,10 @@ describe('optionsFor', () => {
 		expect(optionsFor(year, current, [tmdb, tvdb]).map((o) => o.id)).toEqual([CURRENT, 'tmdb']);
 	});
 	it('offers no combination when only one list has anything', () => {
-		expect(optionsFor(genres, { ...current, genres: '' }, [tmdb]).map((o) => o.id)).toEqual([CURRENT, 'tmdb']);
+		expect(optionsFor(genres, { ...current, genres: '' }, [tmdb]).map((o) => o.id)).toEqual([
+			CURRENT,
+			'tmdb'
+		]);
 	});
 });
 
@@ -79,8 +126,16 @@ describe('useAll', () => {
 
 describe('formValue', () => {
 	it('keeps titles with commas whole', () => {
-		const titles: FieldSpec = { key: 'alternate_titles', label: 'Other titles', kind: 'list', combine: true, array: true };
-		expect(formValue(titles, ['Crouching Tiger, Hidden Dragon'])).toEqual(['Crouching Tiger, Hidden Dragon']);
+		const titles: FieldSpec = {
+			key: 'alternate_titles',
+			label: 'Other titles',
+			kind: 'list',
+			combine: true,
+			array: true
+		};
+		expect(formValue(titles, ['Crouching Tiger, Hidden Dragon'])).toEqual([
+			'Crouching Tiger, Hidden Dragon'
+		]);
 		expect(formValue(genres, ['Comedy', 'Drama'])).toBe('Comedy, Drama');
 	});
 });
@@ -88,7 +143,11 @@ describe('formValue', () => {
 describe('changedKeys', () => {
 	it('ignores whitespace and list order', () => {
 		const specs = [title, year, overview, genres];
-		expect(changedKeys(specs, { ...current, title: 'The Bear ', genres: 'Drama' }, current)).toEqual([]);
-		expect(changedKeys(specs, { ...current, description: 'New', genres: 'Drama, Food' }, current)).toEqual(['description', 'genres']);
+		expect(
+			changedKeys(specs, { ...current, title: 'The Bear ', genres: 'Drama' }, current)
+		).toEqual([]);
+		expect(
+			changedKeys(specs, { ...current, description: 'New', genres: 'Drama, Food' }, current)
+		).toEqual(['description', 'genres']);
 	});
 });

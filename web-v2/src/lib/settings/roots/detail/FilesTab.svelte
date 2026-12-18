@@ -16,10 +16,18 @@
 		searchMediaRootFiles
 	} from '#lib/api/media-roots.js';
 	import type { DirectoryEntry, MediaRoot } from '#lib/api/types.js';
-	import { toasts, Confirm, Menu, SectionCard } from '@koblibs/ui';
+	import { toasts, Confirm, Menu, SectionCard, errorText } from '@koblibs/ui';
 	import { crumbs } from '../crumbs.js';
 	import FileItem from './FileItem.svelte';
-	import { STATUS_FILTERS, needsMatch, plural, rowFromLite, rowFromSearch, statusLabel, type FileRow } from './labels.js';
+	import {
+		STATUS_FILTERS,
+		needsMatch,
+		plural,
+		rowFromLite,
+		rowFromSearch,
+		statusLabel,
+		type FileRow
+	} from './labels.js';
 
 	let {
 		root,
@@ -57,11 +65,21 @@
 	let busy = $state(false);
 	let toolsOpen = $state(false);
 	let dirMenu = $state('');
-	let asking = $state<{ title: string; message: string; label: string; run: () => Promise<void> } | null>(null);
+	let asking = $state<{
+		title: string;
+		message: string;
+		label: string;
+		run: () => Promise<void>;
+	} | null>(null);
 
 	const allCount = $derived(Object.values(counts).reduce((a, b) => a + b, 0));
 	const shown = $derived(activeQuery && status ? rows.filter((r) => r.status === status) : rows);
-	const trail = $derived(crumbs('/' + dir).map((c, i) => ({ name: i === 0 ? 'All folders' : c.name, path: c.path.slice(1) })));
+	const trail = $derived(
+		crumbs('/' + dir).map((c, i) => ({
+			name: i === 0 ? 'All folders' : c.name,
+			path: c.path.slice(1)
+		}))
+	);
 	const allSelected = $derived(shown.length > 0 && shown.every((r) => selected.has(r.id)));
 
 	let gen = 0;
@@ -81,7 +99,12 @@
 			} else if (mode === 'folders') {
 				const [d, f] = await Promise.all([
 					append ? Promise.resolve(dirs) : listMediaRootDirectories(root.id, dir || undefined),
-					listMediaRootFilesLite(root.id, { directory: dir, status: status || undefined, limit: PAGE, offset })
+					listMediaRootFilesLite(root.id, {
+						directory: dir,
+						status: status || undefined,
+						limit: PAGE,
+						offset
+					})
 				]);
 				if (g !== gen) return;
 				dirs = [...d].sort((a, b) => a.name.localeCompare(b.name));
@@ -90,7 +113,11 @@
 				more = f.items.length === PAGE;
 				total = rows.length;
 			} else {
-				const f = await listMediaRootFilesLite(root.id, { status: status || undefined, limit: PAGE, offset });
+				const f = await listMediaRootFilesLite(root.id, {
+					status: status || undefined,
+					limit: PAGE,
+					offset
+				});
 				if (g !== gen) return;
 				const items = f.items.map(rowFromLite);
 				rows = append ? [...rows, ...items] : items;
@@ -101,7 +128,7 @@
 			if (!append) selected = new Set();
 		} catch (e) {
 			if (g !== gen) return;
-			loadError = e instanceof Error ? e.message : 'Could not load the files.';
+			loadError = errorText(e, 'Could not load the files.');
 		} finally {
 			if (g === gen) loading = false;
 		}
@@ -139,20 +166,35 @@
 		}
 	}
 
-	const label = (ids: string[]) => (ids.length === 1 ? (rows.find((r) => r.id === ids[0])?.name ?? '1 file') : plural(ids.length, 'file'));
+	const label = (ids: string[]) =>
+		ids.length === 1
+			? (rows.find((r) => r.id === ids[0])?.name ?? '1 file')
+			: plural(ids.length, 'file');
 
 	function bulk(kind: 'ignore' | 'rematch') {
 		const ids = [...selected];
 		const n = plural(ids.length, 'file');
-		if (kind === 'ignore') void act(() => bulkIgnoreMediaRootFiles(ids), `Ignored ${n}`, 'Could not ignore those files');
-		else void act(() => bulkRematchMediaRootFiles(ids), `Matching ${n} again`, 'Could not match those files again');
+		if (kind === 'ignore')
+			void act(() => bulkIgnoreMediaRootFiles(ids), `Ignored ${n}`, 'Could not ignore those files');
+		else
+			void act(
+				() => bulkRematchMediaRootFiles(ids),
+				`Matching ${n} again`,
+				'Could not match those files again'
+			);
 	}
 
 	// Without a filter the server skips added, ignored and waiting files.
-	const rereadCount = $derived(status ? (counts[status] ?? 0) : allCount - (counts.added ?? 0) - (counts.ignored ?? 0) - (counts.pending ?? 0));
+	const rereadCount = $derived(
+		status
+			? (counts[status] ?? 0)
+			: allCount - (counts.added ?? 0) - (counts.ignored ?? 0) - (counts.pending ?? 0)
+	);
 
 	function reinterpret() {
-		const which = status ? `${statusLabel(status).toLowerCase()} files` : 'files not yet in the library';
+		const which = status
+			? `${statusLabel(status).toLowerCase()} files`
+			: 'files not yet in the library';
 		asking = {
 			title: 'Read file names again?',
 			message: `What was read from the names of ${plural(rereadCount, 'file')} (${which}) and their match suggestions is cleared, then they are read and matched again.${status === 'added' ? ' Titles already in the library stay, but these files go back to waiting until they match again.' : ''}`,
@@ -167,7 +209,10 @@
 
 	function folderAction(d: DirectoryEntry, action: 'ignore' | 'rematch') {
 		asking = {
-			title: action === 'ignore' ? `Ignore everything in ${d.name}?` : `Match everything in ${d.name} again?`,
+			title:
+				action === 'ignore'
+					? `Ignore everything in ${d.name}?`
+					: `Match everything in ${d.name} again?`,
 			message:
 				action === 'ignore'
 					? `All ${plural(d.file_count, 'file')} in this folder and the folders inside it are ignored. Titles already in the library stay.`
@@ -175,7 +220,11 @@
 			label: action === 'ignore' ? 'Ignore folder' : 'Match again',
 			run: async () => {
 				const r = await directoryAction(root.id, d.path, action);
-				toasts.show(action === 'ignore' ? `Ignored ${plural(r.count, 'file')}` : `Matching ${plural(r.count, 'file')} again`);
+				toasts.show(
+					action === 'ignore'
+						? `Ignored ${plural(r.count, 'file')}`
+						: `Matching ${plural(r.count, 'file')} again`
+				);
 				await Promise.all([invalidateAll(), load()]);
 			}
 		};
@@ -185,10 +234,23 @@
 <SectionCard id="root-file-list" title="Files">
 	{#snippet actions()}
 		<div class="more">
-			<button type="button" class="icon-btn" aria-label="More file actions" aria-haspopup="menu" aria-expanded={toolsOpen} onclick={() => (toolsOpen = !toolsOpen)}><Ellipsis size={20} /></button>
+			<button
+				type="button"
+				class="icon-btn"
+				aria-label="More file actions"
+				aria-haspopup="menu"
+				aria-expanded={toolsOpen}
+				onclick={() => (toolsOpen = !toolsOpen)}
+			>
+				<Ellipsis size={20} />
+			</button>
 			<Menu open={toolsOpen} onClose={() => (toolsOpen = false)} label="File list actions">
 				<button role="menuitem" type="button" disabled={!rereadCount} onclick={reinterpret}>
-					Read {status ? statusLabel(status).toLowerCase() + ' ' : ''}file names again<span class="hint">{rereadCount}</span>
+					Read {status ? statusLabel(status).toLowerCase() + ' ' : ''}file names again<span
+						class="hint"
+					>
+						{rereadCount}
+					</span>
 				</button>
 			</Menu>
 		</div>
@@ -198,19 +260,33 @@
 		<label class="search">
 			<Search size={18} />
 			<span class="sr-only">Search files</span>
-			<input class="input" type="search" placeholder="Search file names" value={query} oninput={(e) => onQuery(e.currentTarget.value)} />
+			<input
+				class="input"
+				type="search"
+				placeholder="Search file names"
+				value={query}
+				oninput={(e) => onQuery(e.currentTarget.value)}
+			/>
 		</label>
 		<div class="seg" role="group" aria-label="View">
-			<button type="button" aria-pressed={mode === 'list'} onclick={() => (mode = 'list')}>All files</button>
-			<button type="button" aria-pressed={mode === 'folders'} onclick={() => (mode = 'folders')}>By folder</button>
+			<button type="button" aria-pressed={mode === 'list'} onclick={() => (mode = 'list')}>
+				All files
+			</button>
+			<button type="button" aria-pressed={mode === 'folders'} onclick={() => (mode = 'folders')}>
+				By folder
+			</button>
 		</div>
 	</div>
 
 	<div class="chips" role="group" aria-label="Filter by status">
-		<button type="button" class="chip" aria-pressed={status === ''} onclick={() => (status = '')}>All <span>{allCount.toLocaleString()}</span></button>
+		<button type="button" class="chip" aria-pressed={status === ''} onclick={() => (status = '')}>
+			All <span>{allCount.toLocaleString()}</span>
+		</button>
 		{#each STATUS_FILTERS as s (s)}
 			{#if counts[s]}
-				<button type="button" class="chip" aria-pressed={status === s} onclick={() => (status = s)}>{statusLabel(s)} <span>{counts[s].toLocaleString()}</span></button>
+				<button type="button" class="chip" aria-pressed={status === s} onclick={() => (status = s)}>
+					{statusLabel(s)} <span>{counts[s].toLocaleString()}</span>
+				</button>
 			{/if}
 		{/each}
 	</div>
@@ -219,7 +295,14 @@
 		<nav class="trail" aria-label="Folder">
 			{#each trail as c, i (c.path)}
 				{#if i > 0}<span class="sep" aria-hidden="true">/</span>{/if}
-				<button type="button" class="crumb" aria-current={c.path === dir ? 'location' : undefined} onclick={() => (dir = c.path)}>{c.name}</button>
+				<button
+					type="button"
+					class="crumb"
+					aria-current={c.path === dir ? 'location' : undefined}
+					onclick={() => (dir = c.path)}
+				>
+					{c.name}
+				</button>
 			{/each}
 		</nav>
 	{/if}
@@ -227,25 +310,74 @@
 	{#if selected.size}
 		<div class="bulk" role="toolbar" aria-label="Selected files">
 			<span class="count">{selected.size} selected</span>
-			<button type="button" class="btn btn-quiet btn-sm" disabled={busy} onclick={() => onresolve([...selected], label([...selected]))}>Find a match</button>
-			<button type="button" class="btn btn-quiet btn-sm" disabled={busy} onclick={() => onreassign([...selected], label([...selected]))}>Match to a title</button>
-			<button type="button" class="btn btn-quiet btn-sm" disabled={busy} onclick={() => bulk('rematch')}>Match again</button>
-			<button type="button" class="btn btn-quiet btn-sm" disabled={busy} onclick={() => bulk('ignore')}>Ignore</button>
-			<button type="button" class="btn btn-quiet btn-sm" onclick={() => (selected = new Set())}>Clear</button>
+			<button
+				type="button"
+				class="btn btn-quiet btn-sm"
+				disabled={busy}
+				onclick={() => onresolve([...selected], label([...selected]))}
+			>
+				Find a match
+			</button>
+			<button
+				type="button"
+				class="btn btn-quiet btn-sm"
+				disabled={busy}
+				onclick={() => onreassign([...selected], label([...selected]))}
+			>
+				Match to a title
+			</button>
+			<button
+				type="button"
+				class="btn btn-quiet btn-sm"
+				disabled={busy}
+				onclick={() => bulk('rematch')}
+			>
+				Match again
+			</button>
+			<button
+				type="button"
+				class="btn btn-quiet btn-sm"
+				disabled={busy}
+				onclick={() => bulk('ignore')}
+			>
+				Ignore
+			</button>
+			<button type="button" class="btn btn-quiet btn-sm" onclick={() => (selected = new Set())}>
+				Clear
+			</button>
 		</div>
 	{/if}
 
 	{#if loadError}
-		<p class="err" role="alert">Could not load the files: {loadError} <button type="button" class="btn btn-quiet btn-sm" onclick={() => load()}>Try again</button></p>
+		<p class="err" role="alert">
+			Could not load the files: {loadError}
+			<button type="button" class="btn btn-quiet btn-sm" onclick={() => load()}>Try again</button>
+		</p>
 	{:else}
 		<div class="head">
 			<label class="all">
-				<input type="checkbox" checked={allSelected} disabled={!shown.length} onchange={() => (selected = allSelected ? new Set() : new Set(shown.map((r) => r.id)))} />
+				<input
+					type="checkbox"
+					checked={allSelected}
+					disabled={!shown.length}
+					onchange={() => (selected = allSelected ? new Set() : new Set(shown.map((r) => r.id)))}
+				/>
 				<span>Select all</span>
 			</label>
-			<button type="button" class="link" disabled={!shown.some((r) => needsMatch(r.status))} onclick={() => (selected = new Set(shown.filter((r) => needsMatch(r.status)).map((r) => r.id)))}>Select files that need a match</button>
+			<button
+				type="button"
+				class="link"
+				disabled={!shown.some((r) => needsMatch(r.status))}
+				onclick={() =>
+					(selected = new Set(shown.filter((r) => needsMatch(r.status)).map((r) => r.id)))}
+			>
+				Select files that need a match
+			</button>
 			<span class="muted shown">
-				{#if loading}Loading…{:else if activeQuery}{plural(shown.length, 'result')}{:else if mode === 'list'}Showing {rows.length.toLocaleString()} of {total.toLocaleString()}{/if}
+				{#if loading}Loading…{:else if activeQuery}{plural(
+						shown.length,
+						'result'
+					)}{:else if mode === 'list'}Showing {rows.length.toLocaleString()} of {total.toLocaleString()}{/if}
 			</span>
 		</div>
 		<ul class="list" aria-busy={loading}>
@@ -254,14 +386,36 @@
 					<button type="button" class="dirbtn" onclick={() => (dir = d.path)}>
 						<Folder size={20} />
 						<span class="dname">{d.name}</span>
-						<span class="muted dsub">{plural(d.file_count, 'file')}{d.unmatched_count + d.ambiguous_count ? ` · ${d.unmatched_count + d.ambiguous_count} need a match` : ''}{d.review_count ? ` · ${d.review_count} ready to add` : ''}</span>
+						<span class="muted dsub">
+							{plural(d.file_count, 'file')}{d.unmatched_count + d.ambiguous_count
+								? ` · ${d.unmatched_count + d.ambiguous_count} need a match`
+								: ''}{d.review_count ? ` · ${d.review_count} ready to add` : ''}
+						</span>
 					</button>
 					<div class="more">
-						<button type="button" class="icon-btn" aria-label="More for {d.name}" aria-haspopup="menu" aria-expanded={dirMenu === d.path} onclick={() => (dirMenu = dirMenu === d.path ? '' : d.path)}><Ellipsis size={20} /></button>
+						<button
+							type="button"
+							class="icon-btn"
+							aria-label="More for {d.name}"
+							aria-haspopup="menu"
+							aria-expanded={dirMenu === d.path}
+							onclick={() => (dirMenu = dirMenu === d.path ? '' : d.path)}
+						>
+							<Ellipsis size={20} />
+						</button>
 						<Menu open={dirMenu === d.path} onClose={() => (dirMenu = '')} label="Folder actions">
-							<button role="menuitem" type="button" onclick={() => folderAction(d, 'rematch')}>Match everything again</button>
+							<button role="menuitem" type="button" onclick={() => folderAction(d, 'rematch')}>
+								Match everything again
+							</button>
 							<hr />
-							<button role="menuitem" type="button" class="danger" onclick={() => folderAction(d, 'ignore')}>Ignore this folder</button>
+							<button
+								role="menuitem"
+								type="button"
+								class="danger"
+								onclick={() => folderAction(d, 'ignore')}
+							>
+								Ignore this folder
+							</button>
 						</Menu>
 					</div>
 				</li>
@@ -276,17 +430,42 @@
 					oninfo={() => oninfo(row.id)}
 					onresolve={() => onresolve([row.id], row.name)}
 					onreassign={() => onreassign([row.id], row.name)}
-					onadd={() => act(() => addMediaRootFileToLibrary(row.id), `Added ${row.name}`, 'Could not add that file')}
-					onrematch={() => act(() => rematchMediaRootFile(row.id), `Matching ${row.name} again`, 'Could not match that file again')}
-					onignore={() => act(() => ignoreMediaRootFile(row.id), `Ignored ${row.name}`, 'Could not ignore that file')}
+					onadd={() =>
+						act(
+							() => addMediaRootFileToLibrary(row.id),
+							`Added ${row.name}`,
+							'Could not add that file'
+						)}
+					onrematch={() =>
+						act(
+							() => rematchMediaRootFile(row.id),
+							`Matching ${row.name} again`,
+							'Could not match that file again'
+						)}
+					onignore={() =>
+						act(
+							() => ignoreMediaRootFile(row.id),
+							`Ignored ${row.name}`,
+							'Could not ignore that file'
+						)}
 				/>
 			{/each}
 		</ul>
 		{#if !loading && !shown.length && !dirs.length}
-			<p class="empty">{activeQuery ? 'No files match that search.' : status ? `No files are ${statusLabel(status).toLowerCase()}.` : 'No files here.'}</p>
+			<p class="empty">
+				{activeQuery
+					? 'No files match that search.'
+					: status
+						? `No files are ${statusLabel(status).toLowerCase()}.`
+						: 'No files here.'}
+			</p>
 		{/if}
 		{#if more}
-			<div class="foot"><button type="button" class="btn btn-quiet" disabled={loading} onclick={() => load(true)}>{loading ? 'Loading…' : 'Show more'}</button></div>
+			<div class="foot">
+				<button type="button" class="btn btn-quiet" disabled={loading} onclick={() => load(true)}>
+					{loading ? 'Loading…' : 'Show more'}
+				</button>
+			</div>
 		{/if}
 	{/if}
 </SectionCard>

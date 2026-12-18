@@ -28,7 +28,10 @@
 
 	async function load() {
 		try {
-			const [w, r] = await Promise.all([api.listIngestQueue({ status: 'waiting', limit: 500 }), api.listIngestQueue({ status: 'rejected', limit: 500 })]);
+			const [w, r] = await Promise.all([
+				api.listIngestQueue({ status: 'waiting', limit: 500 }),
+				api.listIngestQueue({ status: 'rejected', limit: 500 })
+			]);
 			waiting = w.groups;
 			rejected = r.groups;
 			sel = sel.filter((id) => waiting.some((g) => primary(g).id === id));
@@ -60,28 +63,55 @@
 		const input = e.currentTarget as HTMLInputElement;
 		const files = [...(input.files ?? [])];
 		input.value = '';
-		for (const f of files) await act(() => api.uploadIngestBook(f), `Uploaded ${f.name}`, `Could not upload ${f.name}`);
+		for (const f of files)
+			await act(() => api.uploadIngestBook(f), `Uploaded ${f.name}`, `Could not upload ${f.name}`);
 	}
 
 	const list = $derived(showRejected ? rejected : waiting);
 	// A row holds every format of one file; rejecting the row rejects them all.
-	const allFiles = (gs: IngestQueueGroup[], ids: string[]) => gs.filter((g) => ids.includes(primary(g).id)).flatMap((g) => g.items.map((i) => i.id));
+	const allFiles = (gs: IngestQueueGroup[], ids: string[]) =>
+		gs.filter((g) => ids.includes(primary(g).id)).flatMap((g) => g.items.map((i) => i.id));
 	const books = (ids: string[]) => waiting.map(primary).filter((b) => ids.includes(b.id));
-	const toggle = (id: string) => (sel = sel.includes(id) ? sel.filter((x) => x !== id) : [...sel, id]);
+	const toggle = (id: string) =>
+		(sel = sel.includes(id) ? sel.filter((x) => x !== id) : [...sel, id]);
 	const accept = '.epub,.mobi,.azw,.azw3,.pdf,.cbz,.cbr,.fb2,.kepub,.m4b,.mp3,.m4a';
 </script>
 
 <section class="arrived" aria-label="Books sent in">
 	<div class="head">
 		<div>
-			<p class="muted">Uploads, the Calibre plugin, downloads and finished full-cast renders. Check the details, then add them to the library.</p>
+			<p class="muted">
+				Uploads, the Calibre plugin, downloads and finished full-cast renders. Check the details,
+				then add them to the library.
+			</p>
 		</div>
 		<div class="tools">
 			{#if rejected.length}
-				<button type="button" class="btn btn-quiet btn-sm" aria-pressed={showRejected} onclick={() => (showRejected = !showRejected)}>{showRejected ? 'Back to waiting' : `Rejected · ${rejected.length}`}</button>
+				<button
+					type="button"
+					class="btn btn-quiet btn-sm"
+					aria-pressed={showRejected}
+					onclick={() => (showRejected = !showRejected)}
+				>
+					{showRejected ? 'Back to waiting' : `Rejected · ${rejected.length}`}
+				</button>
 			{/if}
-			<button type="button" class="btn btn-quiet btn-sm" disabled={busy} onclick={() => fileInput?.click()}><Upload size={16} /> Upload</button>
-			<input bind:this={fileInput} class="sr-only" type="file" multiple {accept} onchange={upload} />
+			<button
+				type="button"
+				class="btn btn-quiet btn-sm"
+				disabled={busy}
+				onclick={() => fileInput?.click()}
+			>
+				<Upload size={16} /> Upload
+			</button>
+			<input
+				bind:this={fileInput}
+				class="sr-only"
+				type="file"
+				multiple
+				{accept}
+				onchange={upload}
+			/>
 		</div>
 	</div>
 
@@ -90,21 +120,57 @@
 			{#each list as g (g.primary_item_id)}
 				{@const b = primary(g)}
 				<li class:on={sel.includes(b.id)}>
-					{#if !showRejected}<Tick on={sel.includes(b.id)} label="Select {displayTitle(b)}" onclick={() => toggle(b.id)} />{/if}
+					{#if !showRejected}<Tick
+							on={sel.includes(b.id)}
+							label="Select {displayTitle(b)}"
+							onclick={() => toggle(b.id)}
+						/>{/if}
 					<button type="button" class="main" onclick={() => (reviewing = b.id)}>
-						<span class="cover"><Art src={b.cover_url} alt="" seed={displayTitle(b)} ratio="2/3" /></span>
+						<span class="cover">
+							<Art src={b.cover_url} alt="" seed={displayTitle(b)} ratio="2/3" />
+						</span>
 						<span class="t">
 							<strong>{displayTitle(b)}</strong>
-							<span class="muted">{joinMeta(byline(b), g.formats.join(', '), formatBytes(b.ingest_info?.file_size), ago(b.created_at))}</span>
-							{#if b.ingest_status === 'error'}<span class="err">{b.ingest_info?.conversion_error ?? 'Could not read this file'}</span>{/if}
+							<span class="muted">
+								{joinMeta(
+									byline(b),
+									g.formats.join(', '),
+									formatBytes(b.ingest_info?.file_size),
+									ago(b.created_at)
+								)}
+							</span>
+							{#if b.ingest_status === 'error'}<span class="err">
+									{b.ingest_info?.conversion_error ?? 'Could not read this file'}
+								</span>{/if}
 						</span>
 					</button>
 					<div class="acts">
 						{#if showRejected}
-							<button type="button" class="btn btn-quiet btn-sm" disabled={busy} onclick={() => act(() => Promise.all(g.items.map((i) => api.restoreIngestQueueItem(i.id))), 'Back in Sent in', 'Could not restore')}>Restore</button>
+							<button
+								type="button"
+								class="btn btn-quiet btn-sm"
+								disabled={busy}
+								onclick={() =>
+									act(
+										() => Promise.all(g.items.map((i) => api.restoreIngestQueueItem(i.id))),
+										'Back in Sent in',
+										'Could not restore'
+									)}
+							>
+								Restore
+							</button>
 						{:else}
-							<button type="button" class="btn btn-quiet btn-sm" onclick={() => (reviewing = b.id)}>Check details</button>
-							{#if b.ingest_status !== 'error'}<button type="button" class="btn btn-ghost btn-sm" disabled={busy} onclick={() => (approving = [b])}>Add</button>{/if}
+							<button type="button" class="btn btn-quiet btn-sm" onclick={() => (reviewing = b.id)}>
+								Check details
+							</button>
+							{#if b.ingest_status !== 'error'}<button
+									type="button"
+									class="btn btn-ghost btn-sm"
+									disabled={busy}
+									onclick={() => (approving = [b])}
+								>
+									Add
+								</button>{/if}
 						{/if}
 					</div>
 				</li>
@@ -118,10 +184,28 @@
 
 	{#if sel.length}
 		<div class="bar-wrap">
-			<BulkBar label="Selected books" count="{plural(sel.length, 'book')} selected" onClear={() => (sel = [])}>
+			<BulkBar
+				label="Selected books"
+				count="{plural(sel.length, 'book')} selected"
+				onClear={() => (sel = [])}
+			>
 				{#snippet actions()}
-					<button type="button" class="btn btn-primary" disabled={busy} onclick={() => (approving = books(sel))}>Add selected</button>
-					<button type="button" class="btn btn-quiet" disabled={busy} onclick={() => (rejecting = true)}>Reject</button>
+					<button
+						type="button"
+						class="btn btn-primary"
+						disabled={busy}
+						onclick={() => (approving = books(sel))}
+					>
+						Add selected
+					</button>
+					<button
+						type="button"
+						class="btn btn-quiet"
+						disabled={busy}
+						onclick={() => (rejecting = true)}
+					>
+						Reject
+					</button>
 				{/snippet}
 			</BulkBar>
 		</div>
@@ -152,7 +236,8 @@
 			);
 			approving = null;
 			if (r.added) toasts.show(`Added ${plural(r.added, 'book')}`);
-			if (r.failed.length) toasts.error(`Could not add ${plural(r.failed.length, 'book')}; they are still selected`);
+			if (r.failed.length)
+				toasts.error(`Could not add ${plural(r.failed.length, 'book')}; they are still selected`);
 			sel = r.failed;
 			await load();
 		}}

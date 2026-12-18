@@ -1261,10 +1261,13 @@ pub struct MoveBookFileBody {
 /// POST /api/v1/library/books/{book_id}/files/{file_id}/move
 pub async fn move_book_file(
     State(state): State<AppState>,
-    _auth: AuthUser,
+    auth: AuthUser,
     Path((book_id, file_id)): Path<(Uuid, Uuid)>,
     Json(body): Json<MoveBookFileBody>,
 ) -> impl IntoResponse {
+    if let Err(e) = auth.require_contributor() {
+        return e.into_response();
+    }
     let _ = book_id; // for route grouping; move is by file_id
 
     // Verify target book exists

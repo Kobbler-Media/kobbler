@@ -26,6 +26,9 @@ pub async fn want_book(
     Path(book_id): Path<Uuid>,
     Query(acquire): Query<AcquireQuery>,
 ) -> impl IntoResponse {
+    if let Err(e) = auth.require_contributor() {
+        return e.into_response();
+    }
     // Check the book exists and whether it's in library
     let in_library =
         match sqlx::query_scalar!("SELECT (EXISTS (SELECT 1 FROM book_files bf WHERE bf.book_id = books.id) OR EXISTS (SELECT 1 FROM audiobook_files af WHERE af.book_id = books.id)) AS \"is_in_library!\" FROM books WHERE id = $1", book_id)
@@ -104,6 +107,9 @@ pub async fn want_all_pending_for_author(
     auth: AuthUser,
     Path(author_id): Path<Uuid>,
 ) -> impl IntoResponse {
+    if let Err(e) = auth.require_contributor() {
+        return e.into_response();
+    }
     match books::want_all_pending_for_author(&state.pool, author_id).await {
         Ok(book_ids) => {
             let wanted_count = book_ids.len();
@@ -135,6 +141,9 @@ pub async fn want_all_pending_for_series(
     auth: AuthUser,
     Path(series_id): Path<Uuid>,
 ) -> impl IntoResponse {
+    if let Err(e) = auth.require_contributor() {
+        return e.into_response();
+    }
     match books::want_all_pending_for_series(&state.pool, series_id).await {
         Ok(book_ids) => {
             let wanted_count = book_ids.len();
@@ -168,9 +177,12 @@ pub async fn want_all_pending_for_series(
 /// when a book is first discovered, so it never re-wants one of these.
 pub async fn unwant_all_for_author(
     State(state): State<AppState>,
-    _auth: AuthUser,
+    auth: AuthUser,
     Path(author_id): Path<Uuid>,
 ) -> impl IntoResponse {
+    if let Err(e) = auth.require_contributor() {
+        return e.into_response();
+    }
     match books::unwant_all_for_author(&state.pool, author_id).await {
         Ok(book_ids) => {
             let unwanted_count = book_ids.len();
@@ -197,9 +209,12 @@ pub async fn unwant_all_for_author(
 /// See [`unwant_all_for_author`] for what is left untouched.
 pub async fn unwant_all_for_series(
     State(state): State<AppState>,
-    _auth: AuthUser,
+    auth: AuthUser,
     Path(series_id): Path<Uuid>,
 ) -> impl IntoResponse {
+    if let Err(e) = auth.require_contributor() {
+        return e.into_response();
+    }
     match books::unwant_all_for_series(&state.pool, series_id).await {
         Ok(book_ids) => {
             let unwanted_count = book_ids.len();
@@ -225,9 +240,12 @@ pub async fn unwant_all_for_series(
 /// Mark a book as skipped (don't want it)
 pub async fn skip_book(
     State(state): State<AppState>,
-    _auth: AuthUser,
+    auth: AuthUser,
     Path(book_id): Path<Uuid>,
 ) -> impl IntoResponse {
+    if let Err(e) = auth.require_contributor() {
+        return e.into_response();
+    }
     match books::set_want_status_if_not_in_library(&state.pool, book_id, "skipped").await {
         Ok(true) => {
             let _ = state

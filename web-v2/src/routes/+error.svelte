@@ -1,27 +1,40 @@
 <script lang="ts">
+	import { goto } from '$app/navigation';
 	import { page } from '$app/state';
+	import { legacyTarget } from '#lib/shell/legacy.js';
 	import { link } from '#lib/shell/link.js';
 
 	const notFound = $derived(page.status === 404);
+	const moved = $derived(notFound ? legacyTarget(page.url.pathname, page.url.search) : null);
+
+	$effect(() => {
+		if (moved) goto(moved, { replaceState: true });
+	});
 </script>
 
-<svelte:head><title>{notFound ? 'Not found' : 'Something went wrong'} · kobbler</title></svelte:head>
+<svelte:head>
+	<title>{notFound ? 'Not found' : 'Something went wrong'} · kobbler</title>
+</svelte:head>
 
-<main class="error-page">
-	<p class="code">{page.status}</p>
-	<h1>{notFound ? "We couldn't find that" : 'Something went wrong'}</h1>
-	<p class="msg">
-		{#if notFound}
-			It may have been removed from the library, or the link is out of date.
-		{:else}
-			{page.error?.message ?? 'The server returned an error.'}
-		{/if}
-	</p>
-	<div class="actions">
-		{#if !notFound}<button class="btn btn-primary" onclick={() => location.reload()}>Try again</button>{/if}
-		<a class="btn btn-quiet" href={link('/')}>Go to Discover</a>
-	</div>
-</main>
+{#if !moved}
+	<main class="error-page">
+		<p class="code">{page.status}</p>
+		<h1>{notFound ? "We couldn't find that" : 'Something went wrong'}</h1>
+		<p class="msg">
+			{#if notFound}
+				It may have been removed from the library, or the link is out of date.
+			{:else}
+				{page.error?.message ?? 'The server returned an error.'}
+			{/if}
+		</p>
+		<div class="actions">
+			{#if !notFound}<button class="btn btn-primary" onclick={() => location.reload()}>
+					Try again
+				</button>{/if}
+			<a class="btn btn-quiet" href={link('/')}>Go to Discover</a>
+		</div>
+	</main>
+{/if}
 
 <style>
 	.error-page {

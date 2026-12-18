@@ -14,7 +14,9 @@
 	<div class="page-head">
 		<div>
 			<h1>Review streams</h1>
-			<p class="muted">Sort out streams that did not match a channel, and bring back channels that were hidden.</p>
+			<p class="muted">
+				Sort out streams that did not match a channel, and bring back channels that were hidden.
+			</p>
 		</div>
 	</div>
 	<div class="stack">

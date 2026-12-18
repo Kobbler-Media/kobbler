@@ -9,7 +9,7 @@ self.addEventListener('install', () => void self.skipWaiting());
 self.addEventListener('activate', (event) => event.waitUntil(self.clients.claim()));
 
 self.addEventListener('push', (event) => {
-	let data: unknown = null;
+	let data: unknown;
 	try {
 		data = event.data?.json();
 	} catch {
@@ -17,7 +17,14 @@ self.addEventListener('push', (event) => {
 	}
 	const n = pushNotice(data, appLink, link('/notifications'));
 	const icon = link('/') + 'favicon.png';
-	event.waitUntil(self.registration.showNotification(n.title, { body: n.body, icon, badge: icon, data: { open: n.open } }));
+	event.waitUntil(
+		self.registration.showNotification(n.title, {
+			body: n.body,
+			icon,
+			badge: icon,
+			data: { open: n.open }
+		})
+	);
 });
 
 self.addEventListener('notificationclick', (event) => {

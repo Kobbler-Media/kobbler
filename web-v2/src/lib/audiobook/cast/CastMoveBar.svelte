@@ -16,7 +16,11 @@
 	let to = $state('');
 	let name = $state('');
 	const items = $derived(
-		speakers.map((c) => ({ value: c.id, label: c.name, description: c.aliases.length > 0 ? c.aliases.join(', ') : undefined }))
+		speakers.map((c) => ({
+			value: c.id,
+			label: c.name,
+			description: c.aliases.length > 0 ? c.aliases.join(', ') : undefined
+		}))
 	);
 
 	async function move() {
@@ -31,9 +35,21 @@
 	</div>
 	{#if !to}
 		<span class="muted">or</span>
-		<input class="input name" bind:value={name} placeholder="A new character's name" aria-label="A new character's name" />
+		<input
+			class="input name"
+			bind:value={name}
+			placeholder="A new character's name"
+			aria-label="A new character's name"
+		/>
 	{/if}
-	<button type="button" class="btn btn-primary btn-sm" disabled={busy || (!to && !name.trim())} onclick={move}>Move</button>
+	<button
+		type="button"
+		class="btn btn-primary btn-sm"
+		disabled={busy || (!to && !name.trim())}
+		onclick={move}
+	>
+		Move
+	</button>
 	<button type="button" class="btn btn-quiet btn-sm" onclick={onClear}>Clear</button>
 </div>
 

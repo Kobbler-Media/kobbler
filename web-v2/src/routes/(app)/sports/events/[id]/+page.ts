@@ -1,4 +1,10 @@
-import { getEpisodeWatchState, getSportsEvent, getSportsEventFiles, getSportsLeague, getSportsSeason } from '#lib/api/index.js';
+import {
+	getEpisodeWatchState,
+	getSportsEvent,
+	getSportsEventFiles,
+	getSportsLeague,
+	getSportsSeason
+} from '#lib/api/index.js';
 import { must } from '#lib/api/load.js';
 
 export async function load({ params }) {

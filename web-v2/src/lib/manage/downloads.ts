@@ -39,7 +39,10 @@ export function statusPill(d: EnrichedDownload): { label: string; tone: Tone } {
 	if (ingestFailed(d)) return { label: 'Import failed', tone: 'bad' };
 	switch (d.status) {
 		case 'downloading':
-			return { label: d.progress != null ? `Downloading ${Math.round(d.progress)}%` : 'Downloading', tone: 'busy' };
+			return {
+				label: d.progress != null ? `Downloading ${Math.round(d.progress)}%` : 'Downloading',
+				tone: 'busy'
+			};
 		case 'searching':
 			return { label: 'Searching', tone: 'want' };
 		case 'queued':
@@ -65,7 +68,9 @@ export function downloadMeta(d: EnrichedDownload): Record<string, unknown> {
 }
 
 /** The library entity a download is for, as the reject endpoint names it. */
-export function rejectTarget(d: EnrichedDownload): { type: 'book' | 'movie' | 'tv_episode' | 'tv_season'; id: string } | null {
+export function rejectTarget(
+	d: EnrichedDownload
+): { type: 'book' | 'movie' | 'tv_episode' | 'tv_season'; id: string } | null {
 	const m = downloadMeta(d);
 	const pick = (k: string) => (typeof m[k] === 'string' ? (m[k] as string) : null);
 	const book = pick('book_id');
@@ -90,11 +95,14 @@ export function mediaHref(d: EnrichedDownload): string | null {
 }
 
 export function progressLine(d: EnrichedDownload, now = Date.now()): string {
-	const size = d.client_progress?.total_size ?? ((d.release_payload as { size?: number } | null)?.size ?? null);
+	const size =
+		d.client_progress?.total_size ?? (d.release_payload as { size?: number } | null)?.size ?? null;
 	const parts: string[] = [];
-	if (d.progress != null && size) parts.push(`${formatBytes((d.progress / 100) * size)} of ${formatBytes(size)}`);
+	if (d.progress != null && size)
+		parts.push(`${formatBytes((d.progress / 100) * size)} of ${formatBytes(size)}`);
 	else if (size) parts.push(formatBytes(size));
-	if (d.client_progress?.download_rate) parts.push(`${formatBytes(d.client_progress.download_rate)}/s`);
+	if (d.client_progress?.download_rate)
+		parts.push(`${formatBytes(d.client_progress.download_rate)}/s`);
 	const eta = until(d.client_progress?.eta_time, now);
 	if (eta) parts.push(`${eta} left`);
 	return parts.join(' · ');

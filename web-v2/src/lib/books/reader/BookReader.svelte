@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { errorText } from '@koblibs/ui';
 	import { onDestroy, onMount } from 'svelte';
 	import type { FoliateBook, FoliateTocItem, RelocateDetail, View } from 'foliate-js/view.js';
 	import { apiFetch } from '#lib/api/client.js';
@@ -18,7 +19,12 @@
 		fileUrl: string;
 		initialCfi?: string | null;
 		settings: ReaderSettings;
-		onRelocate: (d: { percent: number; cfi: string; chapter?: string; chapterHref?: string }) => void;
+		onRelocate: (d: {
+			percent: number;
+			cfi: string;
+			chapter?: string;
+			chapterHref?: string;
+		}) => void;
 		onLoaded: (toc: FoliateTocItem[]) => void;
 		onError: (message: string) => void;
 	} = $props();
@@ -76,7 +82,10 @@
 		const v = view?.lastLocation?.range;
 		if (!v) return false;
 		try {
-			return v.compareBoundaryPoints(0 /* START_TO_START */, r) <= 0 && v.compareBoundaryPoints(2 /* END_TO_END */, r) >= 0;
+			return (
+				v.compareBoundaryPoints(0 /* START_TO_START */, r) <= 0 &&
+				v.compareBoundaryPoints(2 /* END_TO_END */, r) >= 0
+			);
 		} catch {
 			// A range from another section's document.
 			return false;
@@ -125,8 +134,14 @@
 				const end = b.anchor(now.doc);
 				span.setEnd(end.startContainer, end.startOffset);
 			} else {
-				const block = (start.startContainer.nodeType === 1 ? start.startContainer : start.startContainer.parentElement) as Element | null;
-				span.setEndAfter(block?.closest('p, li, blockquote, h1, h2, h3, h4, h5, h6, div') ?? start.startContainer);
+				const block = (
+					start.startContainer.nodeType === 1
+						? start.startContainer
+						: start.startContainer.parentElement
+				) as Element | null;
+				span.setEndAfter(
+					block?.closest('p, li, blockquote, h1, h2, h3, h4, h5, h6, div') ?? start.startContainer
+				);
 			}
 			paint(HIGHLIGHT.passage, span);
 		} catch {
@@ -150,7 +165,12 @@
 
 	function onKey(e: KeyboardEvent) {
 		if (e.defaultPrevented || e.altKey || e.ctrlKey || e.metaKey) return;
-		if ((e.target as HTMLElement | null)?.closest?.('input, textarea, select, [role="dialog"], [role="menu"]')) return;
+		if (
+			(e.target as HTMLElement | null)?.closest?.(
+				'input, textarea, select, [role="dialog"], [role="menu"]'
+			)
+		)
+			return;
 		if (e.key === 'ArrowRight' || e.key === 'PageDown' || (e.key === ' ' && !e.shiftKey)) {
 			e.preventDefault();
 			void next();
@@ -185,7 +205,13 @@
 	// chapter coordinates, so map it back through the renderer's scroll.
 	function pageRatio(clientX: number, fallbackWidth: number): number {
 		const r = view?.renderer;
-		if (r && !r.scrolled && typeof r.size === 'number' && r.size > 0 && typeof r.start === 'number') {
+		if (
+			r &&
+			!r.scrolled &&
+			typeof r.size === 'number' &&
+			r.size > 0 &&
+			typeof r.start === 'number'
+		) {
 			return (clientX - r.start) / r.size;
 		}
 		return clientX / fallbackWidth;
@@ -209,18 +235,27 @@
 				if (!customElements.get('foliate-view')) customElements.define('foliate-view', View);
 				const res = await apiFetch(fileUrl);
 				if (!res.ok) {
-					throw new Error(res.status === 404 ? 'There is no readable file for this book.' : `The server could not send the book (${res.status}).`);
+					throw new Error(
+						res.status === 404
+							? 'There is no readable file for this book.'
+							: `The server could not send the book (${res.status}).`
+					);
 				}
 				const blob = await res.blob();
-				const book = await makeBook(new File([blob], 'book.epub', { type: blob.type || 'application/epub+zip' }));
+				const book = await makeBook(
+					new File([blob], 'book.epub', { type: blob.type || 'application/epub+zip' })
+				);
 				if (cancelled) return;
 				installKoboTextOverlay(book);
-				if (await looksFixedLayout(book)) book.rendition = { ...(book.rendition ?? {}), layout: 'pre-paginated' };
+				if (await looksFixedLayout(book))
+					book.rendition = { ...(book.rendition ?? {}), layout: 'pre-paginated' };
 
 				const v = document.createElement('foliate-view') as View;
 				v.style.cssText = 'width:100%;height:100%;';
 				v.style.setProperty('--_margin', '0px');
 				v.style.setProperty('--_gap', '0%');
+				// host has no Svelte-rendered children, so the runtime never reconciles what is mounted here.
+				// eslint-disable-next-line svelte/no-dom-manipulating
 				host.append(v);
 				view = v;
 
@@ -261,7 +296,7 @@
 				onLoaded(v.book.toc ?? []);
 				await v.init({ lastLocation: initialCfi ?? undefined });
 			} catch (e) {
-				if (!cancelled) onError(e instanceof Error ? e.message : 'This book could not be opened.');
+				if (!cancelled) onError(errorText(e, 'This book could not be opened.'));
 			}
 		})();
 		return () => {
@@ -279,7 +314,6 @@
 
 <svelte:window onkeydown={onKey} />
 
-<!-- svelte-ignore a11y_click_events_have_key_events -->
 <div
 	class="surface"
 	bind:this={host}

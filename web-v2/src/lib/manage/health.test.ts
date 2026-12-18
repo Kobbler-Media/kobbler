@@ -1,6 +1,14 @@
 import { describe, expect, it } from 'vitest';
 import type { PlaybackReport } from '#lib/api/types.js';
-import { clientLabel, healthPill, reportHeadline, reportsFilename, reportsJson, statusTone, streamPath } from './health.js';
+import {
+	clientLabel,
+	healthPill,
+	reportHeadline,
+	reportsFilename,
+	reportsJson,
+	statusTone,
+	streamPath
+} from './health.js';
 
 const report = (id: string): PlaybackReport => ({
 	id,
@@ -23,7 +31,10 @@ describe('health helpers', () => {
 		['weird', 'Weird', 'quiet']
 	])('healthPill %s', (s, label, tone) => expect(healthPill(s)).toEqual({ label, tone }));
 	it.each([
-		['Playback failed\ncontext: x\n  java.io.IOException: reset\nmore', 'java.io.IOException: reset'],
+		[
+			'Playback failed\ncontext: x\n  java.io.IOException: reset\nmore',
+			'java.io.IOException: reset'
+		],
 		['\nOnly line', 'Only line'],
 		['', 'Playback failed']
 	])('reportHeadline %j', (d, out) => expect(reportHeadline(d)).toBe(out));
@@ -39,7 +50,12 @@ describe('health helpers', () => {
 		[502, 'bad'],
 		[null, 'quiet']
 	])('statusTone %s', (c, t) => expect(statusTone(c)).toBe(t));
-	it('clientLabel', () => expect([clientLabel('androidtv'), clientLabel(null), clientLabel('x')]).toEqual(['Android TV', 'Unknown client', 'x']));
+	it('clientLabel', () =>
+		expect([clientLabel('androidtv'), clientLabel(null), clientLabel('x')]).toEqual([
+			'Android TV',
+			'Unknown client',
+			'x'
+		]));
 });
 
 describe('playback report download', () => {
@@ -50,6 +66,8 @@ describe('playback report download', () => {
 
 	it('names one report by id and many by day', () => {
 		expect(reportsFilename([report('a')])).toBe('playback-report-a.json');
-		expect(reportsFilename([report('a'), report('b')], new Date('2026-12-17T12:00:00Z'))).toBe('playback-reports-2026-12-17.json');
+		expect(reportsFilename([report('a'), report('b')], new Date('2026-12-17T12:00:00Z'))).toBe(
+			'playback-reports-2026-12-17.json'
+		);
 	});
 });

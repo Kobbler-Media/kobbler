@@ -51,7 +51,10 @@ export function resumeState(
 
 /** The moment a link points at (`?file=&t=`, seconds into that file), as a
  *  transcript search hit carries it. Without a file it is the first one. */
-export function linkedMoment(params: Pick<URLSearchParams, 'get'>, files: Pick<PlayerFile, 'id'>[]): { fileId: string; seconds: number } | null {
+export function linkedMoment(
+	params: Pick<URLSearchParams, 'get'>,
+	files: Pick<PlayerFile, 'id'>[]
+): { fileId: string; seconds: number } | null {
 	const t = params.get('t');
 	const seconds = t ? Number(t) : NaN;
 	if (!Number.isFinite(seconds) || seconds < 0) return null;

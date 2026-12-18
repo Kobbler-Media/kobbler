@@ -2,12 +2,15 @@
 	import type { Snippet } from 'svelte';
 	import X from '@lucide/svelte/icons/x';
 
-	let { label, onhide, children }: { label: string; onhide: () => void; children: Snippet } = $props();
+	let { label, onhide, children }: { label: string; onhide: () => void; children: Snippet } =
+		$props();
 </script>
 
 <div class="hideable">
 	{@render children()}
-	<button class="hide" aria-label={label} title={label} onclick={onhide}><X size={16} strokeWidth={2.4} /></button>
+	<button class="hide" aria-label={label} title={label} onclick={onhide}>
+		<X size={16} strokeWidth={2.4} />
+	</button>
 </div>
 
 <style>
@@ -28,7 +31,9 @@
 		background: rgba(12, 10, 8, 0.72);
 		color: var(--cover-text);
 		opacity: 0;
-		transition: opacity 0.15s, transform 0.2s var(--ease);
+		transition:
+			opacity 0.15s,
+			transform 0.2s var(--ease);
 	}
 	/* A 44px hit area around the smaller visible disc. */
 	.hide::before {

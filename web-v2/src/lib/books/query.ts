@@ -35,7 +35,13 @@ export interface BookQuery {
 
 export const PAGE_SIZE = 60;
 
-export const DEFAULTS: BookQuery = { q: '', status: 'all', sort: 'recent', format: 'ebook', shelf: '' };
+export const DEFAULTS: BookQuery = {
+	q: '',
+	status: 'all',
+	sort: 'recent',
+	format: 'ebook',
+	shelf: ''
+};
 
 const pickOne = <T extends string>(v: string | null, list: readonly { id: T }[], fallback: T): T =>
 	(list.find((x) => x.id === v)?.id ?? fallback) as T;
@@ -53,7 +59,8 @@ export function parseQuery(sp: URLSearchParams): BookQuery {
 /** URL query for a state, defaults left out so the plain URL stays plain. */
 export function toUrlQuery(q: BookQuery): Record<string, string | undefined> {
 	const out: Record<string, string | undefined> = {};
-	for (const k of Object.keys(DEFAULTS) as (keyof BookQuery)[]) if (q[k] !== DEFAULTS[k]) out[k] = q[k];
+	for (const k of Object.keys(DEFAULTS) as (keyof BookQuery)[])
+		if (q[k] !== DEFAULTS[k]) out[k] = q[k];
 	return out;
 }
 
@@ -71,7 +78,8 @@ export function apiParams(q: BookQuery, page: Page, limit: number) {
 	if (q.status === 'library') p.in_library = true;
 	else if (q.status === 'wanted') p.want_status = 'wanted';
 	else if (q.status === 'orphaned') Object.assign(p, { in_library: true, orphaned: true });
-	else if (q.status === 'synced' || q.status === 'pending') Object.assign(p, { in_library: true, filter: q.status });
+	else if (q.status === 'synced' || q.status === 'pending')
+		Object.assign(p, { in_library: true, filter: q.status });
 	// 'all' is what v1 shows: owned plus explicitly wanted, not the pipeline states.
 	else p.want_status = 'library_visible';
 	if (q.format !== 'any') p.format = q.format;
@@ -88,7 +96,14 @@ export function apiParams(q: BookQuery, page: Page, limit: number) {
 
 /** getFirstBookByLetter() options for this list, or null when a letter jump can't land in it:
  *  the lookup is title-ordered and only knows owned books. */
-export function letterLookup(q: BookQuery): { inLibrary: true; filter: string; format?: string } | null {
-	if (q.q || q.shelf || q.sort !== 'title' || q.status === 'wanted' || q.status === 'orphaned') return null;
-	return { inLibrary: true, filter: q.status === 'synced' || q.status === 'pending' ? q.status : 'all', format: q.format === 'any' ? undefined : q.format };
+export function letterLookup(
+	q: BookQuery
+): { inLibrary: true; filter: string; format?: string } | null {
+	if (q.q || q.shelf || q.sort !== 'title' || q.status === 'wanted' || q.status === 'orphaned')
+		return null;
+	return {
+		inLibrary: true,
+		filter: q.status === 'synced' || q.status === 'pending' ? q.status : 'all',
+		format: q.format === 'any' ? undefined : q.format
+	};
 }

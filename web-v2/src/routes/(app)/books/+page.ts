@@ -7,11 +7,20 @@ export async function load({ url }) {
 	const jump = letterLookup(query);
 	const [list, shelves, letters] = await Promise.all([
 		query.shelf
-			? must(getShelfItems(query.shelf)).then((items) => ({ items, next_cursor: null, total_count: items.length }))
+			? must(getShelfItems(query.shelf)).then((items) => ({
+					items,
+					next_cursor: null,
+					total_count: items.length
+				}))
 			: must(getBooks(apiParams(query, {}, PAGE_SIZE))),
-		getShelves(undefined, 200).then((r) => r.items, () => []),
+		getShelves(undefined, 200).then(
+			(r) => r.items,
+			() => []
+		),
 		// An empty list leaves every letter enabled, so a failed lookup costs nothing.
-		jump ? getAvailableLetters(jump.inLibrary, jump.format).catch(() => [] as string[]) : ([] as string[])
+		jump
+			? getAvailableLetters(jump.inLibrary, jump.format).catch(() => [] as string[])
+			: ([] as string[])
 	]);
 	return { query, list, shelves, letters };
 }

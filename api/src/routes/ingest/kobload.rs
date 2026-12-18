@@ -3461,17 +3461,16 @@ async fn ingest_tv_season(
             );
             episodes_in_file(ep_num, file, release)
         } else if let Some(ref ri) = payload.release_info
-            && let Some(nats_jobs::MatchedTarget::SceneEpisode { tvdb_episode, .. }) =
+            && let Some(nats_jobs::MatchedTarget::SceneEpisode { want_episode, .. }) =
                 ri.matched_target
             && video_file_count == 1
         {
-            // XEM scene-mapped episode
             tracing::info!(
                 filename = %file.filename(),
-                episode = tvdb_episode,
+                episode = want_episode,
                 "Using release_info.matched_target (scene episode) for episode identification"
             );
-            vec![tvdb_episode]
+            vec![want_episode]
         } else if let Some(abs) = file
             .classification
             .as_ref()

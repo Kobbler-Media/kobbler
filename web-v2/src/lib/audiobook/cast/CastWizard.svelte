@@ -6,7 +6,14 @@
 	import { off, offReconnect, onDebounced, onReconnect } from '#lib/state/events.svelte.js';
 	import { toasts } from '@koblibs/ui';
 	import { analysisOptions, type StartOptions } from './castMenu.js';
-	import { castSteps, isAnalysing, isCastJob, isWorking, pickView, type View } from './castSteps.js';
+	import {
+		castSteps,
+		isAnalysing,
+		isCastJob,
+		isWorking,
+		pickView,
+		type View
+	} from './castSteps.js';
 	import CastAnalysisStep from './CastAnalysisStep.svelte';
 	import CastIntro from './CastIntro.svelte';
 	import CastMenu from './CastMenu.svelte';
@@ -35,10 +42,12 @@
 	const view = $derived(pickView(steps, chosen));
 	const options = $derived(cast ? analysisOptions({ analysing, rendering }) : []);
 	const extras = $derived<{ id: View; title: string }[]>(
-		analysing ? [] : [
-			{ id: 'characters', title: 'All characters' },
-			{ id: 'lines', title: 'Read by chapter' }
-		]
+		analysing
+			? []
+			: [
+					{ id: 'characters', title: 'All characters' },
+					{ id: 'lines', title: 'Read by chapter' }
+				]
 	);
 
 	async function load() {
@@ -109,7 +118,13 @@
 	{/if}
 
 	{#if view === 'analyse'}
-		<CastAnalysisStep {cast} {analysing} {starting} onResume={() => startHere()} onDone={() => go('speakers')} />
+		<CastAnalysisStep
+			{cast}
+			{analysing}
+			{starting}
+			onResume={() => startHere()}
+			onDone={() => go('speakers')}
+		/>
 	{:else if view === 'speakers'}
 		<CastTriage {bookId} {cast} onChanged={reload} onDone={() => go('voices')} />
 	{:else if view === 'voices'}

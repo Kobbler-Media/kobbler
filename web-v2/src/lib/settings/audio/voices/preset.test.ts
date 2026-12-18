@@ -1,6 +1,17 @@
 import { describe, expect, it } from 'vitest';
 import type { UserVoicePreset } from '#lib/api/voices.js';
-import { buildPayload, clock, emptyForm, formFromPreset, nameError, needsTranscript, presetSummary, randomSeeds, testVoice, voiceName } from './preset.js';
+import {
+	buildPayload,
+	clock,
+	emptyForm,
+	formFromPreset,
+	nameError,
+	needsTranscript,
+	presetSummary,
+	randomSeeds,
+	testVoice,
+	voiceName
+} from './preset.js';
 
 const preset = (over: Partial<UserVoicePreset> = {}): UserVoicePreset => ({
 	id: 'p1',
@@ -33,26 +44,73 @@ describe('nameError', () => {
 
 describe('formFromPreset', () => {
 	it.each([
-		['plain', preset({ voice: 'af_heart', speed: 1.25 }), { voice: 'af_heart', speed: 1.25, source: 'file' }],
-		['described', preset({ voice: 'default', instructions: 'A calm voice' }), { instructions: 'A calm voice', source: 'description' }],
-		['tuned', preset({ seed: 42, top_k: 50, ref_text: 'hello' }), { seed: 42, topK: 50, refText: 'hello' }]
+		[
+			'plain',
+			preset({ voice: 'af_heart', speed: 1.25 }),
+			{ voice: 'af_heart', speed: 1.25, source: 'file' }
+		],
+		[
+			'described',
+			preset({ voice: 'default', instructions: 'A calm voice' }),
+			{ instructions: 'A calm voice', source: 'description' }
+		],
+		[
+			'tuned',
+			preset({ seed: 42, top_k: 50, ref_text: 'hello' }),
+			{ seed: 42, topK: 50, refText: 'hello' }
+		]
 	])('%s', (_n, p, want) => expect(formFromPreset(p)).toMatchObject(want));
 });
 
 describe('buildPayload', () => {
-	const tuned = { ...emptyForm(), name: ' Night ', voice: 'af_heart', refText: ' it was ', instructions: 'warm', speaker: 'S3', seed: 7, topP: 0.9, topK: 40, repetitionPenalty: 1.2, maxNewFrames: 1024, temperature: 0.5 };
+	const tuned = {
+		...emptyForm(),
+		name: ' Night ',
+		voice: 'af_heart',
+		refText: ' it was ',
+		instructions: 'warm',
+		speaker: 'S3',
+		seed: 7,
+		topP: 0.9,
+		topK: 40,
+		repetitionPenalty: 1.2,
+		maxNewFrames: 1024,
+		temperature: 0.5
+	};
 	it.each([
 		[
 			'other engine clears engine-only fields',
 			tuned,
 			false,
-			{ name: 'Night', voice: 'af_heart', temperature: 0.5, ref_text: null, instructions: null, speaker: null, seed: null, top_p: null, top_k: null, repetition_penalty: null, max_new_frames: null }
+			{
+				name: 'Night',
+				voice: 'af_heart',
+				temperature: 0.5,
+				ref_text: null,
+				instructions: null,
+				speaker: null,
+				seed: null,
+				top_p: null,
+				top_k: null,
+				repetition_penalty: null,
+				max_new_frames: null
+			}
 		],
 		[
 			'breeze with a clip keeps ref text, drops description',
 			tuned,
 			true,
-			{ voice: 'af_heart', ref_text: 'it was', instructions: null, speaker: 'S3', seed: 7, top_p: 0.9, top_k: 40, repetition_penalty: 1.2, max_new_frames: 1024 }
+			{
+				voice: 'af_heart',
+				ref_text: 'it was',
+				instructions: null,
+				speaker: 'S3',
+				seed: 7,
+				top_p: 0.9,
+				top_k: 40,
+				repetition_penalty: 1.2,
+				max_new_frames: 1024
+			}
 		],
 		[
 			'breeze voice design uses the default voice and no ref text',
@@ -73,7 +131,15 @@ describe('voiceName and presetSummary', () => {
 		[preset(), 'Engine default voice']
 	])('voiceName %#', (p, want) => expect(voiceName(p, voices)).toBe(want));
 
-	const p = preset({ voice: 'af_heart', speed: 1.5, temperature: 0.8, seed: 9, top_p: 0.95, speaker: 'S1', ref_text: 'x' });
+	const p = preset({
+		voice: 'af_heart',
+		speed: 1.5,
+		temperature: 0.8,
+		seed: 9,
+		top_p: 0.95,
+		speaker: 'S1',
+		ref_text: 'x'
+	});
 	it.each([
 		[false, 'Heart, 1.50x speed, variation 0.80, clip transcribed, seed 9'],
 		[true, 'Heart, 1.50x speed, variation 0.80, clip transcribed, seed 9, speaker S1, top_p 0.95']

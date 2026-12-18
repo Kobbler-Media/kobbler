@@ -18,10 +18,7 @@
 	import { _PAGE } from './+page.js';
 
 	let { data } = $props();
-	let items = $state<UserNotification[]>([]);
-	$effect(() => {
-		items = data.inbox.notifications;
-	});
+	let items = $derived(data.inbox.notifications);
 
 	const pages = $derived(Math.max(1, Math.ceil(data.inbox.total / _PAGE)));
 	const anyUnread = $derived(items.some((n) => !n.read) || status.unread > 0);
@@ -87,7 +84,14 @@
 		toasts.show(deleted === 1 ? '1 notification cleared' : `${deleted} notifications cleared`);
 	}
 
-	const icon = (t: string | null) => (t === 'book' ? BookOpen : t === 'movie' ? Clapperboard : t && /episode|season|show|tv/.test(t) ? Tv : Bell);
+	const icon = (t: string | null) =>
+		t === 'book'
+			? BookOpen
+			: t === 'movie'
+				? Clapperboard
+				: t && /episode|season|show|tv/.test(t)
+					? Tv
+					: Bell;
 </script>
 
 <svelte:head><title>Notifications · kobbler</title></svelte:head>
@@ -97,7 +101,9 @@
 		<h1>Notifications</h1>
 		<div class="head-actions">
 			<button class="btn btn-quiet" disabled={!anyUnread} onclick={markAll}>Mark all read</button>
-			<button class="btn btn-quiet" disabled={!anyRead} onclick={() => (clearing = true)}>Clear read</button>
+			<button class="btn btn-quiet" disabled={!anyRead} onclick={() => (clearing = true)}>
+				Clear read
+			</button>
 		</div>
 	</header>
 
@@ -112,7 +118,11 @@
 	/>
 
 	{#if items.length === 0}
-		<p class="empty">{data.unread ? "You're all caught up." : 'Nothing yet. Arrivals and finished downloads show up here.'}</p>
+		<p class="empty">
+			{data.unread
+				? "You're all caught up."
+				: 'Nothing yet. Arrivals and finished downloads show up here.'}
+		</p>
 	{:else}
 		<ul class="list">
 			{#each items as n (n.id)}
@@ -127,19 +137,45 @@
 						<span class="when">{ago(n.created_at)}</span>
 					</button>
 					{#if !n.read}
-						<button class="dot-btn" aria-label="Mark {n.title} read" title="Mark read" onclick={() => markRead(n)}><span class="dot"></span></button>
+						<button
+							class="dot-btn"
+							aria-label="Mark {n.title} read"
+							title="Mark read"
+							onclick={() => markRead(n)}
+						>
+							<span class="dot"></span>
+						</button>
 					{:else}
 						<span class="dot-btn" aria-hidden="true"></span>
 					{/if}
-					<button class="dot-btn remove" aria-label="Remove {n.title}" title="Remove" onclick={() => remove(n)}><X size={16} /></button>
+					<button
+						class="dot-btn remove"
+						aria-label="Remove {n.title}"
+						title="Remove"
+						onclick={() => remove(n)}
+					>
+						<X size={16} />
+					</button>
 				</li>
 			{/each}
 		</ul>
 		{#if pages > 1}
 			<nav class="pager" aria-label="Pages">
-				<button class="btn btn-quiet btn-sm" disabled={data.page === 0} onclick={() => setQuery({ page: data.page - 1 ? String(data.page - 1) : null })}>Newer</button>
+				<button
+					class="btn btn-quiet btn-sm"
+					disabled={data.page === 0}
+					onclick={() => setQuery({ page: data.page - 1 ? String(data.page - 1) : null })}
+				>
+					Newer
+				</button>
 				<span class="muted">Page {data.page + 1} of {pages}</span>
-				<button class="btn btn-quiet btn-sm" disabled={data.page >= pages - 1} onclick={() => setQuery({ page: String(data.page + 1) })}>Older</button>
+				<button
+					class="btn btn-quiet btn-sm"
+					disabled={data.page >= pages - 1}
+					onclick={() => setQuery({ page: String(data.page + 1) })}
+				>
+					Older
+				</button>
 			</nav>
 		{/if}
 	{/if}

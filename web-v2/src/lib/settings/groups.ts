@@ -7,7 +7,9 @@ export interface Group extends GroupDef {
 
 /** The admin Settings groups, in the order they are shown. The profile's
  *  entries in the catalogue exist for search only. */
-export const GROUPS: Group[] = CATALOG.groups.filter((g) => g.admin_only).map((g) => ({ ...g, href: g.path as StaticRoute }));
+export const GROUPS: Group[] = CATALOG.groups
+	.filter((g) => g.admin_only)
+	.map((g) => ({ ...g, href: g.path as StaticRoute }));
 
 export function groupById(id: string): Group {
 	const g = GROUPS.find((x) => x.id === id);
@@ -58,6 +60,8 @@ export function findTarget(query: string): FindTarget | undefined {
 			}
 		}
 	}
-	const group = GROUPS.find((g) => g.id === key || [g.label, ...(g.aliases ?? [])].some((t) => norm(t) === q));
+	const group = GROUPS.find(
+		(g) => g.id === key || [g.label, ...(g.aliases ?? [])].some((t) => norm(t) === q)
+	);
 	return group && { group, anchor: '', advanced: false };
 }

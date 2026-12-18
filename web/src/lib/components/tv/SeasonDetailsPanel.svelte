@@ -1,4 +1,6 @@
 <script lang="ts">
+  import { getAuthState } from '#lib/stores/auth.svelte.js';
+  const authState = getAuthState();
   import type { TvSeason } from '#lib/types.js';
   import { getWantStatusDisplay, hasOutstandingWants } from '#lib/utils/want-status.js';
   import { SearchSelect } from '@koblibs/ui';
@@ -19,13 +21,17 @@
     season,
     showTitle,
     onEpisodeClick,
-    onWantSeason,
-    onUnwantSeason,
+    onWantSeason: wantSeasonProp,
+    onUnwantSeason: unwantSeasonProp,
     onBulkWatchToggle,
-    onAutoWantChange,
+    onAutoWantChange: autoWantChangeProp,
     onEdit,
     onDelete
   }: Props = $props();
+
+  const onWantSeason = $derived(authState.canManageContent ? wantSeasonProp : undefined);
+  const onUnwantSeason = $derived(authState.canManageContent ? unwantSeasonProp : undefined);
+  const onAutoWantChange = $derived(authState.canManageContent ? autoWantChangeProp : undefined);
 
   const allWatched = $derived(
     season.episodes.length > 0 && season.episodes.every((e) => e.watched === true)

@@ -40,7 +40,15 @@
 			<button type="button" class="reset" onclick={() => onchange(null)}>Reset</button>
 		{/if}
 	</div>
-	<input {id} type="range" {min} {max} {step} value={value ?? fallback} oninput={(e) => onchange(Number(e.currentTarget.value))} />
+	<input
+		{id}
+		type="range"
+		{min}
+		{max}
+		{step}
+		value={value ?? fallback}
+		oninput={(e) => onchange(Number(e.currentTarget.value))}
+	/>
 	{#if help}<p class="help">{help}</p>{/if}
 	{#if field && advanced.on}<code class="key">{field}</code>{/if}
 </div>

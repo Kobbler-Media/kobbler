@@ -2,10 +2,19 @@ import { describe, expect, it } from 'vitest';
 import { groupCounts, groupOf, initials, rangeBetween, roster, voiceLabel } from './castRoster.js';
 import { character, voice } from './fixtures.js';
 
-const eli = character('Elizabeth Bennet', { line_count: 402, aliases: ['Eliza'], first_chapter: 1 });
+const eli = character('Elizabeth Bennet', {
+	line_count: 402,
+	aliases: ['Eliza'],
+	first_chapter: 1
+});
 const lydia = character('Lydia Bennet', { line_count: 12, first_chapter: 1 });
 const reynolds = character('Mrs. Reynolds', { line_count: 3, pooled: true, first_chapter: 42 });
-const footman = character('A footman', { line_count: 1, generic: true, voices: [], first_chapter: 28 });
+const footman = character('A footman', {
+	line_count: 1,
+	generic: true,
+	voices: [],
+	first_chapter: 28
+});
 const narrator = character('Narrator', { narrator: true });
 const all = [footman, reynolds, narrator, lydia, eli];
 
@@ -23,7 +32,9 @@ describe('groupOf', () => {
 
 describe('roster', () => {
 	it('groups the cast biggest part first and leaves the narrator out', () => {
-		expect(roster(all, '', 'lines', 'all').map((g) => [g.id, g.characters.map((c) => c.name)])).toEqual([
+		expect(
+			roster(all, '', 'lines', 'all').map((g) => [g.id, g.characters.map((c) => c.name)])
+		).toEqual([
 			['main', ['Elizabeth Bennet']],
 			['recurring', ['Lydia Bennet']],
 			['minor', ['Mrs. Reynolds']],
@@ -31,7 +42,9 @@ describe('roster', () => {
 		]);
 	});
 	it('finds by alias and keeps only the chosen group', () => {
-		expect(roster(all, 'eliza', 'lines', 'all').flatMap((g) => g.characters.map((c) => c.name))).toEqual(['Elizabeth Bennet']);
+		expect(
+			roster(all, 'eliza', 'lines', 'all').flatMap((g) => g.characters.map((c) => c.name))
+		).toEqual(['Elizabeth Bennet']);
 		expect(roster(all, '', 'lines', 'minor').map((g) => g.id)).toEqual(['minor']);
 	});
 	it.each([
@@ -39,7 +52,9 @@ describe('roster', () => {
 		['first', ['Elizabeth Bennet', 'Lydia Bennet']]
 	] as const)('sorts by %s', (sort, want) => {
 		const two = [lydia, eli];
-		expect(roster(two, '', sort, 'all').flatMap((g) => g.characters.map((c) => c.name))).toEqual(want);
+		expect(roster(two, '', sort, 'all').flatMap((g) => g.characters.map((c) => c.name))).toEqual(
+			want
+		);
 	});
 });
 

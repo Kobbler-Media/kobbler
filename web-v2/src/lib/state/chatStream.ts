@@ -7,7 +7,8 @@ export interface ChatSource {
 	year?: number;
 }
 
-export type ChatEvent = { kind: 'delta'; text: string } | { kind: 'sources'; sources: ChatSource[] };
+export type ChatEvent =
+	{ kind: 'delta'; text: string } | { kind: 'sources'; sources: ChatSource[] };
 
 /** Incremental parser for /chat/completions: OpenAI-style deltas plus a
  *  kobbler `event: sources` frame. Feed chunks; complete lines are parsed. */

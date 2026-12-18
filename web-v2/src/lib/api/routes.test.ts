@@ -40,7 +40,9 @@ function loadRoutes(): Route[] {
 			at = end;
 			const path = body.match(/^\s*"([^"]+)"/)?.[1];
 			if (!path) continue;
-			const methods = [...body.matchAll(/(?:^|[.:\s(])(get|post|put|patch|delete)\(/g)].map((x) => x[1].toUpperCase());
+			const methods = [...body.matchAll(/(?:^|[.:\s(])(get|post|put|patch|delete)\(/g)].map((x) =>
+				x[1].toUpperCase()
+			);
 			const bases = path.startsWith('/api') || path.startsWith('/health') ? [''] : prefixes;
 			for (const b of bases) {
 				const full = b + path;
@@ -62,12 +64,22 @@ vi.stubGlobal('fetch', async (url: string, init?: RequestInit) => {
 	calls.push({ fn: current, method: (init?.method ?? 'GET').toUpperCase(), url: String(url) });
 	return new Response('{}', { status: 200, headers: { 'content-type': 'application/json' } });
 });
-vi.stubGlobal('EventSource', class {
-	close() {}
-	addEventListener() {}
-});
+vi.stubGlobal(
+	'EventSource',
+	class {
+		close() {}
+		addEventListener() {}
+	}
+);
 
-const modules = import.meta.glob(['./*.ts', '!./*.test.ts', '!./index.ts', '!./client.ts', '!./config.ts', '!./types.ts']);
+const modules = import.meta.glob([
+	'./*.ts',
+	'!./*.test.ts',
+	'!./index.ts',
+	'!./client.ts',
+	'!./config.ts',
+	'!./types.ts'
+]);
 
 function matches(method: string, url: string): boolean {
 	const path = url.split('?')[0];
@@ -87,7 +99,9 @@ describe('API wrappers match backend routes', () => {
 				if (typeof fn !== 'function' || /^[A-Z]/.test(name)) continue;
 				current = `${file}:${name}`;
 				const before = calls.length;
-				const args = Array.from({ length: Math.max(fn.length, 3) }, (_, i) => (i === 0 ? 'id1' : 'x'));
+				const args = Array.from({ length: Math.max(fn.length, 3) }, (_, i) =>
+					i === 0 ? 'id1' : 'x'
+				);
 				let ret: unknown;
 				try {
 					ret = (fn as (...a: unknown[]) => unknown)(...args);
@@ -96,7 +110,8 @@ describe('API wrappers match backend routes', () => {
 					continue;
 				}
 				for (const c of calls.slice(before)) {
-					if (c.url.startsWith('/api') && !matches(c.method, c.url)) bad.push(`${current} ${c.method} ${c.url}`);
+					if (c.url.startsWith('/api') && !matches(c.method, c.url))
+						bad.push(`${current} ${c.method} ${c.url}`);
 				}
 				if (typeof ret === 'string' && ret.startsWith('/api') && !matches('GET', ret)) {
 					bad.push(`${current} (url) GET ${ret}`);

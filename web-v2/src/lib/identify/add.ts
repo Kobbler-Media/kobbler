@@ -1,4 +1,10 @@
-import { createBook, createMovie, createTvShow, refreshMovieMetadata, refreshTvShowMetadata } from '#lib/api/index.js';
+import {
+	createBook,
+	createMovie,
+	createTvShow,
+	refreshMovieMetadata,
+	refreshTvShowMetadata
+} from '#lib/api/index.js';
 import { route } from '#lib/shell/link.js';
 import type { Selection } from './pick.js';
 
@@ -6,7 +12,13 @@ import type { Selection } from './pick.js';
 export function createBody(s: Selection) {
 	const p = s.primary;
 	const base = { title: p.title, description: p.description, identifiers: s.identifiers };
-	if (s.kind === 'book' || s.kind === 'audiobook') return { ...base, authors: s.primary.authors.map((name) => ({ name })), cover_url: p.art, want: true };
+	if (s.kind === 'book' || s.kind === 'audiobook')
+		return {
+			...base,
+			authors: s.primary.authors.map((name) => ({ name })),
+			cover_url: p.art,
+			want: true
+		};
 	return { ...base, year: p.year, poster_url: p.art };
 }
 
@@ -25,5 +37,7 @@ export async function addSelection(s: Selection): Promise<string> {
 		await refreshTvShowMetadata(id);
 		return route('/tv/[id]', { id });
 	}
-	return route('/books/[id]', { id: (await createBook(createBody(s) as Parameters<typeof createBook>[0])).id });
+	return route('/books/[id]', {
+		id: (await createBook(createBody(s) as Parameters<typeof createBook>[0])).id
+	});
 }

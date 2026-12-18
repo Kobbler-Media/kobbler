@@ -17,8 +17,16 @@ function startOf(d: Document, node: Node = d.body, offset = 0): Range {
 describe('readPassage', () => {
 	it.each([
 		['paragraphs as blank-line breaks', '<p>One two.</p><p>Three.</p>', 'One two.\n\nThree.'],
-		['a word split across elements as one word', '<p><b>W</b>ord and <i>more</i>.</p>', 'Word and more.'],
-		['nothing from scripts, styles or ruby text', '<p>Kan<ruby>ji<rt>x</rt></ruby> ok</p><style>p{}</style>', 'Kanji ok'],
+		[
+			'a word split across elements as one word',
+			'<p><b>W</b>ord and <i>more</i>.</p>',
+			'Word and more.'
+		],
+		[
+			'nothing from scripts, styles or ruby text',
+			'<p>Kan<ruby>ji<rt>x</rt></ruby> ok</p><style>p{}</style>',
+			'Kanji ok'
+		],
 		['an empty section as no text', '<div> </div>', '']
 	])('reads %s', (_, html, want) => {
 		const d = doc(html);

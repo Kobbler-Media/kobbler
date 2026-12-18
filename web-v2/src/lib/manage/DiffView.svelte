@@ -4,7 +4,9 @@
 	const lines = $derived(lineDiff(before, after));
 </script>
 
-<pre class="diff" aria-label={label}>{#each lines as l, i (i)}<span class={l.op === '+' ? 'add' : l.op === '-' ? 'del' : ''}>{l.op} {l.text}
+<pre class="diff" aria-label={label}>{#each lines as l, i (i)}<span
+			class={l.op === '+' ? 'add' : l.op === '-' ? 'del' : ''}
+			>{l.op} {l.text}
 </span>{/each}</pre>
 
 <style>

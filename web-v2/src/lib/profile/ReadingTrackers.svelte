@@ -1,6 +1,10 @@
 <script lang="ts">
-	import { Modal, Switch, Confirm, toasts } from '@koblibs/ui';
-	import { getSyncProviders, updateSyncProvider, type SyncProviderSettings } from '#lib/api/settings.js';
+	import { Modal, Switch, Confirm, toasts, errorText } from '@koblibs/ui';
+	import {
+		getSyncProviders,
+		updateSyncProvider,
+		type SyncProviderSettings
+	} from '#lib/api/settings.js';
 	import type { Settled } from '#lib/manage/settle.js';
 	import { trackerInfo, trackerStatus } from './trackers.js';
 
@@ -43,7 +47,7 @@
 			toasts.show(`${trackerInfo(keyFor.provider_type).name} connected`);
 			keyFor = null;
 		} catch (err) {
-			error = err instanceof Error ? err.message : 'That key did not work.';
+			error = errorText(err, 'That key did not work.');
 		} finally {
 			busy = false;
 		}
@@ -76,9 +80,16 @@
 			</div>
 			<div class="ctl">
 				{#if p.has_api_key}
-					<Switch label="Send reading to {info.name}" checked={p.enabled} disabled={busy} onchange={(v) => toggle(p, v)} />
+					<Switch
+						label="Send reading to {info.name}"
+						checked={p.enabled}
+						disabled={busy}
+						onchange={(v) => toggle(p, v)}
+					/>
 					<button class="btn btn-quiet btn-sm" onclick={() => openKey(p)}>Change key</button>
-					<button class="btn btn-quiet btn-sm danger" onclick={() => (dropFor = p)}>Disconnect</button>
+					<button class="btn btn-quiet btn-sm danger" onclick={() => (dropFor = p)}>
+						Disconnect
+					</button>
 				{:else}
 					<button class="btn btn-quiet btn-sm" onclick={() => openKey(p)}>Connect</button>
 				{/if}
@@ -95,12 +106,23 @@
 				<span>Your {info.name} API key</span>
 				<input class="input" type="password" autocomplete="off" bind:value={key} />
 			</label>
-			{#if info.keyUrl}<p class="hint">Copy it from <a href={info.keyUrl} target="_blank" rel="noopener">your {info.name} account</a>.</p>{/if}
+			{#if info.keyUrl}<p class="hint">
+					Copy it from <a href={info.keyUrl} target="_blank" rel="noopener">
+						your {info.name} account
+					</a>.
+				</p>{/if}
 			{#if error}<p class="err" role="alert">{error}</p>{/if}
 		</form>
 		{#snippet footer()}
 			<button class="btn btn-quiet" onclick={() => (keyFor = null)} disabled={busy}>Cancel</button>
-			<button class="btn btn-primary" type="submit" form="tracker-key" disabled={busy || !key.trim()}>{busy ? 'Connecting…' : 'Connect'}</button>
+			<button
+				class="btn btn-primary"
+				type="submit"
+				form="tracker-key"
+				disabled={busy || !key.trim()}
+			>
+				{busy ? 'Connecting…' : 'Connect'}
+			</button>
 		{/snippet}
 	</Modal>
 {/if}
@@ -109,7 +131,9 @@
 	{@const p = dropFor}
 	<Confirm
 		title="Disconnect {trackerInfo(p.provider_type).name}?"
-		message="Your key is removed and nothing more is sent. What is already on {trackerInfo(p.provider_type).name} stays there."
+		message="Your key is removed and nothing more is sent. What is already on {trackerInfo(
+			p.provider_type
+		).name} stays there."
 		confirmLabel="Disconnect"
 		onCancel={() => (dropFor = null)}
 		onConfirm={() => disconnect(p)}

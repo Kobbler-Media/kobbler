@@ -17,13 +17,17 @@ export function pinProblem(pin: string, confirm: string): string | null {
 }
 
 /** The centred square of an image, which the server stores as the avatar. */
-export function squareCrop(width: number, height: number): { sx: number; sy: number; size: number } {
+export function squareCrop(
+	width: number,
+	height: number
+): { sx: number; sy: number; size: number } {
 	const size = Math.min(width, height);
 	return { sx: Math.floor((width - size) / 2), sy: Math.floor((height - size) / 2), size };
 }
 
 export function pairingProblem(code: string): string | null {
 	const c = code.trim();
-	if (c.length < 4 || c.length > 32 || !/^[a-z0-9]+$/i.test(c)) return 'The code is 4 to 32 letters and digits.';
+	if (c.length < 4 || c.length > 32 || !/^[a-z0-9]+$/i.test(c))
+		return 'The code is 4 to 32 letters and digits.';
 	return null;
 }

@@ -9,11 +9,28 @@ import type { Candidate, DetailField, Match, TitleAdapter } from './adapter.js';
 import type { FieldSpec } from './sources.js';
 import { bookExtras, bookLinks, bookValues, resultLine } from './book.js';
 
-const LABEL: Record<string, string> = { hardcover: 'Hardcover', openlibrary: 'Open Library', googlebooks: 'Google Books', audible: 'Audible', goodreads: 'Goodreads', audnexus: 'Audible' };
+const LABEL: Record<string, string> = {
+	hardcover: 'Hardcover',
+	openlibrary: 'Open Library',
+	googlebooks: 'Google Books',
+	audible: 'Audible',
+	goodreads: 'Goodreads',
+	audnexus: 'Audible'
+};
 const label = (p: string) => LABEL[p] ?? p.charAt(0).toUpperCase() + p.slice(1);
 
 function toMatch(r: MetadataResult, byTitle: boolean): Match {
-	return { provider: r.provider, label: label(r.provider), title: r.title, meta: resultLine(r), art: r.cover_url, byTitle, values: bookValues(r), images: { cover: r.cover_url ? [r.cover_url] : [] }, raw: r };
+	return {
+		provider: r.provider,
+		label: label(r.provider),
+		title: r.title,
+		meta: resultLine(r),
+		art: r.cover_url,
+		byTitle,
+		values: bookValues(r),
+		images: { cover: r.cover_url ? [r.cover_url] : [] },
+		raw: r
+	};
 }
 
 const keyOf = (r: MetadataResult, i: number) => r.external_id ?? `${r.provider}:${i}`;
@@ -45,10 +62,14 @@ export function bookAdapter(book: Book, audio: boolean): TitleAdapter {
 		{ key: 'seriesIndex', label: 'Number in series', input: 'number' },
 		{ key: 'publisher', label: 'Publisher', input: 'text' },
 		{ key: 'pubdate', label: 'Published', input: 'date' },
-		...(audio ? [] : [{ key: 'language', label: 'Language', input: 'text', placeholder: 'en' } as DetailField]),
+		...(audio
+			? []
+			: [{ key: 'language', label: 'Language', input: 'text', placeholder: 'en' } as DetailField]),
 		{ key: 'genres', label: 'Genres', input: 'chips', wide: true },
 		{ key: 'description', label: 'Description', input: 'textarea', wide: true },
-		...(audio ? [{ key: 'abridged', label: 'Abridged edition', input: 'check', wide: true } as DetailField] : [])
+		...(audio
+			? [{ key: 'abridged', label: 'Abridged edition', input: 'check', wide: true } as DetailField]
+			: [])
 	];
 
 	const compare: FieldSpec[] = [
@@ -66,41 +87,71 @@ export function bookAdapter(book: Book, audio: boolean): TitleAdapter {
 
 	async function search(q: string, opts: { provider?: string; author?: string }) {
 		const results = await api.searchBooks(q, opts);
-		seen = new Map([...seen, ...results.map((r, i) => [`${r.provider}|${keyOf(r, i)}`, r] as const)]);
+		seen = new Map([
+			...seen,
+			...results.map((r, i) => [`${r.provider}|${keyOf(r, i)}`, r] as const)
+		]);
 		return results.map((r, i) => ({ r, key: keyOf(r, i) }));
 	}
 
 	return {
 		noun: audio ? 'audiobook' : 'book',
 		title: book.title,
-		sub: joinMeta(audio ? 'Audiobook' : 'Book', book.authors.map((a) => a.name).join(', '), book.pubdate?.slice(0, 4)),
+		sub: joinMeta(
+			audio ? 'Audiobook' : 'Book',
+			book.authors.map((a) => a.name).join(', '),
+			book.pubdate?.slice(0, 4)
+		),
 		posterRatio: audio ? '1 / 1' : '2 / 3',
 		poster: cover,
 		form,
 		fields,
 		peopleFields: [
-			{ key: 'authors', label: 'Written by', input: 'chips', wide: true, placeholder: 'Add an author' },
-			...(audio ? [{ key: 'narrator', label: 'Read by', input: 'text', wide: true } as DetailField] : [])
+			{
+				key: 'authors',
+				label: 'Written by',
+				input: 'chips',
+				wide: true,
+				placeholder: 'Add an author'
+			},
+			...(audio
+				? [{ key: 'narrator', label: 'Read by', input: 'text', wide: true } as DetailField]
+				: [])
 		],
 		compare,
-		art: [{ key: 'cover', label: 'Cover', ratio: audio ? '1 / 1' : '2 / 3', current: cover, upload: (f) => api.uploadBookCover(book.id, f) }],
+		art: [
+			{
+				key: 'cover',
+				label: 'Cover',
+				ratio: audio ? '1 / 1' : '2 / 3',
+				current: cover,
+				upload: (f) => api.uploadBookCover(book.id, f)
+			}
+		],
 		linked: Object.keys(ids)
 			.filter((k) => k in LABEL)
 			.map(label),
-		genres: async () => (await api.getBookGenres()).map((g) => ({ name: g.name, sub: `${g.book_count} in your library` })),
+		genres: async () =>
+			(await api.getBookGenres()).map((g) => ({
+				name: g.name,
+				sub: `${g.book_count} in your library`
+			})),
 		find: async () => {
 			const hits = await search(book.title, { author });
 			const byProvider = new Map<string, Match>();
 			for (const { r } of hits) {
 				const linkedHere = !!r.external_id && ids[r.provider] === r.external_id;
 				const had = byProvider.get(r.provider);
-				if (!had || (linkedHere && had.byTitle)) byProvider.set(r.provider, toMatch(r, !linkedHere));
+				if (!had || (linkedHere && had.byTitle))
+					byProvider.set(r.provider, toMatch(r, !linkedHere));
 			}
 			const matches = [...byProvider.values()];
 			return { matches, failed: [], missing: [], asked: matches.length };
 		},
 		candidates: async (provider, q): Promise<Candidate[]> =>
-			(await search(q, { provider })).slice(0, 8).map(({ r, key }) => ({ id: key, title: r.title, meta: resultLine(r), art: r.cover_url })),
+			(await search(q, { provider }))
+				.slice(0, 8)
+				.map(({ r, key }) => ({ id: key, title: r.title, meta: resultLine(r), art: r.cover_url })),
 		pick: async (provider, id) => {
 			const r = seen.get(`${provider}|${id}`);
 			if (!r) throw new Error('That match is gone. Search again.');
@@ -118,10 +169,15 @@ export function bookAdapter(book: Book, audio: boolean): TitleAdapter {
 				if (Object.keys(more).length) await api.updateBook(book.id, more);
 			} else {
 				if (!String(form.title ?? '').trim()) throw new Error('A book needs a title.');
-				const body = { ...(editPayload(form as unknown as EditForm, book) ?? {}), ...extras, ...(identifiers ? { identifiers } : {}) };
+				const body = {
+					...(editPayload(form as unknown as EditForm, book) ?? {}),
+					...extras,
+					...(identifiers ? { identifiers } : {})
+				};
 				if (Object.keys(body).length) await api.updateBook(book.id, body);
 			}
-			if (form.cover && form.cover !== original.cover) await api.setCoverFromUrl(book.id, String(form.cover));
+			if (form.cover && form.cover !== original.cover)
+				await api.setCoverFromUrl(book.id, String(form.cover));
 		}
 	};
 }

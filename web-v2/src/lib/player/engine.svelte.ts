@@ -5,7 +5,13 @@ import type { PlaybackSessionResponse } from '#lib/api/types.js';
 import { ApiError } from '#lib/api/client.js';
 import type { SessionStatusResult } from '#lib/api/playback.js';
 import { startingAudio } from './audioPreference.js';
-import { hlsConfig, inBuffer, initialSeek, LIVE_SYNC_DURATION_S, serverReason } from './hlsConfig.js';
+import {
+	hlsConfig,
+	inBuffer,
+	initialSeek,
+	LIVE_SYNC_DURATION_S,
+	serverReason
+} from './hlsConfig.js';
 import { liveSyncRate, liveTargetLatency } from './liveLatency.js';
 import { reconnectStep } from './reconnect.js';
 import { superviseStart } from './startLiveness.js';
@@ -22,8 +28,21 @@ export interface OpenOptions {
 export interface EngineDeps {
 	/** The whole open path for this title; retry and recovery run it again. */
 	open: (o: OpenOptions) => Promise<PlaybackSessionResponse>;
-	seek: (sid: string, t: number) => Promise<{ seek_generation: number; from_cache: boolean; start_time: number; sub_segment_offset: number }>;
-	switchAudio: (sid: string, audio: number | null, resume?: number, burnIn?: number) => Promise<PlaybackSessionResponse>;
+	seek: (
+		sid: string,
+		t: number
+	) => Promise<{
+		seek_generation: number;
+		from_cache: boolean;
+		start_time: number;
+		sub_segment_offset: number;
+	}>;
+	switchAudio: (
+		sid: string,
+		audio: number | null,
+		resume?: number,
+		burnIn?: number
+	) => Promise<PlaybackSessionResponse>;
 	destroy: (sid: string) => Promise<void>;
 	heartbeat: (sid: string) => Promise<boolean>;
 	status: (sid: string) => Promise<SessionStatusResult>;
@@ -62,7 +81,8 @@ export function openError(e: unknown): string {
 	if (e instanceof ApiError && e.status === 404) return 'There is no playable file for this title.';
 	if (e instanceof ApiError && e.status === 403) return 'This profile cannot play this title.';
 	// A 500's message is the server's internal error text, ids and all.
-	if (e instanceof ApiError && e.status === 500) return 'The server could not start playback. Try again in a moment.';
+	if (e instanceof ApiError && e.status === 500)
+		return 'The server could not start playback. Try again in a moment.';
 	const m = message(e, 'Playback could not start.');
 	return m.charAt(0).toUpperCase() + m.slice(1);
 }
@@ -323,7 +343,11 @@ export class PlayerEngine {
 			}
 			if (data.type === H.ErrorTypes.NETWORK_ERROR) {
 				// An empty playlist near the end means the title is over, not broken.
-				if (data.details === 'levelEmptyError' && this.duration > 0 && this.position / this.duration >= 0.9) {
+				if (
+					data.details === 'levelEmptyError' &&
+					this.duration > 0 &&
+					this.position / this.duration >= 0.9
+				) {
 					this.onEndedEvent();
 					return;
 				}
@@ -592,7 +616,8 @@ export class PlayerEngine {
 	private onDurationChange() {
 		const v = this.video;
 		// An HLS EVENT playlist grows as ffmpeg writes it; only the server's probe is the length.
-		if (v && this.isDirect && Number.isFinite(v.duration) && v.duration > 0) this.duration = v.duration;
+		if (v && this.isDirect && Number.isFinite(v.duration) && v.duration > 0)
+			this.duration = v.duration;
 	}
 
 	private onPlay() {
@@ -649,7 +674,11 @@ export class PlayerEngine {
 		const latency = hls.latency;
 		const rate = liveSyncRate({
 			latency: latency > 0 ? latency : null,
-			targetLatency: liveTargetLatency(LIVE_SYNC_DURATION_S, details.totalduration, details.targetduration),
+			targetLatency: liveTargetLatency(
+				LIVE_SYNC_DURATION_S,
+				details.totalduration,
+				details.targetduration
+			),
 			targetDurationS: details.targetduration,
 			currentRate: v.playbackRate
 		});

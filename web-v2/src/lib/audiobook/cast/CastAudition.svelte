@@ -3,7 +3,7 @@
 	import AudioLines from '@lucide/svelte/icons/audio-lines';
 	import { getCastAuditionLines, renderCastAudition } from '#lib/api/cast.js';
 	import type { BookCastTake, BookCastVoice } from '#lib/api/types.js';
-	import { toasts } from '@koblibs/ui';
+	import { toasts, errorText } from '@koblibs/ui';
 	import { freshTakes, SEEDS, takeRequest, type Take } from './castTakes.js';
 
 	interface Props {
@@ -68,12 +68,18 @@
 		await Promise.all(
 			takes.map(async (take, i) => {
 				try {
-					const blob = await renderCastAudition(bookId, voice.character_id, voice.from_chapter, takeRequest(picked, take.seed, cue), ctl.signal);
+					const blob = await renderCastAudition(
+						bookId,
+						voice.character_id,
+						voice.from_chapter,
+						takeRequest(picked, take.seed, cue),
+						ctl.signal
+					);
 					const url = URL.createObjectURL(blob);
 					if (ctl.signal.aborted) URL.revokeObjectURL(url);
 					else takes[i].url = url;
 				} catch (e) {
-					if (!ctl.signal.aborted) takes[i].error = e instanceof Error ? e.message : 'The take did not render';
+					if (!ctl.signal.aborted) takes[i].error = errorText(e, 'The take did not render');
 				}
 			})
 		);
@@ -101,10 +107,17 @@
 			</div>
 			<div class="row">
 				{#if line?.cue}
-					<label class="check"><input type="checkbox" bind:checked={withCue} /> Deliver it {line.cue}</label>
+					<label class="check">
+						<input type="checkbox" bind:checked={withCue} /> Deliver it {line.cue}
+					</label>
 				{/if}
 				<span class="spacer"></span>
-				<button type="button" class="btn btn-primary btn-sm" disabled={rendering} onclick={audition}>
+				<button
+					type="button"
+					class="btn btn-primary btn-sm"
+					disabled={rendering}
+					onclick={audition}
+				>
 					<AudioLines size={16} />
 					{rendering ? 'Rendering…' : `Render ${SEEDS} takes`}
 				</button>
@@ -126,7 +139,12 @@
 							<audio controls src={take.url}></audio>
 							{#if designed && line}
 								{@const l = line}
-								<button type="button" class="btn btn-quiet btn-sm" disabled={busy} onclick={() => onApprove(take, l, withCue)}>
+								<button
+									type="button"
+									class="btn btn-quiet btn-sm"
+									disabled={busy}
+									onclick={() => onApprove(take, l, withCue)}
+								>
 									{approved ? 'Use this one instead' : 'Approve this take'}
 								</button>
 							{/if}

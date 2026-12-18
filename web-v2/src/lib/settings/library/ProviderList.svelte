@@ -3,7 +3,14 @@
 	import Ellipsis from '@lucide/svelte/icons/ellipsis';
 	import { Menu, toasts, SettingRow, Switch, advanced } from '@koblibs/ui';
 	import ProviderDialog from './ProviderDialog.svelte';
-	import { byPriority, capabilityLabel, moveUpdates, providerSummary, type ProviderLike, type ProviderUpdate } from './providers.js';
+	import {
+		byPriority,
+		capabilityLabel,
+		moveUpdates,
+		providerSummary,
+		type ProviderLike,
+		type ProviderUpdate
+	} from './providers.js';
 
 	let {
 		heading,
@@ -63,21 +70,47 @@
 {/if}
 {#each sorted as p, i (p.id)}
 	<SettingRow label={i + 1 + '. ' + p.display_name} help={providerSummary(p)}>
-		<Switch checked={p.enabled} label="Use {p.display_name}" disabled={busy === p.id} onchange={(v) => toggle(p, v)} />
+		<Switch
+			checked={p.enabled}
+			label="Use {p.display_name}"
+			disabled={busy === p.id}
+			onchange={(v) => toggle(p, v)}
+		/>
 		<span class="more">
-			<button class="icon-btn" aria-label="More for {p.display_name}" aria-haspopup="menu" aria-expanded={menuFor === p.id} onclick={() => (menuFor = menuFor === p.id ? null : p.id)}>
+			<button
+				class="icon-btn"
+				aria-label="More for {p.display_name}"
+				aria-haspopup="menu"
+				aria-expanded={menuFor === p.id}
+				onclick={() => (menuFor = menuFor === p.id ? null : p.id)}
+			>
 				<Ellipsis size={20} />
 			</button>
-			<Menu open={menuFor === p.id} onClose={() => (menuFor = null)} label="{p.display_name} actions" width="220px">
+			<Menu
+				open={menuFor === p.id}
+				onClose={() => (menuFor = null)}
+				label="{p.display_name} actions"
+				width="220px"
+			>
 				<button role="menuitem" onclick={() => (editing = p)}>Settings…</button>
-				<button role="menuitem" disabled={i === 0 || busy !== null} onclick={() => move(i, -1)}>Ask earlier</button>
-				<button role="menuitem" disabled={i === sorted.length - 1 || busy !== null} onclick={() => move(i, 1)}>Ask later</button>
+				<button role="menuitem" disabled={i === 0 || busy !== null} onclick={() => move(i, -1)}>
+					Ask earlier
+				</button>
+				<button
+					role="menuitem"
+					disabled={i === sorted.length - 1 || busy !== null}
+					onclick={() => move(i, 1)}
+				>
+					Ask later
+				</button>
 			</Menu>
 		</span>
 	</SettingRow>
 	{#if advanced.on}
 		<p class="adv">
-			<code>{p.provider_type}</code> · priority {p.priority} · {p.capabilities.map(capabilityLabel).join(', ')}
+			<code>{p.provider_type}</code> · priority {p.priority} · {p.capabilities
+				.map(capabilityLabel)
+				.join(', ')}
 		</p>
 	{/if}
 {/each}

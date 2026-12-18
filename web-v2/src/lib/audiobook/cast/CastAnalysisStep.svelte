@@ -26,15 +26,28 @@
 <section class="panel">
 	{#if analysing}
 		<h2>{PHASES[cast.state] ?? 'Analysing'}</h2>
-		<div class="bar" role="progressbar" aria-label="Analysis" aria-valuemin={0} aria-valuemax={100} aria-valuenow={done}>
+		<div
+			class="bar"
+			role="progressbar"
+			aria-label="Analysis"
+			aria-valuemin={0}
+			aria-valuemax={100}
+			aria-valuenow={done}
+		>
 			<span style:width="{done}%"></span>
 		</div>
 		<p class="muted">
-			{cast.chapters.done} of {cast.chapters.total} chapters read{#if cast.eta.analysis_seconds !== null}, about {formatLeft(cast.eta.analysis_seconds)}{/if}
+			{cast.chapters.done} of {cast.chapters.total} chapters read{#if cast.eta.analysis_seconds !== null},
+				about {formatLeft(cast.eta.analysis_seconds)}{/if}
 		</p>
-		<p class="muted">This runs in the background, so you can leave the page. Speakers and voices open once it's done.</p>
+		<p class="muted">
+			This runs in the background, so you can leave the page. Speakers and voices open once it's
+			done.
+		</p>
 		<div class="row">
-			<button type="button" class="btn btn-quiet btn-sm" disabled={starting} onclick={onResume}>Nudge it along</button>
+			<button type="button" class="btn btn-quiet btn-sm" disabled={starting} onclick={onResume}>
+				Nudge it along
+			</button>
 			<span class="muted small">Restarts the analysis where it stopped, if it stalled.</span>
 		</div>
 	{:else}
@@ -44,7 +57,9 @@
 			<strong>{cast.lines}</strong> lines in {cast.chapters.total} chapters.
 		</p>
 		<div class="row">
-			<button type="button" class="btn btn-primary" onclick={onDone}>Next: check who's speaking</button>
+			<button type="button" class="btn btn-primary" onclick={onDone}>
+				Next: check who's speaking
+			</button>
 		</div>
 	{/if}
 </section>

@@ -41,7 +41,14 @@
 		<Moon size={16} />
 		{#if badge}<span class="badge">{badge}</span>{/if}
 	</button>
-	<Menu {open} onClose={() => (open = false)} label="Sleep timer" {placement} align="start" width="250px">
+	<Menu
+		{open}
+		onClose={() => (open = false)}
+		label="Sleep timer"
+		{placement}
+		align="start"
+		width="250px"
+	>
 		{#each options as o (o.mode)}
 			<button
 				role="menuitem"

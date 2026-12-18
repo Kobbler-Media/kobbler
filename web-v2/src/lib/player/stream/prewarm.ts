@@ -11,7 +11,10 @@ export interface ClaimedPrewarm {
 	option: StreamOption;
 }
 
-export type PrewarmApi = Pick<typeof api, 'streamPrewarm' | 'claimStreamPrewarm' | 'touchStreamPrewarm' | 'releaseStreamPrewarm'>;
+export type PrewarmApi = Pick<
+	typeof api,
+	'streamPrewarm' | 'claimStreamPrewarm' | 'touchStreamPrewarm' | 'releaseStreamPrewarm'
+>;
 
 export type Prewarm = ReturnType<typeof createPrewarm>;
 

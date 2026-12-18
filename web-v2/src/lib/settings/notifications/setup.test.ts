@@ -2,7 +2,8 @@ import { describe, expect, it } from 'vitest';
 import type { NotificationAgent } from '#lib/api/notifications.js';
 import { agentOfType, configText, googleWebhookUrl } from './setup.js';
 
-const a = (agent_type: string, config: Record<string, unknown>) => ({ agent_type, config }) as NotificationAgent;
+const a = (agent_type: string, config: Record<string, unknown>) =>
+	({ agent_type, config }) as NotificationAgent;
 
 describe('chat setup', () => {
 	it.each([

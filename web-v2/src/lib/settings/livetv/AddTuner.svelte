@@ -30,11 +30,13 @@
 		try {
 			const t = await addLivetvTuner(baseUrl.trim());
 			await invalidateAll();
-			found = found?.map((c) => (c.base_url === baseUrl ? { ...c, already_added: true } : c)) ?? null;
+			found =
+				found?.map((c) => (c.base_url === baseUrl ? { ...c, already_added: true } : c)) ?? null;
 			if (fromBox) url = '';
 			toasts.show(`Added ${t.friendly_name}. Scanning its channels.`);
 		} catch (e) {
-			if (fromBox && e instanceof ApiError && e.status === 400) urlError = addErrorText(e.message, advanced.on);
+			if (fromBox && e instanceof ApiError && e.status === 400)
+				urlError = addErrorText(e.message, advanced.on);
 			else toasts.error('Could not add the tuner', e);
 		} finally {
 			adding = null;
@@ -42,15 +44,24 @@
 	}
 </script>
 
-<SettingRow label="Find tuners" help="Looks for HDHomeRun tuners on the same network as the server.">
-	<button class="btn btn-quiet btn-sm" disabled={searching} onclick={discover}>{searching ? 'Searching…' : 'Find tuners'}</button>
+<SettingRow
+	label="Find tuners"
+	help="Looks for HDHomeRun tuners on the same network as the server."
+>
+	<button class="btn btn-quiet btn-sm" disabled={searching} onclick={discover}>
+		{searching ? 'Searching…' : 'Find tuners'}
+	</button>
 </SettingRow>
 {#if found}
 	<p class="note" role="status">{discoverySummary(found)}</p>
 	{#each found as c (c.device_id)}
 		<SettingRow label={candidateName(c)} help={candidateMeta(c)}>
 			{#if !c.already_added}
-				<button class="btn btn-primary btn-sm" disabled={adding !== null} onclick={() => add(c.base_url, false)}>
+				<button
+					class="btn btn-primary btn-sm"
+					disabled={adding !== null}
+					onclick={() => add(c.base_url, false)}
+				>
 					{adding === c.base_url ? 'Adding…' : 'Add'}
 				</button>
 			{/if}
@@ -58,7 +69,12 @@
 	{/each}
 {/if}
 
-<SettingRow label="Add by address" help="For a tuner on another network, or one that search did not find." error={urlError} forId="livetv-tuner-url">
+<SettingRow
+	label="Add by address"
+	help="For a tuner on another network, or one that search did not find."
+	error={urlError}
+	forId="livetv-tuner-url"
+>
 	<form
 		class="by-url"
 		onsubmit={(e) => {
@@ -77,7 +93,9 @@
 			bind:value={url}
 			oninput={() => (urlError = '')}
 		/>
-		<button class="btn btn-quiet btn-sm" type="submit" disabled={adding !== null || !url.trim()}>{adding === url && url ? 'Adding…' : 'Add'}</button>
+		<button class="btn btn-quiet btn-sm" type="submit" disabled={adding !== null || !url.trim()}>
+			{adding === url && url ? 'Adding…' : 'Add'}
+		</button>
 	</form>
 </SettingRow>
 

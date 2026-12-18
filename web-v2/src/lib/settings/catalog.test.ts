@@ -8,9 +8,14 @@ const sections = CATALOG.groups.flatMap((g) => g.sections);
 const fields = sections.flatMap((s) => s.fields ?? []);
 
 describe('settings catalogue', () => {
-	it.each(CATALOG.groups.map((g) => [g.id, g.path] as const))('group %s opens a real page', (_id, path) => {
-		expect(existsSync(new URL(`../../routes/(app)${path}/+page.svelte`, import.meta.url))).toBe(true);
-	});
+	it.each(CATALOG.groups.map((g) => [g.id, g.path] as const))(
+		'group %s opens a real page',
+		(_id, path) => {
+			expect(existsSync(new URL(`../../routes/(app)${path}/+page.svelte`, import.meta.url))).toBe(
+				true
+			);
+		}
+	);
 
 	it('has unique section ids and config keys', () => {
 		const ids = sections.map((s) => s.id);
@@ -27,11 +32,17 @@ describe('settings catalogue', () => {
 	});
 
 	it('only shows a field on another field of its own section', () => {
-		for (const s of sections) for (const f of s.fields ?? []) if (f.show_if) expect(s.fields?.map((x) => x.key)).toContain(f.show_if.key);
+		for (const s of sections)
+			for (const f of s.fields ?? [])
+				if (f.show_if) expect(s.fields?.map((x) => x.key)).toContain(f.show_if.key);
 	});
 
 	it('writes help as plain sentences, without em dashes', () => {
-		for (const t of [...CATALOG.groups.flatMap((g) => [g.label, g.help]), ...sections.flatMap((s) => [s.title, s.help]), ...fields.flatMap((f) => [f.label, f.help])]) {
+		for (const t of [
+			...CATALOG.groups.flatMap((g) => [g.label, g.help]),
+			...sections.flatMap((s) => [s.title, s.help]),
+			...fields.flatMap((f) => [f.label, f.help])
+		]) {
 			expect(t).not.toMatch(/\u2014/);
 		}
 	});
@@ -41,8 +52,16 @@ describe('API errors name catalogue fields', () => {
 	const fields = CATALOG.groups.flatMap((g) => g.sections.flatMap((s) => s.fields ?? []));
 	it.each([
 		['activity_limit must be > 0', 'activity_limit', 'Activity items shown must be > 0'],
-		['semantic_search_ratio must be between 0.0 and 1.0', 'semantic_search_ratio', 'Semantic weight must be between 0.0 and 1.0'],
-		['media_root_scan_interval_seconds must be between 60 and 86400', 'media_root_scan_interval_seconds', 'Full rescan interval must be between 60 and 86400'],
+		[
+			'semantic_search_ratio must be between 0.0 and 1.0',
+			'semantic_search_ratio',
+			'Semantic weight must be between 0.0 and 1.0'
+		],
+		[
+			'media_root_scan_interval_seconds must be between 60 and 86400',
+			'media_root_scan_interval_seconds',
+			'Full rescan interval must be between 60 and 86400'
+		],
 		['public URL must start with http', undefined, 'Public URL must start with http']
 	])('%s', (msg, key, human) => {
 		expect(fieldForError(msg, fields)?.key).toBe(key);

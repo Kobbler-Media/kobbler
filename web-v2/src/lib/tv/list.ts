@@ -48,7 +48,12 @@ export function listQuery(s: ListState): Record<string, string | undefined> {
 	};
 }
 
-export function apiFilters(s: ListState): { wanting?: boolean; status?: string; search?: string; genre?: string } {
+export function apiFilters(s: ListState): {
+	wanting?: boolean;
+	status?: string;
+	search?: string;
+	genre?: string;
+} {
 	return {
 		wanting: s.filter === 'wanting' ? true : undefined,
 		status: s.filter === 'returning' ? 'continuing' : s.filter === 'ended' ? 'ended' : undefined,
@@ -57,7 +62,10 @@ export function apiFilters(s: ListState): { wanting?: boolean; status?: string; 
 	};
 }
 
-export function apiParams(s: ListState, page: { cursor?: string; backward?: boolean; around?: string; limit?: number } = {}) {
+export function apiParams(
+	s: ListState,
+	page: { cursor?: string; backward?: boolean; around?: string; limit?: number } = {}
+) {
 	return {
 		...apiFilters(s),
 		sort: s.sort === 'title' ? undefined : s.sort,
@@ -94,7 +102,9 @@ export function showStatusLabel(status: string | null | undefined): string | und
 }
 
 /** "12 of 54 episodes" when part of a show is on disk; nothing when all or none is. */
-export function libraryCount(show: Pick<TvShow, 'in_library_count' | 'aired_episode_count'>): string | undefined {
+export function libraryCount(
+	show: Pick<TvShow, 'in_library_count' | 'aired_episode_count'>
+): string | undefined {
 	const have = show.in_library_count ?? 0;
 	const aired = show.aired_episode_count ?? 0;
 	if (!have || !aired || have >= aired) return undefined;
@@ -116,13 +126,17 @@ export function showTile(show: TvShow): Tile {
 }
 
 /** "2001–2010" for a finished show, "2019–" for a running one, else the start year. */
-export function yearSpan(show: Pick<TvShow, 'year' | 'first_aired' | 'last_aired' | 'status'>): string | undefined {
+export function yearSpan(
+	show: Pick<TvShow, 'year' | 'first_aired' | 'last_aired' | 'status'>
+): string | undefined {
 	const from = show.first_aired ? Number(show.first_aired.slice(0, 4)) : show.year;
 	if (!from) return undefined;
 	const label = showStatusLabel(show.status);
 	if (label === 'Returning') return `${from}–`;
 	const to = show.last_aired ? Number(show.last_aired.slice(0, 4)) : null;
-	return to && to !== from && (label === 'Ended' || label === 'Canceled') ? `${from}–${to}` : String(from);
+	return to && to !== from && (label === 'Ended' || label === 'Canceled')
+		? `${from}–${to}`
+		: String(from);
 }
 
 /** Merge a fetched page into the list without duplicates (a show can shift pages between fetches). */

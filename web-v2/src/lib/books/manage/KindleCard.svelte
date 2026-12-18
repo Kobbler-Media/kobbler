@@ -12,7 +12,10 @@
 
 	onMount(async () => {
 		try {
-			const [account, d] = await Promise.all([api.getKindleAccount(), api.getBookKindleDeliveries(bookId)]);
+			const [account, d] = await Promise.all([
+				api.getKindleAccount(),
+				api.getBookKindleDeliveries(bookId)
+			]);
 			targets = account.connected ? account.targets.filter((t) => t.enabled) : [];
 			deliveries = d.deliveries;
 		} catch (e) {
@@ -44,10 +47,28 @@
 				<li>
 					<span>{t.device_name || t.device_serial}</span>
 					{#if sent}
-						<span class="muted small">Sent {new Date(sent.delivered_at).toLocaleDateString('en-GB', { day: 'numeric', month: 'short' })}</span>
-						<button class="btn btn-quiet btn-sm" disabled={!!sending} title="Sending again makes a second copy on the Kindle" onclick={() => send(t, true)}>Send again</button>
+						<span class="muted small">
+							Sent {new Date(sent.delivered_at).toLocaleDateString('en-GB', {
+								day: 'numeric',
+								month: 'short'
+							})}
+						</span>
+						<button
+							class="btn btn-quiet btn-sm"
+							disabled={!!sending}
+							title="Sending again makes a second copy on the Kindle"
+							onclick={() => send(t, true)}
+						>
+							Send again
+						</button>
 					{:else}
-						<button class="btn btn-quiet btn-sm" disabled={!!sending} onclick={() => send(t, false)}>{sending === t.id ? 'Sending…' : 'Send'}</button>
+						<button
+							class="btn btn-quiet btn-sm"
+							disabled={!!sending}
+							onclick={() => send(t, false)}
+						>
+							{sending === t.id ? 'Sending…' : 'Send'}
+						</button>
 					{/if}
 				</li>
 			{/each}

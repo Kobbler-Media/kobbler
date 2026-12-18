@@ -47,7 +47,10 @@ export function paraLabels(lines: TextLine[], byId: Map<string, BookCastCharacte
 	return [...new Set(lines.map((l) => sayer(l, byId)))].map((k) => labelOf(k, byId));
 }
 
-export function legend(lines: TextLine[], byId: Map<string, BookCastCharacter>): { speakers: { id: string; name: string; hue: number; count: number }[]; open: number } {
+export function legend(
+	lines: TextLine[],
+	byId: Map<string, BookCastCharacter>
+): { speakers: { id: string; name: string; hue: number; count: number }[]; open: number } {
 	const counts = new Map<string, number>();
 	let open = 0;
 	for (const l of lines) {
@@ -56,7 +59,12 @@ export function legend(lines: TextLine[], byId: Map<string, BookCastCharacter>):
 		else if (k !== 'narration' && k !== 'not_speech') counts.set(k, (counts.get(k) ?? 0) + 1);
 	}
 	const speakers = [...counts]
-		.map(([id, count]) => ({ id, name: byId.get(id)?.name ?? 'Someone removed', hue: speakerHue(id), count }))
+		.map(([id, count]) => ({
+			id,
+			name: byId.get(id)?.name ?? 'Someone removed',
+			hue: speakerHue(id),
+			count
+		}))
 		.sort((a, b) => b.count - a.count || a.name.localeCompare(b.name));
 	return { speakers, open };
 }
@@ -72,13 +80,18 @@ export function alternation(
 	if (i < 0 || picked === null) return [];
 	const other = (l: TextLine) => l.character_id !== null && l.character_id !== picked;
 	// The other person talking: whoever spoke last before the line, else whoever speaks next after it.
-	const partner = (lines.slice(0, i).reverse().find(other) ?? lines.slice(i + 1).find(other))?.character_id;
+	const partner = (lines.slice(0, i).reverse().find(other) ?? lines.slice(i + 1).find(other))
+		?.character_id;
 	if (!partner) return [];
 	const out: { segment_index: number; span_start: number; character_id: string }[] = [];
 	let prev = lines[i];
 	for (const l of lines.slice(i + 1)) {
 		if (!isOpen(l) || l.segment_index !== prev.segment_index + 1) break;
-		out.push({ segment_index: l.segment_index, span_start: l.span_start, character_id: out.length % 2 === 0 ? partner : picked });
+		out.push({
+			segment_index: l.segment_index,
+			span_start: l.span_start,
+			character_id: out.length % 2 === 0 ? partner : picked
+		});
 		prev = l;
 	}
 	return out;

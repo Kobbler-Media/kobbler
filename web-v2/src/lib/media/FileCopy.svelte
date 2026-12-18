@@ -2,7 +2,10 @@
 	import { copyLine, type CopySource } from './copy.js';
 	import { joinMeta } from './format.js';
 
-	let { file }: { file: CopySource & { file_path: string; format?: string | null; available?: boolean } } = $props();
+	let {
+		file
+	}: { file: CopySource & { file_path: string; format?: string | null; available?: boolean } } =
+		$props();
 </script>
 
 <div class="copy">
@@ -11,7 +14,9 @@
 </div>
 <div class="path" title={file.file_path}><bdi>{file.file_path}</bdi></div>
 {#if file.format || file.available === false}
-	<div class="meta">{joinMeta(file.format?.toUpperCase(), file.available === false ? 'missing on disk' : null)}</div>
+	<div class="meta">
+		{joinMeta(file.format?.toUpperCase(), file.available === false ? 'missing on disk' : null)}
+	</div>
 {/if}
 
 <style>

@@ -10,7 +10,11 @@
 	import { ago } from './time.js';
 	import { joinMeta } from '#lib/media/format.js';
 
-	let { chat, users, filters }: { chat: ChatLogsResponse; users: UserSummary[]; filters: ChatLogsQuery } = $props();
+	let {
+		chat,
+		users,
+		filters
+	}: { chat: ChatLogsResponse; users: UserSummary[]; filters: ChatLogsQuery } = $props();
 
 	let logs = $state<ChatTurnLogEntry[]>([]);
 	let open = $state<string | null>(null);
@@ -36,25 +40,53 @@
 		}
 	}
 
-	const STAGE: Record<string, string> = { extract: 'Extract failed', resolve: 'Resolve failed', action: 'Action failed' };
-	const who = (id: string | null) => users.find((u) => u.id === id)?.display_name || users.find((u) => u.id === id)?.email || null;
-	const title = (l: ChatTurnLogEntry) => l.content?.user_message?.trim() || (l.content ? '(empty message)' : 'Private conversation');
+	const STAGE: Record<string, string> = {
+		extract: 'Extract failed',
+		resolve: 'Resolve failed',
+		action: 'Action failed'
+	};
+	const who = (id: string | null) =>
+		users.find((u) => u.id === id)?.display_name || users.find((u) => u.id === id)?.email || null;
+	const title = (l: ChatTurnLogEntry) =>
+		l.content?.user_message?.trim() || (l.content ? '(empty message)' : 'Private conversation');
 </script>
 
 <div class="filters">
-	<input class="input" type="search" placeholder="Search your own messages" value={q} oninput={(e) => onQ(e.currentTarget.value)} aria-label="Search your own messages" />
-	<select class="select" value={filters.transport ?? ''} onchange={(e) => setQuery({ transport: e.currentTarget.value || null })} aria-label="Transport">
+	<input
+		class="input"
+		type="search"
+		placeholder="Search your own messages"
+		value={q}
+		oninput={(e) => onQ(e.currentTarget.value)}
+		aria-label="Search your own messages"
+	/>
+	<select
+		class="select"
+		value={filters.transport ?? ''}
+		onchange={(e) => setQuery({ transport: e.currentTarget.value || null })}
+		aria-label="Transport"
+	>
 		<option value="">Every app</option>
 		<option value="web">Web</option>
 		<option value="google_chat">Google Chat</option>
 		<option value="discord">Discord</option>
 	</select>
-	<select class="select" value={filters.status ?? ''} onchange={(e) => setQuery({ status: e.currentTarget.value || null })} aria-label="Outcome">
+	<select
+		class="select"
+		value={filters.status ?? ''}
+		onchange={(e) => setQuery({ status: e.currentTarget.value || null })}
+		aria-label="Outcome"
+	>
 		<option value="">Every turn</option>
 		<option value="ok">Succeeded</option>
 		<option value="failed">Failed</option>
 	</select>
-	<select class="select" value={filters.user_id ?? ''} onchange={(e) => setQuery({ user: e.currentTarget.value || null })} aria-label="User">
+	<select
+		class="select"
+		value={filters.user_id ?? ''}
+		onchange={(e) => setQuery({ user: e.currentTarget.value || null })}
+		aria-label="User"
+	>
 		<option value="">Everyone</option>
 		{#each users as u (u.id)}<option value={u.id}>{u.display_name || u.email}</option>{/each}
 	</select>
@@ -67,16 +99,40 @@
 {:else}
 	<Rows label="Chat turns">
 		{#each logs as l (l.id)}
-			<Row title={title(l)} noArt sub={joinMeta(l.transport === 'google_chat' ? 'Google Chat' : l.transport, who(l.user_id), l.tool_call_count ? `${l.tool_call_count} tool call${l.tool_call_count === 1 ? '' : 's'}` : null, `${l.total_ms ?? 0} ms`, ago(l.created_at))} tone={l.succeeded ? undefined : 'bad'}>
+			<Row
+				title={title(l)}
+				noArt
+				sub={joinMeta(
+					l.transport === 'google_chat' ? 'Google Chat' : l.transport,
+					who(l.user_id),
+					l.tool_call_count
+						? `${l.tool_call_count} tool call${l.tool_call_count === 1 ? '' : 's'}`
+						: null,
+					`${l.total_ms ?? 0} ms`,
+					ago(l.created_at)
+				)}
+				tone={l.succeeded ? undefined : 'bad'}
+			>
 				{#if open === l.id}<ChatTurn log={l} />{/if}
-				{#snippet pill()}<StatusPill label={l.succeeded ? 'Answered' : (STAGE[l.failed_stage ?? ''] ?? 'Failed')} tone={l.succeeded ? 'ok' : 'bad'} />{/snippet}
+				{#snippet pill()}<StatusPill
+						label={l.succeeded ? 'Answered' : (STAGE[l.failed_stage ?? ''] ?? 'Failed')}
+						tone={l.succeeded ? 'ok' : 'bad'}
+					/>{/snippet}
 				{#snippet actions()}
-					<button class="btn btn-quiet btn-sm" aria-expanded={open === l.id} onclick={() => (open = open === l.id ? null : l.id)}>{open === l.id ? 'Hide' : 'Details'}</button>
+					<button
+						class="btn btn-quiet btn-sm"
+						aria-expanded={open === l.id}
+						onclick={() => (open = open === l.id ? null : l.id)}
+					>
+						{open === l.id ? 'Hide' : 'Details'}
+					</button>
 				{/snippet}
 			</Row>
 		{/each}
 	</Rows>
-	{#if logs.length < chat.total}<div class="more"><button class="btn btn-quiet" onclick={more}>Load more</button></div>{/if}
+	{#if logs.length < chat.total}<div class="more">
+			<button class="btn btn-quiet" onclick={more}>Load more</button>
+		</div>{/if}
 {/if}
 
 <style>

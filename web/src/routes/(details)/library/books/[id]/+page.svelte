@@ -1,4 +1,6 @@
 <script lang="ts">
+  import { getAuthState } from '#lib/stores/auth.svelte.js';
+  const authState = getAuthState();
   import { onMount } from 'svelte';
   import { goto } from '$app/navigation';
   import { page } from '$app/state';
@@ -345,7 +347,9 @@
       onEdit={handleEdit}
       onForceResync={handleForceResync}
       onRefresh={handleRefresh}
-      onSearchReleases={stats.stats.kobload_configured ? handleSearchReleases : undefined}
+      onSearchReleases={authState.canManageContent && stats.stats.kobload_configured
+        ? handleSearchReleases
+        : undefined}
       onAuthorClick={handleAuthorClick}
       onSeriesClick={handleSeriesClick}
       onGenreClick={handleGenreClick}

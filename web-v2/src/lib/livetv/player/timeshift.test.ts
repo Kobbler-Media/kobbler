@@ -46,6 +46,8 @@ describe('programmeStartAt', () => {
 });
 
 describe('channelLabel', () => {
-	it('puts the channel number first', () => expect(channelLabel({ lcn: 7, name: 'Seven' })).toBe('7 Seven'));
-	it('is just the name without one', () => expect(channelLabel({ lcn: null, name: 'Seven' })).toBe('Seven'));
+	it('puts the channel number first', () =>
+		expect(channelLabel({ lcn: 7, name: 'Seven' })).toBe('7 Seven'));
+	it('is just the name without one', () =>
+		expect(channelLabel({ lcn: null, name: 'Seven' })).toBe('Seven'));
 });

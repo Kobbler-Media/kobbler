@@ -7,7 +7,8 @@ import { auth } from '#lib/state/auth.svelte.js';
 export async function load({ url }) {
 	await gate('manage');
 	const p = url.searchParams;
-	const tab = p.get('tab') === 'log' ? 'log' : p.get('tab') === 'chat' && auth.isAdmin ? 'chat' : 'jobs';
+	const tab =
+		p.get('tab') === 'log' ? 'log' : p.get('tab') === 'chat' && auth.isAdmin ? 'chat' : 'jobs';
 	if (tab === 'log') return { tab, log: await must(getActivity(undefined, 50)) } as const;
 	if (tab === 'chat') {
 		const status = p.get('status');
@@ -25,7 +26,10 @@ export async function load({ url }) {
 	const status = p.get('status') || undefined;
 	const routine = p.get('routine') === '1';
 	const [jobs, counts] = await must(
-		Promise.all([getJobs({ limit: JOBS_PAGE, offset: page * JOBS_PAGE, status, exclude_routine: !routine }), getJobCounts()])
+		Promise.all([
+			getJobs({ limit: JOBS_PAGE, offset: page * JOBS_PAGE, status, exclude_routine: !routine }),
+			getJobCounts()
+		])
 	);
 	return { tab, jobs, counts, page, status: status ?? '', routine } as const;
 }

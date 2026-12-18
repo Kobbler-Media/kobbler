@@ -1,3 +1,4 @@
+import { errorText } from '@koblibs/ui';
 import type { BulkDeleteResult } from '#lib/api/types.js';
 
 export interface DeleteOutcome extends BulkDeleteResult {
@@ -23,7 +24,7 @@ export async function deleteInChunks(
 			out.bytes_freed += r.bytes_freed;
 			out.failed.push(...r.failed);
 		} catch (e) {
-			out.error = e instanceof Error ? e.message : 'request failed';
+			out.error = errorText(e, 'request failed');
 			break;
 		}
 		onProgress(Math.min(ids.length, i + size));

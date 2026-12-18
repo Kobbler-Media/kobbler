@@ -1,6 +1,17 @@
 <script lang="ts">
 	import ChannelLogo from './ChannelLogo.svelte';
-	import { airState, clock, offsetOf, place, progress, ticks, type GuideChannel, type GuideProgramme, type GuideRow, type Window } from './guide.js';
+	import {
+		airState,
+		clock,
+		offsetOf,
+		place,
+		progress,
+		ticks,
+		type GuideChannel,
+		type GuideProgramme,
+		type GuideRow,
+		type Window
+	} from './guide.js';
 
 	let {
 		rows,
@@ -40,7 +51,15 @@
 	}
 </script>
 
-<div class="grid" bind:this={scroller} {onscroll} style:--track-w="{trackW}px" role="grid" aria-label="Programme guide" aria-rowcount={rows.length}>
+<div
+	class="grid"
+	bind:this={scroller}
+	{onscroll}
+	style:--track-w="{trackW}px"
+	role="grid"
+	aria-label="Programme guide"
+	aria-rowcount={rows.length}
+>
 	<div class="corner" aria-hidden="true"></div>
 	<div class="head" role="row">
 		{#each marks as t (t)}
@@ -51,7 +70,9 @@
 	{#each rows as row (row.channel.id)}
 		{@const href = channelHref?.(row.channel)}
 		<svelte:element this={href ? 'a' : 'div'} {href} class="ch" role="rowheader">
-			<span class="logo"><ChannelLogo name={row.channel.name} logo={row.channel.logo} size={30} /></span>
+			<span class="logo">
+				<ChannelLogo name={row.channel.name} logo={row.channel.logo} size={30} />
+			</span>
 			<span class="ch-text">
 				{#if row.channel.number != null}<span class="num">{row.channel.number}</span>{/if}
 				<span class="ch-name">{row.channel.name}</span>
@@ -67,14 +88,22 @@
 						class:sel={selectedId === p.id}
 						style:left="{pos.left}px"
 						style:width="{pos.width}px"
-						style:padding-left="{Math.min(Math.max(0, scrollX - pos.left), Math.max(0, pos.width - 80)) + 10}px"
+						style:padding-left="{Math.min(
+							Math.max(0, scrollX - pos.left),
+							Math.max(0, pos.width - 80)
+						) + 10}px"
 						role="gridcell"
-						aria-label="{p.title}, {clock(p.start)} to {clock(p.end)} on {row.channel.name}{p.recording ? ', set to record' : ''}"
+						aria-label="{p.title}, {clock(p.start)} to {clock(p.end)} on {row.channel
+							.name}{p.recording ? ', set to record' : ''}"
 						onclick={() => onselect(p, row.channel)}
 					>
-						<span class="t">{#if p.recording}<span class="rec" title="Set to record"></span>{/if}{p.title}</span>
+						<span class="t">
+							{#if p.recording}<span class="rec" title="Set to record"></span>{/if}{p.title}
+						</span>
 						<span class="m">{clock(p.start)}{p.subtitle ? ` · ${p.subtitle}` : ''}</span>
-						{#if air === 'live'}<span class="bar"><span style:width="{progress(p, now)}%"></span></span>{/if}
+						{#if air === 'live'}<span class="bar">
+								<span style:width="{progress(p, now)}%"></span>
+							</span>{/if}
 					</button>
 				{/if}
 			{/each}

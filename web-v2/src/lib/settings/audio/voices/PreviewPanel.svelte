@@ -28,12 +28,17 @@
 
 <fieldset class="preview">
 	<legend>Listen</legend>
-	<textarea class="input" rows="2" aria-label="Text to read" maxlength="4000" bind:value={text}></textarea>
+	<textarea class="input" rows="2" aria-label="Text to read" maxlength="4000" bind:value={text}
+	></textarea>
 	<div class="row">
 		{#if test.busy}
-			<button type="button" class="btn btn-quiet btn-sm" onclick={() => test.stop()}>{test.loading ? 'Starting…' : 'Stop'}</button>
+			<button type="button" class="btn btn-quiet btn-sm" onclick={() => test.stop()}>
+				{test.loading ? 'Starting…' : 'Stop'}
+			</button>
 		{:else}
-			<button type="button" class="btn btn-quiet btn-sm" disabled={!!disabledReason} onclick={play}>Play</button>
+			<button type="button" class="btn btn-quiet btn-sm" disabled={!!disabledReason} onclick={play}>
+				Play
+			</button>
 		{/if}
 		{#if disabledReason}<span class="muted small">{disabledReason}</span>{/if}
 	</div>
@@ -45,8 +50,12 @@
 					test.fa.state,
 					test.fa.words.length ? `${test.fa.words.length} words aligned` : '',
 					test.fa.timings.ttfaMs != null ? `first audio ${ms(test.fa.timings.ttfaMs)}` : '',
-					test.fa.timings.firstAlignMs != null ? `first alignment ${ms(test.fa.timings.firstAlignMs)}` : '',
-					test.fa.timings.audioMs != null ? `audio ${(test.fa.timings.audioMs / 1000).toFixed(2)} s` : ''
+					test.fa.timings.firstAlignMs != null
+						? `first alignment ${ms(test.fa.timings.firstAlignMs)}`
+						: '',
+					test.fa.timings.audioMs != null
+						? `audio ${(test.fa.timings.audioMs / 1000).toFixed(2)} s`
+						: ''
 				]
 					.filter(Boolean)
 					.join(', ')}
@@ -58,7 +67,9 @@
 						<thead><tr><th>#</th><th>Word</th><th>Start (ms)</th><th>End (ms)</th></tr></thead>
 						<tbody>
 							{#each test.fa.words as w (w.globalWordIndex)}
-								<tr class:on={w.globalWordIndex === test.fa.activeWordIndex}><td>{w.globalWordIndex}</td><td>{w.text}</td><td>{w.t0Ms}</td><td>{w.t1Ms}</td></tr>
+								<tr class:on={w.globalWordIndex === test.fa.activeWordIndex}>
+									<td>{w.globalWordIndex}</td><td>{w.text}</td><td>{w.t0Ms}</td><td>{w.t1Ms}</td>
+								</tr>
 							{/each}
 						</tbody>
 					</table>

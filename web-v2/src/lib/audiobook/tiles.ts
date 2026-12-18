@@ -24,7 +24,10 @@ export function bookTile(b: Book, progress: Map<string, number>): AudiobookTile 
 		id: b.id,
 		href: route('/audiobooks/[id]', { id: b.id }),
 		title: b.title,
-		meta: joinMeta(b.authors[0]?.name, b.duration_seconds ? formatRuntime(Math.round(b.duration_seconds / 60)) : null),
+		meta: joinMeta(
+			b.authors[0]?.name,
+			b.duration_seconds ? formatRuntime(Math.round(b.duration_seconds / 60)) : null
+		),
 		cover: b.cover_url,
 		progress: progress.get(b.id) ?? null
 	};

@@ -1,6 +1,6 @@
 <script lang="ts">
 	import * as api from '#lib/api/index.js';
-	import { Confirm, toasts } from '@koblibs/ui';
+	import { Confirm, toasts, errorText } from '@koblibs/ui';
 	import { auth } from '#lib/state/auth.svelte.js';
 	import { passwordProblem, pinProblem } from './profile.js';
 
@@ -24,7 +24,7 @@
 			pw = { current: '', next: '', confirm: '' };
 			pwMsg = { ok: true, text: 'Password changed.' };
 		} catch (err) {
-			pwMsg = { ok: false, text: err instanceof Error ? err.message : 'Could not change the password.' };
+			pwMsg = { ok: false, text: errorText(err, 'Could not change the password.') };
 		} finally {
 			pwBusy = false;
 		}
@@ -43,7 +43,7 @@
 			await auth.refresh();
 			pinMsg = { ok: true, text: had ? 'PIN changed.' : 'PIN set.' };
 		} catch (err) {
-			pinMsg = { ok: false, text: err instanceof Error ? err.message : 'Could not set the PIN.' };
+			pinMsg = { ok: false, text: errorText(err, 'Could not set the PIN.') };
 		} finally {
 			pinBusy = false;
 		}
@@ -53,24 +53,85 @@
 <div class="two">
 	<form onsubmit={changePassword}>
 		<h3>Password</h3>
-		<label>Current password <input class="input" type="password" autocomplete="current-password" bind:value={pw.current} /></label>
-		<label>New password <input class="input" type="password" autocomplete="new-password" bind:value={pw.next} /></label>
-		<label>Type it again <input class="input" type="password" autocomplete="new-password" bind:value={pw.confirm} /></label>
-		{#if pwMsg}<p class:err={!pwMsg.ok} class:ok={pwMsg.ok} role={pwMsg.ok ? 'status' : 'alert'}>{pwMsg.text}</p>{/if}
-		<button class="btn btn-primary" disabled={pwBusy || !pw.current || !pw.next}>{pwBusy ? 'Changing…' : 'Change password'}</button>
+		<label>
+			Current password <input
+				class="input"
+				type="password"
+				autocomplete="current-password"
+				bind:value={pw.current}
+			/>
+		</label>
+		<label>
+			New password <input
+				class="input"
+				type="password"
+				autocomplete="new-password"
+				bind:value={pw.next}
+			/>
+		</label>
+		<label>
+			Type it again <input
+				class="input"
+				type="password"
+				autocomplete="new-password"
+				bind:value={pw.confirm}
+			/>
+		</label>
+		{#if pwMsg}<p class:err={!pwMsg.ok} class:ok={pwMsg.ok} role={pwMsg.ok ? 'status' : 'alert'}>
+				{pwMsg.text}
+			</p>{/if}
+		<button class="btn btn-primary" disabled={pwBusy || !pw.current || !pw.next}>
+			{pwBusy ? 'Changing…' : 'Change password'}
+		</button>
 	</form>
 
 	<form onsubmit={setPin}>
 		<h3>Profile PIN</h3>
 		<p class="muted">
-			{auth.me?.has_pin ? 'Set. Anyone switching to your profile on a shared phone or TV is asked for it.' : 'Optional. Asked for when someone switches to your profile on a shared phone or TV.'}
+			{auth.me?.has_pin
+				? 'Set. Anyone switching to your profile on a shared phone or TV is asked for it.'
+				: 'Optional. Asked for when someone switches to your profile on a shared phone or TV.'}
 		</p>
-		<label>{auth.me?.has_pin ? 'New PIN' : 'PIN'} <input class="input" type="password" inputmode="numeric" autocomplete="off" maxlength="32" bind:value={pin.next} /></label>
-		<label>Type it again <input class="input" type="password" inputmode="numeric" autocomplete="off" maxlength="32" bind:value={pin.confirm} /></label>
-		{#if pinMsg}<p class:err={!pinMsg.ok} class:ok={pinMsg.ok} role={pinMsg.ok ? 'status' : 'alert'}>{pinMsg.text}</p>{/if}
+		<label>
+			{auth.me?.has_pin ? 'New PIN' : 'PIN'}
+			<input
+				class="input"
+				type="password"
+				inputmode="numeric"
+				autocomplete="off"
+				maxlength="32"
+				bind:value={pin.next}
+			/>
+		</label>
+		<label>
+			Type it again <input
+				class="input"
+				type="password"
+				inputmode="numeric"
+				autocomplete="off"
+				maxlength="32"
+				bind:value={pin.confirm}
+			/>
+		</label>
+		{#if pinMsg}<p
+				class:err={!pinMsg.ok}
+				class:ok={pinMsg.ok}
+				role={pinMsg.ok ? 'status' : 'alert'}
+			>
+				{pinMsg.text}
+			</p>{/if}
 		<div class="btns">
-			<button class="btn btn-primary" disabled={pinBusy || !pin.next}>{auth.me?.has_pin ? 'Change PIN' : 'Set PIN'}</button>
-			{#if auth.me?.has_pin}<button type="button" class="btn btn-quiet" disabled={pinBusy} onclick={() => (clearing = true)}>Remove PIN</button>{/if}
+			<button class="btn btn-primary" disabled={pinBusy || !pin.next}>
+				{auth.me?.has_pin ? 'Change PIN' : 'Set PIN'}
+			</button>
+			{#if auth.me?.has_pin}<button
+					type="button"
+					class="btn btn-quiet"
+					disabled={pinBusy}
+					onclick={() => (clearing = true)}
+				>
+					Remove PIN
+				</button>{/if}
 		</div>
 	</form>
 </div>

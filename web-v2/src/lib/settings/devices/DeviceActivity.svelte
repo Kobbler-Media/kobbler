@@ -19,12 +19,21 @@
 			<ul>
 				{#each g.books as b (b.id)}
 					<li>
-						<span class="cover"><Art src={b.cover_url ?? bookCoverUrl(b.id)} alt="" ratio="2 / 3" seed={b.title} /></span>
+						<span class="cover">
+							<Art src={b.cover_url ?? bookCoverUrl(b.id)} alt="" ratio="2 / 3" seed={b.title} />
+						</span>
 						<span class="title">{b.title}</span>
 						{#if b.progress !== undefined}
-							<span class="bar" role="progressbar" aria-label="Read" aria-valuenow={Math.round(b.progress)} aria-valuemin={0} aria-valuemax={100}
-								><span style:width="{Math.min(100, Math.max(0, b.progress))}%"></span></span
+							<span
+								class="bar"
+								role="progressbar"
+								aria-label="Read"
+								aria-valuenow={Math.round(b.progress)}
+								aria-valuemin={0}
+								aria-valuemax={100}
 							>
+								<span style:width="{Math.min(100, Math.max(0, b.progress))}%"></span>
+							</span>
 						{/if}
 					</li>
 				{/each}

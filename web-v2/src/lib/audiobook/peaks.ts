@@ -27,7 +27,8 @@ export function bars(p: Peaks, from: number, span: number, n: number): (number |
 		const i1 = Math.min(pairs, Math.ceil((from + (b + 1) * step) * p.perSecond));
 		if (i1 <= i0) return null;
 		let peak = 0;
-		for (let i = i0; i < i1; i++) peak = Math.max(peak, Math.abs(p.data[i * 2]), Math.abs(p.data[i * 2 + 1]));
+		for (let i = i0; i < i1; i++)
+			peak = Math.max(peak, Math.abs(p.data[i * 2]), Math.abs(p.data[i * 2 + 1]));
 		return peak / p.loudest;
 	});
 }

@@ -50,7 +50,9 @@
 		{ id: 'sound', label: 'Sound' }
 	]);
 
-	const marks = $derived(audio.visibleChapters.map((c) => audio.globalFor(c.file_id, c.start_seconds)));
+	const marks = $derived(
+		audio.visibleChapters.map((c) => audio.globalFor(c.file_id, c.start_seconds))
+	);
 	const intro = $derived(audio.file?.intro_end_seconds ?? null);
 	const outro = $derived(audio.file?.outro_start_seconds ?? null);
 	const lastFile = $derived(audio.index >= audio.files.length - 1);
@@ -59,7 +61,10 @@
 	let lock: WakeLockSentinel | null = null;
 	$effect(() => {
 		if (!audio.playing || typeof navigator === 'undefined' || !('wakeLock' in navigator)) return;
-		navigator.wakeLock.request('screen').then((l) => (lock = l), () => {});
+		navigator.wakeLock.request('screen').then(
+			(l) => (lock = l),
+			() => {}
+		);
 		return () => {
 			void lock?.release().catch(() => {});
 			lock = null;
@@ -70,7 +75,8 @@
 	function onKeydown(e: KeyboardEvent) {
 		audio.touch();
 		const t = e.target as HTMLElement;
-		if (t.closest('input, textarea, select, [role="menu"]') || e.ctrlKey || e.metaKey || e.altKey) return;
+		if (t.closest('input, textarea, select, [role="menu"]') || e.ctrlKey || e.metaKey || e.altKey)
+			return;
 		if (e.key === ' ' && !t.closest('button, a')) {
 			e.preventDefault();
 			audio.toggle();
@@ -85,12 +91,32 @@
 	}
 </script>
 
-<!-- svelte-ignore a11y_no_noninteractive_element_interactions -->
-<div class="np" role="dialog" tabindex="-1" aria-modal="true" aria-label="Now playing: {book.title}" bind:this={panel} onkeydown={onKeydown} onpointerdown={() => audio.touch()}>
+<div
+	class="np"
+	role="dialog"
+	tabindex="-1"
+	aria-modal="true"
+	aria-label="Now playing: {book.title}"
+	bind:this={panel}
+	onkeydown={onKeydown}
+	onpointerdown={() => audio.touch()}
+>
 	<header>
-		<button class="icon-btn collapse" aria-label="Collapse the player" onclick={() => (audio.expanded = false)}><ChevronDown size={24} /></button>
+		<button
+			class="icon-btn collapse"
+			aria-label="Collapse the player"
+			onclick={() => (audio.expanded = false)}
+		>
+			<ChevronDown size={24} />
+		</button>
 		<span class="muted">Now playing</span>
-		<a class="btn btn-quiet btn-sm" href={route('/audiobooks/[id]', { id: book.id })} onclick={() => (audio.expanded = false)}>Book details</a>
+		<a
+			class="btn btn-quiet btn-sm"
+			href={route('/audiobooks/[id]', { id: book.id })}
+			onclick={() => (audio.expanded = false)}
+		>
+			Book details
+		</a>
 	</header>
 
 	<div class="body">
@@ -98,24 +124,57 @@
 			<div class="cover"><Art src={book.cover} alt="" ratio="1 / 1" eager seed={book.title} /></div>
 			<div class="titles">
 				<h2>{book.title}</h2>
-				<p class="muted">{[book.author, book.narrator && `Read by ${book.narrator}`].filter(Boolean).join(' · ')}</p>
+				<p class="muted">
+					{[book.author, book.narrator && `Read by ${book.narrator}`].filter(Boolean).join(' · ')}
+				</p>
 				{#if audio.chapter?.title}<p class="chapter">{audio.chapter.title}</p>{/if}
 			</div>
 			{#if audio.error}<p class="err" role="alert">{audio.error}</p>{/if}
-			<Scrubber value={audio.globalTime} max={audio.total} {marks} rate={audio.rate} onseek={(s) => audio.seekGlobal(s)} />
+			<Scrubber
+				value={audio.globalTime}
+				max={audio.total}
+				{marks}
+				rate={audio.rate}
+				onseek={(s) => audio.seekGlobal(s)}
+			/>
 			{#if intro != null && audio.time < intro}
-				<button class="btn btn-ghost btn-sm skipper" onclick={() => audio.seekFile(audio.file!.id, intro!)}>Skip intro</button>
+				<button
+					class="btn btn-ghost btn-sm skipper"
+					onclick={() => audio.seekFile(audio.file!.id, intro!)}
+				>
+					Skip intro
+				</button>
 			{:else if outro != null && audio.time >= outro && !lastFile}
-				<button class="btn btn-ghost btn-sm skipper" onclick={() => audio.seekGlobal(audio.globalFor(audio.files[audio.index + 1].id, 0))}>Skip credits</button>
+				<button
+					class="btn btn-ghost btn-sm skipper"
+					onclick={() => audio.seekGlobal(audio.globalFor(audio.files[audio.index + 1].id, 0))}
+				>
+					Skip credits
+				</button>
 			{/if}
 			<div class="transport">
-				<button class="icon-btn" aria-label="Previous chapter" onclick={() => jumpChapter(audio, -1)}><SkipBack size={22} /></button>
+				<button
+					class="icon-btn"
+					aria-label="Previous chapter"
+					onclick={() => jumpChapter(audio, -1)}
+				>
+					<SkipBack size={22} />
+				</button>
 				<SkipButton seconds={-15} size={30} onclick={() => audio.skip(-15)} />
-				<button class="icon-btn play" aria-label={audio.playing ? 'Pause' : 'Play'} onclick={() => audio.toggle()}>
-					{#if audio.playing}<Pause size={30} fill="currentColor" />{:else}<Play size={30} fill="currentColor" />{/if}
+				<button
+					class="icon-btn play"
+					aria-label={audio.playing ? 'Pause' : 'Play'}
+					onclick={() => audio.toggle()}
+				>
+					{#if audio.playing}<Pause size={30} fill="currentColor" />{:else}<Play
+							size={30}
+							fill="currentColor"
+						/>{/if}
 				</button>
 				<SkipButton seconds={30} size={30} onclick={() => audio.skip(30)} />
-				<button class="icon-btn" aria-label="Next chapter" onclick={() => jumpChapter(audio, 1)}><SkipForward size={22} /></button>
+				<button class="icon-btn" aria-label="Next chapter" onclick={() => jumpChapter(audio, 1)}>
+					<SkipForward size={22} />
+				</button>
 			</div>
 			<div class="extras">
 				<SpeedMenu />
@@ -127,16 +186,31 @@
 			<Tabs {tabs} bind:value={tab} label="Player sections" />
 			<div class="pane" role="tabpanel" id="panel-{tab}" aria-labelledby="tab-{tab}">
 				{#if tab === 'chapters'}
-					<ChapterList chapters={audio.chapters} bind:sources={audio.sources} currentId={audio.chapter?.id ?? null} onjump={(c) => audio.seekFile(c.file_id, c.start_seconds)} />
+					<ChapterList
+						chapters={audio.chapters}
+						bind:sources={audio.sources}
+						currentId={audio.chapter?.id ?? null}
+						onjump={(c) => audio.seekFile(c.file_id, c.start_seconds)}
+					/>
 				{:else if tab === 'bookmarks'}
 					<BookmarkList
 						bookId={book.id}
 						here={audio.file ? { fileId: audio.file.id, seconds: audio.time } : null}
 						globalFor={(f, s) => audio.globalFor(f, s)}
-						onjump={(b) => (b.audiobook_file_id ? audio.seekFile(b.audiobook_file_id, b.position_seconds) : audio.seekGlobal(b.position_seconds))}
+						onjump={(b) =>
+							b.audiobook_file_id
+								? audio.seekFile(b.audiobook_file_id, b.position_seconds)
+								: audio.seekGlobal(b.position_seconds)}
 					/>
 				{:else if tab === 'text'}
-					<ReadAlong bookId={book.id} fileId={audio.file?.id ?? null} time={audio.time} chapters={audio.visibleChapters} globalFor={(f, s) => audio.globalFor(f, s)} onjump={(f, s) => audio.seekFile(f, s)} />
+					<ReadAlong
+						bookId={book.id}
+						fileId={audio.file?.id ?? null}
+						time={audio.time}
+						chapters={audio.visibleChapters}
+						globalFor={(f, s) => audio.globalFor(f, s)}
+						onjump={(f, s) => audio.seekFile(f, s)}
+					/>
 				{:else}
 					<SoundOptions />
 				{/if}

@@ -2,13 +2,32 @@
 	import { onDestroy } from 'svelte';
 	import ArrowLeft from '@lucide/svelte/icons/arrow-left';
 	import Brain from '@lucide/svelte/icons/brain';
-	import { getCastCharacterLines, reassignCastLine, suggestCastSpeakers, type CastLineSpeaker } from '#lib/api/cast.js';
-	import type { BookCastCharacter, BookCastCharacterLine, BookCastSuggestion } from '#lib/api/types.js';
+	import {
+		getCastCharacterLines,
+		reassignCastLine,
+		suggestCastSpeakers,
+		type CastLineSpeaker
+	} from '#lib/api/cast.js';
+	import type {
+		BookCastCharacter,
+		BookCastCharacterLine,
+		BookCastSuggestion
+	} from '#lib/api/types.js';
 	import { toasts } from '@koblibs/ui';
 	import { act } from './castAct.js';
 	import { waitForJob } from './castJob.js';
 	import { moveLines } from './castMoves.js';
-	import { changesSpeaker, groupByTarget, lineKey, lineRef, MOST_ASKED, suggestionTarget, suggestionsOf, type LineRef, type MoveTarget } from './castSuggest.js';
+	import {
+		changesSpeaker,
+		groupByTarget,
+		lineKey,
+		lineRef,
+		MOST_ASKED,
+		suggestionTarget,
+		suggestionsOf,
+		type LineRef,
+		type MoveTarget
+	} from './castSuggest.js';
 	import { isTyping } from './keys.js';
 	import CastBookWindow from './CastBookWindow.svelte';
 	import CastLineRow from './CastLineRow.svelte';
@@ -40,14 +59,17 @@
 	const focused = $derived(lines.find((l) => lineKey(l) === focusKey) ?? null);
 	const picked = $derived(lines.filter((l) => selected.includes(lineKey(l))));
 	const changes = $derived(
-		lines.map((l) => suggestions[lineKey(l)]).filter((s): s is BookCastSuggestion => !!s && changesSpeaker(s, character.id))
+		lines
+			.map((l) => suggestions[lineKey(l)])
+			.filter((s): s is BookCastSuggestion => !!s && changesSpeaker(s, character.id))
 	);
 	const askCount = $derived(picked.length > 0 ? picked.length : lines.length);
 
 	async function load() {
 		try {
 			lines = (await getCastCharacterLines(bookId, character.id)).lines;
-			if (!lines.some((l) => lineKey(l) === focusKey)) focusKey = lines[0] ? lineKey(lines[0]) : null;
+			if (!lines.some((l) => lineKey(l) === focusKey))
+				focusKey = lines[0] ? lineKey(lines[0]) : null;
 			selected = selected.filter((k) => lines.some((l) => lineKey(l) === k));
 		} catch (e) {
 			toasts.error('Could not load their lines', e);
@@ -63,7 +85,11 @@
 
 	onDestroy(() => following?.cancel());
 
-	async function run(work: () => Promise<unknown>, failed: string, done?: string): Promise<boolean> {
+	async function run(
+		work: () => Promise<unknown>,
+		failed: string,
+		done?: string
+	): Promise<boolean> {
 		busy = true;
 		const ok = await act(work, failed, done);
 		busy = false;
@@ -73,19 +99,27 @@
 		return ok;
 	}
 
-	const move = (keys: LineRef[], to: MoveTarget) => moveLines(bookId, character.id, speakers, keys, to);
+	const move = (keys: LineRef[], to: MoveTarget) =>
+		moveLines(bookId, character.id, speakers, keys, to);
 	const count = (n: number) => (n === 1 ? '1 line' : `${n} lines`);
 
 	function reassign(l: LineRef, to: CastLineSpeaker) {
-		void run(() => reassignCastLine(bookId, l.segment_index, l.span_start, to), 'Could not set who says the line');
+		void run(
+			() => reassignCastLine(bookId, l.segment_index, l.span_start, to),
+			'Could not set who says the line'
+		);
 	}
 
 	function moveSelected(to: MoveTarget): Promise<boolean> {
 		const keys = picked.map(lineRef);
-		return run(async () => {
-			await move(keys, to);
-			selected = [];
-		}, 'Could not move the lines', `Moved ${count(keys.length)}`);
+		return run(
+			async () => {
+				await move(keys, to);
+				selected = [];
+			},
+			'Could not move the lines',
+			`Moved ${count(keys.length)}`
+		);
 	}
 
 	function dismiss(s: BookCastSuggestion) {
@@ -103,12 +137,16 @@
 
 	function acceptAll() {
 		const todo = [...changes];
-		void run(async () => {
-			for (const group of groupByTarget(todo)) {
-				await move(group.map(lineRef), suggestionTarget(group[0]));
-				for (const s of group) dismiss(s);
-			}
-		}, 'Could not move every line', `Moved ${count(todo.length)}`);
+		void run(
+			async () => {
+				for (const group of groupByTarget(todo)) {
+					await move(group.map(lineRef), suggestionTarget(group[0]));
+					for (const s of group) dismiss(s);
+				}
+			},
+			'Could not move every line',
+			`Moved ${count(todo.length)}`
+		);
 	}
 
 	async function ask() {
@@ -125,7 +163,9 @@
 			const got = suggestionsOf(job);
 			suggestions = { ...suggestions, ...Object.fromEntries(got.map((s) => [lineKey(s), s])) };
 			const n = got.filter((s) => changesSpeaker(s, character.id)).length;
-			toasts.show(n > 0 ? `${count(n)} look like someone else` : 'The model agrees with every line');
+			toasts.show(
+				n > 0 ? `${count(n)} look like someone else` : 'The model agrees with every line'
+			);
 		} catch (e) {
 			toasts.error('Could not ask the model', e);
 		} finally {
@@ -161,7 +201,9 @@
 
 <section class="reading">
 	<header class="bar">
-		<button type="button" class="btn btn-quiet btn-sm" onclick={onBack}><ArrowLeft size={16} /> All characters</button>
+		<button type="button" class="btn btn-quiet btn-sm" onclick={onBack}>
+			<ArrowLeft size={16} /> All characters
+		</button>
 		<h2>{character.name}</h2>
 		<span class="muted">{count(lines.length)}</span>
 		<span class="spacer"></span>
@@ -169,11 +211,17 @@
 			type="button"
 			class="btn btn-primary btn-sm"
 			disabled={busy || asking || askCount === 0 || askCount > MOST_ASKED}
-			title={askCount > MOST_ASKED ? `Select at most ${MOST_ASKED} lines to ask about` : 'The model reads each line in its scene and says who it thinks speaks it'}
+			title={askCount > MOST_ASKED
+				? `Select at most ${MOST_ASKED} lines to ask about`
+				: 'The model reads each line in its scene and says who it thinks speaks it'}
 			onclick={ask}
 		>
 			<Brain size={16} />
-			{asking ? 'Working it out…' : picked.length > 0 ? `Ask the model about ${picked.length}` : 'Ask the model who says these'}
+			{asking
+				? 'Working it out…'
+				: picked.length > 0
+					? `Ask the model about ${picked.length}`
+					: 'Ask the model who says these'}
 		</button>
 	</header>
 
@@ -184,15 +232,28 @@
 	{#if changes.length > 0}
 		<div class="banner">
 			<Brain size={18} />
-			<span>The model thinks {count(changes.length)} {changes.length === 1 ? 'is' : 'are'} someone else.</span>
+			<span>
+				The model thinks {count(changes.length)}
+				{changes.length === 1 ? 'is' : 'are'} someone else.
+			</span>
 			<span class="spacer"></span>
-			<button type="button" class="btn btn-quiet btn-sm" onclick={() => (suggestions = {})}>Dismiss</button>
-			<button type="button" class="btn btn-primary btn-sm" disabled={busy} onclick={acceptAll}>Accept all</button>
+			<button type="button" class="btn btn-quiet btn-sm" onclick={() => (suggestions = {})}>
+				Dismiss
+			</button>
+			<button type="button" class="btn btn-primary btn-sm" disabled={busy} onclick={acceptAll}>
+				Accept all
+			</button>
 		</div>
 	{/if}
 
 	{#if picked.length > 0}
-		<CastMoveBar count={picked.length} speakers={others} {busy} onMove={moveSelected} onClear={() => (selected = [])} />
+		<CastMoveBar
+			count={picked.length}
+			speakers={others}
+			{busy}
+			onMove={moveSelected}
+			onClear={() => (selected = [])}
+		/>
 	{/if}
 
 	{#if !loaded}
@@ -219,7 +280,9 @@
 				/>
 			{/each}
 		</ol>
-		<p class="keys muted">Keys: <kbd>↑</kbd> <kbd>↓</kbd> move, <kbd>Space</kbd> select, <kbd>↵</kbd> accept the suggestion</p>
+		<p class="keys muted">
+			Keys: <kbd>↑</kbd> <kbd>↓</kbd> move, <kbd>Space</kbd> select, <kbd>↵</kbd> accept the suggestion
+		</p>
 	{/if}
 </section>
 

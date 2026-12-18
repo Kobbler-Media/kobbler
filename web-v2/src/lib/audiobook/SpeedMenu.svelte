@@ -11,17 +11,35 @@
 		onPick?: (rate: number) => void;
 	}
 
-	let { placement = 'above', rate, speeds = SPEEDS, onPick = (r) => audio.setRate(r) }: Props = $props();
+	let {
+		placement = 'above',
+		rate,
+		speeds = SPEEDS,
+		onPick = (r) => audio.setRate(r)
+	}: Props = $props();
 	const current = $derived(rate ?? audio.rate);
 	let open = $state(false);
 	const label = (r: number) => `${r}x`;
 </script>
 
 <div class="anchor">
-	<button class="btn btn-quiet btn-sm chip" aria-haspopup="menu" aria-expanded={open} aria-label="Playback speed, {label(current)}" onclick={() => (open = !open)}>
+	<button
+		class="btn btn-quiet btn-sm chip"
+		aria-haspopup="menu"
+		aria-expanded={open}
+		aria-label="Playback speed, {label(current)}"
+		onclick={() => (open = !open)}
+	>
 		{label(current)}
 	</button>
-	<Menu {open} onClose={() => (open = false)} label="Playback speed" {placement} align="start" width="180px">
+	<Menu
+		{open}
+		onClose={() => (open = false)}
+		label="Playback speed"
+		{placement}
+		align="start"
+		width="180px"
+	>
 		{#each speeds as r (r)}
 			<button
 				role="menuitem"

@@ -1,7 +1,20 @@
 import { describe, expect, it } from 'vitest';
-import { byPriority, capabilityLabel, configPatch, moveUpdates, providerSummary, toDrafts, type ProviderField } from './providers.js';
+import {
+	byPriority,
+	capabilityLabel,
+	configPatch,
+	moveUpdates,
+	providerSummary,
+	toDrafts,
+	type ProviderField
+} from './providers.js';
 
-const f = (key: string, field_type: string, current_value: unknown = null, required = false): ProviderField => ({ key, label: key.toUpperCase(), field_type, required, current_value });
+const f = (
+	key: string,
+	field_type: string,
+	current_value: unknown = null,
+	required = false
+): ProviderField => ({ key, label: key.toUpperCase(), field_type, required, current_value });
 
 describe('byPriority', () => {
 	it('sorts by priority then name', () => {
@@ -35,7 +48,15 @@ describe('providerSummary', () => {
 
 describe('toDrafts', () => {
 	it('blanks secrets and stringifies the rest', () => {
-		expect(toDrafts([f('k', 'secret', 'shh'), f('u', 'url', 'http://x'), f('n', 'integer', 5), f('b', 'boolean', true), f('s', 'string')])).toEqual({
+		expect(
+			toDrafts([
+				f('k', 'secret', 'shh'),
+				f('u', 'url', 'http://x'),
+				f('n', 'integer', 5),
+				f('b', 'boolean', true),
+				f('s', 'string')
+			])
+		).toEqual({
 			k: '',
 			u: 'http://x',
 			n: '5',
@@ -46,7 +67,14 @@ describe('toDrafts', () => {
 });
 
 describe('configPatch', () => {
-	const fields = [f('key', 'secret', 'old'), f('pw', 'secret'), f('url', 'url', 'http://a'), f('n', 'integer', 3), f('flag', 'boolean', false), f('name', 'string')];
+	const fields = [
+		f('key', 'secret', 'old'),
+		f('pw', 'secret'),
+		f('url', 'url', 'http://a'),
+		f('n', 'integer', 3),
+		f('flag', 'boolean', false),
+		f('name', 'string')
+	];
 	const drafts = toDrafts(fields);
 	it.each([
 		['nothing changed', {}, [], undefined, {}],
@@ -55,13 +83,22 @@ describe('configPatch', () => {
 		['clear unsaved secret is a no-op', {}, ['pw'], undefined, {}],
 		['typed secret wins over clear', { key: 'x' }, ['key'], { key: 'x' }, {}],
 		['url cleared', { url: '' }, [], { url: null }, {}],
-		['bad url', { url: 'nope' }, [], undefined, { url: 'Enter an address starting with http:// or https://.' }],
+		[
+			'bad url',
+			{ url: 'nope' },
+			[],
+			undefined,
+			{ url: 'Enter an address starting with http:// or https://.' }
+		],
 		['integer', { n: '7' }, [], { n: 7 }, {}],
 		['bad integer', { n: '7.5' }, [], undefined, { n: 'Enter a whole number.' }],
 		['boolean', { flag: true }, [], { flag: true }, {}],
 		['string', { name: 'bob' }, [], { name: 'bob' }, {}]
 	])('%s', (_, change, clear, config, errors) => {
-		expect(configPatch(fields, { ...drafts, ...change }, new Set(clear))).toEqual({ config, errors });
+		expect(configPatch(fields, { ...drafts, ...change }, new Set(clear))).toEqual({
+			config,
+			errors
+		});
 	});
 });
 

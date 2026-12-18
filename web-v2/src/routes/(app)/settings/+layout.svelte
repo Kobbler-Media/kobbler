@@ -17,7 +17,9 @@
 			<a class="home" href={link('/settings')}>Settings</a>
 			<div class="find"><SettingsSearch {...settingsSearch} compact /></div>
 			{#each GROUPS as g (g.id)}
-				<a href={link(g.href)} aria-current={path.startsWith(g.href) ? 'page' : undefined}>{g.label}</a>
+				<a href={link(g.href)} aria-current={path.startsWith(g.href) ? 'page' : undefined}>
+					{g.label}
+				</a>
 			{/each}
 		</nav>
 	{/if}

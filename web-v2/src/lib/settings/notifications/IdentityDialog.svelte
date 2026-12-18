@@ -13,13 +13,30 @@
 		users,
 		identity,
 		onClose
-	}: { transports: ChatTransportInfo[]; users: UserSummary[]; identity?: ChatIdentity; onClose: () => void } = $props();
+	}: {
+		transports: ChatTransportInfo[];
+		users: UserSummary[];
+		identity?: ChatIdentity;
+		onClose: () => void;
+	} = $props();
 
 	// svelte-ignore state_referenced_locally
 	let draft = $state<IdentityDraft>(
 		identity
-			? { transport: identity.transport, userId: identity.user_id, address: identity.address ?? '', maxRole: identity.max_role, enabled: identity.enabled }
-			: { transport: transports[0]?.id ?? '', userId: '', address: '', maxRole: 'contributor', enabled: true }
+			? {
+					transport: identity.transport,
+					userId: identity.user_id,
+					address: identity.address ?? '',
+					maxRole: identity.max_role,
+					enabled: identity.enabled
+				}
+			: {
+					transport: transports[0]?.id ?? '',
+					userId: '',
+					address: '',
+					maxRole: 'contributor',
+					enabled: true
+				}
 	);
 	let errors = $state<Record<string, string>>({});
 	let saving = $state(false);
@@ -32,22 +49,38 @@
 		const address = draft.address.trim();
 		try {
 			if (identity) {
-				await updateChatIdentity(identity.id, { address: address || null, user_id: draft.userId, max_role: draft.maxRole, enabled: draft.enabled });
+				await updateChatIdentity(identity.id, {
+					address: address || null,
+					user_id: draft.userId,
+					max_role: draft.maxRole,
+					enabled: draft.enabled
+				});
 			} else {
-				await createChatIdentity({ transport: draft.transport, user_id: draft.userId, address, max_role: draft.maxRole });
+				await createChatIdentity({
+					transport: draft.transport,
+					user_id: draft.userId,
+					address,
+					max_role: draft.maxRole
+				});
 			}
 			await invalidateAll();
 			toasts.show(identity ? 'Chat account saved' : 'Chat account added');
 			onClose();
 		} catch (e) {
-			if (e instanceof ApiError && [400, 409, 422].includes(e.status)) errors = { form: sentence(e.message) };
-			else toasts.error(identity ? 'Could not save the chat account' : 'Could not add the chat account', e);
+			if (e instanceof ApiError && [400, 409, 422].includes(e.status))
+				errors = { form: sentence(e.message) };
+			else
+				toasts.error(
+					identity ? 'Could not save the chat account' : 'Could not add the chat account',
+					e
+				);
 		} finally {
 			saving = false;
 		}
 	}
 
-	const sentence = (s: string) => s.charAt(0).toUpperCase() + s.slice(1) + (/[.!?]$/.test(s) ? '' : '.');
+	const sentence = (s: string) =>
+		s.charAt(0).toUpperCase() + s.slice(1) + (/[.!?]$/.test(s) ? '' : '.');
 </script>
 
 <Modal title={identity ? 'Edit chat account' : 'Add a chat account'} {onClose} width="520px">
@@ -70,8 +103,16 @@
 		</label>
 		<label class="field">
 			<span class="label">{hint.label}</span>
-			<input class="input" bind:value={draft.address} placeholder={hint.placeholder} autocomplete="off" spellcheck="false" />
-			<span class="muted small">{identity ? 'Leave blank to match on the account the service already reported.' : hint.help}</span>
+			<input
+				class="input"
+				bind:value={draft.address}
+				placeholder={hint.placeholder}
+				autocomplete="off"
+				spellcheck="false"
+			/>
+			<span class="muted small">
+				{identity ? 'Leave blank to match on the account the service already reported.' : hint.help}
+			</span>
 			{#if errors.address}<span class="err">{errors.address}</span>{/if}
 		</label>
 		<CeilingSelect bind:value={draft.maxRole} />
@@ -85,7 +126,8 @@
 	</DialogForm>
 	{#snippet footer()}
 		<button class="btn btn-quiet" onclick={onClose} disabled={saving}>Cancel</button>
-		<button class="btn btn-primary" type="submit" form="identity-form" disabled={saving}>{saving ? 'Saving…' : identity ? 'Save' : 'Add'}</button>
+		<button class="btn btn-primary" type="submit" form="identity-form" disabled={saving}>
+			{saving ? 'Saving…' : identity ? 'Save' : 'Add'}
+		</button>
 	{/snippet}
 </Modal>
-

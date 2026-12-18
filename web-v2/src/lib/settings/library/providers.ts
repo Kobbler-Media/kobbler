@@ -29,8 +29,12 @@ export interface ProviderUpdate {
 
 export type FieldDraft = string | boolean;
 
-export function byPriority<T extends Pick<ProviderLike, 'priority' | 'display_name'>>(list: T[]): T[] {
-	return [...list].sort((a, b) => a.priority - b.priority || a.display_name.localeCompare(b.display_name));
+export function byPriority<T extends Pick<ProviderLike, 'priority' | 'display_name'>>(
+	list: T[]
+): T[] {
+	return [...list].sort(
+		(a, b) => a.priority - b.priority || a.display_name.localeCompare(b.display_name)
+	);
 }
 
 const ACRONYMS: Record<string, string> = { isbn: 'ISBN', asin: 'ASIN', tv: 'TV' };
@@ -60,7 +64,8 @@ export function providerSummary(p: Pick<ProviderLike, 'config_fields'>): string 
 export function toDrafts(fields: ProviderField[]): Record<string, FieldDraft> {
 	return Object.fromEntries(
 		fields.map((f) => {
-			if (f.field_type === 'boolean') return [f.key, f.current_value === true || f.current_value === 'true'];
+			if (f.field_type === 'boolean')
+				return [f.key, f.current_value === true || f.current_value === 'true'];
 			if (f.field_type === 'secret') return [f.key, ''];
 			return [f.key, isSet(f.current_value) ? String(f.current_value) : ''];
 		})
@@ -117,10 +122,17 @@ export function configPatch(
 /** Moves one provider up or down and renumbers the list in steps of 10, so
  *  ties (several providers on the same priority) can still be ordered.
  *  Returns only the providers whose priority changes. */
-export function moveUpdates(sorted: Pick<ProviderLike, 'id' | 'priority'>[], index: number, dir: -1 | 1): { id: string; priority: number }[] {
+export function moveUpdates(
+	sorted: Pick<ProviderLike, 'id' | 'priority'>[],
+	index: number,
+	dir: -1 | 1
+): { id: string; priority: number }[] {
 	const to = index + dir;
 	if (to < 0 || to >= sorted.length) return [];
 	const order = [...sorted];
 	[order[index], order[to]] = [order[to], order[index]];
-	return order.map((p, i) => ({ id: p.id, priority: (i + 1) * 10, was: p.priority })).filter((p) => p.priority !== p.was).map(({ id, priority }) => ({ id, priority }));
+	return order
+		.map((p, i) => ({ id: p.id, priority: (i + 1) * 10, was: p.priority }))
+		.filter((p) => p.priority !== p.was)
+		.map(({ id, priority }) => ({ id, priority }));
 }

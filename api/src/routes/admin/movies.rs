@@ -20,6 +20,7 @@ use crate::AppState;
 use crate::LibraryEvent;
 use crate::file_link_mode::{AcquireQuery, FileLinkMode};
 use crate::images::{self, ImageEntry, endpoint_url};
+use crate::kids::Title;
 use crate::kobload::CreateDownloadRequest as KobloadDownloadRequest;
 use crate::library_delete::{FileFate, Outcome, delete_title};
 use crate::repositories::storage_usage::{LibraryKind, StorageUsage};
@@ -56,6 +57,15 @@ impl IntoResponse for AppError {
             AppError::Internal(msg) => (StatusCode::INTERNAL_SERVER_ERROR, msg),
         };
         (status, Json(json!({ "error": message }))).into_response()
+    }
+}
+
+impl From<crate::kids::Hidden> for AppError {
+    fn from(hidden: crate::kids::Hidden) -> Self {
+        match hidden {
+            crate::kids::Hidden::Blocked(missing) => AppError::NotFound(missing.into()),
+            crate::kids::Hidden::Db(e) => AppError::Internal(format!("Failed to check title: {e}")),
+        }
     }
 }
 
@@ -898,9 +908,10 @@ pub async fn unwant_movie(
 /// GET /api/v1/admin/movies/:id/files
 pub async fn list_movie_files(
     State(state): State<AppState>,
-    _auth: AuthUser,
+    auth: AuthUser,
     Path(id): Path<Uuid>,
 ) -> Result<impl IntoResponse, AppError> {
+    crate::kids::require_visible(&state.pool, auth.is_kids, Title::Movie(id)).await?;
     let files = movie_files::list_by_movie(&state.pool, id)
         .await
         .map_err(|e| AppError::Internal(format!("Failed to list movie files: {e}")))?;
@@ -1207,6 +1218,7 @@ pub async fn get_watch_state(
     auth: PlaybackAuth,
     Path(id): Path<Uuid>,
 ) -> Result<impl IntoResponse, AppError> {
+    crate::kids::require_visible(&state.pool, auth.is_kids, Title::Movie(id)).await?;
     let user_id = auth.user_id;
 
     let ws = movie_watch_states::get(&state.pool, id, user_id)
@@ -1656,14 +1668,14 @@ struct TracksResponse {
 /// Returns all audio tracks, subtitle tracks, and external subs across all files.
 pub async fn get_movie_tracks(
     State(state): State<AppState>,
-    _auth: AuthUser,
+    auth: AuthUser,
     Path(movie_id): Path<Uuid>,
 ) -> Result<impl IntoResponse, AppError> {
-    // Verify movie exists
     movies::get(&state.pool, movie_id)
         .await
         .map_err(|e| AppError::Internal(format!("Failed to get movie: {e}")))?
         .ok_or_else(|| AppError::NotFound("Movie not found".into()))?;
+    crate::kids::require_visible(&state.pool, auth.is_kids, Title::Movie(movie_id)).await?;
 
     let files = movie_files::list_by_movie(&state.pool, movie_id)
         .await
@@ -1779,10 +1791,15 @@ pub struct MovieReleasesQuery {
 /// GET /api/v1/admin/movies/{id}/releases
 pub async fn search_movie_releases(
     State(state): State<AppState>,
-    _auth: AuthUser,
+    auth: AuthUser,
     Path(id): Path<Uuid>,
     Query(query): Query<MovieReleasesQuery>,
 ) -> impl IntoResponse {
+    if let Err(hidden) =
+        crate::kids::require_visible(&state.pool, auth.is_kids, Title::Movie(id)).await
+    {
+        return hidden.into_response();
+    }
     let movie = match movies::get(&state.pool, id).await {
         Ok(Some(m)) => m,
         Ok(None) => return (StatusCode::NOT_FOUND, "movie not found").into_response(),

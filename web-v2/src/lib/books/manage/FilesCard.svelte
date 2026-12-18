@@ -4,7 +4,7 @@
 	import Download from '@lucide/svelte/icons/download';
 	import * as api from '#lib/api/index.js';
 	import type { Book, BookFileInfo, MediaRoot } from '#lib/api/index.js';
-	import { ManageCard, Confirm, toasts } from '@koblibs/ui';
+	import { ManageCard, Confirm, toasts, errorText } from '@koblibs/ui';
 	import { formatBytes, joinMeta } from '#lib/media/format.js';
 	import MoveToTitle from '#lib/library/MoveToTitle.svelte';
 	import { authorNames } from '../tiles.js';
@@ -23,7 +23,7 @@
 		try {
 			files = (await api.getBookFiles(book.id)).files;
 		} catch (e) {
-			loadError = e instanceof Error ? e.message : 'Could not load files.';
+			loadError = errorText(e, 'Could not load files.');
 		}
 	}
 
@@ -37,13 +37,18 @@
 		}
 	});
 
-	const SOURCE: Record<string, string> = { kobload: 'Downloaded', calibre_plugin: 'Sent from Calibre', manual_upload: 'Uploaded' };
+	const SOURCE: Record<string, string> = {
+		kobload: 'Downloaded',
+		calibre_plugin: 'Sent from Calibre',
+		manual_upload: 'Uploaded'
+	};
 
 	async function moveToRoot() {
 		busy = true;
 		try {
 			const r = await api.moveBookToMediaRoot(book.id, rootId);
-			if (r.errors.length) toasts.error(`Moved ${r.moved_files} files, ${r.errors.length} failed: ${r.errors[0]}`);
+			if (r.errors.length)
+				toasts.error(`Moved ${r.moved_files} files, ${r.errors.length} failed: ${r.errors[0]}`);
 			else toasts.show(`Moved ${r.moved_files} ${r.moved_files === 1 ? 'file' : 'files'}`);
 			await invalidateAll();
 			await load();
@@ -69,15 +74,30 @@
 					<div class="info">
 						<div class="path" title={f.file_path}>{f.file_path}</div>
 						<div class="muted small">
-							{joinMeta(f.format.toUpperCase(), formatBytes(f.size_bytes), SOURCE[f.source_type] ?? null, f.source_metadata?.release_title, f.available ? null : 'missing on disk')}
+							{joinMeta(
+								f.format.toUpperCase(),
+								formatBytes(f.size_bytes),
+								SOURCE[f.source_type] ?? null,
+								f.source_metadata?.release_title,
+								f.available ? null : 'missing on disk'
+							)}
 						</div>
 					</div>
 					<div class="btns">
 						{#if f.available}
-							<a class="icon-btn" href={api.getBookFileUrl(book.id, f.format)} download={f.filename} aria-label="Download {f.format.toUpperCase()}"><Download size={18} /></a>
+							<a
+								class="icon-btn"
+								href={api.getBookFileUrl(book.id, f.format)}
+								download={f.filename}
+								aria-label="Download {f.format.toUpperCase()}"
+							>
+								<Download size={18} />
+							</a>
 						{/if}
 						<button class="btn btn-quiet btn-sm" onclick={() => (moving = f)}>Move…</button>
-						<button class="btn btn-quiet btn-sm danger-text" onclick={() => (deleting = f)}>Delete</button>
+						<button class="btn btn-quiet btn-sm danger-text" onclick={() => (deleting = f)}>
+							Delete
+						</button>
 					</div>
 				</li>
 			{/each}
@@ -91,7 +111,9 @@
 					<option value="" disabled>Choose a media root</option>
 					{#each roots as r (r.id)}<option value={r.id}>{r.name}</option>{/each}
 				</select>
-				<button class="btn btn-quiet btn-sm" disabled={!rootId || busy} onclick={moveToRoot}>{busy ? 'Moving…' : 'Move'}</button>
+				<button class="btn btn-quiet btn-sm" disabled={!rootId || busy} onclick={moveToRoot}>
+					{busy ? 'Moving…' : 'Move'}
+				</button>
 			</div>
 		</div>
 	{/if}
@@ -120,7 +142,10 @@
 		title="Move this {f.format.toUpperCase()} file to another book"
 		hint="Use this when a file was matched to the wrong book."
 		placeholder="Search by title or author"
-		find={async (q) => (await api.getBooks({ search: q, limit: 20 })).items.filter((b) => b.id !== book.id).map((b) => ({ id: b.id, title: b.title, detail: authorNames(b) }))}
+		find={async (q) =>
+			(await api.getBooks({ search: q, limit: 20 })).items
+				.filter((b) => b.id !== book.id)
+				.map((b) => ({ id: b.id, title: b.title, detail: authorNames(b) }))}
 		move={async (t) => {
 			await api.moveBookFile(book.id, f.id, t.id);
 			toasts.show(`Moved the ${f.format.toUpperCase()} file to ${t.title}`);

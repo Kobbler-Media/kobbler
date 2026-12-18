@@ -1,9 +1,13 @@
 import { resolve } from '$app/paths';
 import type { RouteId, RouteParams } from '$app/types';
 
-type StripGroups<S extends string> = S extends `${infer A}/(${string})${infer B}` ? StripGroups<`${A}${B}`> : S;
+type StripGroups<S extends string> = S extends `${infer A}/(${string})${infer B}`
+	? StripGroups<`${A}${B}`>
+	: S;
 type Bare = { [K in RouteId]: StripGroups<K> extends '' ? '/' : StripGroups<K> }[RouteId];
-type IdOf<B extends Bare> = { [K in RouteId]: (StripGroups<K> extends '' ? '/' : StripGroups<K>) extends B ? K : never }[RouteId];
+type IdOf<B extends Bare> = {
+	[K in RouteId]: (StripGroups<K> extends '' ? '/' : StripGroups<K>) extends B ? K : never;
+}[RouteId];
 
 export type StaticRoute = { [K in Bare]: K extends `${string}[${string}` ? never : K }[Bare];
 export type ParamRoute = Exclude<Bare, StaticRoute>;
@@ -25,6 +29,16 @@ export function link(id: StaticRoute, query?: Query): string {
 }
 
 /** As link(), for a route with params: route('/movies/[id]', { id }). */
-export function route<B extends ParamRoute>(id: B, params: RouteParams<IdOf<B>>, query?: Query): string {
-	return withQuery((resolve as (id: string, p: Record<string, string>) => string)(id, params as Record<string, string>), query);
+export function route<B extends ParamRoute>(
+	id: B,
+	params: RouteParams<IdOf<B>>,
+	query?: Query
+): string {
+	return withQuery(
+		(resolve as (id: string, p: Record<string, string>) => string)(
+			id,
+			params as Record<string, string>
+		),
+		query
+	);
 }

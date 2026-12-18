@@ -18,7 +18,13 @@ class Auth {
 		return this.me?.is_kids ?? false;
 	}
 	get roleLabel() {
-		return this.isKids ? 'Kids profile' : this.isAdmin ? 'Admin' : this.canManage ? 'Manager' : 'Member';
+		return this.isKids
+			? 'Kids profile'
+			: this.isAdmin
+				? 'Admin'
+				: this.canManage
+					? 'Manager'
+					: 'Member';
 	}
 	get name() {
 		const m = this.me;
@@ -37,7 +43,7 @@ class Auth {
 	}
 
 	async #load(): Promise<SessionStatus> {
-		let status: number | null = null;
+		let status: number | null;
 		let body: Me | null = null;
 		try {
 			const res = await fetch('/api/v1/admin/me', { credentials: 'include' });
@@ -50,8 +56,7 @@ class Auth {
 		if (next === 'authed') {
 			this.me = body;
 			this.#renew();
-		}
-		else if (next === 'anon') this.me = null;
+		} else if (next === 'anon') this.me = null;
 		this.status = next;
 		return next;
 	}

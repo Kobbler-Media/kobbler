@@ -2,14 +2,28 @@ import { describe, expect, it } from 'vitest';
 import type { JobEvent } from '#lib/api/types.js';
 import { bookJobOutcome, bookJobProgress } from './jobs.js';
 
-const ev = (job_type: string, status: string, entity_id = 'b1', error: string | null = null, progress: number | null = null) =>
-	({ job_type, status, entity_type: 'book', entity_id, error, progress }) as unknown as JobEvent;
+const ev = (
+	job_type: string,
+	status: string,
+	entity_id = 'b1',
+	error: string | null = null,
+	progress: number | null = null
+) => ({ job_type, status, entity_type: 'book', entity_id, error, progress }) as unknown as JobEvent;
 
 describe('bookJobOutcome', () => {
 	it.each([
-		[ev('audiobook_probe', 'completed'), { kind: 'probe', ok: true, message: 'Reading the files: done' }],
-		[ev('chapter_redetect', 'failed', 'b1', 'no audio'), { kind: 'silence', ok: false, message: 'no audio' }],
-		[ev('chapter_detect', 'failed'), { kind: 'text', ok: false, message: 'Finding chapters in the text failed' }],
+		[
+			ev('audiobook_probe', 'completed'),
+			{ kind: 'probe', ok: true, message: 'Reading the files: done' }
+		],
+		[
+			ev('chapter_redetect', 'failed', 'b1', 'no audio'),
+			{ kind: 'silence', ok: false, message: 'no audio' }
+		],
+		[
+			ev('chapter_detect', 'failed'),
+			{ kind: 'text', ok: false, message: 'Finding chapters in the text failed' }
+		],
 		[ev('audiobook_transcribe', 'running'), null],
 		[ev('audiobook_probe', 'completed', 'other'), null],
 		[ev('movie_scan', 'completed'), null]

@@ -1,7 +1,7 @@
 <script lang="ts">
 	import { untrack } from 'svelte';
 	import { invalidateAll } from '$app/navigation';
-	import { Modal, Tabs, toasts } from '@koblibs/ui';
+	import { Modal, Tabs, toasts, errorText } from '@koblibs/ui';
 	import Link2 from '@lucide/svelte/icons/link-2';
 	import Art from '#lib/ui/Art.svelte';
 	import { castInput, castRows, crewInput, crewRows } from '../castEdit.js';
@@ -13,7 +13,11 @@
 	import SourcesTab from './SourcesTab.svelte';
 	import { COMBINE, CURRENT, changedKeys, type FieldSpec, type Values } from './sources.js';
 
-	let { adapter, start = 'details', onClose }: { adapter: TitleAdapter; start?: EditorTab; onClose: () => void } = $props();
+	let {
+		adapter,
+		start = 'details',
+		onClose
+	}: { adapter: TitleAdapter; start?: EditorTab; onClose: () => void } = $props();
 
 	let tab = $state<string>(untrack(() => start));
 
@@ -43,15 +47,32 @@
 
 	// Every editable key, so typed edits count as changes as well as picks from a source.
 	const specs = $derived<FieldSpec[]>([
-		...adapter.fields.map((f) => ({ key: f.key, label: f.label, kind: f.input === 'chips' || f.input === 'titles' ? 'list' : 'text' }) as FieldSpec),
-		...(adapter.peopleFields ?? []).map((f) => ({ key: f.key, label: f.label, kind: f.input === 'chips' ? 'list' : 'text' }) as FieldSpec),
+		...adapter.fields.map(
+			(f) =>
+				({
+					key: f.key,
+					label: f.label,
+					kind: f.input === 'chips' || f.input === 'titles' ? 'list' : 'text'
+				}) as FieldSpec
+		),
+		...(adapter.peopleFields ?? []).map(
+			(f) =>
+				({ key: f.key, label: f.label, kind: f.input === 'chips' ? 'list' : 'text' }) as FieldSpec
+		),
 		...adapter.art.map((a) => ({ key: a.key, label: a.label, kind: 'art' }) as FieldSpec)
 	]);
-	const peopleEdited = $derived(!!adapter.credits && JSON.stringify([castInput(castList), crewInput(crewList)]) !== creditsBefore);
-	const changes = $derived(changedKeys(specs, form, original).length + (credits !== CURRENT || peopleEdited ? 1 : 0));
+	const peopleEdited = $derived(
+		!!adapter.credits &&
+			JSON.stringify([castInput(castList), crewInput(crewList)]) !== creditsBefore
+	);
+	const changes = $derived(
+		changedKeys(specs, form, original).length + (credits !== CURRENT || peopleEdited ? 1 : 0)
+	);
 	const used = $derived(matches.filter((m) => ticked.includes(m.provider)));
 	const linkedNow = $derived([...new Set([...adapter.linked, ...used.map((m) => m.label)])]);
-	const linkedText = $derived(linkedNow.length ? `Linked to ${linkedNow.join(', ')}` : 'Not linked to any source');
+	const linkedText = $derived(
+		linkedNow.length ? `Linked to ${linkedNow.join(', ')}` : 'Not linked to any source'
+	);
 	const poster = $derived((form[adapter.art[0]?.key] as string | null) ?? adapter.poster);
 
 	$effect(() => {
@@ -67,7 +88,7 @@
 			missing = out.missing;
 			asked = out.asked;
 		} catch (e) {
-			findError = e instanceof Error ? e.message : 'Could not ask the metadata sources.';
+			findError = errorText(e, 'Could not ask the metadata sources.');
 		} finally {
 			loading = false;
 		}
@@ -85,7 +106,10 @@
 			await adapter.save({ form, original, linked: used });
 			const c = adapter.credits;
 			if (c && credits !== CURRENT) {
-				const from = credits === COMBINE ? used.filter((m) => m.credits) : used.filter((m) => m.provider === credits);
+				const from =
+					credits === COMBINE
+						? used.filter((m) => m.credits)
+						: used.filter((m) => m.provider === credits);
 				for (const m of from) await c.importFrom(m, credits === COMBINE ? 'combine' : 'replace');
 			} else if (c && peopleEdited) {
 				await Promise.all([c.saveCast(castInput(castList)), c.saveCrew(crewInput(crewList))]);
@@ -94,7 +118,7 @@
 			onClose();
 			await invalidateAll();
 		} catch (e) {
-			error = e instanceof Error ? e.message : 'Could not save the changes.';
+			error = errorText(e, 'Could not save the changes.');
 		} finally {
 			busy = false;
 		}
@@ -103,7 +127,9 @@
 
 <Modal title="Edit {adapter.title}" {onClose} width="1180px" sheet canClose={() => !busy}>
 	<div class="head">
-		<span class="poster" style:aspect-ratio={adapter.posterRatio}><Art src={poster} ratio={adapter.posterRatio} seed={adapter.title} alt="" /></span>
+		<span class="poster" style:aspect-ratio={adapter.posterRatio}>
+			<Art src={poster} ratio={adapter.posterRatio} seed={adapter.title} alt="" />
+		</span>
 		<div class="what">
 			<span class="sub">{adapter.sub}</span>
 			<span class="linked"><Link2 size={14} aria-hidden="true" />{linkedText}</span>
@@ -115,8 +141,12 @@
 		{#if tab === 'details'}
 			<div class="details">
 				<div class="cover">
-					<span class="big" style:aspect-ratio={adapter.posterRatio}><Art src={poster} ratio={adapter.posterRatio} seed={adapter.title} alt="" /></span>
-					<button type="button" class="btn btn-quiet btn-sm" onclick={() => (tab = 'art')}>Change art</button>
+					<span class="big" style:aspect-ratio={adapter.posterRatio}>
+						<Art src={poster} ratio={adapter.posterRatio} seed={adapter.title} alt="" />
+					</span>
+					<button type="button" class="btn btn-quiet btn-sm" onclick={() => (tab = 'art')}>
+						Change art
+					</button>
 				</div>
 				<FieldGrid fields={adapter.fields} bind:form genres={adapter.genres} />
 			</div>
@@ -124,8 +154,12 @@
 			{#if adapter.credits}
 				{#if credits !== CURRENT}
 					<p class="banner">
-						When you save, the cast and crew come from {credits === COMBINE ? 'every ticked source, added to yours' : (matches.find((m) => m.provider === credits)?.label ?? 'the source you picked')}.
-						<button type="button" class="btn btn-ghost btn-sm" onclick={() => (credits = CURRENT)}>Keep yours</button>
+						When you save, the cast and crew come from {credits === COMBINE
+							? 'every ticked source, added to yours'
+							: (matches.find((m) => m.provider === credits)?.label ?? 'the source you picked')}.
+						<button type="button" class="btn btn-ghost btn-sm" onclick={() => (credits = CURRENT)}>
+							Keep yours
+						</button>
 					</p>
 				{:else}
 					<CreditsEditor bind:castList bind:crewList />
@@ -136,15 +170,33 @@
 		{:else if tab === 'art'}
 			<ArtTab slots={adapter.art} matches={used} bind:form {loading} />
 		{:else}
-			<SourcesTab {adapter} bind:matches bind:ticked bind:form bind:credits {original} {loading} {failed} {missing} {asked} error={findError} />
+			<SourcesTab
+				{adapter}
+				bind:matches
+				bind:ticked
+				bind:form
+				bind:credits
+				{original}
+				{loading}
+				{failed}
+				{missing}
+				{asked}
+				error={findError}
+			/>
 		{/if}
 	</div>
 	{#if error}<p class="err" role="alert">{error}</p>{/if}
 
 	{#snippet footer()}
-		<span class="status">{changes ? `${plural(changes, 'field')} will change` : 'No changes yet'}<span class="also">{' · '}{linkedText}</span></span>
+		<span class="status">
+			{changes ? `${plural(changes, 'field')} will change` : 'No changes yet'}<span class="also">
+				{` · ${linkedText}`}
+			</span>
+		</span>
 		<button type="button" class="btn btn-quiet" onclick={onClose} disabled={busy}>Cancel</button>
-		<button type="button" class="btn btn-primary" onclick={save} disabled={busy}>{busy ? 'Saving…' : 'Save changes'}</button>
+		<button type="button" class="btn btn-primary" onclick={save} disabled={busy}>
+			{busy ? 'Saving…' : 'Save changes'}
+		</button>
 	{/snippet}
 </Modal>
 

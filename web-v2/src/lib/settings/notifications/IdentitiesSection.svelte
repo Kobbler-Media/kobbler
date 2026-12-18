@@ -3,13 +3,25 @@
 	import { invalidateAll } from '$app/navigation';
 	import { deleteChatIdentity, rejectChatPairing, updateChatIdentity } from '#lib/api/chat.js';
 	import type { NotificationAgent } from '#lib/api/notifications.js';
-	import type { ChatIdentitiesResponse, ChatIdentity, ChatPendingPairing, UserSummary } from '#lib/api/types.js';
+	import type {
+		ChatIdentitiesResponse,
+		ChatIdentity,
+		ChatPendingPairing,
+		UserSummary
+	} from '#lib/api/types.js';
 	import { ago } from '#lib/manage/time.js';
 	import { advanced, SectionCard, SettingRow, toasts, Confirm, StatusPill } from '@koblibs/ui';
 	import ApproveDialog from './ApproveDialog.svelte';
 	import DiscordSetup from './DiscordSetup.svelte';
 	import GoogleChatSetup from './GoogleChatSetup.svelte';
-	import { ceilingLabel, identityLabel, identityStatus, pairingTimeLeft, personLabel, transportName } from './identities.js';
+	import {
+		ceilingLabel,
+		identityLabel,
+		identityStatus,
+		pairingTimeLeft,
+		personLabel,
+		transportName
+	} from './identities.js';
 	import IdentityDialog from './IdentityDialog.svelte';
 	import RowMenu from '#lib/manage/MoreMenu.svelte';
 
@@ -18,7 +30,12 @@
 		users,
 		agents,
 		publicUrl
-	}: { chat: ChatIdentitiesResponse; users: UserSummary[]; agents: NotificationAgent[]; publicUrl: string | null | undefined } = $props();
+	}: {
+		chat: ChatIdentitiesResponse;
+		users: UserSummary[];
+		agents: NotificationAgent[];
+		publicUrl: string | null | undefined;
+	} = $props();
 
 	let adding = $state(false);
 	let editing = $state<ChatIdentity | undefined>();
@@ -30,7 +47,11 @@
 	const service = (id: string) => transportName(id, chat.transports);
 
 	function sub(i: ChatIdentity): string {
-		const parts = [service(i.transport), `${personLabel({ display_name: i.user_display_name, email: i.user_email })}`, `limit ${ceilingLabel(i.max_role).toLowerCase()}`];
+		const parts = [
+			service(i.transport),
+			`${personLabel({ display_name: i.user_display_name, email: i.user_email })}`,
+			`limit ${ceilingLabel(i.max_role).toLowerCase()}`
+		];
 		if (i.last_seen_at) parts.push(`last message ${ago(i.last_seen_at)}`);
 		return parts.join(' · ');
 	}
@@ -76,7 +97,13 @@
 
 <SectionCard {...section('identities')}>
 	{#snippet actions()}
-		<button class="btn btn-quiet btn-sm" disabled={!chat.transports.length} onclick={() => (adding = true)}>Add chat account</button>
+		<button
+			class="btn btn-quiet btn-sm"
+			disabled={!chat.transports.length}
+			onclick={() => (adding = true)}
+		>
+			Add chat account
+		</button>
 	{/snippet}
 
 	{#if chat.pending_pairings.length}
@@ -85,10 +112,21 @@
 			{@const left = pairingTimeLeft(p)}
 			<SettingRow
 				label="{p.display_name || p.external_id} sent code {p.code}"
-				help={[service(p.transport), left ?? 'expired', advanced.on ? p.external_id : '', p.space ?? ''].filter(Boolean).join(' · ')}
+				help={[
+					service(p.transport),
+					left ?? 'expired',
+					advanced.on ? p.external_id : '',
+					p.space ?? ''
+				]
+					.filter(Boolean)
+					.join(' · ')}
 			>
-				<button class="btn btn-primary btn-sm" disabled={!left} onclick={() => (approving = p)}>Approve</button>
-				<button class="btn btn-quiet btn-sm" disabled={busy[p.id]} onclick={() => dismiss(p)}>Dismiss</button>
+				<button class="btn btn-primary btn-sm" disabled={!left} onclick={() => (approving = p)}>
+					Approve
+				</button>
+				<button class="btn btn-quiet btn-sm" disabled={busy[p.id]} onclick={() => dismiss(p)}>
+					Dismiss
+				</button>
 			</SettingRow>
 		{/each}
 		<h3 class="sub">Linked accounts</h3>
@@ -100,17 +138,23 @@
 			<StatusPill label={st.label} tone={st.tone} />
 			<RowMenu label="More for {identityLabel(i)}">
 				<button role="menuitem" onclick={() => (editing = i)}>Edit…</button>
-				<button role="menuitem" disabled={busy[i.id]} onclick={() => setEnabled(i, !i.enabled)}>{i.enabled ? 'Turn off' : 'Turn on'}</button>
+				<button role="menuitem" disabled={busy[i.id]} onclick={() => setEnabled(i, !i.enabled)}>
+					{i.enabled ? 'Turn off' : 'Turn on'}
+				</button>
 				<hr />
 				<button role="menuitem" class="danger" onclick={() => (removing = i)}>Remove…</button>
 			</RowMenu>
 		</SettingRow>
 		{#if advanced.on && !i.external_id}
-			<p class="note muted">No stable account id learned yet; this link relies on the address staying the same.</p>
+			<p class="note muted">
+				No stable account id learned yet; this link relies on the address staying the same.
+			</p>
 		{/if}
 	{:else}
 		<p class="muted empty-row">
-			{chat.transports.length ? 'Nobody is set up for chat yet. Add their chat address, or have them message the bot and approve the code.' : 'No chat service is available on this server.'}
+			{chat.transports.length
+				? 'Nobody is set up for chat yet. Add their chat address, or have them message the bot and approve the code.'
+				: 'No chat service is available on this server.'}
 		</p>
 	{/each}
 
@@ -118,14 +162,30 @@
 	{#if has('google_chat')}<GoogleChatSetup {agents} {publicUrl} />{/if}
 </SectionCard>
 
-{#if adding}<IdentityDialog transports={chat.transports} {users} onClose={() => (adding = false)} />{/if}
-{#if editing}<IdentityDialog transports={chat.transports} {users} identity={editing} onClose={() => (editing = undefined)} />{/if}
-{#if approving}<ApproveDialog pairing={approving} {users} service={service(approving.transport)} onClose={() => (approving = undefined)} />{/if}
+{#if adding}<IdentityDialog
+		transports={chat.transports}
+		{users}
+		onClose={() => (adding = false)}
+	/>{/if}
+{#if editing}<IdentityDialog
+		transports={chat.transports}
+		{users}
+		identity={editing}
+		onClose={() => (editing = undefined)}
+	/>{/if}
+{#if approving}<ApproveDialog
+		pairing={approving}
+		{users}
+		service={service(approving.transport)}
+		onClose={() => (approving = undefined)}
+	/>{/if}
 {#if removing}
 	{@const r = removing}
 	<Confirm
 		title="Remove {identityLabel(r)}?"
-		message="They will no longer be able to talk to the assistant from {service(r.transport)}. Their kobbler account is not affected."
+		message="They will no longer be able to talk to the assistant from {service(
+			r.transport
+		)}. Their kobbler account is not affected."
 		confirmLabel="Remove"
 		onCancel={() => (removing = undefined)}
 		onConfirm={() => remove(r)}

@@ -19,7 +19,10 @@ export default defineConfig({
 		fs: { allow: [searchForWorkspaceRoot(process.cwd()), '../api/settings'] },
 		// Same-origin proxy so the httpOnly session cookie works in dev.
 		proxy: {
-			'/api': { target: process.env.VITE_API_PROXY_TARGET ?? 'http://localhost:6766', changeOrigin: true }
+			'/api': {
+				target: process.env.VITE_API_PROXY_TARGET ?? 'http://localhost:6766',
+				changeOrigin: true
+			}
 		}
 	},
 	test: {

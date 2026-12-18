@@ -6,7 +6,8 @@
 	import { formatBytes } from '#lib/media/format.js';
 	import { deleteInChunks } from './bulk.js';
 
-	let { books, onDeleted, onClose }: { books: Book[]; onDeleted: () => void; onClose: () => void } = $props();
+	let { books, onDeleted, onClose }: { books: Book[]; onDeleted: () => void; onClose: () => void } =
+		$props();
 
 	// The grid behind reloads as books go, so the confirmed list is fixed here.
 	const confirmed = untrack(() => books);
@@ -35,9 +36,13 @@
 	}
 </script>
 
-<Modal title={failed.length ? 'Some books were not deleted' : `Delete ${plural(confirmed.length)}?`} onClose={() => !busy && onClose()} width="520px">
+<Modal
+	title={failed.length ? 'Some books were not deleted' : `Delete ${plural(confirmed.length)}?`}
+	onClose={() => !busy && onClose()}
+	width="520px"
+>
 	<ul>
-		{#each failed.length ? failed.map((f) => ({ id: f.id, title: f.title, note: f.reason })) : confirmed.map((b) => ({ id: b.id, title: b.title, note: formatBytes(b.size_bytes) })) as row (row.id)}
+		{#each failed.length ? failed.map( (f) => ({ id: f.id, title: f.title, note: f.reason }) ) : confirmed.map( (b) => ({ id: b.id, title: b.title, note: formatBytes(b.size_bytes) }) ) as row (row.id)}
 			<li><span>{row.title}</span><span class="muted">{row.note}</span></li>
 		{/each}
 	</ul>
@@ -47,7 +52,9 @@
 			Also delete the files from disk{size > 0 ? ` (${formatBytes(size)})` : ''}
 		</label>
 		<p class="muted note">
-			{deleteFiles ? "Everything in each book's own folder goes too. This can't be undone." : 'The files stay on disk and later scans skip them. No space is freed.'}
+			{deleteFiles
+				? "Everything in each book's own folder goes too. This can't be undone."
+				: 'The files stay on disk and later scans skip them. No space is freed.'}
 		</p>
 	{/if}
 	{#snippet footer()}
@@ -56,7 +63,11 @@
 		{:else}
 			<button class="btn btn-quiet" onclick={onClose} disabled={busy}>Cancel</button>
 			<button class="btn btn-danger" onclick={run} disabled={busy}>
-				{busy ? `${done} of ${confirmed.length}` : deleteFiles ? 'Delete with files' : 'Remove from library'}
+				{busy
+					? `${done} of ${confirmed.length}`
+					: deleteFiles
+						? 'Delete with files'
+						: 'Remove from library'}
 			</button>
 		{/if}
 	{/snippet}

@@ -2,7 +2,8 @@ import type { TtsVoice, UserVoicePreset, VoicePresetWritable } from '#lib/api/vo
 
 export const MAX_PRESETS = 10;
 export const SPEAKERS = ['S0', 'S1', 'S2', 'S3', 'S4', 'S5', 'S6', 'S7', 'S8', 'S9'];
-export const PREVIEW_TEXT = 'The quick brown fox jumps over the lazy dog. Every voice has its own character and warmth.';
+export const PREVIEW_TEXT =
+	'The quick brown fox jumps over the lazy dog. Every voice has its own character and warmth.';
 
 export type ClipSource = 'file' | 'audiobook' | 'description';
 
@@ -74,7 +75,10 @@ export function nameError(name: string): string {
 
 /** Body for create and update. Engine-only fields are cleared (null) off
  *  BreezeTTS 2 so a preset never keeps knobs the current engine ignores. */
-export function buildPayload(f: PresetForm, isBreeze: boolean): VoicePresetWritable & { name: string } {
+export function buildPayload(
+	f: PresetForm,
+	isBreeze: boolean
+): VoicePresetWritable & { name: string } {
 	const described = isBreeze && f.source === 'description';
 	return {
 		name: f.name.trim(),
@@ -111,7 +115,8 @@ export function presetSummary(p: UserVoicePreset, voices: TtsVoice[], advanced: 
 		if (p.speaker) parts.push(`speaker ${p.speaker}`);
 		if (p.top_p != null) parts.push(`top_p ${fixed(p.top_p)}`);
 		if (p.top_k != null) parts.push(`top_k ${p.top_k}`);
-		if (p.repetition_penalty != null) parts.push(`repetition_penalty ${fixed(p.repetition_penalty)}`);
+		if (p.repetition_penalty != null)
+			parts.push(`repetition_penalty ${fixed(p.repetition_penalty)}`);
 		if (p.max_new_frames != null) parts.push(`max_new_frames ${p.max_new_frames}`);
 	}
 	return parts.join(', ');
@@ -123,7 +128,11 @@ export function needsTranscript(p: UserVoicePreset, isBreeze: boolean): boolean 
 }
 
 /** Voice to synthesise a test with: the picked voice, else the preset's own saved clip. */
-export function testVoice(f: PresetForm, presetId: string | null, hasSavedClip: boolean): string | undefined {
+export function testVoice(
+	f: PresetForm,
+	presetId: string | null,
+	hasSavedClip: boolean
+): string | undefined {
 	if (f.voice.trim()) return f.voice.trim();
 	if (presetId && hasSavedClip && f.source !== 'description') return `preset-${presetId}`;
 	return undefined;

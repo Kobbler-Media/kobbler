@@ -8,7 +8,11 @@ vi.mock('$app/paths', () => ({
 const { discoverHref, homeRows, recentTiles } = await import('./discover.js');
 import type { RecentItem } from '#lib/api/types.js';
 
-const recent = (link: string, added_at: string, item_type: RecentItem['item_type'] = 'episode'): RecentItem => ({
+const recent = (
+	link: string,
+	added_at: string,
+	item_type: RecentItem['item_type'] = 'episode'
+): RecentItem => ({
 	item_type,
 	id: link + added_at,
 	title: 'Show',
@@ -22,11 +26,17 @@ const recent = (link: string, added_at: string, item_type: RecentItem['item_type
 
 describe('discoverHref', () => {
 	it('links library items to the library page', () => {
-		expect(discoverHref({ media_type: 'movie', provider: 'tmdb', provider_id: '9', library_id: 'm1' })).toBe('/movies/m1');
-		expect(discoverHref({ media_type: 'tv', provider: 'tmdb', provider_id: '9', library_id: 't1' })).toBe('/tv/t1');
+		expect(
+			discoverHref({ media_type: 'movie', provider: 'tmdb', provider_id: '9', library_id: 'm1' })
+		).toBe('/movies/m1');
+		expect(
+			discoverHref({ media_type: 'tv', provider: 'tmdb', provider_id: '9', library_id: 't1' })
+		).toBe('/tv/t1');
 	});
 	it('links everything else to the discover detail', () => {
-		expect(discoverHref({ media_type: 'tv', provider: 'tmdb', provider_id: '9', library_id: null })).toBe('/discover/tv/tmdb/9');
+		expect(
+			discoverHref({ media_type: 'tv', provider: 'tmdb', provider_id: '9', library_id: null })
+		).toBe('/discover/tv/tmdb/9');
 	});
 });
 
@@ -56,9 +66,24 @@ describe('homeRows', () => {
 			recently_added: [recent('/tv/s1', new Date().toISOString())],
 			for_you: [],
 			sections: [
-				{ title: 'B', section_key: 'b', sort_order: 2, items: [{ provider: 'tmdb', provider_id: '1', media_type: 'movie', title: 'x' }] },
-				{ title: 'A', section_key: 'a', sort_order: 1, items: [{ provider: 'tmdb', provider_id: '2', media_type: 'tv', title: 'y' }] },
-				{ title: 'Books', section_key: 'bk', sort_order: 0, items: [{ provider: 'hc', provider_id: '3', media_type: 'book', title: 'z' }] }
+				{
+					title: 'B',
+					section_key: 'b',
+					sort_order: 2,
+					items: [{ provider: 'tmdb', provider_id: '1', media_type: 'movie', title: 'x' }]
+				},
+				{
+					title: 'A',
+					section_key: 'a',
+					sort_order: 1,
+					items: [{ provider: 'tmdb', provider_id: '2', media_type: 'tv', title: 'y' }]
+				},
+				{
+					title: 'Books',
+					section_key: 'bk',
+					sort_order: 0,
+					items: [{ provider: 'hc', provider_id: '3', media_type: 'book', title: 'z' }]
+				}
 			]
 		});
 		expect(rows.map((r) => r.key)).toEqual(['recent', 'a', 'b']);

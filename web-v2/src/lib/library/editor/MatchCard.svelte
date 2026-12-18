@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { errorText } from '@koblibs/ui';
 	import Check from '@lucide/svelte/icons/check';
 	import Art from '#lib/ui/Art.svelte';
 	import type { Candidate, Match } from './adapter.js';
@@ -33,7 +34,7 @@
 		try {
 			results = await search(q.trim());
 		} catch (err) {
-			error = err instanceof Error ? err.message : 'Search failed';
+			error = errorText(err, 'Search failed');
 		} finally {
 			busy = false;
 		}
@@ -46,7 +47,7 @@
 			changing = false;
 			results = null;
 		} catch (err) {
-			error = err instanceof Error ? err.message : 'Could not load that match';
+			error = errorText(err, 'Could not load that match');
 		} finally {
 			busy = false;
 		}
@@ -55,12 +56,20 @@
 
 <div class="card" class:on={ticked}>
 	<button type="button" class="main" aria-pressed={ticked} onclick={ontoggle}>
-		<span class="box" aria-hidden="true">{#if ticked}<Check size={14} strokeWidth={3} />{/if}</span>
-		<span class="poster" style:aspect-ratio={posterRatio}><Art src={match.art} ratio={posterRatio} seed={match.title} alt="" /></span>
+		<span class="box" aria-hidden="true">
+			{#if ticked}<Check size={14} strokeWidth={3} />{/if}
+		</span>
+		<span class="poster" style:aspect-ratio={posterRatio}>
+			<Art src={match.art} ratio={posterRatio} seed={match.title} alt="" />
+		</span>
 		<span class="text">
 			<span class="title">{match.title}</span>
 			{#if match.meta}<span class="meta">{match.meta}</span>{/if}
-			<span class="tags"><span class="prov">{match.label}</span>{#if match.byTitle}<span class="by">found by name</span>{/if}</span>
+			<span class="tags">
+				<span class="prov">{match.label}</span>{#if match.byTitle}<span class="by">
+						found by name
+					</span>{/if}
+			</span>
 		</span>
 	</button>
 	<button
@@ -71,22 +80,32 @@
 			changing = !changing;
 			q ||= match.title;
 			if (changing && !results) void find();
-		}}>{changing ? 'Done' : 'Wrong one?'}</button
+		}}
 	>
+		{changing ? 'Done' : 'Wrong one?'}
+	</button>
 	{#if changing}
 		<form class="search" onsubmit={find}>
 			<input class="input" bind:value={q} aria-label="Search {match.label}" />
-			<button class="btn btn-quiet btn-sm" disabled={busy || !q.trim()}>{busy ? 'Searching…' : 'Search'}</button>
+			<button class="btn btn-quiet btn-sm" disabled={busy || !q.trim()}>
+				{busy ? 'Searching…' : 'Search'}
+			</button>
 		</form>
 		{#if error}<p class="err" role="alert">{error}</p>{/if}
 		{#if results}
-			{#if results.length === 0}<p class="muted small">Nothing on {match.label} by that name.</p>{/if}
+			{#if results.length === 0}<p class="muted small">
+					Nothing on {match.label} by that name.
+				</p>{/if}
 			<ul class="cands">
 				{#each results as c (c.id)}
 					<li>
 						<button type="button" class="cand" disabled={busy} onclick={() => use(c)}>
-							<span class="poster mini" style:aspect-ratio={posterRatio}><Art src={c.art} ratio={posterRatio} seed={c.title} alt="" /></span>
-							<span class="text"><span class="title">{c.title}</span><span class="meta">{c.meta}</span></span>
+							<span class="poster mini" style:aspect-ratio={posterRatio}>
+								<Art src={c.art} ratio={posterRatio} seed={c.title} alt="" />
+							</span>
+							<span class="text">
+								<span class="title">{c.title}</span><span class="meta">{c.meta}</span>
+							</span>
 						</button>
 					</li>
 				{/each}

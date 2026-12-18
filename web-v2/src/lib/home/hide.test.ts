@@ -2,7 +2,8 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { DiscoverResponse } from '#lib/api/discover.js';
 
 vi.mock('$app/paths', () => ({
-	resolve: (id: string, params: Record<string, string> = {}) => id.replace(/\[(\w+)\]/g, (_, k) => params[k])
+	resolve: (id: string, params: Record<string, string> = {}) =>
+		id.replace(/\[(\w+)\]/g, (_, k) => params[k])
 }));
 
 const { forYouTarget, hideTargets, stremioTarget } = await import('./hide.js');
@@ -10,8 +11,14 @@ const { HiddenTiles, UNDO_MS } = await import('./hidden.svelte.js');
 
 describe('forYouTarget', () => {
 	it.each([
-		[{ media_type: 'movie', provider: 'tmdb', provider_id: '603' }, { kind: 'for-you', title: { media_type: 'movie', tmdb_id: 603 } }],
-		[{ media_type: 'tv', provider: 'tmdb', provider_id: '1399' }, { kind: 'for-you', title: { media_type: 'tv', tmdb_id: 1399 } }],
+		[
+			{ media_type: 'movie', provider: 'tmdb', provider_id: '603' },
+			{ kind: 'for-you', title: { media_type: 'movie', tmdb_id: 603 } }
+		],
+		[
+			{ media_type: 'tv', provider: 'tmdb', provider_id: '1399' },
+			{ kind: 'for-you', title: { media_type: 'tv', tmdb_id: 1399 } }
+		],
 		[{ media_type: 'movie', provider: 'trakt', provider_id: '603' }, null],
 		[{ media_type: 'tv', provider: 'tmdb', provider_id: 'tt0944947' }, null],
 		[{ media_type: 'book', provider: 'tmdb', provider_id: '1' }, null]
@@ -20,7 +27,11 @@ describe('forYouTarget', () => {
 
 describe('stremioTarget', () => {
 	it('uses the IMDb id and skips items without one', () => {
-		expect(stremioTarget({ identifiers: { imdb_id: 'tt1' } })).toEqual({ kind: 'up-next', media_type: 'stremio', media_id: 'tt1' });
+		expect(stremioTarget({ identifiers: { imdb_id: 'tt1' } })).toEqual({
+			kind: 'up-next',
+			media_type: 'stremio',
+			media_id: 'tt1'
+		});
 		expect(stremioTarget({ identifiers: {} })).toBeNull();
 	});
 });
@@ -29,10 +40,47 @@ describe('hideTargets', () => {
 	it('keys targets by the tiles homeRows draws', async () => {
 		const { homeRows } = await import('#lib/media/discover.js');
 		const d: DiscoverResponse = {
-			watch_next: [{ media_type: 'episode', media_id: 'e1', title: 'Show', subtitle: null, image_url: null, backdrop_url: null, logo_url: null, link: '/tv/s1', progress_percent: 10, position_seconds: 1, duration_seconds: 10, updated_at: '' }],
-			stremio_continue: [{ provider: 'tmdb', provider_id: '5', media_type: 'tv', title: 'S', identifiers: { imdb_id: 'tt5' }, subtitle: null, season: 1, episode: 2, progress_percent: 5, last_watched: '' }],
+			watch_next: [
+				{
+					media_type: 'episode',
+					media_id: 'e1',
+					title: 'Show',
+					subtitle: null,
+					image_url: null,
+					backdrop_url: null,
+					logo_url: null,
+					link: '/tv/s1',
+					progress_percent: 10,
+					position_seconds: 1,
+					duration_seconds: 10,
+					updated_at: ''
+				}
+			],
+			stremio_continue: [
+				{
+					provider: 'tmdb',
+					provider_id: '5',
+					media_type: 'tv',
+					title: 'S',
+					identifiers: { imdb_id: 'tt5' },
+					subtitle: null,
+					season: 1,
+					episode: 2,
+					progress_percent: 5,
+					last_watched: ''
+				}
+			],
 			recently_added: [],
-			for_you: [{ provider: 'tmdb', provider_id: '7', media_type: 'movie', title: 'F', because: [], because_items: [] }],
+			for_you: [
+				{
+					provider: 'tmdb',
+					provider_id: '7',
+					media_type: 'movie',
+					title: 'F',
+					because: [],
+					because_items: []
+				}
+			],
 			sections: []
 		};
 		const targets = hideTargets(d);
@@ -55,7 +103,8 @@ describe('HiddenTiles', () => {
 		};
 		return { deps, h: new HiddenTiles(deps) };
 	};
-	const undo = (deps: ReturnType<typeof setup>['deps']) => deps.toasts.show.mock.calls.at(-1)![1].action.run();
+	const undo = (deps: ReturnType<typeof setup>['deps']) =>
+		deps.toasts.show.mock.calls.at(-1)![1].action.run();
 
 	it('hides a For you title at once and Undo brings it back', async () => {
 		const { deps, h } = setup();

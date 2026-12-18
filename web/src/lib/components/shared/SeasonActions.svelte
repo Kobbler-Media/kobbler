@@ -1,4 +1,6 @@
 <script lang="ts">
+  import { getAuthState } from '#lib/stores/auth.svelte.js';
+  const authState = getAuthState();
   interface Props {
     noun: string;
     allWatched: boolean;
@@ -31,25 +33,27 @@
       <span class="material-icons-outlined">{allWatched ? 'visibility_off' : 'visibility'}</span>
     </button>
   {/if}
-  <button
-    class="season-action"
-    type="button"
-    title="Want missing {noun}s in this season"
-    onclick={(e) => run(e, onWantMissing)}
-  >
-    <span class="material-icons-outlined">playlist_add</span>
-    <span class="label">Want Missing</span>
-  </button>
-  {#if anyWanted}
+  {#if authState.canManageContent}
     <button
       class="season-action"
       type="button"
-      title="Unwant every outstanding {noun} in this season"
-      onclick={(e) => run(e, onUnwantAll)}
+      title="Want missing {noun}s in this season"
+      onclick={(e) => run(e, onWantMissing)}
     >
-      <span class="material-icons-outlined">playlist_remove</span>
-      <span class="label">Unwant All</span>
+      <span class="material-icons-outlined">playlist_add</span>
+      <span class="label">Want Missing</span>
     </button>
+    {#if anyWanted}
+      <button
+        class="season-action"
+        type="button"
+        title="Unwant every outstanding {noun} in this season"
+        onclick={(e) => run(e, onUnwantAll)}
+      >
+        <span class="material-icons-outlined">playlist_remove</span>
+        <span class="label">Unwant All</span>
+      </button>
+    {/if}
   {/if}
 </div>
 

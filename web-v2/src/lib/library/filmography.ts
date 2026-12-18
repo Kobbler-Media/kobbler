@@ -18,7 +18,8 @@ export interface Credit {
 	types: Set<string>;
 }
 
-export const creditKey = (c: { provider_id: string; media_type: string }) => `${c.media_type}:${c.provider_id}`;
+export const creditKey = (c: { provider_id: string; media_type: string }) =>
+	`${c.media_type}:${c.provider_id}`;
 
 /** One entry per title: an actor who also directed shows once, with both roles. */
 export function groupCredits(credits: PersonFilmographyCredit[]): Credit[] {
@@ -27,14 +28,26 @@ export function groupCredits(credits: PersonFilmographyCredit[]): Credit[] {
 		const key = creditKey(c);
 		let g = map.get(key);
 		if (!g) {
-			g = { key, provider_id: c.provider_id, media_type: c.media_type, title: c.title, year: c.year, poster_url: c.poster_url, in_library: false, dismissed: c.dismissed, roles: [], types: new Set() };
+			g = {
+				key,
+				provider_id: c.provider_id,
+				media_type: c.media_type,
+				title: c.title,
+				year: c.year,
+				poster_url: c.poster_url,
+				in_library: false,
+				dismissed: c.dismissed,
+				roles: [],
+				types: new Set()
+			};
 			map.set(key, g);
 		}
 		if (c.in_library) g.in_library = true;
 		if (c.library_id) g.library_id = c.library_id;
 		if (c.want_status && c.want_status !== 'none') g.want_status = c.want_status;
 		g.types.add(c.credit_type);
-		const role = c.credit_type === 'cast' ? c.character || 'Acting' : c.job || c.department || 'Crew';
+		const role =
+			c.credit_type === 'cast' ? c.character || 'Acting' : c.job || c.department || 'Crew';
 		if (!g.roles.includes(role)) g.roles.push(role);
 	}
 	return [...map.values()];
@@ -72,7 +85,11 @@ export function creditHref(c: Credit): string {
 		if (c.media_type === 'tv') return route('/tv/[id]', { id: c.library_id });
 	}
 	// Filmography comes from TMDB, so its provider ids are TMDB ids.
-	return route('/discover/[mediaType]/[provider]/[providerId]', { mediaType: c.media_type, provider: 'tmdb', providerId: c.provider_id });
+	return route('/discover/[mediaType]/[provider]/[providerId]', {
+		mediaType: c.media_type,
+		provider: 'tmdb',
+		providerId: c.provider_id
+	});
 }
 
 export function creditTile(c: Credit): Tile {
@@ -87,16 +104,24 @@ export function creditTile(c: Credit): Tile {
 }
 
 /** Marks a credit wanted locally after the API accepted it, without refetching TMDB. */
-export function markWanted(credits: PersonFilmographyCredit[], key: string): PersonFilmographyCredit[] {
+export function markWanted(
+	credits: PersonFilmographyCredit[],
+	key: string
+): PersonFilmographyCredit[] {
 	return credits.map((c) => (creditKey(c) === key ? { ...c, want_status: 'wanted' } : c));
 }
 
-export function markDismissed(credits: PersonFilmographyCredit[], key: string, dismissed: boolean): PersonFilmographyCredit[] {
+export function markDismissed(
+	credits: PersonFilmographyCredit[],
+	key: string,
+	dismissed: boolean
+): PersonFilmographyCredit[] {
 	return credits.map((c) => (creditKey(c) === key ? { ...c, dismissed } : c));
 }
 
 export function lifeDates(birth?: string, death?: string): string | null {
-	const fmt = (d: string) => new Date(d).toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric' });
+	const fmt = (d: string) =>
+		new Date(d).toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric' });
 	if (birth && death) return `${fmt(birth)} to ${fmt(death)}`;
 	if (birth) return `Born ${fmt(birth)}`;
 	if (death) return `Died ${fmt(death)}`;

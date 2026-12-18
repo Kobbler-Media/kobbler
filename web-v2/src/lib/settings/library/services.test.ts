@@ -16,9 +16,30 @@ describe('filterServices', () => {
 
 describe('servicesToSave', () => {
 	it.each([
-		['picks from the list', [], [8, 337], [{ id: 8, name: 'Netflix' }, { id: 337, name: 'Disney Plus' }]],
-		['keeps a saved one missing from this region', [{ id: 15, name: 'Hulu' }], [8, 15], [{ id: 8, name: 'Netflix' }, { id: 15, name: 'Hulu' }]],
-		['drops a saved one that was unticked', [{ id: 15, name: 'Hulu' }], [8], [{ id: 8, name: 'Netflix' }]],
+		[
+			'picks from the list',
+			[],
+			[8, 337],
+			[
+				{ id: 8, name: 'Netflix' },
+				{ id: 337, name: 'Disney Plus' }
+			]
+		],
+		[
+			'keeps a saved one missing from this region',
+			[{ id: 15, name: 'Hulu' }],
+			[8, 15],
+			[
+				{ id: 8, name: 'Netflix' },
+				{ id: 15, name: 'Hulu' }
+			]
+		],
+		[
+			'drops a saved one that was unticked',
+			[{ id: 15, name: 'Hulu' }],
+			[8],
+			[{ id: 8, name: 'Netflix' }]
+		],
 		['empty', [{ id: 8, name: 'Netflix' }], [], []]
 	])('%s', (_, saved, sel, want) => {
 		expect(servicesToSave(list, saved, new Set(sel))).toEqual(want);
@@ -27,7 +48,10 @@ describe('servicesToSave', () => {
 
 describe('watchError', () => {
 	it.each([
-		['TMDB error: Provider error: TMDB API key not configured', 'Needs TMDB. Turn on TMDB and add its API key under Metadata providers.'],
+		[
+			'TMDB error: Provider error: TMDB API key not configured',
+			'Needs TMDB. Turn on TMDB and add its API key under Metadata providers.'
+		],
 		['TMDB not enabled', 'Needs TMDB. Turn on TMDB and add its API key under Metadata providers.'],
 		['TMDB error: timeout', 'The list of services could not be loaded from TMDB.']
 	])('%s', (raw, want) => expect(watchError(raw)).toBe(want));

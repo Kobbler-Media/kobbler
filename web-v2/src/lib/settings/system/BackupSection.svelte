@@ -17,7 +17,10 @@
 	function pick(f: File | undefined) {
 		result = null;
 		file = f ?? null;
-		fileError = f && !looksLikeBackup(f.name) ? 'That is not a kobbler backup. Backups are .tar.gz files.' : '';
+		fileError =
+			f && !looksLikeBackup(f.name)
+				? 'That is not a kobbler backup. Backups are .tar.gz files.'
+				: '';
 	}
 
 	function done(r: RestoreResult) {
@@ -35,20 +38,45 @@
 </script>
 
 <SectionCard {...section('backup')}>
-	<SettingRow label="Download a backup" help="Builds the backup now and downloads it as one file. Large libraries take a while to start.">
+	<SettingRow
+		label="Download a backup"
+		help="Builds the backup now and downloads it as one file. Large libraries take a while to start."
+	>
 		<a class="btn btn-quiet btn-sm" {href} download>Download</a>
 	</SettingRow>
 	{#if advanced.on}
-		<SettingRow label="Include Kobo request captures" help="Adds the saved Kobo proxy request and response bodies. Can make the backup much larger.">
-			<Switch checked={includeBlobs} label="Include Kobo request captures" onchange={(v) => (includeBlobs = v)} />
+		<SettingRow
+			label="Include Kobo request captures"
+			help="Adds the saved Kobo proxy request and response bodies. Can make the backup much larger."
+		>
+			<Switch
+				checked={includeBlobs}
+				label="Include Kobo request captures"
+				onchange={(v) => (includeBlobs = v)}
+			/>
 		</SettingRow>
 	{/if}
-	<SettingRow label="Restore from a backup" help={file ? `${file.name} selected` : 'Replaces everything on this server with a backup file.'} error={fileError}>
+	<SettingRow
+		label="Restore from a backup"
+		help={file ? `${file.name} selected` : 'Replaces everything on this server with a backup file.'}
+		error={fileError}
+	>
 		<label class="btn btn-quiet btn-sm file">
 			Choose file
-			<input bind:this={input} type="file" accept=".tar.gz,.tgz,application/gzip" onchange={(e) => pick(e.currentTarget.files?.[0])} />
+			<input
+				bind:this={input}
+				type="file"
+				accept=".tar.gz,.tgz,application/gzip"
+				onchange={(e) => pick(e.currentTarget.files?.[0])}
+			/>
 		</label>
-		<button class="btn btn-sm danger" disabled={!file || !!fileError} onclick={() => (confirming = true)}>Restore…</button>
+		<button
+			class="btn btn-sm danger"
+			disabled={!file || !!fileError}
+			onclick={() => (confirming = true)}
+		>
+			Restore…
+		</button>
 	</SettingRow>
 	{#if result}
 		<div class="result" role="status">
@@ -64,7 +92,11 @@
 	/>
 </SectionCard>
 
-{#if confirming && file}<RestoreDialog {file} onClose={() => (confirming = false)} onDone={done} />{/if}
+{#if confirming && file}<RestoreDialog
+		{file}
+		onClose={() => (confirming = false)}
+		onDone={done}
+	/>{/if}
 
 <style>
 	.file {

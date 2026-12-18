@@ -3,7 +3,13 @@
 	import { link } from '#lib/shell/link.js';
 	import { resultLines } from './migration.js';
 
-	let { result, wantMissing, shows, onclose }: { result: MigrationImportResult; wantMissing: boolean; shows: boolean; onclose: () => void } = $props();
+	let {
+		result,
+		wantMissing,
+		shows,
+		onclose
+	}: { result: MigrationImportResult; wantMissing: boolean; shows: boolean; onclose: () => void } =
+		$props();
 </script>
 
 <div class="result" role="status">

@@ -72,8 +72,17 @@ export function seasonForm(s?: TvSeason, after?: TvSeason[]): SeasonForm {
 			episode_count: s.episode_count?.toString() ?? '',
 			is_special: s.is_special
 		};
-	const next = Math.max(0, ...(after ?? []).filter((x) => !x.is_special).map((x) => x.season_sort_order)) + 1;
-	return { season_identifier: String(next), season_sort_order: String(next), title: '', description: '', air_date: '', episode_count: '', is_special: false };
+	const next =
+		Math.max(0, ...(after ?? []).filter((x) => !x.is_special).map((x) => x.season_sort_order)) + 1;
+	return {
+		season_identifier: String(next),
+		season_sort_order: String(next),
+		title: '',
+		description: '',
+		air_date: '',
+		episode_count: '',
+		is_special: false
+	};
 }
 
 export function seasonCreate(f: SeasonForm) {
@@ -113,7 +122,14 @@ export function episodeForm(e?: TvEpisode, siblings?: TvEpisode[]): EpisodeForm 
 			runtime: e.runtime?.toString() ?? ''
 		};
 	const next = Math.max(0, ...(siblings ?? []).map((x) => x.episode_sort_order)) + 1;
-	return { episode_identifier: String(next), episode_sort_order: String(next), title: '', description: '', air_date: '', runtime: '' };
+	return {
+		episode_identifier: String(next),
+		episode_sort_order: String(next),
+		title: '',
+		description: '',
+		air_date: '',
+		runtime: ''
+	};
 }
 
 export function episodeCreate(f: EpisodeForm) {

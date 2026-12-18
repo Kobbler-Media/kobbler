@@ -39,10 +39,28 @@
 
 <div class="bar">
 	<button class="play" aria-label={p.playing ? 'Pause' : 'Play'} onclick={p.onToggle}>
-		{#if p.playing}<Pause size={22} fill="currentColor" />{:else}<Play size={22} fill="currentColor" />{/if}
+		{#if p.playing}<Pause size={22} fill="currentColor" />{:else}<Play
+				size={22}
+				fill="currentColor"
+			/>{/if}
 	</button>
-	<button class="icon-btn hide-phone" aria-label="Back 10 seconds" title="Back 10 seconds" onclick={() => p.onSeekBy(-10)}><RotateCcw size={22} /></button>
-	<button class="icon-btn hide-phone" aria-label="Forward 10 seconds" title="Forward 10 seconds" disabled={p.atLive} onclick={() => p.onSeekBy(10)}><RotateCw size={22} /></button>
+	<button
+		class="icon-btn hide-phone"
+		aria-label="Back 10 seconds"
+		title="Back 10 seconds"
+		onclick={() => p.onSeekBy(-10)}
+	>
+		<RotateCcw size={22} />
+	</button>
+	<button
+		class="icon-btn hide-phone"
+		aria-label="Forward 10 seconds"
+		title="Forward 10 seconds"
+		disabled={p.atLive}
+		onclick={() => p.onSeekBy(10)}
+	>
+		<RotateCw size={22} />
+	</button>
 	<button
 		class="live"
 		class:at={p.atLive}
@@ -67,19 +85,54 @@
 			title={p.record.recording ? 'Recording' : 'Record from when you tuned in'}
 			onclick={p.onRecord}
 		>
-			<span class="rec-dot" aria-hidden="true"></span><span class="rec-text">{p.record.recording ? 'Recording' : 'Record'}</span>
+			<span class="rec-dot" aria-hidden="true"></span><span class="rec-text">
+				{p.record.recording ? 'Recording' : 'Record'}
+			</span>
 		</button>
 	{/if}
 	{#if p.canSwitch}
-		<button class="icon-btn" aria-label="Channel down" title="Channel down" onclick={() => p.onChannel(-1)}><ChevronDown size={24} /></button>
-		<button class="icon-btn" aria-label="Channel up" title="Channel up" onclick={() => p.onChannel(1)}><ChevronUp size={24} /></button>
+		<button
+			class="icon-btn"
+			aria-label="Channel down"
+			title="Channel down"
+			onclick={() => p.onChannel(-1)}
+		>
+			<ChevronDown size={24} />
+		</button>
+		<button
+			class="icon-btn"
+			aria-label="Channel up"
+			title="Channel up"
+			onclick={() => p.onChannel(1)}
+		>
+			<ChevronUp size={24} />
+		</button>
 	{/if}
-	<button class="icon-btn" class:active={p.panelOpen} aria-label="Channels" title="Channels" aria-expanded={p.panelOpen} onclick={p.onPanel}><ListVideo size={22} /></button>
-	<button class="icon-btn hide-phone" aria-label={p.muted ? 'Unmute' : 'Mute'} title={p.muted ? 'Unmute' : 'Mute'} onclick={p.onMute}>
+	<button
+		class="icon-btn"
+		class:active={p.panelOpen}
+		aria-label="Channels"
+		title="Channels"
+		aria-expanded={p.panelOpen}
+		onclick={p.onPanel}
+	>
+		<ListVideo size={22} />
+	</button>
+	<button
+		class="icon-btn hide-phone"
+		aria-label={p.muted ? 'Unmute' : 'Mute'}
+		title={p.muted ? 'Unmute' : 'Mute'}
+		onclick={p.onMute}
+	>
 		{#if p.muted}<VolumeX size={22} />{:else}<Volume2 size={22} />{/if}
 	</button>
 	{#if p.canFullscreen}
-		<button class="icon-btn" aria-label={p.fullscreen ? 'Exit full screen' : 'Full screen'} title={p.fullscreen ? 'Exit full screen' : 'Full screen'} onclick={p.onFullscreen}>
+		<button
+			class="icon-btn"
+			aria-label={p.fullscreen ? 'Exit full screen' : 'Full screen'}
+			title={p.fullscreen ? 'Exit full screen' : 'Full screen'}
+			onclick={p.onFullscreen}
+		>
 			{#if p.fullscreen}<Minimize size={22} />{:else}<Maximize size={22} />{/if}
 		</button>
 	{/if}

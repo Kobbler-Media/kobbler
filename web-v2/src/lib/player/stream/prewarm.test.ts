@@ -4,11 +4,23 @@ import { createPrewarm } from './prewarm.js';
 
 const params = (media_id: string): StreamPrewarmParams => ({ media_type: 'episode', media_id });
 const option = { release_title: 'R', debrid_provider_id: 'rd', release_key: 'h', files: [] };
-const session = { session_id: 's1', method: 'direct_play', playlist_url: null, direct_url: '/d', duration_seconds: 1, subtitles: [], audio_tracks: [] };
+const session = {
+	session_id: 's1',
+	method: 'direct_play',
+	playlist_url: null,
+	direct_url: '/d',
+	duration_seconds: 1,
+	subtitles: [],
+	audio_tracks: []
+};
 
 function harness() {
 	const deps = {
-		streamPrewarm: vi.fn(async () => ({ state: 'ready' as const, prewarm_id: 'p1', option: option as never })),
+		streamPrewarm: vi.fn(async () => ({
+			state: 'ready' as const,
+			prewarm_id: 'p1',
+			option: option as never
+		})),
 		claimStreamPrewarm: vi.fn(async () => session as never),
 		touchStreamPrewarm: vi.fn(async () => {}),
 		releaseStreamPrewarm: vi.fn(async () => {})
@@ -24,7 +36,9 @@ describe('createPrewarm', () => {
 		const { deps, warm } = harness();
 		warm.start(params('e2'), 0);
 		await vi.advanceTimersByTimeAsync(0);
-		await expect(warm.claim(params('e2'))).resolves.toMatchObject({ session: { session_id: 's1' } });
+		await expect(warm.claim(params('e2'))).resolves.toMatchObject({
+			session: { session_id: 's1' }
+		});
 		expect(deps.claimStreamPrewarm).toHaveBeenCalledWith('p1');
 		expect(deps.releaseStreamPrewarm).not.toHaveBeenCalled();
 	});

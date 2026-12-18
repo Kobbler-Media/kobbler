@@ -138,6 +138,7 @@ async fn discover_request(
                 tmdb_id,
                 tvdb_id: None,
                 imdb_id,
+                tvmaze_id: None,
             }),
             alternate_titles,
             episode_title: None,
@@ -318,23 +319,7 @@ async fn episode_request(
         .await
         .want
     } else {
-        let identifiers = nats_jobs::TvIdentifiers {
-            tmdb_id: show
-                .identifiers
-                .get("tmdb_id")
-                .and_then(|v| v.as_str())
-                .map(String::from),
-            tvdb_id: show
-                .identifiers
-                .get("tvdb_id")
-                .and_then(|v| v.as_str())
-                .map(String::from),
-            imdb_id: show
-                .identifiers
-                .get("imdb_id")
-                .and_then(|v| v.as_str())
-                .map(String::from),
-        };
+        let identifiers = crate::wanted::tv_identifiers::tv_identifiers(&show.identifiers);
 
         let season_premiere = tv_seasons::premiere(&state.pool, season.id).await;
         let absolute = tv_episodes::absolute_numbers(&state.pool, show.id)

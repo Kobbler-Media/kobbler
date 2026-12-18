@@ -45,7 +45,9 @@
 <div>
 	<button
 		class="wave"
-		aria-label="{label}: {formatClock(at)}. Click the waveform where it should start, or use the arrow keys."
+		aria-label="{label}: {formatClock(
+			at
+		)}. Click the waveform where it should start, or use the arrow keys."
 		onclick={click}
 		onkeydown={key}
 		onmousemove={(e) => (hover = fracOf(e))}

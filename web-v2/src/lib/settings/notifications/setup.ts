@@ -2,7 +2,10 @@ import type { NotificationAgent } from '#lib/api/notifications.js';
 
 export const GOOGLE_WEBHOOK_PATH = '/api/v1/chat/google_chat/webhook';
 
-export function agentOfType(agents: NotificationAgent[], type: string): NotificationAgent | undefined {
+export function agentOfType(
+	agents: NotificationAgent[],
+	type: string
+): NotificationAgent | undefined {
 	return agents.find((a) => a.agent_type === type);
 }
 

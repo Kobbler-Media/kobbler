@@ -17,11 +17,22 @@ const movie = {
 
 describe('movie edit', () => {
 	it('round-trips and leaves blanks out', () => {
-		expect(moviePatch(movieForm(movie))).toEqual({ title: 'Heat', year: 1995, release_date: '1995-12-15', content_rating: 'R', runtime: 170, genres: ['Crime', 'Drama'], alternate_titles: ['Heat (1995)'] });
+		expect(moviePatch(movieForm(movie))).toEqual({
+			title: 'Heat',
+			year: 1995,
+			release_date: '1995-12-15',
+			content_rating: 'R',
+			runtime: 170,
+			genres: ['Crime', 'Drama'],
+			alternate_titles: ['Heat (1995)']
+		});
 	});
 	it.each([
 		[{ title: ' Heat (1995) ' }, { title: 'Heat (1995)' }],
-		[{ year: '1996', runtime: '171' }, { year: 1996, runtime: 171 }],
+		[
+			{ year: '1996', runtime: '171' },
+			{ year: 1996, runtime: 171 }
+		],
 		[{ genres: 'Crime, Thriller' }, { genres: ['Crime', 'Thriller'] }],
 		[{ description: '  A heist.  ' }, { description: 'A heist.' }],
 		[{ alternate_titles: [' Heat, the Movie ', ''] }, { alternate_titles: ['Heat, the Movie'] }],

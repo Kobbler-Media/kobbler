@@ -3,8 +3,12 @@
 </script>
 
 <div class="row">
-	<p class="muted">You're using the new look. The classic one has everything too, if you need something from it.</p>
-	<button class="btn btn-quiet" onclick={() => switchLook('classic')}>Switch to the classic look</button>
+	<p class="muted">
+		You're using the new look. The classic one has everything too, if you need something from it.
+	</p>
+	<button class="btn btn-quiet" onclick={() => switchLook('classic')}>
+		Switch to the classic look
+	</button>
 </div>
 
 <style>

@@ -16,7 +16,12 @@ const KNOWN: Record<string, TrackerInfo> = {
 };
 
 export function trackerInfo(type: string): TrackerInfo {
-	return KNOWN[type] ?? { name: type.charAt(0).toUpperCase() + type.slice(1), what: 'Sends your reading activity.' };
+	return (
+		KNOWN[type] ?? {
+			name: type.charAt(0).toUpperCase() + type.slice(1),
+			what: 'Sends your reading activity.'
+		}
+	);
 }
 
 export function trackerStatus(p: SyncProviderSettings): string {

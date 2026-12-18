@@ -15,7 +15,15 @@
 	import { auth } from '#lib/state/auth.svelte.js';
 	import { link } from '#lib/shell/link.js';
 	import { joinMeta } from '#lib/media/format.js';
-	import { airState, canCatchUp, clock, minutesLabel, nowAndNext, progress, type GuideProgramme } from '#lib/livetv/guide.js';
+	import {
+		airState,
+		canCatchUp,
+		clock,
+		minutesLabel,
+		nowAndNext,
+		progress,
+		type GuideProgramme
+	} from '#lib/livetv/guide.js';
 	import { byDay } from '#lib/livetv/schedule.js';
 	import { watchChannelHref } from '#lib/livetv/links.js';
 
@@ -32,7 +40,9 @@
 
 	const ch = $derived(data.row.channel);
 	const cur = $derived(nowAndNext(data.row.programmes, now));
-	const visible = $derived(data.row.programmes.filter((p) => showPast || airState(p, now) !== 'past'));
+	const visible = $derived(
+		data.row.programmes.filter((p) => showPast || airState(p, now) !== 'past')
+	);
 	const days = $derived(byDay(visible, (p) => p.start, now));
 	const hasPast = $derived(data.row.programmes.some((p) => airState(p, now) === 'past'));
 
@@ -43,7 +53,9 @@
 	]);
 
 	function noteWatch() {
-		api.recordIptvWatch(ch.id).catch((e) => toasts.error('Could not add this channel to your history', e));
+		api
+			.recordIptvWatch(ch.id)
+			.catch((e) => toasts.error('Could not add this channel to your history', e));
 	}
 
 	async function toggleFavourite() {
@@ -93,24 +105,64 @@
 		<ChannelLogo name={ch.name} logo={ch.logo} size={84} />
 		<div class="info">
 			<h1>{ch.name}</h1>
-			<p class="muted">{joinMeta(data.channel.category, data.channel.language?.toUpperCase(), ch.catchupDays != null ? 'Catch up available' : null)}</p>
+			<p class="muted">
+				{joinMeta(
+					data.channel.category,
+					data.channel.language?.toUpperCase(),
+					ch.catchupDays != null ? 'Catch up available' : null
+				)}
+			</p>
 			{#if cur.now}
-				<p class="now"><strong>{cur.now.title}</strong> <span class="muted">{clock(cur.now.start)} to {clock(cur.now.end)} · {minutesLabel((cur.now.end - now) / 60_000)} left</span></p>
+				<p class="now">
+					<strong>{cur.now.title}</strong>
+					<span class="muted">
+						{clock(cur.now.start)} to {clock(cur.now.end)} · {minutesLabel(
+							(cur.now.end - now) / 60_000
+						)} left
+					</span>
+				</p>
 				<div class="bar"><span style:width="{progress(cur.now, now)}%"></span></div>
 			{/if}
 			{#if cur.next}<p class="muted next">Next: {cur.next.title} at {clock(cur.next.start)}</p>{/if}
 			<div class="actions">
-				<a class="btn btn-primary big" href={watchChannelHref('iptv', ch.id)} onclick={noteWatch}><Play size={18} fill="currentColor" /> Watch live</a>
+				<a class="btn btn-primary big" href={watchChannelHref('iptv', ch.id)} onclick={noteWatch}>
+					<Play size={18} fill="currentColor" /> Watch live
+				</a>
 				<button class="btn btn-ghost big" aria-pressed={data.favourite} onclick={toggleFavourite}>
 					<Heart size={18} fill={data.favourite ? 'currentColor' : 'none'} />
 					{data.favourite ? 'In your channels' : 'Add to your channels'}
 				</button>
 				<div class="more">
-					<button class="icon-btn ringed big-icon" aria-label="More actions" aria-haspopup="menu" aria-expanded={menuOpen} onclick={() => (menuOpen = !menuOpen)}><Ellipsis size={22} /></button>
-					<Menu open={menuOpen} onClose={() => (menuOpen = false)} label="More actions" align="start">
-						{#if auth.canManage && cur.now}<button role="menuitem" onclick={recordNow}>Record what's on now</button>{/if}
-						{#if auth.canManage}<button role="menuitem" onclick={() => { menuOpen = false; slot = true; }}>Record a time slot…</button>{/if}
-						{#if cur.now ?? cur.next}<button role="menuitem" onclick={alertNow}>Alert me when {(cur.now ?? cur.next)?.title} is on</button>{/if}
+					<button
+						class="icon-btn ringed big-icon"
+						aria-label="More actions"
+						aria-haspopup="menu"
+						aria-expanded={menuOpen}
+						onclick={() => (menuOpen = !menuOpen)}
+					>
+						<Ellipsis size={22} />
+					</button>
+					<Menu
+						open={menuOpen}
+						onClose={() => (menuOpen = false)}
+						label="More actions"
+						align="start"
+					>
+						{#if auth.canManage && cur.now}<button role="menuitem" onclick={recordNow}>
+								Record what's on now
+							</button>{/if}
+						{#if auth.canManage}<button
+								role="menuitem"
+								onclick={() => {
+									menuOpen = false;
+									slot = true;
+								}}
+							>
+								Record a time slot…
+							</button>{/if}
+						{#if cur.now ?? cur.next}<button role="menuitem" onclick={alertNow}>
+								Alert me when {(cur.now ?? cur.next)?.title} is on
+							</button>{/if}
 						<a role="menuitem" href={link('/livetv', { source: 'iptv' })}>Open the guide</a>
 					</Menu>
 				</div>
@@ -123,7 +175,9 @@
 	<div class="panel" role="tabpanel" id="panel-{tab}" aria-labelledby="tab-{tab}">
 		{#if tab === 'schedule'}
 			{#if hasPast}
-				<button class="btn btn-quiet btn-sm toggle" onclick={() => (showPast = !showPast)}>{showPast ? 'Hide earlier programmes' : 'Show earlier programmes'}</button>
+				<button class="btn btn-quiet btn-sm toggle" onclick={() => (showPast = !showPast)}>
+					{showPast ? 'Hide earlier programmes' : 'Show earlier programmes'}
+				</button>
 			{/if}
 			{#if days.length === 0}
 				<p class="empty">No guide data for this channel.</p>
@@ -141,7 +195,12 @@
 									{#if st === 'live'}<span class="live">Live</span>{/if}
 								</button>
 								{#if auth.canManage && canCatchUp(p, ch, now)}
-									<a class="btn btn-quiet btn-sm" href={watchChannelHref('iptv', ch.id, { catchup: p.id })}><History size={16} /> Catch up</a>
+									<a
+										class="btn btn-quiet btn-sm"
+										href={watchChannelHref('iptv', ch.id, { catchup: p.id })}
+									>
+										<History size={16} /> Catch up
+									</a>
 								{/if}
 							</li>
 						{/each}
@@ -161,11 +220,20 @@
 								<strong>{s.name ?? s.provider_name ?? 'Source'}</strong>
 								<span class="muted">{joinMeta(s.provider_name, s.quality, s.stream_type)}</span>
 							</div>
-							<span class="health {health(s.health_score)}" title="Health {Math.round(s.health_score)}%">
+							<span
+								class="health {health(s.health_score)}"
+								title="Health {Math.round(s.health_score)}%"
+							>
 								<span class="meter"><span style:width="{s.health_score}%"></span></span>
 								{Math.round(s.health_score)}%
 							</span>
-							<a class="btn btn-quiet btn-sm" href={watchChannelHref('iptv', ch.id, { stream: s.id })} onclick={noteWatch}><Play size={16} /> Play this source</a>
+							<a
+								class="btn btn-quiet btn-sm"
+								href={watchChannelHref('iptv', ch.id, { stream: s.id })}
+								onclick={noteWatch}
+							>
+								<Play size={16} /> Play this source
+							</a>
 						</li>
 					{/each}
 				</ul>
@@ -175,10 +243,20 @@
 </div>
 
 {#if selected}
-	<ProgrammeSheet programme={selected} channel={ch} {now} onClose={() => (selected = null)} onchanged={() => void invalidateAll()} />
+	<ProgrammeSheet
+		programme={selected}
+		channel={ch}
+		{now}
+		onClose={() => (selected = null)}
+		onchanged={() => void invalidateAll()}
+	/>
 {/if}
 {#if slot}
-	<SlotRecordingDialog channel={{ id: ch.id, name: ch.name }} onClose={() => (slot = false)} onsaved={() => void invalidateAll()} />
+	<SlotRecordingDialog
+		channel={{ id: ch.id, name: ch.name }}
+		onClose={() => (slot = false)}
+		onsaved={() => void invalidateAll()}
+	/>
 {/if}
 
 <style>

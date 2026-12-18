@@ -5,7 +5,8 @@
 	import IdentifyDialog from '#lib/identify/IdentifyDialog.svelte';
 	import { toasts } from '@koblibs/ui';
 
-	let { show, onClose, onCompare }: { show: TvShow; onClose: () => void; onCompare?: () => void } = $props();
+	let { show, onClose, onCompare }: { show: TvShow; onClose: () => void; onCompare?: () => void } =
+		$props();
 </script>
 
 <!-- Re-pointing the identifiers and refreshing replaces the details, art and episodes; files stay where they are. -->
@@ -33,7 +34,9 @@
 	{#if onCompare}
 		<p class="aside">
 			<span class="muted">Right show, wrong details? Pick each detail yourself.</span>
-			<button type="button" class="btn btn-quiet btn-sm" onclick={onCompare}>Fill from sources</button>
+			<button type="button" class="btn btn-quiet btn-sm" onclick={onCompare}>
+				Fill from sources
+			</button>
 		</p>
 	{/if}
 </IdentifyDialog>

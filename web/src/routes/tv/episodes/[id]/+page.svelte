@@ -1,4 +1,6 @@
 <script lang="ts">
+  import { getAuthState } from '#lib/stores/auth.svelte.js';
+  const authState = getAuthState();
   import { onMount, untrack } from 'svelte';
   import { page } from '$app/state';
   import { goto } from '$app/navigation';
@@ -82,7 +84,7 @@
     playback,
     onMessage: showMessage,
     want: async () => handleWant(),
-    canWant: () => !isActivelyWanted(episode?.want_status)
+    canWant: () => authState.canManageContent && !isActivelyWanted(episode?.want_status)
   });
 
   const titleKeep = useTitleKeep(showMessage);
@@ -489,20 +491,22 @@
               onSelect: toggleWatched
             },
 
-            isActivelyWanted(episode!.want_status)
-              ? {
-                  label: 'Remove from Wanted',
-                  icon: 'close',
-                  onSelect: handleUnwant
-                }
-              : !episode!.is_in_library && {
-                  label: 'Want',
-                  icon: 'bookmark_add',
-                  tone: 'primary',
-                  onSelect: handleWant
-                },
+            authState.canManageContent &&
+              (isActivelyWanted(episode!.want_status)
+                ? {
+                    label: 'Remove from Wanted',
+                    icon: 'close',
+                    onSelect: handleUnwant
+                  }
+                : !episode!.is_in_library && {
+                    label: 'Want',
+                    icon: 'bookmark_add',
+                    tone: 'primary',
+                    onSelect: handleWant
+                  }),
             files.length === 0 && titleKeep.action,
             files.length === 0 &&
+              authState.canManageContent &&
               statsState.stats.kobload_configured && {
                 label: 'Search Releases',
                 icon: 'search',
@@ -580,7 +584,7 @@
               onDelete={handleDeleteFile}
               onMove={handleMoveFile}
               onReplace={handleReplace}
-              onSearchReleases={statsState.stats.kobload_configured
+              onSearchReleases={authState.canManageContent && statsState.stats.kobload_configured
                 ? () => (showReleaseSearch = true)
                 : undefined}
               onRejectAndResearch={handleRejectAndResearch}

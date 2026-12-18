@@ -18,7 +18,10 @@ export function changesSpeaker(s: BookCastSuggestion, characterId: string): bool
 }
 
 /** A speaking part already called `name`, by its name or an alias. */
-export function existing(speakers: BookCastCharacter[], name: string): BookCastCharacter | undefined {
+export function existing(
+	speakers: BookCastCharacter[],
+	name: string
+): BookCastCharacter | undefined {
 	const n = name.trim().toLowerCase();
 	return speakers.find((c) => [c.name, ...c.aliases].some((x) => x.toLowerCase() === n));
 }

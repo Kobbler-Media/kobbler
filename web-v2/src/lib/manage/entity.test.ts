@@ -1,5 +1,8 @@
 import { describe, expect, it, vi } from 'vitest';
-vi.mock('$app/paths', () => ({ resolve: (id: string, p?: Record<string, string>) => id.replace(/\[(\w+)\]/g, (_, k) => p?.[k] ?? '') }));
+vi.mock('$app/paths', () => ({
+	resolve: (id: string, p?: Record<string, string>) =>
+		id.replace(/\[(\w+)\]/g, (_, k) => p?.[k] ?? '')
+}));
 const { entityHref, entityLabel } = await import('./entity.js');
 
 describe('entityHref', () => {

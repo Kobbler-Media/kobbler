@@ -9,14 +9,16 @@
 		genres,
 		manage,
 		onchange
-	}: { state: ListState; genres: TvGenreCount[]; manage: boolean; onchange: (next: ListState, opts?: { typing?: boolean }) => void } = $props();
+	}: {
+		state: ListState;
+		genres: TvGenreCount[];
+		manage: boolean;
+		onchange: (next: ListState, opts?: { typing?: boolean }) => void;
+	} = $props();
 
-	let q = $state('');
 	// Only a real change of the query (back/forward, Clear filters) overwrites what's typed.
 	const urlQ = $derived(s.q);
-	$effect(() => {
-		q = urlQ;
-	});
+	let q = $derived(urlQ);
 	let timer: ReturnType<typeof setTimeout> | undefined;
 	function typed(v: string) {
 		q = v;
@@ -29,23 +31,59 @@
 <div class="bar">
 	<div class="filters" role="radiogroup" aria-label="Show">
 		{#each FILTERS as f (f.id)}
-			<button role="radio" aria-checked={s.filter === f.id} class="chip" onclick={() => onchange({ ...s, filter: f.id })}>{f.label}</button>
+			<button
+				role="radio"
+				aria-checked={s.filter === f.id}
+				class="chip"
+				onclick={() => onchange({ ...s, filter: f.id })}
+			>
+				{f.label}
+			</button>
 		{/each}
 	</div>
 	<div class="right">
 		{#if genres.length}
-			<select class="select" aria-label="Genre" value={s.genre} onchange={(e) => onchange({ ...s, genre: e.currentTarget.value })}>
+			<select
+				class="select"
+				aria-label="Genre"
+				value={s.genre}
+				onchange={(e) => onchange({ ...s, genre: e.currentTarget.value })}
+			>
 				<option value="">All genres</option>
 				{#each genres as g (g.name)}<option value={g.name}>{g.name} ({g.count})</option>{/each}
 			</select>
 		{/if}
-		<select class="select" aria-label="Sort" value={s.sort} onchange={(e) => onchange({ ...s, sort: e.currentTarget.value as ListState['sort'] })}>
-			{#each SORTS.filter((x) => manage || !x.manage) as o (o.id)}<option value={o.id}>{o.label}</option>{/each}
+		<select
+			class="select"
+			aria-label="Sort"
+			value={s.sort}
+			onchange={(e) => onchange({ ...s, sort: e.currentTarget.value as ListState['sort'] })}
+		>
+			{#each SORTS.filter((x) => manage || !x.manage) as o (o.id)}<option value={o.id}>
+					{o.label}
+				</option>{/each}
 		</select>
 		<div class="search">
 			<Search size={16} />
-			<input class="input" type="search" placeholder="Filter shows" aria-label="Filter shows" value={q} oninput={(e) => typed(e.currentTarget.value)} />
-			{#if q}<button class="icon-btn clear" aria-label="Clear filter" onclick={() => { q = ''; clearTimeout(timer); onchange({ ...s, q: '' }); }}><X size={16} /></button>{/if}
+			<input
+				class="input"
+				type="search"
+				placeholder="Filter shows"
+				aria-label="Filter shows"
+				value={q}
+				oninput={(e) => typed(e.currentTarget.value)}
+			/>
+			{#if q}<button
+					class="icon-btn clear"
+					aria-label="Clear filter"
+					onclick={() => {
+						q = '';
+						clearTimeout(timer);
+						onchange({ ...s, q: '' });
+					}}
+				>
+					<X size={16} />
+				</button>{/if}
 		</div>
 	</div>
 </div>

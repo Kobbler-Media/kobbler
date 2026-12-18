@@ -1,6 +1,13 @@
 import { describe, expect, it } from 'vitest';
 import type { BookCastSuggestion } from '#lib/api/types.js';
-import { changesSpeaker, existing, groupByTarget, jobOutcome, suggestionTarget, suggestionsOf } from './castSuggest.js';
+import {
+	changesSpeaker,
+	existing,
+	groupByTarget,
+	jobOutcome,
+	suggestionTarget,
+	suggestionsOf
+} from './castSuggest.js';
 import { character } from './fixtures.js';
 
 const s = (over: Partial<BookCastSuggestion>): BookCastSuggestion => ({

@@ -61,9 +61,16 @@
 	const others = $derived(books.filter((b) => !inLibrary(b)));
 	const nMissing = $derived(missing(books).length);
 	const nChasing = $derived(chasing(books).length);
-	const wanting = $derived(isWanting(entity.auto_want_mode) ? ops.modes.find((m) => m.id === entity.auto_want_mode)?.label : undefined);
+	const wanting = $derived(
+		isWanting(entity.auto_want_mode)
+			? ops.modes.find((m) => m.id === entity.auto_want_mode)?.label
+			: undefined
+	);
 	const canReleases = $derived(auth.canManage && !!status.stats?.kobload_configured);
-	const tabs = $derived([{ id: 'books', label: 'Books' }, ...(auth.canManage ? [{ id: 'manage', label: 'Manage' }] : [])]);
+	const tabs = $derived([
+		{ id: 'books', label: 'Books' },
+		...(auth.canManage ? [{ id: 'manage', label: 'Manage' }] : [])
+	]);
 
 	async function act(fn: () => Promise<unknown>, done: string | ((r: unknown) => string)) {
 		try {
@@ -77,26 +84,73 @@
 </script>
 
 <div class="detail" style:--gutter="clamp(16px, 3vw, 48px)">
-	<BookHero title={entity.name} {cover} round={kind === 'author'} eyebrow={kind === 'author' ? 'Author' : 'Series'} back={kind === 'author' ? { label: 'Authors', href: link('/authors') } : { label: 'Series', href: link('/series') }} {facts} {overview} {byline}>
+	<BookHero
+		title={entity.name}
+		{cover}
+		round={kind === 'author'}
+		eyebrow={kind === 'author' ? 'Author' : 'Series'}
+		back={kind === 'author'
+			? { label: 'Authors', href: link('/authors') }
+			: { label: 'Series', href: link('/series') }}
+		{facts}
+		{overview}
+		{byline}
+	>
 		{#snippet pills()}
 			{#if auth.canManage && wanting}<StatusPill label="Wanting: {wanting}" tone="want" />{/if}
 		{/snippet}
 		{#snippet actions()}
 			{#if auth.canManage}
 				<div class="more">
-					<button class="icon-btn ringed big-icon" aria-label="More actions" aria-haspopup="menu" aria-expanded={menuOpen} onclick={() => (menuOpen = !menuOpen)}>
+					<button
+						class="icon-btn ringed big-icon"
+						aria-label="More actions"
+						aria-haspopup="menu"
+						aria-expanded={menuOpen}
+						onclick={() => (menuOpen = !menuOpen)}
+					>
 						<Ellipsis size={22} />
 					</button>
-					<Menu open={menuOpen} onClose={() => (menuOpen = false)} label="More actions" align="start">
-						<button role="menuitem" disabled={nMissing === 0} onclick={() => act(() => ops.wantAll(entity.id), (n) => `Wanted ${plural(n as number, 'book')}`)}>Want all missing books</button>
-						{#if nChasing}<button role="menuitem" onclick={() => (tab = 'manage')}>Stop wanting all…</button>{/if}
-						{#if canReleases}<button role="menuitem" onclick={() => (dialog = 'releases')}>Search releases…</button>{/if}
+					<Menu
+						open={menuOpen}
+						onClose={() => (menuOpen = false)}
+						label="More actions"
+						align="start"
+					>
+						<button
+							role="menuitem"
+							disabled={nMissing === 0}
+							onclick={() =>
+								act(
+									() => ops.wantAll(entity.id),
+									(n) => `Wanted ${plural(n as number, 'book')}`
+								)}
+						>
+							Want all missing books
+						</button>
+						{#if nChasing}<button role="menuitem" onclick={() => (tab = 'manage')}>
+								Stop wanting all…
+							</button>{/if}
+						{#if canReleases}<button role="menuitem" onclick={() => (dialog = 'releases')}>
+								Search releases…
+							</button>{/if}
 						{#if entity.identifiers?.hardcover}
-							<button role="menuitem" onclick={() => act(() => ops.refresh(entity.id), (r) => (r as { message?: string })?.message || 'Refreshing metadata')}>Refresh metadata</button>
+							<button
+								role="menuitem"
+								onclick={() =>
+									act(
+										() => ops.refresh(entity.id),
+										(r) => (r as { message?: string })?.message || 'Refreshing metadata'
+									)}
+							>
+								Refresh metadata
+							</button>
 						{/if}
 						<button role="menuitem" onclick={() => (tab = 'manage')}>Want, edit and match</button>
 						<hr />
-						<button role="menuitem" class="danger" onclick={() => (dialog = 'delete')}>Delete {ops.noun}…</button>
+						<button role="menuitem" class="danger" onclick={() => (dialog = 'delete')}>
+							Delete {ops.noun}…
+						</button>
 					</Menu>
 				</div>
 			{/if}
@@ -107,7 +161,13 @@
 
 	<div class="panel" role="tabpanel" id="panel-{tab}" aria-labelledby="tab-{tab}">
 		{#if tab === 'manage' && auth.canManage}
-			<CollectionManage {kind} {entity} {books} {canReleases} onReleases={() => (dialog = 'releases')} />
+			<CollectionManage
+				{kind}
+				{entity}
+				{books}
+				{canReleases}
+				onReleases={() => (dialog = 'releases')}
+			/>
 		{:else}
 			{@render extra?.()}
 			{#if books.length === 0}

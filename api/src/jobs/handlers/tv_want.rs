@@ -160,23 +160,7 @@ impl JobHandler for TvWantHandler {
             .ok_or_else(|| JobError::ExecutionFailed("Season not found".to_string()))?;
 
         // Extract identifiers from show
-        let identifiers = nats_jobs::TvIdentifiers {
-            tmdb_id: show
-                .identifiers
-                .get("tmdb_id")
-                .and_then(|v| v.as_str())
-                .map(String::from),
-            tvdb_id: show
-                .identifiers
-                .get("tvdb_id")
-                .and_then(|v| v.as_str())
-                .map(String::from),
-            imdb_id: show
-                .identifiers
-                .get("imdb_id")
-                .and_then(|v| v.as_str())
-                .map(String::from),
-        };
+        let identifiers = crate::wanted::tv_identifiers::tv_identifiers(&show.identifiers);
 
         let mut affected_episode_ids = Vec::new();
 

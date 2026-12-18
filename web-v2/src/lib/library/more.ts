@@ -65,7 +65,9 @@ export function moreSections(r: Role): MoreSection[] {
 				{ href: '/manage/sort', label: 'To sort', icon: Inbox },
 				{ href: '/manage/wanted', label: 'Wanted', icon: Clock },
 				{ href: '/manage/activity', label: 'Jobs and activity', icon: Activity },
-				...(r.isAdmin ? [{ href: '/manage/health' as const, label: 'Server health', icon: HeartPulse }] : [])
+				...(r.isAdmin
+					? [{ href: '/manage/health' as const, label: 'Server health', icon: HeartPulse }]
+					: [])
 			]
 		});
 	}
@@ -73,7 +75,9 @@ export function moreSections(r: Role): MoreSection[] {
 		sections.push({
 			title: 'Account',
 			items: [
-				...(r.isAdmin ? [{ href: '/settings' as const, label: 'Settings', icon: SlidersHorizontal }] : []),
+				...(r.isAdmin
+					? [{ href: '/settings' as const, label: 'Settings', icon: SlidersHorizontal }]
+					: []),
 				{ href: '/profile', label: 'Your profile', icon: UserRound }
 			]
 		});

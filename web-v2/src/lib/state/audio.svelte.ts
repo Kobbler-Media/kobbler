@@ -1,8 +1,22 @@
-import { getAudioPosition, getAudioStreamUrl, getBookChapters, saveAudioPosition, type AudioPosition } from '#lib/api/audiobooks.js';
+import {
+	getAudioPosition,
+	getAudioStreamUrl,
+	getBookChapters,
+	saveAudioPosition,
+	type AudioPosition
+} from '#lib/api/audiobooks.js';
 import type { PlaybackLoudness, UnifiedChapter } from '#lib/api/types.js';
 import { applyNightMode, graphFor, rms, type AudioGraph } from '#lib/audiobook/graph.js';
 import { levellingGain, resumeRewind } from '#lib/audiobook/loudness.js';
-import { chapterAt, chapterSources, chaptersFrom, fileOffsets, locate, progressPercent, totalOf } from '#lib/audiobook/timeline.js';
+import {
+	chapterAt,
+	chapterSources,
+	chaptersFrom,
+	fileOffsets,
+	locate,
+	progressPercent,
+	totalOf
+} from '#lib/audiobook/timeline.js';
 
 export interface PlayerBook {
 	id: string;
@@ -73,7 +87,6 @@ export class AudioPlayer {
 	#deps: AudioDeps;
 	#el: HTMLAudioElement | null = null;
 	#graph: AudioGraph | null = null;
-	#userPaused = false;
 	#pausedAt = 0;
 	#lastSaved: { fileId: string; seconds: number } | null = null;
 	#saveTimer: ReturnType<typeof setInterval> | null = null;
@@ -125,7 +138,11 @@ export class AudioPlayer {
 	}
 
 	/** Starts a book (or carries on with it if it is already loaded). */
-	async load(book: PlayerBook, files: PlayerFile[], opts: { at?: { fileId: string; seconds: number } } = {}) {
+	async load(
+		book: PlayerBook,
+		files: PlayerFile[],
+		opts: { at?: { fileId: string; seconds: number } } = {}
+	) {
 		if (files.length === 0) {
 			this.error = 'This audiobook has no playable files.';
 			return;
@@ -148,7 +165,6 @@ export class AudioPlayer {
 		this.chapters = [];
 		this.sources = [];
 		this.#lastSaved = null;
-		this.#userPaused = false;
 
 		const [chapters, saved] = await Promise.all([
 			this.#deps.getChapters(book.id).catch(() => [] as UnifiedChapter[]),
@@ -158,7 +174,8 @@ export class AudioPlayer {
 		this.chapters = chapters;
 		this.sources = chapterSources(chapters).slice(0, 1);
 
-		const start = opts.at ?? (saved ? { fileId: saved.file_id, seconds: saved.position_seconds } : null);
+		const start =
+			opts.at ?? (saved ? { fileId: saved.file_id, seconds: saved.position_seconds } : null);
 		const i = start ? files.findIndex((f) => f.id === start.fileId) : -1;
 		this.#setSource(i < 0 ? 0 : i, i < 0 ? 0 : start!.seconds, false);
 		if (i >= 0) this.#lastSaved = { fileId: start!.fileId, seconds: Math.floor(start!.seconds) };
@@ -173,7 +190,6 @@ export class AudioPlayer {
 			if (back) el.currentTime = Math.max(0, el.currentTime - back);
 			this.#pausedAt = 0;
 		}
-		this.#userPaused = false;
 		if (el.error) this.#setSource(this.index, this.time, false);
 		this.#prepareGraph();
 		try {
@@ -181,7 +197,8 @@ export class AudioPlayer {
 			this.error = null;
 		} catch (e) {
 			// Autoplay refusal is not an error: the listener just presses play.
-			if (!(e instanceof DOMException && e.name === 'NotAllowedError')) this.error = "Couldn't start playback.";
+			if (!(e instanceof DOMException && e.name === 'NotAllowedError'))
+				this.error = "Couldn't start playback.";
 			this.playing = false;
 			this.loading = false;
 		}
@@ -189,7 +206,6 @@ export class AudioPlayer {
 	}
 
 	pause() {
-		this.#userPaused = true;
 		this.#pausedAt = Date.now();
 		this.#el?.pause();
 		this.flush(false);
@@ -273,7 +289,8 @@ export class AudioPlayer {
 	setChapters(chapters: UnifiedChapter[]) {
 		this.chapters = chapters;
 		const available = chapterSources(chapters);
-		if (!this.sources.every((s) => available.includes(s)) || this.sources.length === 0) this.sources = available.slice(0, 1);
+		if (!this.sources.every((s) => available.includes(s)) || this.sources.length === 0)
+			this.sources = available.slice(0, 1);
 	}
 
 	/** Any listener input; the idle sleep timer counts from the last one. */
@@ -311,9 +328,18 @@ export class AudioPlayer {
 		const file = this.file;
 		if (!book || !file || this.time <= 0) return;
 		const seconds = Math.floor(this.time);
-		if (this.#lastSaved && this.#lastSaved.fileId === file.id && Math.abs(this.#lastSaved.seconds - seconds) < 2) return;
+		if (
+			this.#lastSaved &&
+			this.#lastSaved.fileId === file.id &&
+			Math.abs(this.#lastSaved.seconds - seconds) < 2
+		)
+			return;
 		this.#lastSaved = { fileId: file.id, seconds };
-		const body = { file_id: file.id, position_seconds: seconds, progress_percent: progressPercent(this.durations, this.index, seconds) };
+		const body = {
+			file_id: file.id,
+			position_seconds: seconds,
+			progress_percent: progressPercent(this.durations, this.index, seconds)
+		};
 		this.#deps.savePosition(book.id, body, keepalive).then(
 			() => (this.savedAt = Date.now()),
 			() => {
@@ -434,7 +460,8 @@ export class AudioPlayer {
 			if (rms(buf) < SILENCE_RMS) {
 				if (now < this.#normalUntil) return;
 				this.#silenceSince ??= now;
-				if (now - this.#silenceSince > SILENCE_MS && el.playbackRate !== SILENCE_RATE) el.playbackRate = SILENCE_RATE;
+				if (now - this.#silenceSince > SILENCE_MS && el.playbackRate !== SILENCE_RATE)
+					el.playbackRate = SILENCE_RATE;
 				return;
 			}
 			this.#silenceSince = null;
@@ -456,7 +483,8 @@ export class AudioPlayer {
 		if (this.#silenceTimer) clearInterval(this.#silenceTimer);
 		this.#silenceTimer = null;
 		this.#silenceSince = null;
-		if (this.#el && this.#el.playbackRate === SILENCE_RATE && this.rate !== SILENCE_RATE) this.#el.playbackRate = this.rate;
+		if (this.#el && this.#el.playbackRate === SILENCE_RATE && this.rate !== SILENCE_RATE)
+			this.#el.playbackRate = this.rate;
 	}
 
 	#sleepTick() {

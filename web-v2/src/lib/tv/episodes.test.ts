@@ -1,6 +1,19 @@
 import { describe, expect, it } from 'vitest';
 import type { TvEpisode, TvSeason } from '#lib/api/types.js';
-import { airLabel, episodeCode, episodeName, episodeProgress, isUnaired, nextUp, pickSeason, seasonLabel, seasonSubtitle, seasonSummary, sortedSeasons, unwantMessage } from './episodes.js';
+import {
+	airLabel,
+	episodeCode,
+	episodeName,
+	episodeProgress,
+	isUnaired,
+	nextUp,
+	pickSeason,
+	seasonLabel,
+	seasonSubtitle,
+	seasonSummary,
+	sortedSeasons,
+	unwantMessage
+} from './episodes.js';
 
 function ep(id: string, n: number, o: Partial<TvEpisode> = {}): TvEpisode {
 	return {
@@ -44,7 +57,11 @@ describe('labels', () => {
 	it.each([
 		[{ is_special: false, season_identifier: '2', title: 'Season 2' }, 'Season 2', undefined],
 		[{ is_special: true, season_identifier: '0', title: 'Specials' }, 'Specials', undefined],
-		[{ is_special: false, season_identifier: '3', title: 'The Final Chapter' }, 'Season 3', 'The Final Chapter'],
+		[
+			{ is_special: false, season_identifier: '3', title: 'The Final Chapter' },
+			'Season 3',
+			'The Final Chapter'
+		],
 		[{ is_special: false, season_identifier: '1', title: null }, 'Season 1', undefined]
 	])('%o', (s, label, sub) => {
 		expect(seasonLabel(s)).toBe(label);
@@ -52,8 +69,18 @@ describe('labels', () => {
 	});
 
 	it('codes and names', () => {
-		expect(episodeCode({ is_special: false, season_identifier: '2', title: null }, { episode_identifier: '5' })).toBe('S2 E5');
-		expect(episodeCode({ is_special: true, season_identifier: '0', title: null }, { episode_identifier: '1' })).toBe('Special 1');
+		expect(
+			episodeCode(
+				{ is_special: false, season_identifier: '2', title: null },
+				{ episode_identifier: '5' }
+			)
+		).toBe('S2 E5');
+		expect(
+			episodeCode(
+				{ is_special: true, season_identifier: '0', title: null },
+				{ episode_identifier: '1' }
+			)
+		).toBe('Special 1');
 		expect(episodeName({ title: '  ', episode_identifier: '4' })).toBe('Episode 4');
 		expect(episodeName({ title: 'Pilot', episode_identifier: '1' })).toBe('Pilot');
 	});
@@ -61,14 +88,22 @@ describe('labels', () => {
 
 describe('sortedSeasons', () => {
 	it('puts specials last', () => {
-		const s = sortedSeasons([season('b', 2, []), season('sp', 0, [], { is_special: true }), season('a', 1, [])]);
+		const s = sortedSeasons([
+			season('b', 2, []),
+			season('sp', 0, [], { is_special: true }),
+			season('a', 1, [])
+		]);
 		expect(s.map((x) => x.id)).toEqual(['a', 'b', 'sp']);
 	});
 });
 
 describe('pickSeason', () => {
 	const show = {
-		seasons: [season('sp', 0, [ep('x', 1)], { is_special: true }), season('s1', 1, [ep('a', 1)]), season('s2', 2, [ep('b', 1)])],
+		seasons: [
+			season('sp', 0, [ep('x', 1)], { is_special: true }),
+			season('s1', 1, [ep('a', 1)]),
+			season('s2', 2, [ep('b', 1)])
+		],
 		continue_episode: { season_idx: 1, episode_idx: 0, episode_id: 'b', position_seconds: 0 }
 	};
 	it.each([
@@ -76,19 +111,55 @@ describe('pickSeason', () => {
 		['nope', 's2'],
 		[null, 's2']
 	])('requested %s', (req, want) => expect(pickSeason(show, req)).toBe(want));
-	it('falls back to the first real season', () => expect(pickSeason({ ...show, continue_episode: null })).toBe('s1'));
+	it('falls back to the first real season', () =>
+		expect(pickSeason({ ...show, continue_episode: null })).toBe('s1'));
 	it('copes with no seasons', () => expect(pickSeason({ seasons: [] })).toBeUndefined());
 });
 
 describe('nextUp', () => {
-	const cont = (id: string, pos = 0) => ({ season_idx: 0, episode_idx: 0, episode_id: id, position_seconds: pos });
-	const s1 = () => season('s1', 1, [ep('a', 1, { watched: true }), ep('b', 2), ep('c', 3, { is_in_library: false }), ep('d', 4)]);
+	const cont = (id: string, pos = 0) => ({
+		season_idx: 0,
+		episode_idx: 0,
+		episode_id: id,
+		position_seconds: pos
+	});
+	const s1 = () =>
+		season('s1', 1, [
+			ep('a', 1, { watched: true }),
+			ep('b', 2),
+			ep('c', 3, { is_in_library: false }),
+			ep('d', 4)
+		]);
 
 	it.each([
-		['resumes mid-episode', { seasons: [s1()], continue_episode: cont('b', 600) }, 'b', 600, 'Resume S1 E2 · 20m left'],
-		['plays the continue episode from the top', { seasons: [s1()], continue_episode: cont('b', 10) }, 'b', 0, 'Play S1 E2'],
-		['skips a continue episode not on disk', { seasons: [s1()], continue_episode: cont('c') }, 'd', 0, 'Play S1 E4'],
-		['without a continue episode, first unwatched on disk', { seasons: [s1()], continue_episode: null }, 'b', 0, 'Play S1 E2']
+		[
+			'resumes mid-episode',
+			{ seasons: [s1()], continue_episode: cont('b', 600) },
+			'b',
+			600,
+			'Resume S1 E2 · 20m left'
+		],
+		[
+			'plays the continue episode from the top',
+			{ seasons: [s1()], continue_episode: cont('b', 10) },
+			'b',
+			0,
+			'Play S1 E2'
+		],
+		[
+			'skips a continue episode not on disk',
+			{ seasons: [s1()], continue_episode: cont('c') },
+			'd',
+			0,
+			'Play S1 E4'
+		],
+		[
+			'without a continue episode, first unwatched on disk',
+			{ seasons: [s1()], continue_episode: null },
+			'b',
+			0,
+			'Play S1 E2'
+		]
 	])('%s', (_, show, id, pos, label) => {
 		const n = nextUp(show)!;
 		expect(n.episode.id).toBe(id);
@@ -102,7 +173,9 @@ describe('nextUp', () => {
 	});
 
 	it('is null with nothing on disk', () => {
-		expect(nextUp({ seasons: [season('s1', 1, [ep('a', 1, { is_in_library: false })])] })).toBeNull();
+		expect(
+			nextUp({ seasons: [season('s1', 1, [ep('a', 1, { is_in_library: false })])] })
+		).toBeNull();
 	});
 
 	it('shows progress when resuming', () => {
@@ -144,7 +217,11 @@ describe('seasonSummary', () => {
 describe('unwantMessage', () => {
 	it.each([
 		[{ unwanted_count: 3, auto_want_disabled: false }, 'show', 'Removed 3 episodes from Wanted'],
-		[{ unwanted_count: 1, auto_want_disabled: true }, 'season', 'Removed 1 episode from Wanted. Auto-want for this season is now off, so they stay unwanted.'],
+		[
+			{ unwanted_count: 1, auto_want_disabled: true },
+			'season',
+			'Removed 1 episode from Wanted. Auto-want for this season is now off, so they stay unwanted.'
+		],
 		[{ unwanted_count: 0, auto_want_disabled: false }, 'show', 'Nothing was wanted']
 	] as const)('%o', (r, scope, want) => expect(unwantMessage(r, scope)).toBe(want));
 });

@@ -171,7 +171,9 @@ export function loadMedia(payload: InitSessionPayload, positionSeconds: number):
 	const request = new chrome.cast.media.LoadRequest(mediaInfo);
 	request.currentTime = Math.max(0, positionSeconds - payload.startOffset);
 
-	session.loadMedia(request).catch((err: chrome.cast.Error) => console.error('[Cast] Load failed:', err));
+	session
+		.loadMedia(request)
+		.catch((err: chrome.cast.Error) => console.error('[Cast] Load failed:', err));
 
 	// Also send via custom namespace for redundancy
 	sendMessage({ type: 'INIT_SESSION', payload });

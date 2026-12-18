@@ -28,7 +28,11 @@
 					onclick={() => onSelect(s.id)}
 				>
 					{#if s.status === 'done'}<Check size={16} aria-hidden="true" />
-					{:else if s.status === 'working'}<LoaderCircle size={16} class="spin" aria-hidden="true" />
+					{:else if s.status === 'working'}<LoaderCircle
+							size={16}
+							class="spin"
+							aria-hidden="true"
+						/>
 					{:else if s.status === 'locked'}<Lock size={14} aria-hidden="true" />{/if}
 					<span class="title">{s.title}</span>
 					<span class="detail">{s.detail}</span>
@@ -39,7 +43,13 @@
 	{#if extras.length}
 		<span class="sep" aria-hidden="true"></span>
 		{#each extras as x (x.id)}
-			<button type="button" class="extra" class:active={active === x.id} aria-pressed={active === x.id} onclick={() => onSelect(x.id)}>
+			<button
+				type="button"
+				class="extra"
+				class:active={active === x.id}
+				aria-pressed={active === x.id}
+				onclick={() => onSelect(x.id)}
+			>
 				{x.title}
 			</button>
 		{/each}

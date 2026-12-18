@@ -56,21 +56,74 @@ export type Sample = { label: string; data: Record<string, string | number> };
 
 export const SAMPLES: Record<RootMediaType, Sample[]> = {
 	tv: [
-		{ label: 'With an episode title', data: { show_title: 'Breaking Bad', year: 2008, season: 2, episode: 5, episode_title: 'Breakage', ext: 'mkv' } },
-		{ label: 'Without one', data: { show_title: 'Lost', year: 2004, season: 1, episode: 3, ext: 'mkv' } }
+		{
+			label: 'With an episode title',
+			data: {
+				show_title: 'Breaking Bad',
+				year: 2008,
+				season: 2,
+				episode: 5,
+				episode_title: 'Breakage',
+				ext: 'mkv'
+			}
+		},
+		{
+			label: 'Without one',
+			data: { show_title: 'Lost', year: 2004, season: 1, episode: 3, ext: 'mkv' }
+		}
 	],
 	movie: [{ label: 'Example', data: { title: 'Inception', year: 2010, ext: 'mp4' } }],
 	book: [
-		{ label: 'In a series', data: { author: 'Brandon Sanderson', title: 'The Way of Kings', series: 'Stormlight Archive', series_index: 1, year: 2010, ext: 'epub' } },
-		{ label: 'On its own', data: { author: 'Andy Weir', title: 'Project Hail Mary', year: 2021, ext: 'epub' } }
+		{
+			label: 'In a series',
+			data: {
+				author: 'Brandon Sanderson',
+				title: 'The Way of Kings',
+				series: 'Stormlight Archive',
+				series_index: 1,
+				year: 2010,
+				ext: 'epub'
+			}
+		},
+		{
+			label: 'On its own',
+			data: { author: 'Andy Weir', title: 'Project Hail Mary', year: 2021, ext: 'epub' }
+		}
 	],
 	audiobook: [
-		{ label: 'In a series', data: { author: 'Brandon Sanderson', title: 'The Way of Kings', series: 'Stormlight Archive', series_index: 1, year: 2010, track: 1, ext: 'm4b' } },
-		{ label: 'On its own', data: { author: 'Andy Weir', title: 'Project Hail Mary', year: 2021, track: 1, ext: 'm4b' } }
+		{
+			label: 'In a series',
+			data: {
+				author: 'Brandon Sanderson',
+				title: 'The Way of Kings',
+				series: 'Stormlight Archive',
+				series_index: 1,
+				year: 2010,
+				track: 1,
+				ext: 'm4b'
+			}
+		},
+		{
+			label: 'On its own',
+			data: { author: 'Andy Weir', title: 'Project Hail Mary', year: 2021, track: 1, ext: 'm4b' }
+		}
 	],
 	sport: [
-		{ label: 'With an event name', data: { show_title: 'Premier League', season: 2024, round: 12, episode: 12, episode_title: 'Arsenal vs Chelsea', ext: 'mkv' } },
-		{ label: 'Without one', data: { show_title: 'Formula 1', season: 2024, round: 5, episode: 5, ext: 'mkv' } }
+		{
+			label: 'With an event name',
+			data: {
+				show_title: 'Premier League',
+				season: 2024,
+				round: 12,
+				episode: 12,
+				episode_title: 'Arsenal vs Chelsea',
+				ext: 'mkv'
+			}
+		},
+		{
+			label: 'Without one',
+			data: { show_title: 'Formula 1', season: 2024, round: 5, episode: 5, ext: 'mkv' }
+		}
 	]
 };
 
@@ -90,7 +143,12 @@ export function renderTemplate(template: string, data: Record<string, string | n
 }
 
 function stripUnresolved(seg: string): string {
-	let s = seg.replace(PLACEHOLDER, '').replace(/ {2}/g, ' ').replace(/ \(\)/g, '').replace(/ \[\]/g, '').trim();
+	let s = seg
+		.replace(PLACEHOLDER, '')
+		.replace(/ {2}/g, ' ')
+		.replace(/ \(\)/g, '')
+		.replace(/ \[\]/g, '')
+		.trim();
 	while (s.startsWith(' - ')) s = s.slice(3);
 	while (s.startsWith('- ')) s = s.slice(2);
 	while (s.endsWith(' -')) s = s.slice(0, -2);
@@ -99,7 +157,11 @@ function stripUnresolved(seg: string): string {
 }
 
 function sanitize(seg: string): string {
-	return seg.replace(/:/g, ' -').replace(/\|/g, '-').replace(/[?*"<>]/g, '').trim();
+	return seg
+		.replace(/:/g, ' -')
+		.replace(/\|/g, '-')
+		.replace(/[?*"<>]/g, '')
+		.trim();
 }
 
 /** Folder and file names the server would produce for this sample. */

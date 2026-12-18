@@ -1,7 +1,13 @@
 <script lang="ts">
 	import { section } from '#lib/settings/fields.js';
 	import { invalidateAll } from '$app/navigation';
-	import { deleteStremioKey, syncStremioAccount, unlinkStremioAccount, type StremioAccount, type StremioApiKey } from '#lib/api/discover.js';
+	import {
+		deleteStremioKey,
+		syncStremioAccount,
+		unlinkStremioAccount,
+		type StremioAccount,
+		type StremioApiKey
+	} from '#lib/api/discover.js';
 	import { toasts, Confirm, SectionCard, SettingRow, copyText } from '@koblibs/ui';
 	import LinkAccountDialog from './LinkAccountDialog.svelte';
 	import NewKeyDialog from './NewKeyDialog.svelte';
@@ -45,23 +51,42 @@
 
 <SectionCard {...section('stremio')}>
 	{#if account}
-		<SettingRow label="Linked account" help="{account.email}. {accountSummary(account)}." error={account.last_error ?? ''}>
-			<button class="btn btn-quiet btn-sm" disabled={syncing} onclick={sync}>{syncing ? 'Starting…' : 'Sync now'}</button>
+		<SettingRow
+			label="Linked account"
+			help="{account.email}. {accountSummary(account)}."
+			error={account.last_error ?? ''}
+		>
+			<button class="btn btn-quiet btn-sm" disabled={syncing} onclick={sync}>
+				{syncing ? 'Starting…' : 'Sync now'}
+			</button>
 			<button class="btn btn-quiet btn-sm danger" onclick={() => (unlinking = true)}>Unlink</button>
 		</SettingRow>
 	{:else}
-		<SettingRow label="Continue Watching from Stremio" help="Shows a Stremio account's Continue Watching on every profile's home. Kids see only what their rating allows.">
+		<SettingRow
+			label="Continue Watching from Stremio"
+			help="Shows a Stremio account's Continue Watching on every profile's home. Kids see only what their rating allows."
+		>
 			<button class="btn btn-quiet btn-sm" onclick={() => (linking = true)}>Link account</button>
 		</SettingRow>
 	{/if}
 
-	<SettingRow label="Addon keys" help={keys.length ? 'Each key is its own addon address. Keys belong to your account.' : 'No keys yet. Create one to add kobbler to Stremio.'}>
+	<SettingRow
+		label="Addon keys"
+		help={keys.length
+			? 'Each key is its own addon address. Keys belong to your account.'
+			: 'No keys yet. Create one to add kobbler to Stremio.'}
+	>
 		<button class="btn btn-quiet btn-sm" onclick={() => (creating = true)}>New key</button>
 	</SettingRow>
 	{#each keys as k (k.id)}
 		<div class="key">
 			<SettingRow label={k.name} help={keyMeta(k.created_at)}>
-				<button class="btn btn-quiet btn-sm" onclick={() => copyText(addonUrl(location.origin, k.api_key), 'Addon address copied')}>Copy address</button>
+				<button
+					class="btn btn-quiet btn-sm"
+					onclick={() => copyText(addonUrl(location.origin, k.api_key), 'Addon address copied')}
+				>
+					Copy address
+				</button>
 				<button class="btn btn-quiet btn-sm danger" onclick={() => (deleting = k)}>Delete</button>
 			</SettingRow>
 		</div>

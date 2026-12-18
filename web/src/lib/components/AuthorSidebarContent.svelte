@@ -1,4 +1,6 @@
 <script lang="ts">
+  import { getAuthState } from '#lib/stores/auth.svelte.js';
+  const authState = getAuthState();
   import type { Book, AuthorSummary, LoadState } from '#lib/types.js';
   import IdentifierLinks from '#lib/components/IdentifierLinks.svelte';
   import MetaLine from '#lib/components/shared/MetaLine.svelte';
@@ -228,19 +230,21 @@
   total={totalBooks}
   {loading}
   wantingAll={unwantingAll}
-  onUnwantAll={anyWanted ? handleUnwantAll : undefined}
+  onUnwantAll={authState.canManageContent && anyWanted ? handleUnwantAll : undefined}
   onSearch={onSearchInLibrary}
 />
 
-<div class="section">
-  <h4 class="section-title">Want this author's books</h4>
-  <SearchSelect
-    value={effectiveAutoWantMode}
-    items={AUTHOR_WANT_OPTIONS}
-    disabled={updatingAutoWant}
-    onchange={handleAutoWantModeChange}
-  />
-</div>
+{#if authState.canManageContent}
+  <div class="section">
+    <h4 class="section-title">Want this author's books</h4>
+    <SearchSelect
+      value={effectiveAutoWantMode}
+      items={AUTHOR_WANT_OPTIONS}
+      disabled={updatingAutoWant}
+      onchange={handleAutoWantModeChange}
+    />
+  </div>
+{/if}
 
 <!-- Series Section -->
 <div class="section">
@@ -285,8 +289,8 @@
                 <BookListItem
                   {book}
                   {onBookClick}
-                  onWant={handleWantBook}
-                  onSkip={handleSkipBook}
+                  onWant={authState.canManageContent ? handleWantBook : undefined}
+                  onSkip={authState.canManageContent ? handleSkipBook : undefined}
                   {wantingBookId}
                   showSeriesIndex={true}
                 />

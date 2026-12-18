@@ -13,15 +13,17 @@
 <svelte:head><title>{root.name || root.path} · To sort · kobbler</title></svelte:head>
 
 <div class="page">
-<ManageHeader title={root.name || root.path} />
-<p class="meta">
-	<a class="back" href={link('/manage/sort')}><ChevronLeft size={18} /> All folders</a>
-	<span class="muted">{typeLabel(root.media_type)}{left !== null ? ` · ${left} to sort` : ''}</span>
-</p>
+	<ManageHeader title={root.name || root.path} />
+	<p class="meta">
+		<a class="back" href={link('/manage/sort')}><ChevronLeft size={18} /> All folders</a>
+		<span class="muted">
+			{typeLabel(root.media_type)}{left !== null ? ` · ${left} to sort` : ''}
+		</span>
+	</p>
 
-<div class="panel">
-	<SortTab {root} onchanged={(n) => (left = n)} />
-</div>
+	<div class="panel">
+		<SortTab {root} onchanged={(n) => (left = n)} />
+	</div>
 </div>
 
 <style>

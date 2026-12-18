@@ -14,7 +14,10 @@ export function isWanting(mode: string | null | undefined): boolean {
 }
 
 /** The single status pill an item shows. */
-export function statusPill(inLibrary: boolean, want: string | null | undefined): { label: string; tone: Tone } | null {
+export function statusPill(
+	inLibrary: boolean,
+	want: string | null | undefined
+): { label: string; tone: Tone } | null {
 	if (inLibrary) return { label: 'In your library', tone: 'ok' };
 	switch (want) {
 		case 'wanted':

@@ -8,7 +8,7 @@
     wanting: boolean;
     onStream: () => void;
     onChooseRelease: () => void;
-    onWant: () => void;
+    onWant?: () => void;
   }
 
   let { episode, canStream, wanting, onStream, onChooseRelease, onWant }: Props = $props();
@@ -37,17 +37,19 @@
         <span class="material-icons-outlined">tune</span>
       </button>
     {/if}
-    <button
-      class="action-btn want-btn"
-      type="button"
-      title="Want this episode"
-      disabled={wanting}
-      onclick={onWant}
-    >
-      <span class="material-icons-outlined"
-        >{wanting ? 'hourglass_empty' : 'add_circle_outline'}</span
+    {#if onWant}
+      <button
+        class="action-btn want-btn"
+        type="button"
+        title="Want this episode"
+        disabled={wanting}
+        onclick={onWant}
       >
-    </button>
+        <span class="material-icons-outlined"
+          >{wanting ? 'hourglass_empty' : 'add_circle_outline'}</span
+        >
+      </button>
+    {/if}
   </div>
 </div>
 

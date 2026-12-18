@@ -195,14 +195,14 @@ async fn playback_token_authenticates_episode_watch_state_and_next_routes() {
         .await
         .assert_ok();
 
-    // No next episode exists — 404 is correct, the point is it is not 401.
+    // No next episode exists: 204, and the point is it is not 401.
     let resp = client
         .get(&with_token(
             &format!("/api/v1/admin/tv/episodes/{episode_id}/next"),
             &token,
         ))
         .await;
-    resp.assert_status(StatusCode::NOT_FOUND);
+    resp.assert_status(StatusCode::NO_CONTENT);
 }
 
 #[tokio::test]

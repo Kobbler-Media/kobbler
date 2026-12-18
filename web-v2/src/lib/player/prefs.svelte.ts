@@ -21,7 +21,9 @@ const num = (v: string | null, fallback: number, min: number, max: number) => {
 
 /** Viewer choices that outlive one title. Keys are shared with web v1. */
 class PlayerPrefs {
-	aspect = $state<AspectMode>(((v) => (v === 'fit' || v === 'fill' ? v : 'auto'))(read('kobbler-video-aspect-mode')));
+	aspect = $state<AspectMode>(
+		((v) => (v === 'fit' || v === 'fill' ? v : 'auto'))(read('kobbler-video-aspect-mode'))
+	);
 	trimBars = $state(read('video:trimBlackBars') === 'true');
 	rate = $state(num(read('video:playbackSpeed'), 1, 0.25, 3));
 	level = $state(read('video:normalizeVolume') !== 'false');

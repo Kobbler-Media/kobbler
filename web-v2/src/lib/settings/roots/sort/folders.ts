@@ -17,6 +17,8 @@ export function sortFolders(roots: MediaRoot[]): SortFolder[] {
 }
 
 /** The menu badge: files the scans could not place plus rows in Sent in, the same two counts /manage/sort adds up. */
-export function toSortTotal(stats: Pick<LibraryStats, 'files_to_sort' | 'ingest_pending'> | null): number {
+export function toSortTotal(
+	stats: Pick<LibraryStats, 'files_to_sort' | 'ingest_pending'> | null
+): number {
 	return (stats?.files_to_sort ?? 0) + (stats?.ingest_pending ?? 0);
 }

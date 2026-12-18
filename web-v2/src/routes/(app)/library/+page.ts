@@ -1,4 +1,11 @@
-import { getBooks, getLibraryStats, getMovies, getSportsLeagues, getTvShows, listPeople } from '#lib/api/index.js';
+import {
+	getBooks,
+	getLibraryStats,
+	getMovies,
+	getSportsLeagues,
+	getTvShows,
+	listPeople
+} from '#lib/api/index.js';
 import { must } from '#lib/api/load.js';
 import type { HubKey } from '#lib/library/hub.js';
 
@@ -9,7 +16,10 @@ const first = <T>(p: Promise<{ items: T[] }>, pick: (t: T) => string | null | un
 export async function load() {
 	const [stats, movies, tv, books, sports, people] = await Promise.all([
 		must(getLibraryStats()),
-		first(getMovies({ is_in_library: true, sort: 'created_at', limit: 1 }), (m) => m.backdrop_url ?? m.poster_url),
+		first(
+			getMovies({ is_in_library: true, sort: 'created_at', limit: 1 }),
+			(m) => m.backdrop_url ?? m.poster_url
+		),
 		first(getTvShows({ sort: 'created_at', limit: 1 }), (s) => s.backdrop_url ?? s.poster_url),
 		first(getBooks({ in_library: true, limit: 12 }), (b) => b.cover_url),
 		first(getSportsLeagues({ limit: 1 }), (s) => s.backdrop_url ?? s.poster_url),

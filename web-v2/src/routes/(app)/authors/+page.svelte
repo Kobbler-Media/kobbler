@@ -15,5 +15,13 @@
 	q={data.q}
 	wanting={data.wanting}
 	href={(query) => link('/authors', query)}
-	fetchPage={(p) => getAuthors({ ...p, search: data.q || undefined, wanting: data.wanting || undefined, include_no_books: data.wanting || undefined, format: 'ebook', limit: 60 })}
+	fetchPage={(p) =>
+		getAuthors({
+			...p,
+			search: data.q || undefined,
+			wanting: data.wanting || undefined,
+			include_no_books: data.wanting || undefined,
+			format: 'ebook',
+			limit: 60
+		})}
 />

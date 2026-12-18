@@ -7,7 +7,9 @@
 <section class="intro">
 	<span class="hero" aria-hidden="true"><MicVocal size={44} /></span>
 	<h2>Turn this book into a full-cast audiobook</h2>
-	<p class="muted">Every character gets a voice of their own, with a narrator for everything else.</p>
+	<p class="muted">
+		Every character gets a voice of their own, with a narrator for everything else.
+	</p>
 	<ol class="how">
 		<li><strong>Analysis.</strong> Kobbler reads the book and works out who says each line.</li>
 		<li><strong>Speakers.</strong> Sort out any lines it couldn't place.</li>

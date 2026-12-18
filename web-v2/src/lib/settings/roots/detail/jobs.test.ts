@@ -2,7 +2,8 @@ import { describe, expect, it, vi } from 'vitest';
 import type { Job, JobEvent } from '#lib/api/types.js';
 import { followJob, type JobDeps } from './jobs.js';
 
-const job = (status: Job['status']) => ({ id: 'j', status, result: { renamed: 1 } }) as unknown as Job;
+const job = (status: Job['status']) =>
+	({ id: 'j', status, result: { renamed: 1 } }) as unknown as Job;
 
 function rig(statuses: Job['status'][]) {
 	let listener: ((e: JobEvent) => void) | undefined;
@@ -20,7 +21,13 @@ function rig(statuses: Job['status'][]) {
 			return () => (stopped.every = true);
 		}
 	};
-	return { deps, getJob, stopped, emit: (e: Partial<JobEvent>) => listener?.(e as JobEvent), tick: () => tick?.() };
+	return {
+		deps,
+		getJob,
+		stopped,
+		emit: (e: Partial<JobEvent>) => listener?.(e as JobEvent),
+		tick: () => tick?.()
+	};
 }
 
 describe('followJob', () => {

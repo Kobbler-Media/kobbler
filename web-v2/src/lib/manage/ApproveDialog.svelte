@@ -1,6 +1,6 @@
 <script lang="ts">
 	import { onMount } from 'svelte';
-	import { Modal } from '@koblibs/ui';
+	import { Modal, errorText } from '@koblibs/ui';
 	import * as api from '#lib/api/index.js';
 	import type { DeviceRef } from '#lib/api/kobo.js';
 	import type { IngestScope } from '#lib/api/ops.js';
@@ -26,7 +26,7 @@
 		try {
 			devices = await api.getDevices();
 		} catch (e) {
-			devicesError = e instanceof Error ? e.message : 'Could not load devices.';
+			devicesError = errorText(e, 'Could not load devices.');
 		}
 	});
 
@@ -36,7 +36,7 @@
 		try {
 			await onApprove(scope === 'device' ? { scope, deviceIds: picked } : { scope });
 		} catch (e) {
-			error = e instanceof Error ? e.message : 'That did not work.';
+			error = errorText(e, 'That did not work.');
 		} finally {
 			busy = false;
 		}
@@ -46,14 +46,21 @@
 <Modal title="Add {title} to the library" {onClose} width="480px">
 	<fieldset>
 		<legend>Send it to</legend>
-		<label><input type="radio" bind:group={scope} value="all_users" /> Every reader's devices</label>
+		<label>
+			<input type="radio" bind:group={scope} value="all_users" /> Every reader's devices
+		</label>
 		<label><input type="radio" bind:group={scope} value="user" /> Only my devices</label>
-		<label><input type="radio" bind:group={scope} value="device" disabled={!devices?.length} /> Devices I pick</label>
+		<label>
+			<input type="radio" bind:group={scope} value="device" disabled={!devices?.length} /> Devices I pick
+		</label>
 	</fieldset>
 	{#if scope === 'device' && devices}
 		<div class="devices">
 			{#each devices as d (d.id)}
-				<label><input type="checkbox" bind:group={picked} value={d.id} /> {d.name || 'Unnamed device'}</label>
+				<label>
+					<input type="checkbox" bind:group={picked} value={d.id} />
+					{d.name || 'Unnamed device'}
+				</label>
 			{/each}
 		</div>
 	{/if}
@@ -61,7 +68,13 @@
 	{#if error}<p class="err" role="alert">{error}</p>{/if}
 	{#snippet footer()}
 		<button class="btn btn-quiet" onclick={onClose} disabled={busy}>Cancel</button>
-		<button class="btn btn-primary" onclick={go} disabled={busy || (scope === 'device' && !picked.length)}>{busy ? 'Adding…' : 'Add to library'}</button>
+		<button
+			class="btn btn-primary"
+			onclick={go}
+			disabled={busy || (scope === 'device' && !picked.length)}
+		>
+			{busy ? 'Adding…' : 'Add to library'}
+		</button>
 	{/snippet}
 </Modal>
 

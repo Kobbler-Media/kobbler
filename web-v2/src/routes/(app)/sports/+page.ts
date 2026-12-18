@@ -6,7 +6,9 @@ export async function load({ url }) {
 	const q = readLeagueQuery(url.searchParams);
 	const [res, letters] = await Promise.all([
 		must(getSportsLeagues(leagueListParams(q))),
-		letterJumpAvailable(q) ? getSportsLeagueAvailableLetters().catch(() => [] as string[]) : Promise.resolve([] as string[])
+		letterJumpAvailable(q)
+			? getSportsLeagueAvailableLetters().catch(() => [] as string[])
+			: Promise.resolve([] as string[])
 	]);
 	return { query: q, leagues: res.items, more: !!res.next_cursor, total: res.total_count, letters };
 }

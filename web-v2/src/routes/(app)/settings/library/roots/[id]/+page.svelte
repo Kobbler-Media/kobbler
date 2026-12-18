@@ -26,7 +26,11 @@
 		{ id: 'organise', label: 'Organise' }
 	]);
 	const initial = page.url.searchParams.get('tab');
-	let tab = $state(['overview', 'files', 'sort', 'organise'].includes(initial ?? '') ? (initial as string) : 'overview');
+	let tab = $state(
+		['overview', 'files', 'sort', 'organise'].includes(initial ?? '')
+			? (initial as string)
+			: 'overview'
+	);
 	let status = $state(page.url.searchParams.get('status') ?? '');
 	let version = $state(0);
 
@@ -42,7 +46,8 @@
 			url.searchParams.set('tab', t);
 			if (t === 'files' && s) url.searchParams.set('status', s);
 			else url.searchParams.delete('status');
-			if (url.search !== page.url.search) void goto(url, { state: page.state, shallow: true, replace: true });
+			if (url.search !== page.url.search)
+				void goto(url, { state: page.state, shallow: true, replace: true });
 		});
 	});
 
@@ -110,7 +115,13 @@
 	/>
 {/if}
 {#if resolving}
-	<SortIdentify {root} fileIds={resolving.ids} label={resolving.label} onclose={() => (resolving = null)} ondone={changed} />
+	<SortIdentify
+		{root}
+		fileIds={resolving.ids}
+		label={resolving.label}
+		onclose={() => (resolving = null)}
+		ondone={changed}
+	/>
 {/if}
 
 <style>

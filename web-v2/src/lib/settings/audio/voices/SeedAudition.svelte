@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { errorText } from '@koblibs/ui';
 	import { onDestroy } from 'svelte';
 	import { renderSpeechSample, type SpeechParams } from '#lib/api/settings.js';
 	import { PREVIEW_TEXT, randomSeeds } from './preset.js';
@@ -32,10 +33,12 @@
 		const seeds = randomSeeds();
 		try {
 			const base = params();
-			const out = await Promise.all(seeds.map((s) => renderSpeechSample(text.trim(), { ...base, seed: s })));
+			const out = await Promise.all(
+				seeds.map((s) => renderSpeechSample(text.trim(), { ...base, seed: s }))
+			);
 			samples = out.map((o, i) => ({ seed: seeds[i], url: URL.createObjectURL(o.blob) }));
 		} catch (e) {
-			error = e instanceof Error ? e.message : 'Could not make the samples.';
+			error = errorText(e, 'Could not make the samples.');
 		} finally {
 			busy = false;
 		}
@@ -44,10 +47,20 @@
 
 <fieldset class="seeds">
 	<legend>Pick a steady take</legend>
-	<p class="help">The same seed reads the same way every time. Hear three and keep the one you like.</p>
-	<textarea class="input" rows="2" aria-label="Sample text" maxlength="4000" bind:value={text}></textarea>
+	<p class="help">
+		The same seed reads the same way every time. Hear three and keep the one you like.
+	</p>
+	<textarea class="input" rows="2" aria-label="Sample text" maxlength="4000" bind:value={text}
+	></textarea>
 	<div class="row">
-		<button type="button" class="btn btn-quiet btn-sm" disabled={busy || !text.trim()} onclick={generate}>{busy ? 'Making samples…' : 'Make 3 samples'}</button>
+		<button
+			type="button"
+			class="btn btn-quiet btn-sm"
+			disabled={busy || !text.trim()}
+			onclick={generate}
+		>
+			{busy ? 'Making samples…' : 'Make 3 samples'}
+		</button>
 		{#if seed != null}
 			<span class="muted small">Using seed {seed}</span>
 			<button type="button" class="btn btn-quiet btn-sm" onclick={() => onpick(null)}>Clear</button>
@@ -57,7 +70,12 @@
 	{#each samples as s (s.seed)}
 		<div class="sample">
 			<audio controls preload="auto" src={s.url}></audio>
-			<button type="button" class="btn btn-quiet btn-sm" disabled={seed === s.seed} onclick={() => onpick(s.seed)}>
+			<button
+				type="button"
+				class="btn btn-quiet btn-sm"
+				disabled={seed === s.seed}
+				onclick={() => onpick(s.seed)}
+			>
 				{seed === s.seed ? 'Picked' : `Use seed ${s.seed}`}
 			</button>
 		</div>

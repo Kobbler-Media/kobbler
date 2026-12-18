@@ -39,7 +39,12 @@
 			{#each r.items as { entry, tile } (tile.key)}
 				<div class="card">
 					<PosterCard {tile} showStatus={false} />
-					<button class="rm" aria-label="Remove {entry.title} from your watchlist" title="Remove" onclick={() => remove(entry)}>
+					<button
+						class="rm"
+						aria-label="Remove {entry.title} from your watchlist"
+						title="Remove"
+						onclick={() => remove(entry)}
+					>
 						<X size={16} strokeWidth={2.6} />
 					</button>
 				</div>

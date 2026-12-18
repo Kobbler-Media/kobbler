@@ -29,7 +29,13 @@
 	<div class="frame"><Art {src} {ratio} {fit} seed={label} /></div>
 	<label class="btn btn-quiet btn-sm">
 		{file ? `Change ${label.toLowerCase()}` : `Add a ${label.toLowerCase()}`}
-		<input type="file" accept="image/*" class="sr-only" onchange={pick} aria-label="Choose a {label.toLowerCase()}" />
+		<input
+			type="file"
+			accept="image/*"
+			class="sr-only"
+			onchange={pick}
+			aria-label="Choose a {label.toLowerCase()}"
+		/>
 	</label>
 </div>
 

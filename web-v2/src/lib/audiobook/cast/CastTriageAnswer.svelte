@@ -42,7 +42,9 @@
 
 <section class="answer" aria-label="Answer">
 	<span class="grip" aria-hidden="true"></span>
-	<p class="where">{chapterName(line.chapter_index, line.chapter_title)} · highlighted on the page</p>
+	<p class="where">
+		{chapterName(line.chapter_index, line.chapter_title)} · highlighted on the page
+	</p>
 	<p class="quote">“{line.text ?? ''}”</p>
 	{#if line.cue}<p class="cue">Said <em>{line.cue}</em></p>{/if}
 	{#if shared}
@@ -61,23 +63,58 @@
 	{/if}
 	<CastWhoOptions {options} keys disabled={busy} onPick={(o) => onPick(o.character_id)} />
 	{#if adding === 'new'}
-		<CastNewCharacter suggested={shared?.speaker ?? ''} disabled={busy} onAdd={onNew} onCancel={() => (adding = null)} />
+		<CastNewCharacter
+			suggested={shared?.speaker ?? ''}
+			disabled={busy}
+			onAdd={onNew}
+			onCancel={() => (adding = null)}
+		/>
 	{:else if adding === 'anyone'}
 		<div class="anyone">
 			<CastFindPicker {characters} autofocus disabled={busy} onPick={(c) => onPick(c.id)} />
-			<button type="button" class="btn btn-ghost btn-sm" onclick={() => (adding = null)}>Cancel</button>
+			<button type="button" class="btn btn-ghost btn-sm" onclick={() => (adding = null)}>
+				Cancel
+			</button>
 		</div>
 	{:else}
 		<div class="more">
-			<button type="button" class="new" disabled={busy} onclick={() => (adding = 'new')} aria-keyshortcuts="n">Someone new</button>
-			<button type="button" class="any" disabled={busy} onclick={() => (adding = 'anyone')} aria-keyshortcuts="a">Anyone in the cast</button>
+			<button
+				type="button"
+				class="new"
+				disabled={busy}
+				onclick={() => (adding = 'new')}
+				aria-keyshortcuts="n"
+			>
+				Someone new
+			</button>
+			<button
+				type="button"
+				class="any"
+				disabled={busy}
+				onclick={() => (adding = 'anyone')}
+				aria-keyshortcuts="a"
+			>
+				Anyone in the cast
+			</button>
 		</div>
 	{/if}
 	<div class="foot">
-		<button type="button" class="ghost" disabled={busy} onclick={onSkip} aria-keyshortcuts="s">Skip for now</button>
-		<button type="button" class="ghost" disabled={busy} onclick={onNotSpoken} aria-keyshortcuts="x">Not said aloud</button>
+		<button type="button" class="ghost" disabled={busy} onclick={onSkip} aria-keyshortcuts="s">
+			Skip for now
+		</button>
+		<button type="button" class="ghost" disabled={busy} onclick={onNotSpoken} aria-keyshortcuts="x">
+			Not said aloud
+		</button>
 		<span class="spacer"></span>
-		{#if canUndo}<button type="button" class="ghost undo" disabled={busy} onclick={onUndo} aria-keyshortcuts="u">Undo</button>{/if}
+		{#if canUndo}<button
+				type="button"
+				class="ghost undo"
+				disabled={busy}
+				onclick={onUndo}
+				aria-keyshortcuts="u"
+			>
+				Undo
+			</button>{/if}
 	</div>
 </section>
 

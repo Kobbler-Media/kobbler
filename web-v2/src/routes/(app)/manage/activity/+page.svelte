@@ -14,12 +14,18 @@
 		{ id: 'log', label: 'Library log' },
 		...(auth.isAdmin ? [{ id: 'chat', label: 'Chat logs' }] : [])
 	]);
-	let tab = $state('jobs');
+	let tab = $derived(data.tab);
 	$effect(() => {
-		tab = data.tab;
-	});
-	$effect(() => {
-		if (tab !== data.tab) void setQuery({ tab: tab === 'jobs' ? null : tab, page: null, status: null, routine: null, q: null, transport: null, user: null });
+		if (tab !== data.tab)
+			void setQuery({
+				tab: tab === 'jobs' ? null : tab,
+				page: null,
+				status: null,
+				routine: null,
+				q: null,
+				transport: null,
+				user: null
+			});
 	});
 </script>
 
@@ -30,7 +36,13 @@
 	<div class="tabs"><Tabs {tabs} bind:value={tab} label="Activity sections" /></div>
 	<div class="panel" role="tabpanel" id="panel-{data.tab}" aria-labelledby="tab-{data.tab}">
 		{#if data.tab === 'jobs'}
-			<JobsPanel jobs={data.jobs} counts={data.counts} page={data.page} status={data.status} routine={data.routine} />
+			<JobsPanel
+				jobs={data.jobs}
+				counts={data.counts}
+				page={data.page}
+				status={data.status}
+				routine={data.routine}
+			/>
 		{:else if data.tab === 'log'}
 			<ActivityLog log={data.log} />
 		{:else if data.tab === 'chat'}

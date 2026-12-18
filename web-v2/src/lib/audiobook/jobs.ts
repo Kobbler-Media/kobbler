@@ -18,7 +18,10 @@ function ours(e: JobLike, bookId: string) {
 
 /** How far a queued or running job on this book has got, from an event or the
  *  jobs list; null once it has finished or when it isn't ours. */
-export function bookJobProgress(e: JobLike, bookId: string): { kind: BookJob; percent: number | null } | null {
+export function bookJobProgress(
+	e: JobLike,
+	bookId: string
+): { kind: BookJob; percent: number | null } | null {
 	const k = ours(e, bookId);
 	if (!k || (e.status !== 'running' && e.status !== 'pending')) return null;
 	return { kind: k.kind, percent: e.progress ?? null };
@@ -26,10 +29,14 @@ export function bookJobProgress(e: JobLike, bookId: string): { kind: BookJob; pe
 
 /** What a job event means for this book's page, or null if it isn't ours or
  *  hasn't finished. */
-export function bookJobOutcome(e: JobEvent, bookId: string): { kind: BookJob; ok: boolean; message: string } | null {
+export function bookJobOutcome(
+	e: JobEvent,
+	bookId: string
+): { kind: BookJob; ok: boolean; message: string } | null {
 	const k = ours(e, bookId);
 	if (!k) return null;
 	if (e.status === 'completed') return { kind: k.kind, ok: true, message: `${k.label}: done` };
-	if (e.status === 'failed') return { kind: k.kind, ok: false, message: e.error || `${k.label} failed` };
+	if (e.status === 'failed')
+		return { kind: k.kind, ok: false, message: e.error || `${k.label} failed` };
 	return null;
 }

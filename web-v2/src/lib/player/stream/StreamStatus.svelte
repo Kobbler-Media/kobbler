@@ -13,7 +13,14 @@
 	<p class="head">{caching ? 'Getting it ready' : 'Finding a stream'}</p>
 	{#if caching?.note ?? stream.note}<p class="note">{caching?.note ?? stream.note}</p>{/if}
 	{#if pct !== null}
-		<div class="bar" role="progressbar" aria-label="Download progress" aria-valuenow={pct} aria-valuemin={0} aria-valuemax={100}>
+		<div
+			class="bar"
+			role="progressbar"
+			aria-label="Download progress"
+			aria-valuenow={pct}
+			aria-valuemin={0}
+			aria-valuemax={100}
+		>
 			<span style:width="{pct}%"></span>
 		</div>
 	{/if}

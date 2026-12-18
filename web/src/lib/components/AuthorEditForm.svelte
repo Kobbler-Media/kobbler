@@ -1,4 +1,6 @@
 <script lang="ts">
+  import { getAuthState } from '#lib/stores/auth.svelte.js';
+  const authState = getAuthState();
   import type { Author, AuthorFormData, AuthorSearchResult } from '#lib/types.js';
   import { getAuthors } from '#lib/api/client.js';
   import { SearchSelect } from '@koblibs/ui';
@@ -390,14 +392,16 @@
             </div>
           {/if}
 
-          <div class="field-group">
-            <label class="field-label" for="auto-want-select">Want this author's books</label>
-            <SearchSelect
-              id="auto-want-select"
-              items={AUTHOR_WANT_OPTIONS}
-              bind:value={autoWantMode}
-            />
-          </div>
+          {#if authState.canManageContent}
+            <div class="field-group">
+              <label class="field-label" for="auto-want-select">Want this author's books</label>
+              <SearchSelect
+                id="auto-want-select"
+                items={AUTHOR_WANT_OPTIONS}
+                bind:value={autoWantMode}
+              />
+            </div>
+          {/if}
         </div>
       </div>
     </div>

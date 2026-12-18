@@ -1,5 +1,12 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { uploadEpisodeStill, uploadSeasonPoster, uploadTvShowBackdrop, uploadTvShowLogo, uploadTvShowPoster } from './tv.js';
+import {
+	getNextEpisode,
+	uploadEpisodeStill,
+	uploadSeasonPoster,
+	uploadTvShowBackdrop,
+	uploadTvShowLogo,
+	uploadTvShowPoster
+} from './tv.js';
 
 afterEach(() => vi.unstubAllGlobals());
 
@@ -17,5 +24,31 @@ describe('image uploads report failures', () => {
 		vi.stubGlobal('fetch', fetch);
 		await expect(run()).rejects.toMatchObject({ status: 413 });
 		expect(fetch).toHaveBeenCalledWith(path, expect.objectContaining({ method: 'POST' }));
+	});
+});
+
+describe('getNextEpisode', () => {
+	it('reads 204 as the last episode', async () => {
+		vi.stubGlobal(
+			'fetch',
+			vi.fn(async () => new Response(null, { status: 204 }))
+		);
+		await expect(getNextEpisode('x')).resolves.toBeNull();
+	});
+
+	it('returns the next episode', async () => {
+		vi.stubGlobal(
+			'fetch',
+			vi.fn(async () => Response.json({ episode_id: 'y' }))
+		);
+		await expect(getNextEpisode('x')).resolves.toMatchObject({ episode_id: 'y' });
+	});
+
+	it('throws when the episode itself is missing', async () => {
+		vi.stubGlobal(
+			'fetch',
+			vi.fn(async () => new Response('Episode not found', { status: 404 }))
+		);
+		await expect(getNextEpisode('x')).rejects.toMatchObject({ status: 404 });
 	});
 });

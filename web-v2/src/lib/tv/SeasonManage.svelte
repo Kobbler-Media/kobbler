@@ -20,7 +20,12 @@
 	const counts = $derived(seasonCounts(season));
 	const label = $derived(seasonLabel(season));
 
-	async function run<T>(key: string, fn: () => Promise<T>, done: string | ((r: T) => string), failed: string) {
+	async function run<T>(
+		key: string,
+		fn: () => Promise<T>,
+		done: string | ((r: T) => string),
+		failed: string
+	) {
 		busy = key;
 		await act(fn, done, failed);
 		busy = '';
@@ -31,19 +36,52 @@
 	<ManageCard title="Wanted episodes">
 		<label class="row">
 			<span>Auto-want</span>
-			<select class="select narrow" value={season.auto_want_mode || 'inherit'} disabled={!!busy} onchange={(e) => run('aw', () => api.setSeasonAutoWant(season.id, e.currentTarget.value), 'Auto-want updated', 'Could not update auto-want')}>
+			<select
+				class="select narrow"
+				value={season.auto_want_mode || 'inherit'}
+				disabled={!!busy}
+				onchange={(e) =>
+					run(
+						'aw',
+						() => api.setSeasonAutoWant(season.id, e.currentTarget.value),
+						'Auto-want updated',
+						'Could not update auto-want'
+					)}
+			>
 				{#each SEASON_AUTO_WANT as m (m.id)}<option value={m.id}>{m.label}</option>{/each}
 			</select>
 		</label>
-		<p class="muted small">{counts.total === 0 ? 'No episodes yet.' : counts.onDisk === counts.total ? 'Every episode is in your library.' : `${counts.total - counts.onDisk} of ${counts.total} episodes are not in your library.`}</p>
+		<p class="muted small">
+			{counts.total === 0
+				? 'No episodes yet.'
+				: counts.onDisk === counts.total
+					? 'Every episode is in your library.'
+					: `${counts.total - counts.onDisk} of ${counts.total} episodes are not in your library.`}
+		</p>
 		<div class="btns">
-			<button class="btn btn-quiet btn-sm" disabled={!!busy || counts.onDisk === counts.total} onclick={() => run('want', () => api.wantSeason(season.id), `Wanted missing episodes of ${label}`, 'Could not want this season')}>Want missing episodes</button>
-			<button class="btn btn-quiet btn-sm" disabled={!!busy} onclick={() => (confirmUnwant = true)}>Remove from Wanted…</button>
+			<button
+				class="btn btn-quiet btn-sm"
+				disabled={!!busy || counts.onDisk === counts.total}
+				onclick={() =>
+					run(
+						'want',
+						() => api.wantSeason(season.id),
+						`Wanted missing episodes of ${label}`,
+						'Could not want this season'
+					)}
+			>
+				Want missing episodes
+			</button>
+			<button class="btn btn-quiet btn-sm" disabled={!!busy} onclick={() => (confirmUnwant = true)}>
+				Remove from Wanted…
+			</button>
 		</div>
 	</ManageCard>
 
 	<ManageCard title="Episodes and details">
-		<p class="muted small">Add an episode the metadata source doesn't list, or correct this season's details.</p>
+		<p class="muted small">
+			Add an episode the metadata source doesn't list, or correct this season's details.
+		</p>
 		<div class="btns">
 			<button class="btn btn-quiet btn-sm" onclick={() => (adding = true)}>Add an episode</button>
 			<button class="btn btn-quiet btn-sm" onclick={() => (editing = true)}>Edit season…</button>
@@ -51,25 +89,72 @@
 	</ManageCard>
 
 	<ManageCard title="Poster">
-		<div class="poster"><ArtUpload label="Poster" current={season.poster_url ?? show.poster_url} ratio="2 / 3" upload={(f) => api.uploadSeasonPoster(season.id, f)} /></div>
+		<div class="poster">
+			<ArtUpload
+				label="Poster"
+				current={season.poster_url ?? show.poster_url}
+				ratio="2 / 3"
+				upload={(f) => api.uploadSeasonPoster(season.id, f)}
+			/>
+		</div>
 	</ManageCard>
 
 	<ManageCard title="Analysis">
-		<p class="muted small">Re-reads tracks, chapters, loudness and intro and credits markers from this season's files.</p>
+		<p class="muted small">
+			Re-reads tracks, chapters, loudness and intro and credits markers from this season's files.
+		</p>
 		<div class="btns">
-			<button class="btn btn-quiet btn-sm" disabled={!!busy || !counts.onDisk} onclick={() => run('an', () => api.runMediaAnalyzeSeason(season.id), (r) => (r.enqueued ? `Analysing ${r.enqueued} file${r.enqueued === 1 ? '' : 's'}` : 'No files to analyse'), 'Could not start analysis')}>Analyse</button>
-			<button class="btn btn-quiet btn-sm" disabled={!!busy || !counts.onDisk} onclick={() => run('an', () => api.runMediaAnalyzeSeason(season.id, true), (r) => (r.enqueued ? `Re-analysing ${r.enqueued} file${r.enqueued === 1 ? '' : 's'} from scratch` : 'No files to analyse'), 'Could not start analysis')}>Re-analyse from scratch</button>
+			<button
+				class="btn btn-quiet btn-sm"
+				disabled={!!busy || !counts.onDisk}
+				onclick={() =>
+					run(
+						'an',
+						() => api.runMediaAnalyzeSeason(season.id),
+						(r) =>
+							r.enqueued
+								? `Analysing ${r.enqueued} file${r.enqueued === 1 ? '' : 's'}`
+								: 'No files to analyse',
+						'Could not start analysis'
+					)}
+			>
+				Analyse
+			</button>
+			<button
+				class="btn btn-quiet btn-sm"
+				disabled={!!busy || !counts.onDisk}
+				onclick={() =>
+					run(
+						'an',
+						() => api.runMediaAnalyzeSeason(season.id, true),
+						(r) =>
+							r.enqueued
+								? `Re-analysing ${r.enqueued} file${r.enqueued === 1 ? '' : 's'} from scratch`
+								: 'No files to analyse',
+						'Could not start analysis'
+					)}
+			>
+				Re-analyse from scratch
+			</button>
 		</div>
 	</ManageCard>
 
 	<ManageCard title="Remove">
 		<p class="muted small">Deletes the season, its episodes and their files from disk.</p>
-		<div class="btns"><button class="btn btn-quiet btn-sm danger-text" onclick={() => (confirmDelete = true)}>Delete {label}…</button></div>
+		<div class="btns">
+			<button class="btn btn-quiet btn-sm danger-text" onclick={() => (confirmDelete = true)}>
+				Delete {label}…
+			</button>
+		</div>
 	</ManageCard>
 </div>
 
 {#if editing}<SeasonDialog showId={show.id} {season} onClose={() => (editing = false)} />{/if}
-{#if adding}<EpisodeDialog seasonId={season.id} siblings={season.episodes} onClose={() => (adding = false)} />{/if}
+{#if adding}<EpisodeDialog
+		seasonId={season.id}
+		siblings={season.episodes}
+		onClose={() => (adding = false)}
+	/>{/if}
 {#if confirmUnwant}
 	<Confirm
 		title="Remove {label} from Wanted?"

@@ -94,7 +94,7 @@ export type CastMessage =
 	| {
 			type: 'POSITION_UPDATE';
 			payload: { currentTime: number; duration: number; playing: boolean };
-		}
+	  }
 	| {
 			type: 'EPISODE_CHANGED';
 			payload: {
@@ -104,11 +104,11 @@ export type CastMessage =
 				episodeIdentifier: string;
 				showTitle: string;
 			};
-		}
+	  }
 	| {
 			type: 'AUDIOBOOK_FILE_CHANGED';
 			payload: { fileIndex: number; fileId: string };
-		}
+	  }
 	| { type: 'MEDIA_FINISHED' }
 	| { type: 'SESSION_EXPIRED' }
 	| { type: 'UNSUPPORTED'; payload: { type: UnsupportedInit } };

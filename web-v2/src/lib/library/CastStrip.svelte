@@ -10,7 +10,9 @@
 	<Rail title="Cast">
 		{#each cast as p, i (i + p.name)}
 			<div class="person">
-				<span class="ph"><Art src={p.profile_url} alt="" ratio="3 / 4" seed={p.name} position="50% 20%" /></span>
+				<span class="ph">
+					<Art src={p.profile_url} alt="" ratio="3 / 4" seed={p.name} position="50% 20%" />
+				</span>
 				<strong>{p.name}</strong>
 				{#if p.character}<span class="role">{p.character}</span>{/if}
 			</div>

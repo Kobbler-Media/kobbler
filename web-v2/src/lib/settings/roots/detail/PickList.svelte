@@ -2,7 +2,11 @@
 	import Art from '#lib/ui/Art.svelte';
 	import type { PickItem } from './match.js';
 
-	let { items, disabled = false, onpick }: { items: PickItem[]; disabled?: boolean; onpick?: (key: string) => void } = $props();
+	let {
+		items,
+		disabled = false,
+		onpick
+	}: { items: PickItem[]; disabled?: boolean; onpick?: (key: string) => void } = $props();
 </script>
 
 {#snippet body(it: PickItem)}
@@ -18,7 +22,9 @@
 	{#each items as it (it.key)}
 		<li>
 			{#if onpick}
-				<button type="button" class="item" {disabled} onclick={() => onpick(it.key)}>{@render body(it)}</button>
+				<button type="button" class="item" {disabled} onclick={() => onpick(it.key)}>
+					{@render body(it)}
+				</button>
 			{:else}
 				<div class="item">{@render body(it)}</div>
 			{/if}

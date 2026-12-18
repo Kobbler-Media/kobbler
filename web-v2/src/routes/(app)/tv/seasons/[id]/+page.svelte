@@ -43,7 +43,10 @@
 
 	const label = $derived(seasonLabel(season));
 	const next = $derived(nextUp({ seasons: [season], continue_episode: show.continue_episode }));
-	const tabs = $derived([{ id: 'episodes', label: 'Episodes' }, ...(auth.canManage ? [{ id: 'manage', label: 'Manage' }] : [])]);
+	const tabs = $derived([
+		{ id: 'episodes', label: 'Episodes' },
+		...(auth.canManage ? [{ id: 'manage', label: 'Manage' }] : [])
+	]);
 </script>
 
 <svelte:head><title>{label} · {show.title} · kobbler</title></svelte:head>
@@ -55,19 +58,30 @@
 		poster={show.poster_url}
 		logo={show.logo_url}
 		back={{ label: show.title, href: route('/tv/[id]', { id: show.id }) }}
-		facts={joinMeta(label, seasonSubtitle(season), season.air_date?.slice(0, 4), seasonSummary(season))}
+		facts={joinMeta(
+			label,
+			seasonSubtitle(season),
+			season.air_date?.slice(0, 4),
+			seasonSummary(season)
+		)}
 		overview={season.description}
 		progress={next?.progress}
 		bind:tint
 	>
 		{#snippet actions()}
 			{#if next}
-				<a class="btn btn-primary big" href={route('/play/[kind]/[id]', { kind: 'episode', id: next.episode.id }) + (next.position ? '' : '?from=0')}>
+				<a
+					class="btn btn-primary big"
+					href={route('/play/[kind]/[id]', { kind: 'episode', id: next.episode.id }) +
+						(next.position ? '' : '?from=0')}
+				>
 					<Play size={18} fill="currentColor" />
 					{next.label}
 				</a>
 			{/if}
-			<a class="btn btn-ghost big" href={route('/tv/[id]', { id: show.id }, { season: season.id })}>All seasons</a>
+			<a class="btn btn-ghost big" href={route('/tv/[id]', { id: show.id }, { season: season.id })}>
+				All seasons
+			</a>
 		{/snippet}
 	</DetailHero>
 
@@ -77,7 +91,12 @@
 		{#if tab === 'manage' && auth.canManage}
 			<SeasonManage {season} {show} />
 		{:else}
-			<EpisodeList seasons={[season]} showTitle={show.title} fallbackArt={show.backdrop_url} picker={false} />
+			<EpisodeList
+				seasons={[season]}
+				showTitle={show.title}
+				fallbackArt={show.backdrop_url}
+				picker={false}
+			/>
 		{/if}
 	</div>
 </div>

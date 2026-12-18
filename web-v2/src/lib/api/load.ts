@@ -1,4 +1,5 @@
 import { error } from '@sveltejs/kit';
+import { errorText } from '@koblibs/ui';
 import { ApiError } from './client.js';
 
 /** For +page.ts loads: API failures become SvelteKit errors so the root error
@@ -7,7 +8,7 @@ export async function must<T>(p: Promise<T>): Promise<T> {
 	try {
 		return await p;
 	} catch (e) {
-		if (e instanceof ApiError) error(e.status === 401 ? 401 : e.status, e.message);
+		if (e instanceof ApiError) error(e.status, errorText(e));
 		error(503, "Can't reach the kobbler server.");
 	}
 }

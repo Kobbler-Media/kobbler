@@ -39,23 +39,64 @@
 	}
 </script>
 
-<SettingRow label="Guide history kept" help="Past programmes stay this long on favourite channels, for catch-up." field="epg_retention_days" error={errors.days} forId="iptv-epg-days">
+<SettingRow
+	label="Guide history kept"
+	help="Past programmes stay this long on favourite channels, for catch-up."
+	field="epg_retention_days"
+	error={errors.days}
+	forId="iptv-epg-days"
+>
 	<span class="num">
-		<input id="iptv-epg-days" class="input" type="number" inputmode="numeric" min="1" max="14" step="1" value={draft.days} disabled={saving} oninput={(e) => set('days', e.currentTarget.value)} />
+		<input
+			id="iptv-epg-days"
+			class="input"
+			type="number"
+			inputmode="numeric"
+			min="1"
+			max="14"
+			step="1"
+			value={draft.days}
+			disabled={saving}
+			oninput={(e) => set('days', e.currentTarget.value)}
+		/>
 		<span class="unit">days</span>
 	</span>
 </SettingRow>
 {#if advanced.on}
-	<SettingRow label="IPTV recordings folder" help="Empty keeps recordings in the server's data folder." field="recording_path" error={errors.path} forId="iptv-rec-path">
-		<input id="iptv-rec-path" class="input path" type="text" autocomplete="off" spellcheck="false" placeholder="/media/recordings" value={draft.path} disabled={saving} oninput={(e) => set('path', e.currentTarget.value)} />
+	<SettingRow
+		label="IPTV recordings folder"
+		help="Empty keeps recordings in the server's data folder."
+		field="recording_path"
+		error={errors.path}
+		forId="iptv-rec-path"
+	>
+		<input
+			id="iptv-rec-path"
+			class="input path"
+			type="text"
+			autocomplete="off"
+			spellcheck="false"
+			placeholder="/media/recordings"
+			value={draft.path}
+			disabled={saving}
+			oninput={(e) => set('path', e.currentTarget.value)}
+		/>
 	</SettingRow>
 {/if}
 <div class="save">
 	{#if dirty}
 		<span class="muted small">Unsaved changes</span>
-		<button class="btn btn-quiet btn-sm" disabled={saving} onclick={() => ((edits = {}), (errors = {}))}>Reset</button>
+		<button
+			class="btn btn-quiet btn-sm"
+			disabled={saving}
+			onclick={() => ((edits = {}), (errors = {}))}
+		>
+			Reset
+		</button>
 	{/if}
-	<button class="btn btn-quiet btn-sm" disabled={!dirty || saving} onclick={save}>{saving ? 'Saving…' : 'Save guide and recordings'}</button>
+	<button class="btn btn-quiet btn-sm" disabled={!dirty || saving} onclick={save}>
+		{saving ? 'Saving…' : 'Save guide and recordings'}
+	</button>
 </div>
 
 <style>

@@ -1,6 +1,6 @@
 <script lang="ts">
 	import * as api from '#lib/api/index.js';
-	import { Avatar, toasts } from '@koblibs/ui';
+	import { Avatar, toasts, errorText } from '@koblibs/ui';
 	import { auth } from '#lib/state/auth.svelte.js';
 	import { squareCrop } from './profile.js';
 
@@ -17,7 +17,13 @@
 		canvas.width = canvas.height = 256;
 		canvas.getContext('2d')!.drawImage(bmp, sx, sy, size, size, 0, 0, 256, 256);
 		bmp.close();
-		return new Promise((ok, fail) => canvas.toBlob((b) => (b ? ok(b) : fail(new Error('Could not read that image.'))), 'image/jpeg', 0.88));
+		return new Promise((ok, fail) =>
+			canvas.toBlob(
+				(b) => (b ? ok(b) : fail(new Error('Could not read that image.'))),
+				'image/jpeg',
+				0.88
+			)
+		);
 	}
 
 	async function pick(e: Event) {
@@ -32,7 +38,7 @@
 			await auth.refresh();
 			toasts.show('Picture updated');
 		} catch (err) {
-			avatarError = err instanceof Error ? err.message : 'Upload failed.';
+			avatarError = errorText(err, 'Upload failed.');
 		} finally {
 			busy = false;
 		}
@@ -46,7 +52,7 @@
 			await auth.refresh();
 			toasts.show('Picture removed');
 		} catch (err) {
-			avatarError = err instanceof Error ? err.message : 'Could not remove it.';
+			avatarError = errorText(err, 'Could not remove it.');
 		} finally {
 			busy = false;
 		}
@@ -61,7 +67,7 @@
 			await auth.refresh();
 			toasts.show(name.trim() ? 'Name saved' : 'Name cleared');
 		} catch (err) {
-			nameError = err instanceof Error ? err.message : 'Could not save.';
+			nameError = errorText(err, 'Could not save.');
 		} finally {
 			busy = false;
 		}
@@ -72,19 +78,44 @@
 	<div class="pic">
 		<Avatar name={auth.name} src={auth.me?.avatar_url} size={96} />
 		<div class="btns">
-			<button class="btn btn-quiet btn-sm" disabled={busy} onclick={() => input?.click()}>{auth.me?.avatar_url ? 'Change picture' : 'Add a picture'}</button>
-			{#if auth.me?.avatar_url}<button class="btn btn-quiet btn-sm" disabled={busy} onclick={removeAvatar}>Remove</button>{/if}
+			<button class="btn btn-quiet btn-sm" disabled={busy} onclick={() => input?.click()}>
+				{auth.me?.avatar_url ? 'Change picture' : 'Add a picture'}
+			</button>
+			{#if auth.me?.avatar_url}<button
+					class="btn btn-quiet btn-sm"
+					disabled={busy}
+					onclick={removeAvatar}
+				>
+					Remove
+				</button>{/if}
 		</div>
-		<input bind:this={input} class="sr-only" type="file" accept="image/jpeg,image/png,image/webp" onchange={pick} />
+		<input
+			bind:this={input}
+			class="sr-only"
+			type="file"
+			accept="image/jpeg,image/png,image/webp"
+			onchange={pick}
+		/>
 		{#if avatarError}<p class="err" role="alert">{avatarError}</p>{/if}
 	</div>
 	<form onsubmit={saveName}>
-		<label>Display name <input class="input" bind:value={name} maxlength="64" placeholder={auth.me?.email.split('@')[0]} /></label>
+		<label>
+			Display name <input
+				class="input"
+				bind:value={name}
+				maxlength="64"
+				placeholder={auth.me?.email.split('@')[0]}
+			/>
+		</label>
 		{#if nameError}<p class="err" role="alert">{nameError}</p>{/if}
-		<button class="btn btn-quiet" disabled={busy || name.trim() === (auth.me?.display_name ?? '')}>Save name</button>
+		<button class="btn btn-quiet" disabled={busy || name.trim() === (auth.me?.display_name ?? '')}>
+			Save name
+		</button>
 		<dl>
-			<dt>Email</dt><dd>{auth.me?.email}</dd>
-			<dt>Role</dt><dd>{auth.roleLabel}</dd>
+			<dt>Email</dt>
+			<dd>{auth.me?.email}</dd>
+			<dt>Role</dt>
+			<dd>{auth.roleLabel}</dd>
 		</dl>
 	</form>
 </div>

@@ -273,6 +273,9 @@ pub async fn download_to_library(
     auth: AuthUser,
     Json(payload): Json<DownloadToLibraryRequest>,
 ) -> impl IntoResponse {
+    if let Err(e) = auth.require_contributor() {
+        return e.into_response();
+    }
     // Determine target book ID
     let book_id = if let Some(id) = payload.book_id {
         // Verify the book exists

@@ -37,14 +37,22 @@
 
 <section class="pool" aria-label="Background voices">
 	<h3>Background voices for {count} {count === 1 ? 'character' : 'characters'}</h3>
-	<p class="note">Each one gets the closest voice by gender and age from this pool. Tap a voice to leave it out.</p>
+	<p class="note">
+		Each one gets the closest voice by gender and age from this pool. Tap a voice to leave it out.
+	</p>
 	{#if !loaded}
 		<p class="muted">Loading…</p>
 	{:else}
 		<div class="grid">
 			{#each voices as v (v.key)}
 				{@const on = !off.includes(v.key)}
-				<button type="button" class="voice" class:off={!on} aria-pressed={on} onclick={() => flip(v.key)}>
+				<button
+					type="button"
+					class="voice"
+					class:off={!on}
+					aria-pressed={on}
+					onclick={() => flip(v.key)}
+				>
 					<span class="dot" aria-hidden="true"></span>
 					<span class="text">
 						<span class="name">{poolLabel(v.gender, v.age)}</span>
@@ -58,7 +66,11 @@
 				type="button"
 				class="btn btn-primary"
 				disabled={busy || using === 0}
-				onclick={() => onApply(off, voices.filter((v) => !v.on).map((v) => v.key))}
+				onclick={() =>
+					onApply(
+						off,
+						voices.filter((v) => !v.on).map((v) => v.key)
+					)}
 			>
 				Use these {using} voices
 			</button>

@@ -1,4 +1,9 @@
-import { getIptvChannel, getIptvChannelSources, getIptvEpgGrid, getIptvFavourites } from '#lib/api/index.js';
+import {
+	getIptvChannel,
+	getIptvChannelSources,
+	getIptvEpgGrid,
+	getIptvFavourites
+} from '#lib/api/index.js';
 import { must } from '#lib/api/load.js';
 import { fromIptv } from '#lib/livetv/guide.js';
 
@@ -10,10 +15,24 @@ export async function load({ params }) {
 		must(getIptvChannel(params.id)),
 		must(getIptvChannelSources(params.id)),
 		must(getIptvFavourites()),
-		must(getIptvEpgGrid({ from: new Date(now - 24 * H).toISOString(), to: new Date(now + 36 * H).toISOString(), channel_ids: params.id, enabled_only: false }))
+		must(
+			getIptvEpgGrid({
+				from: new Date(now - 24 * H).toISOString(),
+				to: new Date(now + 36 * H).toISOString(),
+				channel_ids: params.id,
+				enabled_only: false
+			})
+		)
 	]);
 	const row = fromIptv(grid.grid)[0] ?? {
-		channel: { id: channel.id, name: channel.name, number: null, logo: channel.icon_url, source: 'iptv' as const, catchupDays: null },
+		channel: {
+			id: channel.id,
+			name: channel.name,
+			number: null,
+			logo: channel.icon_url,
+			source: 'iptv' as const,
+			catchupDays: null
+		},
 		programmes: []
 	};
 	return { channel, sources, favourite: favourites.some((f) => f.channel_id === channel.id), row };

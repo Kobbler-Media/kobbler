@@ -44,9 +44,27 @@
 		JSON.stringify(
 			{
 				id: log.id,
-				request: { method: log.request_method, path: log.request_path, query: log.request_query, headers: log.request_headers, body: log.request_body },
-				response: { status: log.response_status, headers: log.response_headers, body: log.response_body },
-				upstream: log.upstream_url ? { url: log.upstream_url, status: log.upstream_status, headers: log.upstream_headers, body: log.upstream_body, duration_ms: log.upstream_duration_ms } : null,
+				request: {
+					method: log.request_method,
+					path: log.request_path,
+					query: log.request_query,
+					headers: log.request_headers,
+					body: log.request_body
+				},
+				response: {
+					status: log.response_status,
+					headers: log.response_headers,
+					body: log.response_body
+				},
+				upstream: log.upstream_url
+					? {
+							url: log.upstream_url,
+							status: log.upstream_status,
+							headers: log.upstream_headers,
+							body: log.upstream_body,
+							duration_ms: log.upstream_duration_ms
+						}
+					: null,
 				decision: log.decision,
 				total_duration_ms: log.total_duration_ms,
 				notes: log.notes,
@@ -60,18 +78,36 @@
 
 {#snippet diffs()}
 	<h5>Headers</h5>
-	<DiffView label="Header changes" before={headers(log.upstream_headers)} after={headers(log.response_headers)} />
+	<DiffView
+		label="Header changes"
+		before={headers(log.upstream_headers)}
+		after={headers(log.response_headers)}
+	/>
 	<h5>Body</h5>
-	<DiffView label="Body changes" before={prettyJson(log.upstream_body, true)} after={prettyJson(log.response_body, true)} />
+	<DiffView
+		label="Body changes"
+		before={prettyJson(log.upstream_body, true)}
+		after={prettyJson(log.response_body, true)}
+	/>
 {/snippet}
 
 <div class="detail">
 	<dl class="facts">
-		<dt>Time</dt><dd>{stamp(log.created_at)}</dd>
-		<dt>Proxy URL</dt><dd class="mono">{host}{log.request_path}{log.request_query ? `?${log.request_query}` : ''}</dd>
-		{#if log.upstream_url}<dt>Upstream</dt><dd class="mono">{log.upstream_url} · {log.upstream_status ?? 'no answer'} in {log.upstream_duration_ms ?? 0} ms</dd>{/if}
-		<dt>Answer</dt><dd>{log.response_status ?? 'none'} · {formatBytes(log.response_body_size) || '0 B'} · {log.total_duration_ms ?? 0} ms · {log.decision}</dd>
-		{#if log.device_id}<dt>Device</dt><dd class="mono">{log.device_id}</dd>{/if}
+		<dt>Time</dt>
+		<dd>{stamp(log.created_at)}</dd>
+		<dt>Proxy URL</dt>
+		<dd class="mono">{host}{log.request_path}{log.request_query ? `?${log.request_query}` : ''}</dd>
+		{#if log.upstream_url}<dt>Upstream</dt>
+			<dd class="mono">
+				{log.upstream_url} · {log.upstream_status ?? 'no answer'} in {log.upstream_duration_ms ?? 0} ms
+			</dd>{/if}
+		<dt>Answer</dt>
+		<dd>
+			{log.response_status ?? 'none'} · {formatBytes(log.response_body_size) || '0 B'} · {log.total_duration_ms ??
+				0} ms · {log.decision}
+		</dd>
+		{#if log.device_id}<dt>Device</dt>
+			<dd class="mono">{log.device_id}</dd>{/if}
 	</dl>
 
 	{#if log.alert_message}<p class="alert">{log.alert_message}</p>{/if}
@@ -80,34 +116,67 @@
 		<div class="refs">
 			{#each refs as r (r.uuid)}
 				{@const h = entityHref(r.entity_type, r.uuid)}
-				<span class="ref"><span class="muted">{entityLabel(r.entity_type)}</span> {#if h}<a href={h}>{r.name}</a>{:else}{r.name}{/if}</span>
+				<span class="ref">
+					<span class="muted">{entityLabel(r.entity_type)}</span>
+					{#if h}<a href={h}>{r.name}</a>{:else}{r.name}{/if}
+				</span>
 			{/each}
 		</div>
 	{/if}
 
 	{#if query.length}
 		<table class="q">
-			<tbody>{#each query as [k, v], i (k + i)}<tr><th>{k}</th><td>{v}</td></tr>{/each}</tbody>
+			<tbody>
+				{#each query as [k, v], i (k + i)}<tr><th>{k}</th><td>{v}</td></tr>{/each}
+			</tbody>
 		</table>
 	{/if}
 
 	<div class="btns">
 		<button class="btn btn-quiet btn-sm" onclick={() => copy(json(), 'Log')}>Copy as JSON</button>
-		{#if curl}<button class="btn btn-quiet btn-sm" onclick={() => copy(curl, 'curl command')}>Copy upstream curl</button>{/if}
-		{#if log.has_request_blob}<a class="btn btn-quiet btn-sm" href={api.getProxyLogBlobUrl(log.id, 'request')} download>Download request body</a>{/if}
-		{#if log.has_response_blob}<a class="btn btn-quiet btn-sm" href={api.getProxyLogBlobUrl(log.id, 'response')} download>Download response body</a>{/if}
+		{#if curl}<button class="btn btn-quiet btn-sm" onclick={() => copy(curl, 'curl command')}>
+				Copy upstream curl
+			</button>{/if}
+		{#if log.has_request_blob}<a
+				class="btn btn-quiet btn-sm"
+				href={api.getProxyLogBlobUrl(log.id, 'request')}
+				download
+			>
+				Download request body
+			</a>{/if}
+		{#if log.has_response_blob}<a
+				class="btn btn-quiet btn-sm"
+				href={api.getProxyLogBlobUrl(log.id, 'response')}
+				download
+			>
+				Download response body
+			</a>{/if}
 	</div>
 
 	<h4>Request</h4>
 	{#if log.request_headers}<pre>{headers(log.request_headers)}</pre>{/if}
-	{#if log.request_body}<pre>{prettyJson(log.request_body)}</pre>{:else}<p class="muted">No request body ({log.request_body_size} bytes)</p>{/if}
+	{#if log.request_body}<pre>{prettyJson(log.request_body)}</pre>{:else}<p class="muted">
+			No request body ({log.request_body_size} bytes)
+		</p>{/if}
 
 	{#if modified}
 		<div class="cmp">
 			<h4>What the proxy changed</h4>
 			<div class="btns">
-				<button class="btn btn-quiet btn-sm" aria-pressed={view === 'side'} onclick={() => (view = 'side')}>Side by side</button>
-				<button class="btn btn-quiet btn-sm" aria-pressed={view === 'diff'} onclick={() => (view = 'diff')}>Diff</button>
+				<button
+					class="btn btn-quiet btn-sm"
+					aria-pressed={view === 'side'}
+					onclick={() => (view = 'side')}
+				>
+					Side by side
+				</button>
+				<button
+					class="btn btn-quiet btn-sm"
+					aria-pressed={view === 'diff'}
+					onclick={() => (view = 'diff')}
+				>
+					Diff
+				</button>
 				<button class="btn btn-quiet btn-sm" onclick={() => (full = true)}>Full screen</button>
 			</div>
 		</div>
@@ -118,24 +187,35 @@
 				<div>
 					<h5>From the Kobo store</h5>
 					{#if log.upstream_headers}<pre>{headers(log.upstream_headers)}</pre>{/if}
-					{#if log.upstream_body}<pre>{prettyJson(log.upstream_body)}</pre>{:else}<p class="muted">No body ({log.upstream_body_size} bytes)</p>{/if}
+					{#if log.upstream_body}<pre>{prettyJson(log.upstream_body)}</pre>{:else}<p class="muted">
+							No body ({log.upstream_body_size} bytes)
+						</p>{/if}
 				</div>
 				<div>
 					<h5>Sent to the device</h5>
 					{#if log.response_headers}<pre>{headers(log.response_headers)}</pre>{/if}
-					{#if log.response_body}<pre>{prettyJson(log.response_body)}</pre>{:else}<p class="muted">No body ({log.response_body_size} bytes)</p>{/if}
+					{#if log.response_body}<pre>{prettyJson(log.response_body)}</pre>{:else}<p class="muted">
+							No body ({log.response_body_size} bytes)
+						</p>{/if}
 				</div>
 			</div>
 		{/if}
 	{:else}
 		<h4>Response</h4>
 		{#if log.response_headers}<pre>{headers(log.response_headers)}</pre>{/if}
-		{#if log.response_body}<pre>{prettyJson(log.response_body)}</pre>{:else}<p class="muted">No response body ({log.response_body_size} bytes)</p>{/if}
+		{#if log.response_body}<pre>{prettyJson(log.response_body)}</pre>{:else}<p class="muted">
+				No response body ({log.response_body_size} bytes)
+			</p>{/if}
 	{/if}
 </div>
 
 {#if full}
-	<Modal title="{log.request_method} {log.request_path}" onClose={() => (full = false)} width="min(1200px, 96vw)" sheet>
+	<Modal
+		title="{log.request_method} {log.request_path}"
+		onClose={() => (full = false)}
+		width="min(1200px, 96vw)"
+		sheet
+	>
 		{@render diffs()}
 	</Modal>
 {/if}

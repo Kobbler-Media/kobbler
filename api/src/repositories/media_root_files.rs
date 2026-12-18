@@ -885,15 +885,16 @@ pub async fn propagate_unavailable_to_entity_files(
 }
 
 /// Update file_path for a matched file (used by reorganize).
-pub async fn update_file_path<'e, E>(
-    exec: E,
+/// The title rows that play the file follow it too; nothing rescans a path the
+/// media root already records, so they would otherwise keep the old one.
+pub async fn update_file_path(
+    pool: &PgPool,
     id: Uuid,
+    old_path: &str,
     new_path: &str,
     new_name: &str,
-) -> Result<()>
-where
-    E: Executor<'e, Database = Postgres>,
-{
+) -> Result<()> {
+    let mut tx = pool.begin().await?;
     sqlx::query(
         r#"
         UPDATE media_root_files SET
@@ -906,10 +907,27 @@ where
     .bind(id)
     .bind(new_path)
     .bind(new_name)
-    .execute(exec)
+    .execute(&mut *tx)
     .await?;
+    for table in ENTITY_FILE_TABLES {
+        sqlx::query(sqlx::AssertSqlSafe(format!(
+            "UPDATE {table} SET file_path = $1 WHERE file_path = $2"
+        )))
+        .bind(new_path)
+        .bind(old_path)
+        .execute(&mut *tx)
+        .await?;
+    }
+    tx.commit().await?;
     Ok(())
 }
+
+const ENTITY_FILE_TABLES: [&str; 4] = [
+    "tv_episode_files",
+    "movie_files",
+    "book_files",
+    "audiobook_files",
+];
 
 /// Find a file in the same media root with the same fingerprint and size but
 /// at a different path. Used to detect renames/moves: if a new file appears
@@ -1016,13 +1034,7 @@ pub async fn transfer_from_renamed(
     // new path (e.g. the resolve pipeline raced ahead), delete it first so the
     // old record (which carries source_metadata/provenance) can take its place.
     let old_path = &source.file_path;
-    for table in &[
-        "tv_episode_files",
-        "movie_files",
-        "book_files",
-        "audiobook_files",
-        "external_subtitles",
-    ] {
+    for table in ENTITY_FILE_TABLES.iter().chain(&["external_subtitles"]) {
         // Remove any stale duplicate at the new path before updating
         sqlx::query(sqlx::AssertSqlSafe(format!(
             "DELETE FROM {table} WHERE file_path = $1"

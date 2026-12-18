@@ -1,6 +1,17 @@
 import { describe, expect, it } from 'vitest';
 import type { InboxItem } from '#lib/api/media-roots.js';
-import { audioFolders, better, entries, episodeLabel, filterCounts, folderStatus, markDuplicates, placeNote, showGroups, toRow } from './inbox.js';
+import {
+	audioFolders,
+	better,
+	entries,
+	episodeLabel,
+	filterCounts,
+	folderStatus,
+	markDuplicates,
+	placeNote,
+	showGroups,
+	toRow
+} from './inbox.js';
 import { inOrder, tap } from './selection.js';
 
 const ROOT = '/media/tv';
@@ -19,18 +30,40 @@ function item(name: string, over: Partial<InboxItem> = {}): InboxItem {
 		...over
 	};
 }
-const sev = { provider: 'tmdb', provider_id: '95396', title: 'Severance', year: 2022, poster_url: 'sev.jpg', confidence: 0.97 };
+const sev = {
+	provider: 'tmdb',
+	provider_id: '95396',
+	title: 'Severance',
+	year: 2022,
+	poster_url: 'sev.jpg',
+	confidence: 0.97
+};
 const ep = (name: string, season: number, e: number[], over: Partial<InboxItem> = {}) =>
-	item(name, { candidate: sev, candidate_count: 1, interpretation: { season, episodes: e, raw: { resolution: '1080p' } }, ...over });
+	item(name, {
+		candidate: sev,
+		candidate_count: 1,
+		interpretation: { season, episodes: e, raw: { resolution: '1080p' } },
+		...over
+	});
 
 describe('toRow', () => {
 	it.each([
 		['unmatched', item('a.mkv', { match_status: 'unmatched' }), 'none', null],
 		['still matching', item('b.mkv', { match_status: 'pending' }), 'busy', null],
-		['ambiguous', item('c.mkv', { match_status: 'ambiguous', candidate: sev, candidate_count: 3 }), 'check', 'likely'],
+		[
+			'ambiguous',
+			item('c.mkv', { match_status: 'ambiguous', candidate: sev, candidate_count: 3 }),
+			'check',
+			'likely'
+		],
 		['confident', ep('d.mkv', 2, [1]), 'ready', 'sure'],
 		['shaky', ep('e.mkv', 2, [6], { candidate: { ...sev, confidence: 0.6 } }), 'check', 'likely'],
-		['placed by hand', ep('f.mkv', 2, [7], { interpretation: { season: 2, episodes: [7], placed_by_user: true } }), 'ready', 'you']
+		[
+			'placed by hand',
+			ep('f.mkv', 2, [7], { interpretation: { season: 2, episodes: [7], placed_by_user: true } }),
+			'ready',
+			'you'
+		]
 	])('%s', (_, it_, kind, confidence) => {
 		const r = toRow(it_, ROOT);
 		expect(r.kind).toBe(kind);
@@ -46,7 +79,16 @@ describe('toRow', () => {
 });
 
 describe('duplicates', () => {
-	const rows = markDuplicates([ep('a.mkv', 2, [4], { file_size: 7e9, interpretation: { season: 2, episodes: [4], raw: { resolution: '2160p' } } }), ep('b.mkv', 2, [4]), ep('c.mkv', 2, [5])].map((i) => toRow(i, ROOT)));
+	const rows = markDuplicates(
+		[
+			ep('a.mkv', 2, [4], {
+				file_size: 7e9,
+				interpretation: { season: 2, episodes: [4], raw: { resolution: '2160p' } }
+			}),
+			ep('b.mkv', 2, [4]),
+			ep('c.mkv', 2, [5])
+		].map((i) => toRow(i, ROOT))
+	);
 
 	it('marks two files for one episode', () => {
 		expect(rows.map((r) => r.kind)).toEqual(['dupe', 'dupe', 'ready']);
@@ -71,7 +113,11 @@ describe('duplicates', () => {
 
 describe('showGroups', () => {
 	it('puts unplaced folders first, episodes in order', () => {
-		const rows = [ep('S/e3.mkv', 2, [3]), item('DISC_2/t00.mkv', { match_status: 'unmatched' }), ep('S/e1.mkv', 2, [1])].map((i) => toRow(i, ROOT));
+		const rows = [
+			ep('S/e3.mkv', 2, [3]),
+			item('DISC_2/t00.mkv', { match_status: 'unmatched' }),
+			ep('S/e1.mkv', 2, [1])
+		].map((i) => toRow(i, ROOT));
 		const g = showGroups(rows);
 		expect(g.map((x) => [x.title, x.unplaced])).toEqual([
 			['DISC_2', true],
@@ -103,7 +149,14 @@ describe('labels', () => {
 });
 
 describe('audioFolders', () => {
-	const book = (title: string) => ({ provider: 'hardcover', provider_id: title, title, authors: ['Terry Pratchett'], cover_url: `${title}.jpg`, confidence: 0.95 });
+	const book = (title: string) => ({
+		provider: 'hardcover',
+		provider_id: title,
+		title,
+		authors: ['Terry Pratchett'],
+		cover_url: `${title}.jpg`,
+		confidence: 0.95
+	});
 	const rows = [
 		item('Pratchett/Mort 02.mp3', { candidate: book('Mort') }),
 		item('Pratchett/Mort 10.mp3', { candidate: book('Mort') }),
@@ -117,7 +170,11 @@ describe('audioFolders', () => {
 		expect(f.map((x) => x.label)).toEqual(['New Folder', 'Pratchett']);
 		const p = f[1];
 		expect(p.books.map((b) => b.title)).toEqual(['Mort', 'Small Gods']);
-		expect(p.books[0].rows.map((r) => r.item.file_name)).toEqual(['Mort 01.mp3', 'Mort 02.mp3', 'Mort 10.mp3']);
+		expect(p.books[0].rows.map((r) => r.item.file_name)).toEqual([
+			'Mort 01.mp3',
+			'Mort 02.mp3',
+			'Mort 10.mp3'
+		]);
 		expect(p.books[0].authors).toBe('Terry Pratchett');
 	});
 

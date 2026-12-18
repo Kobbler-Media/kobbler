@@ -54,7 +54,14 @@
 
 	async function approveAll() {
 		approvingAll = true;
-		if (await act(() => approveAllCastVoices(bookId), 'Could not approve the voices', 'Approving the remaining voices')) onChanged();
+		if (
+			await act(
+				() => approveAllCastVoices(bookId),
+				'Could not approve the voices',
+				'Approving the remaining voices'
+			)
+		)
+			onChanged();
 		approvingAll = false;
 	}
 
@@ -89,7 +96,9 @@
 				Approve the rest as they are
 			</button>
 		{:else}
-			<button type="button" class="btn btn-primary" onclick={onDone}>Next: render the audiobook</button>
+			<button type="button" class="btn btn-primary" onclick={onDone}>
+				Next: render the audiobook
+			</button>
 		{/if}
 	</header>
 
@@ -98,35 +107,74 @@
 			<CastVoiceRail {steps} {at} onSelect={select} />
 			<div class="main">
 				<div class="nav">
-					<button type="button" class="icon-btn" onclick={() => select(at - 1)} aria-label="Previous voice"><ChevronLeft size={20} /></button>
+					<button
+						type="button"
+						class="icon-btn"
+						onclick={() => select(at - 1)}
+						aria-label="Previous voice"
+					>
+						<ChevronLeft size={20} />
+					</button>
 					<span class="muted">{at + 1} / {steps.length}</span>
-					<button type="button" class="icon-btn" onclick={() => select(at + 1)} aria-label="Next voice"><ChevronRight size={20} /></button>
+					<button
+						type="button"
+						class="icon-btn"
+						onclick={() => select(at + 1)}
+						aria-label="Next voice"
+					>
+						<ChevronRight size={20} />
+					</button>
 					<span class="spacer"></span>
 					{#if nextOpen >= 0 && nextOpen !== at}
-						<button type="button" class="btn btn-quiet btn-sm" onclick={() => select(nextOpen)}>Next to approve</button>
+						<button type="button" class="btn btn-quiet btn-sm" onclick={() => select(nextOpen)}>
+							Next to approve
+						</button>
 					{/if}
 				</div>
 				<div class="card">
 					<CastCharacterSummary character={current.character}>
 						{#snippet actions()}
-							<button type="button" class="btn btn-quiet btn-sm" aria-expanded={editing} onclick={() => (editing = !editing)}>
+							<button
+								type="button"
+								class="btn btn-quiet btn-sm"
+								aria-expanded={editing}
+								onclick={() => (editing = !editing)}
+							>
 								{editing ? 'Close' : 'Edit character'}
 							</button>
 						{/snippet}
 					</CastCharacterSummary>
 					{#if current.sharedWith.length > 0}
 						<p class="shared muted">
-							<Users size={16} /> A shared voice for small parts; it also reads {current.sharedWith.map((c) => c.name).join(', ')}.
+							<Users size={16} /> A shared voice for small parts; it also reads {current.sharedWith
+								.map((c) => c.name)
+								.join(', ')}.
 						</p>
 					{/if}
 					{#if editing}
-						<CastCharacterEdit {bookId} character={current.character} others={cast.characters} {onChanged} onClose={() => (editing = false)} />
+						<CastCharacterEdit
+							{bookId}
+							character={current.character}
+							others={cast.characters}
+							{onChanged}
+							onClose={() => (editing = false)}
+						/>
 					{/if}
 				</div>
 				{#if current.voice}
-					<CastVoiceStep {bookId} character={current.character} voice={current.voice} presets={cast.presets} {onChanged} onApproved={advance} />
+					<CastVoiceStep
+						{bookId}
+						character={current.character}
+						voice={current.voice}
+						presets={cast.presets}
+						{onChanged}
+						onApproved={advance}
+					/>
 				{:else}
-					<p class="muted">No voice has been designed for {current.character.name} yet. Rerun the cast pass from the menu to design one.</p>
+					<p class="muted">
+						No voice has been designed for {current.character.name} yet. Rerun the cast pass from the
+						menu to design one.
+					</p>
 				{/if}
 			</div>
 		</div>

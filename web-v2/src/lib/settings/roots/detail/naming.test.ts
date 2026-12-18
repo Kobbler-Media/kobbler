@@ -1,5 +1,16 @@
 import { describe, expect, it } from 'vitest';
-import { DEFAULT_TEMPLATE, effectiveTemplate, SAMPLES, TOKENS, insertAt, previewSegments, renderTemplate, templateToSave, tokenText, unknownTokens } from './naming.js';
+import {
+	DEFAULT_TEMPLATE,
+	effectiveTemplate,
+	SAMPLES,
+	TOKENS,
+	insertAt,
+	previewSegments,
+	renderTemplate,
+	templateToSave,
+	tokenText,
+	unknownTokens
+} from './naming.js';
 
 describe('renderTemplate', () => {
 	it.each([
@@ -15,9 +26,28 @@ describe('renderTemplate', () => {
 // Expected paths match the server tests in api/src/media_root_naming.rs.
 describe('previewSegments', () => {
 	it.each([
-		[DEFAULT_TEMPLATE.tv, { show_title: 'Breaking Bad', year: 2008, season: 2, episode: 5, episode_title: 'Breakage', ext: 'mkv' }, ['Breaking Bad (2008)', 'Season 02', 'Breaking Bad - S02E05 - Breakage.mkv']],
-		[DEFAULT_TEMPLATE.tv, { show_title: 'Lost', season: 1, episode: 3, ext: 'mkv' }, ['Lost', 'Season 01', 'Lost - S01E03.mkv']],
-		[DEFAULT_TEMPLATE.movie, { title: 'Alien: Covenant', year: 2017, ext: 'mp4' }, ['Alien - Covenant (2017)', 'Alien - Covenant (2017).mp4']],
+		[
+			DEFAULT_TEMPLATE.tv,
+			{
+				show_title: 'Breaking Bad',
+				year: 2008,
+				season: 2,
+				episode: 5,
+				episode_title: 'Breakage',
+				ext: 'mkv'
+			},
+			['Breaking Bad (2008)', 'Season 02', 'Breaking Bad - S02E05 - Breakage.mkv']
+		],
+		[
+			DEFAULT_TEMPLATE.tv,
+			{ show_title: 'Lost', season: 1, episode: 3, ext: 'mkv' },
+			['Lost', 'Season 01', 'Lost - S01E03.mkv']
+		],
+		[
+			DEFAULT_TEMPLATE.movie,
+			{ title: 'Alien: Covenant', year: 2017, ext: 'mp4' },
+			['Alien - Covenant (2017)', 'Alien - Covenant (2017).mp4']
+		],
 		['{series}/{title}.{ext}', { title: 'Hail Mary', ext: 'epub' }, ['Hail Mary.epub']],
 		['{title}.{ext}', { title: 'What?' }, ['What']]
 	])('%s', (t, data, want) => expect(previewSegments(t, data)).toEqual(want));
@@ -69,5 +99,7 @@ describe('insertAt', () => {
 		['ab', 1, 'X', 'aXb', 2],
 		['ab', 99, 'X', 'abX', 3],
 		['ab', -1, 'X', 'Xab', 1]
-	])('%s @%i', (t, at, tok, want, caret) => expect(insertAt(t, at, tok)).toEqual({ text: want, caret }));
+	])('%s @%i', (t, at, tok, want, caret) =>
+		expect(insertAt(t, at, tok)).toEqual({ text: want, caret })
+	);
 });

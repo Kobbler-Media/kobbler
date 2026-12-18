@@ -5,7 +5,16 @@
 	import Art from '#lib/ui/Art.svelte';
 	import Segmented from '#lib/manage/Segmented.svelte';
 	import CalendarCard from '#lib/manage/CalendarCard.svelte';
-	import { byDate, iso, monthGrid, monthLabel, shiftDate, shiftMonth, weekLabel, weekOf } from '#lib/manage/calendar.js';
+	import {
+		byDate,
+		iso,
+		monthGrid,
+		monthLabel,
+		shiftDate,
+		shiftMonth,
+		weekLabel,
+		weekOf
+	} from '#lib/manage/calendar.js';
 	import { setQuery } from '#lib/manage/query.js';
 	import { appLink } from '#lib/media/links.js';
 	import { episodeLabel } from '#lib/media/format.js';
@@ -31,12 +40,19 @@
 
 	function step(dir: number) {
 		picked = null;
-		void setQuery({ date: data.view === 'week' ? shiftDate(data.date, dir * 7) : shiftMonth(data.date, dir) });
+		void setQuery({
+			date: data.view === 'week' ? shiftDate(data.date, dir * 7) : shiftMonth(data.date, dir)
+		});
 	}
-	const toggleKind = (k: string) => (kinds = kinds.includes(k) ? kinds.filter((x) => x !== k) : [...kinds, k]);
+	const toggleKind = (k: string) =>
+		(kinds = kinds.includes(k) ? kinds.filter((x) => x !== k) : [...kinds, k]);
 	const dayName = (date: string, style: 'long' | 'short' = 'long') => {
 		const [yy, mm, dd] = date.split('-').map(Number);
-		return new Date(yy, mm - 1, dd).toLocaleDateString('en-GB', { weekday: style, day: 'numeric', month: style === 'long' ? 'long' : 'short' });
+		return new Date(yy, mm - 1, dd).toLocaleDateString('en-GB', {
+			weekday: style,
+			day: 'numeric',
+			month: style === 'long' ? 'long' : 'short'
+		});
 	};
 </script>
 
@@ -48,7 +64,11 @@
 			<li>
 				<a href={appLink(it.link)}>
 					<span class="thumb"><Art src={it.image_url} alt="" seed={it.title} ratio="2 / 3" /></span>
-					<span class="txt"><strong>{it.title}</strong>{#if it.subtitle}<span class="muted">{episodeLabel(it.subtitle)}</span>{/if}</span>
+					<span class="txt">
+						<strong>{it.title}</strong>{#if it.subtitle}<span class="muted">
+								{episodeLabel(it.subtitle)}
+							</span>{/if}
+					</span>
 				</a>
 			</li>
 		{/each}
@@ -58,19 +78,37 @@
 <div class="page">
 	<header class="page-head">
 		<h1>Calendar</h1>
-		<Segmented label="View" value={data.view} onchange={(v) => setQuery({ view: v === 'month' ? null : v })} options={[{ id: 'month', label: 'Month' }, { id: 'week', label: 'Week' }]} />
+		<Segmented
+			label="View"
+			value={data.view}
+			onchange={(v) => setQuery({ view: v === 'month' ? null : v })}
+			options={[
+				{ id: 'month', label: 'Month' },
+				{ id: 'week', label: 'Week' }
+			]}
+		/>
 	</header>
 
 	<div class="bar">
 		<div class="nav">
-			<button class="icon-btn ringed" aria-label="Previous {data.view}" onclick={() => step(-1)}><ChevronLeft size={20} /></button>
+			<button class="icon-btn ringed" aria-label="Previous {data.view}" onclick={() => step(-1)}>
+				<ChevronLeft size={20} />
+			</button>
 			<h2>{data.view === 'week' ? weekLabel(week) : monthLabel(data.date)}</h2>
-			<button class="icon-btn ringed" aria-label="Next {data.view}" onclick={() => step(1)}><ChevronRight size={20} /></button>
+			<button class="icon-btn ringed" aria-label="Next {data.view}" onclick={() => step(1)}>
+				<ChevronRight size={20} />
+			</button>
 			<button class="btn btn-quiet btn-sm" onclick={() => setQuery({ date: null })}>Today</button>
 		</div>
 		<div class="kinds" role="group" aria-label="Show">
 			{#each KINDS as k (k.id)}
-				<button class="chip" aria-pressed={kinds.length === 0 || kinds.includes(k.id)} onclick={() => toggleKind(k.id)}>{k.label}</button>
+				<button
+					class="chip"
+					aria-pressed={kinds.length === 0 || kinds.includes(k.id)}
+					onclick={() => toggleKind(k.id)}
+				>
+					{k.label}
+				</button>
 			{/each}
 		</div>
 	</div>
@@ -82,7 +120,9 @@
 				<section class="wday" class:today={d.today}>
 					<h3>{dayName(d.date, 'short')}</h3>
 					{#if items.length}
-						<div class="cards">{#each items as it (it.id)}<CalendarCard item={it} />{/each}</div>
+						<div class="cards">
+							{#each items as it (it.id)}<CalendarCard item={it} />{/each}
+						</div>
 					{:else}
 						<p class="none">Nothing</p>
 					{/if}
@@ -91,16 +131,36 @@
 		</div>
 	{:else}
 		<div class="month">
-			{#each ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'] as w (w)}<div class="wh" aria-hidden="true">{w}</div>{/each}
+			{#each ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'] as w (w)}<div
+					class="wh"
+					aria-hidden="true"
+				>
+					{w}
+				</div>{/each}
 			{#each grid as row, ri (ri)}
 				{#each row as d (d.date)}
 					{@const items = map.get(d.date) ?? []}
-					<button class="cell" class:out={!d.inMonth} class:today={d.today} class:sel={picked === d.date} disabled={!items.length} aria-label="{dayName(d.date)}: {items.length} item{items.length === 1 ? '' : 's'}" onclick={() => (picked = picked === d.date ? null : d.date)}>
+					<button
+						class="cell"
+						class:out={!d.inMonth}
+						class:today={d.today}
+						class:sel={picked === d.date}
+						disabled={!items.length}
+						aria-label="{dayName(d.date)}: {items.length} item{items.length === 1 ? '' : 's'}"
+						onclick={() => (picked = picked === d.date ? null : d.date)}
+					>
 						<span class="num">{d.day}</span>
 						<span class="posters">
-							{#each items.slice(0, 3) as it (it.id)}<span class="mini"><Art src={it.image_url} alt="" seed={it.title} ratio="2 / 3" /></span>{/each}
+							{#each items.slice(0, 3) as it (it.id)}<span class="mini">
+									<Art src={it.image_url} alt="" seed={it.title} ratio="2 / 3" />
+								</span>{/each}
 						</span>
-						{#if items.length}<span class="names">{items.slice(0, 2).map((i) => i.title).join(', ')}{items.length > 2 ? ` +${items.length - 2}` : ''}</span>{/if}
+						{#if items.length}<span class="names">
+								{items
+									.slice(0, 2)
+									.map((i) => i.title)
+									.join(', ')}{items.length > 2 ? ` +${items.length - 2}` : ''}
+							</span>{/if}
 					</button>
 				{/each}
 			{/each}

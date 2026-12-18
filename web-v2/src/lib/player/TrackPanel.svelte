@@ -22,8 +22,19 @@
 		onClose: () => void;
 	}
 
-	let { audio, activeAudio, subtitles, activeSubtitle, delay, search, onAudio, onSubtitle, onDelay, onDownloaded, onClose }: Props =
-		$props();
+	let {
+		audio,
+		activeAudio,
+		subtitles,
+		activeSubtitle,
+		delay,
+		search,
+		onAudio,
+		onSubtitle,
+		onDelay,
+		onDownloaded,
+		onClose
+	}: Props = $props();
 
 	let searching = $state(false);
 	const step = (d: number) => onDelay(Math.round((delay + d) * 10) / 10);
@@ -41,8 +52,14 @@
 				{#each audio as a (a.stream_index)}
 					{@const l = audioLabel(a)}
 					<li>
-						<button role="option" aria-selected={a.stream_index === activeAudio} onclick={() => onAudio(a.stream_index)}>
-							<span class="tick">{#if a.stream_index === activeAudio}<Check size={16} />{/if}</span>
+						<button
+							role="option"
+							aria-selected={a.stream_index === activeAudio}
+							onclick={() => onAudio(a.stream_index)}
+						>
+							<span class="tick">
+								{#if a.stream_index === activeAudio}<Check size={16} />{/if}
+							</span>
 							<span class="label"><span>{l.name}</span><small>{l.detail}</small></span>
 						</button>
 					</li>
@@ -53,16 +70,28 @@
 		<h3>Subtitles</h3>
 		<ul role="listbox" aria-label="Subtitles">
 			<li>
-				<button role="option" aria-selected={activeSubtitle === null} onclick={() => onSubtitle(null)}>
-					<span class="tick">{#if activeSubtitle === null}<Check size={16} />{/if}</span>
+				<button
+					role="option"
+					aria-selected={activeSubtitle === null}
+					onclick={() => onSubtitle(null)}
+				>
+					<span class="tick">
+						{#if activeSubtitle === null}<Check size={16} />{/if}
+					</span>
 					<span class="label"><span>Off</span></span>
 				</button>
 			</li>
 			{#each subtitles as s (s.track_id)}
 				{@const l = subtitleLabel(s)}
 				<li>
-					<button role="option" aria-selected={s.track_id === activeSubtitle} onclick={() => onSubtitle(s.track_id)}>
-						<span class="tick">{#if s.track_id === activeSubtitle}<Check size={16} />{/if}</span>
+					<button
+						role="option"
+						aria-selected={s.track_id === activeSubtitle}
+						onclick={() => onSubtitle(s.track_id)}
+					>
+						<span class="tick">
+							{#if s.track_id === activeSubtitle}<Check size={16} />{/if}
+						</span>
 						<span class="label"><span>{l.name}</span><small>{l.detail}</small></span>
 					</button>
 				</li>
@@ -73,16 +102,26 @@
 				<Search size={18} /> Find more subtitles
 			</button>
 			{#if searching}
-				{#await import('./SubtitleSearch.svelte') then { default: SubtitleSearch }}<SubtitleSearch {...search} onDownloaded={(t) => { searching = false; onDownloaded(t); }} />{/await}
+				{#await import('./SubtitleSearch.svelte') then { default: SubtitleSearch }}<SubtitleSearch
+						{...search}
+						onDownloaded={(t) => {
+							searching = false;
+							onDownloaded(t);
+						}}
+					/>{/await}
 			{/if}
 		{/if}
 	</div>
 	<footer>
 		<span>Subtitle offset</span>
 		<div class="stepper">
-			<button class="icon-btn" aria-label="Show subtitles earlier" onclick={() => step(-0.1)}><Minus size={16} /></button>
+			<button class="icon-btn" aria-label="Show subtitles earlier" onclick={() => step(-0.1)}>
+				<Minus size={16} />
+			</button>
 			<output aria-live="polite">{delay > 0 ? '+' : ''}{delay.toFixed(1)} s</output>
-			<button class="icon-btn" aria-label="Show subtitles later" onclick={() => step(0.1)}><Plus size={16} /></button>
+			<button class="icon-btn" aria-label="Show subtitles later" onclick={() => step(0.1)}>
+				<Plus size={16} />
+			</button>
 		</div>
 	</footer>
 </aside>

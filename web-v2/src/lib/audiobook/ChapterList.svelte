@@ -16,11 +16,16 @@
 
 	const available = $derived(chapterSources(chapters));
 	$effect(() => {
-		if (sources.length === 0 || !sources.every((s) => available.includes(s))) sources = available.slice(0, 1);
+		if (sources.length === 0 || !sources.every((s) => available.includes(s)))
+			sources = available.slice(0, 1);
 	});
 	const shown = $derived(chaptersFrom(chapters, sources));
 	const multiFile = $derived(new Set(shown.map((c) => c.file_id)).size > 1);
-	const fileName = (p: string) => p.split('/').pop()?.replace(/\.[^.]+$/, '') ?? p;
+	const fileName = (p: string) =>
+		p
+			.split('/')
+			.pop()
+			?.replace(/\.[^.]+$/, '') ?? p;
 
 	function toggle(s: string) {
 		if (sources.includes(s)) {
@@ -32,7 +37,13 @@
 {#if available.length > 1}
 	<div class="sources" role="group" aria-label="Chapter sources">
 		{#each available as s (s)}
-			<button class="btn btn-sm" class:btn-primary={sources.includes(s)} class:btn-quiet={!sources.includes(s)} aria-pressed={sources.includes(s)} onclick={() => toggle(s)}>
+			<button
+				class="btn btn-sm"
+				class:btn-primary={sources.includes(s)}
+				class:btn-quiet={!sources.includes(s)}
+				aria-pressed={sources.includes(s)}
+				onclick={() => toggle(s)}
+			>
 				{SOURCE_LABELS[s] ?? s}
 			</button>
 		{/each}
@@ -48,7 +59,12 @@
 				<li class="file" aria-hidden="true">{fileName(c.file_path)}</li>
 			{/if}
 			<li>
-				<button class="row" class:now={c.id === currentId} aria-current={c.id === currentId ? 'true' : undefined} onclick={() => onjump(c)}>
+				<button
+					class="row"
+					class:now={c.id === currentId}
+					aria-current={c.id === currentId ? 'true' : undefined}
+					onclick={() => onjump(c)}
+				>
 					<span class="n">{i + 1}</span>
 					<span class="t">{c.title || `Chapter ${i + 1}`}</span>
 					{#if c.id === currentId}<span class="playing">Playing</span>{/if}

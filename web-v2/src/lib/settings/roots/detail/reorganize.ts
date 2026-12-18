@@ -18,11 +18,15 @@ export interface ReorgSummary {
 	truncated: boolean;
 }
 
-export function reorgSummary(result: Record<string, unknown> | null | undefined, rootPath: string): ReorgSummary {
+export function reorgSummary(
+	result: Record<string, unknown> | null | undefined,
+	rootPath: string
+): ReorgSummary {
 	const n = (v: unknown) => (typeof v === 'number' ? v : 0);
 	const raw = Array.isArray(result?.changes) ? (result.changes as Record<string, unknown>[]) : [];
 	const targets = new Map<string, number>();
-	for (const c of raw) if (typeof c.to === 'string') targets.set(c.to, (targets.get(c.to) ?? 0) + 1);
+	for (const c of raw)
+		if (typeof c.to === 'string') targets.set(c.to, (targets.get(c.to) ?? 0) + 1);
 	return {
 		renamed: n(result?.renamed),
 		unconfirmed: n(result?.renamed_unconfirmed),
@@ -45,7 +49,11 @@ export function reorgLine(s: ReorgSummary, preview: boolean): string {
 	const files = (n: number) => `${n} ${n === 1 ? 'file' : 'files'}`;
 	if (total === 0 && s.errors === 0) return 'Every file already matches the naming template.';
 	const head = preview ? `${files(total)} would move` : `Moved ${files(total)}`;
-	const extra = [s.unconfirmed ? `${s.unconfirmed} not yet confirmed` : '', s.alreadyRight ? `${s.alreadyRight} already in place` : '', s.errors ? `${s.errors} could not be moved` : ''].filter(Boolean);
+	const extra = [
+		s.unconfirmed ? `${s.unconfirmed} not yet confirmed` : '',
+		s.alreadyRight ? `${s.alreadyRight} already in place` : '',
+		s.errors ? `${s.errors} could not be moved` : ''
+	].filter(Boolean);
 	return extra.length ? `${head} (${extra.join(', ')}).` : `${head}.`;
 }
 

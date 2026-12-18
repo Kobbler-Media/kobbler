@@ -5,7 +5,8 @@
 	import { Confirm, toasts, SectionCard } from '@koblibs/ui';
 	import { bookCoverUrl, removeDeviceBook, type DeviceBook } from '#lib/api/settings.js';
 
-	let { deviceId, type, books }: { deviceId: string; type: DeviceType; books: DeviceBook[] } = $props();
+	let { deviceId, type, books }: { deviceId: string; type: DeviceType; books: DeviceBook[] } =
+		$props();
 	let removing = $state<DeviceBook | null>(null);
 
 	async function remove(b: DeviceBook) {
@@ -26,7 +27,9 @@
 	{/if}
 	{#each books as b (b.id)}
 		<div class="row">
-			<span class="cover"><Art src={bookCoverUrl(b.id)} alt="" ratio="2 / 3" seed={b.title} /></span>
+			<span class="cover">
+				<Art src={bookCoverUrl(b.id)} alt="" ratio="2 / 3" seed={b.title} />
+			</span>
 			<span class="title">{b.title}</span>
 			<button class="btn btn-quiet btn-sm" onclick={() => (removing = b)}>Remove</button>
 		</div>

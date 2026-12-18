@@ -34,7 +34,8 @@
 		if (!text) return [];
 		const all = text.paragraphs;
 		const bySegment = new Map<number, BookCastText['lines']>();
-		for (const l of text.lines) bySegment.set(l.segment_index, [...(bySegment.get(l.segment_index) ?? []), l]);
+		for (const l of text.lines)
+			bySegment.set(l.segment_index, [...(bySegment.get(l.segment_index) ?? []), l]);
 		return all.map((p, i) => ({
 			...p,
 			newChapter: i > 0 && p.chapter_index !== all[i - 1].chapter_index,
@@ -64,7 +65,8 @@
 
 	$effect(() => {
 		void version;
-		if (focus) void load(Math.max(0, focus.segment_index - AROUND), focus.segment_index + AROUND, true);
+		if (focus)
+			void load(Math.max(0, focus.segment_index - AROUND), focus.segment_index + AROUND, true);
 	});
 
 	async function earlier() {
@@ -91,7 +93,9 @@
 			<p class="muted">Pick a line to read it in the book.</p>
 		{:else}
 			{#if !atStart}
-				<button type="button" class="more" disabled={loading} onclick={earlier}><ChevronUp size={16} /> Earlier</button>
+				<button type="button" class="more" disabled={loading} onclick={earlier}>
+					<ChevronUp size={16} /> Earlier
+				</button>
 			{/if}
 			{#each paragraphs as p (p.segment_index)}
 				{#if p.newChapter}<hr />{/if}
@@ -105,8 +109,12 @@
 								class:narrated={!who}
 								data-focus={isFocus(piece.line) || undefined}
 								style:--hue={who ? speakerHue(who.id) : null}
-								title={who?.name ?? (piece.line.not_speech ? 'Not speech' : 'Narration')}>{piece.text}</span
-							>{#if who && !who.narrator}<span class="who" style:--hue={speakerHue(who.id)}>{who.name}</span>{/if}
+								title={who?.name ?? (piece.line.not_speech ? 'Not speech' : 'Narration')}
+							>
+								{piece.text}
+							</span>{#if who && !who.narrator}<span class="who" style:--hue={speakerHue(who.id)}>
+									{who.name}
+								</span>{/if}
 						{:else}
 							{piece.text}
 						{/if}
@@ -114,7 +122,9 @@
 				</p>
 			{/each}
 			{#if !atEnd}
-				<button type="button" class="more" disabled={loading} onclick={later}><ChevronDown size={16} /> Later</button>
+				<button type="button" class="more" disabled={loading} onclick={later}>
+					<ChevronDown size={16} /> Later
+				</button>
 			{/if}
 		{/if}
 	</div>

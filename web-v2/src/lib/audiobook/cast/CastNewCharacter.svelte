@@ -7,7 +7,13 @@
 		onCancel: () => void;
 	}
 
-	let { suggested = '', action = 'Add to the cast and answer', disabled = false, onAdd, onCancel }: Props = $props();
+	let {
+		suggested = '',
+		action = 'Add to the cast and answer',
+		disabled = false,
+		onAdd,
+		onCancel
+	}: Props = $props();
 
 	// svelte-ignore state_referenced_locally
 	let name = $state(suggested);
@@ -43,7 +49,14 @@
 		/>
 	</label>
 	<div class="row">
-		<button type="button" class="btn btn-quiet grow" disabled={disabled || !name.trim()} onclick={add}>{action}</button>
+		<button
+			type="button"
+			class="btn btn-quiet grow"
+			disabled={disabled || !name.trim()}
+			onclick={add}
+		>
+			{action}
+		</button>
 		<button type="button" class="btn btn-ghost" onclick={onCancel}>Cancel</button>
 	</div>
 </div>

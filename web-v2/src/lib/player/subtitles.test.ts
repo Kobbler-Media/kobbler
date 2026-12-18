@@ -11,7 +11,8 @@ class Cue {
 	) {}
 }
 
-const vtt = (text: string) => `WEBVTT\n\n00:00:10.000 --> 00:00:12.000\n${text}\n\n00:01:00.000 --> 00:01:02.000\n${text} two\n`;
+const vtt = (text: string) =>
+	`WEBVTT\n\n00:00:10.000 --> 00:00:12.000\n${text}\n\n00:01:00.000 --> 00:01:02.000\n${text} two\n`;
 
 function track(id: string, format: PlaybackSubtitleTrack['format'] = 'vtt'): PlaybackSubtitleTrack {
 	return {

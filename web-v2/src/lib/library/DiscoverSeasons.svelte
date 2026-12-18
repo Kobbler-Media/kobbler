@@ -61,17 +61,36 @@
 				<button class="toggle" aria-expanded={open.has(n)} onclick={() => toggle(n)}>
 					<ChevronDown size={18} class={open.has(n) ? 'flip' : ''} />
 					<strong>{seasonLabel(s)}</strong>
-					<span class="muted">{joinMeta(s.episode_count ? `${s.episode_count} episodes` : null, s.air_date?.slice(0, 4))}</span>
+					<span class="muted">
+						{joinMeta(
+							s.episode_count ? `${s.episode_count} episodes` : null,
+							s.air_date?.slice(0, 4)
+						)}
+					</span>
 				</button>
 				{#if canWant}
-					<button class="btn btn-quiet btn-sm" disabled={busy !== null} onclick={() => run(`s${n}`, () => onWantSeason(s))}>
+					<button
+						class="btn btn-quiet btn-sm"
+						disabled={busy !== null}
+						onclick={() => run(`s${n}`, () => onWantSeason(s))}
+					>
 						{busy === `s${n}` ? 'Wanting…' : 'Want season'}
 					</button>
 				{/if}
 			</div>
 			{#if open.has(n)}
 				{#if failed.has(n)}
-					<p class="err">Couldn't load this season. <button class="link" onclick={() => { open.delete(n); void toggle(n); }}>Try again</button></p>
+					<p class="err">
+						Couldn't load this season. <button
+							class="link"
+							onclick={() => {
+								open.delete(n);
+								void toggle(n);
+							}}
+						>
+							Try again
+						</button>
+					</p>
 				{:else if !episodes.has(n)}
 					<p class="muted pad">Loading episodes…</p>
 				{:else if !episodes.get(n)?.length}
@@ -87,7 +106,12 @@
 									{#if ep.description}<p>{ep.description}</p>{/if}
 								</div>
 								{#if canWant}
-									<button class="btn btn-quiet btn-sm" disabled={busy !== null} onclick={() => run(`e${n}:${ep.episode_number}`, () => onWantEpisode(n, ep.episode_number))}>
+									<button
+										class="btn btn-quiet btn-sm"
+										disabled={busy !== null}
+										onclick={() =>
+											run(`e${n}:${ep.episode_number}`, () => onWantEpisode(n, ep.episode_number))}
+									>
 										{busy === `e${n}:${ep.episode_number}` ? 'Wanting…' : 'Want'}
 									</button>
 								{/if}

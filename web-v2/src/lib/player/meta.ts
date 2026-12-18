@@ -17,7 +17,11 @@ export interface PlayMeta {
 	stream?: StreamTarget;
 }
 
-export function episodeSubtitle(season: string | null | undefined, episode: string | null | undefined, title: string | null | undefined): string {
+export function episodeSubtitle(
+	season: string | null | undefined,
+	episode: string | null | undefined,
+	title: string | null | undefined
+): string {
 	const num = (v: string | null | undefined) => (v ?? '').replace(/^0+(?=\d)/, '');
 	return [season ? `S${num(season)}` : null, episode ? `E${num(episode)}` : null, title || null]
 		.filter(Boolean)
@@ -56,7 +60,9 @@ async function episode(id: string, event: boolean): Promise<PlayMeta> {
 	const show = await api.getTvShow(season.show_id);
 	return {
 		title: show.title,
-		subtitle: event ? ep.title : episodeSubtitle(season.season_identifier, ep.episode_identifier, ep.title),
+		subtitle: event
+			? ep.title
+			: episodeSubtitle(season.season_identifier, ep.episode_identifier, ep.title),
 		art: ep.still_url ?? show.backdrop_url,
 		poster: show.poster_url,
 		saved: {
@@ -78,7 +84,8 @@ async function recording(req: PlayRequest): Promise<PlayMeta> {
 	return {
 		...none,
 		title: r.title,
-		subtitle: [r.episode_number, r.episode_title, r.channel_name].filter(Boolean).join(' · ') || null,
+		subtitle:
+			[r.episode_number, r.episode_title, r.channel_name].filter(Boolean).join(' · ') || null,
 		art: r.image_url,
 		poster: null
 	};

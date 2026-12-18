@@ -32,7 +32,10 @@
 
 <Modal title="Reset password for {userName(user)}" {onClose} width="440px">
 	<form id="pw-form" class="form" onsubmit={save} novalidate>
-		<p class="muted">Apps and browsers they are already signed in on stay signed in. Sign those out under Signed-in sessions if you need to.</p>
+		<p class="muted">
+			Apps and browsers they are already signed in on stay signed in. Sign those out under Signed-in
+			sessions if you need to.
+		</p>
 		<label class="field">
 			<span>New password</span>
 			<input class="input" type="password" autocomplete="new-password" bind:value={pw} />
@@ -45,7 +48,9 @@
 	</form>
 	{#snippet footer()}
 		<button class="btn btn-quiet" type="button" onclick={onClose} disabled={busy}>Cancel</button>
-		<button class="btn btn-primary" type="submit" form="pw-form" disabled={busy}>{busy ? 'Saving…' : 'Change password'}</button>
+		<button class="btn btn-primary" type="submit" form="pw-form" disabled={busy}>
+			{busy ? 'Saving…' : 'Change password'}
+		</button>
 	{/snippet}
 </Modal>
 

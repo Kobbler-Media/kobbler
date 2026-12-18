@@ -2,9 +2,11 @@ import { describe, expect, it, vi } from 'vitest';
 import type { StremioHistoryItem, WatchHistoryItem } from '#lib/api/discover.js';
 
 vi.mock('$app/paths', () => ({
-	resolve: (id: string, params: Record<string, string> = {}) => id.replace(/\[(\w+)\]/g, (_, k) => params[k])
+	resolve: (id: string, params: Record<string, string> = {}) =>
+		id.replace(/\[(\w+)\]/g, (_, k) => params[k])
 }));
-const { excludeNext, historyHref, historyMeta, stremioVisible, titlesOf } = await import('./history.js');
+const { excludeNext, historyHref, historyMeta, stremioVisible, titlesOf } =
+	await import('./history.js');
 
 const item = (p: Partial<WatchHistoryItem>): WatchHistoryItem => ({
 	media_type: 'movie',
@@ -29,13 +31,17 @@ describe('historyHref', () => {
 
 describe('historyMeta', () => {
 	it('names every source in plain words', () => {
-		expect(historyMeta(item({ media_type: 'tv', sources: ['local', 'stremio'] }))).toBe('2021 · Series · Watched here and Stremio');
+		expect(historyMeta(item({ media_type: 'tv', sources: ['local', 'stremio'] }))).toBe(
+			'2021 · Series · Watched here and Stremio'
+		);
 	});
 });
 
 describe('titlesOf', () => {
 	it('skips titles without a TMDB id', () => {
-		expect(titlesOf([item({}), item({ tmdb_id: null }), item({ media_type: 'tv', tmdb_id: 4 })])).toEqual([
+		expect(
+			titlesOf([item({}), item({ tmdb_id: null }), item({ media_type: 'tv', tmdb_id: 4 })])
+		).toEqual([
 			{ media_type: 'movie', tmdb_id: 1 },
 			{ media_type: 'tv', tmdb_id: 4 }
 		]);
@@ -58,5 +64,7 @@ describe('stremioVisible', () => {
 		['new', '', ['Dune']],
 		['imported', '', ['Andor', 'Dune Prophecy']],
 		['all', 'dune', ['Dune', 'Dune Prophecy']]
-	] as const)('%s %s', (f, q, want) => expect(stremioVisible(all, f, q).map((i) => i.title)).toEqual(want));
+	] as const)('%s %s', (f, q, want) =>
+		expect(stremioVisible(all, f, q).map((i) => i.title)).toEqual(want)
+	);
 });

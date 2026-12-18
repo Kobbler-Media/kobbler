@@ -15,7 +15,16 @@
 		children?: Snippet;
 	}
 
-	let { rate, level, trimBars, onRate, onLevel, onTrimBars, onFixSkips = null, children }: Props = $props();
+	let {
+		rate,
+		level,
+		trimBars,
+		onRate,
+		onLevel,
+		onTrimBars,
+		onFixSkips = null,
+		children
+	}: Props = $props();
 	const RATES = [0.5, 0.75, 1, 1.25, 1.5, 2];
 </script>
 
@@ -23,18 +32,32 @@
 	<p class="head">Speed</p>
 	<div class="rates">
 		{#each RATES as r (r)}
-			<button role="menuitemradio" aria-checked={r === rate} class:on={r === rate} onclick={() => onRate(r)}>
+			<button
+				role="menuitemradio"
+				aria-checked={r === rate}
+				class:on={r === rate}
+				onclick={() => onRate(r)}
+			>
 				{r === 1 ? 'Normal' : `${r}×`}
 			</button>
 		{/each}
 	</div>
 	<hr />
 	<button role="menuitemcheckbox" aria-checked={level} class="row" onclick={() => onLevel(!level)}>
-		<span class="tick">{#if level}<Check size={16} />{/if}</span> Even out volume
+		<span class="tick">
+			{#if level}<Check size={16} />{/if}
+		</span> Even out volume
 	</button>
 	{#if trimBars !== null}
-		<button role="menuitemcheckbox" aria-checked={trimBars} class="row" onclick={() => onTrimBars(!trimBars)}>
-			<span class="tick">{#if trimBars}<Check size={16} />{/if}</span> Trim black bars
+		<button
+			role="menuitemcheckbox"
+			aria-checked={trimBars}
+			class="row"
+			onclick={() => onTrimBars(!trimBars)}
+		>
+			<span class="tick">
+				{#if trimBars}<Check size={16} />{/if}
+			</span> Trim black bars
 		</button>
 	{/if}
 	{@render children?.()}

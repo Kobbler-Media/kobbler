@@ -63,7 +63,8 @@ export function voiceGroup(s: VoiceStep): string {
 
 /** What sets this voice apart from the character's other ones, shown under the name. */
 export function voiceNote(s: VoiceStep): string {
-	const from = s.voice && s.voice.from_chapter > 0 ? `From chapter ${s.voice.from_chapter + 1}` : '';
+	const from =
+		s.voice && s.voice.from_chapter > 0 ? `From chapter ${s.voice.from_chapter + 1}` : '';
 	const pool = s.sharedWith.length > 0 ? `Shared with ${s.sharedWith.length} more` : '';
 	return [from, pool].filter(Boolean).join(' · ');
 }

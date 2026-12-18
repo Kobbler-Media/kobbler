@@ -32,7 +32,9 @@
 			toasts.show(fact ? 'Corrected' : 'Added to memory');
 			onClose();
 		} catch (e) {
-			if (e instanceof ApiError && [400, 409, 422].includes(e.status)) error = e.message.charAt(0).toUpperCase() + e.message.slice(1).replace(/\s+—\s+/g, ', ') + '.';
+			if (e instanceof ApiError && [400, 409, 422].includes(e.status))
+				error =
+					e.message.charAt(0).toUpperCase() + e.message.slice(1).replace(/\s+—\s+/g, ', ') + '.';
 			else toasts.error(fact ? 'Could not save that' : 'Could not add that', e);
 		} finally {
 			saving = false;
@@ -51,12 +53,20 @@
 		</label>
 		<label class="field">
 			<span class="label">What it should remember</span>
-			<input class="input" bind:value maxlength="200" placeholder="70s horror, slow burns" autocomplete="off" />
+			<input
+				class="input"
+				bind:value
+				maxlength="200"
+				placeholder="70s horror, slow burns"
+				autocomplete="off"
+			/>
 		</label>
 		{#if error}<p class="err" role="alert">{error}</p>{/if}
 	</DialogForm>
 	{#snippet footer()}
 		<button class="btn btn-quiet" onclick={onClose} disabled={saving}>Cancel</button>
-		<button class="btn btn-primary" type="submit" form="fact-form" disabled={saving}>{saving ? 'Saving…' : fact ? 'Save' : 'Add'}</button>
+		<button class="btn btn-primary" type="submit" form="fact-form" disabled={saving}>
+			{saving ? 'Saving…' : fact ? 'Save' : 'Add'}
+		</button>
 	{/snippet}
 </Modal>

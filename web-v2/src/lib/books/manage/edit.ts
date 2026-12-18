@@ -49,13 +49,23 @@ export function editPayload(f: EditForm, book: Book) {
 	};
 	if (title !== book.title) out.title = title;
 	const authors = list(f.authors);
-	if (authors.length && !same(authors, book.authors.map((a) => a.name))) out.authors = authors.map((name) => ({ name }));
+	if (
+		authors.length &&
+		!same(
+			authors,
+			book.authors.map((a) => a.name)
+		)
+	)
+		out.authors = authors.map((name) => ({ name }));
 	const series = f.series.trim();
 	if (series && (series !== book.series_name || idx !== (book.series_index ?? null))) {
 		out.series_name = series;
 		if (idx !== null) out.series_index = idx;
 	}
-	const set = <K extends 'publisher' | 'pubdate' | 'language' | 'description'>(k: K, v: string | undefined) => {
+	const set = <K extends 'publisher' | 'pubdate' | 'language' | 'description'>(
+		k: K,
+		v: string | undefined
+	) => {
 		if (v !== undefined) out[k] = v;
 	};
 	set('publisher', changed(f.publisher, book.publisher));

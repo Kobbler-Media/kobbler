@@ -13,18 +13,26 @@
 	let { offer, countdown, onJump, onStay }: Props = $props();
 	const where = $derived(
 		offer.episode
-			? episodeSubtitle(offer.episode.season_identifier, offer.episode.episode_identifier, offer.episode.title)
+			? episodeSubtitle(
+					offer.episode.season_identifier,
+					offer.episode.episode_identifier,
+					offer.episode.title
+				)
 			: (offer.movie_title ?? null)
 	);
 </script>
 
 <div class="handoff" role="alertdialog" aria-label="Continue from another device">
 	<p>
-		<strong>{offer.client_label ?? 'Another device'}</strong> got to {formatClock(offer.position_seconds)}{where ? ` in ${where}` : ''}.
+		<strong>{offer.client_label ?? 'Another device'}</strong> got to {formatClock(
+			offer.position_seconds
+		)}{where ? ` in ${where}` : ''}.
 	</p>
 	<div class="actions">
 		<button class="btn btn-primary btn-sm" onclick={onJump}>Continue from there</button>
-		<button class="btn btn-ghost btn-sm" onclick={onStay}>Stay here{countdown !== null ? ` (${countdown})` : ''}</button>
+		<button class="btn btn-ghost btn-sm" onclick={onStay}>
+			Stay here{countdown !== null ? ` (${countdown})` : ''}
+		</button>
 	</div>
 </div>
 

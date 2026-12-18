@@ -5,7 +5,14 @@
 	let { tile, fill = false }: { tile: AudiobookTile; fill?: boolean } = $props();
 </script>
 
-<a class="card" class:fill href={tile.href} aria-label={[tile.title, tile.meta, tile.progress ? `${Math.round(tile.progress)}% listened` : ''].filter(Boolean).join(', ')}>
+<a
+	class="card"
+	class:fill
+	href={tile.href}
+	aria-label={[tile.title, tile.meta, tile.progress ? `${Math.round(tile.progress)}% listened` : '']
+		.filter(Boolean)
+		.join(', ')}
+>
 	<Art src={tile.cover} alt="" ratio="1 / 1" seed={tile.title} />
 	<span class="scrim">
 		<span class="t">{tile.title}</span>

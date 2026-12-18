@@ -32,7 +32,13 @@ export const COMBINE = 'combine';
 /** The value in the form matches no option: someone typed it. */
 export const EDITED = 'edited';
 
-const asList = (v: unknown): string[] => (Array.isArray(v) ? v.map(String).map((s) => s.trim()).filter(Boolean) : list(typeof v === 'string' ? v : ''));
+const asList = (v: unknown): string[] =>
+	Array.isArray(v)
+		? v
+				.map(String)
+				.map((s) => s.trim())
+				.filter(Boolean)
+		: list(typeof v === 'string' ? v : '');
 const asText = (v: unknown): string => (v === null || v === undefined ? '' : String(v).trim());
 const listKey = (v: unknown) =>
 	asList(v)
@@ -64,11 +70,14 @@ export function combined(lists: unknown[]): string[] {
 
 export function optionsFor(spec: FieldSpec, current: Values, sources: Source[]): Option[] {
 	const opts: Option[] = [{ id: CURRENT, label: 'Yours', value: current[spec.key] }];
-	for (const s of sources) if (!isEmpty(spec.kind, s.values[spec.key])) opts.push({ id: s.id, label: s.label, value: s.values[spec.key] });
+	for (const s of sources)
+		if (!isEmpty(spec.kind, s.values[spec.key]))
+			opts.push({ id: s.id, label: s.label, value: s.values[spec.key] });
 	if (spec.combine && spec.kind === 'list') {
 		const filled = opts.filter((o) => !isEmpty('list', o.value));
 		const all = combined(filled.map((o) => o.value));
-		if (filled.length > 1 && !filled.some((o) => same('list', o.value, all))) opts.push({ id: COMBINE, label: 'All of them combined', value: all });
+		if (filled.length > 1 && !filled.some((o) => same('list', o.value, all)))
+			opts.push({ id: COMBINE, label: 'All of them combined', value: all });
 	}
 	return opts;
 }
@@ -78,7 +87,11 @@ export function pickedOption(spec: FieldSpec, value: unknown, opts: Option[]): s
 }
 
 /** Rows for the fields some source disagrees on; the rest are listed as the same everywhere. */
-export function compareRows(specs: FieldSpec[], current: Values, sources: Source[]): { rows: FieldSpec[]; same: FieldSpec[] } {
+export function compareRows(
+	specs: FieldSpec[],
+	current: Values,
+	sources: Source[]
+): { rows: FieldSpec[]; same: FieldSpec[] } {
 	const rows: FieldSpec[] = [];
 	const agree: FieldSpec[] = [];
 	for (const spec of specs) {

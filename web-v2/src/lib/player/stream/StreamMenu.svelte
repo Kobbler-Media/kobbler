@@ -19,7 +19,12 @@
 	{#if showRelease && stream.option}<p class="release">{stream.option.release_title}</p>{/if}
 	<button role="menuitem" class="row" onclick={onBadCopy}>Bad copy? Play another</button>
 	{#if keep}
-		<button role="menuitem" class="row" disabled={keep.phase !== 'idle'} onclick={() => stream.sessionId && keep.keep(stream.sessionId)}>
+		<button
+			role="menuitem"
+			class="row"
+			disabled={keep.phase !== 'idle'}
+			onclick={() => stream.sessionId && keep.keep(stream.sessionId)}
+		>
 			{keep.label}
 		</button>
 		{#if keep.error}<p class="error">{keep.error}</p>{/if}

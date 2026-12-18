@@ -3,7 +3,13 @@
 	import { invalidateAll } from '$app/navigation';
 	import { createIptvProvider, updateIptvProvider } from '#lib/api/iptv.js';
 	import { toasts, EditorSheet, Switch } from '@koblibs/ui';
-	import { FORMATS, parseProviderDraft, toProviderDraft, type Provider, type ProviderDraft } from './providers.js';
+	import {
+		FORMATS,
+		parseProviderDraft,
+		toProviderDraft,
+		type Provider,
+		type ProviderDraft
+	} from './providers.js';
 
 	let { provider, onClose }: { provider?: Provider; onClose: () => void } = $props();
 
@@ -21,12 +27,19 @@
 		if (provider) await updateIptvProvider(provider.id, r.input);
 		else await createIptvProvider({ ...r.input, password: r.input.password ?? '' });
 		await invalidateAll();
-		toasts.show(editing ? `Saved ${r.input.name}` : `Added ${r.input.name}. Sync it to load its channels.`);
+		toasts.show(
+			editing ? `Saved ${r.input.name}` : `Added ${r.input.name}. Sync it to load its channels.`
+		);
 		onClose();
 	}
 </script>
 
-<EditorSheet title={editing ? `Edit ${provider?.name}` : 'Add an IPTV source'} submitLabel={editing ? 'Save' : 'Add source'} onSubmit={submit} {onClose}>
+<EditorSheet
+	title={editing ? `Edit ${provider?.name}` : 'Add an IPTV source'}
+	submitLabel={editing ? 'Save' : 'Add source'}
+	onSubmit={submit}
+	{onClose}
+>
 	<label class="wide">
 		Name
 		<input class="input" bind:value={d.name} placeholder="My IPTV service" autocomplete="off" />
@@ -34,7 +47,15 @@
 	</label>
 	<label class="wide">
 		Server address
-		<input class="input" type="url" inputmode="url" bind:value={d.url} placeholder="http://provider.example.com:8080" autocomplete="off" spellcheck="false" />
+		<input
+			class="input"
+			type="url"
+			inputmode="url"
+			bind:value={d.url}
+			placeholder="http://provider.example.com:8080"
+			autocomplete="off"
+			spellcheck="false"
+		/>
 		{#if errors.url}<span class="err" role="alert">{errors.url}</span>{/if}
 	</label>
 	<label>
@@ -44,7 +65,13 @@
 	</label>
 	<label>
 		Password
-		<input class="input" type="password" bind:value={d.password} autocomplete="new-password" placeholder={editing ? 'Unchanged' : ''} />
+		<input
+			class="input"
+			type="password"
+			bind:value={d.password}
+			autocomplete="new-password"
+			placeholder={editing ? 'Unchanged' : ''}
+		/>
 		{#if errors.password}<span class="err" role="alert">{errors.password}</span>{/if}
 	</label>
 	<label>
@@ -55,7 +82,15 @@
 	</label>
 	<label>
 		Sync every (hours)
-		<input class="input" type="number" min="1" max="168" step="1" inputmode="numeric" bind:value={d.hours} />
+		<input
+			class="input"
+			type="number"
+			min="1"
+			max="168"
+			step="1"
+			inputmode="numeric"
+			bind:value={d.hours}
+		/>
 		{#if errors.hours}<span class="err" role="alert">{errors.hours}</span>{/if}
 	</label>
 	{#if editing}

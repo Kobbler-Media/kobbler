@@ -31,10 +31,17 @@
 
 	async function run() {
 		busy = true;
-		const r = await deleteTitles(bulkDeleteTitles, kind, confirmed.map((t) => t.id), deleteFiles, (n) => (done = n));
+		const r = await deleteTitles(
+			bulkDeleteTitles,
+			kind,
+			confirmed.map((t) => t.id),
+			deleteFiles,
+			(n) => (done = n)
+		);
 		busy = false;
 		const freed = r.bytes_freed > 0 ? `, freed ${formatBytes(r.bytes_freed)}` : '';
-		if (r.error) toasts.error(`Deleted ${plural(r.deleted)}${freed}, then stopped`, new Error(r.error));
+		if (r.error)
+			toasts.error(`Deleted ${plural(r.deleted)}${freed}, then stopped`, new Error(r.error));
 		else toasts.show(`Deleted ${plural(r.deleted)}${freed}`);
 		onDeleted();
 		failed = r.failed;
@@ -42,12 +49,20 @@
 	}
 </script>
 
-<Modal title={failed.length ? 'Some were not deleted' : `Delete ${plural(confirmed.length)}?`} onClose={() => !busy && onClose()} width="520px">
+<Modal
+	title={failed.length ? 'Some were not deleted' : `Delete ${plural(confirmed.length)}?`}
+	onClose={() => !busy && onClose()}
+	width="520px"
+>
 	<ul class="titles">
 		{#if failed.length}
-			{#each failed as f (f.id)}<li><span>{f.title}</span><span class="reason">{f.reason}</span></li>{/each}
+			{#each failed as f (f.id)}<li>
+					<span>{f.title}</span><span class="reason">{f.reason}</span>
+				</li>{/each}
 		{:else}
-			{#each confirmed as t (t.id)}<li><span>{t.title}</span><span class="muted">{formatBytes(t.size_bytes) || 'No files'}</span></li>{/each}
+			{#each confirmed as t (t.id)}<li>
+					<span>{t.title}</span><span class="muted">{formatBytes(t.size_bytes) || 'No files'}</span>
+				</li>{/each}
 		{/if}
 	</ul>
 	{#if !failed.length}
@@ -67,7 +82,11 @@
 		{:else}
 			<button class="btn btn-quiet" onclick={onClose} disabled={busy}>Cancel</button>
 			<button class="btn btn-danger" onclick={run} disabled={busy}>
-				{busy ? `${done} of ${confirmed.length}` : deleteFiles ? 'Delete with files' : 'Remove from library'}
+				{busy
+					? `${done} of ${confirmed.length}`
+					: deleteFiles
+						? 'Delete with files'
+						: 'Remove from library'}
 			</button>
 		{/if}
 	{/snippet}

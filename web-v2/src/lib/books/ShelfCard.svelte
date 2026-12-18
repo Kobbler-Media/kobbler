@@ -8,10 +8,16 @@
 	const covers = $derived(shelf.cover_urls.slice(0, 3));
 </script>
 
-<a class="card" href={route('/shelves/[id]', { id: shelf.id })} aria-label="{shelf.name}, {plural(shelf.book_count, 'book')}">
+<a
+	class="card"
+	href={route('/shelves/[id]', { id: shelf.id })}
+	aria-label="{shelf.name}, {plural(shelf.book_count, 'book')}"
+>
 	<span class="stack" data-n={covers.length}>
 		{#each covers as c, i (c)}
-			<span class="c" style:--i={i}><Art src={c} alt="" ratio="2 / 3" seed={shelf.name + i} /></span>
+			<span class="c" style:--i={i}>
+				<Art src={c} alt="" ratio="2 / 3" seed={shelf.name + i} />
+			</span>
 		{:else}
 			<span class="c" style:--i={0}><Art alt="" ratio="2 / 3" seed={shelf.name} /></span>
 		{/each}
@@ -30,7 +36,9 @@
 		border-radius: var(--r3);
 		overflow: hidden;
 		background: var(--elev1);
-		transition: transform 0.2s var(--ease), box-shadow 0.2s;
+		transition:
+			transform 0.2s var(--ease),
+			box-shadow 0.2s;
 	}
 	.card:hover,
 	.card:focus-visible {

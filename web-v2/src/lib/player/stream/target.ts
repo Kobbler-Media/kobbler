@@ -34,7 +34,14 @@ export function discoverTarget(req: PlayRequest, d: Debrid, t: DiscoverTitle): S
 		},
 		autoCreate: {
 			...showSpec(t),
-			...(episode ? { provider: d.discover!, provider_id: req.id, season_number: d.season!, episode_number: d.episode! } : {})
+			...(episode
+				? {
+						provider: d.discover!,
+						provider_id: req.id,
+						season_number: d.season!,
+						episode_number: d.episode!
+					}
+				: {})
 		},
 		estimatedDuration: t.runtime ? t.runtime * 60 : undefined
 	};
@@ -44,13 +51,21 @@ export async function discoverMeta(req: PlayRequest, d: Debrid): Promise<PlayMet
 	const tv = req.kind === 'episode';
 	const [detail, season] = await Promise.all([
 		api.getDiscoverDetail(tv ? 'tv' : 'movie', d.discover!, req.id),
-		tv && d.season !== null ? maybe(api.getDiscoverSeason(d.discover!, req.id, d.season)) : Promise.resolve(undefined)
+		tv && d.season !== null
+			? maybe(api.getDiscoverSeason(d.discover!, req.id, d.season))
+			: Promise.resolve(undefined)
 	]);
 	const t = parseDiscoverDetail(detail);
 	const ep = season?.episodes.find((e) => e.episode_number === d.episode);
 	return {
 		title: t.title,
-		subtitle: tv ? episodeSubtitle(d.season !== null ? String(d.season) : null, d.episode !== null ? String(d.episode) : null, ep?.title) : null,
+		subtitle: tv
+			? episodeSubtitle(
+					d.season !== null ? String(d.season) : null,
+					d.episode !== null ? String(d.episode) : null,
+					ep?.title
+				)
+			: null,
 		art: ep?.still_url ?? t.backdropUrl,
 		poster: t.posterUrl,
 		saved: null,

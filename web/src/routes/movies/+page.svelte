@@ -1,4 +1,6 @@
 <script lang="ts">
+  import { getAuthState } from '#lib/stores/auth.svelte.js';
+  const authState = getAuthState();
   import { onMount, onDestroy } from 'svelte';
   import { goto } from '$app/navigation';
   import { page } from '$app/state';
@@ -647,7 +649,9 @@
         movie={nav.current.data as Movie}
         onWant={handleWant}
         onUnwant={handleUnwant}
-        onSearchReleases={stats.kobload_configured ? handleSearchReleases : undefined}
+        onSearchReleases={authState.canManageContent && stats.kobload_configured
+          ? handleSearchReleases
+          : undefined}
         onCastClick={handleCastClick}
         onGenreClick={handleGenreClick}
         onExpand={handleExpandMovie}

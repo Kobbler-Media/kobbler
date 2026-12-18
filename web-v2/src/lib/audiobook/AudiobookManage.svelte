@@ -62,10 +62,12 @@
 	// A transcription can run for hours, so pick up one already under way.
 	onMount(() => {
 		for (const status of ['running', 'pending'])
-			api.getJobs({ status, job_type: 'audiobook_transcribe', exclude_routine: false, limit: 200 }).then(
-				(r) => r.jobs.forEach(track),
-				() => {}
-			);
+			api
+				.getJobs({ status, job_type: 'audiobook_transcribe', exclude_routine: false, limit: 200 })
+				.then(
+					(r) => r.jobs.forEach(track),
+					() => {}
+				);
 	});
 
 	const onJob = on('job', (e: JobEvent) => {
@@ -107,29 +109,91 @@
 
 <div class="grid">
 	<ManageCard title="Files">
-		{#if release}<p class="copy small"><span class="muted">Copy:</span> <bdi>{copyLine({ release_title: release, file_size: totalSize })}</bdi></p>{/if}
-		<p class="muted small">{joinMeta(`${files.length} ${files.length === 1 ? 'file' : 'files'}`, formatBytes(totalSize), totalTime ? formatClock(totalTime) : null)}</p>
+		{#if release}<p class="copy small">
+				<span class="muted">Copy:</span>
+				<bdi>{copyLine({ release_title: release, file_size: totalSize })}</bdi>
+			</p>{/if}
+		<p class="muted small">
+			{joinMeta(
+				`${files.length} ${files.length === 1 ? 'file' : 'files'}`,
+				formatBytes(totalSize),
+				totalTime ? formatClock(totalTime) : null
+			)}
+		</p>
 		<FileOrder bookId={book.id} {files} />
 		<div class="btns">
-			<button class="btn btn-quiet btn-sm" onclick={() => (releases = true)}>Search releases</button>
-			{#if files.length}<button class="btn btn-quiet btn-sm danger-text" onclick={() => (confirm = 'replace')}>Replace audiobook</button>{/if}
-			<button class="btn btn-quiet btn-sm danger-text" onclick={() => (confirm = 'reject')}>Reject download</button>
+			<button class="btn btn-quiet btn-sm" onclick={() => (releases = true)}>
+				Search releases
+			</button>
+			{#if files.length}<button
+					class="btn btn-quiet btn-sm danger-text"
+					onclick={() => (confirm = 'replace')}
+				>
+					Replace audiobook
+				</button>{/if}
+			<button class="btn btn-quiet btn-sm danger-text" onclick={() => (confirm = 'reject')}>
+				Reject download
+			</button>
 		</div>
 	</ManageCard>
 
 	<ManageCard title="Chapters">
 		<p class="muted small">
-			{chapters.length ? joinMeta(`${chapters.length} chapters`, sources.map((s) => SOURCE_LABELS[s] ?? s).join(', ')) : 'No chapters yet.'}
+			{chapters.length
+				? joinMeta(
+						`${chapters.length} chapters`,
+						sources.map((s) => SOURCE_LABELS[s] ?? s).join(', ')
+					)
+				: 'No chapters yet.'}
 		</p>
 		<div class="btns">
-			<button class="btn btn-primary btn-sm" disabled={!files.length} onclick={() => (editing = true)}>Edit chapters</button>
-			<button class="btn btn-quiet btn-sm" disabled={running.probe} onclick={() => job('probe', () => api.probeAudioFiles(book.id), 'Reading the files again')}>{running.probe ? 'Reading files' : 'Re-read files'}</button>
-			<button class="btn btn-quiet btn-sm" disabled={running.silence} onclick={() => job('silence', () => api.detectChapters(book.id), 'Looking for chapters in the silences')}>{running.silence ? 'Finding chapters' : 'Find from silences'}</button>
+			<button
+				class="btn btn-primary btn-sm"
+				disabled={!files.length}
+				onclick={() => (editing = true)}
+			>
+				Edit chapters
+			</button>
+			<button
+				class="btn btn-quiet btn-sm"
+				disabled={running.probe}
+				onclick={() => job('probe', () => api.probeAudioFiles(book.id), 'Reading the files again')}
+			>
+				{running.probe ? 'Reading files' : 'Re-read files'}
+			</button>
+			<button
+				class="btn btn-quiet btn-sm"
+				disabled={running.silence}
+				onclick={() =>
+					job('silence', () => api.detectChapters(book.id), 'Looking for chapters in the silences')}
+			>
+				{running.silence ? 'Finding chapters' : 'Find from silences'}
+			</button>
 			{#if status.has_audio_transcript}
-				<button class="btn btn-quiet btn-sm" disabled={running.text} onclick={() => job('text', () => api.detectTextChapters(book.id), 'Looking for chapter headings in the text')}>{running.text ? 'Finding chapters' : 'Find in the text'}</button>
+				<button
+					class="btn btn-quiet btn-sm"
+					disabled={running.text}
+					onclick={() =>
+						job(
+							'text',
+							() => api.detectTextChapters(book.id),
+							'Looking for chapter headings in the text'
+						)}
+				>
+					{running.text ? 'Finding chapters' : 'Find in the text'}
+				</button>
 			{/if}
 			{#if files.length > 1}
-				<button class="btn btn-quiet btn-sm" disabled={busy === 'gen'} onclick={() => (chapters.length ? (confirm = 'regenerate') : act('gen', () => api.generateChapters(book.id, false), 'One chapter per file'))}>One chapter per file</button>
+				<button
+					class="btn btn-quiet btn-sm"
+					disabled={busy === 'gen'}
+					onclick={() =>
+						chapters.length
+							? (confirm = 'regenerate')
+							: act('gen', () => api.generateChapters(book.id, false), 'One chapter per file')}
+				>
+					One chapter per file
+				</button>
 			{/if}
 		</div>
 		<form
@@ -137,11 +201,23 @@
 			onsubmit={(e) => {
 				e.preventDefault();
 				const a = asin.trim();
-				if (a) void act('asin', () => api.fetchAudnexusChapters(book.id, a), 'Chapters fetched from Audible').then(() => (asin = ''));
+				if (a)
+					void act(
+						'asin',
+						() => api.fetchAudnexusChapters(book.id, a),
+						'Chapters fetched from Audible'
+					).then(() => (asin = ''));
 			}}
 		>
-			<input class="input" placeholder="Audible ASIN, like B0DCFM4KGY" aria-label="Audible ASIN" bind:value={asin} />
-			<button class="btn btn-quiet btn-sm" disabled={busy === 'asin' || !asin.trim()}>{busy === 'asin' ? 'Fetching' : 'Fetch chapters'}</button>
+			<input
+				class="input"
+				placeholder="Audible ASIN, like B0DCFM4KGY"
+				aria-label="Audible ASIN"
+				bind:value={asin}
+			/>
+			<button class="btn btn-quiet btn-sm" disabled={busy === 'asin' || !asin.trim()}>
+				{busy === 'asin' ? 'Fetching' : 'Fetch chapters'}
+			</button>
 		</form>
 	</ManageCard>
 
@@ -151,31 +227,75 @@
 				<span class="grow">
 					<strong>Transcript</strong>
 					{#if running.transcribe}
-						<span class="muted small block">{percent.transcribe ? `Transcribing, ${percent.transcribe}% done` : 'Transcribing'}</span>
-						<span class="bar" role="progressbar" aria-label="Transcription" aria-valuenow={percent.transcribe ?? 0} aria-valuemin={0} aria-valuemax={100}><span style:width="{percent.transcribe ?? 0}%"></span></span>
+						<span class="muted small block">
+							{percent.transcribe ? `Transcribing, ${percent.transcribe}% done` : 'Transcribing'}
+						</span>
+						<span
+							class="bar"
+							role="progressbar"
+							aria-label="Transcription"
+							aria-valuenow={percent.transcribe ?? 0}
+							aria-valuemin={0}
+							aria-valuemax={100}
+						>
+							<span style:width="{percent.transcribe ?? 0}%"></span>
+						</span>
 					{:else}
-						<span class="muted small block">{status.has_audio_transcript ? 'Done. Read-along and search use it.' : 'Lets you read along and search what is said.'}</span>
+						<span class="muted small block">
+							{status.has_audio_transcript
+								? 'Done. Read-along and search use it.'
+								: 'Lets you read along and search what is said.'}
+						</span>
 					{/if}
 				</span>
 				{#if !running.transcribe && !status.has_audio_transcript}
-					<button class="btn btn-quiet btn-sm" onclick={() => job('transcribe', () => api.transcribeAudiobook(book.id), 'Transcription queued')}>Transcribe</button>
+					<button
+						class="btn btn-quiet btn-sm"
+						onclick={() =>
+							job('transcribe', () => api.transcribeAudiobook(book.id), 'Transcription queued')}
+					>
+						Transcribe
+					</button>
 				{:else if !running.transcribe && status.transcript_mode !== 'off'}
-					<button class="btn btn-quiet btn-sm" onclick={() => (confirm = 'retranscribe')}>Transcribe again</button>
+					<button class="btn btn-quiet btn-sm" onclick={() => (confirm = 'retranscribe')}>
+						Transcribe again
+					</button>
 				{/if}
 			</div>
 		{/if}
 		{#if hasEbook}
 			<div class="row">
-				<span><strong>Ebook text</strong><span class="muted small block">{status.has_ebook_segments ? 'Extracted.' : 'Needed for a full-cast version.'}</span></span>
+				<span>
+					<strong>Ebook text</strong><span class="muted small block">
+						{status.has_ebook_segments ? 'Extracted.' : 'Needed for a full-cast version.'}
+					</span>
+				</span>
 				{#if !status.has_ebook_segments}
-					<button class="btn btn-quiet btn-sm" disabled={running.extract} onclick={() => job('extract', () => api.extractEbookText(book.id), 'Extraction queued')}>{running.extract ? 'Extracting' : 'Extract'}</button>
+					<button
+						class="btn btn-quiet btn-sm"
+						disabled={running.extract}
+						onclick={() => job('extract', () => api.extractEbookText(book.id), 'Extraction queued')}
+					>
+						{running.extract ? 'Extracting' : 'Extract'}
+					</button>
 				{/if}
 			</div>
 		{/if}
 		{#if auth.isAdmin && hasEbook && status.full_cast_available}
 			<div class="row">
-				<span><strong>Full cast</strong><span class="muted small block">{status.has_ebook_segments ? 'A voice for every character, made from the ebook.' : 'Extract the ebook text first.'}</span></span>
-				{#if status.has_ebook_segments}<a class="btn btn-quiet btn-sm" href={route('/audiobooks/[id]/cast', { id: book.id })}>Open</a>{/if}
+				<span>
+					<strong>Full cast</strong><span class="muted small block">
+						{status.has_ebook_segments
+							? 'A voice for every character, made from the ebook.'
+							: 'Extract the ebook text first.'}
+					</span>
+				</span>
+				{#if status.has_ebook_segments}<a
+						class="btn btn-quiet btn-sm"
+						href={route('/audiobooks/[id]/cast', { id: book.id })}
+					>
+						Open
+					</a>{/if}
 			</div>
 		{/if}
 		{#if status.transcript_mode === 'off' && !status.has_audio_transcript && !hasEbook}
@@ -185,12 +305,22 @@
 
 	<ManageCard title="Details">
 		<p class="muted small">Title, authors, narrator, series and description.</p>
-		<div class="btns"><button class="btn btn-quiet btn-sm" onclick={() => (details = true)}>Edit details</button></div>
+		<div class="btns">
+			<button class="btn btn-quiet btn-sm" onclick={() => (details = true)}>Edit details</button>
+		</div>
 	</ManageCard>
 </div>
 
 {#if editing}
-	<ChapterEditor bookId={book.id} {chapters} {files} {here} {onplay} onsaved={() => void invalidateAll()} onclose={() => (editing = false)} />
+	<ChapterEditor
+		bookId={book.id}
+		{chapters}
+		{files}
+		{here}
+		{onplay}
+		onsaved={() => void invalidateAll()}
+		onclose={() => (editing = false)}
+	/>
 {/if}
 {#if details}
 	<TitleEditor adapter={bookAdapter(book, true)} onClose={() => (details = false)} />

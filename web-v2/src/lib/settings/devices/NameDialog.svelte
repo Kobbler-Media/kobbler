@@ -1,5 +1,5 @@
 <script lang="ts">
-	import { Modal } from '@koblibs/ui';
+	import { Modal, errorText } from '@koblibs/ui';
 
 	let {
 		title,
@@ -8,7 +8,14 @@
 		placeholder = '',
 		onSave,
 		onClose
-	}: { title: string; label: string; initial: string; placeholder?: string; onSave: (name: string) => Promise<void>; onClose: () => void } = $props();
+	}: {
+		title: string;
+		label: string;
+		initial: string;
+		placeholder?: string;
+		onSave: (name: string) => Promise<void>;
+		onClose: () => void;
+	} = $props();
 
 	// svelte-ignore state_referenced_locally
 	let value = $state(initial);
@@ -22,7 +29,7 @@
 		try {
 			await onSave(value.trim());
 		} catch (err) {
-			error = err instanceof Error ? err.message : 'Could not save the name.';
+			error = errorText(err, 'Could not save the name.');
 		} finally {
 			busy = false;
 		}
@@ -40,7 +47,9 @@
 	</form>
 	{#snippet footer()}
 		<button class="btn btn-quiet" type="button" onclick={onClose} disabled={busy}>Cancel</button>
-		<button class="btn btn-primary" type="submit" form="name-form" disabled={busy}>{busy ? 'Saving…' : 'Save'}</button>
+		<button class="btn btn-primary" type="submit" form="name-form" disabled={busy}>
+			{busy ? 'Saving…' : 'Save'}
+		</button>
 	{/snippet}
 </Modal>
 

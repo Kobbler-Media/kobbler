@@ -1,4 +1,10 @@
-import type { DiscoverResponse, ForYouItem, RecommendationTitle, StremioContinueItem, UpNextMediaType } from '#lib/api/discover.js';
+import type {
+	DiscoverResponse,
+	ForYouItem,
+	RecommendationTitle,
+	StremioContinueItem,
+	UpNextMediaType
+} from '#lib/api/discover.js';
 import type { WatchNextItem } from '#lib/api/types.js';
 import { discoverTile, stremioTile, watchNextTile } from '#lib/media/discover.js';
 
@@ -7,7 +13,9 @@ export type HideTarget =
 	| { kind: 'up-next'; media_type: UpNextMediaType; media_id: string };
 
 // Recommendations are keyed by TMDB id, so only TMDB movies and shows can be hidden.
-export function forYouTarget(i: Pick<ForYouItem, 'media_type' | 'provider' | 'provider_id'>): HideTarget | null {
+export function forYouTarget(
+	i: Pick<ForYouItem, 'media_type' | 'provider' | 'provider_id'>
+): HideTarget | null {
 	const id = i.provider === 'tmdb' ? Number(i.provider_id) : NaN;
 	if (!Number.isInteger(id) || (i.media_type !== 'movie' && i.media_type !== 'tv')) return null;
 	return { kind: 'for-you', title: { media_type: i.media_type, tmdb_id: id } };
@@ -43,5 +51,7 @@ export function hideLabel(t: HideTarget, title: string): string {
 }
 
 export function hiddenMessage(t: HideTarget, title: string): string {
-	return t.kind === 'for-you' ? `${title} won't be suggested again` : `${title} removed from Up next`;
+	return t.kind === 'for-you'
+		? `${title} won't be suggested again`
+		: `${title} removed from Up next`;
 }

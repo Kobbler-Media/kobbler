@@ -11,11 +11,21 @@ export function resolutionLabel(height: number): string | null {
 const METHOD: Record<PlaybackMethod, { label: string; why: string }> = {
 	direct_play: { label: 'Direct', why: 'Playing the original file' },
 	remux: { label: 'Direct stream', why: 'Original video and audio, repackaged for this browser' },
-	audio_transcode: { label: 'Audio transcoding', why: "This browser can't play the original audio, so the server converts it" },
-	video_transcode: { label: 'Transcoding', why: "This browser can't play the original video, so the server converts it" }
+	audio_transcode: {
+		label: 'Audio transcoding',
+		why: "This browser can't play the original audio, so the server converts it"
+	},
+	video_transcode: {
+		label: 'Transcoding',
+		why: "This browser can't play the original video, so the server converts it"
+	}
 };
 
-export function qualityChip(method: PlaybackMethod, height: number, live: boolean): { label: string; title: string } {
+export function qualityChip(
+	method: PlaybackMethod,
+	height: number,
+	live: boolean
+): { label: string; title: string } {
 	const m = METHOD[method] ?? METHOD.video_transcode;
 	const res = resolutionLabel(height);
 	return {

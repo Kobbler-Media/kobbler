@@ -30,7 +30,9 @@
 		failed = false;
 	});
 
-	const hue = $derived([...(seed || alt || 'x')].reduce((h, c) => (h * 33 + c.charCodeAt(0)) % 360, 40));
+	const hue = $derived(
+		[...(seed || alt || 'x')].reduce((h, c) => (h * 33 + c.charCodeAt(0)) % 360, 40)
+	);
 </script>
 
 <span class="art" style:aspect-ratio={ratio} style:--h={hue}>

@@ -11,7 +11,9 @@ export function readingLabel(status: ReadingStatus | undefined): string {
 }
 
 /** The primary action's label: progress from any device counts. */
-export function readLabel(r: Pick<ReadingData, 'status' | 'progress_percent'> | null | undefined): string {
+export function readLabel(
+	r: Pick<ReadingData, 'status' | 'progress_percent'> | null | undefined
+): string {
 	const pct = Math.round(r?.progress_percent ?? 0);
 	if (r?.status === 'finished') return 'Read again';
 	if (pct >= 1 && pct < 100) return `Continue · ${pct}%`;

@@ -30,7 +30,12 @@ export function leagueTile(l: TvShow, href: string): Tile {
 		backdrop: l.backdrop_url,
 		logo: l.logo_url,
 		meta: joinMeta(l.network, count ? `${count} events` : null),
-		status: (l.in_library_event_count ?? 0) > 0 ? 'library' : (l.wanted_event_count ?? 0) > 0 ? 'wanted' : undefined
+		status:
+			(l.in_library_event_count ?? 0) > 0
+				? 'library'
+				: (l.wanted_event_count ?? 0) > 0
+					? 'wanted'
+					: undefined
 	};
 }
 
@@ -53,8 +58,12 @@ export function anyWanted(events: Pick<TvEpisode, 'is_in_library' | 'want_status
 
 export function unwantMessage(r: UnwantResult, scope: 'league' | 'season'): string {
 	const n = r.unwanted_count;
-	const base = n ? `Removed ${n} event${n === 1 ? '' : 's'} from Wanted` : 'Nothing in this ' + scope + ' was wanted';
-	return r.auto_want_disabled ? `${base}. Automatic wanting is off for this ${scope} so they stay removed.` : base;
+	const base = n
+		? `Removed ${n} event${n === 1 ? '' : 's'} from Wanted`
+		: 'Nothing in this ' + scope + ' was wanted';
+	return r.auto_want_disabled
+		? `${base}. Automatic wanting is off for this ${scope} so they stay removed.`
+		: base;
 }
 
 /** Location aliases are stored as a map; the editor shows one "From=To" per line. */
@@ -77,8 +86,16 @@ export function parseAliases(text: string): Record<string, string> | null {
 }
 
 /** Merges the search settings into the league's sport_metadata without dropping other keys. */
-export function withSearchSettings(meta: Record<string, unknown> | null | undefined, searchTitle: string, aliases: string): Record<string, unknown> {
-	return { ...(meta ?? {}), search_title: searchTitle.trim() || null, location_aliases: parseAliases(aliases) };
+export function withSearchSettings(
+	meta: Record<string, unknown> | null | undefined,
+	searchTitle: string,
+	aliases: string
+): Record<string, unknown> {
+	return {
+		...(meta ?? {}),
+		search_title: searchTitle.trim() || null,
+		location_aliases: parseAliases(aliases)
+	};
 }
 
 export function sortedEvents<T extends Pick<TvEpisode, 'episode_sort_order'>>(events: T[]): T[] {
@@ -86,13 +103,17 @@ export function sortedEvents<T extends Pick<TvEpisode, 'episode_sort_order'>>(ev
 }
 
 /** The first event in the library not yet watched, else the first one in the library. */
-export function nextToPlay<T extends Pick<TvEpisode, 'is_in_library' | 'watched' | 'episode_sort_order'>>(events: T[]): T | undefined {
+export function nextToPlay<
+	T extends Pick<TvEpisode, 'is_in_library' | 'watched' | 'episode_sort_order'>
+>(events: T[]): T | undefined {
 	const have = sortedEvents(events).filter((e) => e.is_in_library);
 	return have.find((e) => !e.watched) ?? have[0];
 }
 
 /** Events grouped by air date in event order; undated events go last. */
-export function byAirDate<T extends Pick<TvEpisode, 'air_date' | 'episode_sort_order'>>(events: T[]): { label: string; items: T[] }[] {
+export function byAirDate<T extends Pick<TvEpisode, 'air_date' | 'episode_sort_order'>>(
+	events: T[]
+): { label: string; items: T[] }[] {
 	const groups = new Map<string, T[]>();
 	for (const e of sortedEvents(events)) {
 		const key = e.air_date ?? '';
@@ -101,7 +122,14 @@ export function byAirDate<T extends Pick<TvEpisode, 'air_date' | 'episode_sort_o
 	return [...groups.entries()]
 		.sort(([a], [b]) => (a === '' ? 1 : b === '' ? -1 : a.localeCompare(b)))
 		.map(([key, items]) => ({
-			label: key ? new Date(`${key}T12:00:00`).toLocaleDateString('en-GB', { weekday: 'short', day: 'numeric', month: 'short', year: 'numeric' }) : 'Date to be announced',
+			label: key
+				? new Date(`${key}T12:00:00`).toLocaleDateString('en-GB', {
+						weekday: 'short',
+						day: 'numeric',
+						month: 'short',
+						year: 'numeric'
+					})
+				: 'Date to be announced',
 			items
 		}));
 }

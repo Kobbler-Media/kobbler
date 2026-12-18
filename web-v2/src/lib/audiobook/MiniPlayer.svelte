@@ -14,7 +14,11 @@
 
 <div class="mini" style:left role="region" aria-label="Now playing">
 	<span class="bar" aria-hidden="true"><span style:width="{pct}%"></span></span>
-	<button class="who" onclick={() => (audio.expanded = true)} aria-label="Open the player for {book.title}">
+	<button
+		class="who"
+		onclick={() => (audio.expanded = true)}
+		aria-label="Open the player for {book.title}"
+	>
 		<span class="cover"><Art src={book.cover} alt="" ratio="1 / 1" seed={book.title} /></span>
 		<span class="text">
 			<span class="t">{book.title}</span>
@@ -23,12 +27,28 @@
 	</button>
 	<div class="ctl">
 		<span class="wide"><SkipButton seconds={-15} size={22} onclick={() => audio.skip(-15)} /></span>
-		<button class="icon-btn play" aria-label={audio.playing ? 'Pause' : 'Play'} onclick={() => audio.toggle()} disabled={audio.loading && !audio.playing}>
-			{#if audio.playing}<Pause size={22} fill="currentColor" />{:else}<Play size={22} fill="currentColor" />{/if}
+		<button
+			class="icon-btn play"
+			aria-label={audio.playing ? 'Pause' : 'Play'}
+			onclick={() => audio.toggle()}
+			disabled={audio.loading && !audio.playing}
+		>
+			{#if audio.playing}<Pause size={22} fill="currentColor" />{:else}<Play
+					size={22}
+					fill="currentColor"
+				/>{/if}
 		</button>
 		<span class="wide"><SkipButton seconds={30} size={22} onclick={() => audio.skip(30)} /></span>
-		<button class="icon-btn wide" aria-label="Expand player" onclick={() => (audio.expanded = true)}><ChevronUp size={20} /></button>
-		<button class="icon-btn" aria-label="Stop and close the player" onclick={() => audio.stop()}><X size={20} /></button>
+		<button
+			class="icon-btn wide"
+			aria-label="Expand player"
+			onclick={() => (audio.expanded = true)}
+		>
+			<ChevronUp size={20} />
+		</button>
+		<button class="icon-btn" aria-label="Stop and close the player" onclick={() => audio.stop()}>
+			<X size={20} />
+		</button>
 	</div>
 </div>
 

@@ -35,7 +35,8 @@ class CastState {
 		});
 		onMessage((msg) => {
 			if (msg.type === 'STATUS_RESPONSE') this.media = msg.payload;
-			else if (msg.type === 'POSITION_UPDATE') this.media = { ...msg.payload, volume: this.media?.volume ?? 1 };
+			else if (msg.type === 'POSITION_UPDATE')
+				this.media = { ...msg.payload, volume: this.media?.volume ?? 1 };
 		});
 	}
 

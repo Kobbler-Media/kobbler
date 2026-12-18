@@ -1,6 +1,10 @@
 import { ApiError } from '#lib/api/client.js';
 import { isStreamCaching } from '#lib/api/stream.js';
-import type { StreamResolveCachingResponse, StreamResolveResponse, StreamResolveStatusResponse } from '#lib/api/stream.js';
+import type {
+	StreamResolveCachingResponse,
+	StreamResolveResponse,
+	StreamResolveStatusResponse
+} from '#lib/api/stream.js';
 import type { PlaybackSessionResponse } from '#lib/api/types.js';
 import { CACHE_FAILURE_REASON } from './failure.js';
 
@@ -31,13 +35,18 @@ export class StreamAbortedError extends Error {
 export function cachingNote(progress: number, elapsedMs: number, provider?: string): string {
 	const who = provider?.trim() || 'your debrid service';
 	if (progress > 0) return `Downloading on ${who}`;
-	if (elapsedMs >= CACHING_QUEUED_AFTER_MS) return `Waiting in line on ${who}. It hasn't started downloading yet.`;
+	if (elapsedMs >= CACHING_QUEUED_AFTER_MS)
+		return `Waiting in line on ${who}. It hasn't started downloading yet.`;
 	return `Asking ${who} to fetch it`;
 }
 
-export function waitForCache(caching: StreamResolveCachingResponse, d: CacheWaitDeps): Promise<PlaybackSessionResponse> {
+export function waitForCache(
+	caching: StreamResolveCachingResponse,
+	d: CacheWaitDeps
+): Promise<PlaybackSessionResponse> {
 	const started = Date.now();
-	const report = (progress: number) => d.onProgress({ progress, note: cachingNote(progress, Date.now() - started, d.provider) });
+	const report = (progress: number) =>
+		d.onProgress({ progress, note: cachingNote(progress, Date.now() - started, d.provider) });
 	return new Promise((resolve, reject) => {
 		let timer: ReturnType<typeof setTimeout> | undefined;
 		const onAbort = () => {
@@ -56,7 +65,9 @@ export function waitForCache(caching: StreamResolveCachingResponse, d: CacheWait
 				if (d.signal.aborted) return;
 				if (status.status === 'error') {
 					const message = status.message ?? 'The download failed on your debrid service.';
-					return settle(() => reject(new ApiError(502, message, CACHE_FAILURE_REASON, status.message)));
+					return settle(() =>
+						reject(new ApiError(502, message, CACHE_FAILURE_REASON, status.message))
+					);
 				}
 				if (status.status === 'ready') {
 					report(1);

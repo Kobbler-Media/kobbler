@@ -7,7 +7,10 @@ const { auth } = await import('./auth.svelte.js');
 
 const me = { id: 'u', email: 'a@b', role: 'admin', is_kids: false };
 const answer = (status: number) =>
-	vi.stubGlobal('fetch', vi.fn(async () => new Response(status === 200 ? JSON.stringify(me) : '', { status })));
+	vi.stubGlobal(
+		'fetch',
+		vi.fn(async () => new Response(status === 200 ? JSON.stringify(me) : '', { status }))
+	);
 
 describe('auth.refresh', () => {
 	afterEach(() => {

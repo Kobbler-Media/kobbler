@@ -13,6 +13,12 @@ describe('forTunerProfiles', () => {
 		expect(run).toHaveBeenCalledTimes(calls ? 1 : 0);
 	});
 	it('rethrows failures for tuner profiles', async () => {
-		await expect(forTunerProfiles(() => Promise.reject(new Error('x')), 0, async () => 'admin')).rejects.toThrow('x');
+		await expect(
+			forTunerProfiles(
+				() => Promise.reject(new Error('x')),
+				0,
+				async () => 'admin'
+			)
+		).rejects.toThrow('x');
 	});
 });

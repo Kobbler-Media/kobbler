@@ -9,7 +9,11 @@
 	import RowMenu from '#lib/manage/MoreMenu.svelte';
 	import SyncLink from './SyncLink.svelte';
 
-	let { device, showOpen = false, onRemoved }: { device: DeviceSummary; showOpen?: boolean; onRemoved?: () => void } = $props();
+	let {
+		device,
+		showOpen = false,
+		onRemoved
+	}: { device: DeviceSummary; showOpen?: boolean; onRemoved?: () => void } = $props();
 
 	let renaming = $state(false);
 	let asking = $state<'rotate' | 'remove' | null>(null);
@@ -49,7 +53,9 @@
 </script>
 
 <RowMenu label="Actions for {title}">
-	{#if showOpen}<a role="menuitem" href={route('/settings/devices/[id]', { id: device.id })}>Details and books</a>{/if}
+	{#if showOpen}<a role="menuitem" href={route('/settings/devices/[id]', { id: device.id })}>
+			Details and books
+		</a>{/if}
 	<button role="menuitem" onclick={() => (renaming = true)}>Rename…</button>
 	{#if usesSyncLink(device.device_type)}
 		<button role="menuitem" onclick={resync}>Sync everything again</button>
@@ -60,7 +66,14 @@
 </RowMenu>
 
 {#if renaming}
-	<NameDialog title="Rename device" label="Name" initial={device.name ?? ''} placeholder="Kobo Libra 2" onSave={rename} onClose={() => (renaming = false)} />
+	<NameDialog
+		title="Rename device"
+		label="Name"
+		initial={device.name ?? ''}
+		placeholder="Kobo Libra 2"
+		onSave={rename}
+		onClose={() => (renaming = false)}
+	/>
 {/if}
 
 {#if asking === 'rotate'}

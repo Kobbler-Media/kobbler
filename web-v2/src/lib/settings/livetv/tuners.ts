@@ -12,9 +12,15 @@ function count(n: number, one: string, many = `${one}s`): string {
 export function tunerMeta(t: LivetvTuner, advanced: boolean, now = Date.now()): string[] {
 	const parts: string[] = [];
 	if (t.model_number && t.model_number !== t.friendly_name) parts.push(t.model_number);
-	parts.push(t.channel_count ? `${count(t.channel_count, 'channel')}, ${t.enabled_channel_count} shown` : 'No channels yet');
+	parts.push(
+		t.channel_count
+			? `${count(t.channel_count, 'channel')}, ${t.enabled_channel_count} shown`
+			: 'No channels yet'
+	);
 	parts.push(t.last_scan_at ? `Scanned ${since(t.last_scan_at, now)}` : 'Never scanned');
-	parts.push(t.last_guide_sync_at ? `Guide synced ${since(t.last_guide_sync_at, now)}` : 'Guide never synced');
+	parts.push(
+		t.last_guide_sync_at ? `Guide synced ${since(t.last_guide_sync_at, now)}` : 'Guide never synced'
+	);
 	parts.push(`${t.leases_in_use} of ${count(t.tuner_count, 'tuner')} in use`);
 	if (advanced) {
 		parts.push(t.base_url, `Device ${t.device_id}`);
@@ -60,6 +66,8 @@ export function parseRemoveConflict(message: string): RemoveConflict {
 
 export function conflictText(name: string, c: RemoveConflict): string {
 	const recs = c.recordings ? count(c.recordings, 'recording') : 'Recordings';
-	const live = c.capturing ? ` ${c.capturing} of them ${c.capturing === 1 ? 'is' : 'are'} recording right now and will stop.` : '';
+	const live = c.capturing
+		? ` ${c.capturing} of them ${c.capturing === 1 ? 'is' : 'are'} recording right now and will stop.`
+		: '';
 	return `${recs} made on ${name} would be deleted along with their video files.${live}`;
 }

@@ -11,7 +11,12 @@
 		savedUrl,
 		savedKey,
 		onready
-	}: { service: MigrationService; savedUrl: string; savedKey: string; onready: (ready: boolean) => void } = $props();
+	}: {
+		service: MigrationService;
+		savedUrl: string;
+		savedKey: string;
+		onready: (ready: boolean) => void;
+	} = $props();
 
 	const svc = $derived(SERVICES[service]);
 	// Seeded once from the saved config; afterwards the inputs and the last
@@ -24,7 +29,9 @@
 	let key = $state(savedKey);
 
 	// The preview reads the saved connection, so it is usable until the fields drift from it.
-	$effect(() => onready(!!saved.url && !!saved.key && url.trim() === saved.url && key.trim() === saved.key));
+	$effect(() =>
+		onready(!!saved.url && !!saved.key && url.trim() === saved.url && key.trim() === saved.key)
+	);
 
 	async function test() {
 		const r = await testMigrationConnection(service, url.trim(), key.trim());
@@ -36,13 +43,37 @@
 
 <div class="svc">
 	<h3>{svc.label}</h3>
-	<SettingRow label="{svc.label} address" help="For example {svc.placeholder}." field={svc.urlKey} forId="mig-{service}-url">
-		<input id="mig-{service}-url" class="input" type="text" autocomplete="off" spellcheck="false" placeholder={svc.placeholder} bind:value={url} />
+	<SettingRow
+		label="{svc.label} address"
+		help="For example {svc.placeholder}."
+		field={svc.urlKey}
+		forId="mig-{service}-url"
+	>
+		<input
+			id="mig-{service}-url"
+			class="input"
+			type="text"
+			autocomplete="off"
+			spellcheck="false"
+			placeholder={svc.placeholder}
+			bind:value={url}
+		/>
 	</SettingRow>
-	<SettingRow label="{svc.label} API key" help="In {svc.label} under Settings, General." field={svc.apiKey} forId="mig-{service}-key">
+	<SettingRow
+		label="{svc.label} API key"
+		help="In {svc.label} under Settings, General."
+		field={svc.apiKey}
+		forId="mig-{service}-key"
+	>
 		<SecretInput id="mig-{service}-key" bind:value={key} />
 	</SettingRow>
-	<ActionRow label="Connect" help="Tests the connection and saves it." button="Test and save" disabled={!url.trim() || !key.trim()} run={test} />
+	<ActionRow
+		label="Connect"
+		help="Tests the connection and saves it."
+		button="Test and save"
+		disabled={!url.trim() || !key.trim()}
+		run={test}
+	/>
 </div>
 
 <style>

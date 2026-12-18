@@ -26,11 +26,19 @@ export function letterJumpAvailable(q: LeagueQuery): boolean {
 }
 
 export function leagueListParams(q: LeagueQuery) {
-	const base = { search: q.q || undefined, wanting: q.wanting || undefined, sort: q.sort, limit: q.limit };
+	const base = {
+		search: q.q || undefined,
+		wanting: q.wanting || undefined,
+		sort: q.sort,
+		limit: q.limit
+	};
 	return q.from && letterJumpAvailable(q) ? { ...base, around: q.from, around_before: 0 } : base;
 }
 
-export function leagueUrlParams(q: LeagueQuery, patch: Record<string, string | number | undefined>) {
+export function leagueUrlParams(
+	q: LeagueQuery,
+	patch: Record<string, string | number | undefined>
+) {
 	return {
 		q: q.q || undefined,
 		show: q.wanting ? 'wanting' : undefined,

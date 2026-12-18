@@ -3,7 +3,7 @@
 	import ArrowRight from '@lucide/svelte/icons/arrow-right';
 	import { triggerMediaRootReorganize } from '#lib/api/media-roots.js';
 	import type { MediaRoot } from '#lib/api/types.js';
-	import { toasts, Confirm, SectionCard, SettingRow, Switch } from '@koblibs/ui';
+	import { toasts, Confirm, SectionCard, SettingRow, Switch, errorText } from '@koblibs/ui';
 	import { followLiveJob } from './live.js';
 	import { clashCount, reorgLine, reorgSummary, type ReorgSummary } from './reorganize.js';
 
@@ -33,7 +33,7 @@
 				await invalidateAll();
 			}
 		} catch (e) {
-			failed = e instanceof Error ? e.message : 'That did not work.';
+			failed = errorText(e, 'That did not work.');
 			toasts.error(preview ? 'Could not preview the changes' : 'Could not reorganise the files', e);
 		} finally {
 			running = '';
@@ -41,20 +41,37 @@
 	}
 </script>
 
-<SectionCard id="root-reorganise" title="Reorganise files" help="Rename and move files on disk so they match the naming template.">
-	<SettingRow label="Include files not yet confirmed" help="Also move files that are ready to add or have several possible matches.">
-		<Switch checked={unconfirmed} label="Include files not yet confirmed" disabled={!!running} onchange={(v) => (unconfirmed = v)} />
+<SectionCard
+	id="root-reorganise"
+	title="Reorganise files"
+	help="Rename and move files on disk so they match the naming template."
+>
+	<SettingRow
+		label="Include files not yet confirmed"
+		help="Also move files that are ready to add or have several possible matches."
+	>
+		<Switch
+			checked={unconfirmed}
+			label="Include files not yet confirmed"
+			disabled={!!running}
+			onchange={(v) => (unconfirmed = v)}
+		/>
 	</SettingRow>
 
 	{#if running}
-		<p class="status" role="status">{running === 'preview' ? 'Working out what would move…' : 'Moving files…'}</p>
+		<p class="status" role="status">
+			{running === 'preview' ? 'Working out what would move…' : 'Moving files…'}
+		</p>
 	{:else if failed}
 		<p class="err" role="alert">{failed}</p>
 	{:else if result}
 		{@const s = result.summary}
 		<p class="status" role="status">{reorgLine(s, result.preview)}</p>
 		{#if result.preview && clashCount(s)}
-			<p class="err">{clashCount(s)} files would get the same name, and the last one moved would replace the others on disk. Fix their matches before you reorganise.</p>
+			<p class="err">
+				{clashCount(s)} files would get the same name, and the last one moved would replace the others
+				on disk. Fix their matches before you reorganise.
+			</p>
 		{/if}
 		{#if result.preview && s.moves.length}
 			<ul class="moves">
@@ -66,20 +83,38 @@
 					</li>
 				{/each}
 			</ul>
-			{#if s.truncated}<p class="muted note">Showing the first {s.moves.length} of {s.renamed + s.unconfirmed}.</p>{/if}
+			{#if s.truncated}<p class="muted note">
+					Showing the first {s.moves.length} of {s.renamed + s.unconfirmed}.
+				</p>{/if}
 		{/if}
 	{/if}
 
 	{#snippet footer()}
-		<button type="button" class="btn btn-quiet btn-sm" disabled={!!running} onclick={() => go(true)}>{running === 'preview' ? 'Previewing…' : 'Preview changes'}</button>
-		<button type="button" class="btn btn-primary btn-sm" disabled={!!running} onclick={() => (asking = true)}>{running === 'run' ? 'Reorganising…' : 'Reorganise now'}</button>
+		<button
+			type="button"
+			class="btn btn-quiet btn-sm"
+			disabled={!!running}
+			onclick={() => go(true)}
+		>
+			{running === 'preview' ? 'Previewing…' : 'Preview changes'}
+		</button>
+		<button
+			type="button"
+			class="btn btn-primary btn-sm"
+			disabled={!!running}
+			onclick={() => (asking = true)}
+		>
+			{running === 'run' ? 'Reorganising…' : 'Reorganise now'}
+		</button>
 	{/snippet}
 </SectionCard>
 
 {#if asking}
 	<Confirm
 		title="Reorganise {root.name || 'this folder'}?"
-		message="Files on disk are renamed and moved to match the naming template{unconfirmed ? ', including files not yet confirmed' : ''}. Other apps that point at the old paths will lose track of them."
+		message="Files on disk are renamed and moved to match the naming template{unconfirmed
+			? ', including files not yet confirmed'
+			: ''}. Other apps that point at the old paths will lose track of them."
 		confirmLabel="Reorganise"
 		danger={false}
 		onCancel={() => (asking = false)}

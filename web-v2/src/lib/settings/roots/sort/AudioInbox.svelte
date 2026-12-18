@@ -10,9 +10,16 @@
 	import { asManual, audioFolders, folderStatus, type AudioBook, type SortRow } from './inbox.js';
 	import { tap } from './selection.js';
 
-	let { root, rows, onchanged }: { root: MediaRoot; rows: SortRow[]; onchanged: () => void } = $props();
+	let { root, rows, onchanged }: { root: MediaRoot; rows: SortRow[]; onchanged: () => void } =
+		$props();
 
-	const TINTS = ['var(--acc-audio)', 'var(--acc-tv)', 'var(--acc-books)', 'var(--acc-sports)', 'var(--acc-cal)'];
+	const TINTS = [
+		'var(--acc-audio)',
+		'var(--acc-tv)',
+		'var(--acc-books)',
+		'var(--acc-sports)',
+		'var(--acc-cal)'
+	];
 
 	const folders = $derived(audioFolders(rows));
 	let chosen = $state('');
@@ -54,13 +61,22 @@
 	}
 
 	function find(ids: string[], b: AudioBook | null) {
-		identifying = { ids, label: folder?.label ?? root.name, query: b?.candidate ? b.title : (folder?.label ?? '') };
+		identifying = {
+			ids,
+			label: folder?.label ?? root.name,
+			query: b?.candidate ? b.title : (folder?.label ?? '')
+		};
 	}
 
 	const intro = $derived(
-		!folder ? '' : folder.books.length > 1 ? `We found ${folder.books.length} books in this one folder. Check where each ends.` : `These ${plural(files.length, 'file')} play as one book, in this order.`
+		!folder
+			? ''
+			: folder.books.length > 1
+				? `We found ${folder.books.length} books in this one folder. Check where each ends.`
+				: `These ${plural(files.length, 'file')} play as one book, in this order.`
 	);
-	const shownFiles = (b: AudioBook) => (opened.includes(b.key) || b.rows.length <= 4 ? b.rows : b.rows.slice(0, 3));
+	const shownFiles = (b: AudioBook) =>
+		opened.includes(b.key) || b.rows.length <= 4 ? b.rows : b.rows.slice(0, 3);
 </script>
 
 <div class="audio">
@@ -70,13 +86,26 @@
 		</div>
 		{#each folders as f (f.key)}
 			{@const st = folderStatus(f)}
-			<button type="button" class="folder" class:on={f === folder} aria-current={f === folder} onclick={() => pick(f.key)}>
+			<button
+				type="button"
+				class="folder"
+				class:on={f === folder}
+				aria-current={f === folder}
+				onclick={() => pick(f.key)}
+			>
 				<span class="covers" style:width="{40 + (Math.min(f.books.length, 3) - 1) * 12}px">
-					{#each f.books.slice(0, 3) as b, i (b.key)}<span class="cv" style:left="{i * 12}px"><Art src={b.art} alt="" seed={b.title} ratio="1/1" /></span>{/each}
+					{#each f.books.slice(0, 3) as b, i (b.key)}<span class="cv" style:left="{i * 12}px">
+							<Art src={b.art} alt="" seed={b.title} ratio="1/1" />
+						</span>{/each}
 				</span>
 				<span class="ft">
 					<strong>{f.label}</strong>
-					<span class="muted">{f.books.length > 1 ? `${plural(f.books.length, 'book')} · ` : ''}{plural(f.files, 'file')}</span>
+					<span class="muted">
+						{f.books.length > 1 ? `${plural(f.books.length, 'book')} · ` : ''}{plural(
+							f.files,
+							'file'
+						)}
+					</span>
 					<StatusPill label={st.label} tone={st.tone} />
 				</span>
 			</button>
@@ -96,11 +125,20 @@
 			<div class="order">
 				<div class="segs" role="img" aria-label="Files in playing order, coloured by book">
 					{#each folder.books as b, bi (b.key)}
-						{#each b.rows as r (r.id)}<span title={r.item.file_name} style:flex-grow={Math.max(1, r.item.file_size ?? 1)} style:background={sel.includes(r.id) ? 'var(--action)' : tint(bi)}></span>{/each}
+						{#each b.rows as r (r.id)}<span
+								title={r.item.file_name}
+								style:flex-grow={Math.max(1, r.item.file_size ?? 1)}
+								style:background={sel.includes(r.id) ? 'var(--action)' : tint(bi)}
+							></span>{/each}
 					{/each}
 				</div>
 				<div class="legend">
-					{#each folder.books as b, bi (b.key)}<span><span class="dot" style:background={tint(bi)} aria-hidden="true"></span>{b.title} · {plural(b.rows.length, 'file')}</span>{/each}
+					{#each folder.books as b, bi (b.key)}<span>
+							<span class="dot" style:background={tint(bi)} aria-hidden="true"></span>{b.title} · {plural(
+								b.rows.length,
+								'file'
+							)}
+						</span>{/each}
 					<span class="muted">In file name order</span>
 				</div>
 			</div>
@@ -112,64 +150,169 @@
 						<div class="bt">
 							<strong>{b.title}</strong>
 							{#if b.authors}<span class="muted">{b.authors}</span>{/if}
-							<span class="muted small">{joinMeta(plural(b.rows.length, 'file'), formatBytes(b.rows.reduce((n, r) => n + (r.item.file_size ?? 0), 0)))}</span>
+							<span class="muted small">
+								{joinMeta(
+									plural(b.rows.length, 'file'),
+									formatBytes(b.rows.reduce((n, r) => n + (r.item.file_size ?? 0), 0))
+								)}
+							</span>
 							<span class="match" class:ok={b.rows.every((r) => r.kind === 'ready')}>
-								{b.candidate ? (b.rows.every((r) => r.kind === 'ready') ? 'Matched with confidence' : 'Check these files belong here') : 'No tags, no useful names. Search for the book.'}
+								{b.candidate
+									? b.rows.every((r) => r.kind === 'ready')
+										? 'Matched with confidence'
+										: 'Check these files belong here'
+									: 'No tags, no useful names. Search for the book.'}
 							</span>
 						</div>
-						<button type="button" class="btn btn-ghost btn-sm" onclick={() => find(b.rows.map((r) => r.id), b)}>{b.candidate ? 'Change book' : 'Find the book'}</button>
+						<button
+							type="button"
+							class="btn btn-ghost btn-sm"
+							onclick={() =>
+								find(
+									b.rows.map((r) => r.id),
+									b
+								)}
+						>
+							{b.candidate ? 'Change book' : 'Find the book'}
+						</button>
 					</div>
 					<ol class="files">
 						{#each shownFiles(b) as r, i (r.id)}
 							<li class:on={sel.includes(r.id)}>
-								<Tick on={sel.includes(r.id)} label="Select {r.item.file_name}" onclick={(e) => tick(r.id, e)} />
+								<Tick
+									on={sel.includes(r.id)}
+									label="Select {r.item.file_name}"
+									onclick={(e) => tick(r.id, e)}
+								/>
 								<button type="button" class="fb" onclick={(e) => tick(r.id, e)}>
 									<span class="n">{i + 1}</span>
 									<span class="name">{r.item.file_name}</span>
-									<span class="muted small">{r.item.file_size != null ? formatBytes(r.item.file_size) : ''}</span>
+									<span class="muted small">
+										{r.item.file_size != null ? formatBytes(r.item.file_size) : ''}
+									</span>
 								</button>
 							</li>
 						{/each}
 					</ol>
 					{#if shownFiles(b).length < b.rows.length}
-						<button type="button" class="btn btn-quiet all" onclick={() => (opened = [...opened, b.key])}>Show all {plural(b.rows.length, 'file')}</button>
+						<button
+							type="button"
+							class="btn btn-quiet all"
+							onclick={() => (opened = [...opened, b.key])}
+						>
+							Show all {plural(b.rows.length, 'file')}
+						</button>
 					{/if}
 				</div>
 				{#if bi < folder.books.length - 1 && b.candidate}
 					{@const next = folder.books[bi + 1]}
 					<div class="join">
-						<button type="button" class="btn btn-quiet btn-sm" onclick={() => act(() => matchFiles(next.rows.map((r) => r.id), asManual(b.candidate!)), 'Could not join the books')}>{next.title === b.title ? 'These are one book. Join them' : `Join ${next.title} onto ${b.title}`}</button>
+						<button
+							type="button"
+							class="btn btn-quiet btn-sm"
+							onclick={() =>
+								act(
+									() =>
+										matchFiles(
+											next.rows.map((r) => r.id),
+											asManual(b.candidate!)
+										),
+									'Could not join the books'
+								)}
+						>
+							{next.title === b.title
+								? 'These are one book. Join them'
+								: `Join ${next.title} onto ${b.title}`}
+						</button>
 					</div>
 				{/if}
 			{/each}
 
 			<div class="foot">
-				<button type="button" class="btn btn-primary" disabled={folder.books.some((b) => !b.candidate)} onclick={() => act(() => addFiles(order), 'Could not add')}>
+				<button
+					type="button"
+					class="btn btn-primary"
+					disabled={folder.books.some((b) => !b.candidate)}
+					onclick={() => act(() => addFiles(order), 'Could not add')}
+				>
 					{folder.books.length > 1 ? `Add ${folder.books.length} books` : 'Add this book'}
 				</button>
-				<button type="button" class="btn btn-ghost" onclick={() => act(() => skipFiles(order), 'Could not skip')}>Skip this folder</button>
+				<button
+					type="button"
+					class="btn btn-ghost"
+					onclick={() => act(() => skipFiles(order), 'Could not skip')}
+				>
+					Skip this folder
+				</button>
 				<span class="muted small">Shift-click selects a run of files.</span>
 			</div>
 
 			{#if sel.length}
 				<div class="bar-wrap">
-					<BulkBar label="Selected files" count="{plural(sel.length, 'file')} selected" detail={run ? 'Now tap the last file' : undefined} onClear={() => (sel = [])}>
+					<BulkBar
+						label="Selected files"
+						count="{plural(sel.length, 'file')} selected"
+						detail={run ? 'Now tap the last file' : undefined}
+						onClear={() => (sel = [])}
+					>
 						{#snippet actions()}
 							<div class="mv">
-								<button type="button" class="btn btn-primary" aria-haspopup="menu" aria-expanded={moving} onclick={() => (moving = !moving)}>Move to…</button>
-								<Menu open={moving} onClose={() => (moving = false)} label="Move the files to" placement="above" width="300px">
+								<button
+									type="button"
+									class="btn btn-primary"
+									aria-haspopup="menu"
+									aria-expanded={moving}
+									onclick={() => (moving = !moving)}
+								>
+									Move to…
+								</button>
+								<Menu
+									open={moving}
+									onClose={() => (moving = false)}
+									label="Move the files to"
+									placement="above"
+									width="300px"
+								>
 									{#each folder.books.filter((x) => x.candidate) as t (t.key)}
-										<button role="menuitem" type="button" onclick={() => act(() => matchFiles([...sel], asManual(t.candidate!)), 'Could not move the files')}>{t.title}</button>
+										<button
+											role="menuitem"
+											type="button"
+											onclick={() =>
+												act(
+													() => matchFiles([...sel], asManual(t.candidate!)),
+													'Could not move the files'
+												)}
+										>
+											{t.title}
+										</button>
 									{/each}
-									<button role="menuitem" type="button" onclick={() => find([...sel], null)}>A new book<span class="hint">Split these off and search for it</span></button>
+									<button role="menuitem" type="button" onclick={() => find([...sel], null)}>
+										A new book<span class="hint">Split these off and search for it</span>
+									</button>
 								</Menu>
 							</div>
-							<button type="button" class="btn btn-quiet" onclick={() => find([...sel], null)}>New book from these</button>
+							<button type="button" class="btn btn-quiet" onclick={() => find([...sel], null)}>
+								New book from these
+							</button>
 						{/snippet}
 						{#snippet more()}
-							<button role="menuitem" type="button" onclick={() => (run = true)}>Select a run<span class="hint">Then tap the last file</span></button>
-							<button role="menuitem" type="button" onclick={() => act(() => lookAgain([...sel]), 'Could not start a new search')}>Look again with a new search</button>
-							<button role="menuitem" type="button" onclick={() => act(() => skipFiles([...sel]), 'Could not skip')}>Leave out of the book</button>
+							<button role="menuitem" type="button" onclick={() => (run = true)}>
+								Select a run<span class="hint">Then tap the last file</span>
+							</button>
+							<button
+								role="menuitem"
+								type="button"
+								onclick={() => act(() => lookAgain([...sel]), 'Could not start a new search')}
+							>
+								Look again with a new search
+							</button>
+							<button
+								role="menuitem"
+								type="button"
+								onclick={() => act(() => skipFiles([...sel]), 'Could not skip')}
+							>
+								Leave out of the book
+							</button>
 						{/snippet}
 					</BulkBar>
 				</div>
@@ -179,11 +322,18 @@
 </div>
 
 {#if identifying}
-	<SortIdentify {root} fileIds={identifying.ids} label={identifying.label} query={identifying.query} onclose={() => (identifying = null)} ondone={() => {
-		identifying = null;
-		sel = [];
-		onchanged();
-	}} />
+	<SortIdentify
+		{root}
+		fileIds={identifying.ids}
+		label={identifying.label}
+		query={identifying.query}
+		onclose={() => (identifying = null)}
+		ondone={() => {
+			identifying = null;
+			sel = [];
+			onchanged();
+		}}
+	/>
 {/if}
 
 <style>

@@ -21,7 +21,10 @@ vi.mock('./sender.js', () => ({
 const { castState } = await import('./state.svelte.js');
 
 function position(currentTime: number) {
-	sdk.message!({ type: 'POSITION_UPDATE', payload: { currentTime, duration: 1800, paused: false } } as unknown as CastMessage);
+	sdk.message!({
+		type: 'POSITION_UPDATE',
+		payload: { currentTime, duration: 1800, paused: false }
+	} as unknown as CastMessage);
 }
 
 describe('castState: where the receiver got to outlives the session', () => {

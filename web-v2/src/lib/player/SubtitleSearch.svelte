@@ -18,7 +18,9 @@
 	let results = $state<SubtitleSearchResult[] | null>(null);
 	let fetching = $state<string | null>(null);
 
-	const sorted = $derived([...(results ?? [])].sort((a, b) => (b.download_count ?? 0) - (a.download_count ?? 0)));
+	const sorted = $derived(
+		[...(results ?? [])].sort((a, b) => (b.download_count ?? 0) - (a.download_count ?? 0))
+	);
 
 	function languageName(code: string): string {
 		try {
@@ -30,12 +32,18 @@
 
 	async function search(e: SubmitEvent) {
 		e.preventDefault();
-		const langs = languages.split(',').map((l) => l.trim()).filter(Boolean);
+		const langs = languages
+			.split(',')
+			.map((l) => l.trim())
+			.filter(Boolean);
 		if (!langs.length) return;
 		searching = true;
 		try {
 			const body = { languages: langs, forced_only: forcedOnly };
-			results = mediaType === 'movie' ? await api.searchMovieSubtitles(mediaId, body) : await api.searchEpisodeSubtitles(mediaId, body);
+			results =
+				mediaType === 'movie'
+					? await api.searchMovieSubtitles(mediaId, body)
+					: await api.searchEpisodeSubtitles(mediaId, body);
 		} catch (err) {
 			toasts.error('Subtitle search failed', err);
 		} finally {
@@ -66,11 +74,18 @@
 <form class="search" onsubmit={search}>
 	<label class="field">
 		<span>Languages</span>
-		<input class="input" bind:value={languages} placeholder="eng, spa" aria-describedby="sub-lang-help" />
+		<input
+			class="input"
+			bind:value={languages}
+			placeholder="eng, spa"
+			aria-describedby="sub-lang-help"
+		/>
 	</label>
 	<p id="sub-lang-help" class="help">Three-letter codes, separated by commas.</p>
 	<label class="check"><input type="checkbox" bind:checked={forcedOnly} /> Forced only</label>
-	<button class="btn btn-quiet btn-sm" disabled={searching}>{searching ? 'Searching' : 'Search'}</button>
+	<button class="btn btn-quiet btn-sm" disabled={searching}>
+		{searching ? 'Searching' : 'Search'}
+	</button>
 </form>
 
 {#if results}
@@ -83,12 +98,22 @@
 					<div class="info">
 						<span class="name">{languageName(r.language)}</span>
 						<span class="detail">
-							{[r.format.toUpperCase(), r.is_forced && 'Forced', r.is_hearing_impaired && 'SDH', r.provider, r.download_count ? `${r.download_count.toLocaleString()} downloads` : null]
+							{[
+								r.format.toUpperCase(),
+								r.is_forced && 'Forced',
+								r.is_hearing_impaired && 'SDH',
+								r.provider,
+								r.download_count ? `${r.download_count.toLocaleString()} downloads` : null
+							]
 								.filter(Boolean)
 								.join(' · ')}
 						</span>
 					</div>
-					<button class="btn btn-quiet btn-sm" disabled={fetching !== null} onclick={() => download(r)}>
+					<button
+						class="btn btn-quiet btn-sm"
+						disabled={fetching !== null}
+						onclick={() => download(r)}
+					>
 						{fetching === r.provider + r.id ? 'Adding' : 'Add'}
 					</button>
 				</li>

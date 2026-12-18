@@ -15,14 +15,20 @@ interface FsVideo {
 }
 
 export function isFullscreen(doc: FsDocument, video?: FsVideo | null): boolean {
-	return !!(doc.fullscreenElement ?? doc.webkitFullscreenElement) || !!video?.webkitDisplayingFullscreen;
+	return (
+		!!(doc.fullscreenElement ?? doc.webkitFullscreenElement) || !!video?.webkitDisplayingFullscreen
+	);
 }
 
 /**
  * The player container goes fullscreen where the browser allows it; iPhone
  * Safari only lets the <video> itself do so, through its native player.
  */
-export async function toggleFullscreen(doc: FsDocument, container: FsElement, video: FsVideo | null): Promise<void> {
+export async function toggleFullscreen(
+	doc: FsDocument,
+	container: FsElement,
+	video: FsVideo | null
+): Promise<void> {
 	if (isFullscreen(doc, video)) {
 		if (doc.exitFullscreen && doc.fullscreenElement) await doc.exitFullscreen();
 		else if (doc.webkitExitFullscreen && doc.webkitFullscreenElement) doc.webkitExitFullscreen();
@@ -35,5 +41,9 @@ export async function toggleFullscreen(doc: FsDocument, container: FsElement, vi
 }
 
 export function canFullscreen(container: FsElement, video: FsVideo | null): boolean {
-	return !!(container.requestFullscreen || container.webkitRequestFullscreen || video?.webkitEnterFullscreen);
+	return !!(
+		container.requestFullscreen ||
+		container.webkitRequestFullscreen ||
+		video?.webkitEnterFullscreen
+	);
 }

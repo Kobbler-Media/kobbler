@@ -1,7 +1,8 @@
 <script lang="ts">
 	import type { Snippet } from 'svelte';
 
-	let { id, onsubmit, children }: { id: string; onsubmit: () => void; children: Snippet } = $props();
+	let { id, onsubmit, children }: { id: string; onsubmit: () => void; children: Snippet } =
+		$props();
 </script>
 
 <form

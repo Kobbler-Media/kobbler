@@ -8,5 +8,10 @@
 
 <GroupPage id="notifications">
 	<AgentsSection types={data.types} agents={data.agents} />
-	<IdentitiesSection chat={data.chat} users={data.users} agents={data.agents} publicUrl={data.publicUrl} />
+	<IdentitiesSection
+		chat={data.chat}
+		users={data.users}
+		agents={data.agents}
+		publicUrl={data.publicUrl}
+	/>
 </GroupPage>

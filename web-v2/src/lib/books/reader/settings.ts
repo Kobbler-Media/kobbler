@@ -12,7 +12,13 @@ export interface ReaderSettings {
 	width: ReaderWidth;
 }
 
-export const DEFAULT_SETTINGS: ReaderSettings = { theme: 'dark', family: 'publisher', size: 100, leading: 1.6, width: 'normal' };
+export const DEFAULT_SETTINGS: ReaderSettings = {
+	theme: 'dark',
+	family: 'publisher',
+	size: 100,
+	leading: 1.6,
+	width: 'normal'
+};
 
 /** Book pages, not app chrome: the colours are the page the book is printed
  *  on, so they don't follow the app tokens. hl is the read-along highlight. */
@@ -38,7 +44,10 @@ const V1_THEME_KEY = 'kobbler-reader-theme';
 
 const clamp = (n: number, lo: number, hi: number) => Math.min(hi, Math.max(lo, n));
 
-export function normalize(raw: unknown, fallbackTheme: ReaderTheme = DEFAULT_SETTINGS.theme): ReaderSettings {
+export function normalize(
+	raw: unknown,
+	fallbackTheme: ReaderTheme = DEFAULT_SETTINGS.theme
+): ReaderSettings {
 	const r = (raw && typeof raw === 'object' ? raw : {}) as Partial<ReaderSettings>;
 	return {
 		theme: r.theme && r.theme in PAPER ? r.theme : fallbackTheme,
@@ -49,7 +58,10 @@ export function normalize(raw: unknown, fallbackTheme: ReaderTheme = DEFAULT_SET
 	};
 }
 
-export function loadSettings(store: Pick<Storage, 'getItem'>, appTheme: 'light' | 'dark'): ReaderSettings {
+export function loadSettings(
+	store: Pick<Storage, 'getItem'>,
+	appTheme: 'light' | 'dark'
+): ReaderSettings {
 	try {
 		const saved = store.getItem(KEY);
 		if (saved) return normalize(JSON.parse(saved), appTheme);
@@ -81,8 +93,12 @@ body {
 	max-width: ${WIDTH[s.width]} !important;
 	margin: 0 auto !important;
 }
-p, li, blockquote, dd { line-height: inherit !important; }${family ? `
-body, p, li, blockquote, dd, div, span { font-family: ${family} !important; }` : ''}
+p, li, blockquote, dd { line-height: inherit !important; }${
+		family
+			? `
+body, p, li, blockquote, dd, div, span { font-family: ${family} !important; }`
+			: ''
+	}
 a, a:visited { color: ${p.link} !important; }
 ::highlight(${HIGHLIGHT.passage}) { background-color: color-mix(in srgb, ${p.hl} 45%, transparent); }
 ::highlight(${HIGHLIGHT.word}) { background-color: ${p.hl}; color: ${p.fg}; }`;

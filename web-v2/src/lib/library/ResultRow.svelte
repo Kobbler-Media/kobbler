@@ -9,13 +9,19 @@
 
 <li>
 	<a class="row" href={item.href}>
-		<span class="thumb" class:round={item.round}><Art src={item.thumb} alt="" ratio={item.round ? '1 / 1' : '2 / 3'} seed={item.title} /></span>
+		<span class="thumb" class:round={item.round}>
+			<Art src={item.thumb} alt="" ratio={item.round ? '1 / 1' : '2 / 3'} seed={item.title} />
+		</span>
 		<span class="text">
 			<strong>{item.title}</strong>
 			{#if item.detail}<span class="muted">{item.detail}</span>{/if}
 		</span>
 		{#if item.status}
-			<span class="st" title={item.status === 'library' ? 'In your library' : 'Wanted'} aria-label={item.status === 'library' ? 'In your library' : 'Wanted'}>
+			<span
+				class="st"
+				title={item.status === 'library' ? 'In your library' : 'Wanted'}
+				aria-label={item.status === 'library' ? 'In your library' : 'Wanted'}
+			>
 				{#if item.status === 'library'}<Check size={16} />{:else}<BookmarkIcon size={15} />{/if}
 			</span>
 		{/if}

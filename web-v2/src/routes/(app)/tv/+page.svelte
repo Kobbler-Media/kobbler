@@ -9,7 +9,15 @@
 	import { AlphaBar, toasts } from '@koblibs/ui';
 	import ShowBulkBar from '#lib/tv/ShowBulkBar.svelte';
 	import AddShowDialog from '#lib/tv/AddShowDialog.svelte';
-	import { apiFilters, apiParams, appendUnique, canJump, listQuery, showTile, type ListState } from '#lib/tv/list.js';
+	import {
+		apiFilters,
+		apiParams,
+		appendUnique,
+		canJump,
+		listQuery,
+		showTile,
+		type ListState
+	} from '#lib/tv/list.js';
 	import { auth } from '#lib/state/auth.svelte.js';
 	import { link } from '#lib/shell/link.js';
 
@@ -87,9 +95,12 @@
 
 	$effect(() => {
 		if (!sentinel) return;
-		const io = new IntersectionObserver((es) => {
-			if (es.some((x) => x.isIntersecting)) void more();
-		}, { rootMargin: '800px 0px' });
+		const io = new IntersectionObserver(
+			(es) => {
+				if (es.some((x) => x.isIntersecting)) void more();
+			},
+			{ rootMargin: '800px 0px' }
+		);
 		io.observe(sentinel);
 		return () => io.disconnect();
 	});
@@ -112,8 +123,20 @@
 		</div>
 		{#if auth.canManage}
 			<div class="head-actions">
-				<button class="btn btn-quiet" aria-pressed={selecting} onclick={() => { selecting = !selecting; picked = new Set(); }}><ListChecks size={18} /> {selecting ? 'Stop selecting' : 'Select'}</button>
-				<button class="btn btn-primary" onclick={() => (adding = true)}><Plus size={18} /> Add a show</button>
+				<button
+					class="btn btn-quiet"
+					aria-pressed={selecting}
+					onclick={() => {
+						selecting = !selecting;
+						picked = new Set();
+					}}
+				>
+					<ListChecks size={18} />
+					{selecting ? 'Stop selecting' : 'Select'}
+				</button>
+				<button class="btn btn-primary" onclick={() => (adding = true)}>
+					<Plus size={18} /> Add a show
+				</button>
 			</div>
 		{/if}
 	</div>
@@ -124,8 +147,14 @@
 		<ShowBulkBar
 			{selected}
 			onselectall={() => (picked = new Set(shows.map((s) => s.id)))}
-			onclear={() => { selecting = false; picked = new Set(); }}
-			ondone={async () => { picked = new Set(); await invalidateAll(); }}
+			onclear={() => {
+				selecting = false;
+				picked = new Set();
+			}}
+			ondone={async () => {
+				picked = new Set();
+				await invalidateAll();
+			}}
 		/>
 	{/if}
 
@@ -136,7 +165,11 @@
 	<div class="body">
 		<div bind:this={top} class="main">
 			{#if prev}
-				<div class="earlier"><button class="btn btn-quiet" disabled={loading} onclick={() => more(true)}>Show earlier titles</button></div>
+				<div class="earlier">
+					<button class="btn btn-quiet" disabled={loading} onclick={() => more(true)}>
+						Show earlier titles
+					</button>
+				</div>
 			{/if}
 			{#if shows.length === 0}
 				<div class="empty">
@@ -145,7 +178,9 @@
 						<a class="btn btn-quiet" href={link('/tv')}>Clear filters</a>
 					{:else}
 						<p>No TV shows yet.</p>
-						{#if auth.canManage}<button class="btn btn-primary" onclick={() => (adding = true)}>Add a show</button>{/if}
+						{#if auth.canManage}<button class="btn btn-primary" onclick={() => (adding = true)}>
+								Add a show
+							</button>{/if}
 					{/if}
 				</div>
 			{:else}
@@ -154,7 +189,14 @@
 						<li class="cell" class:picked={picked.has(s.id)}>
 							<PosterCard tile={showTile(s)} showStatus={!selecting} />
 							{#if selecting}
-								<button class="pick" aria-pressed={picked.has(s.id)} aria-label="Select {s.title}" onclick={() => toggle(s.id)}><span class="box"></span></button>
+								<button
+									class="pick"
+									aria-pressed={picked.has(s.id)}
+									aria-label="Select {s.title}"
+									onclick={() => toggle(s.id)}
+								>
+									<span class="box"></span>
+								</button>
 							{/if}
 						</li>
 					{/each}

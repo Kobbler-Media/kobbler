@@ -29,7 +29,9 @@
 		class="avatar-btn"
 		aria-haspopup="menu"
 		aria-expanded={open}
-		aria-label="Account and manage{status.needsAttention && auth.canManage ? ' (needs attention)' : ''}"
+		aria-label="Account and manage{status.needsAttention && auth.canManage
+			? ' (needs attention)'
+			: ''}"
 		onclick={() => (open = !open)}
 	>
 		<Avatar name={auth.name} src={auth.me?.avatar_url} size={40} />

@@ -20,7 +20,14 @@
 	import { createLiveHls, type LiveHls } from './liveHls.js';
 	import { playNative } from './nativeStream.js';
 	import { loadLineup } from './loadTuner.js';
-	import { behindLabel, channelLabel, clampSeek, LIVE_TOLERANCE_S, neighbour, programmeStartAt } from './timeshift.js';
+	import {
+		behindLabel,
+		channelLabel,
+		clampSeek,
+		LIVE_TOLERANCE_S,
+		neighbour,
+		programmeStartAt
+	} from './timeshift.js';
 	import TunerControls from './TunerControls.svelte';
 	import { TunerSession } from './tunerSession.svelte.js';
 
@@ -33,7 +40,8 @@
 	let { channel: first, lineup: firstLineup, backHref }: Props = $props();
 
 	const tuner = new TunerSession({
-		create: (id) => api.createLivetvSession({ channel_id: id, capabilities: api.detectCapabilities() }),
+		create: (id) =>
+			api.createLivetvSession({ channel_id: id, capabilities: api.detectCapabilities() }),
 		switchTo: api.switchLivetvSessionChannel,
 		destroy: api.destroyLivetvSession,
 		heartbeat: api.heartbeatLivetvSession,
@@ -66,12 +74,22 @@
 	const bufferStartMs = $derived(s ? Date.parse(s.buffer_start_time) : 0);
 	const behind = $derived(Math.max(0, liveEdge - playhead));
 	const atLive = $derived(behind < LIVE_TOLERANCE_S);
-	const restartAt = $derived(programmeStartAt(programme?.start_time, bufferStartMs, availableStart));
+	const restartAt = $derived(
+		programmeStartAt(programme?.start_time, bufferStartMs, availableStart)
+	);
 	const error = $derived(fatal ?? tuner.error);
 	const span = $derived(Math.max(0, liveEdge - availableStart));
-	const subtitle = $derived(programme ? `${programme.title} · ${clock(programme.start_time)} to ${clock(programme.end_time)}` : null);
-	const nextLine = $derived(s?.next ? `Next at ${clock(s.next.start_time)}: ${s.next.title}` : null);
-	const leftLine = $derived(programme ? minutesLabel((Date.parse(programme.end_time) - now) / 60_000) + ' left' : null);
+	const subtitle = $derived(
+		programme
+			? `${programme.title} · ${clock(programme.start_time)} to ${clock(programme.end_time)}`
+			: null
+	);
+	const nextLine = $derived(
+		s?.next ? `Next at ${clock(s.next.start_time)}: ${s.next.title}` : null
+	);
+	const leftLine = $derived(
+		programme ? minutesLabel((Date.parse(programme.end_time) - now) / 60_000) + ' left' : null
+	);
 
 	async function attach(next: LivetvSession) {
 		const el = video;
@@ -154,7 +172,9 @@
 	async function record() {
 		try {
 			const r = await tuner.record();
-			toasts.show(`Recording ${r.title}. Everything since ${clock(s?.buffer_start_time ?? Date.now())} is already in it.`);
+			toasts.show(
+				`Recording ${r.title}. Everything since ${clock(s?.buffer_start_time ?? Date.now())} is already in it.`
+			);
 		} catch (e) {
 			toasts.error('Could not start the recording', e);
 		}
@@ -208,7 +228,9 @@
 	}
 
 	async function toggleFs() {
-		await toggleFullscreen(document, document.documentElement, (video ?? null) as never).catch(() => {});
+		await toggleFullscreen(document, document.documentElement, (video ?? null) as never).catch(
+			() => {}
+		);
 	}
 
 	$effect(() => {
@@ -261,9 +283,18 @@
 </script>
 
 <svelte:window onkeydown={onKey} />
-<svelte:document onfullscreenchange={() => (fullscreen = isFullscreen(document, (video ?? null) as never))} />
+<svelte:document
+	onfullscreenchange={() => (fullscreen = isFullscreen(document, (video ?? null) as never))}
+/>
 
-<div class="player" class:idle={!controls} class:paneled={panel} onpointermove={() => idle?.poke()} role="application" aria-label="Live TV player">
+<div
+	class="player"
+	class:idle={!controls}
+	class:paneled={panel}
+	onpointermove={() => idle?.poke()}
+	role="application"
+	aria-label="Live TV player"
+>
 	<video
 		bind:this={video}
 		playsinline
@@ -274,16 +305,33 @@
 		onloadeddata={() => (picture = true)}
 	></video>
 
-	<!-- svelte-ignore a11y_no_static_element_interactions: the picture itself; keyboard users have Space -->
-	<div class="surface" onpointerup={(e) => (e.pointerType === 'mouse' ? toggle() : idle?.poke())}></div>
+	<!-- The picture itself; keyboard users have Space. -->
+	<!-- svelte-ignore a11y_no_static_element_interactions -->
+	<div
+		class="surface"
+		onpointerup={(e) => (e.pointerType === 'mouse' ? toggle() : idle?.poke())}
+	></div>
 
 	{#if tuner.preempted}
-		<p class="notice" role="status">A recording is using this tuner. You can keep watching what is saved, but live is paused until a tuner frees up.</p>
+		<p class="notice" role="status">
+			A recording is using this tuner. You can keep watching what is saved, but live is paused until
+			a tuner frees up.
+		</p>
 	{/if}
 
 	<div class="chrome" class:hidden={!controls}>
 		<div class="scrim"></div>
-		<TopBar title={channelLabel(channel)} {subtitle} {backHref} backLabel="Back to Live TV" onBack={() => {}} cast={null} onCast={() => {}} pip={false} onPip={null} />
+		<TopBar
+			title={channelLabel(channel)}
+			{subtitle}
+			{backHref}
+			backLabel="Back to Live TV"
+			onBack={() => {}}
+			cast={null}
+			onCast={() => {}}
+			pip={false}
+			onPip={null}
+		/>
 
 		<div
 			class="bottom"
@@ -293,7 +341,11 @@
 			aria-label="Playback controls"
 		>
 			<div class="programme">
-				<p class="title">{programme?.title ?? channel.name}{#if leftLine}<span class="muted">{' · '}{leftLine}</span>{/if}</p>
+				<p class="title">
+					{programme?.title ?? channel.name}{#if leftLine}<span class="muted">
+							{` · ${leftLine}`}
+						</span>{/if}
+				</p>
 				{#if nextLine}<p class="muted">{nextLine}</p>{/if}
 			</div>
 			{#if span > 1}
@@ -315,7 +367,9 @@
 				canGoLive={!tuner.preempted}
 				canRestart={restartAt !== null && playhead - restartAt > LIVE_TOLERANCE_S}
 				canSwitch={lineup.length > 1 && !tuner.switching}
-				record={auth.canManage && s ? { recording: !!tuner.recording, busy: tuner.recordBusy } : null}
+				record={auth.canManage && s
+					? { recording: !!tuner.recording, busy: tuner.recordBusy }
+					: null}
 				muted={prefs.muted}
 				panelOpen={panel}
 				{fullscreen}
@@ -333,10 +387,24 @@
 		</div>
 	</div>
 
-	<StatusOverlay art={null} starting={!picture} busy={(!picture || tuner.switching) && !error} note={tuner.switching ? 'Changing channel' : `Tuning ${channelLabel(channel)}`} {error} {backHref} onRetry={retry} />
+	<StatusOverlay
+		art={null}
+		starting={!picture}
+		busy={(!picture || tuner.switching) && !error}
+		note={tuner.switching ? 'Changing channel' : `Tuning ${channelLabel(channel)}`}
+		{error}
+		{backHref}
+		onRetry={retry}
+	/>
 
 	{#if panel}
-		<ChannelPanel channels={lineup} activeId={channel.id} {now} onPick={switchTo} onClose={() => (panel = false)} />
+		<ChannelPanel
+			channels={lineup}
+			activeId={channel.id}
+			{now}
+			onPick={switchTo}
+			onClose={() => (panel = false)}
+		/>
 	{/if}
 </div>
 
@@ -396,7 +464,13 @@
 		position: absolute;
 		inset: 0;
 		pointer-events: none;
-		background: linear-gradient(180deg, rgba(0, 0, 0, 0.72) 0, transparent 22%, transparent 52%, rgba(0, 0, 0, 0.85) 100%);
+		background: linear-gradient(
+			180deg,
+			rgba(0, 0, 0, 0.72) 0,
+			transparent 22%,
+			transparent 52%,
+			rgba(0, 0, 0, 0.85) 100%
+		);
 	}
 	.bottom {
 		position: absolute;

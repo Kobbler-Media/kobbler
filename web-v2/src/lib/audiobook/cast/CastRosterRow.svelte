@@ -17,7 +17,11 @@
 	let { character: c, most, selecting, selected, active, onTap }: Props = $props();
 
 	const aka = $derived(
-		c.aliases.length > 0 ? `Also ${c.aliases.join(', ')}` : c.first_chapter !== null ? `First speaks in chapter ${c.first_chapter + 1}` : 'No lines yet'
+		c.aliases.length > 0
+			? `Also ${c.aliases.join(', ')}`
+			: c.first_chapter !== null
+				? `First speaks in chapter ${c.first_chapter + 1}`
+				: 'No lines yet'
 	);
 	const voice = $derived(voiceLabel(c));
 </script>
@@ -32,7 +36,9 @@
 	onclick={onTap}
 >
 	{#if selecting}
-		<span class="check" class:checked={selected} aria-hidden="true">{#if selected}<Check size={14} strokeWidth={3.5} />{/if}</span>
+		<span class="check" class:checked={selected} aria-hidden="true">
+			{#if selected}<Check size={14} strokeWidth={3.5} />{/if}
+		</span>
 	{/if}
 	<span class="avatar" aria-hidden="true">{initials(c.name)}</span>
 	<span class="who">
@@ -41,9 +47,14 @@
 	</span>
 	<span class="voice" class:quiet={c.generic || c.pooled}>{voice}</span>
 	<span class="lines">
-		<span class="n">{c.line_count === 1 ? '1 line' : `${c.line_count.toLocaleString()} lines`}</span>
+		<span class="n">
+			{c.line_count === 1 ? '1 line' : `${c.line_count.toLocaleString()} lines`}
+		</span>
 		<span class="vshort" class:quiet={c.generic || c.pooled}>{voice}</span>
-		<span class="track" aria-hidden="true"><span style:width="{Math.max(2, Math.round((c.line_count / Math.max(most, 1)) * 100))}%"></span></span>
+		<span class="track" aria-hidden="true">
+			<span style:width="{Math.max(2, Math.round((c.line_count / Math.max(most, 1)) * 100))}%"
+			></span>
+		</span>
 	</span>
 </button>
 

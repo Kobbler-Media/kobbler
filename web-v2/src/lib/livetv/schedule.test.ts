@@ -17,12 +17,34 @@ describe('byDay', () => {
 });
 
 describe('catchUpItems', () => {
-	const ch = (id: string, days: number | null): GuideChannel => ({ id, name: id, number: null, logo: null, source: 'iptv', catchupDays: days });
-	const p = (id: string, end: number): GuideProgramme => ({ id, channelId: 'x', title: id, subtitle: null, synopsis: null, start: end - H, end, image: null, genres: [], recording: null, seriesId: null });
+	const ch = (id: string, days: number | null): GuideChannel => ({
+		id,
+		name: id,
+		number: null,
+		logo: null,
+		source: 'iptv',
+		catchupDays: days
+	});
+	const p = (id: string, end: number): GuideProgramme => ({
+		id,
+		channelId: 'x',
+		title: id,
+		subtitle: null,
+		synopsis: null,
+		start: end - H,
+		end,
+		image: null,
+		genres: [],
+		recording: null,
+		seriesId: null
+	});
 	it('keeps aired programmes on archive channels, newest first', () => {
 		const out = catchUpItems(
 			[
-				{ channel: ch('a', 7), programmes: [p('old', base - 5 * H), p('recent', base - H), p('live', base + H)] },
+				{
+					channel: ch('a', 7),
+					programmes: [p('old', base - 5 * H), p('recent', base - H), p('live', base + H)]
+				},
 				{ channel: ch('b', null), programmes: [p('noarchive', base - H)] }
 			],
 			base

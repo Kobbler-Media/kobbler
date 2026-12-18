@@ -5,6 +5,9 @@ import { sortFolders } from '#lib/settings/roots/sort/folders.js';
 
 export async function load() {
 	await gate('manage');
-	const [roots, waiting] = await Promise.all([must(listMediaRoots()), must(listIngestQueue({ status: 'waiting', limit: 1 }))]);
+	const [roots, waiting] = await Promise.all([
+		must(listMediaRoots()),
+		must(listIngestQueue({ status: 'waiting', limit: 1 }))
+	]);
 	return { folders: sortFolders(roots), sentIn: waiting.total_groups };
 }

@@ -46,10 +46,13 @@ enum FileKind {
 /// POST /api/v1/admin/books/{book_id}/move-to-media-root
 pub async fn move_book_to_media_root(
     State(state): State<AppState>,
-    _auth: AuthUser,
+    auth: AuthUser,
     Path(book_id): Path<Uuid>,
     Json(payload): Json<MoveToMediaRootRequest>,
 ) -> impl IntoResponse {
+    if let Err(e) = auth.require_contributor() {
+        return e.into_response();
+    }
     // Load media root
     let root = match media_roots::get_by_id(&state.pool, payload.media_root_id).await {
         Ok(Some(r)) => r,

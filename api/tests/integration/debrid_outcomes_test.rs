@@ -1164,3 +1164,39 @@ async fn test_stremio_play_resolves_usenet_with_the_listed_nzb_ref() {
         assert_eq!(tried, expected, "restarted={restarted}");
     }
 }
+
+/// Wanting is for contributors; streaming what nobody wanted is not.
+#[tokio::test]
+async fn test_a_viewer_streams_a_movie_and_an_episode_nobody_wants() {
+    let (server, mock) = kobload_server().await;
+    mount_search(&mock, vec![option("viewerhash", None, None)]).await;
+    let viewer = create_user_client(&server, "viewer-stream@test.com", "viewer").await;
+    let movie = insert_movie(&server, "tt9000099").await;
+    let episode = insert_show(&server, "Viewer Show").await[0];
+
+    for body in [
+        json!({ "movie_id": movie }),
+        json!({ "episode_id": episode }),
+    ] {
+        let resp = viewer.post_json("/api/v1/admin/stream/search", &body).await;
+        resp.assert_ok();
+        let found: Value = resp.json();
+        assert_eq!(found["options"].as_array().map(Vec::len), Some(1), "{body}");
+    }
+
+    let movie_want: String = sqlx::query_scalar("SELECT want_status FROM movies WHERE id = $1")
+        .bind(movie)
+        .fetch_one(&server.pool)
+        .await
+        .unwrap();
+    let episode_want: String =
+        sqlx::query_scalar("SELECT want_status FROM tv_episodes WHERE id = $1")
+            .bind(episode)
+            .fetch_one(&server.pool)
+            .await
+            .unwrap();
+    assert_eq!(
+        (movie_want.as_str(), episode_want.as_str()),
+        ("none", "none")
+    );
+}

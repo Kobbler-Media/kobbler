@@ -1,6 +1,16 @@
 import { describe, expect, it } from 'vitest';
 import type { ChatIdentity, ChatPendingPairing, UserSummary } from '#lib/api/types.js';
-import { addressHint, ceilingLabel, identityErrors, identityLabel, identityStatus, pairingTimeLeft, personLabel, transportName, userOptions } from './identities.js';
+import {
+	addressHint,
+	ceilingLabel,
+	identityErrors,
+	identityLabel,
+	identityStatus,
+	pairingTimeLeft,
+	personLabel,
+	transportName,
+	userOptions
+} from './identities.js';
 
 const ident = (over: Partial<ChatIdentity>): ChatIdentity => ({
 	id: 'i1',
@@ -29,7 +39,9 @@ describe('identities', () => {
 		['disabled', 'Off', 'quiet'],
 		['awaiting_first_message', 'Not used yet', 'want'],
 		['active', 'Active', 'ok']
-	] as const)('status %s', (status, label, tone) => expect(identityStatus(ident({ status }))).toEqual({ label, tone }));
+	] as const)('status %s', (status, label, tone) =>
+		expect(identityStatus(ident({ status }))).toEqual({ label, tone })
+	);
 
 	it.each([
 		['viewer', 'Viewer'],
@@ -72,13 +84,24 @@ describe('identities', () => {
 		expect(pairingTimeLeft(p, now)).toBe(out);
 	});
 
-	const d = { transport: 'discord', userId: 'u', address: '461291837402193920', maxRole: 'viewer', enabled: true };
+	const d = {
+		transport: 'discord',
+		userId: 'u',
+		address: '461291837402193920',
+		maxRole: 'viewer',
+		enabled: true
+	};
 	it.each([
 		['valid discord', d, false, {}],
 		['no user', { ...d, userId: '' }, false, { userId: 'Pick the person this belongs to.' }],
 		['no address on add', { ...d, address: '' }, false, { address: 'Enter their address.' }],
 		['no address on edit', { ...d, address: '' }, true, {}],
-		['username for discord', { ...d, address: 'danny#1' }, false, { address: 'A Discord user ID is a long number.' }],
+		[
+			'username for discord',
+			{ ...d, address: 'danny#1' },
+			false,
+			{ address: 'A Discord user ID is a long number.' }
+		],
 		['email for google chat', { ...d, transport: 'google_chat', address: 'a@b.c' }, false, {}]
 	])('%s', (_, draft, editing, errors) => expect(identityErrors(draft, editing)).toEqual(errors));
 });

@@ -42,5 +42,10 @@ export function joinMeta(...parts: (string | number | null | undefined | false)[
 /** Backend labels read "S01E05 - Name"; the design reads "S1 E5 · Name". */
 export function episodeLabel(label: string | null | undefined): string | undefined {
 	if (!label) return undefined;
-	return label.replace(/^S0*(\d+)E0*(\d+)(?:[-–]E?0*(\d+))?\s*(?:-\s*)?/i, (_, s, e, e2) => `S${s} E${e}${e2 ? `–E${e2}` : ''} · `).replace(/ · $/, '');
+	return label
+		.replace(
+			/^S0*(\d+)E0*(\d+)(?:[-–]E?0*(\d+))?\s*(?:-\s*)?/i,
+			(_, s, e, e2) => `S${s} E${e}${e2 ? `–E${e2}` : ''} · `
+		)
+		.replace(/ · $/, '');
 }

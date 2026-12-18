@@ -1,4 +1,6 @@
 <script lang="ts">
+  import { getAuthState } from '#lib/stores/auth.svelte.js';
+  const authState = getAuthState();
   /**
    * AuthorFullPageView - Full page view for author details.
    * Two-column layout: wide books column + 400px sidebar with combined collection card.
@@ -63,9 +65,11 @@
 
   /** Statuses where Want/Skip actions make sense */
   const canWant = (status: string) =>
-    status === 'missing' || status === 'failed' || status === 'skipped';
+    authState.canManageContent &&
+    (status === 'missing' || status === 'failed' || status === 'skipped');
   const canSkip = (status: string) =>
-    status === 'missing' || status === 'failed' || status === 'wanted';
+    authState.canManageContent &&
+    (status === 'missing' || status === 'failed' || status === 'wanted');
   const isActive = (status: string) =>
     status === 'searching' ||
     status === 'downloading' ||
@@ -407,22 +411,24 @@
           {ownedCount} of {totalCount} books owned ({progressPercent}%)
         </div>
 
-        <div class="auto-want-row">
-          <span class="auto-want-label">Want this author's books</span>
-          <div class="segmented-toggle" class:disabled={updatingAutoWant}>
-            {#each AUTHOR_WANT_OPTIONS as mode (mode.value)}
-              <button
-                type="button"
-                class="segment"
-                class:active={effectiveAutoWantMode === mode.value}
-                disabled={updatingAutoWant}
-                onclick={() => handleAutoWantModeChange(mode.value)}
-              >
-                {mode.label}
-              </button>
-            {/each}
+        {#if authState.canManageContent}
+          <div class="auto-want-row">
+            <span class="auto-want-label">Want this author's books</span>
+            <div class="segmented-toggle" class:disabled={updatingAutoWant}>
+              {#each AUTHOR_WANT_OPTIONS as mode (mode.value)}
+                <button
+                  type="button"
+                  class="segment"
+                  class:active={effectiveAutoWantMode === mode.value}
+                  disabled={updatingAutoWant}
+                  onclick={() => handleAutoWantModeChange(mode.value)}
+                >
+                  {mode.label}
+                </button>
+              {/each}
+            </div>
           </div>
-        </div>
+        {/if}
       </div>
     </div>
   </div>

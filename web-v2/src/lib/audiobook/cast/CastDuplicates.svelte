@@ -30,12 +30,23 @@
 					<div class="pair">
 						<span>{a.name} <span class="n">{lines(a.line_count)}</span></span>
 						<ArrowRight size={16} aria-hidden="true" />
-						<span class="into"><span class="dot" style:--hue={speakerHue(b.id)}></span>{b.name}</span>
+						<span class="into">
+							<span class="dot" style:--hue={speakerHue(b.id)}></span>{b.name}
+						</span>
 					</div>
 					<p class="why">{d.reason}</p>
 					<div class="acts">
-						<button type="button" class="btn btn-quiet" disabled={busy} onclick={() => onMerge(d)}>Merge</button>
-						<button type="button" class="btn btn-ghost" disabled={busy} onclick={() => onDismiss(d)}>Not the same</button>
+						<button type="button" class="btn btn-quiet" disabled={busy} onclick={() => onMerge(d)}>
+							Merge
+						</button>
+						<button
+							type="button"
+							class="btn btn-ghost"
+							disabled={busy}
+							onclick={() => onDismiss(d)}
+						>
+							Not the same
+						</button>
 					</div>
 				</div>
 			{/if}

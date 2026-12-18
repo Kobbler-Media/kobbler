@@ -5,7 +5,12 @@
 	import AddDeviceDialog from '#lib/settings/devices/AddDeviceDialog.svelte';
 	import DeviceActions from '#lib/settings/devices/DeviceActions.svelte';
 	import KindleAccount from '#lib/settings/devices/KindleAccount.svelte';
-	import { deviceTitle, deviceTypeLabel, lastSyncLabel, ownDevices } from '#lib/settings/devices/devices.js';
+	import {
+		deviceTitle,
+		deviceTypeLabel,
+		lastSyncLabel,
+		ownDevices
+	} from '#lib/settings/devices/devices.js';
 	import { joinMeta } from '#lib/media/format.js';
 
 	let { devices }: { devices: DeviceSummary[] } = $props();
@@ -13,11 +18,25 @@
 
 	const mine = $derived(ownDevices(devices, auth.me?.user_id));
 	const kindle = $derived(mine.find((d) => d.device_type === 'kindle'));
-	const me = $derived(auth.me ? [{ id: auth.me.user_id, email: auth.me.email, role: auth.me.role, display_name: auth.me.display_name, is_kids: auth.me.is_kids }] : []);
+	const me = $derived(
+		auth.me
+			? [
+					{
+						id: auth.me.user_id,
+						email: auth.me.email,
+						role: auth.me.role,
+						display_name: auth.me.display_name,
+						is_kids: auth.me.is_kids
+					}
+				]
+			: []
+	);
 </script>
 
 {#if mine.length === 0}
-	<p class="muted">Add your Kobo, Kindle or another e-reader, then send it books from any book page.</p>
+	<p class="muted">
+		Add your Kobo, Kindle or another e-reader, then send it books from any book page.
+	</p>
 {:else}
 	<ul>
 		{#each mine as d (d.id)}
@@ -32,7 +51,9 @@
 	</ul>
 {/if}
 {#if kindle}<KindleAccount deviceId={kindle.id} />{/if}
-<button class="btn btn-quiet btn-sm" disabled={!me.length} onclick={() => (adding = true)}><Plus size={16} /> Add a device</button>
+<button class="btn btn-quiet btn-sm" disabled={!me.length} onclick={() => (adding = true)}>
+	<Plus size={16} /> Add a device
+</button>
 
 {#if adding}<AddDeviceDialog users={me} onClose={() => (adding = false)} />{/if}
 

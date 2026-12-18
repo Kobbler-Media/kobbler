@@ -18,7 +18,8 @@ describe('nextIndex', () => {
 
 describe('roving action', () => {
 	it('keeps one tab stop and moves it with the arrows', () => {
-		document.body.innerHTML = '<nav><button>a</button><button aria-current="true">b</button><button>c</button></nav>';
+		document.body.innerHTML =
+			'<nav><button>a</button><button aria-current="true">b</button><button>c</button></nav>';
 		const nav = document.querySelector('nav')!;
 		const a = roving(nav, { selector: 'button' });
 		const [b0, b1, b2] = [...nav.querySelectorAll('button')];

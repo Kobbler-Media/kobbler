@@ -63,8 +63,14 @@
 	const missing = $derived(episodes.filter((e) => !e.is_in_library).length);
 	const watchedCount = $derived(episodes.filter((e) => e.watched).length);
 	const status = $derived(showStatusLabel(s.status));
-	const creators = $derived(s.crew?.filter((c) => c.job === 'Creator' || c.job === 'Executive Producer').slice(0, 3) ?? []);
-	const nextAiring = $derived(s.next_airing ? new Date(s.next_airing).toLocaleDateString('en-GB', { day: 'numeric', month: 'short' }) : null);
+	const creators = $derived(
+		s.crew?.filter((c) => c.job === 'Creator' || c.job === 'Executive Producer').slice(0, 3) ?? []
+	);
+	const nextAiring = $derived(
+		s.next_airing
+			? new Date(s.next_airing).toLocaleDateString('en-GB', { day: 'numeric', month: 'short' })
+			: null
+	);
 
 	const tabs = $derived([
 		{ id: 'episodes', label: 'Episodes' },
@@ -84,7 +90,12 @@
 
 	function setAllWatched(v: boolean) {
 		menuOpen = false;
-		void act(() => api.bulkUpdateShowWatchState(s.id, v), (r) => `Marked ${r.updated_count} episode${r.updated_count === 1 ? '' : 's'} as ${v ? 'watched' : 'unwatched'}`, 'Could not update watched state');
+		void act(
+			() => api.bulkUpdateShowWatchState(s.id, v),
+			(r) =>
+				`Marked ${r.updated_count} episode${r.updated_count === 1 ? '' : 's'} as ${v ? 'watched' : 'unwatched'}`,
+			'Could not update watched state'
+		);
 	}
 
 	async function rate(stars: number | null) {
@@ -112,20 +123,42 @@
 		progress={next?.progress}
 		bind:tint
 	>
-		{#snippet rating()}<Stars inline community={s.rating} scale={10} count={s.rating_count} mine={data.rating} onrate={rate} />{/snippet}
+		{#snippet rating()}<Stars
+				inline
+				community={s.rating}
+				scale={10}
+				count={s.rating_count}
+				mine={data.rating}
+				onrate={rate}
+			/>{/snippet}
 		{#snippet pills()}
 			{#if status}<span class="pill">{status}</span>{/if}
-			{#if nextAiring && status === 'Returning'}<span class="pill">Next episode {nextAiring}</span>{/if}
-			{#if episodes.length && watchedCount === episodes.length}<span class="pill"><Check size={13} /> Watched</span>{/if}
+			{#if nextAiring && status === 'Returning'}<span class="pill">
+					Next episode {nextAiring}
+				</span>{/if}
+			{#if episodes.length && watchedCount === episodes.length}<span class="pill">
+					<Check size={13} /> Watched
+				</span>{/if}
 		{/snippet}
 		{#snippet actions()}
 			{#if next}
-				<a class="btn btn-primary big" href={playHref(next.episode.id) + (next.position ? '' : '?from=0')}>
+				<a
+					class="btn btn-primary big"
+					href={playHref(next.episode.id) + (next.position ? '' : '?from=0')}
+				>
 					<Play size={18} fill="currentColor" />
 					{next.label}
 				</a>
 			{:else if auth.canManage && missing}
-				<button class="btn btn-primary big" onclick={() => act(() => api.wantAllMissing(s.id), 'Wanted every missing episode', 'Could not want missing episodes')}>
+				<button
+					class="btn btn-primary big"
+					onclick={() =>
+						act(
+							() => api.wantAllMissing(s.id),
+							'Wanted every missing episode',
+							'Could not want missing episodes'
+						)}
+				>
 					<Plus size={18} /> Want all episodes
 				</button>
 			{/if}
@@ -133,22 +166,78 @@
 				{#if s.in_watchlist}<Check size={18} /> On your watchlist{:else}<Plus size={18} /> Watchlist{/if}
 			</button>
 			<div class="more">
-				<button class="icon-btn ringed big-icon" aria-label="More actions" aria-haspopup="menu" aria-expanded={menuOpen} onclick={() => (menuOpen = !menuOpen)}>
+				<button
+					class="icon-btn ringed big-icon"
+					aria-label="More actions"
+					aria-haspopup="menu"
+					aria-expanded={menuOpen}
+					onclick={() => (menuOpen = !menuOpen)}
+				>
 					<Ellipsis size={22} />
 				</button>
 				<Menu open={menuOpen} onClose={() => (menuOpen = false)} label="More actions" align="start">
 					{#if next?.position}
-						<a role="menuitem" href={playHref(next.episode.id) + '?from=0'}>Play {episodeCode(next.season, next.episode)} from the beginning</a>
+						<a role="menuitem" href={playHref(next.episode.id) + '?from=0'}>
+							Play {episodeCode(next.season, next.episode)} from the beginning
+						</a>
 					{/if}
-					{#if watchedCount < episodes.length}<button role="menuitem" onclick={() => setAllWatched(true)}>Mark all as watched</button>{/if}
-					{#if watchedCount > 0}<button role="menuitem" onclick={() => setAllWatched(false)}>Rewatch from the start</button>{/if}
+					{#if watchedCount < episodes.length}<button
+							role="menuitem"
+							onclick={() => setAllWatched(true)}
+						>
+							Mark all as watched
+						</button>{/if}
+					{#if watchedCount > 0}<button role="menuitem" onclick={() => setAllWatched(false)}>
+							Rewatch from the start
+						</button>{/if}
 					{#if auth.canManage}
 						{#if next?.position || episodes.length}<hr />{/if}
-						{#if missing}<button role="menuitem" onclick={() => { menuOpen = false; void act(() => api.wantAllMissing(s.id), 'Wanted every missing episode', 'Could not want missing episodes'); }}>Want all missing episodes</button>{/if}
-						<button role="menuitem" onclick={() => { menuOpen = false; void act(() => api.refreshTvShowMetadata(s.id), 'Refreshing details', 'Could not refresh details'); }}>Refresh details</button>
-						<button role="menuitem" onclick={() => { menuOpen = false; tab = 'manage'; }}>Manage wanting, seasons and art</button>
+						{#if missing}<button
+								role="menuitem"
+								onclick={() => {
+									menuOpen = false;
+									void act(
+										() => api.wantAllMissing(s.id),
+										'Wanted every missing episode',
+										'Could not want missing episodes'
+									);
+								}}
+							>
+								Want all missing episodes
+							</button>{/if}
+						<button
+							role="menuitem"
+							onclick={() => {
+								menuOpen = false;
+								void act(
+									() => api.refreshTvShowMetadata(s.id),
+									'Refreshing details',
+									'Could not refresh details'
+								);
+							}}
+						>
+							Refresh details
+						</button>
+						<button
+							role="menuitem"
+							onclick={() => {
+								menuOpen = false;
+								tab = 'manage';
+							}}
+						>
+							Manage wanting, seasons and art
+						</button>
 						<hr />
-						<button role="menuitem" class="danger" onclick={() => { menuOpen = false; confirmDelete = true; }}>Delete show…</button>
+						<button
+							role="menuitem"
+							class="danger"
+							onclick={() => {
+								menuOpen = false;
+								confirmDelete = true;
+							}}
+						>
+							Delete show…
+						</button>
 					{/if}
 				</Menu>
 			</div>
@@ -160,23 +249,57 @@
 	<div class="panel" role="tabpanel" id="panel-{tab}" aria-labelledby="tab-{tab}">
 		{#if tab === 'episodes'}
 			<div class="pad">
-				<EpisodeList seasons={s.seasons ?? []} showTitle={s.title} fallbackArt={s.backdrop_url} bind:seasonId />
+				<EpisodeList
+					seasons={s.seasons ?? []}
+					showTitle={s.title}
+					fallbackArt={s.backdrop_url}
+					bind:seasonId
+				/>
 			</div>
 		{:else if tab === 'overview'}
 			<div class="pad overview">
 				{#if s.description}<p class="desc">{s.description}</p>{/if}
 				<dl>
-					{#if creators.length}<dt>Created by</dt><dd>{#each creators as c, i (c.person_id + c.job)}{#if i}, {/if}<a href={route('/people/[id]', { id: c.person_id })}>{c.person_name}</a>{/each}</dd>{/if}
-					{#if s.network}<dt>Network</dt><dd>{s.network}</dd>{/if}
-					{#if s.first_aired}<dt>First aired</dt><dd>{new Date(s.first_aired).toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric' })}</dd>{/if}
-					{#if status}<dt>Status</dt><dd>{status}</dd>{/if}
-					<dt>Episodes</dt><dd>{joinMeta(`${episodes.length} in ${(s.seasons ?? []).length} season${(s.seasons ?? []).length === 1 ? '' : 's'}`, missing ? `${episodes.length - missing} in your library` : null)}</dd>
-					{#if s.runtime}<dt>Episode length</dt><dd>{formatRuntime(s.runtime)}</dd>{/if}
-					{#if s.genres.length}<dt>Genres</dt><dd>{s.genres.join(', ')}</dd>{/if}
-					{#if s.original_title && s.original_title !== s.title}<dt>Original title</dt><dd>{s.original_title}</dd>{/if}
+					{#if creators.length}<dt>Created by</dt>
+						<dd>
+							{#each creators as c, i (c.person_id + c.job)}{#if i},
+								{/if}<a href={route('/people/[id]', { id: c.person_id })}>{c.person_name}</a>{/each}
+						</dd>{/if}
+					{#if s.network}<dt>Network</dt>
+						<dd>{s.network}</dd>{/if}
+					{#if s.first_aired}<dt>First aired</dt>
+						<dd>
+							{new Date(s.first_aired).toLocaleDateString('en-GB', {
+								day: 'numeric',
+								month: 'long',
+								year: 'numeric'
+							})}
+						</dd>{/if}
+					{#if status}<dt>Status</dt>
+						<dd>{status}</dd>{/if}
+					<dt>Episodes</dt>
+					<dd>
+						{joinMeta(
+							`${episodes.length} in ${(s.seasons ?? []).length} season${(s.seasons ?? []).length === 1 ? '' : 's'}`,
+							missing ? `${episodes.length - missing} in your library` : null
+						)}
+					</dd>
+					{#if s.runtime}<dt>Episode length</dt>
+						<dd>{formatRuntime(s.runtime)}</dd>{/if}
+					{#if s.genres.length}<dt>Genres</dt>
+						<dd>{s.genres.join(', ')}</dd>{/if}
+					{#if s.original_title && s.original_title !== s.title}<dt>Original title</dt>
+						<dd>{s.original_title}</dd>{/if}
 				</dl>
 			</div>
-			<PeopleRail people={(s.cast ?? []).map((c) => ({ id: c.person_id, name: c.person_name, role: c.character_name, image: c.person_image_url }))} />
+			<PeopleRail
+				people={(s.cast ?? []).map((c) => ({
+					id: c.person_id,
+					name: c.person_name,
+					role: c.character_name,
+					image: c.person_image_url
+				}))}
+			/>
 		{:else if tab === 'manage' && auth.canManage}
 			<div class="pad"><ShowManage show={s} /></div>
 		{/if}

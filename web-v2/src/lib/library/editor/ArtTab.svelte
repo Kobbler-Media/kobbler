@@ -6,17 +6,27 @@
 	import type { ArtSlot, Match } from './adapter.js';
 	import type { Values } from './sources.js';
 
-	let { slots, matches, form = $bindable(), loading }: { slots: ArtSlot[]; matches: Match[]; form: Values; loading: boolean } = $props();
+	let {
+		slots,
+		matches,
+		form = $bindable(),
+		loading
+	}: { slots: ArtSlot[]; matches: Match[]; form: Values; loading: boolean } = $props();
 
 	let slotKey = $state('');
 	let busy = $state(false);
 	let bust = $state(0);
 	const slot = $derived(slots.find((s) => s.key === slotKey) ?? slots[0]);
-	const fresh = (url: string | null) => (url && bust ? `${url}${url.includes('?') ? '&' : '?'}v=${bust}` : url);
+	const fresh = (url: string | null) =>
+		url && bust ? `${url}${url.includes('?') ? '&' : '?'}v=${bust}` : url;
 
 	function choices(s: ArtSlot): { url: string; from: string }[] {
-		const out: { url: string; from: string }[] = s.current ? [{ url: s.current, from: 'Yours' }] : [];
-		for (const m of matches) for (const url of m.images[s.key] ?? []) if (!out.some((o) => o.url === url)) out.push({ url, from: m.label });
+		const out: { url: string; from: string }[] = s.current
+			? [{ url: s.current, from: 'Yours' }]
+			: [];
+		for (const m of matches)
+			for (const url of m.images[s.key] ?? [])
+				if (!out.some((o) => o.url === url)) out.push({ url, from: m.label });
 		return out;
 	}
 	const count = (s: ArtSlot) => choices(s).filter((c) => c.url !== s.current).length;
@@ -44,12 +54,26 @@
 	<div class="slots" role="radiogroup" aria-label="Artwork">
 		{#each slots as s (s.key)}
 			{@const url = form[s.key] as string | null}
-			<button type="button" class="slot" role="radio" aria-checked={s.key === slot.key} onclick={() => (slotKey = s.key)}>
+			<button
+				type="button"
+				class="slot"
+				role="radio"
+				aria-checked={s.key === slot.key}
+				onclick={() => (slotKey = s.key)}
+			>
 				<span class="label">{s.label}</span>
 				<span class="thumb" style:aspect-ratio={s.ratio} class:empty={!url}>
-					{#if url}<Art src={url === s.current ? fresh(url) : url} ratio={s.ratio} fit={s.fit} seed={s.label} alt="" />{:else}Empty{/if}
+					{#if url}<Art
+							src={url === s.current ? fresh(url) : url}
+							ratio={s.ratio}
+							fit={s.fit}
+							seed={s.label}
+							alt=""
+						/>{:else}Empty{/if}
 				</span>
-				<span class="muted small">{loading ? 'Looking…' : count(s) ? `${count(s)} to choose from` : 'None found yet'}</span>
+				<span class="muted small">
+					{loading ? 'Looking…' : count(s) ? `${count(s)} to choose from` : 'None found yet'}
+				</span>
 			</button>
 		{/each}
 	</div>
@@ -66,14 +90,34 @@
 			<div class="alts" role="radiogroup" aria-label="{slot.label} choices">
 				{#each choices(slot) as c (c.url)}
 					{@const on = form[slot.key] === c.url}
-					<button type="button" class="alt" class:wide={slot.ratio !== '2 / 3' && slot.ratio !== '1 / 1'} role="radio" aria-checked={on} onclick={() => (form = { ...form, [slot.key]: c.url })}>
-						<span class="frame"><Art src={c.url === slot.current ? fresh(c.url) : c.url} ratio={slot.ratio} fit={slot.fit} seed={slot.label} alt="" /></span>
-						<span class="from">{#if on}<Check size={14} strokeWidth={3} aria-hidden="true" />{/if}{c.from}</span>
+					<button
+						type="button"
+						class="alt"
+						class:wide={slot.ratio !== '2 / 3' && slot.ratio !== '1 / 1'}
+						role="radio"
+						aria-checked={on}
+						onclick={() => (form = { ...form, [slot.key]: c.url })}
+					>
+						<span class="frame">
+							<Art
+								src={c.url === slot.current ? fresh(c.url) : c.url}
+								ratio={slot.ratio}
+								fit={slot.fit}
+								seed={slot.label}
+								alt=""
+							/>
+						</span>
+						<span class="from">
+							{#if on}<Check size={14} strokeWidth={3} aria-hidden="true" />{/if}{c.from}
+						</span>
 					</button>
 				{/each}
 			</div>
 		{:else}
-			<p class="muted">None of the linked sources has one. Upload your own or link another source under Fill from sources.</p>
+			<p class="muted">
+				None of the linked sources has one. Upload your own or link another source under Fill from
+				sources.
+			</p>
 		{/if}
 	</section>
 </div>

@@ -26,7 +26,9 @@ export function day(s: string | null | undefined): string | undefined {
 }
 
 /** Keys that may hold undefined become optional; the rest stay required. */
-export type Dropped<T> = { [K in keyof T as undefined extends T[K] ? never : K]: T[K] } & { [K in keyof T as undefined extends T[K] ? K : never]?: Exclude<T[K], undefined> };
+export type Dropped<T> = { [K in keyof T as undefined extends T[K] ? never : K]: T[K] } & {
+	[K in keyof T as undefined extends T[K] ? K : never]?: Exclude<T[K], undefined>;
+};
 
 export function drop<T extends Record<string, unknown>>(o: T): Dropped<T> {
 	return Object.fromEntries(Object.entries(o).filter(([, v]) => v !== undefined)) as Dropped<T>;

@@ -36,21 +36,32 @@
 		label="Repair converted ebooks"
 		help="Checks every converted ebook and makes the damaged ones again."
 		button="Repair"
-		confirm={{ title: 'Repair converted ebooks?', message: 'Damaged converted ebooks are made again from their source files. Synced devices may download them again.' }}
+		confirm={{
+			title: 'Repair converted ebooks?',
+			message:
+				'Damaged converted ebooks are made again from their source files. Synced devices may download them again.'
+		}}
 		run={async () => (await repairEbooks(), SWEEP_LINE)}
 	/>
 	<ActionRow
 		label="Repair audiobooks"
 		help="Files away duplicate editions and rewrites chapters that come out different."
 		button="Repair"
-		confirm={{ title: 'Repair audiobooks?', message: 'Duplicate editions are filed away and chapter lists that come out different are rewritten.' }}
+		confirm={{
+			title: 'Repair audiobooks?',
+			message:
+				'Duplicate editions are filed away and chapter lists that come out different are rewritten.'
+		}}
 		run={async () => (await repairAudiobookChapters(), SWEEP_LINE)}
 	/>
 	<ActionRow
 		label="Build KEPUBs for synced books"
 		help="Kobo reads KEPUB best. Runs the scheduled check now."
 		button="Build"
-		confirm={{ title: 'Build missing KEPUBs?', message: 'Books that get a new KEPUB download again on every Kobo they are synced to.' }}
+		confirm={{
+			title: 'Build missing KEPUBs?',
+			message: 'Books that get a new KEPUB download again on every Kobo they are synced to.'
+		}}
 		run={async () => kepubLine((await kepubifySynced()).outstanding)}
 	/>
 	<SettingRow label="Results" help="What each job found and changed.">

@@ -37,10 +37,16 @@
 		return out;
 	});
 
-	const same = (a?: string, b?: string) => !!a && !!b && a.split('#')[0] === b.split('#')[0] && (a === b || !a.includes('#') || !b.includes('#'));
+	const same = (a?: string, b?: string) =>
+		!!a &&
+		!!b &&
+		a.split('#')[0] === b.split('#')[0] &&
+		(a === b || !a.includes('#') || !b.includes('#'));
 
 	onMount(() => {
-		const current = panel.querySelector<HTMLElement>('[aria-current="true"]') ?? panel.querySelector<HTMLElement>('.list button');
+		const current =
+			panel.querySelector<HTMLElement>('[aria-current="true"]') ??
+			panel.querySelector<HTMLElement>('.list button');
 		current?.focus();
 		current?.scrollIntoView({ block: 'center' });
 	});
@@ -63,7 +69,14 @@
 	}}
 >
 	<header>
-		<Tabs tabs={[{ id: 'contents', label: 'Contents' }, { id: 'marks', label: `Bookmarks${bookmarks.length ? ` (${bookmarks.length})` : ''}` }]} bind:value={tab} label="Reader panel" />
+		<Tabs
+			tabs={[
+				{ id: 'contents', label: 'Contents' },
+				{ id: 'marks', label: `Bookmarks${bookmarks.length ? ` (${bookmarks.length})` : ''}` }
+			]}
+			bind:value={tab}
+			label="Reader panel"
+		/>
 		<button class="icon-btn" aria-label="Close" onclick={onClose}><X size={20} /></button>
 	</header>
 	<div class="body" role="tabpanel" id="panel-{tab}" aria-labelledby="tab-{tab}">
@@ -77,14 +90,19 @@
 							<button
 								style:padding-left="{12 + row.depth * 16}px"
 								aria-current={same(row.item.href, currentHref) ? 'true' : undefined}
-								onclick={() => onGo(row.item.href)}>{row.item.label.trim() || 'Untitled'}</button
+								onclick={() => onGo(row.item.href)}
 							>
+								{row.item.label.trim() || 'Untitled'}
+							</button>
 						</li>
 					{/each}
 				</ul>
 			{/if}
 		{:else if bookmarks.length === 0}
-			<p class="empty">No bookmarks yet. Use the bookmark button in the top bar to mark a page. Bookmarks are kept in this browser.</p>
+			<p class="empty">
+				No bookmarks yet. Use the bookmark button in the top bar to mark a page. Bookmarks are kept
+				in this browser.
+			</p>
 		{:else}
 			<ul class="list marks" use:roving={{ selector: '.list .go' }}>
 				{#each bookmarks as b (b.cfi)}
@@ -93,7 +111,13 @@
 							<span>{b.label || 'Bookmark'}</span>
 							<span class="pct">{Math.round(b.percent)}%</span>
 						</button>
-						<button class="icon-btn" aria-label="Remove bookmark at {Math.round(b.percent)}%" onclick={() => onRemove(b)}><Trash size={18} /></button>
+						<button
+							class="icon-btn"
+							aria-label="Remove bookmark at {Math.round(b.percent)}%"
+							onclick={() => onRemove(b)}
+						>
+							<Trash size={18} />
+						</button>
 					</li>
 				{/each}
 			</ul>

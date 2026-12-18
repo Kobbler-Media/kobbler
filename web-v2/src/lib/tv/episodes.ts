@@ -15,7 +15,9 @@ export function seasonSubtitle(s: SeasonLike): string | undefined {
 }
 
 export function episodeCode(season: SeasonLike, ep: Pick<TvEpisode, 'episode_identifier'>): string {
-	return season.is_special ? `Special ${ep.episode_identifier}` : `S${season.season_identifier} E${ep.episode_identifier}`;
+	return season.is_special
+		? `Special ${ep.episode_identifier}`
+		: `S${season.season_identifier} E${ep.episode_identifier}`;
 }
 
 export function episodeName(ep: Pick<TvEpisode, 'title' | 'episode_identifier'>): string {
@@ -23,8 +25,13 @@ export function episodeName(ep: Pick<TvEpisode, 'title' | 'episode_identifier'>)
 }
 
 /** Numbered seasons in order, specials last (as kobapp lists them). */
-export function sortedSeasons<S extends Pick<TvSeason, 'is_special' | 'season_sort_order'>>(seasons: S[] | undefined): S[] {
-	return [...(seasons ?? [])].sort((a, b) => Number(a.is_special) - Number(b.is_special) || a.season_sort_order - b.season_sort_order);
+export function sortedSeasons<S extends Pick<TvSeason, 'is_special' | 'season_sort_order'>>(
+	seasons: S[] | undefined
+): S[] {
+	return [...(seasons ?? [])].sort(
+		(a, b) =>
+			Number(a.is_special) - Number(b.is_special) || a.season_sort_order - b.season_sort_order
+	);
 }
 
 type ShowLike = { seasons?: TvSeason[]; continue_episode?: ContinueEpisode | null };
@@ -62,7 +69,9 @@ const RESUME_MIN_S = 60;
  *  the first unwatched episode on disk after it, else the first episode on disk. */
 export function nextUp(show: ShowLike): NextUp | null {
 	const ordered = sortedSeasons(show.seasons).flatMap((season) =>
-		[...(season.episodes ?? [])].sort((a, b) => a.episode_sort_order - b.episode_sort_order).map((episode) => ({ season, episode }))
+		[...(season.episodes ?? [])]
+			.sort((a, b) => a.episode_sort_order - b.episode_sort_order)
+			.map((episode) => ({ season, episode }))
 	);
 	const onDisk = ordered.filter((x) => x.episode.is_in_library);
 	if (!onDisk.length) return null;
@@ -82,15 +91,31 @@ export function nextUp(show: ShowLike): NextUp | null {
 				progress: total > pos ? (pos / total) * 100 : null
 			};
 		}
-		return { season, episode, position: 0, label: `Play ${episodeCode(season, episode)}`, progress: null };
+		return {
+			season,
+			episode,
+			position: 0,
+			label: `Play ${episodeCode(season, episode)}`,
+			progress: null
+		};
 	}
-	const after = ordered.slice(Math.max(0, at)).find((x) => x.episode.is_in_library && !x.episode.watched);
+	const after = ordered
+		.slice(Math.max(0, at))
+		.find((x) => x.episode.is_in_library && !x.episode.watched);
 	const pick = after ?? onDisk.find((x) => !x.episode.watched) ?? onDisk[0];
-	return { season: pick.season, episode: pick.episode, position: 0, label: `Play ${episodeCode(pick.season, pick.episode)}`, progress: null };
+	return {
+		season: pick.season,
+		episode: pick.episode,
+		position: 0,
+		label: `Play ${episodeCode(pick.season, pick.episode)}`,
+		progress: null
+	};
 }
 
 /** Bar under a part-watched episode, 0–100; nothing once watched or barely started. */
-export function episodeProgress(ep: Pick<TvEpisode, 'watched' | 'watch_position_seconds' | 'runtime'>): number | null {
+export function episodeProgress(
+	ep: Pick<TvEpisode, 'watched' | 'watch_position_seconds' | 'runtime'>
+): number | null {
 	const pos = ep.watch_position_seconds ?? 0;
 	const total = (ep.runtime ?? 0) * 60;
 	if (ep.watched || pos < RESUME_MIN_S || !total) return null;
@@ -122,7 +147,11 @@ export function airLabel(ep: Pick<TvEpisode, 'air_date'>, now = new Date()): str
 	return d.toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' });
 }
 
-export function seasonCounts(season: Pick<TvSeason, 'episodes'>): { total: number; onDisk: number; watched: number } {
+export function seasonCounts(season: Pick<TvSeason, 'episodes'>): {
+	total: number;
+	onDisk: number;
+	watched: number;
+} {
 	const eps = season.episodes ?? [];
 	return {
 		total: eps.length,
@@ -138,10 +167,15 @@ export function seasonSummary(season: Pick<TvSeason, 'episodes'>): string {
 	return onDisk && onDisk < total ? `${eps} · ${onDisk} on disk` : eps;
 }
 
-export function unwantMessage(r: { unwanted_count: number; auto_want_disabled: boolean }, scope: 'show' | 'season'): string {
+export function unwantMessage(
+	r: { unwanted_count: number; auto_want_disabled: boolean },
+	scope: 'show' | 'season'
+): string {
 	const n = r.unwanted_count;
 	const base = n ? `Removed ${n} episode${n === 1 ? '' : 's'} from Wanted` : 'Nothing was wanted';
-	return r.auto_want_disabled ? `${base}. Auto-want for this ${scope} is now off, so they stay unwanted.` : base;
+	return r.auto_want_disabled
+		? `${base}. Auto-want for this ${scope} is now off, so they stay unwanted.`
+		: base;
 }
 
 export const AUTO_WANT = [
@@ -151,4 +185,7 @@ export const AUTO_WANT = [
 	{ id: 'none', label: 'Nothing', help: 'Keep what you have and ask for nothing more' }
 ] as const;
 
-export const SEASON_AUTO_WANT = [{ id: 'inherit', label: 'Same as show', help: '' }, ...AUTO_WANT] as const;
+export const SEASON_AUTO_WANT = [
+	{ id: 'inherit', label: 'Same as show', help: '' },
+	...AUTO_WANT
+] as const;

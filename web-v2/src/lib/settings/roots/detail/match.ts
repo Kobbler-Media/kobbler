@@ -68,7 +68,11 @@ export interface BulkOutcome {
 /** bulk-resolve / bulk-manual-resolve / match-to-library jobs report these counts. */
 export function bulkOutcome(result: Record<string, unknown> | null | undefined): BulkOutcome {
 	const n = (v: unknown) => (typeof v === 'number' ? v : 0);
-	return { resolved: n(result?.resolved), reviewed: n(result?.reviewed), failed: n(result?.failed) };
+	return {
+		resolved: n(result?.resolved),
+		reviewed: n(result?.reviewed),
+		failed: n(result?.failed)
+	};
 }
 
 export function bulkMessage(o: BulkOutcome): string {
@@ -76,7 +80,10 @@ export function bulkMessage(o: BulkOutcome): string {
 	const parts: string[] = [];
 	if (o.resolved) parts.push(`Added ${files(o.resolved)} to the library`);
 	if (o.reviewed) parts.push(`${parts.length ? 'identified' : 'Identified'} ${files(o.reviewed)}`);
-	if (o.failed) parts.push(`${parts.length ? '' : 'Could not match '}${files(o.failed)}${parts.length ? ' failed' : ''}`);
+	if (o.failed)
+		parts.push(
+			`${parts.length ? '' : 'Could not match '}${files(o.failed)}${parts.length ? ' failed' : ''}`
+		);
 	return parts.length ? parts.join(', ') + '.' : 'Nothing changed.';
 }
 
@@ -90,6 +97,11 @@ export interface PickItem {
 }
 
 export function pickItem(p: Pick): PickItem {
-	return { key: p.key, title: p.title, sub: p.sub, art: p.art, badge: p.confidence != null ? `${Math.round(p.confidence * 100)}% sure` : undefined };
+	return {
+		key: p.key,
+		title: p.title,
+		sub: p.sub,
+		art: p.art,
+		badge: p.confidence != null ? `${Math.round(p.confidence * 100)}% sure` : undefined
+	};
 }
-

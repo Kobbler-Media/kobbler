@@ -171,7 +171,9 @@ async fn process_rename(
         .unwrap_or("")
         .to_string();
 
-    if let Err(e) = media_root_files::update_file_path(pool, file.id, &target_str, &new_name).await
+    if let Err(e) =
+        media_root_files::update_file_path(pool, file.id, &file.file_path, &target_str, &new_name)
+            .await
     {
         error!(file_id = %file.id, error = %e, "Renamed on disk but failed to update DB");
         return RenameOutcome::Error;

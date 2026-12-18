@@ -47,7 +47,11 @@ function text(v: unknown): string {
 	return String(v);
 }
 
-const ENTITY_LABEL: Record<string, string> = { movie: 'Movie', tv_episode: 'TV episode', book: 'Book' };
+const ENTITY_LABEL: Record<string, string> = {
+	movie: 'Movie',
+	tv_episode: 'TV episode',
+	book: 'Book'
+};
 
 export function fileRows(f: MediaRootFile): InfoRow[] {
 	return [
@@ -55,7 +59,9 @@ export function fileRows(f: MediaRootFile): InfoRow[] {
 		['Size', f.file_size != null ? formatBytes(f.file_size) : 'Unknown'],
 		['Status', statusLabel(f.match_status)],
 		['On disk', f.available ? 'Yes' : 'No, it was not found at the last scan'],
-		...(f.entity_type ? ([['Matched to', ENTITY_LABEL[f.entity_type] ?? f.entity_type]] as InfoRow[]) : [])
+		...(f.entity_type
+			? ([['Matched to', ENTITY_LABEL[f.entity_type] ?? f.entity_type]] as InfoRow[])
+			: [])
 	];
 }
 
@@ -78,10 +84,16 @@ export function readNotes(f: MediaRootFile): string[] {
 	const i = f.interpretation ?? {};
 	const notes: string[] = [];
 	if (i.is_title_conflict) {
-		const parts = [text(i.probe_title) && `the file says "${text(i.probe_title)}"`, text(i.interpret_title) && `its name says "${text(i.interpret_title)}"`].filter(Boolean);
-		notes.push(`The title inside the file and the file name disagree${parts.length ? `: ${parts.join(', ')}` : ''}.`);
+		const parts = [
+			text(i.probe_title) && `the file says "${text(i.probe_title)}"`,
+			text(i.interpret_title) && `its name says "${text(i.interpret_title)}"`
+		].filter(Boolean);
+		notes.push(
+			`The title inside the file and the file name disagree${parts.length ? `: ${parts.join(', ')}` : ''}.`
+		);
 	}
-	if (i.is_generic_filename) notes.push('The file name says little, so the title came from the folder name.');
+	if (i.is_generic_filename)
+		notes.push('The file name says little, so the title came from the folder name.');
 	return notes;
 }
 

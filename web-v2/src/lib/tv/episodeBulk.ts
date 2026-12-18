@@ -15,9 +15,11 @@ export interface Tally {
 	watched: number;
 }
 
-const plural = (n: number, one: string, many = one + 's') => `${n.toLocaleString('en-US')} ${n === 1 ? one : many}`;
+const plural = (n: number, one: string, many = one + 's') =>
+	`${n.toLocaleString('en-US')} ${n === 1 ? one : many}`;
 
-const isWanted = (e: Ep) => !e.is_in_library && (isActivelyWanted(e.want_status) || e.want_status === 'search_failed');
+const isWanted = (e: Ep) =>
+	!e.is_in_library && (isActivelyWanted(e.want_status) || e.want_status === 'search_failed');
 
 export function tally(eps: Ep[]): Tally {
 	const t: Tally = { count: eps.length, onDisk: 0, bytes: 0, missing: 0, wanted: 0, watched: 0 };
@@ -33,7 +35,9 @@ export function tally(eps: Ep[]): Tally {
 }
 
 export function selectionText(t: Tally, where: string): { count: string; detail: string } {
-	const disk = t.onDisk ? `${plural(t.onDisk, 'file')} on disk, ${formatBytes(t.bytes)}` : 'none on disk';
+	const disk = t.onDisk
+		? `${plural(t.onDisk, 'file')} on disk, ${formatBytes(t.bytes)}`
+		: 'none on disk';
 	return { count: plural(t.count, 'episode'), detail: `${where} · ${disk}` };
 }
 
@@ -42,14 +46,21 @@ export function wantFirst(t: Tally): boolean {
 	return t.missing > 0;
 }
 
-export function deleteConfirm(kind: 'delete_files' | 'delete_episodes', t: Tally, where: string, show: string) {
+export function deleteConfirm(
+	kind: 'delete_files' | 'delete_episodes',
+	t: Tally,
+	where: string,
+	show: string
+) {
 	if (kind === 'delete_files')
 		return {
 			title: `Delete ${plural(t.onDisk, 'file')} from ${where}?`,
 			message: `This frees ${formatBytes(t.bytes)}. The episodes stay in the show as missing, so you can want them again later.`,
 			confirmLabel: `Delete ${plural(t.onDisk, 'file')}`
 		};
-	const files = t.onDisk ? `Their ${plural(t.onDisk, 'file')} (${formatBytes(t.bytes)}) are deleted too.` : 'None of them have files.';
+	const files = t.onDisk
+		? `Their ${plural(t.onDisk, 'file')} (${formatBytes(t.bytes)}) are deleted too.`
+		: 'None of them have files.';
 	return {
 		title: `Remove ${plural(t.count, 'episode')} from ${show}?`,
 		message: `Use this for episodes that don't belong to this show. ${files} This can't be undone.`,

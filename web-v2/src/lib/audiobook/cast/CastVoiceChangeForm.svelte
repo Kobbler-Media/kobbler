@@ -19,7 +19,13 @@
 	async function add() {
 		busy = true;
 		const step = { from_chapter: from - 1, change: what, description: sound };
-		if (await act(() => addCastVoiceChange(bookId, character.id, step), 'Could not add the voice change', 'Voice change added')) {
+		if (
+			await act(
+				() => addCastVoiceChange(bookId, character.id, step),
+				'Could not add the voice change',
+				'Voice change added'
+			)
+		) {
 			what = sound = '';
 			onChanged();
 		}
@@ -44,6 +50,13 @@
 		<textarea class="input" rows="2" bind:value={sound}></textarea>
 	</label>
 	<div class="row">
-		<button type="button" class="btn btn-quiet btn-sm" disabled={busy || !(from >= 2)} onclick={add}>Add voice change</button>
+		<button
+			type="button"
+			class="btn btn-quiet btn-sm"
+			disabled={busy || !(from >= 2)}
+			onclick={add}
+		>
+			Add voice change
+		</button>
 	</div>
 </fieldset>

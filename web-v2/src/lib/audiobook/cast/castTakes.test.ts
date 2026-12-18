@@ -17,7 +17,13 @@ describe('freshTakes', () => {
 describe('approval', () => {
 	const take = { seed: 7, url: 'blob:x', error: null };
 	it.each([
-		['a take approves its seed on its line', take, line, true, { segment_index: 3, span_start: 12, seed: 7, with_cue: true }],
+		[
+			'a take approves its seed on its line',
+			take,
+			line,
+			true,
+			{ segment_index: 3, span_start: 12, seed: 7, with_cue: true }
+		],
 		['no take approves the voice as it is', null, line, false, {}],
 		['a take with no line approves as it is', take, null, false, {}]
 	])('%s', (_, t, l, cue, want) => {

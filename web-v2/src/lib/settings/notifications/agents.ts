@@ -39,7 +39,10 @@ export function newDraft(type: NotificationAgentType): AgentDraft {
 }
 
 /** Secrets come back redacted, so their inputs start empty and mean "keep". */
-export function editDraft(type: NotificationAgentType | undefined, agent: NotificationAgent): AgentDraft {
+export function editDraft(
+	type: NotificationAgentType | undefined,
+	agent: NotificationAgent
+): AgentDraft {
 	const config: Record<string, string> = {};
 	for (const f of type?.config_fields ?? []) {
 		const v = agent.config[f.key];
@@ -58,7 +61,11 @@ export type DraftResult =
 
 /** For a new agent: every filled field. For an edit: only changed fields, with a
  *  cleared field sent as null (the server drops the key) and an empty secret left alone. */
-export function buildAgentInput(type: NotificationAgentType, draft: AgentDraft, existing?: NotificationAgent): DraftResult {
+export function buildAgentInput(
+	type: NotificationAgentType,
+	draft: AgentDraft,
+	existing?: NotificationAgent
+): DraftResult {
 	const errors: Record<string, string> = {};
 	const config: Record<string, unknown> = {};
 	const name = draft.name.trim();
@@ -69,7 +76,8 @@ export function buildAgentInput(type: NotificationAgentType, draft: AgentDraft, 
 		const keepsSecret = f.field_type === 'secret' && hasStoredSecret(existing, f.key);
 		if (!text) {
 			if (f.required && !keepsSecret) errors[f.key] = 'Required.';
-			else if (existing && stored != null && stored !== '' && f.field_type !== 'secret') config[f.key] = null;
+			else if (existing && stored != null && stored !== '' && f.field_type !== 'secret')
+				config[f.key] = null;
 			continue;
 		}
 		if (f.field_type === 'number' && !Number.isFinite(Number(text))) {

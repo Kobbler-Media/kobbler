@@ -19,7 +19,14 @@ class FakeContext {
 		return { ...node(), gain: param(1) };
 	}
 	createDynamicsCompressor() {
-		return { ...node(), threshold: param(0), knee: param(0), ratio: param(1), attack: param(0), release: param(0) };
+		return {
+			...node(),
+			threshold: param(0),
+			knee: param(0),
+			ratio: param(1),
+			attack: param(0),
+			release: param(0)
+		};
 	}
 	createAnalyser() {
 		return { ...node(), fftSize: 2048, getFloatTimeDomainData: (a: Float32Array) => a.fill(0.2) };
@@ -36,7 +43,12 @@ function node() {
 	return { connect: vi.fn(), disconnect: vi.fn() };
 }
 function param(value: number) {
-	return { value, cancelScheduledValues: vi.fn(), setValueAtTime: vi.fn(), linearRampToValueAtTime: vi.fn() };
+	return {
+		value,
+		cancelScheduledValues: vi.fn(),
+		setValueAtTime: vi.fn(),
+		linearRampToValueAtTime: vi.fn()
+	};
 }
 
 class FakeElement extends EventTarget {
@@ -90,7 +102,13 @@ function rig() {
 	return { el, contexts, saves, player: new AudioPlayer(deps) };
 }
 
-const book = (id: string): PlayerBook => ({ id, title: id, author: null, narrator: null, cover: null });
+const book = (id: string): PlayerBook => ({
+	id,
+	title: id,
+	author: null,
+	narrator: null,
+	cover: null
+});
 const files = (id: string): PlayerFile[] => [{ id: id + '-f1', duration: 300 }];
 
 describe('AudioPlayer: a second audiobook in the same tab (#13)', () => {

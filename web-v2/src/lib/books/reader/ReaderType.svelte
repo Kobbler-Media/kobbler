@@ -33,12 +33,29 @@
 	];
 </script>
 
-{#snippet seg<T extends string>(label: string, list: { id: T; label: string }[], value: T, set: (v: T) => void)}
+{#snippet seg<T extends string>(
+	label: string,
+	list: { id: T; label: string }[],
+	value: T,
+	set: (v: T) => void
+)}
 	<div class="row">
 		<span class="lbl" id="lbl-{label}">{label}</span>
-		<div class="seg" role="radiogroup" aria-labelledby="lbl-{label}" use:roving={{ selector: 'button', orientation: 'horizontal' }}>
+		<div
+			class="seg"
+			role="radiogroup"
+			aria-labelledby="lbl-{label}"
+			use:roving={{ selector: 'button', orientation: 'horizontal' }}
+		>
 			{#each list as o (o.id)}
-				<button role="radio" aria-checked={value === o.id} aria-current={value === o.id ? 'true' : undefined} onclick={() => set(o.id)}>{o.label}</button>
+				<button
+					role="radio"
+					aria-checked={value === o.id}
+					aria-current={value === o.id ? 'true' : undefined}
+					onclick={() => set(o.id)}
+				>
+					{o.label}
+				</button>
 			{/each}
 		</div>
 	</div>
@@ -50,17 +67,45 @@
 	<div class="row">
 		<span class="lbl">Size</span>
 		<div class="step">
-			<button class="icon-btn" aria-label="Smaller text" disabled={settings.size <= 60} onclick={() => onChange({ size: settings.size - 10 })}><Minus size={18} /></button>
+			<button
+				class="icon-btn"
+				aria-label="Smaller text"
+				disabled={settings.size <= 60}
+				onclick={() => onChange({ size: settings.size - 10 })}
+			>
+				<Minus size={18} />
+			</button>
 			<span class="val" aria-live="polite">{settings.size}%</span>
-			<button class="icon-btn" aria-label="Larger text" disabled={settings.size >= 200} onclick={() => onChange({ size: settings.size + 10 })}><Plus size={18} /></button>
+			<button
+				class="icon-btn"
+				aria-label="Larger text"
+				disabled={settings.size >= 200}
+				onclick={() => onChange({ size: settings.size + 10 })}
+			>
+				<Plus size={18} />
+			</button>
 		</div>
 	</div>
 	<div class="row">
 		<span class="lbl">Line spacing</span>
 		<div class="step">
-			<button class="icon-btn" aria-label="Tighter lines" disabled={settings.leading <= 1.2} onclick={() => onChange({ leading: +(settings.leading - 0.1).toFixed(1) })}><Minus size={18} /></button>
+			<button
+				class="icon-btn"
+				aria-label="Tighter lines"
+				disabled={settings.leading <= 1.2}
+				onclick={() => onChange({ leading: +(settings.leading - 0.1).toFixed(1) })}
+			>
+				<Minus size={18} />
+			</button>
 			<span class="val" aria-live="polite">{settings.leading.toFixed(1)}</span>
-			<button class="icon-btn" aria-label="Looser lines" disabled={settings.leading >= 2.2} onclick={() => onChange({ leading: +(settings.leading + 0.1).toFixed(1) })}><Plus size={18} /></button>
+			<button
+				class="icon-btn"
+				aria-label="Looser lines"
+				disabled={settings.leading >= 2.2}
+				onclick={() => onChange({ leading: +(settings.leading + 0.1).toFixed(1) })}
+			>
+				<Plus size={18} />
+			</button>
 		</div>
 	</div>
 	{@render seg('Width', WIDTHS, settings.width, (width) => onChange({ width }))}
@@ -69,7 +114,11 @@
 			<span class="lbl">Sync my place</span>
 			<span class="hint">Saves where you are so other devices pick up here.</span>
 		</span>
-		<input type="checkbox" checked={tracking} onchange={(e) => onTracking(e.currentTarget.checked)} />
+		<input
+			type="checkbox"
+			checked={tracking}
+			onchange={(e) => onTracking(e.currentTarget.checked)}
+		/>
 	</label>
 </div>
 

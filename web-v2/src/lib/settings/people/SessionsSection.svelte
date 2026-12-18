@@ -42,11 +42,16 @@
 						<span class="label">{sessionTitle(s)}</span>
 						<span class="help">{sessionMeta(s)}</span>
 					</div>
-					<button class="btn btn-quiet btn-sm danger-text" onclick={() => (revoking = s)}>Sign out</button>
+					<button class="btn btn-quiet btn-sm danger-text" onclick={() => (revoking = s)}>
+						Sign out
+					</button>
 				</div>
 			{/each}
 			{#if g.sessions.length > SHOWN}
-				<button class="btn btn-quiet btn-sm more" onclick={() => (expanded = { ...expanded, [g.userId]: !all })}>
+				<button
+					class="btn btn-quiet btn-sm more"
+					onclick={() => (expanded = { ...expanded, [g.userId]: !all })}
+				>
 					{all ? 'Show fewer' : `Show ${g.sessions.length - SHOWN} more`}
 				</button>
 			{/if}

@@ -22,7 +22,9 @@
 		<strong>{next.show_title}</strong>
 		<span>{episodeSubtitle(next.season_identifier, next.episode_identifier, next.title)}</span>
 		<div class="actions">
-			<a class="btn btn-primary btn-sm" {href} data-sveltekit-replacestate><Play size={16} fill="currentColor" /> Play now</a>
+			<a class="btn btn-primary btn-sm" {href} data-sveltekit-replacestate>
+				<Play size={16} fill="currentColor" /> Play now
+			</a>
 			<button class="btn btn-ghost btn-sm" onclick={onDismiss}>Hide</button>
 		</div>
 	</div>

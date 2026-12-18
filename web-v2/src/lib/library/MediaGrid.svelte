@@ -31,7 +31,9 @@
 					onclick={(e) => ontoggle?.(tile.key, e.shiftKey)}
 				>
 					<Art src={tile.poster} alt="" ratio="2 / 3" seed={tile.title} />
-					<span class="box">{#if selected.has(tile.key)}<Check size={16} strokeWidth={3} />{/if}</span>
+					<span class="box">
+						{#if selected.has(tile.key)}<Check size={16} strokeWidth={3} />{/if}
+					</span>
 					<span class="scrim">
 						<span class="t">{tile.title}</span>
 						{#if tile.meta}<span class="m">{tile.meta}</span>{/if}

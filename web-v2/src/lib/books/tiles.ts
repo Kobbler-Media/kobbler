@@ -20,7 +20,10 @@ export function seriesIndex(i: number | null | undefined): string {
 	return Number.isInteger(i) ? String(i) : String(Math.round(i * 100) / 100);
 }
 
-export function seriesLabel(name: string | null | undefined, index: number | null | undefined): string {
+export function seriesLabel(
+	name: string | null | undefined,
+	index: number | null | undefined
+): string {
 	if (!name) return '';
 	return index == null ? name : `${name}, book ${seriesIndex(index)}`;
 }
@@ -38,7 +41,10 @@ export function bookStatus(b: Pick<Book, 'is_in_library' | 'want_status'>): Tile
 }
 
 export function bookTile(b: Book, meta: 'author' | 'series' = 'author'): Tile {
-	const sub = meta === 'series' && b.series_index != null ? `Book ${seriesIndex(b.series_index)}` : authorNames(b);
+	const sub =
+		meta === 'series' && b.series_index != null
+			? `Book ${seriesIndex(b.series_index)}`
+			: authorNames(b);
 	return {
 		key: `b:${b.id}`,
 		href: route('/books/[id]', { id: b.id }),

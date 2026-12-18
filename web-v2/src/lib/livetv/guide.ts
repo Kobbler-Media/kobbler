@@ -101,14 +101,23 @@ export interface Hit {
 
 /** Search results, soonest first. */
 export function hitsFromRows(rows: GuideRow[]): Hit[] {
-	return rows.flatMap((r) => r.programmes.map((programme) => ({ programme, channel: r.channel }))).sort((a, b) => a.programme.start - b.programme.start);
+	return rows
+		.flatMap((r) => r.programmes.map((programme) => ({ programme, channel: r.channel })))
+		.sort((a, b) => a.programme.start - b.programme.start);
 }
 
 export function hitsFromIptvSearch(found: IptvProgramme[]): Hit[] {
 	return found
 		.map((p) => ({
 			programme: iptvProgramme(p),
-			channel: { id: p.channel_id, name: p.channel_name ?? '', number: null, logo: null, source: 'iptv' as const, catchupDays: null }
+			channel: {
+				id: p.channel_id,
+				name: p.channel_name ?? '',
+				number: null,
+				logo: null,
+				source: 'iptv' as const,
+				catchupDays: null
+			}
 		}))
 		.sort((a, b) => a.programme.start - b.programme.start);
 }
@@ -137,7 +146,11 @@ export function ticks(w: Window, stepMinutes = 30): number[] {
 }
 
 /** Pixel position of a programme inside the window, clipped to its edges; null when it falls outside. */
-export function place(p: { start: number; end: number }, w: Window, pxPerMin: number): { left: number; width: number } | null {
+export function place(
+	p: { start: number; end: number },
+	w: Window,
+	pxPerMin: number
+): { left: number; width: number } | null {
 	const start = Math.max(p.start, w.from);
 	const end = Math.min(p.end, w.to);
 	if (end <= start) return null;
@@ -162,7 +175,10 @@ export function progress(p: { start: number; end: number }, now: number): number
 	return Math.min(100, Math.max(0, ((now - p.start) / (p.end - p.start)) * 100));
 }
 
-export function nowAndNext(programmes: GuideProgramme[], now: number): { now?: GuideProgramme; next?: GuideProgramme } {
+export function nowAndNext(
+	programmes: GuideProgramme[],
+	now: number
+): { now?: GuideProgramme; next?: GuideProgramme } {
 	return {
 		now: programmes.find((p) => airState(p, now) === 'live'),
 		next: programmes.find((p) => p.start > now)

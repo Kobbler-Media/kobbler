@@ -6,7 +6,15 @@
 	import { toasts } from '@koblibs/ui';
 	import CastLinePicker from './CastLinePicker.svelte';
 	import CastPageText from './CastPageText.svelte';
-	import { alternation, isOpen, labelOf, legend, pageBreaks, sayer, type TextLine } from './castPages.js';
+	import {
+		alternation,
+		isOpen,
+		labelOf,
+		legend,
+		pageBreaks,
+		sayer,
+		type TextLine
+	} from './castPages.js';
 	import { lineKey } from './castSuggest.js';
 	import { chapterName } from './castTriage.js';
 
@@ -34,7 +42,9 @@
 	const byId = $derived(new Map(cast.characters.map((c) => [c.id, c])));
 	const breaks = $derived(text ? pageBreaks(text.paragraphs) : [0]);
 	const pages = $derived(Math.max(breaks.length, 1));
-	const paragraphs = $derived(text ? text.paragraphs.slice(breaks[page] ?? 0, breaks[page + 1] ?? text.paragraphs.length) : []);
+	const paragraphs = $derived(
+		text ? text.paragraphs.slice(breaks[page] ?? 0, breaks[page + 1] ?? text.paragraphs.length) : []
+	);
 	const segments = $derived(new Set(paragraphs.map((p) => p.segment_index)));
 	const lines = $derived(text?.lines.filter((l) => segments.has(l.segment_index)) ?? []);
 	const keyed = $derived(legend(lines, byId));
@@ -52,7 +62,10 @@
 			else {
 				const seg = got.lines.find((l) => lineKey(l) === landing)?.segment_index ?? 0;
 				const i = got.paragraphs.findIndex((p) => p.segment_index === seg);
-				page = Math.max(0, b.findLastIndex((x) => x <= i));
+				page = Math.max(
+					0,
+					b.findLastIndex((x) => x <= i)
+				);
 				openKey = landing;
 			}
 			landing = 'first';
@@ -94,9 +107,16 @@
 		const next = all.slice(after + 1).find(isOpen) ?? all.find(isOpen);
 		if (!next) return;
 		const i = text!.paragraphs.findIndex((p) => p.segment_index === next.segment_index);
-		page = Math.max(0, breaks.findLastIndex((x) => x <= i));
+		page = Math.max(
+			0,
+			breaks.findLastIndex((x) => x <= i)
+		);
 		openKey = lineKey(next);
-		queueMicrotask(() => document.querySelector(`[data-line="${openKey}"]`)?.scrollIntoView({ block: innerWidth <= 700 ? 'start' : 'center', behavior: 'smooth' }));
+		queueMicrotask(() =>
+			document
+				.querySelector(`[data-line="${openKey}"]`)
+				?.scrollIntoView({ block: innerWidth <= 700 ? 'start' : 'center', behavior: 'smooth' })
+		);
 	}
 
 	async function answer(items: CastAssign[]) {
@@ -117,7 +137,10 @@
 
 	function pick(l: TextLine, characterId: string | null) {
 		const ref = { segment_index: l.segment_index, span_start: l.span_start };
-		const after = alt && characterId && isOpen(l) ? alternation(text?.lines ?? [], lineKey(l), characterId) : [];
+		const after =
+			alt && characterId && isOpen(l)
+				? alternation(text?.lines ?? [], lineKey(l), characterId)
+				: [];
 		void answer([{ ...ref, character_id: characterId }, ...after]);
 	}
 
@@ -143,19 +166,47 @@
 			<span class="muted">Page {page + 1} of {pages}</span>
 		</div>
 		<div class="nav">
-			<button type="button" class="icon-btn ringed" aria-label="Previous page" disabled={loading || (page === 0 && chapter === 0)} onclick={() => turn(-1)}><ChevronLeft size={18} /></button>
-			<button type="button" class="icon-btn ringed" aria-label="Next page" disabled={loading || (page >= pages - 1 && chapter >= chapters - 1)} onclick={() => turn(1)}><ChevronRight size={18} /></button>
+			<button
+				type="button"
+				class="icon-btn ringed"
+				aria-label="Previous page"
+				disabled={loading || (page === 0 && chapter === 0)}
+				onclick={() => turn(-1)}
+			>
+				<ChevronLeft size={18} />
+			</button>
+			<button
+				type="button"
+				class="icon-btn ringed"
+				aria-label="Next page"
+				disabled={loading || (page >= pages - 1 && chapter >= chapters - 1)}
+				onclick={() => turn(1)}
+			>
+				<ChevronRight size={18} />
+			</button>
 			<label class="jump">
 				<span class="sr-only">Chapter</span>
-				<select class="select" value={chapter} onchange={(e) => (chapter = Number(e.currentTarget.value))}>
-					{#each Array.from({ length: chapters }, (_, i) => i) as n (n)}<option value={n}>Chapter {n + 1}</option>{/each}
+				<select
+					class="select"
+					value={chapter}
+					onchange={(e) => (chapter = Number(e.currentTarget.value))}
+				>
+					{#each Array.from({ length: chapters }, (_, i) => i) as n (n)}<option value={n}>
+							Chapter {n + 1}
+						</option>{/each}
 				</select>
 			</label>
 		</div>
 		<span class="spacer"></span>
 		{#if keyed.open > 0}
-			<span class="unknown"><span class="dash" aria-hidden="true"></span>{keyed.open === 1 ? '1 line needs a speaker' : `${keyed.open} lines need a speaker`}</span>
-			<button type="button" class="btn btn-ghost outline" onclick={nextUnknown}>Go to the next one</button>
+			<span class="unknown">
+				<span class="dash" aria-hidden="true"></span>{keyed.open === 1
+					? '1 line needs a speaker'
+					: `${keyed.open} lines need a speaker`}
+			</span>
+			<button type="button" class="btn btn-ghost outline" onclick={nextUnknown}>
+				Go to the next one
+			</button>
 		{:else if text}
 			<span class="muted">Every line on this page has a speaker</span>
 		{/if}
@@ -165,18 +216,34 @@
 		<aside class="legend" aria-label="On this page">
 			<span class="cap">On this page</span>
 			{#each keyed.speakers as s (s.id)}
-				<button type="button" class="who" aria-pressed={focus === s.id} style:--hue={s.hue} onclick={() => (focus = focus === s.id ? null : s.id)}>
+				<button
+					type="button"
+					class="who"
+					aria-pressed={focus === s.id}
+					style:--hue={s.hue}
+					onclick={() => (focus = focus === s.id ? null : s.id)}
+				>
 					<span class="dot"></span>
-					<span class="text"><span class="name">{s.name}</span><span class="n">{s.count === 1 ? '1 line' : `${s.count} lines`}</span></span>
+					<span class="text">
+						<span class="name">{s.name}</span><span class="n">
+							{s.count === 1 ? '1 line' : `${s.count} lines`}
+						</span>
+					</span>
 				</button>
 			{/each}
 			{#if keyed.open > 0}
 				<div class="who static">
 					<span class="dot open"></span>
-					<span class="text"><span class="name">Not known yet</span><span class="n">{keyed.open === 1 ? '1 line' : `${keyed.open} lines`}</span></span>
+					<span class="text">
+						<span class="name">Not known yet</span><span class="n">
+							{keyed.open === 1 ? '1 line' : `${keyed.open} lines`}
+						</span>
+					</span>
 				</div>
 			{/if}
-			<p class="help">Click a name to fade everyone else. Click any line in the page to change who says it.</p>
+			<p class="help">
+				Click a name to fade everyone else. Click any line in the page to change who says it.
+			</p>
 		</aside>
 
 		<div class="main">
@@ -208,8 +275,18 @@
 										bind:alt
 										{busy}
 										onPick={(id) => pick(l, id)}
-										onNotSpoken={() => answer([{ segment_index: l.segment_index, span_start: l.span_start, not_speech: true }])}
-										onNew={(name) => answer([{ segment_index: l.segment_index, span_start: l.span_start, new_name: name }])}
+										onNotSpoken={() =>
+											answer([
+												{
+													segment_index: l.segment_index,
+													span_start: l.span_start,
+													not_speech: true
+												}
+											])}
+										onNew={(name) =>
+											answer([
+												{ segment_index: l.segment_index, span_start: l.span_start, new_name: name }
+											])}
 										onClose={() => (openKey = null)}
 									/>
 								</div>
@@ -219,9 +296,28 @@
 				{/if}
 			</article>
 			<div class="foot">
-				{#if keyed.open > 0}<button type="button" class="btn btn-ghost outline phone" onclick={nextUnknown}>Next unknown</button>{/if}
-				<button type="button" class="btn btn-primary" disabled={loading || (page >= pages - 1 && chapter >= chapters - 1)} onclick={() => turn(1)}>Next page</button>
-				<span class="muted note">{changed === 0 ? 'No changes yet' : changed === 1 ? '1 change on this page' : `${changed} changes on this page`}. Changes save as you go.</span>
+				{#if keyed.open > 0}<button
+						type="button"
+						class="btn btn-ghost outline phone"
+						onclick={nextUnknown}
+					>
+						Next unknown
+					</button>{/if}
+				<button
+					type="button"
+					class="btn btn-primary"
+					disabled={loading || (page >= pages - 1 && chapter >= chapters - 1)}
+					onclick={() => turn(1)}
+				>
+					Next page
+				</button>
+				<span class="muted note">
+					{changed === 0
+						? 'No changes yet'
+						: changed === 1
+							? '1 change on this page'
+							: `${changed} changes on this page`}. Changes save as you go.
+				</span>
 			</div>
 		</div>
 	</div>

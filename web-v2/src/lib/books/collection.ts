@@ -17,7 +17,10 @@ export const OPS = {
 		refresh: (id: string) => api.refreshAuthorMetadata(id),
 		merge: (id: string, target: string) => api.mergeAuthors(id, target),
 		remove: (id: string) => api.deleteAuthor(id),
-		search: async (q: string) => (await api.getAuthors({ search: q, limit: 20, include_no_books: true })).items as (AuthorSummary | SeriesSummary)[]
+		search: async (q: string) =>
+			(await api.getAuthors({ search: q, limit: 20, include_no_books: true })).items as (
+				AuthorSummary | SeriesSummary
+			)[]
 	},
 	series: {
 		noun: 'series',
@@ -30,7 +33,10 @@ export const OPS = {
 		refresh: (id: string) => api.refreshSeriesMetadata(id),
 		merge: (id: string, target: string) => api.mergeSeries(id, target),
 		remove: (id: string) => api.deleteSeries(id),
-		search: async (q: string) => (await api.getSeries({ search: q, limit: 20, include_no_books: true })).items as (AuthorSummary | SeriesSummary)[]
+		search: async (q: string) =>
+			(await api.getSeries({ search: q, limit: 20, include_no_books: true })).items as (
+				AuthorSummary | SeriesSummary
+			)[]
 	}
 } as const;
 

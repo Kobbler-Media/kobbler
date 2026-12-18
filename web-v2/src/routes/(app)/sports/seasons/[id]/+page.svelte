@@ -15,7 +15,14 @@
 	import { shell } from '#lib/state/shell.svelte.js';
 	import { route } from '#lib/shell/link.js';
 	import { joinMeta } from '#lib/media/format.js';
-	import { anyWanted, byAirDate, eventLabel, nextToPlay, seasonLabel, unwantMessage } from '#lib/sports/sports.js';
+	import {
+		anyWanted,
+		byAirDate,
+		eventLabel,
+		nextToPlay,
+		seasonLabel,
+		unwantMessage
+	} from '#lib/sports/sports.js';
 
 	let { data } = $props();
 	const s = $derived(data.season);
@@ -42,7 +49,10 @@
 	const have = $derived(s.episodes.filter((e) => e.is_in_library).length);
 	const allWatched = $derived(s.episodes.length > 0 && s.episodes.every((e) => e.watched));
 	const wanted = $derived(anyWanted(s.episodes));
-	const tabs = $derived([{ id: 'events', label: `Events (${s.episodes.length})` }, ...(auth.canManage ? [{ id: 'manage', label: 'Manage' }] : [])]);
+	const tabs = $derived([
+		{ id: 'events', label: `Events (${s.episodes.length})` },
+		...(auth.canManage ? [{ id: 'manage', label: 'Manage' }] : [])
+	]);
 
 	async function act(fn: () => Promise<unknown>, done: string | ((r: unknown) => string)) {
 		menuOpen = false;
@@ -56,8 +66,19 @@
 	}
 
 	const toggleWatched = (e: TvEpisode) =>
-		act(() => api.updateEpisodeWatchState(e.id, { watched: !e.watched, watched_at: e.watched ? null : new Date().toISOString() }), e.watched ? 'Marked as unwatched' : 'Marked as watched');
-	const setWant = (e: TvEpisode, want: boolean) => act(() => (want ? api.wantSportsEvent(e.id) : api.unwantSportsEvent(e.id)), want ? 'Added to Wanted' : 'Removed from Wanted');
+		act(
+			() =>
+				api.updateEpisodeWatchState(e.id, {
+					watched: !e.watched,
+					watched_at: e.watched ? null : new Date().toISOString()
+				}),
+			e.watched ? 'Marked as unwatched' : 'Marked as watched'
+		);
+	const setWant = (e: TvEpisode, want: boolean) =>
+		act(
+			() => (want ? api.wantSportsEvent(e.id) : api.unwantSportsEvent(e.id)),
+			want ? 'Added to Wanted' : 'Removed from Wanted'
+		);
 </script>
 
 <svelte:head><title>{seasonLabel(s)} · {l.title} · kobbler</title></svelte:head>
@@ -68,7 +89,11 @@
 		backdrop={l.backdrop_url}
 		poster={s.poster_url ?? l.poster_url}
 		back={{ label: l.title, href: route('/sports/[id]', { id: l.id }) }}
-		facts={joinMeta(`${s.episodes.length} events`, have ? `${have} in your library` : null, s.is_special ? 'Special' : null)}
+		facts={joinMeta(
+			`${s.episodes.length} events`,
+			have ? `${have} in your library` : null,
+			s.is_special ? 'Special' : null
+		)}
 		overview={s.description}
 		bind:tint
 	>
@@ -77,22 +102,71 @@
 		{/snippet}
 		{#snippet actions()}
 			{#if next}
-				<a class="btn btn-primary big" href={route('/play/[kind]/[id]', { kind: 'episode', id: next.id })}><Play size={18} fill="currentColor" /> Play {eventLabel(next)}</a>
+				<a
+					class="btn btn-primary big"
+					href={route('/play/[kind]/[id]', { kind: 'episode', id: next.id })}
+				>
+					<Play size={18} fill="currentColor" /> Play {eventLabel(next)}
+				</a>
 			{/if}
 			{#if s.episodes.length}
-				<button class="btn btn-ghost big" onclick={() => act(() => api.bulkUpdateSeasonWatchState(s.id, !allWatched), (r) => `Marked ${(r as { updated_count: number }).updated_count} events as ${allWatched ? 'unwatched' : 'watched'}`)}>
-					<Check size={18} /> {allWatched ? 'Mark unwatched' : 'Mark watched'}
+				<button
+					class="btn btn-ghost big"
+					onclick={() =>
+						act(
+							() => api.bulkUpdateSeasonWatchState(s.id, !allWatched),
+							(r) =>
+								`Marked ${(r as { updated_count: number }).updated_count} events as ${allWatched ? 'unwatched' : 'watched'}`
+						)}
+				>
+					<Check size={18} />
+					{allWatched ? 'Mark unwatched' : 'Mark watched'}
 				</button>
 			{/if}
 			{#if auth.canManage}
 				<div class="more">
-					<button class="icon-btn ringed big-icon" aria-label="More actions" aria-haspopup="menu" aria-expanded={menuOpen} onclick={() => (menuOpen = !menuOpen)}><Ellipsis size={22} /></button>
-					<Menu open={menuOpen} onClose={() => (menuOpen = false)} label="More actions" align="start">
-						<button role="menuitem" onclick={() => act(() => api.wantSportsSeason(s.id), 'Added the season to Wanted')}>Want every missing event</button>
+					<button
+						class="icon-btn ringed big-icon"
+						aria-label="More actions"
+						aria-haspopup="menu"
+						aria-expanded={menuOpen}
+						onclick={() => (menuOpen = !menuOpen)}
+					>
+						<Ellipsis size={22} />
+					</button>
+					<Menu
+						open={menuOpen}
+						onClose={() => (menuOpen = false)}
+						label="More actions"
+						align="start"
+					>
+						<button
+							role="menuitem"
+							onclick={() => act(() => api.wantSportsSeason(s.id), 'Added the season to Wanted')}
+						>
+							Want every missing event
+						</button>
 						{#if wanted}
-							<button role="menuitem" onclick={() => act(() => api.unwantSportsSeason(s.id), (r) => unwantMessage(r as never, 'season'))}>Remove all from Wanted</button>
+							<button
+								role="menuitem"
+								onclick={() =>
+									act(
+										() => api.unwantSportsSeason(s.id),
+										(r) => unwantMessage(r as never, 'season')
+									)}
+							>
+								Remove all from Wanted
+							</button>
 						{/if}
-						<button role="menuitem" onclick={() => { menuOpen = false; tab = 'manage'; }}>Edit season and add events</button>
+						<button
+							role="menuitem"
+							onclick={() => {
+								menuOpen = false;
+								tab = 'manage';
+							}}
+						>
+							Edit season and add events
+						</button>
 					</Menu>
 				</div>
 			{/if}
@@ -109,7 +183,12 @@
 					<h2>{g.label}</h2>
 					<ul>
 						{#each g.items as e (e.id)}
-							<EventRow event={e} onwatched={toggleWatched} onwant={setWant} onreleases={(x) => (releasesFor = x)} />
+							<EventRow
+								event={e}
+								onwatched={toggleWatched}
+								onwant={setWant}
+								onreleases={(x) => (releasesFor = x)}
+							/>
 						{/each}
 					</ul>
 				</section>
@@ -131,7 +210,12 @@
 			await api.queueSportsEventRelease(e.id, source, r as unknown as Record<string, unknown>);
 			await invalidateAll();
 		}}
-		wantFn={e.is_in_library ? undefined : async () => { await api.wantSportsEvent(e.id); await invalidateAll(); }}
+		wantFn={e.is_in_library
+			? undefined
+			: async () => {
+					await api.wantSportsEvent(e.id);
+					await invalidateAll();
+				}}
 		onClose={() => (releasesFor = null)}
 	/>
 {/if}

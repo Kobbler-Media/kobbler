@@ -49,20 +49,37 @@
 		<MoreMenu label="More for {tunerName(t)}" disabled={busy === t.id}>
 			<button
 				role="menuitem"
-				onclick={() => act(t, () => scanLivetvTuner(t.id), `Scanning channels on ${tunerName(t)}`, 'Could not start the channel scan')}
-				>Rescan channels</button
+				onclick={() =>
+					act(
+						t,
+						() => scanLivetvTuner(t.id),
+						`Scanning channels on ${tunerName(t)}`,
+						'Could not start the channel scan'
+					)}
 			>
+				Rescan channels
+			</button>
 			<button
 				role="menuitem"
-				onclick={() => act(t, () => syncLivetvGuide(t.id), `Syncing the guide from ${tunerName(t)}`, 'Could not start the guide sync')}
-				>Sync guide</button
+				onclick={() =>
+					act(
+						t,
+						() => syncLivetvGuide(t.id),
+						`Syncing the guide from ${tunerName(t)}`,
+						'Could not start the guide sync'
+					)}
 			>
+				Sync guide
+			</button>
 			<hr />
 			<button role="menuitem" class="danger" onclick={() => (removing = t)}>Remove tuner</button>
 		</MoreMenu>
 	</SettingRow>
 {:else}
-	<SettingRow label="No tuners yet" help="Find an HDHomeRun on your network or add one by its address." />
+	<SettingRow
+		label="No tuners yet"
+		help="Find an HDHomeRun on your network or add one by its address."
+	/>
 {/each}
 
 {#if removing}

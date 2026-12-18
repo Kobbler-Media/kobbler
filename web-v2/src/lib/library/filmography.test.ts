@@ -1,7 +1,8 @@
 import { describe, expect, it, vi } from 'vitest';
 
 vi.mock('$app/paths', () => ({
-	resolve: (id: string, params: Record<string, string> = {}) => id.replace(/\[(\w+)\]/g, (_, k) => params[k])
+	resolve: (id: string, params: Record<string, string> = {}) =>
+		id.replace(/\[(\w+)\]/g, (_, k) => params[k])
 }));
 const f = await import('./filmography.js');
 import type { PersonFilmographyCredit } from '#lib/api/types.js';
@@ -17,12 +18,33 @@ const c = (over: Partial<PersonFilmographyCredit>): PersonFilmographyCredit => (
 });
 
 const credits = [
-	c({ provider_id: '1', title: 'Owned', year: 2020, in_library: true, library_id: 'm1', character: 'Hero' }),
-	c({ provider_id: '1', title: 'Owned', year: 2020, in_library: false, credit_type: 'crew', job: 'Director' }),
+	c({
+		provider_id: '1',
+		title: 'Owned',
+		year: 2020,
+		in_library: true,
+		library_id: 'm1',
+		character: 'Hero'
+	}),
+	c({
+		provider_id: '1',
+		title: 'Owned',
+		year: 2020,
+		in_library: false,
+		credit_type: 'crew',
+		job: 'Director'
+	}),
 	c({ provider_id: '2', title: 'Wanted', year: 2024, library_id: 'm2', want_status: 'wanted' }),
 	c({ provider_id: '3', title: 'Missing', year: 2010 }),
 	c({ provider_id: '4', title: 'Hidden', dismissed: true }),
-	c({ provider_id: '5', title: 'Show', media_type: 'tv', credit_type: 'crew', job: 'Writer', year: 2015 })
+	c({
+		provider_id: '5',
+		title: 'Show',
+		media_type: 'tv',
+		credit_type: 'crew',
+		job: 'Writer',
+		year: 2015
+	})
 ];
 
 describe('groupCredits', () => {
@@ -68,7 +90,12 @@ describe('creditTile', () => {
 describe('local updates', () => {
 	it('marks every row of a title', () => {
 		const k = f.creditKey(credits[0]);
-		expect(f.markWanted(credits, k).filter((x) => x.provider_id === '1').every((x) => x.want_status === 'wanted')).toBe(true);
+		expect(
+			f
+				.markWanted(credits, k)
+				.filter((x) => x.provider_id === '1')
+				.every((x) => x.want_status === 'wanted')
+		).toBe(true);
 		expect(f.markDismissed(credits, k, true)[1].dismissed).toBe(true);
 	});
 });

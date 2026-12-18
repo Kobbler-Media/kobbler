@@ -7,7 +7,16 @@
 	import PersonManage from '#lib/library/PersonManage.svelte';
 	import * as api from '#lib/api/index.js';
 	import type { PersonFilmographyCredit } from '#lib/api/types.js';
-	import { groupCredits, lifeDates, markDismissed, markWanted, splitCredits, wantable, type Credit, type FilmFilter } from '#lib/library/filmography.js';
+	import {
+		groupCredits,
+		lifeDates,
+		markDismissed,
+		markWanted,
+		splitCredits,
+		wantable,
+		type Credit,
+		type FilmFilter
+	} from '#lib/library/filmography.js';
 	import { joinMeta } from '#lib/media/format.js';
 	import { auth } from '#lib/state/auth.svelte.js';
 
@@ -32,9 +41,16 @@
 	const grouped = $derived(groupCredits(credits));
 	const split = $derived(splitCredits(grouped, filter));
 	const toWant = $derived(wantable(grouped));
-	const image = $derived(p.image_url ? p.image_url + (imageVersion ? `?v=${imageVersion}` : '') : null);
-	const facts = $derived(joinMeta(p.known_for_department, lifeDates(p.birth_date, p.death_date), p.place_of_birth));
-	const tabs = $derived([{ id: 'films', label: 'Filmography' }, ...(auth.canManage ? [{ id: 'manage', label: 'Manage' }] : [])]);
+	const image = $derived(
+		p.image_url ? p.image_url + (imageVersion ? `?v=${imageVersion}` : '') : null
+	);
+	const facts = $derived(
+		joinMeta(p.known_for_department, lifeDates(p.birth_date, p.death_date), p.place_of_birth)
+	);
+	const tabs = $derived([
+		{ id: 'films', label: 'Filmography' },
+		...(auth.canManage ? [{ id: 'manage', label: 'Manage' }] : [])
+	]);
 
 	async function want(c: Credit) {
 		try {
@@ -78,25 +94,60 @@
 
 <div class="person" style:--gutter="clamp(16px, 3vw, 48px)">
 	<header class="hero">
-		<div class="portrait"><Art src={image} alt="" ratio="2 / 3" seed={p.name} position="50% 20%" eager /></div>
+		<div class="portrait">
+			<Art src={image} alt="" ratio="2 / 3" seed={p.name} position="50% 20%" eager />
+		</div>
 		<div class="info">
 			<h1>{p.name}</h1>
 			{#if facts}<p class="facts">{facts}</p>{/if}
-			<p class="muted">{joinMeta(split.inLibrary.length ? `${split.inLibrary.length} in your library` : null, grouped.length ? `${grouped.length} credits` : null)}</p>
+			<p class="muted">
+				{joinMeta(
+					split.inLibrary.length ? `${split.inLibrary.length} in your library` : null,
+					grouped.length ? `${grouped.length} credits` : null
+				)}
+			</p>
 			{#if p.bio}
 				<p class="bio" class:open={bioOpen}>{p.bio}</p>
-				{#if p.bio.length > 360}<button class="more-link" onclick={() => (bioOpen = !bioOpen)}>{bioOpen ? 'Less' : 'More'}</button>{/if}
+				{#if p.bio.length > 360}<button class="more-link" onclick={() => (bioOpen = !bioOpen)}>
+						{bioOpen ? 'Less' : 'More'}
+					</button>{/if}
 			{/if}
 			{#if auth.canManage}
 				<div class="actions">
 					{#if toWant.length}
-						<button class="btn btn-primary" onclick={() => (confirmWantAll = true)}>Want all missing ({toWant.length})</button>
+						<button class="btn btn-primary" onclick={() => (confirmWantAll = true)}>
+							Want all missing ({toWant.length})
+						</button>
 					{/if}
 					<div class="menu-anchor">
-						<button class="icon-btn ringed" aria-label="More actions" aria-haspopup="menu" aria-expanded={menuOpen} onclick={() => (menuOpen = !menuOpen)}><Ellipsis size={22} /></button>
-						<Menu open={menuOpen} onClose={() => (menuOpen = false)} label="More actions" align="start">
-							<button role="menuitem" onclick={() => api.refreshPersonMetadata(p.id).then(() => toasts.show('Refresh queued'), (e) => toasts.error('Could not refresh', e))}>Refresh metadata</button>
-							<button role="menuitem" onclick={() => (tab = 'manage')}>Edit details and following</button>
+						<button
+							class="icon-btn ringed"
+							aria-label="More actions"
+							aria-haspopup="menu"
+							aria-expanded={menuOpen}
+							onclick={() => (menuOpen = !menuOpen)}
+						>
+							<Ellipsis size={22} />
+						</button>
+						<Menu
+							open={menuOpen}
+							onClose={() => (menuOpen = false)}
+							label="More actions"
+							align="start"
+						>
+							<button
+								role="menuitem"
+								onclick={() =>
+									api.refreshPersonMetadata(p.id).then(
+										() => toasts.show('Refresh queued'),
+										(e) => toasts.error('Could not refresh', e)
+									)}
+							>
+								Refresh metadata
+							</button>
+							<button role="menuitem" onclick={() => (tab = 'manage')}>
+								Edit details and following
+							</button>
 						</Menu>
 					</div>
 				</div>
@@ -129,7 +180,12 @@
 			{#each [{ key: 'lib', title: 'In your library', items: split.inLibrary }, { key: 'missing', title: 'Not in your library', items: split.missing }] as r (r.key)}
 				{#if r.items.length}
 					<Rail title={r.title}>
-						{#each r.items as c (c.key)}<CreditCard credit={c} manage={auth.canManage} onwant={want} ondismiss={dismiss} />{/each}
+						{#each r.items as c (c.key)}<CreditCard
+								credit={c}
+								manage={auth.canManage}
+								onwant={want}
+								ondismiss={dismiss}
+							/>{/each}
 					</Rail>
 				{/if}
 			{/each}
@@ -139,12 +195,18 @@
 			{#if auth.canManage && split.hidden.length}
 				<div class="hidden-toggle">
 					<button class="btn btn-quiet btn-sm" onclick={() => (showHidden = !showHidden)}>
-						{showHidden ? 'Hide' : 'Show'} {split.hidden.length} hidden credit{split.hidden.length === 1 ? '' : 's'}
+						{showHidden ? 'Hide' : 'Show'}
+						{split.hidden.length} hidden credit{split.hidden.length === 1 ? '' : 's'}
 					</button>
 				</div>
 				{#if showHidden}
 					<Rail title="Hidden">
-						{#each split.hidden as c (c.key)}<CreditCard credit={c} manage onwant={want} ondismiss={dismiss} />{/each}
+						{#each split.hidden as c (c.key)}<CreditCard
+								credit={c}
+								manage
+								onwant={want}
+								ondismiss={dismiss}
+							/>{/each}
 					</Rail>
 				{/if}
 			{/if}

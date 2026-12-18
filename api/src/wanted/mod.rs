@@ -12,6 +12,7 @@ pub mod book_sync;
 pub mod book_titles;
 pub mod episode_sync;
 pub mod movie_sync;
+pub mod tv_identifiers;
 pub mod verify;
 pub mod want_sync;
 

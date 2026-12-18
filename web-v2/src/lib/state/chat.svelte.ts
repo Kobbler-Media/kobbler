@@ -1,3 +1,4 @@
+import { errorText } from '@koblibs/ui';
 import { getChatStatus } from '#lib/api/chat.js';
 import { createChatParser, type ChatSource } from './chatStream.js';
 
@@ -48,7 +49,7 @@ class Chat {
 			}
 		} catch (e) {
 			if (e instanceof DOMException && e.name === 'AbortError') return;
-			this.error = e instanceof Error ? e.message : 'Ask failed';
+			this.error = errorText(e, 'Ask failed');
 			if (!last().content) this.messages = this.messages.slice(0, -1);
 		} finally {
 			this.streaming = false;

@@ -58,7 +58,12 @@
 	function setWatched(v: boolean) {
 		menuOpen = false;
 		void act(
-			() => api.updateEpisodeWatchState(e.id, { watched: v, watched_at: v ? new Date().toISOString() : null, position_seconds: v ? null : 0 }),
+			() =>
+				api.updateEpisodeWatchState(e.id, {
+					watched: v,
+					watched_at: v ? new Date().toISOString() : null,
+					position_seconds: v ? null : 0
+				}),
 			v ? `Marked ${code} as watched` : `Marked ${code} as unwatched`,
 			'Could not update watched state'
 		);
@@ -66,16 +71,38 @@
 
 	function setWanted(v: boolean) {
 		menuOpen = false;
-		void act(() => (v ? api.wantEpisode(e.id) : api.unwantEpisode(e.id)), v ? `Wanted ${code}` : `Removed ${code} from Wanted`, 'Could not update Wanted');
+		void act(
+			() => (v ? api.wantEpisode(e.id) : api.unwantEpisode(e.id)),
+			v ? `Wanted ${code}` : `Removed ${code} from Wanted`,
+			'Could not update Wanted'
+		);
 	}
 </script>
 
-<li class="row" class:dim={!e.is_in_library && isUnaired(e)} class:selected use:longpress={() => !selecting && onlongpress?.()}>
+<li
+	class="row"
+	class:dim={!e.is_in_library && isUnaired(e)}
+	class:selected
+	use:longpress={() => !selecting && onlongpress?.()}
+>
 	{#if selecting}
-		<button type="button" class="hit" aria-pressed={selected} aria-label="Select {code} {name}" onclick={(ev) => ontoggle?.(ev.shiftKey)}></button>
-		<span class="pick" aria-hidden="true">{#if selected}<Check size={16} strokeWidth={3} />{/if}</span>
+		<button
+			type="button"
+			class="hit"
+			aria-pressed={selected}
+			aria-label="Select {code} {name}"
+			onclick={(ev) => ontoggle?.(ev.shiftKey)}
+		></button>
+		<span class="pick" aria-hidden="true">
+			{#if selected}<Check size={16} strokeWidth={3} />{/if}
+		</span>
 	{/if}
-	<a class="still" href={e.is_in_library ? playHref : detailHref} aria-label={e.is_in_library ? `Play ${code}` : `${code} details`} tabindex="-1">
+	<a
+		class="still"
+		href={e.is_in_library ? playHref : detailHref}
+		aria-label={e.is_in_library ? `Play ${code}` : `${code} details`}
+		tabindex="-1"
+	>
 		<Art src={e.still_url ?? fallbackArt} ratio="16 / 9" seed={name} />
 		{#if e.is_in_library}<span class="play"><Play size={18} fill="currentColor" /></span>{/if}
 		{#if progress}<span class="bar"><span style:width="{progress}%"></span></span>{/if}
@@ -84,21 +111,43 @@
 		<a class="title" href={detailHref}><span class="code">{code}</span> {name}</a>
 		{#if meta}<div class="meta muted">{meta}</div>{/if}
 		{#if e.description}<p class="desc muted">{e.description}</p>{/if}
-		{#if auth.canManage && e.file}<p class="copy" title={copyLine(e.file)}><span>Copy:</span> {copyLine(e.file)}</p>{/if}
+		{#if auth.canManage && e.file}<p class="copy" title={copyLine(e.file)}>
+				<span>Copy:</span>
+				{copyLine(e.file)}
+			</p>{/if}
 	</div>
 	<div class="end">
-		{#if e.watched}<span class="watched" title="Watched" aria-label="Watched"><Check size={16} strokeWidth={2.6} /></span>{/if}
-		{#if pill && (wanted || e.want_status === 'failed' || e.want_status === 'search_failed' || e.want_status === 'ingesting')}<StatusPill {...pill} />{/if}
+		{#if e.watched}<span class="watched" title="Watched" aria-label="Watched">
+				<Check size={16} strokeWidth={2.6} />
+			</span>{/if}
+		{#if pill && (wanted || e.want_status === 'failed' || e.want_status === 'search_failed' || e.want_status === 'ingesting')}<StatusPill
+				{...pill}
+			/>{/if}
 		<div class="more">
-			<button class="icon-btn" aria-label="Actions for {code}" aria-haspopup="menu" aria-expanded={menuOpen} onclick={openMenu}>
+			<button
+				class="icon-btn"
+				aria-label="Actions for {code}"
+				aria-haspopup="menu"
+				aria-expanded={menuOpen}
+				onclick={openMenu}
+			>
 				<Ellipsis size={20} />
 			</button>
-			<Menu open={menuOpen} onClose={() => (menuOpen = false)} label="Actions for {code}" {placement}>
+			<Menu
+				open={menuOpen}
+				onClose={() => (menuOpen = false)}
+				label="Actions for {code}"
+				{placement}
+			>
 				{#if e.is_in_library}
 					<a role="menuitem" href={playHref}>{progress ? 'Resume' : 'Play'}</a>
-					{#if progress}<a role="menuitem" href={playHref + '?from=0'}>Play from the beginning</a>{/if}
+					{#if progress}<a role="menuitem" href={playHref + '?from=0'}>
+							Play from the beginning
+						</a>{/if}
 				{/if}
-				<button role="menuitem" onclick={() => setWatched(!e.watched)}>{e.watched ? 'Mark as unwatched' : 'Mark as watched'}</button>
+				<button role="menuitem" onclick={() => setWatched(!e.watched)}>
+					{e.watched ? 'Mark as unwatched' : 'Mark as watched'}
+				</button>
 				<a role="menuitem" href={detailHref}>Episode details</a>
 				{#if auth.canManage}
 					<hr />
@@ -109,10 +158,27 @@
 							<button role="menuitem" onclick={() => setWanted(true)}>Want this episode</button>
 						{/if}
 					{/if}
-					<button role="menuitem" onclick={() => { menuOpen = false; onrelease(); }}>Search releases…</button>
+					<button
+						role="menuitem"
+						onclick={() => {
+							menuOpen = false;
+							onrelease();
+						}}
+					>
+						Search releases…
+					</button>
 					{#if e.is_in_library}
 						<hr />
-						<button role="menuitem" class="danger" onclick={() => { menuOpen = false; ondeletefiles(); }}>Delete file…</button>
+						<button
+							role="menuitem"
+							class="danger"
+							onclick={() => {
+								menuOpen = false;
+								ondeletefiles();
+							}}
+						>
+							Delete file…
+						</button>
 					{/if}
 				{/if}
 			</Menu>

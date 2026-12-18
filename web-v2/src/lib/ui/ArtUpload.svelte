@@ -9,12 +9,20 @@
 		ratio,
 		fit = 'cover',
 		upload
-	}: { label: string; current?: string | null; ratio: string; fit?: 'cover' | 'contain'; upload: (f: File) => Promise<void> } = $props();
+	}: {
+		label: string;
+		current?: string | null;
+		ratio: string;
+		fit?: 'cover' | 'contain';
+		upload: (f: File) => Promise<void>;
+	} = $props();
 
 	let busy = $state(false);
 	// Same URL after an upload; a query suffix makes the browser fetch the new image.
 	let bust = $state(0);
-	const src = $derived(current ? (bust ? `${current}${current.includes('?') ? '&' : '?'}v=${bust}` : current) : null);
+	const src = $derived(
+		current ? (bust ? `${current}${current.includes('?') ? '&' : '?'}v=${bust}` : current) : null
+	);
 
 	async function pick(e: Event & { currentTarget: HTMLInputElement }) {
 		const file = e.currentTarget.files?.[0];
@@ -37,8 +45,19 @@
 <div class="up">
 	<div class="frame"><Art {src} {ratio} {fit} seed={label} /></div>
 	<label class="btn btn-quiet btn-sm" class:busy>
-		{busy ? 'Uploading…' : current ? `Change ${label.toLowerCase()}` : `Add a ${label.toLowerCase()}`}
-		<input type="file" accept="image/*" class="sr-only" disabled={busy} onchange={pick} aria-label="Replace {label.toLowerCase()}" />
+		{busy
+			? 'Uploading…'
+			: current
+				? `Change ${label.toLowerCase()}`
+				: `Add a ${label.toLowerCase()}`}
+		<input
+			type="file"
+			accept="image/*"
+			class="sr-only"
+			disabled={busy}
+			onchange={pick}
+			aria-label="Replace {label.toLowerCase()}"
+		/>
 	</label>
 </div>
 

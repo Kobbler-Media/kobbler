@@ -1,17 +1,34 @@
 import { describe, expect, it } from 'vitest';
-import { bookCss, DEFAULT_SETTINGS, loadSettings, normalize, PAPER, saveSettings } from './settings.js';
+import {
+	bookCss,
+	DEFAULT_SETTINGS,
+	loadSettings,
+	normalize,
+	PAPER,
+	saveSettings
+} from './settings.js';
 
 const store = (init: Record<string, string> = {}) => {
 	const m = new Map(Object.entries(init));
-	return { getItem: (k: string) => m.get(k) ?? null, setItem: (k: string, v: string) => void m.set(k, v), m };
+	return {
+		getItem: (k: string) => m.get(k) ?? null,
+		setItem: (k: string, v: string) => void m.set(k, v),
+		m
+	};
 };
 
 describe('normalize', () => {
 	it.each([
 		[{}, DEFAULT_SETTINGS],
-		[{ size: 500, leading: 0.5 }, { ...DEFAULT_SETTINGS, size: 200, leading: 1.2 }],
+		[
+			{ size: 500, leading: 0.5 },
+			{ ...DEFAULT_SETTINGS, size: 200, leading: 1.2 }
+		],
 		[{ theme: 'neon', family: 'comic', width: 'huge' }, DEFAULT_SETTINGS],
-		[{ theme: 'sepia', family: 'sans', width: 'wide', size: 120, leading: 1.8 }, { theme: 'sepia', family: 'sans', width: 'wide', size: 120, leading: 1.8 }],
+		[
+			{ theme: 'sepia', family: 'sans', width: 'wide', size: 120, leading: 1.8 },
+			{ theme: 'sepia', family: 'sans', width: 'wide', size: 120, leading: 1.8 }
+		],
 		[null, DEFAULT_SETTINGS]
 	])('%j', (raw, out) => expect(normalize(raw)).toEqual(out));
 });
@@ -29,7 +46,9 @@ describe('loadSettings', () => {
 		expect(loadSettings(s, 'dark')).toEqual({ ...DEFAULT_SETTINGS, size: 130, theme: 'light' });
 	});
 	it('survives corrupt storage', () => {
-		expect(loadSettings(store({ 'kobbler-reader-settings': '{nope' }), 'dark')).toEqual(DEFAULT_SETTINGS);
+		expect(loadSettings(store({ 'kobbler-reader-settings': '{nope' }), 'dark')).toEqual(
+			DEFAULT_SETTINGS
+		);
 	});
 });
 

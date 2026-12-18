@@ -10,7 +10,10 @@
 <svelte:head><title>Full cast · {data.book.title} · kobbler</title></svelte:head>
 
 <div class="page cast-page">
-	<a class="back" href={route('/audiobooks/[id]', { id: data.book.id })}><ArrowLeft size={18} /> {data.book.title}</a>
+	<a class="back" href={route('/audiobooks/[id]', { id: data.book.id })}>
+		<ArrowLeft size={18} />
+		{data.book.title}
+	</a>
 	{#if auth.isAdmin}
 		{#key data.book.id}
 			<CastWizard bookId={data.book.id} initial={data.cast} />
@@ -20,7 +23,6 @@
 		<p class="empty">Only an admin can cast a book.</p>
 	{/if}
 </div>
-
 
 <style>
 	.cast-page {

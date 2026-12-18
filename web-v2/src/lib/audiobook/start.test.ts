@@ -29,8 +29,23 @@ describe('playerFiles', () => {
 
 describe('playerBook', () => {
 	it('joins authors and keeps the narrator', () => {
-		const b = { id: '1', title: 'T', authors: [{ id: null, name: 'A' }, { id: null, name: 'B' }], narrator: 'N', cover_url: null } as unknown as Book;
-		expect(playerBook(b)).toEqual({ id: '1', title: 'T', author: 'A, B', narrator: 'N', cover: null });
+		const b = {
+			id: '1',
+			title: 'T',
+			authors: [
+				{ id: null, name: 'A' },
+				{ id: null, name: 'B' }
+			],
+			narrator: 'N',
+			cover_url: null
+		} as unknown as Book;
+		expect(playerBook(b)).toEqual({
+			id: '1',
+			title: 'T',
+			author: 'A, B',
+			narrator: 'N',
+			cover: null
+		});
 	});
 });
 
@@ -44,8 +59,14 @@ describe('resumeState', () => {
 		[{ file_id: 'f1', position_seconds: 30, progress_percent: 0 }, null],
 		[{ file_id: 'zz', position_seconds: 300, progress_percent: 4 }, null],
 		[{ file_id: 'f2', position_seconds: 3590, progress_percent: 100 }, null],
-		[{ file_id: 'f2', position_seconds: 0, progress_percent: 50 }, { global: 3600, left: '1h 0m left', percent: 50 }],
-		[{ file_id: 'f1', position_seconds: 1800, progress_percent: 25 }, { global: 1800, left: '1h 30m left', percent: 25 }]
+		[
+			{ file_id: 'f2', position_seconds: 0, progress_percent: 50 },
+			{ global: 3600, left: '1h 0m left', percent: 50 }
+		],
+		[
+			{ file_id: 'f1', position_seconds: 1800, progress_percent: 25 },
+			{ global: 1800, left: '1h 30m left', percent: 25 }
+		]
 	])('%j -> %j', (pos, want) => {
 		expect(resumeState(pos, files)).toEqual(want);
 	});

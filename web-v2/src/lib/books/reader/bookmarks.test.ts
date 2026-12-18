@@ -1,10 +1,20 @@
 import { describe, expect, it } from 'vitest';
 import { loadBookmarks, saveBookmarks, toggleBookmark, type Bookmark } from './bookmarks.js';
 
-const mk = (cfi: string, percent: number): Bookmark => ({ cfi, label: 'Ch', percent, created: '2026-12-17T00:00:00Z' });
+const mk = (cfi: string, percent: number): Bookmark => ({
+	cfi,
+	label: 'Ch',
+	percent,
+	created: '2026-12-17T00:00:00Z'
+});
 const store = () => {
 	const m = new Map<string, string>();
-	return { getItem: (k: string) => m.get(k) ?? null, setItem: (k: string, v: string) => void m.set(k, v), removeItem: (k: string) => void m.delete(k), m };
+	return {
+		getItem: (k: string) => m.get(k) ?? null,
+		setItem: (k: string, v: string) => void m.set(k, v),
+		removeItem: (k: string) => void m.delete(k),
+		m
+	};
 };
 
 describe('toggleBookmark', () => {

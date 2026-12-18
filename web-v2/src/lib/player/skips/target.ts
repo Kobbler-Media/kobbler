@@ -1,12 +1,27 @@
-import type { LivetvAdBreak, PlaybackSessionResponse, SkipSegment, SkipSegmentEdit } from '#lib/api/types.js';
+import type {
+	LivetvAdBreak,
+	PlaybackSessionResponse,
+	SkipSegment,
+	SkipSegmentEdit
+} from '#lib/api/types.js';
 import type { PlayRequest } from '../request.js';
 import { adBreakChanges, fileEdit, toSpans, type SkipType, type Span } from './draft.js';
 
 export interface SkipTargetApi {
-	setMovieFileSkipSegments(fileId: string, edit: SkipSegmentEdit): Promise<{ segments: SkipSegment[] }>;
-	setEpisodeFileSkipSegments(fileId: string, edit: SkipSegmentEdit): Promise<{ segments: SkipSegment[] }>;
+	setMovieFileSkipSegments(
+		fileId: string,
+		edit: SkipSegmentEdit
+	): Promise<{ segments: SkipSegment[] }>;
+	setEpisodeFileSkipSegments(
+		fileId: string,
+		edit: SkipSegmentEdit
+	): Promise<{ segments: SkipSegment[] }>;
 	getLivetvAdBreaks(recordingId: string): Promise<{ items: LivetvAdBreak[] }>;
-	updateLivetvAdBreak(recordingId: string, breakId: string, body: { start_seconds: number; end_seconds: number }): Promise<LivetvAdBreak>;
+	updateLivetvAdBreak(
+		recordingId: string,
+		breakId: string,
+		body: { start_seconds: number; end_seconds: number }
+	): Promise<LivetvAdBreak>;
 	deleteLivetvAdBreak(recordingId: string, breakId: string): Promise<void>;
 }
 
@@ -33,7 +48,11 @@ const adSegment = (b: LivetvAdBreak): SkipSegment & { id: string } => ({
 	source: b.method
 });
 
-export function skipTarget(session: PlaybackSessionResponse, req: PlayRequest, api: SkipTargetApi): SkipTarget | null {
+export function skipTarget(
+	session: PlaybackSessionResponse,
+	req: PlayRequest,
+	api: SkipTargetApi
+): SkipTarget | null {
 	if (req.kind === 'recording' && req.source === 'livetv') {
 		const id = req.id;
 		return {
@@ -44,7 +63,9 @@ export function skipTarget(session: PlaybackSessionResponse, req: PlayRequest, a
 				const { update, remove } = adBreakChanges(before, after);
 				if (update.length === 0 && remove.length === 0) return null;
 				await Promise.all([
-					...update.map((u) => api.updateLivetvAdBreak(id, u.id, { start_seconds: u.start, end_seconds: u.end })),
+					...update.map((u) =>
+						api.updateLivetvAdBreak(id, u.id, { start_seconds: u.start, end_seconds: u.end })
+					),
 					...remove.map((r) => api.deleteLivetvAdBreak(id, r))
 				]);
 				return (await api.getLivetvAdBreaks(id)).items.map(adSegment);
@@ -52,7 +73,8 @@ export function skipTarget(session: PlaybackSessionResponse, req: PlayRequest, a
 		};
 	}
 	const fileId = session.file_id;
-	if (!fileId || (req.kind !== 'movie' && req.kind !== 'episode' && req.kind !== 'event')) return null;
+	if (!fileId || (req.kind !== 'movie' && req.kind !== 'episode' && req.kind !== 'event'))
+		return null;
 	// Library sessions leave media_type unset; the request says what is playing.
 	const media = req.kind === 'movie' ? 'movie' : 'episode';
 	const put = media === 'movie' ? api.setMovieFileSkipSegments : api.setEpisodeFileSkipSegments;
@@ -68,6 +90,12 @@ export function skipTarget(session: PlaybackSessionResponse, req: PlayRequest, a
 	};
 }
 
-export function replaceTypes(all: SkipSegment[], types: readonly SkipType[], saved: SkipSegment[]): SkipSegment[] {
-	return [...all.filter((s) => !types.includes(s.segment_type)), ...saved].sort((a, b) => a.start_seconds - b.start_seconds);
+export function replaceTypes(
+	all: SkipSegment[],
+	types: readonly SkipType[],
+	saved: SkipSegment[]
+): SkipSegment[] {
+	return [...all.filter((s) => !types.includes(s.segment_type)), ...saved].sort(
+		(a, b) => a.start_seconds - b.start_seconds
+	);
 }

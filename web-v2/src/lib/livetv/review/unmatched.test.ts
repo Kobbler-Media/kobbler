@@ -13,7 +13,15 @@ describe('matchLabel', () => {
 });
 
 describe('streamMeta', () => {
-	const s = { remote_category_name: 'UK | News', language: 'en', stream_type: 'live' } as IptvUnmatchedSource;
-	it('reads as provider, group and language', () => expect(streamMeta(s, 'Acme TV')).toBe('Acme TV · UK | News · EN'));
-	it('names non-live streams', () => expect(streamMeta({ ...s, stream_type: 'movie', language: null }, undefined)).toBe('UK | News · movie'));
+	const s = {
+		remote_category_name: 'UK | News',
+		language: 'en',
+		stream_type: 'live'
+	} as IptvUnmatchedSource;
+	it('reads as provider, group and language', () =>
+		expect(streamMeta(s, 'Acme TV')).toBe('Acme TV · UK | News · EN'));
+	it('names non-live streams', () =>
+		expect(streamMeta({ ...s, stream_type: 'movie', language: null }, undefined)).toBe(
+			'UK | News · movie'
+		));
 });

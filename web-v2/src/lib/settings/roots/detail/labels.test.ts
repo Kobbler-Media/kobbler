@@ -1,6 +1,18 @@
 import { describe, expect, it } from 'vitest';
 import type { MediaRootFileLite, MediaRootStats } from '#lib/api/types.js';
-import { createDefaults, interpretedTitle, rowSub, needsMatch, relativePath, rootState, rowFromLite, rowFromSearch, statItems, statusLabel, suggestedQuery } from './labels.js';
+import {
+	createDefaults,
+	interpretedTitle,
+	rowSub,
+	needsMatch,
+	relativePath,
+	rootState,
+	rowFromLite,
+	rowFromSearch,
+	statItems,
+	statusLabel,
+	suggestedQuery
+} from './labels.js';
 
 describe('rootState', () => {
 	it.each([
@@ -17,7 +29,16 @@ describe('rootState', () => {
 
 describe('statItems', () => {
 	it('drops empty statuses and keeps the work-first order', () => {
-		const stats: MediaRootStats = { total_files: 6, added: 3, review: 1, ambiguous: 0, unmatched: 2, ignored: 0, pending: 0, identified: 0 };
+		const stats: MediaRootStats = {
+			total_files: 6,
+			added: 3,
+			review: 1,
+			ambiguous: 0,
+			unmatched: 2,
+			ignored: 0,
+			pending: 0,
+			identified: 0
+		};
 		expect(statItems(stats).map((s) => [s.status, s.count])).toEqual([
 			['review', 1],
 			['unmatched', 2],
@@ -45,7 +66,9 @@ describe('interpretedTitle', () => {
 		[{ movie_title: 'Inception', movie_year: 2010 }, 'Inception (2010)'],
 		[{ title: 'Dune', year: '1965' }, 'Dune (1965)'],
 		[{ series_name: 'Stormlight', title: 'Words' }, 'Stormlight']
-	])('%o', (interp, want) => expect(interpretedTitle(interp as Record<string, unknown> | null)).toBe(want));
+	])('%o', (interp, want) =>
+		expect(interpretedTitle(interp as Record<string, unknown> | null)).toBe(want)
+	);
 });
 
 describe('suggestedQuery', () => {
@@ -57,21 +80,56 @@ describe('suggestedQuery', () => {
 		['book', { title: 'Dune', authors: ['Frank Herbert', 'X'] }, 'Dune Frank Herbert'],
 		['audiobook', { authors: ['Andy Weir'] }, 'Andy Weir'],
 		['tv', null, '']
-	] as const)('%s %o', (t, interp, want) => expect(suggestedQuery(t, interp as Record<string, unknown> | null)).toBe(want));
+	] as const)('%s %o', (t, interp, want) =>
+		expect(suggestedQuery(t, interp as Record<string, unknown> | null)).toBe(want)
+	);
 });
 
 describe('rows', () => {
 	it('maps a lite file', () => {
-		const f = { id: '1', media_root_id: 'r', file_path: '/m/a.mkv', file_name: 'a.mkv', file_size: 10, match_status: 'review', entity_type: null, entity_id: null, interpretation: { movie_title: 'A' }, available: false, created_at: '' } satisfies MediaRootFileLite;
-		expect(rowFromLite(f)).toEqual({ id: '1', name: 'a.mkv', path: '/m/a.mkv', status: 'review', title: 'A', size: 10, available: false });
+		const f = {
+			id: '1',
+			media_root_id: 'r',
+			file_path: '/m/a.mkv',
+			file_name: 'a.mkv',
+			file_size: 10,
+			match_status: 'review',
+			entity_type: null,
+			entity_id: null,
+			interpretation: { movie_title: 'A' },
+			available: false,
+			created_at: ''
+		} satisfies MediaRootFileLite;
+		expect(rowFromLite(f)).toEqual({
+			id: '1',
+			name: 'a.mkv',
+			path: '/m/a.mkv',
+			status: 'review',
+			title: 'A',
+			size: 10,
+			available: false
+		});
 	});
 	it.each([
 		[{ show_name: 'Lost', movie_title: null, book_title: null, series_name: null }, 'Lost'],
-		[{ show_name: null, movie_title: null, book_title: 'Words', series_name: 'Stormlight' }, 'Words'],
-		[{ show_name: null, movie_title: null, book_title: 'Stormlight', series_name: 'Stormlight' }, 'Stormlight'],
+		[
+			{ show_name: null, movie_title: null, book_title: 'Words', series_name: 'Stormlight' },
+			'Words'
+		],
+		[
+			{ show_name: null, movie_title: null, book_title: 'Stormlight', series_name: 'Stormlight' },
+			'Stormlight'
+		],
 		[{ show_name: null, movie_title: null, book_title: null, series_name: null }, undefined]
 	])('maps a search hit %o', (names, want) => {
-		const r = rowFromSearch({ id: '1', file_name: 'a', file_path: '/a', match_status: 'unmatched', entity_type: null, ...names });
+		const r = rowFromSearch({
+			id: '1',
+			file_name: 'a',
+			file_path: '/a',
+			match_status: 'unmatched',
+			entity_type: null,
+			...names
+		});
 		expect(r.title).toBe(want);
 		expect(r.status).toBe('unmatched');
 	});
@@ -92,16 +150,34 @@ describe('status helpers', () => {
 
 describe('createDefaults', () => {
 	it.each([
-		['movie', { movie_title: 'Inception', movie_year: 2010 }, { title: 'Inception', extra: '2010' }],
+		[
+			'movie',
+			{ movie_title: 'Inception', movie_year: 2010 },
+			{ title: 'Inception', extra: '2010' }
+		],
 		['tv', { show_name: 'Lost', season: 1, episode: 2 }, { title: 'Lost', extra: '' }],
 		['sport', { show_name: 'F1', year: 2024 }, { title: 'F1', extra: '2024' }],
-		['book', { title: 'Dune', authors: ['Frank Herbert'] }, { title: 'Dune', extra: 'Frank Herbert' }],
+		[
+			'book',
+			{ title: 'Dune', authors: ['Frank Herbert'] },
+			{ title: 'Dune', extra: 'Frank Herbert' }
+		],
 		['audiobook', null, { title: '', extra: '' }]
-	] as const)('%s %o', (t, interp, want) => expect(createDefaults(t, interp as Record<string, unknown> | null)).toEqual(want));
+	] as const)('%s %o', (t, interp, want) =>
+		expect(createDefaults(t, interp as Record<string, unknown> | null)).toEqual(want)
+	);
 });
 
 describe('rowSub', () => {
-	const row = (p: Partial<import('./labels.js').FileRow>) => ({ id: '1', name: 'a.mkv', path: '/m/a.mkv', status: 'added' as const, size: null, available: true, ...p });
+	const row = (p: Partial<import('./labels.js').FileRow>) => ({
+		id: '1',
+		name: 'a.mkv',
+		path: '/m/a.mkv',
+		status: 'added' as const,
+		size: null,
+		available: true,
+		...p
+	});
 	it.each([
 		[{ title: 'Inception (2010)', path: '/m/Inception (2010)/x.mkv' }, 'Inception (2010)'],
 		[{ title: 'misc', path: '/m/misc/x.mkv' }, 'misc'],

@@ -12,7 +12,10 @@ describe('settings search hits', () => {
 	])('%s opens %s', (path, href) => expect(settingHref({ path })).toBe(href));
 
 	it.each([
-		[{ kind: 'field', group_label: 'Playback', section_title: 'Converting video' }, 'Playback · Converting video'],
+		[
+			{ kind: 'field', group_label: 'Playback', section_title: 'Converting video' },
+			'Playback · Converting video'
+		],
 		[{ kind: 'section', group_label: 'Playback', section_title: 'Converting video' }, 'Playback'],
 		[{ kind: 'group', group_label: 'Playback', section_title: null }, 'Settings']
 	] as const)('%o lives in %s', (h, place) => expect(settingPlace(h)).toBe(place));

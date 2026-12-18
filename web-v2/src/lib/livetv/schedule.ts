@@ -18,10 +18,16 @@ export function byDay<T>(items: T[], at: (t: T) => number, now = Date.now()): Da
 }
 
 /** Aired programmes still in a channel's archive, newest first. */
-export function catchUpItems(rows: { channel: GuideChannel; programmes: GuideProgramme[] }[], now: number, limit = 20) {
+export function catchUpItems(
+	rows: { channel: GuideChannel; programmes: GuideProgramme[] }[],
+	now: number,
+	limit = 20
+) {
 	return rows
 		.filter((r) => r.channel.catchupDays != null)
-		.flatMap((r) => r.programmes.filter((p) => p.end <= now).map((p) => ({ programme: p, channel: r.channel })))
+		.flatMap((r) =>
+			r.programmes.filter((p) => p.end <= now).map((p) => ({ programme: p, channel: r.channel }))
+		)
 		.sort((a, b) => b.programme.end - a.programme.end)
 		.slice(0, limit);
 }

@@ -8,14 +8,18 @@
 	let { data } = $props();
 	const split = $derived(splitRecordings(data.rows));
 	const used = $derived(split.done.reduce((n, r) => n + (r.sizeBytes ?? 0), 0));
-	const tunersBusy = $derived(data.leases ? `${data.leases.in_use} of ${data.leases.total} tuners in use` : null);
+	const tunersBusy = $derived(
+		data.leases ? `${data.leases.in_use} of ${data.leases.total} tuners in use` : null
+	);
 </script>
 
 <svelte:head><title>Recordings · Live TV · kobbler</title></svelte:head>
 
 <RecordingsPage current="recorded">
 	{#snippet head()}
-		<p class="muted">{[tunersBusy, used ? `${formatBytes(used)} of recordings` : null].filter(Boolean).join(' · ')}</p>
+		<p class="muted">
+			{[tunersBusy, used ? `${formatBytes(used)} of recordings` : null].filter(Boolean).join(' · ')}
+		</p>
 	{/snippet}
 	{#snippet children({ now, remove, adbreaks })}
 		{#if split.live.length}
@@ -36,7 +40,12 @@
 			<section>
 				<h2>{day.label}</h2>
 				<div class="list">
-					{#each day.items as rec (rec.key)}<RecordingRow {rec} {now} onremove={remove} onadbreaks={adbreaks} />{/each}
+					{#each day.items as rec (rec.key)}<RecordingRow
+							{rec}
+							{now}
+							onremove={remove}
+							onadbreaks={adbreaks}
+						/>{/each}
 				</div>
 			</section>
 		{/each}

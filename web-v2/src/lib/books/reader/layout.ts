@@ -5,7 +5,10 @@
 export function isFixedViewport(content: string | null | undefined): boolean {
 	if (!content) return false;
 	const dims: Record<string, string> = {};
-	for (const pair of content.replace(/\s*=\s*/g, '=').split(/[,;\s]+/).filter(Boolean)) {
+	for (const pair of content
+		.replace(/\s*=\s*/g, '=')
+		.split(/[,;\s]+/)
+		.filter(Boolean)) {
 		const [k, v] = pair.split('=').map((x) => x.trim());
 		if (k && v !== undefined) dims[k.toLowerCase()] = v;
 	}

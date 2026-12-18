@@ -46,7 +46,9 @@
 		if (!focus) return;
 		await tick();
 		const row = list?.querySelector<HTMLElement>(`[data-id="${f.id}"]`);
-		const btn = row?.querySelector<HTMLButtonElement>(`[data-move="${focus}"]:not(:disabled)`) ?? row?.querySelector<HTMLButtonElement>('[data-move]:not(:disabled)');
+		const btn =
+			row?.querySelector<HTMLButtonElement>(`[data-move="${focus}"]:not(:disabled)`) ??
+			row?.querySelector<HTMLButtonElement>('[data-move]:not(:disabled)');
 		btn?.focus();
 	}
 
@@ -60,10 +62,18 @@
 	async function save(order: AudioTrackFile[], message: string, before: AudioTrackFile[] | null) {
 		saving = true;
 		try {
-			await api.setAudioFileOrder(bookId, order.map((f) => f.id));
+			await api.setAudioFileOrder(
+				bookId,
+				order.map((f) => f.id)
+			);
 			stop();
 			await invalidateAll();
-			toasts.show(message, before ? { action: { label: 'Undo', run: () => void save(before, 'Order put back', null) } } : {});
+			toasts.show(
+				message,
+				before
+					? { action: { label: 'Undo', run: () => void save(before, 'Order put back', null) } }
+					: {}
+			);
 		} catch (e) {
 			toasts.error('Could not save the order', e);
 		} finally {
@@ -109,11 +119,34 @@
 			{#if draft}<span class="grip" aria-hidden="true"><GripVertical size={18} /></span>{/if}
 			<span class="name">
 				<span class="path" title={f.file_name}>{f.file_name}</span>
-				<span class="muted small">{joinMeta(f.format, formatBytes(f.file_size), f.duration_seconds ? formatClock(f.duration_seconds) : null, f.available ? null : 'missing on disk')}</span>
+				<span class="muted small">
+					{joinMeta(
+						f.format,
+						formatBytes(f.file_size),
+						f.duration_seconds ? formatClock(f.duration_seconds) : null,
+						f.available ? null : 'missing on disk'
+					)}
+				</span>
 			</span>
 			{#if draft}
-				<button class="icon-btn" data-move="up" aria-label="Move {f.file_name} up" disabled={i === 0} onclick={() => move(i, i - 1, 'up')}><ArrowUp size={18} /></button>
-				<button class="icon-btn" data-move="down" aria-label="Move {f.file_name} down" disabled={i === shown.length - 1} onclick={() => move(i, i + 1, 'down')}><ArrowDown size={18} /></button>
+				<button
+					class="icon-btn"
+					data-move="up"
+					aria-label="Move {f.file_name} up"
+					disabled={i === 0}
+					onclick={() => move(i, i - 1, 'up')}
+				>
+					<ArrowUp size={18} />
+				</button>
+				<button
+					class="icon-btn"
+					data-move="down"
+					aria-label="Move {f.file_name} down"
+					disabled={i === shown.length - 1}
+					onclick={() => move(i, i + 1, 'down')}
+				>
+					<ArrowDown size={18} />
+				</button>
 			{/if}
 		</li>
 	{/each}
@@ -122,13 +155,29 @@
 
 {#if draft}
 	<div class="btns">
-		<button class="btn btn-primary btn-sm" disabled={!changed || saving} onclick={() => draft && save(draft, 'Play order saved', files)}>{saving ? 'Saving' : 'Save order'}</button>
-		<button class="btn btn-quiet btn-sm" disabled={!history.length || saving} onclick={undo}>Undo</button>
-		{#if !sameOrder(draft, named)}<button class="btn btn-quiet btn-sm" disabled={saving} onclick={() => draft && start(named)}>Sort by file name</button>{/if}
+		<button
+			class="btn btn-primary btn-sm"
+			disabled={!changed || saving}
+			onclick={() => draft && save(draft, 'Play order saved', files)}
+		>
+			{saving ? 'Saving' : 'Save order'}
+		</button>
+		<button class="btn btn-quiet btn-sm" disabled={!history.length || saving} onclick={undo}>
+			Undo
+		</button>
+		{#if !sameOrder(draft, named)}<button
+				class="btn btn-quiet btn-sm"
+				disabled={saving}
+				onclick={() => draft && start(named)}
+			>
+				Sort by file name
+			</button>{/if}
 		<button class="btn btn-quiet btn-sm" disabled={saving} onclick={stop}>Cancel</button>
 	</div>
 {:else if files.length > 1}
-	<div class="btns"><button class="btn btn-quiet btn-sm" onclick={() => start(files)}>Change order</button></div>
+	<div class="btns">
+		<button class="btn btn-quiet btn-sm" onclick={() => start(files)}>Change order</button>
+	</div>
 {/if}
 
 <style>

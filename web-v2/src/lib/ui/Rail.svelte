@@ -33,10 +33,20 @@
 		<h2>{title}</h2>
 		{#if extra}{@render extra()}{/if}
 		<div class="nav">
-			<button class="icon-btn ringed" aria-label="Scroll {title} back" disabled={atStart} onclick={() => page(-1)}>
+			<button
+				class="icon-btn ringed"
+				aria-label="Scroll {title} back"
+				disabled={atStart}
+				onclick={() => page(-1)}
+			>
 				<ChevronLeft size={20} />
 			</button>
-			<button class="icon-btn ringed" aria-label="Scroll {title} forward" disabled={atEnd} onclick={() => page(1)}>
+			<button
+				class="icon-btn ringed"
+				aria-label="Scroll {title} forward"
+				disabled={atEnd}
+				onclick={() => page(1)}
+			>
 				<ChevronRight size={20} />
 			</button>
 		</div>

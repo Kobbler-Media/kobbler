@@ -1,11 +1,15 @@
 <script lang="ts">
-	import { Modal } from '@koblibs/ui';
+	import { Modal, errorText } from '@koblibs/ui';
 	import Folder from '@lucide/svelte/icons/folder';
 	import CornerLeftUp from '@lucide/svelte/icons/corner-left-up';
 	import { browseDirectories, type DirectoryEntry } from '#lib/api/media-roots.js';
 	import { crumbs } from './crumbs.js';
 
-	let { path, onpick, oncancel }: { path?: string; onpick: (path: string) => void; oncancel: () => void } = $props();
+	let {
+		path,
+		onpick,
+		oncancel
+	}: { path?: string; onpick: (path: string) => void; oncancel: () => void } = $props();
 
 	let current = $state('/');
 	let parent = $state<string | null>(null);
@@ -23,7 +27,7 @@
 			parent = r.parent_path;
 			dirs = r.directories;
 		} catch (e) {
-			error = e instanceof Error ? e.message : 'Could not open that folder.';
+			error = errorText(e, 'Could not open that folder.');
 		} finally {
 			loading = false;
 		}
@@ -38,7 +42,15 @@
 	<nav class="trail" aria-label="Folder path">
 		{#each trail as c, i (c.path)}
 			{#if i > 1}<span class="sep" aria-hidden="true">/</span>{/if}
-			<button type="button" class="crumb" disabled={loading} aria-current={c.path === current ? 'location' : undefined} onclick={() => open(c.path)}>{c.name}</button>
+			<button
+				type="button"
+				class="crumb"
+				disabled={loading}
+				aria-current={c.path === current ? 'location' : undefined}
+				onclick={() => open(c.path)}
+			>
+				{c.name}
+			</button>
 		{/each}
 	</nav>
 	{#if error}<p class="err" role="alert">{error}</p>{/if}
@@ -57,7 +69,9 @@
 		{:else}
 			{#each dirs as d (d.path)}
 				<li>
-					<button type="button" class="dir" onclick={() => open(d.path)}><Folder size={18} /><span>{d.name}</span></button>
+					<button type="button" class="dir" onclick={() => open(d.path)}>
+						<Folder size={18} /><span>{d.name}</span>
+					</button>
 				</li>
 			{/each}
 		{/if}
@@ -65,7 +79,14 @@
 	{#snippet footer()}
 		<code class="picked" title={current}>{current}</code>
 		<button type="button" class="btn btn-quiet" onclick={oncancel}>Cancel</button>
-		<button type="button" class="btn btn-primary" disabled={loading || !!error} onclick={() => onpick(current)}>Use this folder</button>
+		<button
+			type="button"
+			class="btn btn-primary"
+			disabled={loading || !!error}
+			onclick={() => onpick(current)}
+		>
+			Use this folder
+		</button>
 	{/snippet}
 </Modal>
 

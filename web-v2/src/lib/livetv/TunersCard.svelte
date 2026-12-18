@@ -53,19 +53,48 @@
 		<button class="btn btn-quiet btn-sm" onclick={() => (adding = true)}>Add a tuner</button>
 	</div>
 	{#if tuners.length === 0}
-		<p class="muted">No tuner yet. Add an HDHomeRun on your network to watch and record antenna TV.</p>
+		<p class="muted">
+			No tuner yet. Add an HDHomeRun on your network to watch and record antenna TV.
+		</p>
 	{/if}
 	{#each tuners as t (t.id)}
 		<div class="tuner">
 			<div class="info">
 				<strong>{t.friendly_name || t.model_number || t.device_id}</strong>
-				<span class="muted">{t.tuner_count} tuners · {t.enabled_channel_count} of {t.channel_count} channels on{inUse != null ? ` · ${inUse} in use` : ''}</span>
-				<span class="muted">Scanned {when(t.last_scan_at)} · guide {when(t.last_guide_sync_at)}</span>
+				<span class="muted">
+					{t.tuner_count} tuners · {t.enabled_channel_count} of {t.channel_count} channels on{inUse !=
+					null
+						? ` · ${inUse} in use`
+						: ''}
+				</span>
+				<span class="muted">
+					Scanned {when(t.last_scan_at)} · guide {when(t.last_guide_sync_at)}
+				</span>
 			</div>
 			<div class="acts">
-				<button class="btn btn-quiet btn-sm" disabled={!!busy} onclick={() => act(`scan-${t.id}`, () => api.scanLivetvTuner(t.id), 'Channel scan started')}>Rescan channels</button>
-				<button class="btn btn-quiet btn-sm" disabled={!!busy} onclick={() => act(`guide-${t.id}`, () => api.syncLivetvGuide(t.id), 'Guide refresh started')}>Refresh guide</button>
-				<button class="btn btn-quiet btn-sm danger" disabled={!!busy} onclick={() => (removing = t)}>Remove</button>
+				<button
+					class="btn btn-quiet btn-sm"
+					disabled={!!busy}
+					onclick={() =>
+						act(`scan-${t.id}`, () => api.scanLivetvTuner(t.id), 'Channel scan started')}
+				>
+					Rescan channels
+				</button>
+				<button
+					class="btn btn-quiet btn-sm"
+					disabled={!!busy}
+					onclick={() =>
+						act(`guide-${t.id}`, () => api.syncLivetvGuide(t.id), 'Guide refresh started')}
+				>
+					Refresh guide
+				</button>
+				<button
+					class="btn btn-quiet btn-sm danger"
+					disabled={!!busy}
+					onclick={() => (removing = t)}
+				>
+					Remove
+				</button>
 			</div>
 		</div>
 	{/each}
@@ -74,20 +103,43 @@
 {#if adding}
 	<Modal title="Add a tuner" onClose={() => (adding = false)} width="520px">
 		<div class="add">
-			<button class="btn btn-quiet" disabled={busy === 'discover'} onclick={discover}>{busy === 'discover' ? 'Searching' : 'Find tuners on the network'}</button>
+			<button class="btn btn-quiet" disabled={busy === 'discover'} onclick={discover}>
+				{busy === 'discover' ? 'Searching' : 'Find tuners on the network'}
+			</button>
 			{#if found}
-				{#if found.length === 0}<p class="muted">No tuners answered. Enter its address instead.</p>{/if}
+				{#if found.length === 0}<p class="muted">
+						No tuners answered. Enter its address instead.
+					</p>{/if}
 				<ul>
 					{#each found as f (f.device_id)}
 						<li>
-							<span><strong>{f.device_id}</strong> <span class="muted">{f.local_ip ?? f.base_url}</span></span>
-							{#if f.already_added}<span class="muted">Added</span>{:else}<button class="btn btn-primary btn-sm" disabled={busy === 'add'} onclick={() => add(f.base_url)}>Add</button>{/if}
+							<span>
+								<strong>{f.device_id}</strong> <span class="muted">{f.local_ip ?? f.base_url}</span>
+							</span>
+							{#if f.already_added}<span class="muted">Added</span>{:else}<button
+									class="btn btn-primary btn-sm"
+									disabled={busy === 'add'}
+									onclick={() => add(f.base_url)}
+								>
+									Add
+								</button>{/if}
 						</li>
 					{/each}
 				</ul>
 			{/if}
-			<form onsubmit={(e) => { e.preventDefault(); if (url.trim()) void add(url.trim()); }}>
-				<label><span>Or its address</span><input class="input" placeholder="http://192.168.1.50" bind:value={url} /></label>
+			<form
+				onsubmit={(e) => {
+					e.preventDefault();
+					if (url.trim()) void add(url.trim());
+				}}
+			>
+				<label>
+					<span>Or its address</span><input
+						class="input"
+						placeholder="http://192.168.1.50"
+						bind:value={url}
+					/>
+				</label>
 				<button class="btn btn-primary btn-sm" disabled={!url.trim() || busy === 'add'}>Add</button>
 			</form>
 		</div>

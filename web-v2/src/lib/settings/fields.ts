@@ -1,4 +1,8 @@
-import type { FieldDef as BaseFieldDef, GroupDef as BaseGroupDef, SectionDef as BaseSectionDef } from '@koblibs/ui';
+import type {
+	FieldDef as BaseFieldDef,
+	GroupDef as BaseGroupDef,
+	SectionDef as BaseSectionDef
+} from '@koblibs/ui';
 import type { SystemConfig, SystemConfigUpdate } from '#lib/api/settings.js';
 // The one list of settings: these pages render it and the API indexes it for
 // settings search (api/src/settings_catalog.rs). The Docker build and vite.config.ts
@@ -16,7 +20,12 @@ export const CATALOG = raw as unknown as { groups: GroupDef[] };
 const SECTIONS = new Map(CATALOG.groups.flatMap((g) => g.sections.map((s) => [s.id, s] as const)));
 
 /** SectionCard props for a catalogued section: its wording is the same text settings search finds. */
-export function section(id: string): { id: string; title: string; help: string; advancedOnly: boolean } {
+export function section(id: string): {
+	id: string;
+	title: string;
+	help: string;
+	advancedOnly: boolean;
+} {
 	const s = sectionDef(id);
 	return { id, title: s.title, help: s.help, advancedOnly: s.advanced ?? false };
 }

@@ -42,7 +42,12 @@ function channels(n: number): string | null {
 
 const join = (...parts: (string | null | false | undefined)[]) => parts.filter(Boolean).join(' · ');
 
-function named(language_name: string | null, language: string | null, title: string | null, index: number) {
+function named(
+	language_name: string | null,
+	language: string | null,
+	title: string | null,
+	index: number
+) {
 	const name = language_name ?? language ?? title ?? `Track ${index}`;
 	// A title that only repeats the language adds nothing.
 	const extra = title && title.toLowerCase() !== name.toLowerCase() ? title : null;

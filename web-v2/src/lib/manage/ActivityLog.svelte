@@ -50,7 +50,12 @@
 			toasts.error('Could not refresh the activity log', e);
 		}
 	}
-	const kinds = ['activity_log_updated', 'library_updated', 'movie_updated', 'tv_show_updated'] as const;
+	const kinds = [
+		'activity_log_updated',
+		'library_updated',
+		'movie_updated',
+		'tv_show_updated'
+	] as const;
 	const live = kinds.map((k) => [k, onDebounced(k, () => void reloadFirst(), 500, 4000)] as const);
 	const resync = onReconnect(() => void reloadFirst());
 	onDestroy(() => {
@@ -69,24 +74,44 @@
 		}
 	}
 
-	const href = (e: ActivityEvent) => (e.event_kind === 'deleted' ? null : e.url ? appLink(e.url) : entityHref(e.entity_type, e.entity_id));
+	const href = (e: ActivityEvent) =>
+		e.event_kind === 'deleted'
+			? null
+			: e.url
+				? appLink(e.url)
+				: entityHref(e.entity_type, e.entity_id);
 </script>
 
 {#if items.length === 0}
-	<EmptyState title="Nothing has happened yet" detail="Imports, downloads and syncs show up here." />
+	<EmptyState
+		title="Nothing has happened yet"
+		detail="Imports, downloads and syncs show up here."
+	/>
 {:else}
 	{#each days as d (d.day + d.items[0].id)}
 		<h2 class="day">{d.day}</h2>
 		<Rows label={d.day}>
 			{#each d.items as e (e.id)}
 				{@const k = KIND[e.event_kind] ?? { label: e.event_kind, tone: 'quiet' as Tone }}
-				<Row title={e.title} href={href(e)} sub={joinMeta(e.entity_type ? entityLabel(e.entity_type) : null, e.subtitle, ago(e.created_at))} art={e.image_url} artRatio={e.entity_type === 'episode' ? '16 / 9' : '2 / 3'}>
+				<Row
+					title={e.title}
+					href={href(e)}
+					sub={joinMeta(
+						e.entity_type ? entityLabel(e.entity_type) : null,
+						e.subtitle,
+						ago(e.created_at)
+					)}
+					art={e.image_url}
+					artRatio={e.entity_type === 'episode' ? '16 / 9' : '2 / 3'}
+				>
 					{#snippet pill()}<StatusPill label={k.label} tone={k.tone} />{/snippet}
 				</Row>
 			{/each}
 		</Rows>
 	{/each}
-	{#if cursor}<div class="more"><button class="btn btn-quiet" onclick={more}>Load more</button></div>{/if}
+	{#if cursor}<div class="more">
+			<button class="btn btn-quiet" onclick={more}>Load more</button>
+		</div>{/if}
 {/if}
 
 <style>

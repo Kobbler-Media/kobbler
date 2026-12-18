@@ -1,18 +1,40 @@
 <script lang="ts">
 	import ChannelLogo from './ChannelLogo.svelte';
-	import { airState, dayLabel, timeRange, type GuideChannel, type GuideProgramme, type Hit } from './guide.js';
+	import {
+		airState,
+		dayLabel,
+		timeRange,
+		type GuideChannel,
+		type GuideProgramme,
+		type Hit
+	} from './guide.js';
 
-	let { hits, now, onselect }: { hits: Hit[]; now: number; onselect: (p: GuideProgramme, c: GuideChannel) => void } = $props();
+	let {
+		hits,
+		now,
+		onselect
+	}: { hits: Hit[]; now: number; onselect: (p: GuideProgramme, c: GuideChannel) => void } =
+		$props();
 </script>
 
 <ul class="hits">
 	{#each hits as h (h.channel.id + h.programme.id)}
 		<li>
 			<button onclick={() => onselect(h.programme, h.channel)}>
-				<ChannelLogo name={h.channel.name} logo={h.channel.logo} number={h.channel.number} size={32} />
+				<ChannelLogo
+					name={h.channel.name}
+					logo={h.channel.logo}
+					number={h.channel.number}
+					size={32}
+				/>
 				<span class="txt">
 					<span class="t">{h.programme.title}</span>
-					<span class="m">{dayLabel(h.programme.start, now)} · {timeRange(h.programme.start, h.programme.end)}{h.channel.name ? ` · ${h.channel.name}` : ''}</span>
+					<span class="m">
+						{dayLabel(h.programme.start, now)} · {timeRange(h.programme.start, h.programme.end)}{h
+							.channel.name
+							? ` · ${h.channel.name}`
+							: ''}
+					</span>
 				</span>
 				{#if airState(h.programme, now) === 'live'}<span class="live">Live</span>{/if}
 			</button>

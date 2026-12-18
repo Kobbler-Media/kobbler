@@ -1,4 +1,13 @@
-import { getIptvChannels, getIptvEpgFavourites, getIptvEpgGrid, getIptvFavouriteGroups, getIptvFavourites, getIptvGroups, getIptvHistory, getIptvWatchMatches } from '#lib/api/index.js';
+import {
+	getIptvChannels,
+	getIptvEpgFavourites,
+	getIptvEpgGrid,
+	getIptvFavouriteGroups,
+	getIptvFavourites,
+	getIptvGroups,
+	getIptvHistory,
+	getIptvWatchMatches
+} from '#lib/api/index.js';
 import { must } from '#lib/api/load.js';
 import { fromIptv } from '#lib/livetv/guide.js';
 
@@ -18,19 +27,58 @@ export async function load({ url }) {
 		must(getIptvFavourites()),
 		must(getIptvHistory(12)),
 		must(getIptvWatchMatches()),
-		must(getIptvChannels({ enabled: true, category: group || undefined, search: q || undefined, language: allLanguages ? 'all' : undefined, limit })),
-		must(getIptvEpgFavourites({ from: new Date(now - 24 * H).toISOString(), to: new Date(now + 3 * H).toISOString() }))
+		must(
+			getIptvChannels({
+				enabled: true,
+				category: group || undefined,
+				search: q || undefined,
+				language: allLanguages ? 'all' : undefined,
+				limit
+			})
+		),
+		must(
+			getIptvEpgFavourites({
+				from: new Date(now - 24 * H).toISOString(),
+				to: new Date(now + 3 * H).toISOString()
+			})
+		)
 	]);
 
-	const recentIds = history.map((h) => h.channel_id).filter((id) => !favourites.some((f) => f.channel_id === id));
+	const recentIds = history
+		.map((h) => h.channel_id)
+		.filter((id) => !favourites.some((f) => f.channel_id === id));
 	const recent = recentIds.length
-		? fromIptv((await must(getIptvEpgGrid({ from: new Date(now).toISOString(), to: new Date(now + 3 * H).toISOString(), channel_ids: recentIds.join(','), enabled_only: false }))).grid)
+		? fromIptv(
+				(
+					await must(
+						getIptvEpgGrid({
+							from: new Date(now).toISOString(),
+							to: new Date(now + 3 * H).toISOString(),
+							channel_ids: recentIds.join(','),
+							enabled_only: false
+						})
+					)
+				).grid
+			)
 		: [];
 	const shown = list.items.length
-		? fromIptv((await must(getIptvEpgGrid({ from: new Date(now).toISOString(), to: new Date(now + 3 * H).toISOString(), channel_ids: list.items.map((c) => c.id).join(','), enabled_only: false }))).grid)
+		? fromIptv(
+				(
+					await must(
+						getIptvEpgGrid({
+							from: new Date(now).toISOString(),
+							to: new Date(now + 3 * H).toISOString(),
+							channel_ids: list.items.map((c) => c.id).join(','),
+							enabled_only: false
+						})
+					)
+				).grid
+			)
 		: [];
 	const recentOrder = new Map(recentIds.map((id, i) => [id, i]));
-	recent.sort((a, b) => (recentOrder.get(a.channel.id) ?? 0) - (recentOrder.get(b.channel.id) ?? 0));
+	recent.sort(
+		(a, b) => (recentOrder.get(a.channel.id) ?? 0) - (recentOrder.get(b.channel.id) ?? 0)
+	);
 
 	return {
 		groups: groups.filter((g) => g.enabled && g.channel_count > 0),

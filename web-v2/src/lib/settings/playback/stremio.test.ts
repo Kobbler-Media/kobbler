@@ -15,7 +15,9 @@ describe('accountSummary', () => {
 		[{ item_count: 0, last_synced_at: null }, '0 titles, not synced yet'],
 		[{ item_count: 1, last_synced_at: '2026-12-17T11:55:00Z' }, '1 title, synced 5m ago'],
 		[{ item_count: 42, last_synced_at: '2026-12-17T09:00:00Z' }, '42 titles, synced 3h ago']
-	])('%o', (a, want) => expect(accountSummary({ email: 'x@y', last_error: null, ...a }, NOW)).toBe(want));
+	])('%o', (a, want) =>
+		expect(accountSummary({ email: 'x@y', last_error: null, ...a }, NOW)).toBe(want)
+	);
 });
 
 describe('keyMeta', () => {

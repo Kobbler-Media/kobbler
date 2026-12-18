@@ -1,4 +1,6 @@
 <script lang="ts">
+  import { getAuthState } from '#lib/stores/auth.svelte.js';
+  const authState = getAuthState();
   import type { Book, SeriesSummary, LoadState } from '#lib/types.js';
   import IdentifierLinks from '#lib/components/IdentifierLinks.svelte';
   import { SearchSelect } from '@koblibs/ui';
@@ -187,28 +189,32 @@
   owned={seriesStats.owned}
   total={seriesStats.total}
   {wantingAll}
-  onWantAllMissing={seriesStats.missing > 0 ? handleWantAllMissing : undefined}
-  onUnwantAll={anyWanted ? handleUnwantAll : undefined}
+  onWantAllMissing={authState.canManageContent && seriesStats.missing > 0
+    ? handleWantAllMissing
+    : undefined}
+  onUnwantAll={authState.canManageContent && anyWanted ? handleUnwantAll : undefined}
 />
 
-<div class="section">
-  <h4 class="section-title">Want this series</h4>
-  <SearchSelect
-    value={effectiveAutoWantMode}
-    items={SERIES_WANT_OPTIONS}
-    placeholder="Select mode..."
-    onchange={async (mode) => {
-      const validMode = mode as 'inherit' | 'none' | 'new_only' | 'all' | 'fill_gaps';
-      localAutoWantMode = validMode;
-      try {
-        await api.updateSeriesAutoWant(series.id, validMode);
-      } catch (err) {
-        console.error('Failed to update series auto-want mode:', err);
-        localAutoWantMode = undefined;
-      }
-    }}
-  />
-</div>
+{#if authState.canManageContent}
+  <div class="section">
+    <h4 class="section-title">Want this series</h4>
+    <SearchSelect
+      value={effectiveAutoWantMode}
+      items={SERIES_WANT_OPTIONS}
+      placeholder="Select mode..."
+      onchange={async (mode) => {
+        const validMode = mode as 'inherit' | 'none' | 'new_only' | 'all' | 'fill_gaps';
+        localAutoWantMode = validMode;
+        try {
+          await api.updateSeriesAutoWant(series.id, validMode);
+        } catch (err) {
+          console.error('Failed to update series auto-want mode:', err);
+          localAutoWantMode = undefined;
+        }
+      }}
+    />
+  </div>
+{/if}
 
 <!-- Books in Series Section -->
 <div class="section">
@@ -222,8 +228,8 @@
         <BookListItem
           {book}
           {onBookClick}
-          onWant={handleWantBook}
-          onSkip={handleSkipBook}
+          onWant={authState.canManageContent ? handleWantBook : undefined}
+          onSkip={authState.canManageContent ? handleSkipBook : undefined}
           {wantingBookId}
           showSeriesIndex={true}
           showPubdate={true}

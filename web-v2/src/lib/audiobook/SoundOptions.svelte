@@ -4,29 +4,75 @@
 	import { audio } from '#lib/state/audio.svelte.js';
 
 	const toggles = $derived([
-		{ id: 'silence', label: 'Skip silences', help: 'Speeds through long pauses', on: audio.prefs.skipSilence, set: (v: boolean) => audio.setSkipSilence(v) },
-		{ id: 'level', label: 'Even out volume', help: 'Brings quiet and loud books to one level', on: audio.prefs.normalize, set: (v: boolean) => audio.setNormalize(v) },
-		{ id: 'night', label: 'Night mode', help: 'Softens loud peaks', on: audio.prefs.nightMode, set: (v: boolean) => audio.setNightMode(v) }
+		{
+			id: 'silence',
+			label: 'Skip silences',
+			help: 'Speeds through long pauses',
+			on: audio.prefs.skipSilence,
+			set: (v: boolean) => audio.setSkipSilence(v)
+		},
+		{
+			id: 'level',
+			label: 'Even out volume',
+			help: 'Brings quiet and loud books to one level',
+			on: audio.prefs.normalize,
+			set: (v: boolean) => audio.setNormalize(v)
+		},
+		{
+			id: 'night',
+			label: 'Night mode',
+			help: 'Softens loud peaks',
+			on: audio.prefs.nightMode,
+			set: (v: boolean) => audio.setNightMode(v)
+		}
 	]);
 </script>
 
 <section class="sound" aria-label="Sound">
 	<div class="vol">
-		<button class="icon-btn" aria-label={audio.volume === 0 ? 'Unmute' : 'Mute'} onclick={() => audio.setVolume(audio.volume === 0 ? 1 : 0)}>
+		<button
+			class="icon-btn"
+			aria-label={audio.volume === 0 ? 'Unmute' : 'Mute'}
+			onclick={() => audio.setVolume(audio.volume === 0 ? 1 : 0)}
+		>
 			{#if audio.volume === 0}<VolumeX size={20} />{:else}<Volume2 size={20} />{/if}
 		</button>
-		<input type="range" min="0" max="1" step="0.05" value={audio.volume} aria-label="Volume" oninput={(e) => audio.setVolume(Number(e.currentTarget.value))} />
+		<input
+			type="range"
+			min="0"
+			max="1"
+			step="0.05"
+			value={audio.volume}
+			aria-label="Volume"
+			oninput={(e) => audio.setVolume(Number(e.currentTarget.value))}
+		/>
 	</div>
 	{#each toggles as t (t.id)}
 		<label class="row">
 			<span class="what"><span>{t.label}</span><span class="muted">{t.help}</span></span>
-			<input type="checkbox" role="switch" checked={t.on} onchange={(e) => t.set(e.currentTarget.checked)} />
+			<input
+				type="checkbox"
+				role="switch"
+				checked={t.on}
+				onchange={(e) => t.set(e.currentTarget.checked)}
+			/>
 		</label>
 	{/each}
 	{#if audio.sleep === 'idle'}
 		<label class="row">
-			<span class="what"><span>Sleep after idle minutes</span><span class="muted">Pauses when you haven't touched anything for this long</span></span>
-			<input class="input mins" type="number" min="1" max="120" value={audio.prefs.idleMinutes} onchange={(e) => audio.setIdleMinutes(Number(e.currentTarget.value) || 10)} />
+			<span class="what">
+				<span>Sleep after idle minutes</span><span class="muted">
+					Pauses when you haven't touched anything for this long
+				</span>
+			</span>
+			<input
+				class="input mins"
+				type="number"
+				min="1"
+				max="120"
+				value={audio.prefs.idleMinutes}
+				onchange={(e) => audio.setIdleMinutes(Number(e.currentTarget.value) || 10)}
+			/>
 		</label>
 	{/if}
 </section>

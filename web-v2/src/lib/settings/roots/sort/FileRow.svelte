@@ -37,12 +37,18 @@
 		<button type="button" class="main" aria-expanded={open} onclick={ontap}>
 			{#if lead !== undefined}<span class="lead" class:unknown={lead === '?'}>{lead}</span>{/if}
 			<span class="text">
-				<span class="title"><span class="name">{title}</span>{#if badge}<span class="badge">{badge}</span>{/if}</span>
+				<span class="title">
+					<span class="name">{title}</span>{#if badge}<span class="badge">{badge}</span>{/if}
+				</span>
 				<span class="sub">{sub}</span>
-				<span class="meta-phone">{[row.quality, row.confidence ? CONF[row.confidence] : ''].filter(Boolean).join(' · ')}</span>
+				<span class="meta-phone">
+					{[row.quality, row.confidence ? CONF[row.confidence] : ''].filter(Boolean).join(' · ')}
+				</span>
 			</span>
 			<span class="q">{row.quality}</span>
-			<span class="conf {row.confidence ?? ''}">{#if row.confidence}<span class="dot" aria-hidden="true"></span>{CONF[row.confidence]}{/if}</span>
+			<span class="conf {row.confidence ?? ''}">
+				{#if row.confidence}<span class="dot" aria-hidden="true"></span>{CONF[row.confidence]}{/if}
+			</span>
 		</button>
 	</div>
 	{#if open}

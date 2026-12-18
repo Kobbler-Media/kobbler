@@ -17,11 +17,23 @@ describe('ttsStatusLine', () => {
 	it.each([
 		['off in config', status({}), false, 'Read aloud is off.', 'off'],
 		['status failed', null, true, 'Could not ask the speech service for its status.', 'warn'],
-		['no voices', status({ enabled: false, voices: [], engine: 'breeze' }), true, 'BreezeTTS 2 is not answering: it listed no voices.', 'warn'],
+		[
+			'no voices',
+			status({ enabled: false, voices: [], engine: 'breeze' }),
+			true,
+			'BreezeTTS 2 is not answering: it listed no voices.',
+			'warn'
+		],
 		['one voice', status({}), true, 'Kokoro, 1 voice, healthy', 'ok'],
 		[
 			'many voices',
-			status({ engine: 'chatterbox', voices: [{ id: 'a', name: 'A' }, { id: 'b', name: 'B' }] }),
+			status({
+				engine: 'chatterbox',
+				voices: [
+					{ id: 'a', name: 'A' },
+					{ id: 'b', name: 'B' }
+				]
+			}),
 			true,
 			'Chatterbox, 2 voices, healthy',
 			'ok'

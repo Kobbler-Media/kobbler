@@ -1,6 +1,6 @@
 <script lang="ts">
 	import { untrack } from 'svelte';
-	import { Modal, toasts } from '@koblibs/ui';
+	import { Modal, toasts, errorText } from '@koblibs/ui';
 	import Download from '@lucide/svelte/icons/download';
 	import History from '@lucide/svelte/icons/history';
 	import Ban from '@lucide/svelte/icons/ban';
@@ -42,7 +42,7 @@
 		try {
 			results = (await fn()).results;
 		} catch (e) {
-			error = e instanceof Error ? e.message : 'Search failed';
+			error = errorText(e, 'Search failed');
 		} finally {
 			loading = false;
 			searched = true;
@@ -98,12 +98,29 @@
 	const score = (r: IndexerRelease) => (typeof r.score === 'number' ? r.score : null);
 </script>
 
-<Modal title="Releases for {entityTitle}" onClose={onClose} width="860px" sheet>
+<Modal title="Releases for {entityTitle}" {onClose} width="860px" sheet>
 	<div class="bar">
 		{#if smartSearchFn}
 			<div class="seg" role="tablist" aria-label="Search mode">
-				<button role="tab" aria-selected={mode === 'best'} class:on={mode === 'best'} onclick={() => { mode = 'best'; searched = false; }}>Best matches</button>
-				<button role="tab" aria-selected={mode === 'manual'} class:on={mode === 'manual'} onclick={() => (mode = 'manual')}>Search by name</button>
+				<button
+					role="tab"
+					aria-selected={mode === 'best'}
+					class:on={mode === 'best'}
+					onclick={() => {
+						mode = 'best';
+						searched = false;
+					}}
+				>
+					Best matches
+				</button>
+				<button
+					role="tab"
+					aria-selected={mode === 'manual'}
+					class:on={mode === 'manual'}
+					onclick={() => (mode = 'manual')}
+				>
+					Search by name
+				</button>
 			</div>
 		{/if}
 		{#if mode === 'manual'}
@@ -111,7 +128,10 @@
 				<input class="input" bind:value={query} aria-label="Release search" />
 				<button class="btn btn-primary btn-sm" type="submit" disabled={loading}>Search</button>
 			</form>
-			<label class="any"><input type="checkbox" bind:checked={anyCategory} /> Include releases filed outside {scopeLabel} categories</label>
+			<label class="any">
+				<input type="checkbox" bind:checked={anyCategory} /> Include releases filed outside {scopeLabel}
+				categories
+			</label>
 		{/if}
 	</div>
 
@@ -120,7 +140,10 @@
 	{:else if error}
 		<p class="state err" role="alert">{error}</p>
 	{:else if searched && results.length === 0}
-		<p class="state">No releases found.{#if mode === 'best'} Try searching by name.{/if}</p>
+		<p class="state">
+			No releases found.{#if mode === 'best'}
+				Try searching by name.{/if}
+		</p>
 	{:else if results.length}
 		<ul class="list">
 			{#each results as r (r.guid ?? r.title)}
@@ -129,17 +152,28 @@
 					<div class="main">
 						<span class="t" title={r.title}>{r.title}</span>
 						<span class="meta">
-							{#if s !== null}<span class="score" class:hi={s >= 0.8} class:mid={s >= 0.5 && s < 0.8}>{Math.round(s * 100)}% match</span>{/if}
+							{#if s !== null}<span
+									class="score"
+									class:hi={s >= 0.8}
+									class:mid={s >= 0.5 && s < 0.8}
+								>
+									{Math.round(s * 100)}% match
+								</span>{/if}
 							{#if r.size}<span>{formatBytes(r.size)}</span>{/if}
 							{#if r.seeders != null}<span>{r.seeders} seeders</span>{/if}
 							{#if r.indexer}<span>{r.indexer}</span>{/if}
 							{#if r.publish_date}<span>{age(r.publish_date)}</span>{/if}
-							{#if r.previously_downloaded}<span class="warn"><History size={13} /> Downloaded before</span>{/if}
-							{#if r.rejected_release}<span class="bad"><Ban size={13} /> Rejected before</span>{/if}
+							{#if r.previously_downloaded}<span class="warn">
+									<History size={13} /> Downloaded before
+								</span>{/if}
+							{#if r.rejected_release}<span class="bad">
+									<Ban size={13} /> Rejected before
+								</span>{/if}
 						</span>
 					</div>
 					<button class="btn btn-quiet btn-sm" disabled={!!grabbing} onclick={() => grab(r)}>
-						<Download size={16} /> {grabbing === (r.guid ?? r.title) ? 'Starting…' : 'Grab'}
+						<Download size={16} />
+						{grabbing === (r.guid ?? r.title) ? 'Starting…' : 'Grab'}
 					</button>
 				</li>
 			{/each}
@@ -149,7 +183,9 @@
 	{#snippet footer()}
 		{#if wantFn}
 			<p class="hint">Or let kobbler keep looking and grab the best release when one appears.</p>
-			<button class="btn btn-primary" onclick={want} disabled={wanting}>{wanting ? 'Adding…' : 'Add to Wanted'}</button>
+			<button class="btn btn-primary" onclick={want} disabled={wanting}>
+				{wanting ? 'Adding…' : 'Add to Wanted'}
+			</button>
 		{:else}
 			<button class="btn btn-quiet" onclick={onClose}>Close</button>
 		{/if}

@@ -5,7 +5,17 @@
 	import type { IptvSeriesRuleInfo } from '#lib/api/iptv.js';
 	import IptvChannelPicker from './IptvChannelPicker.svelte';
 
-	let { rule = null, channelName = '', onClose, onsaved }: { rule?: IptvSeriesRuleInfo | null; channelName?: string; onClose: () => void; onsaved: () => void } = $props();
+	let {
+		rule = null,
+		channelName = '',
+		onClose,
+		onsaved
+	}: {
+		rule?: IptvSeriesRuleInfo | null;
+		channelName?: string;
+		onClose: () => void;
+		onsaved: () => void;
+	} = $props();
 
 	const r0 = untrack(() => rule);
 	let pattern = $state(r0?.title_pattern ?? '');
@@ -51,15 +61,31 @@
 		<IptvChannelPicker bind:id={channelId} bind:name={chName} optional />
 		<label class="check"><input type="checkbox" bind:checked={newOnly} /> New episodes only</label>
 		<div class="row">
-			<label><span>Keep the latest</span><input class="input" type="number" min="1" placeholder="All" bind:value={keep} /></label>
-			<label><span>Minutes before</span><input class="input" type="number" min="0" bind:value={before} /></label>
-			<label><span>Minutes after</span><input class="input" type="number" min="0" bind:value={after} /></label>
+			<label>
+				<span>Keep the latest</span><input
+					class="input"
+					type="number"
+					min="1"
+					placeholder="All"
+					bind:value={keep}
+				/>
+			</label>
+			<label>
+				<span>Minutes before</span><input class="input" type="number" min="0" bind:value={before} />
+			</label>
+			<label>
+				<span>Minutes after</span><input class="input" type="number" min="0" bind:value={after} />
+			</label>
 		</div>
-		{#if tried && !pattern.trim()}<p class="err" role="alert">Enter the programme title to match.</p>{/if}
+		{#if tried && !pattern.trim()}<p class="err" role="alert">
+				Enter the programme title to match.
+			</p>{/if}
 	</form>
 	{#snippet footer()}
 		<button class="btn btn-quiet" onclick={onClose}>Cancel</button>
-		<button class="btn btn-primary" form="iptv-rule" disabled={busy}>{r0 ? 'Save rule' : 'Create rule'}</button>
+		<button class="btn btn-primary" form="iptv-rule" disabled={busy}>
+			{r0 ? 'Save rule' : 'Create rule'}
+		</button>
 	{/snippet}
 </Modal>
 

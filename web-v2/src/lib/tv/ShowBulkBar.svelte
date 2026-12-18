@@ -11,7 +11,12 @@
 		onselectall,
 		onclear,
 		ondone
-	}: { selected: TvShow[]; onselectall: () => void; onclear: () => void; ondone: () => Promise<void> | void } = $props();
+	}: {
+		selected: TvShow[];
+		onselectall: () => void;
+		onclear: () => void;
+		ondone: () => Promise<void> | void;
+	} = $props();
 
 	let profiles = $state<KobloadQualityProfile[]>([]);
 	let busy = $state(false);
@@ -21,7 +26,8 @@
 	let failed = $state<{ title: string; reason: string }[]>([]);
 
 	$effect(() => {
-		api.getKobloadQualityProfiles()
+		api
+			.getKobloadQualityProfiles()
 			.then((p) => (profiles = p.filter((x) => x.media_kind === 'tv')))
 			.catch(() => (profiles = []));
 	});
@@ -61,36 +67,87 @@
 <div class="bulk" role="toolbar" aria-label="Selected shows">
 	<span class="count">{selected.length} selected</span>
 	<button class="btn btn-quiet btn-sm" onclick={onselectall}>Select all loaded</button>
-	<select class="select" aria-label="Set auto-want" disabled={busy || !selected.length} value="" onchange={(e) => { const v = e.currentTarget.value; e.currentTarget.value = ''; if (v) void apply({ auto_want_mode: v }); }}>
+	<select
+		class="select"
+		aria-label="Set auto-want"
+		disabled={busy || !selected.length}
+		value=""
+		onchange={(e) => {
+			const v = e.currentTarget.value;
+			e.currentTarget.value = '';
+			if (v) void apply({ auto_want_mode: v });
+		}}
+	>
 		<option value="">Set auto-want…</option>
 		{#each AUTO_WANT as m (m.id)}<option value={m.id}>{m.label}</option>{/each}
 	</select>
 	{#if profiles.length}
-		<select class="select" aria-label="Set quality profile" disabled={busy || !selected.length} value="" onchange={(e) => { const v = e.currentTarget.value; e.currentTarget.value = ''; if (v) void apply({ quality_profile_id: v === 'default' ? null : v }); }}>
+		<select
+			class="select"
+			aria-label="Set quality profile"
+			disabled={busy || !selected.length}
+			value=""
+			onchange={(e) => {
+				const v = e.currentTarget.value;
+				e.currentTarget.value = '';
+				if (v) void apply({ quality_profile_id: v === 'default' ? null : v });
+			}}
+		>
 			<option value="">Set quality profile…</option>
 			<option value="default">Default</option>
 			{#each profiles as p (p.id)}<option value={p.id}>{p.name}</option>{/each}
 		</select>
 	{/if}
-	<button class="btn btn-quiet btn-sm danger-text" disabled={busy || !selected.length} onclick={() => { failed = []; withFiles = false; confirmDelete = true; }}>Delete…</button>
+	<button
+		class="btn btn-quiet btn-sm danger-text"
+		disabled={busy || !selected.length}
+		onclick={() => {
+			failed = [];
+			withFiles = false;
+			confirmDelete = true;
+		}}
+	>
+		Delete…
+	</button>
 	<button class="btn btn-ghost btn-sm" onclick={onclear}>Done</button>
 </div>
 
 {#if confirmDelete}
-	<Modal title="Delete {selected.length} show{selected.length === 1 ? '' : 's'}?" onClose={() => !busy && (confirmDelete = false)} width="460px">
+	<Modal
+		title="Delete {selected.length} show{selected.length === 1 ? '' : 's'}?"
+		onClose={() => !busy && (confirmDelete = false)}
+		width="460px"
+	>
 		{#if failed.length}
 			<p>These could not be deleted:</p>
-			<ul class="failed">{#each failed as f (f.title)}<li><strong>{f.title}</strong> <span class="muted">{f.reason}</span></li>{/each}</ul>
+			<ul class="failed">
+				{#each failed as f (f.title)}<li>
+						<strong>{f.title}</strong> <span class="muted">{f.reason}</span>
+					</li>{/each}
+			</ul>
 		{:else}
-			<p class="muted">They leave your library, with their seasons and episodes. Watch history is kept.</p>
-			<label class="check"><input type="checkbox" bind:checked={withFiles} disabled={busy} /> Also delete their files from disk</label>
+			<p class="muted">
+				They leave your library, with their seasons and episodes. Watch history is kept.
+			</p>
+			<label class="check">
+				<input type="checkbox" bind:checked={withFiles} disabled={busy} /> Also delete their files from
+				disk
+			</label>
 		{/if}
 		{#snippet footer()}
 			{#if failed.length}
 				<button class="btn btn-primary" onclick={() => (confirmDelete = false)}>Close</button>
 			{:else}
-				<button class="btn btn-quiet" disabled={busy} onclick={() => (confirmDelete = false)}>Cancel</button>
-				<button class="btn btn-danger" disabled={busy} onclick={remove}>{busy ? `${progress} of ${selected.length}` : withFiles ? 'Delete with files' : 'Remove from library'}</button>
+				<button class="btn btn-quiet" disabled={busy} onclick={() => (confirmDelete = false)}>
+					Cancel
+				</button>
+				<button class="btn btn-danger" disabled={busy} onclick={remove}>
+					{busy
+						? `${progress} of ${selected.length}`
+						: withFiles
+							? 'Delete with files'
+							: 'Remove from library'}
+				</button>
 			{/if}
 		{/snippet}
 	</Modal>

@@ -1,4 +1,6 @@
 <script lang="ts">
+  import { getAuthState } from '#lib/stores/auth.svelte.js';
+  const authState = getAuthState();
   import { VIDEO_RATING_SCALE } from '#lib/utils/rating.js';
   import { onMount } from 'svelte';
   import type { TvShow } from '#lib/types.js';
@@ -135,10 +137,16 @@
   <!-- Auto-want & Want Missing -->
   <div class="panel-section auto-want-section">
     <div class="auto-want-row">
-      <div class="auto-want-select">
-        <h4 class="panel-section-title">Want this show</h4>
-        <SearchSelect value={autoWantMode} items={SHOW_WANT_OPTIONS} onchange={onAutoWantChange} />
-      </div>
+      {#if authState.canManageContent}
+        <div class="auto-want-select">
+          <h4 class="panel-section-title">Want this show</h4>
+          <SearchSelect
+            value={autoWantMode}
+            items={SHOW_WANT_OPTIONS}
+            onchange={onAutoWantChange}
+          />
+        </div>
+      {/if}
       {#if onBulkWatchToggle}
         <button
           class="icon-btn small"
@@ -152,15 +160,17 @@
           </span>
         </button>
       {/if}
-      <button
-        class="icon-btn small"
-        type="button"
-        title="Want all missing episodes"
-        onclick={onWantAllMissing}
-      >
-        <span class="material-icons-outlined">playlist_add</span>
-      </button>
-      {#if onUnwantAll && anyWanted}
+      {#if authState.canManageContent}
+        <button
+          class="icon-btn small"
+          type="button"
+          title="Want all missing episodes"
+          onclick={onWantAllMissing}
+        >
+          <span class="material-icons-outlined">playlist_add</span>
+        </button>
+      {/if}
+      {#if authState.canManageContent && onUnwantAll && anyWanted}
         <button
           class="icon-btn small"
           type="button"

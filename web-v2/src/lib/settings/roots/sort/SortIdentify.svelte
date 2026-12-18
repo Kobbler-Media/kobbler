@@ -7,10 +7,32 @@
 	import { isBookType, plural } from '../detail/labels.js';
 	import { matchFiles } from './actions.js';
 
-	let { root, fileIds, label, query = '', onclose, ondone }: { root: MediaRoot; fileIds: string[]; label: string; query?: string; onclose: () => void; ondone: () => void } = $props();
+	let {
+		root,
+		fileIds,
+		label,
+		query = '',
+		onclose,
+		ondone
+	}: {
+		root: MediaRoot;
+		fileIds: string[];
+		label: string;
+		query?: string;
+		onclose: () => void;
+		ondone: () => void;
+	} = $props();
 
 	const books = $derived(isBookType(root.media_type));
-	const kinds = $derived<IdentifyKind[]>(root.media_type === 'tv' ? ['tv'] : root.media_type === 'movie' ? ['movie'] : root.media_type === 'audiobook' ? ['audiobook', 'book'] : ['book']);
+	const kinds = $derived<IdentifyKind[]>(
+		root.media_type === 'tv'
+			? ['tv']
+			: root.media_type === 'movie'
+				? ['movie']
+				: root.media_type === 'audiobook'
+					? ['audiobook', 'book']
+					: ['book']
+	);
 </script>
 
 <IdentifyDialog
@@ -18,8 +40,11 @@
 	domain={books ? 'books' : 'video'}
 	initialQuery={query}
 	{kinds}
-	forLine={fileIds.length === 1 ? `For ${label}` : `For ${plural(fileIds.length, 'file')} from ${label}`}
-	outcome={(s) => `${plural(fileIds.length, 'file')} become ${s.primary.title}${s.primary.narrator ? `, read by ${s.primary.narrator}` : ''}.`}
+	forLine={fileIds.length === 1
+		? `For ${label}`
+		: `For ${plural(fileIds.length, 'file')} from ${label}`}
+	outcome={(s) =>
+		`${plural(fileIds.length, 'file')} become ${s.primary.title}${s.primary.narrator ? `, read by ${s.primary.narrator}` : ''}.`}
 	onuse={async (s) => {
 		try {
 			toasts.show(await matchFiles(fileIds, manualCandidate(s)));

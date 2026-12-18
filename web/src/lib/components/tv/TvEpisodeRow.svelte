@@ -1,4 +1,6 @@
 <script lang="ts">
+  import { getAuthState } from '#lib/stores/auth.svelte.js';
+  const authState = getAuthState();
   import type { TvEpisode } from '#lib/types.js';
   import { getWantStatusDisplay, isActivelyWanted } from '#lib/utils/want-status.js';
   import EpisodeSummary from './EpisodeSummary.svelte';
@@ -116,7 +118,7 @@
       </button>
     {/if}
 
-    {#if onSearchReleases && (episode.is_in_library || episode.want_status === 'wanted' || episode.want_status === 'searching' || episode.want_status === 'search_failed' || episode.want_status === 'downloading' || episode.want_status === 'ingesting' || episode.want_status === 'failed')}
+    {#if authState.canManageContent && onSearchReleases && (episode.is_in_library || episode.want_status === 'wanted' || episode.want_status === 'searching' || episode.want_status === 'search_failed' || episode.want_status === 'downloading' || episode.want_status === 'ingesting' || episode.want_status === 'failed')}
       <button
         class="action-btn search-btn"
         type="button"
@@ -141,23 +143,26 @@
       </button>
     {/if}
 
-    {#if !episode.is_in_library && (episode.want_status === 'downloading' || episode.want_status === 'ingesting' || episode.want_status === 'failed')}
-      <button class="action-btn unwant-btn" type="button" title="Reset status" onclick={onUnwant}>
-        <span class="material-icons-outlined" style="font-size: 16px;">restart_alt</span>
-      </button>
-    {:else if isActivelyWanted(episode.want_status)}
-      <button
-        class="action-btn unwant-btn"
-        type="button"
-        title="Remove from wanted"
-        onclick={onUnwant}
-      >
-        <span class="material-icons-outlined" style="font-size: 16px;">remove_circle_outline</span>
-      </button>
-    {:else if !episode.is_in_library}
-      <button class="action-btn want-btn" type="button" title="Want this {noun}" onclick={onWant}>
-        <span class="material-icons-outlined" style="font-size: 16px;">add_circle_outline</span>
-      </button>
+    {#if authState.canManageContent}
+      {#if !episode.is_in_library && (episode.want_status === 'downloading' || episode.want_status === 'ingesting' || episode.want_status === 'failed')}
+        <button class="action-btn unwant-btn" type="button" title="Reset status" onclick={onUnwant}>
+          <span class="material-icons-outlined" style="font-size: 16px;">restart_alt</span>
+        </button>
+      {:else if isActivelyWanted(episode.want_status)}
+        <button
+          class="action-btn unwant-btn"
+          type="button"
+          title="Remove from wanted"
+          onclick={onUnwant}
+        >
+          <span class="material-icons-outlined" style="font-size: 16px;">remove_circle_outline</span
+          >
+        </button>
+      {:else if !episode.is_in_library}
+        <button class="action-btn want-btn" type="button" title="Want this {noun}" onclick={onWant}>
+          <span class="material-icons-outlined" style="font-size: 16px;">add_circle_outline</span>
+        </button>
+      {/if}
     {/if}
   </div>
 </div>

@@ -12,10 +12,32 @@
 {:else}
 	<ul>
 		{#each inFile as t (t.id)}
-			<li>{t.language_name ?? t.language ?? 'Unknown'} <span class="muted small">{joinMeta('In file', t.codec?.toUpperCase(), t.title, t.is_forced && 'forced', t.is_hearing_impaired && 'SDH')}</span></li>
+			<li>
+				{t.language_name ?? t.language ?? 'Unknown'}
+				<span class="muted small">
+					{joinMeta(
+						'In file',
+						t.codec?.toUpperCase(),
+						t.title,
+						t.is_forced && 'forced',
+						t.is_hearing_impaired && 'SDH'
+					)}
+				</span>
+			</li>
 		{/each}
 		{#each external as t (t.id)}
-			<li>{t.language_name ?? t.language ?? 'Unknown'} <span class="muted small">{joinMeta(t.format?.toUpperCase(), t.source, t.is_forced && 'forced', t.is_hearing_impaired && 'SDH', t.available ? null : 'missing')}</span></li>
+			<li>
+				{t.language_name ?? t.language ?? 'Unknown'}
+				<span class="muted small">
+					{joinMeta(
+						t.format?.toUpperCase(),
+						t.source,
+						t.is_forced && 'forced',
+						t.is_hearing_impaired && 'SDH',
+						t.available ? null : 'missing'
+					)}
+				</span>
+			</li>
 		{/each}
 	</ul>
 {/if}

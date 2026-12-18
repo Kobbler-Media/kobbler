@@ -64,7 +64,11 @@
 		position: absolute;
 		inset: 0;
 		background:
-			linear-gradient(to right, color-mix(in srgb, var(--tint) 95%, transparent) 0%, transparent 62%),
+			linear-gradient(
+				to right,
+				color-mix(in srgb, var(--tint) 95%, transparent) 0%,
+				transparent 62%
+			),
 			linear-gradient(
 				to bottom,
 				transparent 0,

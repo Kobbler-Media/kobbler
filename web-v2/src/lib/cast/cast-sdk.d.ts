@@ -46,14 +46,23 @@ declare namespace cast.framework {
 	interface CastSession {
 		getCastDevice(): CastDevice;
 		getSessionState(): SessionState;
-		addMessageListener(namespace: string, listener: (namespace: string, message: string) => void): void;
+		addMessageListener(
+			namespace: string,
+			listener: (namespace: string, message: string) => void
+		): void;
 		sendMessage(namespace: string, message: unknown): Promise<void>;
 		loadMedia(request: chrome.cast.media.LoadRequest): Promise<void>;
 	}
 	class CastContext {
 		static getInstance(): CastContext;
-		setOptions(options: { receiverApplicationId: string; autoJoinPolicy: chrome.cast.AutoJoinPolicy }): void;
-		addEventListener(type: CastContextEventType, handler: (event: SessionStateEventData) => void): void;
+		setOptions(options: {
+			receiverApplicationId: string;
+			autoJoinPolicy: chrome.cast.AutoJoinPolicy;
+		}): void;
+		addEventListener(
+			type: CastContextEventType,
+			handler: (event: SessionStateEventData) => void
+		): void;
 		getCurrentSession(): CastSession | null;
 		requestSession(): Promise<void>;
 		endCurrentSession(stopCasting: boolean): void;

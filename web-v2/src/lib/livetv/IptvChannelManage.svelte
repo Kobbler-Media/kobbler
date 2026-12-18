@@ -17,7 +17,11 @@
 		busy = true;
 		try {
 			await api.toggleIptvChannel(channel.id, !channel.enabled);
-			toasts.show(channel.enabled ? `${channel.name} is hidden` : `${channel.name} is back in the channel list`);
+			toasts.show(
+				channel.enabled
+					? `${channel.name} is hidden`
+					: `${channel.name} is back in the channel list`
+			);
 			await invalidateAll();
 		} catch (e) {
 			toasts.error(`Could not change ${channel.name}`, e);
@@ -41,13 +45,28 @@
 				? 'Hide a channel nobody watches to keep it out of the channel list and the guide.'
 				: 'This channel is out of the channel list and the guide. Recordings and favourites keep working.'}
 		</p>
-		<div><button class="btn btn-ghost btn-sm" disabled={busy} onclick={toggle}>{channel.enabled ? 'Hide channel' : 'Show channel'}</button></div>
+		<div>
+			<button class="btn btn-ghost btn-sm" disabled={busy} onclick={toggle}>
+				{channel.enabled ? 'Hide channel' : 'Show channel'}
+			</button>
+		</div>
 	</ManageCard>
 	<ManageCard title="Merge with another channel">
-		<p class="muted">For a duplicate of a channel you already have. Its sources move to the channel you pick, and this one goes away.</p>
+		<p class="muted">
+			For a duplicate of a channel you already have. Its sources move to the channel you pick, and
+			this one goes away.
+		</p>
 		<IptvChannelPicker bind:id={targetId} bind:name={targetName} label="Merge into" />
 		{#if sameChannel}<p class="err" role="alert">Pick a different channel.</p>{/if}
-		<div><button class="btn btn-danger btn-sm" disabled={!targetId || sameChannel} onclick={() => (merging = true)}>Merge…</button></div>
+		<div>
+			<button
+				class="btn btn-danger btn-sm"
+				disabled={!targetId || sameChannel}
+				onclick={() => (merging = true)}
+			>
+				Merge…
+			</button>
+		</div>
 	</ManageCard>
 </div>
 

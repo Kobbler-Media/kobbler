@@ -1,6 +1,11 @@
 <script lang="ts">
 	import X from '@lucide/svelte/icons/x';
-	import { assignCastLines, getCastCharacterLines, mergeCastCharacters, updateCastCharacter } from '#lib/api/cast.js';
+	import {
+		assignCastLines,
+		getCastCharacterLines,
+		mergeCastCharacters,
+		updateCastCharacter
+	} from '#lib/api/cast.js';
 	import type { BookCast, BookCastCharacter, BookCastCharacterLine } from '#lib/api/types.js';
 	import { act } from './castAct.js';
 	import { bibleText, speakerHue } from './castCharacter.js';
@@ -33,7 +38,11 @@
 
 	const group = $derived(GROUPS.find((g) => g.id === groupOf(c))?.title ?? 'Narrator');
 	const others = $derived(cast.characters.filter((o) => o.id !== c.id && !o.narrator));
-	const traits = $derived((['gender', 'age', 'accent'] as const).map((f) => bibleText(c, f)).filter((t): t is string => t !== null));
+	const traits = $derived(
+		(['gender', 'age', 'accent'] as const)
+			.map((f) => bibleText(c, f))
+			.filter((t): t is string => t !== null)
+	);
 	const personality = $derived(bibleText(c, 'personality'));
 	const count = (n: number) => (n === 1 ? '1 line' : `${n.toLocaleString()} lines`);
 
@@ -48,7 +57,11 @@
 			.catch(() => (lines = []));
 	});
 
-	async function run(work: () => Promise<unknown>, failed: string, done?: string): Promise<boolean> {
+	async function run(
+		work: () => Promise<unknown>,
+		failed: string,
+		done?: string
+	): Promise<boolean> {
 		busy = true;
 		const ok = await act(work, failed, done);
 		busy = false;
@@ -70,11 +83,25 @@
 
 	function reassign(l: BookCastCharacterLine, to: string | null) {
 		reassigning = null;
-		void run(() => assignCastLines(bookId, [{ segment_index: l.segment_index, span_start: l.span_start, character_id: to }]), 'Could not move the line', 'Line moved');
+		void run(
+			() =>
+				assignCastLines(bookId, [
+					{ segment_index: l.segment_index, span_start: l.span_start, character_id: to }
+				]),
+			'Could not move the line',
+			'Line moved'
+		);
 	}
 
 	async function merge(into: BookCastCharacter) {
-		if (await run(() => mergeCastCharacters(bookId, into.id, c.id), 'Could not merge them', `${c.name} is now part of ${into.name}`)) onMerged(into.id);
+		if (
+			await run(
+				() => mergeCastCharacters(bookId, into.id, c.id),
+				'Could not merge them',
+				`${c.name} is now part of ${into.name}`
+			)
+		)
+			onMerged(into.id);
 	}
 </script>
 
@@ -83,13 +110,19 @@
 		<span class="avatar" aria-hidden="true">{initials(c.name)}</span>
 		<div class="title">
 			<h3>{c.name}</h3>
-			<span class="meta">{group} · {count(c.line_count)}{c.first_chapter !== null ? ` · First speaks in chapter ${c.first_chapter + 1}` : ''}</span>
+			<span class="meta">
+				{group} · {count(c.line_count)}{c.first_chapter !== null
+					? ` · First speaks in chapter ${c.first_chapter + 1}`
+					: ''}
+			</span>
 		</div>
 	</header>
 
 	{#if traits.length || personality}
 		<div class="about">
-			{#if traits.length}<ul class="traits">{#each traits as t, i (i)}<li>{t}</li>{/each}</ul>{/if}
+			{#if traits.length}<ul class="traits">
+					{#each traits as t, i (i)}<li>{t}</li>{/each}
+				</ul>{/if}
 			{#if personality}<p>{personality}</p>{/if}
 		</div>
 	{/if}
@@ -100,7 +133,15 @@
 			{#each c.aliases as a (a)}
 				<span class="alias">
 					{a}
-					<button type="button" class="x" aria-label="Remove the name {a}" disabled={busy} onclick={() => setAliases(c.aliases.filter((x) => x !== a))}><X size={12} strokeWidth={2.5} /></button>
+					<button
+						type="button"
+						class="x"
+						aria-label="Remove the name {a}"
+						disabled={busy}
+						onclick={() => setAliases(c.aliases.filter((x) => x !== a))}
+					>
+						<X size={12} strokeWidth={2.5} />
+					</button>
 				</span>
 			{/each}
 			{#if naming}
@@ -114,7 +155,14 @@
 						else if (e.key === 'Escape') naming = false;
 					}}
 				/>
-				<button type="button" class="btn btn-quiet btn-sm" disabled={busy || !newName.trim()} onclick={addName}>Add</button>
+				<button
+					type="button"
+					class="btn btn-quiet btn-sm"
+					disabled={busy || !newName.trim()}
+					onclick={addName}
+				>
+					Add
+				</button>
 			{:else}
 				<button type="button" class="add" onclick={() => (naming = true)}>Add a name</button>
 			{/if}
@@ -124,12 +172,32 @@
 	<div class="voice">
 		<span class="vtext">
 			<span class="vname">{voiceLabel(c)}</span>
-			{#if c.voices[0]?.description && !c.generic}<span class="vdesc">{c.voices[0].description}</span>{/if}
+			{#if c.voices[0]?.description && !c.generic}<span class="vdesc">
+					{c.voices[0].description}
+				</span>{/if}
 		</span>
 		{#if c.generic}
-			<button type="button" class="link" disabled={busy} onclick={() => run(() => updateCastCharacter(bookId, c.id, { generic: false }), 'Could not give them a voice')}>Give a voice</button>
+			<button
+				type="button"
+				class="link"
+				disabled={busy}
+				onclick={() =>
+					run(
+						() => updateCastCharacter(bookId, c.id, { generic: false }),
+						'Could not give them a voice'
+					)}
+			>
+				Give a voice
+			</button>
 		{:else if c.voices.length}
-			<button type="button" class="link" aria-expanded={open === 'voice'} onclick={() => (open = open === 'voice' ? null : 'voice')}>{open === 'voice' ? 'Close' : 'Change'}</button>
+			<button
+				type="button"
+				class="link"
+				aria-expanded={open === 'voice'}
+				onclick={() => (open = open === 'voice' ? null : 'voice')}
+			>
+				{open === 'voice' ? 'Close' : 'Change'}
+			</button>
 		{/if}
 	</div>
 	{#if open === 'voice'}
@@ -148,18 +216,39 @@
 				<div class="line">
 					<div class="lrow">
 						<span class="ch">{chapterName(l.chapter_index, l.chapter_title)}</span>
-						<button type="button" class="small" aria-expanded={reassigning === lineKey(l)} onclick={() => (reassigning = reassigning === lineKey(l) ? null : lineKey(l))}>Someone else</button>
+						<button
+							type="button"
+							class="small"
+							aria-expanded={reassigning === lineKey(l)}
+							onclick={() => (reassigning = reassigning === lineKey(l) ? null : lineKey(l))}
+						>
+							Someone else
+						</button>
 					</div>
 					<p class="q"><span>“{l.text ?? ''}”</span></p>
 					{#if reassigning === lineKey(l)}
 						<div class="pick">
-							<CastFindPicker characters={others} autofocus disabled={busy} onPick={(o) => reassign(l, o.id)} />
-							<button type="button" class="btn btn-ghost btn-sm" disabled={busy} onclick={() => reassign(l, null)}>The narrator</button>
+							<CastFindPicker
+								characters={others}
+								autofocus
+								disabled={busy}
+								onPick={(o) => reassign(l, o.id)}
+							/>
+							<button
+								type="button"
+								class="btn btn-ghost btn-sm"
+								disabled={busy}
+								onclick={() => reassign(l, null)}
+							>
+								The narrator
+							</button>
 						</div>
 					{/if}
 				</div>
 			{/each}
-			<button type="button" class="btn btn-quiet" onclick={onReadAll}>Read all {count(c.line_count)}</button>
+			<button type="button" class="btn btn-quiet" onclick={onReadAll}>
+				Read all {count(c.line_count)}
+			</button>
 		</div>
 	{/if}
 
@@ -169,8 +258,17 @@
 				{@const into = mergeInto}
 				<p>Fold {c.name}'s {count(c.line_count)} and names into <strong>{into.name}</strong>?</p>
 				<div class="acts">
-					<button type="button" class="btn btn-primary btn-sm" disabled={busy} onclick={() => merge(into)}>Merge</button>
-					<button type="button" class="btn btn-ghost btn-sm" onclick={() => (mergeInto = null)}>Back</button>
+					<button
+						type="button"
+						class="btn btn-primary btn-sm"
+						disabled={busy}
+						onclick={() => merge(into)}
+					>
+						Merge
+					</button>
+					<button type="button" class="btn btn-ghost btn-sm" onclick={() => (mergeInto = null)}>
+						Back
+					</button>
 				</div>
 			{:else}
 				<span class="label">Who else is {c.name}?</span>
@@ -178,14 +276,36 @@
 			{/if}
 		</div>
 	{:else if open === 'edit'}
-		<CastCharacterEdit {bookId} character={c} others={cast.characters} {onChanged} onClose={() => (open = null)} />
+		<CastCharacterEdit
+			{bookId}
+			character={c}
+			others={cast.characters}
+			{onChanged}
+			onClose={() => (open = null)}
+		/>
 	{/if}
 
 	{#if !c.narrator}
 		<footer>
-			<button type="button" class="ghost" aria-expanded={open === 'merge'} onclick={() => (open = open === 'merge' ? null : 'merge')}>Same person as...</button>
-			{#if c.line_count > 1}<button type="button" class="ghost" onclick={onReadAll}>Split into two</button>{/if}
-			<button type="button" class="ghost" aria-expanded={open === 'edit'} onclick={() => (open = open === 'edit' ? null : 'edit')}>Edit details</button>
+			<button
+				type="button"
+				class="ghost"
+				aria-expanded={open === 'merge'}
+				onclick={() => (open = open === 'merge' ? null : 'merge')}
+			>
+				Same person as...
+			</button>
+			{#if c.line_count > 1}<button type="button" class="ghost" onclick={onReadAll}>
+					Split into two
+				</button>{/if}
+			<button
+				type="button"
+				class="ghost"
+				aria-expanded={open === 'edit'}
+				onclick={() => (open = open === 'edit' ? null : 'edit')}
+			>
+				Edit details
+			</button>
 		</footer>
 	{/if}
 </section>

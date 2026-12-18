@@ -21,7 +21,10 @@ export function locate(durations: number[], global: number): { index: number; lo
 	const target = Math.max(0, global);
 	for (let i = 0; i < durations.length; i++) {
 		if (target < offsets[i] + (durations[i] || 0) || i === durations.length - 1) {
-			return { index: i, local: Math.min(target - offsets[i], durations[i] > 0 ? durations[i] : Infinity) };
+			return {
+				index: i,
+				local: Math.min(target - offsets[i], durations[i] > 0 ? durations[i] : Infinity)
+			};
 		}
 	}
 	return { index: 0, local: 0 };
@@ -30,7 +33,7 @@ export function locate(durations: number[], global: number): { index: number; lo
 export function progressPercent(durations: number[], index: number, local: number): number {
 	const total = totalOf(durations);
 	if (total <= 0) return 0;
-	return Math.round(((fileOffsets(durations)[index] ?? 0) + local) / total * 100);
+	return Math.round((((fileOffsets(durations)[index] ?? 0) + local) / total) * 100);
 }
 
 const SOURCE_PRIORITY = ['embedded', 'provider', 'transcript', 'detected', 'filename', 'manual'];
@@ -49,7 +52,11 @@ export function chaptersFrom(chapters: UnifiedChapter[], sources: string[]): Uni
 }
 
 /** The chapter playing at a point in a file. */
-export function chapterAt(chapters: UnifiedChapter[], fileId: string | null, local: number): UnifiedChapter | null {
+export function chapterAt(
+	chapters: UnifiedChapter[],
+	fileId: string | null,
+	local: number
+): UnifiedChapter | null {
 	let hit: UnifiedChapter | null = null;
 	for (const c of chapters) {
 		if (c.file_id !== fileId) continue;

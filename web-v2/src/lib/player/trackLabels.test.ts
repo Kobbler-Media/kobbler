@@ -31,9 +31,17 @@ const sub = (over: Partial<PlaybackSubtitleTrack>): PlaybackSubtitleTrack => ({
 describe('audioLabel', () => {
 	it.each([
 		[audio({}), 'English', 'E-AC-3 5.1'],
-		[audio({ codec: 'aac', channels: 2, title: 'Commentary' }), 'English', 'AAC stereo · Commentary'],
+		[
+			audio({ codec: 'aac', channels: 2, title: 'Commentary' }),
+			'English',
+			'AAC stereo · Commentary'
+		],
 		[audio({ title: 'English' }), 'English', 'E-AC-3 5.1'],
-		[audio({ language: null, language_name: null, title: null, codec: 'dts', channels: 8 }), 'Track 1', 'DTS 7.1']
+		[
+			audio({ language: null, language_name: null, title: null, codec: 'dts', channels: 8 }),
+			'Track 1',
+			'DTS 7.1'
+		]
 	])('%#', (a, name, detail) => {
 		expect(audioLabel(a)).toEqual({ name, detail });
 	});
@@ -42,8 +50,21 @@ describe('audioLabel', () => {
 describe('subtitleLabel', () => {
 	it.each([
 		[sub({}), 'English', 'SRT'],
-		[sub({ codec: 'ass', format: 'ass', title: 'Signs', is_forced: true }), 'English', 'ASS · Signs · Forced'],
-		[sub({ codec: 'hdmv_pgs_subtitle', format: 'burn_in', requires_transcode: true, is_hearing_impaired: true }), 'English', 'PGS · SDH · Burned in']
+		[
+			sub({ codec: 'ass', format: 'ass', title: 'Signs', is_forced: true }),
+			'English',
+			'ASS · Signs · Forced'
+		],
+		[
+			sub({
+				codec: 'hdmv_pgs_subtitle',
+				format: 'burn_in',
+				requires_transcode: true,
+				is_hearing_impaired: true
+			}),
+			'English',
+			'PGS · SDH · Burned in'
+		]
 	])('%#', (s, name, detail) => {
 		expect(subtitleLabel(s)).toEqual({ name, detail });
 	});

@@ -34,24 +34,57 @@
 
 <ManageCard title="Cover">
 	<div class="row">
-		<div class="thumb"><Art src={bookCover(book)} alt="Current cover" ratio="2 / 3" seed={book.title} /></div>
+		<div class="thumb">
+			<Art src={bookCover(book)} alt="Current cover" ratio="2 / 3" seed={book.title} />
+		</div>
 		<div class="col">
-			<input bind:this={input} type="file" accept="image/jpeg,image/png,image/webp" class="sr-only" id="cover-file" onchange={upload} />
+			<input
+				bind:this={input}
+				type="file"
+				accept="image/jpeg,image/png,image/webp"
+				class="sr-only"
+				id="cover-file"
+				onchange={upload}
+			/>
 			<div class="btns">
-				<label class="btn btn-quiet btn-sm" for="cover-file" aria-disabled={!!busy}>{busy === 'upload' ? 'Uploading…' : 'Upload an image'}</label>
+				<label class="btn btn-quiet btn-sm" for="cover-file" aria-disabled={!!busy}>
+					{busy === 'upload' ? 'Uploading…' : 'Upload an image'}
+				</label>
 				{#if book.extracted_cover_url}
-					<button class="btn btn-quiet btn-sm" disabled={!!busy} onclick={() => run('extracted', () => api.useExtractedCover(book.id), 'Using the cover from the book file')}>Use the cover from the file</button>
+					<button
+						class="btn btn-quiet btn-sm"
+						disabled={!!busy}
+						onclick={() =>
+							run(
+								'extracted',
+								() => api.useExtractedCover(book.id),
+								'Using the cover from the book file'
+							)}
+					>
+						Use the cover from the file
+					</button>
 				{/if}
 			</div>
 			<form
 				onsubmit={(e) => {
 					e.preventDefault();
 					const u = url.trim();
-					if (u) void run('url', () => api.setCoverFromUrl(book.id, u), 'Cover downloaded').then(() => (url = ''));
+					if (u)
+						void run('url', () => api.setCoverFromUrl(book.id, u), 'Cover downloaded').then(
+							() => (url = '')
+						);
 				}}
 			>
-				<input class="input" type="url" bind:value={url} placeholder="https://… image address" aria-label="Cover image address" />
-				<button class="btn btn-quiet btn-sm" type="submit" disabled={!!busy || !url.trim()}>{busy === 'url' ? 'Fetching…' : 'Use'}</button>
+				<input
+					class="input"
+					type="url"
+					bind:value={url}
+					placeholder="https://… image address"
+					aria-label="Cover image address"
+				/>
+				<button class="btn btn-quiet btn-sm" type="submit" disabled={!!busy || !url.trim()}>
+					{busy === 'url' ? 'Fetching…' : 'Use'}
+				</button>
 			</form>
 		</div>
 	</div>

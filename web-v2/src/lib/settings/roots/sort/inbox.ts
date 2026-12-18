@@ -24,11 +24,17 @@ export interface SortRow {
 const SURE = 0.85;
 
 function num(v: unknown): number | null {
-	return typeof v === 'number' && Number.isFinite(v) ? v : typeof v === 'string' && /^\d+$/.test(v) ? Number(v) : null;
+	return typeof v === 'number' && Number.isFinite(v)
+		? v
+		: typeof v === 'string' && /^\d+$/.test(v)
+			? Number(v)
+			: null;
 }
 
 export function titleKey(c: InboxCandidate | null): string | null {
-	return c && c.provider && c.provider_id !== '' && c.provider_id != null ? `${c.provider}:${c.provider_id}` : null;
+	return c && c.provider && c.provider_id !== '' && c.provider_id != null
+		? `${c.provider}:${c.provider_id}`
+		: null;
 }
 
 function resolution(interp: Record<string, unknown> | null): string {
@@ -54,7 +60,10 @@ export function toRow(item: InboxItem, rootPath: string): SortRow {
 	} else if (item.match_status === 'ambiguous') {
 		kind = 'check';
 		confidence = 'likely';
-		why = item.candidate_count > 1 ? `${item.candidate_count} titles could fit. Pick one.` : 'Not sure this is the right title';
+		why =
+			item.candidate_count > 1
+				? `${item.candidate_count} titles could fit. Pick one.`
+				: 'Not sure this is the right title';
 	} else if (placed) {
 		kind = 'ready';
 		confidence = 'you';
@@ -62,13 +71,18 @@ export function toRow(item: InboxItem, rootPath: string): SortRow {
 	} else if (conf == null || conf >= SURE) {
 		kind = 'ready';
 		confidence = 'sure';
-		why = interp.season != null ? 'Season and episode are in the name' : 'Title and year are in the name';
+		why =
+			interp.season != null
+				? 'Season and episode are in the name'
+				: 'Title and year are in the name';
 	} else {
 		kind = 'check';
 		confidence = 'likely';
 		why = `A likely match, ${Math.round(conf * 100)}% sure`;
 	}
-	const episodes = Array.isArray(interp.episodes) ? interp.episodes.map(num).filter((n): n is number => n != null) : [];
+	const episodes = Array.isArray(interp.episodes)
+		? interp.episodes.map(num).filter((n): n is number => n != null)
+		: [];
 	return {
 		id: item.id,
 		item,
@@ -78,7 +92,10 @@ export function toRow(item: InboxItem, rootPath: string): SortRow {
 		season: num(interp.season),
 		episodes,
 		folder: parentDir(relativePath(item.file_path, rootPath)),
-		quality: joinMeta(resolution(interp), item.file_size != null ? formatBytes(item.file_size) : ''),
+		quality: joinMeta(
+			resolution(interp),
+			item.file_size != null ? formatBytes(item.file_size) : ''
+		),
 		why
 	};
 }
@@ -86,7 +103,10 @@ export function toRow(item: InboxItem, rootPath: string): SortRow {
 /** Two waiting files for the same episode of the same show: both become 'dupe'. */
 export function markDuplicates(rows: SortRow[]): SortRow[] {
 	const seen = new Map<string, number>();
-	const key = (r: SortRow) => (r.titleKey && r.season != null && r.episodes.length && r.kind !== 'none' && r.kind !== 'busy' ? `${r.titleKey}|${r.season}|${r.episodes[0]}` : null);
+	const key = (r: SortRow) =>
+		r.titleKey && r.season != null && r.episodes.length && r.kind !== 'none' && r.kind !== 'busy'
+			? `${r.titleKey}|${r.season}|${r.episodes[0]}`
+			: null;
 	for (const r of rows) {
 		const k = key(r);
 		if (k) seen.set(k, (seen.get(k) ?? 0) + 1);
@@ -106,8 +126,13 @@ export const FILTERS: { id: SortKind | 'all'; label: string }[] = [
 	{ id: 'busy', label: 'Still matching' }
 ];
 
-export function filterCounts(rows: SortRow[]): { id: SortKind | 'all'; label: string; count: number }[] {
-	return FILTERS.map((f) => ({ ...f, count: f.id === 'all' ? rows.length : rows.filter((r) => r.kind === f.id).length })).filter((f) => f.id === 'all' || f.count > 0);
+export function filterCounts(
+	rows: SortRow[]
+): { id: SortKind | 'all'; label: string; count: number }[] {
+	return FILTERS.map((f) => ({
+		...f,
+		count: f.id === 'all' ? rows.length : rows.filter((r) => r.kind === f.id).length
+	})).filter((f) => f.id === 'all' || f.count > 0);
 }
 
 export interface ShowGroup {
@@ -123,7 +148,11 @@ export interface ShowGroup {
 }
 
 function byEpisode(a: SortRow, b: SortRow): number {
-	return (a.season ?? -1) - (b.season ?? -1) || (a.episodes[0] ?? 0) - (b.episodes[0] ?? 0) || a.item.file_name.localeCompare(b.item.file_name, undefined, { numeric: true });
+	return (
+		(a.season ?? -1) - (b.season ?? -1) ||
+		(a.episodes[0] ?? 0) - (b.episodes[0] ?? 0) ||
+		a.item.file_name.localeCompare(b.item.file_name, undefined, { numeric: true })
+	);
 }
 
 /** Unplaced folders first (they need the most), then shows by title. */
@@ -137,7 +166,9 @@ export function showGroups(rows: SortRow[]): ShowGroup[] {
 			const unplaced = key.startsWith('folder:');
 			g = {
 				key,
-				title: unplaced ? r.folder.split('/').pop() || 'Top of the folder' : (c?.title ?? 'Unknown'),
+				title: unplaced
+					? r.folder.split('/').pop() || 'Top of the folder'
+					: (c?.title ?? 'Unknown'),
 				year: unplaced ? null : num(c?.year),
 				art: unplaced ? null : (c?.poster_url ?? c?.cover_url ?? null),
 				unplaced,
@@ -150,7 +181,13 @@ export function showGroups(rows: SortRow[]): ShowGroup[] {
 		g.rows.push(r);
 	}
 	return [...groups.values()]
-		.map((g) => ({ ...g, rows: g.rows.sort(byEpisode), seasons: [...new Set(g.rows.map((r) => r.season).filter((s): s is number => s != null))].sort((a, b) => a - b) }))
+		.map((g) => ({
+			...g,
+			rows: g.rows.sort(byEpisode),
+			seasons: [...new Set(g.rows.map((r) => r.season).filter((s): s is number => s != null))].sort(
+				(a, b) => a - b
+			)
+		}))
 		.sort((a, b) => Number(b.unplaced) - Number(a.unplaced) || a.title.localeCompare(b.title));
 }
 
@@ -189,7 +226,9 @@ export function better(rows: SortRow[]): SortRow {
 		const m = /(\d{3,4})p|4k/i.exec(r.quality);
 		return m ? (m[1] ? Number(m[1]) : 2160) : 0;
 	};
-	return [...rows].sort((a, b) => px(b) - px(a) || (b.item.file_size ?? 0) - (a.item.file_size ?? 0))[0];
+	return [...rows].sort(
+		(a, b) => px(b) - px(a) || (b.item.file_size ?? 0) - (a.item.file_size ?? 0)
+	)[0];
 }
 
 export interface Range {
@@ -198,9 +237,14 @@ export interface Range {
 }
 
 /** "Episodes 7 to 10", or a warning when the run is longer than the season. */
-export function placeNote(start: number, count: number, seasonLength: number | null): { text: string; over: boolean } {
+export function placeNote(
+	start: number,
+	count: number,
+	seasonLength: number | null
+): { text: string; over: boolean } {
 	const end = start + count - 1;
-	if (seasonLength != null && end > seasonLength) return { text: `The season has ${seasonLength} episodes. This runs past the end.`, over: true };
+	if (seasonLength != null && end > seasonLength)
+		return { text: `The season has ${seasonLength} episodes. This runs past the end.`, over: true };
 	if (count === 1) return { text: `Episode ${start}`, over: false };
 	return { text: `Episodes ${start} to ${end}`, over: false };
 }
@@ -221,7 +265,8 @@ export interface AudioBook {
 	rows: SortRow[];
 }
 
-const natural = (a: SortRow, b: SortRow) => a.item.file_name.localeCompare(b.item.file_name, undefined, { numeric: true });
+const natural = (a: SortRow, b: SortRow) =>
+	a.item.file_name.localeCompare(b.item.file_name, undefined, { numeric: true });
 
 /** Audiobook files by the folder they arrived in, then by the book each file matched. */
 export function audioFolders(rows: SortRow[]): AudioFolder[] {
@@ -235,12 +280,24 @@ export function audioFolders(rows: SortRow[]): AudioFolder[] {
 				let b = books.get(key);
 				if (!b) {
 					const c = r.titleKey ? r.item.candidate : null;
-					b = { key, title: c?.title ?? 'Unknown book', authors: (c?.authors ?? []).join(', '), art: c?.cover_url ?? c?.poster_url ?? null, candidate: c, rows: [] };
+					b = {
+						key,
+						title: c?.title ?? 'Unknown book',
+						authors: (c?.authors ?? []).join(', '),
+						art: c?.cover_url ?? c?.poster_url ?? null,
+						candidate: c,
+						rows: []
+					};
 					books.set(key, b);
 				}
 				b.rows.push(r);
 			}
-			return { key: folder, label: folder.split('/').pop() || 'Top of the folder', books: [...books.values()], files: rs.length };
+			return {
+				key: folder,
+				label: folder.split('/').pop() || 'Top of the folder',
+				books: [...books.values()],
+				files: rs.length
+			};
 		})
 		.sort((a, b) => a.label.localeCompare(b.label));
 }

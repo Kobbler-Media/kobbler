@@ -7,7 +7,12 @@ describe('monthGrid', () => {
 		expect(g[0][0]).toMatchObject({ date: '2026-11-30', inMonth: false });
 		expect(g[0][1]).toMatchObject({ date: '2026-12-01', inMonth: true });
 		expect(g.at(-1)!.at(-1)!.date).toBe('2027-01-03');
-		expect(g.flat().filter((d) => d.today).map((d) => d.date)).toEqual(['2026-12-17']);
+		expect(
+			g
+				.flat()
+				.filter((d) => d.today)
+				.map((d) => d.date)
+		).toEqual(['2026-12-17']);
 		expect(g.every((w) => w.length === 7)).toBe(true);
 	});
 	it('February 2027 fits four weeks', () => {
@@ -43,10 +48,22 @@ describe('shift', () => {
 });
 
 describe('byDate', () => {
-	const it1 = { id: '1', media_type: 'tv', date: '2026-12-17', title: 'a', subtitle: null, image_url: null, link: '/' } as const;
+	const it1 = {
+		id: '1',
+		media_type: 'tv',
+		date: '2026-12-17',
+		title: 'a',
+		subtitle: null,
+		image_url: null,
+		link: '/'
+	} as const;
 	const it2 = { ...it1, id: '2', media_type: 'movie', date: '2026-12-17T20:00:00Z' } as const;
 	it('groups by day and filters kinds', () => {
 		expect(byDate([it1, it2], new Set()).get('2026-12-17')?.length).toBe(2);
-		expect(byDate([it1, it2], new Set(['movie'])).get('2026-12-17')?.map((x) => x.id)).toEqual(['2']);
+		expect(
+			byDate([it1, it2], new Set(['movie']))
+				.get('2026-12-17')
+				?.map((x) => x.id)
+		).toEqual(['2']);
 	});
 });

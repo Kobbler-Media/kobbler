@@ -1,6 +1,16 @@
 import { describe, expect, it } from 'vitest';
 import type { DeviceActivity, DeviceSummary, UserSummary } from '#lib/api/types.js';
-import { activityGroups, bookCountLabel, deviceMeta, deviceTitle, lastDeliveryLabel, lastSyncLabel, ownDevices, ownerName, syncLinkProblem } from './devices.js';
+import {
+	activityGroups,
+	bookCountLabel,
+	deviceMeta,
+	deviceTitle,
+	lastDeliveryLabel,
+	lastSyncLabel,
+	ownDevices,
+	ownerName,
+	syncLinkProblem
+} from './devices.js';
 
 const NOW = Date.parse('2026-12-17T12:00:00Z');
 const users: UserSummary[] = [
@@ -90,14 +100,25 @@ describe('activityGroups', () => {
 	it.each([
 		['kobo', null, []],
 		['kobo', empty, []],
-		['kobo', { ...empty, pending_sync: [book], recently_read: [{ ...book, progress_percent: 40 }] }, ['Waiting to sync', 'Recently read']],
-		['kindle', { ...empty, pending_sync: [book], recently_delivered: [{ ...book, timestamp: 'x' }] }, ['Recently sent']]
+		[
+			'kobo',
+			{ ...empty, pending_sync: [book], recently_read: [{ ...book, progress_percent: 40 }] },
+			['Waiting to sync', 'Recently read']
+		],
+		[
+			'kindle',
+			{ ...empty, pending_sync: [book], recently_delivered: [{ ...book, timestamp: 'x' }] },
+			['Recently sent']
+		]
 	] as const)('%s %#', (type, a, titles) => {
 		expect(activityGroups(type, a as DeviceActivity | null).map((g) => g.title)).toEqual(titles);
 	});
 
 	it('carries reading progress', () => {
-		const g = activityGroups('kobo', { ...empty, recently_read: [{ ...book, progress_percent: 40 }] });
+		const g = activityGroups('kobo', {
+			...empty,
+			recently_read: [{ ...book, progress_percent: 40 }]
+		});
 		expect(g[0].books[0].progress).toBe(40);
 	});
 });
@@ -105,7 +126,12 @@ describe('activityGroups', () => {
 describe('ownDevices', () => {
 	// An admin's device list holds the whole household; the profile lists only yours.
 	it.each([
-		['keeps only the signed-in person’s devices', [dev({ id: 'a', user_id: 'u1' }), dev({ id: 'b', user_id: 'u2' })], 'u2', ['b']],
+		[
+			'keeps only the signed-in person’s devices',
+			[dev({ id: 'a', user_id: 'u1' }), dev({ id: 'b', user_id: 'u2' })],
+			'u2',
+			['b']
+		],
 		['is empty before /me has loaded', [dev({ id: 'a' })], undefined, []],
 		['is empty with no devices', [], 'u1', []]
 	])('%s', (_, list, me, ids) => {

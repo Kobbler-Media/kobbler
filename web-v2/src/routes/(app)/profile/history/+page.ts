@@ -5,6 +5,9 @@ import { PAGE } from '#lib/history/history.js';
 
 export async function load() {
 	await gate('member');
-	const [watched, stremio] = await Promise.all([must(getWatchHistory({ limit: PAGE })), must(getStremioHistory())]);
+	const [watched, stremio] = await Promise.all([
+		must(getWatchHistory({ limit: PAGE })),
+		must(getStremioHistory())
+	]);
 	return { watched, stremio };
 }

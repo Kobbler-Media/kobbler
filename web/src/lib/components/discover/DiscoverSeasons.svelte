@@ -13,7 +13,7 @@
     isWanting: (ref: EpisodeRef) => boolean;
     onStream: (ref: EpisodeRef) => void;
     onChooseRelease: (ref: EpisodeRef) => void;
-    onWant: (ref: EpisodeRef) => void;
+    onWant?: (ref: EpisodeRef) => void;
   }
 
   let {
@@ -63,7 +63,7 @@
       wanting={isWanting(ref)}
       onStream={() => onStream(ref)}
       onChooseRelease={() => onChooseRelease(ref)}
-      onWant={() => onWant(ref)}
+      onWant={onWant ? () => onWant(ref) : undefined}
     />
   {/each}
 {/snippet}

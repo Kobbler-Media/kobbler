@@ -20,7 +20,12 @@ export function monthGrid(year: number, month: number, today = iso(new Date())):
 		const week: Day[] = [];
 		for (let i = 0; i < 7; i++) {
 			const d = new Date(start.getFullYear(), start.getMonth(), start.getDate() + w * 7 + i);
-			week.push({ date: iso(d), day: d.getDate(), inMonth: d.getMonth() === month, today: iso(d) === today });
+			week.push({
+				date: iso(d),
+				day: d.getDate(),
+				inMonth: d.getMonth() === month,
+				today: iso(d) === today
+			});
 		}
 		if (w > 3 && !week.some((d) => d.inMonth)) break;
 		weeks.push(week);

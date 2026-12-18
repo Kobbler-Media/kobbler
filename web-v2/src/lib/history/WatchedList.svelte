@@ -1,11 +1,27 @@
 <script lang="ts">
 	import Search from '@lucide/svelte/icons/search';
-	import { getWatchHistory, removeWatchHistory, setWatchHistoryExcluded, type WatchHistoryItem, type WatchHistorySource } from '#lib/api/discover.js';
+	import {
+		getWatchHistory,
+		removeWatchHistory,
+		setWatchHistoryExcluded,
+		type WatchHistoryItem,
+		type WatchHistorySource
+	} from '#lib/api/discover.js';
 	import Rows from '#lib/manage/Rows.svelte';
 	import Row from '#lib/manage/Row.svelte';
 	import Segmented from '#lib/manage/Segmented.svelte';
 	import { StatusPill, Confirm, toasts } from '@koblibs/ui';
-	import { PAGE, SOURCES, excludeNext, historyHref, historyMeta, keyOf, selectable, titles, titlesOf } from './history.js';
+	import {
+		PAGE,
+		SOURCES,
+		excludeNext,
+		historyHref,
+		historyMeta,
+		keyOf,
+		selectable,
+		titles,
+		titlesOf
+	} from './history.js';
 
 	let { initial }: { initial: { items: WatchHistoryItem[]; total: number } } = $props();
 
@@ -27,7 +43,12 @@
 	const hide = $derived(excludeNext(chosen));
 
 	async function load(offset = 0) {
-		const res = await getWatchHistory({ source: source || undefined, search: q.trim() || undefined, limit: PAGE, offset });
+		const res = await getWatchHistory({
+			source: source || undefined,
+			search: q.trim() || undefined,
+			limit: PAGE,
+			offset
+		});
 		items = offset ? [...items, ...res.items] : res.items;
 		total = res.total;
 	}
@@ -76,7 +97,11 @@
 		busy = true;
 		try {
 			await setWatchHistoryExcluded(titlesOf(chosen), exclude);
-			toasts.show(exclude ? `${titles(n)} no longer shape your suggestions` : `${titles(n)} shape your suggestions again`);
+			toasts.show(
+				exclude
+					? `${titles(n)} no longer shape your suggestions`
+					: `${titles(n)} shape your suggestions again`
+			);
 			done();
 			await load();
 		} catch (e) {
@@ -99,44 +124,98 @@
 <div class="tools">
 	<label class="search">
 		<Search size={18} aria-hidden="true" />
-		<input class="input" type="search" placeholder="Find a title" aria-label="Find a title" bind:value={q} oninput={onSearch} />
+		<input
+			class="input"
+			type="search"
+			placeholder="Find a title"
+			aria-label="Find a title"
+			bind:value={q}
+			oninput={onSearch}
+		/>
 	</label>
-	<Segmented label="Show" options={SOURCES} value={source} onchange={(id) => { source = id as typeof source; void reload(); }} />
+	<Segmented
+		label="Show"
+		options={SOURCES}
+		value={source}
+		onchange={(id) => {
+			source = id as typeof source;
+			void reload();
+		}}
+	/>
 	{#if items.some(selectable)}
-		<button class="btn btn-quiet btn-sm" aria-pressed={selecting} onclick={() => (selecting ? done() : (selecting = true))}>{selecting ? 'Done' : 'Select'}</button>
+		<button
+			class="btn btn-quiet btn-sm"
+			aria-pressed={selecting}
+			onclick={() => (selecting ? done() : (selecting = true))}
+		>
+			{selecting ? 'Done' : 'Select'}
+		</button>
 	{/if}
 </div>
 
 {#if items.length === 0}
-	<p class="empty muted">{q || source ? 'Nothing in your history matches.' : 'Nothing watched yet. Finished movies and episodes show up here.'}</p>
+	<p class="empty muted">
+		{q || source
+			? 'Nothing in your history matches.'
+			: 'Nothing watched yet. Finished movies and episodes show up here.'}
+	</p>
 {:else}
 	<p class="muted count">{titles(total)}</p>
 	<Rows label="Watch history">
 		{#each items as i (keyOf(i))}
-			<Row title={i.title} href={selecting ? null : historyHref(i)} art={i.poster_url} sub={historyMeta(i)} tone={i.excluded ? 'dim' : undefined}>
+			<Row
+				title={i.title}
+				href={selecting ? null : historyHref(i)}
+				art={i.poster_url}
+				sub={historyMeta(i)}
+				tone={i.excluded ? 'dim' : undefined}
+			>
 				{#snippet pill()}
 					{#if i.excluded}<StatusPill label="Not used for suggestions" tone="quiet" />{/if}
 				{/snippet}
 				{#snippet actions()}
 					{#if selecting && selectable(i)}
-						<label class="check-hit"><input type="checkbox" checked={picked.has(keyOf(i))} onchange={() => toggle(i)} /><span class="sr-only">Select {i.title}</span></label>
+						<label class="check-hit">
+							<input
+								type="checkbox"
+								checked={picked.has(keyOf(i))}
+								onchange={() => toggle(i)}
+							/><span class="sr-only">Select {i.title}</span>
+						</label>
 					{/if}
 				{/snippet}
 			</Row>
 		{/each}
 	</Rows>
 	{#if items.length < total}
-		<div class="more"><button class="btn btn-quiet" disabled={busy} onclick={more}>{busy ? 'Loading…' : 'Show more'}</button></div>
+		<div class="more">
+			<button class="btn btn-quiet" disabled={busy} onclick={more}>
+				{busy ? 'Loading…' : 'Show more'}
+			</button>
+		</div>
 	{/if}
 {/if}
 
 {#if selecting}
 	<div class="selbar" role="region" aria-label="Selection">
 		<span class="n">{picked.size} selected</span>
-		<button class="btn btn-quiet btn-sm" onclick={() => (picked = new Set(items.filter(selectable).map(keyOf)))}>Select all {items.filter(selectable).length}</button>
+		<button
+			class="btn btn-quiet btn-sm"
+			onclick={() => (picked = new Set(items.filter(selectable).map(keyOf)))}
+		>
+			Select all {items.filter(selectable).length}
+		</button>
 		<span class="gap"></span>
-		<button class="btn btn-quiet btn-sm" disabled={!chosen.length || busy} onclick={setExcluded}>{hide ? "Don't use for suggestions" : 'Use for suggestions'}</button>
-		<button class="btn btn-danger btn-sm" disabled={!chosen.length || busy} onclick={() => (removing = true)}>Remove</button>
+		<button class="btn btn-quiet btn-sm" disabled={!chosen.length || busy} onclick={setExcluded}>
+			{hide ? "Don't use for suggestions" : 'Use for suggestions'}
+		</button>
+		<button
+			class="btn btn-danger btn-sm"
+			disabled={!chosen.length || busy}
+			onclick={() => (removing = true)}
+		>
+			Remove
+		</button>
 	</div>
 {/if}
 

@@ -31,21 +31,38 @@
 		<ManageCard id="you" title="You"><ProfileAccount /></ManageCard>
 		<ManageCard id="look" title="Look"><LookSwitch /></ManageCard>
 		<ManageCard id="security" title="Password and PIN"><ProfileSecurity /></ManageCard>
-		<ManageCard id="alerts" title="Notifications"><PushToggle /><ProfileNotifications initial={data.prefs} /></ManageCard>
+		<ManageCard id="alerts" title="Notifications">
+			<PushToggle /><ProfileNotifications initial={data.prefs} />
+		</ManageCard>
 		<ManageCard id="history" title="Watch history">
 			<div class="line">
-				<p class="muted">See what For you learns from, leave titles out, or bring in what you watched on Stremio.</p>
+				<p class="muted">
+					See what For you learns from, leave titles out, or bring in what you watched on Stremio.
+				</p>
 				<a class="btn btn-quiet btn-sm" href={link('/profile/history')}>Open</a>
 			</div>
 		</ManageCard>
 		<ManageCard id="readers" title="Your e-readers">
-			{#if data.devices.ok}<YourDevices devices={data.devices.value} />{:else}<p class="err" role="alert">{data.devices.error}</p>{/if}
+			{#if data.devices.ok}<YourDevices devices={data.devices.value} />{:else}<p
+					class="err"
+					role="alert"
+				>
+					{data.devices.error}
+				</p>{/if}
 		</ManageCard>
-		<ManageCard id="trackers" title="Reading trackers"><ReadingTrackers initial={data.trackers} /></ManageCard>
-		{#if data.presets.ok}<VoicePresets presets={data.presets.value} activeId={data.activeId} status={data.tts} />{/if}
+		<ManageCard id="trackers" title="Reading trackers">
+			<ReadingTrackers initial={data.trackers} />
+		</ManageCard>
+		{#if data.presets.ok}<VoicePresets
+				presets={data.presets.value}
+				activeId={data.activeId}
+				status={data.tts}
+			/>{/if}
 		{#if data.memory.ok}<MemorySection memory={data.memory.value} people={data.people} />{/if}
 		<ManageCard id="link" title="Link an app"><LinkApp /></ManageCard>
-		<ManageCard id="signedin" title="Signed-in devices"><Sessions initial={data.sessions} /></ManageCard>
+		<ManageCard id="signedin" title="Signed-in devices">
+			<Sessions initial={data.sessions} />
+		</ManageCard>
 	</div>
 </div>
 

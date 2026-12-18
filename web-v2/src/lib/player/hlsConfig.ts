@@ -42,8 +42,14 @@ export function hlsConfig(live: boolean): Record<string, unknown> {
  * an XMLHttpRequest from its XHR loader or a Response from its fetch loader.
  */
 export function serverReason(networkDetails: unknown): string | null {
-	const d = networkDetails as { getResponseHeader?: (n: string) => string | null; headers?: { get?: (n: string) => string | null } } | null;
-	const value = typeof d?.getResponseHeader === 'function' ? d.getResponseHeader('X-Kobbler-Error') : d?.headers?.get?.('X-Kobbler-Error');
+	const d = networkDetails as {
+		getResponseHeader?: (n: string) => string | null;
+		headers?: { get?: (n: string) => string | null };
+	} | null;
+	const value =
+		typeof d?.getResponseHeader === 'function'
+			? d.getResponseHeader('X-Kobbler-Error')
+			: d?.headers?.get?.('X-Kobbler-Error');
 	return value?.trim() || null;
 }
 
@@ -53,7 +59,10 @@ export function initialSeek(session: { start_time?: number }, start: number): nu
 	return start > 5 ? start : 0;
 }
 
-export function inBuffer(buffered: { length: number; start(i: number): number; end(i: number): number }, t: number): boolean {
+export function inBuffer(
+	buffered: { length: number; start(i: number): number; end(i: number): number },
+	t: number
+): boolean {
 	for (let i = 0; i < buffered.length; i++) {
 		if (t >= buffered.start(i) && t <= buffered.end(i)) return true;
 	}

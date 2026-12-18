@@ -109,9 +109,12 @@ pub async fn set_author_auto_want(
 /// Trigger metadata refresh for an author
 pub async fn refresh_author_metadata(
     State(state): State<AppState>,
-    _auth: AuthUser,
+    auth: AuthUser,
     Path(author_id): Path<Uuid>,
 ) -> impl IntoResponse {
+    if let Err(e) = auth.require_contributor() {
+        return e.into_response();
+    }
     // Verify author exists
     let author_name = match authors_repo::get_name(&state.pool, author_id).await {
         Ok(Some(name)) => name,
@@ -288,9 +291,12 @@ pub async fn set_series_auto_want(
 /// Trigger metadata refresh for a series
 pub async fn refresh_series_metadata(
     State(state): State<AppState>,
-    _auth: AuthUser,
+    auth: AuthUser,
     Path(series_id): Path<Uuid>,
 ) -> impl IntoResponse {
+    if let Err(e) = auth.require_contributor() {
+        return e.into_response();
+    }
     // Verify series exists
     let series_name = match series_repo::get_name(&state.pool, series_id).await {
         Ok(Some(name)) => name,

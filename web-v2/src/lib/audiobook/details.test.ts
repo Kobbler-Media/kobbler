@@ -4,7 +4,10 @@ import { formFor, patchFrom } from './details.js';
 
 const book = {
 	title: 'T',
-	authors: [{ id: '1', name: 'A' }, { id: '2', name: 'B' }],
+	authors: [
+		{ id: '1', name: 'A' },
+		{ id: '2', name: 'B' }
+	],
 	narrator: null,
 	is_abridged: false,
 	series_name: 'S',
@@ -18,7 +21,13 @@ const book = {
 describe('details form', () => {
 	it('fills from the book and round-trips', () => {
 		const f = formFor(book);
-		expect(f).toMatchObject({ authors: 'A, B', seriesIndex: '2', pubdate: '2020-05-01', genres: 'x, y', narrator: '' });
+		expect(f).toMatchObject({
+			authors: 'A, B',
+			seriesIndex: '2',
+			pubdate: '2020-05-01',
+			genres: 'x, y',
+			narrator: ''
+		});
 		expect(patchFrom(f)).toEqual({
 			title: 'T',
 			authors: [{ name: 'A' }, { name: 'B' }],

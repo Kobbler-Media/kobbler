@@ -1,5 +1,10 @@
 <script lang="ts">
-	let { name, logo, number = null, size = 44 }: { name: string; logo: string | null; number?: number | null; size?: number } = $props();
+	let {
+		name,
+		logo,
+		number = null,
+		size = 44
+	}: { name: string; logo: string | null; number?: number | null; size?: number } = $props();
 	let failed = $state(false);
 	$effect(() => {
 		void logo;

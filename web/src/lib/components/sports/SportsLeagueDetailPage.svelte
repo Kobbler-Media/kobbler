@@ -1,4 +1,6 @@
 <script lang="ts">
+  import { getAuthState } from '#lib/stores/auth.svelte.js';
+  const authState = getAuthState();
   import { VIDEO_RATING_SCALE } from '#lib/utils/rating.js';
   import { untrack } from 'svelte';
   import type { TvShow, TvSeason } from '#lib/types.js';
@@ -171,7 +173,7 @@
     {#snippet actions()}
       <HeroActions
         actions={[
-          {
+          authState.canManageContent && {
             label: wanting ? `Wanting: ${wanting}` : 'Want this league',
             icon: wanting ? 'star' : 'star_outline',
             title: wanting ? 'Want nothing more' : 'Want all events',
@@ -179,13 +181,18 @@
             pinned: true,
             onSelect: () => onAutoWantChange(wanting ? 'none' : 'all')
           },
-          { label: 'Want Missing', icon: 'library_add', onSelect: onWantAllMissing },
-          anyWanted && {
-            label: 'Unwant All',
-            icon: 'playlist_remove',
-            title: 'Drop every outstanding want on this league',
-            onSelect: onUnwantAll
+          authState.canManageContent && {
+            label: 'Want Missing',
+            icon: 'library_add',
+            onSelect: onWantAllMissing
           },
+          authState.canManageContent &&
+            anyWanted && {
+              label: 'Unwant All',
+              icon: 'playlist_remove',
+              title: 'Drop every outstanding want on this league',
+              onSelect: onUnwantAll
+            },
           {
             label: allWatched ? 'Mark Unwatched' : 'Mark Watched',
             icon: allWatched ? 'visibility_off' : 'visibility',
@@ -193,7 +200,7 @@
           },
           onAddSeason && { label: 'Add Season', icon: 'add', onSelect: onAddSeason }
         ]}
-        menuItems={LEAGUE_WANT_OPTIONS.map((o) => ({
+        menuItems={(authState.canManageContent ? LEAGUE_WANT_OPTIONS : []).map((o) => ({
           section: 'Want this league',
           label: o.label,
           checked: autoWantMode === o.value,
@@ -290,15 +297,17 @@
                     {@render seasonSummary()}
                   </a>
                   <div class="season-card-actions">
-                    <div class="season-auto-want">
-                      <SearchSelect
-                        items={seasonAutoWantOptions}
-                        value={season.auto_want_mode || 'inherit'}
-                        onchange={(value) => {
-                          onSeasonAutoWantChange(season.id, value);
-                        }}
-                      />
-                    </div>
+                    {#if authState.canManageContent}
+                      <div class="season-auto-want">
+                        <SearchSelect
+                          items={seasonAutoWantOptions}
+                          value={season.auto_want_mode || 'inherit'}
+                          onchange={(value) => {
+                            onSeasonAutoWantChange(season.id, value);
+                          }}
+                        />
+                      </div>
+                    {/if}
                     <SeasonActions
                       noun="event"
                       allWatched={seasonEventCount > 0 && watchedCount === seasonEventCount}

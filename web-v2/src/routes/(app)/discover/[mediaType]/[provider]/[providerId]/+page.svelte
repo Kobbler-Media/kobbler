@@ -33,10 +33,18 @@
 	const t = $derived(parseDiscoverDetail(data.detail));
 	const kind = $derived(data.mediaType);
 	const video = $derived(kind === 'movie' || kind === 'tv');
-	const libHref = $derived(data.detail.library_id ? libraryHref(kind, data.detail.library_id) : null);
-	const pill = $derived(data.detail.library_id ? statusPill(!!data.detail.is_in_library, data.detail.want_status) : null);
+	const libHref = $derived(
+		data.detail.library_id ? libraryHref(kind, data.detail.library_id) : null
+	);
+	const pill = $derived(
+		data.detail.library_id ? statusPill(!!data.detail.is_in_library, data.detail.want_status) : null
+	);
 	// Streams through kobload; the first play adds the title to the library.
-	const play = $derived(video && !libHref && !auth.isKids && status.stats?.kobload_configured ? discoverPlay(kind, data.provider, data.providerId, t) : null);
+	const play = $derived(
+		video && !libHref && !auth.isKids && status.stats?.kobload_configured
+			? discoverPlay(kind, data.provider, data.providerId, t)
+			: null
+	);
 
 	shell.overArt = true;
 	shell.solidAfter = 120;
@@ -48,11 +56,17 @@
 	async function act(which: 'want' | 'list') {
 		busy = which;
 		try {
-			const href = which === 'want' ? await wantTitle(kind, t) : await watchlistTitle(kind as 'movie' | 'tv', data.provider, data.providerId, t);
+			const href =
+				which === 'want'
+					? await wantTitle(kind, t)
+					: await watchlistTitle(kind as 'movie' | 'tv', data.provider, data.providerId, t);
 			toasts.show(which === 'want' ? `Wanted ${t.title}` : `Added ${t.title} to your watchlist`);
 			await goto(href);
 		} catch (e) {
-			toasts.error(which === 'want' ? `Could not want ${t.title}` : 'Could not add to your watchlist', e);
+			toasts.error(
+				which === 'want' ? `Could not want ${t.title}` : 'Could not add to your watchlist',
+				e
+			);
 		} finally {
 			busy = null;
 		}
@@ -61,7 +75,9 @@
 	async function onWantEpisode(season: number, episode: number) {
 		try {
 			const href = await wantEpisode(data.provider, data.providerId, t, season, episode);
-			toasts.show(`Wanted S${season} E${episode}`, { action: { label: 'Open show', run: () => void goto(href) } });
+			toasts.show(`Wanted S${season} E${episode}`, {
+				action: { label: 'Open show', run: () => void goto(href) }
+			});
 		} catch (e) {
 			toasts.error('Could not want that episode', e);
 		}
@@ -70,7 +86,9 @@
 	async function onWantSeason(s: DiscoverSeason) {
 		try {
 			const { href, result } = await wantSeason(data.provider, data.providerId, t, s.season_number);
-			toasts.show(seasonWantMessage(seasonLabel(s), result), { action: { label: 'Open show', run: () => void goto(href) } });
+			toasts.show(seasonWantMessage(seasonLabel(s), result), {
+				action: { label: 'Open show', run: () => void goto(href) }
+			});
 		} catch (e) {
 			toasts.error(`Could not want ${seasonLabel(s)}`, e);
 		}
@@ -79,7 +97,13 @@
 	const facts = $derived(
 		kind === 'book'
 			? joinMeta(t.authors.join(', '), t.year, t.pageCount ? `${t.pageCount} pages` : null)
-			: joinMeta(t.year, t.network, t.contentRating, formatRuntime(t.runtime), t.genres.slice(0, 3).join(', '))
+			: joinMeta(
+					t.year,
+					t.network,
+					t.contentRating,
+					formatRuntime(t.runtime),
+					t.genres.slice(0, 3).join(', ')
+				)
 	);
 	const wantLabel = $derived(kind === 'tv' ? 'Want all episodes' : 'Want');
 </script>
@@ -103,17 +127,33 @@
 		{/snippet}
 		{#snippet actions()}
 			{#if libHref}
-				<a class="btn btn-primary big" href={libHref}>Open in your library <ArrowRight size={18} /></a>
+				<a class="btn btn-primary big" href={libHref}>
+					Open in your library <ArrowRight size={18} />
+				</a>
 			{:else}
 				{#if play}
-					<a class="btn btn-primary big" href={play.href}><Play size={18} fill="currentColor" /> {play.label}</a>
+					<a class="btn btn-primary big" href={play.href}>
+						<Play size={18} fill="currentColor" />
+						{play.label}
+					</a>
 				{/if}
 				{#if auth.canManage}
-					<button class="btn big" class:btn-primary={!play} class:btn-ghost={!!play} disabled={busy !== null} onclick={() => act('want')}>
+					<button
+						class="btn big"
+						class:btn-primary={!play}
+						class:btn-ghost={!!play}
+						disabled={busy !== null}
+						onclick={() => act('want')}
+					>
 						<Plus size={18} />{busy === 'want' ? 'Adding…' : wantLabel}
 					</button>
 					{#if video}
-						<button class="btn btn-ghost big" disabled={busy !== null} onclick={() => act('list')} title="Keep it on your list to stream later, without downloading it">
+						<button
+							class="btn btn-ghost big"
+							disabled={busy !== null}
+							onclick={() => act('list')}
+							title="Keep it on your list to stream later, without downloading it"
+						>
 							<BookmarkPlus size={18} />{busy === 'list' ? 'Adding…' : 'Watchlist'}
 						</button>
 					{/if}
@@ -128,16 +168,34 @@
 				<Stars community={t.rating} scale={kind === 'book' ? 5 : 10} count={t.ratingCount} />
 				{#if kind === 'book'}
 					<dl>
-						{#if t.publisher}<dt>Publisher</dt><dd>{t.publisher}</dd>{/if}
-						{#if t.isbn}<dt>ISBN</dt><dd>{t.isbn}</dd>{/if}
+						{#if t.publisher}<dt>Publisher</dt>
+							<dd>{t.publisher}</dd>{/if}
+						{#if t.isbn}<dt>ISBN</dt>
+							<dd>{t.isbn}</dd>{/if}
 					</dl>
 				{:else if t.releaseDate}
-					<dl><dt>Released</dt><dd>{new Date(t.releaseDate).toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric' })}</dd></dl>
+					<dl>
+						<dt>Released</dt>
+						<dd>
+							{new Date(t.releaseDate).toLocaleDateString('en-GB', {
+								day: 'numeric',
+								month: 'long',
+								year: 'numeric'
+							})}
+						</dd>
+					</dl>
 				{/if}
 			</div>
 		{/if}
 		{#if kind === 'tv'}
-			<DiscoverSeasons provider={data.provider} providerId={data.providerId} seasons={t.seasons} canWant={auth.canManage} {onWantEpisode} {onWantSeason} />
+			<DiscoverSeasons
+				provider={data.provider}
+				providerId={data.providerId}
+				seasons={t.seasons}
+				canWant={auth.canManage}
+				{onWantEpisode}
+				{onWantSeason}
+			/>
 		{/if}
 	</div>
 	<CastStrip cast={t.cast} />

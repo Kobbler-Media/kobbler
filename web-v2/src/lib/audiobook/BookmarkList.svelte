@@ -1,8 +1,13 @@
 <script lang="ts">
 	import BookmarkPlus from '@lucide/svelte/icons/bookmark-plus';
 	import X from '@lucide/svelte/icons/x';
-	import { createBookmark, deleteBookmark, listBookmarks, type AudiobookBookmark } from '#lib/api/audiobooks.js';
-	import { toasts } from '@koblibs/ui';
+	import {
+		createBookmark,
+		deleteBookmark,
+		listBookmarks,
+		type AudiobookBookmark
+	} from '#lib/api/audiobooks.js';
+	import { toasts, errorText } from '@koblibs/ui';
 	import { formatClock } from './timeline.js';
 
 	let {
@@ -27,9 +32,13 @@
 	async function load() {
 		loadError = '';
 		try {
-			items = (await listBookmarks(bookId)).sort((a, b) => globalFor(a.audiobook_file_id, a.position_seconds) - globalFor(b.audiobook_file_id, b.position_seconds));
+			items = (await listBookmarks(bookId)).sort(
+				(a, b) =>
+					globalFor(a.audiobook_file_id, a.position_seconds) -
+					globalFor(b.audiobook_file_id, b.position_seconds)
+			);
 		} catch (e) {
-			loadError = e instanceof Error ? e.message : 'Could not load bookmarks.';
+			loadError = errorText(e, 'Could not load bookmarks.');
 		}
 	}
 
@@ -42,7 +51,11 @@
 		if (!here) return;
 		busy = true;
 		try {
-			await createBookmark(bookId, { file_id: here.fileId, position_seconds: here.seconds, note: note.trim() || undefined });
+			await createBookmark(bookId, {
+				file_id: here.fileId,
+				position_seconds: here.seconds,
+				note: note.trim() || undefined
+			});
 			note = '';
 			adding = false;
 			toasts.show('Bookmark added');
@@ -75,19 +88,33 @@
 				}}
 			>
 				<!-- svelte-ignore a11y_autofocus -->
-				<input class="input" placeholder="Note (optional)" aria-label="Bookmark note" bind:value={note} autofocus />
-				<button class="btn btn-primary btn-sm" disabled={busy}>Save at {formatClock(globalFor(here.fileId, here.seconds))}</button>
-				<button type="button" class="btn btn-quiet btn-sm" onclick={() => (adding = false)}>Cancel</button>
+				<input
+					class="input"
+					placeholder="Note (optional)"
+					aria-label="Bookmark note"
+					bind:value={note}
+					autofocus
+				/>
+				<button class="btn btn-primary btn-sm" disabled={busy}>
+					Save at {formatClock(globalFor(here.fileId, here.seconds))}
+				</button>
+				<button type="button" class="btn btn-quiet btn-sm" onclick={() => (adding = false)}>
+					Cancel
+				</button>
 			</form>
 		{:else}
-			<button class="btn btn-quiet btn-sm" onclick={() => (adding = true)}><BookmarkPlus size={16} /> Add bookmark here</button>
+			<button class="btn btn-quiet btn-sm" onclick={() => (adding = true)}>
+				<BookmarkPlus size={16} /> Add bookmark here
+			</button>
 		{/if}
 	{:else}
 		<p class="muted hint">Start listening to add a bookmark at the current spot.</p>
 	{/if}
 
 	{#if loadError}
-		<p class="err" role="alert">{loadError} <button class="link" onclick={load}>Try again</button></p>
+		<p class="err" role="alert">
+			{loadError} <button class="link" onclick={load}>Try again</button>
+		</p>
 	{:else if items.length === 0}
 		<p class="muted">No bookmarks yet.</p>
 	{:else}
@@ -95,10 +122,20 @@
 			{#each items as b (b.id)}
 				<li>
 					<button class="row" onclick={() => onjump(b)}>
-						<span class="time">{formatClock(globalFor(b.audiobook_file_id, b.position_seconds))}</span>
+						<span class="time">
+							{formatClock(globalFor(b.audiobook_file_id, b.position_seconds))}
+						</span>
 						<span class="note">{b.note || 'Bookmark'}</span>
 					</button>
-					<button class="icon-btn" aria-label="Delete bookmark at {formatClock(globalFor(b.audiobook_file_id, b.position_seconds))}" onclick={() => remove(b)}><X size={18} /></button>
+					<button
+						class="icon-btn"
+						aria-label="Delete bookmark at {formatClock(
+							globalFor(b.audiobook_file_id, b.position_seconds)
+						)}"
+						onclick={() => remove(b)}
+					>
+						<X size={18} />
+					</button>
 				</li>
 			{/each}
 		</ul>

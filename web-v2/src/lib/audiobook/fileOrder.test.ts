@@ -20,7 +20,12 @@ describe('moveItem', () => {
 
 describe('byFileName', () => {
 	it('sorts numbers by value and ignores case', () => {
-		const files = [f('10', 'Part 10.mp3'), f('2', 'part 2.mp3'), f('1', 'Part 1.mp3'), f('intro', 'Intro.mp3')];
+		const files = [
+			f('10', 'Part 10.mp3'),
+			f('2', 'part 2.mp3'),
+			f('1', 'Part 1.mp3'),
+			f('intro', 'Intro.mp3')
+		];
 		expect(ids(byFileName(files))).toEqual(['intro', '1', '2', '10']);
 	});
 
@@ -32,7 +37,11 @@ describe('byFileName', () => {
 });
 
 describe('offersNameSort', () => {
-	const file = (id: string, order_manual = false) => ({ id, file_name: `Part ${id}.mp3`, order_manual });
+	const file = (id: string, order_manual = false) => ({
+		id,
+		file_name: `Part ${id}.mp3`,
+		order_manual
+	});
 	it.each([
 		['files out of name order', [file('2'), file('1')], true],
 		['files already in name order', [file('1'), file('2')], false],

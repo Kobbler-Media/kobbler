@@ -35,7 +35,10 @@ describe('editPayload', () => {
 	});
 	it.each<[Partial<EditForm>, Record<string, unknown>]>([
 		[{ title: ' Dune Messiah ' }, { title: 'Dune Messiah' }],
-		[{ authors: 'Frank Herbert, Brian Herbert' }, { authors: [{ name: 'Frank Herbert' }, { name: 'Brian Herbert' }] }],
+		[
+			{ authors: 'Frank Herbert, Brian Herbert' },
+			{ authors: [{ name: 'Frank Herbert' }, { name: 'Brian Herbert' }] }
+		],
 		[{ seriesIndex: '2.5' }, { series_name: 'Dune', series_index: 2.5 }],
 		[{ publisher: 'Chilton' }, { publisher: 'Chilton' }],
 		[{ pubdate: '1966-01-02' }, { pubdate: '1966-01-02' }],
@@ -44,6 +47,11 @@ describe('editPayload', () => {
 	])('%j', (over, out) => expect(editPayload(form(over), book)).toEqual(out));
 
 	it('does not send emptied text fields, which the API would ignore', () => {
-		expect(editPayload(form({ description: '', series: '', pubdate: '', language: ' ', authors: '' }), book)).toBeNull();
+		expect(
+			editPayload(
+				form({ description: '', series: '', pubdate: '', language: ' ', authors: '' }),
+				book
+			)
+		).toBeNull();
 	});
 });

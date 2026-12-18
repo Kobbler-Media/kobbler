@@ -14,9 +14,19 @@
 	import BookReader from '#lib/books/reader/BookReader.svelte';
 	import ReaderPanel from '#lib/books/reader/ReaderPanel.svelte';
 	import ReaderType from '#lib/books/reader/ReaderType.svelte';
-	import { loadSettings, PAPER, saveSettings, type ReaderSettings } from '#lib/books/reader/settings.js';
+	import {
+		loadSettings,
+		PAPER,
+		saveSettings,
+		type ReaderSettings
+	} from '#lib/books/reader/settings.js';
 	import { ProgressTracker, setTracking } from '#lib/books/reader/progress.js';
-	import { loadBookmarks, saveBookmarks, toggleBookmark, type Bookmark } from '#lib/books/reader/bookmarks.js';
+	import {
+		loadBookmarks,
+		saveBookmarks,
+		toggleBookmark,
+		type Bookmark
+	} from '#lib/books/reader/bookmarks.js';
 	import { holdWakeLock } from '#lib/books/reader/wakelock.js';
 	import { readableFormats } from '#lib/books/tiles.js';
 	import { route } from '#lib/shell/link.js';
@@ -36,7 +46,12 @@
 	const readable = readableFormats(book.formats).length > 0;
 
 	let reader = $state<BookReader>();
-	let settings = $state<ReaderSettings>(loadSettings(localStorage, document.documentElement.dataset.theme === 'light' ? 'light' : 'dark'));
+	let settings = $state<ReaderSettings>(
+		loadSettings(
+			localStorage,
+			document.documentElement.dataset.theme === 'light' ? 'light' : 'dark'
+		)
+	);
 	let tracking = $state(untrack(() => data.tracking));
 	let toc = $state<FoliateTocItem[]>([]);
 	let loading = $state(true);
@@ -49,7 +64,9 @@
 	let typeOpen = $state(false);
 	let marks = $state<Bookmark[]>(loadBookmarks(book.id, localStorage));
 	// Asked once per visit, and not at all for a book already marked finished.
-	let endPrompt = $state<'idle' | 'open' | 'saved' | 'dismissed'>(untrack(() => (data.finished ? 'dismissed' : 'idle')));
+	let endPrompt = $state<'idle' | 'open' | 'saved' | 'dismissed'>(
+		untrack(() => (data.finished ? 'dismissed' : 'idle'))
+	);
 	let saving = $state(false);
 
 	let tracker: ProgressTracker | null = null;
@@ -93,7 +110,10 @@
 		const problem = await follow.start(cfi);
 		if (problem) toasts.error(problem);
 	}
-	const fileUrl = api.getBookFileUrl(book.id, untrack(() => data.format));
+	const fileUrl = api.getBookFileUrl(
+		book.id,
+		untrack(() => data.format)
+	);
 
 	function onRelocate(d: { percent: number; cfi: string; chapter?: string; chapterHref?: string }) {
 		percent = d.percent;
@@ -123,7 +143,12 @@
 
 	function toggleMark() {
 		if (!cfi) return;
-		marks = toggleBookmark(marks, { cfi, label: chapter || book.title, percent, created: new Date().toISOString() });
+		marks = toggleBookmark(marks, {
+			cfi,
+			label: chapter || book.title,
+			percent,
+			created: new Date().toISOString()
+		});
 		saveBookmarks(book.id, marks, localStorage);
 		toasts.show(marked ? 'Bookmark added' : 'Bookmark removed');
 	}
@@ -173,11 +198,27 @@
 <svelte:head><title>{chapter ? `${chapter} · ` : ''}{book.title} · kobbler</title></svelte:head>
 <svelte:window onkeydown={onKeydown} onpagehide={() => void tracker?.flush(true)} />
 
-<div class="reader" style:--paper={PAPER[settings.theme].bg} style:--ink={PAPER[settings.theme].fg} data-paper={settings.theme}>
-	<header class="bar" use:roving={{ selector: '.bar > .side > button, .bar > .side > a', orientation: 'horizontal' }}>
+<div
+	class="reader"
+	style:--paper={PAPER[settings.theme].bg}
+	style:--ink={PAPER[settings.theme].fg}
+	data-paper={settings.theme}
+>
+	<header
+		class="bar"
+		use:roving={{ selector: '.bar > .side > button, .bar > .side > a', orientation: 'horizontal' }}
+	>
 		<div class="side">
 			<a class="tb" href={bookHref} aria-label="Close reader"><X size={22} /></a>
-			<button class="tb" aria-label="Contents and bookmarks" aria-expanded={panel} disabled={!!error} onclick={() => (panel = true)}><ListTree size={22} /></button>
+			<button
+				class="tb"
+				aria-label="Contents and bookmarks"
+				aria-expanded={panel}
+				disabled={!!error}
+				onclick={() => (panel = true)}
+			>
+				<ListTree size={22} />
+			</button>
 		</div>
 		<div class="title">
 			<span class="book">{book.title}</span>
@@ -193,19 +234,39 @@
 						aria-expanded={canReadAloud && canFollow ? listenOpen : undefined}
 						aria-pressed={listening}
 						disabled={!!error || loading || follow.starting}
-						onclick={() => (canReadAloud && canFollow ? (listenOpen = !listenOpen) : canFollow ? startFollow() : startAloud())}
-						><Headphones size={22} /></button
+						onclick={() =>
+							canReadAloud && canFollow
+								? (listenOpen = !listenOpen)
+								: canFollow
+									? startFollow()
+									: startAloud()}
 					>
+						<Headphones size={22} />
+					</button>
 					<Menu open={listenOpen} onClose={() => (listenOpen = false)} label="Listen" width="260px">
 						<button role="menuitem" onclick={startFollow}>Play the audiobook along</button>
 						<button role="menuitem" onclick={startAloud}>Read aloud with a voice</button>
 					</Menu>
 				</div>
 			{/if}
-			<button class="tb" aria-label={marked ? 'Remove bookmark' : 'Bookmark this page'} aria-pressed={marked} disabled={!cfi} onclick={toggleMark}>
+			<button
+				class="tb"
+				aria-label={marked ? 'Remove bookmark' : 'Bookmark this page'}
+				aria-pressed={marked}
+				disabled={!cfi}
+				onclick={toggleMark}
+			>
 				{#if marked}<BookmarkCheck size={22} />{:else}<BookmarkIcon size={22} />{/if}
 			</button>
-			<button class="tb" aria-label="Reading settings" aria-expanded={typeOpen} aria-haspopup="dialog" onclick={() => (typeOpen = !typeOpen)}><ALargeSmall size={22} /></button>
+			<button
+				class="tb"
+				aria-label="Reading settings"
+				aria-expanded={typeOpen}
+				aria-haspopup="dialog"
+				onclick={() => (typeOpen = !typeOpen)}
+			>
+				<ALargeSmall size={22} />
+			</button>
 		</div>
 		{#if typeOpen}
 			<!-- svelte-ignore a11y_click_events_have_key_events, a11y_no_static_element_interactions -->
@@ -218,7 +279,9 @@
 
 	<div class="stage">
 		{#if !error}
-			<button class="turn prev" aria-label="Previous page" onclick={() => reader?.prev()}><ChevronLeft size={28} /></button>
+			<button class="turn prev" aria-label="Previous page" onclick={() => reader?.prev()}>
+				<ChevronLeft size={28} />
+			</button>
 			<div class="page">
 				<BookReader
 					bind:this={reader}
@@ -236,7 +299,9 @@
 					}}
 				/>
 			</div>
-			<button class="turn next" aria-label="Next page" onclick={() => reader?.next()}><ChevronRight size={28} /></button>
+			<button class="turn next" aria-label="Next page" onclick={() => reader?.next()}>
+				<ChevronRight size={28} />
+			</button>
 		{/if}
 		{#if loading && !error}
 			<p class="state" role="status">Opening the book…</p>
@@ -269,7 +334,9 @@
 			onToggle={() => audio.toggle()}
 			onStop={() => follow.stop()}
 		>
-			<button class="tb" aria-label="Back 15 seconds" onclick={() => audio.skip(-15)}><RotateCcw size={20} /></button>
+			<button class="tb" aria-label="Back 15 seconds" onclick={() => audio.skip(-15)}>
+				<RotateCcw size={20} />
+			</button>
 			<SpeedMenu />
 		</ListenBar>
 	{:else if !error}
@@ -293,12 +360,18 @@
 		<div class="end-bar" role="status">
 			{#if endPrompt === 'open'}
 				<span>You reached the end. Mark it as finished?</span>
-				<button class="btn btn-primary btn-sm" disabled={saving} onclick={markFinished}>{saving ? 'Saving…' : 'Mark as finished'}</button>
-				<button class="btn btn-quiet btn-sm" onclick={() => (endPrompt = 'dismissed')}>Keep reading</button>
+				<button class="btn btn-primary btn-sm" disabled={saving} onclick={markFinished}>
+					{saving ? 'Saving…' : 'Mark as finished'}
+				</button>
+				<button class="btn btn-quiet btn-sm" onclick={() => (endPrompt = 'dismissed')}>
+					Keep reading
+				</button>
 			{:else}
 				<span>Marked as finished.</span>
 				<a class="btn btn-quiet btn-sm" href={bookHref}>Back to the book</a>
-				<button class="btn btn-quiet btn-sm" onclick={() => (endPrompt = 'dismissed')}>Close</button>
+				<button class="btn btn-quiet btn-sm" onclick={() => (endPrompt = 'dismissed')}>
+					Close
+				</button>
 			{/if}
 		</div>
 	{/if}
@@ -327,7 +400,8 @@
 		flex-direction: column;
 		background: var(--paper);
 		color: var(--ink);
-		padding: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);
+		padding: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom)
+			env(safe-area-inset-left);
 	}
 	.bar {
 		position: relative;

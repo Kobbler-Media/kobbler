@@ -50,7 +50,14 @@
 	});
 
 	$effect(() => {
-		onDraft(spans.map((s) => ({ segment_type: s.type, start_seconds: s.start, end_seconds: s.end, source: 'manual' })));
+		onDraft(
+			spans.map((s) => ({
+				segment_type: s.type,
+				start_seconds: s.start,
+				end_seconds: s.end,
+				source: 'manual'
+			}))
+		);
 	});
 
 	function setEdge(span: Span, edge: 'start' | 'end', value: number) {
@@ -102,10 +109,18 @@
 					<div class="top">
 						<span class="dot" class:ad={span.type === 'ad_break'}></span>
 						<strong>{label(span)}</strong>
-						<button class="icon-btn" aria-label="Play from the start of this {label(span).toLowerCase()}" onclick={() => onSeek(Math.max(0, span.start - 2))}>
+						<button
+							class="icon-btn"
+							aria-label="Play from the start of this {label(span).toLowerCase()}"
+							onclick={() => onSeek(Math.max(0, span.start - 2))}
+						>
 							<Play size={16} />
 						</button>
-						<button class="icon-btn remove" aria-label="Remove this {label(span).toLowerCase()}" onclick={() => (spans = spans.filter((s) => s.key !== span.key))}>
+						<button
+							class="icon-btn remove"
+							aria-label="Remove this {label(span).toLowerCase()}"
+							onclick={() => (spans = spans.filter((s) => s.key !== span.key))}
+						>
 							<Trash2 size={16} />
 						</button>
 					</div>
@@ -119,7 +134,9 @@
 								value={formatClock(span[edge])}
 								onchange={(e) => typed(span, edge, e)}
 							/>
-							<button class="btn btn-ghost now" onclick={() => setEdge(span, edge, position)}>Set to {formatClock(position)}</button>
+							<button class="btn btn-ghost now" onclick={() => setEdge(span, edge, position)}>
+								Set to {formatClock(position)}
+							</button>
 						</div>
 					{/each}
 					{#if problem}<p class="problem">{problem}</p>{/if}
@@ -129,7 +146,10 @@
 		{#if target.canAdd && !loading}
 			<div class="add" role="group" aria-label="Add a skip point here">
 				{#each target.types as type (type)}
-					<button class="chip" onclick={() => add(type)}><Plus size={14} /> {SEGMENT_LABELS[type]}</button>
+					<button class="chip" onclick={() => add(type)}>
+						<Plus size={14} />
+						{SEGMENT_LABELS[type]}
+					</button>
 				{/each}
 			</div>
 		{/if}
@@ -138,7 +158,9 @@
 		{#if error}<p class="problem" role="alert">{error}</p>{/if}
 		<div class="actions">
 			<button class="btn btn-ghost" onclick={onClose}>Cancel</button>
-			<button class="btn btn-primary" disabled={loading || saving || !valid} onclick={save}>{saving ? 'Saving…' : 'Save'}</button>
+			<button class="btn btn-primary" disabled={loading || saving || !valid} onclick={save}>
+				{saving ? 'Saving…' : 'Save'}
+			</button>
 		</div>
 	</footer>
 </aside>

@@ -27,7 +27,17 @@ const res = (over: Partial<MetadataResult> = {}): MetadataResult => ({
 
 describe('bookValues', () => {
 	it('puts a match in the shape the edit form uses', () => {
-		const r = res({ authors: ['Frank Herbert', 'Brian Herbert'], series: 'Dune', series_index: 1, publisher: 'Ace', publish_date: '1965-08-01', language: 'en', subjects: ['SF'], description: 'Spice.', cover_url: 'https://c/1.jpg' });
+		const r = res({
+			authors: ['Frank Herbert', 'Brian Herbert'],
+			series: 'Dune',
+			series_index: 1,
+			publisher: 'Ace',
+			publish_date: '1965-08-01',
+			language: 'en',
+			subjects: ['SF'],
+			description: 'Spice.',
+			cover_url: 'https://c/1.jpg'
+		});
 		expect(bookValues(r)).toEqual({
 			title: 'Dune',
 			authors: 'Frank Herbert, Brian Herbert',
@@ -49,9 +59,18 @@ describe('bookValues', () => {
 describe('bookLinks', () => {
 	it('keeps every linked source id, the first winning a clash', () => {
 		const a = res({ provider: 'hardcover', external_id: 'hc1' });
-		const b = res({ provider: 'openlibrary', external_id: '/works/OL1', identifiers: { goodreads: 'g' } });
+		const b = res({
+			provider: 'openlibrary',
+			external_id: '/works/OL1',
+			identifiers: { goodreads: 'g' }
+		});
 		const c = res({ provider: 'hardcover', external_id: 'hc2' });
-		expect(bookLinks({ calibre: '9' }, [a, b, c])).toEqual({ calibre: '9', hardcover: 'hc1', openlibrary: '/works/OL1', goodreads: 'g' });
+		expect(bookLinks({ calibre: '9' }, [a, b, c])).toEqual({
+			calibre: '9',
+			hardcover: 'hc1',
+			openlibrary: '/works/OL1',
+			goodreads: 'g'
+		});
 	});
 	it.each([
 		['978-0-441-00590-1', { isbn13: '9780441005901' }],
@@ -64,9 +83,23 @@ describe('bookLinks', () => {
 });
 
 describe('bookExtras', () => {
-	const linked = [res({ authors_with_ids: [{ name: 'Frank Herbert', provider_id: '42' }], series: 'Dune', series_provider_id: '7', page_count: 600, rating: 4.2, rating_count: 10 })];
+	const linked = [
+		res({
+			authors_with_ids: [{ name: 'Frank Herbert', provider_id: '42' }],
+			series: 'Dune',
+			series_provider_id: '7',
+			page_count: 600,
+			rating: 4.2,
+			rating_count: 10
+		})
+	];
 	it('carries provider ids for authors and series taken from a match, and fills page count and rating', () => {
-		expect(bookExtras({ authors: 'Frank Herbert', series: 'Dune' }, linked, { page_count: null, rating: null })).toEqual({
+		expect(
+			bookExtras({ authors: 'Frank Herbert', series: 'Dune' }, linked, {
+				page_count: null,
+				rating: null
+			})
+		).toEqual({
 			authors: [{ name: 'Frank Herbert', hardcover_id: '42' }],
 			series_hardcover_id: '7',
 			page_count: 600,
@@ -75,7 +108,12 @@ describe('bookExtras', () => {
 		});
 	});
 	it('adds nothing for values typed by hand or already known', () => {
-		expect(bookExtras({ authors: 'Someone Else', series: 'Other' }, linked, { page_count: 500, rating: 3 })).toEqual({});
+		expect(
+			bookExtras({ authors: 'Someone Else', series: 'Other' }, linked, {
+				page_count: 500,
+				rating: 3
+			})
+		).toEqual({});
 	});
 });
 

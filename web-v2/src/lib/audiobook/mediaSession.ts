@@ -44,7 +44,11 @@ export function syncMediaSession(p: AudioPlayer) {
 	const total = p.total;
 	if (total > 0 && isFinite(total)) {
 		try {
-			ms.setPositionState({ duration: total, playbackRate: p.rate, position: Math.min(p.globalTime, total) });
+			ms.setPositionState({
+				duration: total,
+				playbackRate: p.rate,
+				position: Math.min(p.globalTime, total)
+			});
 		} catch {
 			/* position outside duration while a new file loads */
 		}

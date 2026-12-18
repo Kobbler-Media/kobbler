@@ -10,7 +10,10 @@ export interface AudioGraph {
 // one graph for its whole life, and nothing ever closes it (fix-list #13).
 const graphs = new WeakMap<object, AudioGraph>();
 
-export function graphFor(el: HTMLMediaElement, create: () => AudioContext | null): AudioGraph | null {
+export function graphFor(
+	el: HTMLMediaElement,
+	create: () => AudioContext | null
+): AudioGraph | null {
 	const known = graphs.get(el);
 	if (known) return known;
 	const ctx = create();

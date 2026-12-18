@@ -35,7 +35,8 @@ export function matches(c: BookCastCharacter, query: string): boolean {
 const compare: Record<Sort, (a: BookCastCharacter, b: BookCastCharacter) => number> = {
 	lines: (a, b) => b.line_count - a.line_count || a.name.localeCompare(b.name),
 	name: (a, b) => a.name.localeCompare(b.name),
-	first: (a, b) => (a.first_chapter ?? Infinity) - (b.first_chapter ?? Infinity) || b.line_count - a.line_count
+	first: (a, b) =>
+		(a.first_chapter ?? Infinity) - (b.first_chapter ?? Infinity) || b.line_count - a.line_count
 };
 
 export interface RosterGroup {
@@ -45,7 +46,12 @@ export interface RosterGroup {
 	characters: BookCastCharacter[];
 }
 
-export function roster(characters: BookCastCharacter[], query: string, sort: Sort, only: GroupId | 'all'): RosterGroup[] {
+export function roster(
+	characters: BookCastCharacter[],
+	query: string,
+	sort: Sort,
+	only: GroupId | 'all'
+): RosterGroup[] {
 	const shown = characters.filter((c) => matches(c, query)).toSorted(compare[sort]);
 	return GROUPS.filter((g) => only === 'all' || only === g.id)
 		.map((g) => ({ ...g, characters: shown.filter((c) => groupOf(c) === g.id) }))
@@ -63,7 +69,25 @@ export function groupCounts(characters: BookCastCharacter[]): Record<GroupId | '
 	return out;
 }
 
-const SKIP = new Set(['mr', 'mrs', 'miss', 'ms', 'sir', 'lady', 'lord', 'dr', 'the', 'a', 'an', 'one', 'of', 'at', 'de', 'colonel', 'captain']);
+const SKIP = new Set([
+	'mr',
+	'mrs',
+	'miss',
+	'ms',
+	'sir',
+	'lady',
+	'lord',
+	'dr',
+	'the',
+	'a',
+	'an',
+	'one',
+	'of',
+	'at',
+	'de',
+	'colonel',
+	'captain'
+]);
 
 export function initials(name: string): string {
 	const words = name.split(/\s+/).filter(Boolean);

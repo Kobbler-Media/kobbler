@@ -12,6 +12,7 @@ export function since(iso: string, now = Date.now()): string {
 	const secs = Math.round((Date.parse(iso) - now) / 1000);
 	if (!Number.isFinite(secs)) return 'at an unknown time';
 	const fmt = new Intl.RelativeTimeFormat('en', { numeric: 'auto' });
-	for (const [unit, size] of UNITS) if (Math.abs(secs) >= size) return fmt.format(Math.trunc(secs / size), unit);
+	for (const [unit, size] of UNITS)
+		if (Math.abs(secs) >= size) return fmt.format(Math.trunc(secs / size), unit);
 	return 'just now';
 }

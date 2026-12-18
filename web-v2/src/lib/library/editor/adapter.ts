@@ -1,4 +1,9 @@
-import type { CastInput, CrewInput, ProviderCastMember, ProviderCrewMember } from '#lib/api/index.js';
+import type {
+	CastInput,
+	CrewInput,
+	ProviderCastMember,
+	ProviderCrewMember
+} from '#lib/api/index.js';
 import type { CastMember, CrewMember } from '#lib/api/types.js';
 import type { FieldSpec, Values } from './sources.js';
 

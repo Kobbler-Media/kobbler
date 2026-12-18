@@ -31,13 +31,9 @@ pub async fn list(
     auth: AuthUser,
     Path(id): Path<Uuid>,
 ) -> Result<Json<Vec<ExtraResponse>>, Response> {
-    if auth.is_kids
-        && !crate::kids::movie_allowed(&state.pool, id)
-            .await
-            .unwrap_or(false)
-    {
-        return Err((StatusCode::NOT_FOUND, "movie not found").into_response());
-    }
+    crate::kids::require_visible(&state.pool, auth.is_kids, crate::kids::Title::Movie(id))
+        .await
+        .map_err(IntoResponse::into_response)?;
     let Some(file) = movie_files::get_preferred_available(&state.pool, id)
         .await
         .map_err(internal)?

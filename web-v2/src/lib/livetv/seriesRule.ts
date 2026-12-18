@@ -42,7 +42,8 @@ export function ruleProblem(d: LivetvSeriesRuleInput): string | null {
 	if (!d.title.trim()) return 'Give the rule a title.';
 	if (!d.series_id.trim()) return 'A series rule needs the guide series it follows.';
 	if (!d.channel_ids.length) return 'Pick at least one channel.';
-	if ((d.window_start == null) !== (d.window_end == null)) return 'Set both ends of the time window, or neither.';
+	if ((d.window_start == null) !== (d.window_end == null))
+		return 'Set both ends of the time window, or neither.';
 	return null;
 }
 
@@ -52,7 +53,10 @@ export function episodeMode(d: LivetvSeriesRuleInput): EpisodeMode {
 	return d.min_season != null ? 'season' : d.new_only ? 'new' : 'all';
 }
 
-export function withEpisodeMode(d: LivetvSeriesRuleInput, mode: EpisodeMode): LivetvSeriesRuleInput {
+export function withEpisodeMode(
+	d: LivetvSeriesRuleInput,
+	mode: EpisodeMode
+): LivetvSeriesRuleInput {
 	if (mode === 'new') return { ...d, new_only: true, min_season: null };
 	if (mode === 'all') return { ...d, new_only: false, min_season: null };
 	return { ...d, new_only: false, min_season: d.min_season ?? 1 };
@@ -70,12 +74,32 @@ export const CLASH: { id: LivetvClashAction; label: string }[] = [
 ];
 
 /** One line describing when and what a rule records. */
-export function ruleSummary(d: LivetvSeriesRuleInput, channelName: (id: string) => string | undefined): string {
-	const days = d.weekdays.length === 0 || d.weekdays.length === 7 ? 'Any day' : [...d.weekdays].sort((a, b) => a - b).map((x) => WEEKDAYS[x]).join(', ');
-	const when = d.window_start && d.window_end ? `${d.window_start.slice(0, 5)} to ${d.window_end.slice(0, 5)}` : null;
+export function ruleSummary(
+	d: LivetvSeriesRuleInput,
+	channelName: (id: string) => string | undefined
+): string {
+	const days =
+		d.weekdays.length === 0 || d.weekdays.length === 7
+			? 'Any day'
+			: [...d.weekdays]
+					.sort((a, b) => a - b)
+					.map((x) => WEEKDAYS[x])
+					.join(', ');
+	const when =
+		d.window_start && d.window_end
+			? `${d.window_start.slice(0, 5)} to ${d.window_end.slice(0, 5)}`
+			: null;
 	const mode = episodeMode(d);
-	const eps = mode === 'new' ? 'New episodes' : mode === 'all' ? 'Every episode' : `Season ${d.min_season} on`;
+	const eps =
+		mode === 'new'
+			? 'New episodes'
+			: mode === 'all'
+				? 'Every episode'
+				: `Season ${d.min_season} on`;
 	const names = d.channel_ids.map(channelName).filter(Boolean) as string[];
-	const chans = names.length > 2 ? `${names.slice(0, 2).join(', ')} and ${names.length - 2} more` : names.join(', ');
+	const chans =
+		names.length > 2
+			? `${names.slice(0, 2).join(', ')} and ${names.length - 2} more`
+			: names.join(', ');
 	return [days, when, eps, chans || null].filter(Boolean).join(' · ');
 }

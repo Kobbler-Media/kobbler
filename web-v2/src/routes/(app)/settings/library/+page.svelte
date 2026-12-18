@@ -22,8 +22,18 @@
 	<ConfigSection id="watching" config={c} />
 	<ConfigSection id="metadata" config={c}>
 		{#snippet before()}
-			<ProviderList heading="Books" providers={data.bookProviders} update={updateMetadataProvider} empty="No book providers are available." />
-			<ProviderList heading="Movies and TV" providers={data.videoProviders} update={updateVideoMetadataProvider} empty="No movie or TV providers are available." />
+			<ProviderList
+				heading="Books"
+				providers={data.bookProviders}
+				update={updateMetadataProvider}
+				empty="No book providers are available."
+			/>
+			<ProviderList
+				heading="Movies and TV"
+				providers={data.videoProviders}
+				update={updateVideoMetadataProvider}
+				empty="No movie or TV providers are available."
+			/>
 		{/snippet}
 	</ConfigSection>
 	<ConfigSection id="analysis" config={c}>
@@ -35,7 +45,11 @@
 		{/snippet}
 	</ConfigSection>
 	<SectionCard {...section('subtitles')}>
-		<ProviderList providers={data.subtitleProviders} update={updateSubtitleProvider} empty="No subtitle providers are available." />
+		<ProviderList
+			providers={data.subtitleProviders}
+			update={updateSubtitleProvider}
+			empty="No subtitle providers are available."
+		/>
 	</SectionCard>
 	<ConfigSection id="discover" config={c} />
 	<StreamingServices saved={c.discover_streaming_services ?? []} watch={data.watch} />

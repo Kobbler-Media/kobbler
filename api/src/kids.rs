@@ -4,12 +4,14 @@
 //! single-title check can never disagree.
 
 use axum::{
+    Json,
     body::Body,
     extract::{Request, State},
     http::StatusCode,
     middleware::Next,
     response::{IntoResponse, Response},
 };
+use serde_json::json;
 use sqlx::PgPool;
 use std::collections::HashSet;
 use uuid::Uuid;
@@ -55,6 +57,54 @@ pub async fn episode_allowed(pool: &PgPool, episode_id: Uuid) -> sqlx::Result<bo
     .fetch_optional(pool)
     .await
     .map(|allowed| allowed.unwrap_or(false))
+}
+
+#[derive(Clone, Copy)]
+pub enum Title {
+    Movie(Uuid),
+    Show(Uuid),
+    Episode(Uuid),
+}
+
+/// A blocked title answers a Kids profile exactly as a missing one does, so a guessed or
+/// shared id tells it nothing.
+pub enum Hidden {
+    Blocked(&'static str),
+    Db(sqlx::Error),
+}
+
+pub async fn require_visible(pool: &PgPool, is_kids: bool, title: Title) -> Result<(), Hidden> {
+    if !is_kids {
+        return Ok(());
+    }
+    let (allowed, missing) = match title {
+        Title::Movie(id) => (movie_allowed(pool, id).await, "Movie not found"),
+        Title::Show(id) => (show_allowed(pool, id).await, "Show not found"),
+        Title::Episode(id) => (episode_allowed(pool, id).await, "Episode not found"),
+    };
+    match allowed {
+        Ok(true) => Ok(()),
+        Ok(false) => Err(Hidden::Blocked(missing)),
+        Err(e) => Err(Hidden::Db(e)),
+    }
+}
+
+impl IntoResponse for Hidden {
+    fn into_response(self) -> Response {
+        match self {
+            Hidden::Blocked(missing) => {
+                (StatusCode::NOT_FOUND, Json(json!({ "error": missing }))).into_response()
+            }
+            Hidden::Db(e) => {
+                tracing::error!(error = %e, "Kids access check failed");
+                (
+                    StatusCode::INTERNAL_SERVER_ERROR,
+                    Json(json!({ "error": "database error" })),
+                )
+                    .into_response()
+            }
+        }
+    }
 }
 
 pub async fn movie_file_allowed(pool: &PgPool, file_id: Uuid) -> sqlx::Result<bool> {

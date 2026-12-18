@@ -1,11 +1,16 @@
 <script lang="ts">
+	import { errorText } from '@koblibs/ui';
 	import { untrack, type Snippet } from 'svelte';
 	import * as api from '#lib/api/index.js';
 	import Art from '#lib/ui/Art.svelte';
 	import type { Kind } from './collection.js';
 	import { toHits, type Hit } from './collectionEdit.js';
 
-	let { kind, initial = '', action }: { kind: Kind; initial?: string; action: Snippet<[Hit]> } = $props();
+	let {
+		kind,
+		initial = '',
+		action
+	}: { kind: Kind; initial?: string; action: Snippet<[Hit]> } = $props();
 
 	let query = $state(untrack(() => initial));
 	let hits = $state<Hit[]>([]);
@@ -20,11 +25,18 @@
 		busy = true;
 		error = '';
 		try {
-			hits = toHits(kind, kind === 'author' ? (await api.searchAuthorMetadata(q)).results : (await api.searchSeries(q)).results);
+			hits = toHits(
+				kind,
+				kind === 'author'
+					? (await api.searchAuthorMetadata(q)).results
+					: (await api.searchSeries(q)).results
+			);
 		} catch (err) {
 			hits = [];
-			const msg = err instanceof Error ? err.message : '';
-			error = /api key not configured/i.test(msg) ? 'Hardcover is not set up yet. Add its key in Settings, under Library.' : msg || 'Search failed';
+			const raw = err instanceof Error ? err.message : '';
+			error = /api key not configured/i.test(raw)
+				? 'Hardcover is not set up yet. Add its key in Settings, under Library.'
+				: errorText(err, 'Search failed');
 		} finally {
 			busy = false;
 			searched = true;
@@ -37,8 +49,15 @@
 </script>
 
 <form class="q" onsubmit={search}>
-	<input class="input" bind:value={query} placeholder={kind === 'author' ? 'Author name' : 'Series name'} aria-label={kind === 'author' ? 'Author name' : 'Series name'} />
-	<button class="btn btn-primary" disabled={busy || !query.trim()}>{busy ? 'Searching…' : 'Search'}</button>
+	<input
+		class="input"
+		bind:value={query}
+		placeholder={kind === 'author' ? 'Author name' : 'Series name'}
+		aria-label={kind === 'author' ? 'Author name' : 'Series name'}
+	/>
+	<button class="btn btn-primary" disabled={busy || !query.trim()}>
+		{busy ? 'Searching…' : 'Search'}
+	</button>
 </form>
 
 {#if error}
@@ -50,7 +69,9 @@
 <ul class="results">
 	{#each hits as h (h.key)}
 		<li>
-			<div class="pic" class:round={kind === 'author'}><Art src={h.image} ratio={kind === 'author' ? '1 / 1' : '2 / 3'} seed={h.name} /></div>
+			<div class="pic" class:round={kind === 'author'}>
+				<Art src={h.image} ratio={kind === 'author' ? '1 / 1' : '2 / 3'} seed={h.name} />
+			</div>
 			<div class="text">
 				<strong>{h.name}</strong>
 				{#if h.detail}<span class="muted small">{h.detail}</span>{/if}

@@ -47,21 +47,38 @@
 	const name = $derived(episodeName(e));
 	const playable = $derived(data.files.some((f) => f.available));
 	// An aired episode without a file can still play from the debrid service, through kobload.
-	const streamable = $derived(!playable && !!status.stats?.kobload_configured && (!e.air_date || Date.parse(e.air_date) <= Date.now()));
+	const streamable = $derived(
+		!playable &&
+			!!status.stats?.kobload_configured &&
+			(!e.air_date || Date.parse(e.air_date) <= Date.now())
+	);
 	const watchable = $derived(playable || streamable);
-	const watchHref = (from?: number) => route('/play/[kind]/[id]', { kind: 'episode', id: e.id }, { debrid: playable ? undefined : 1, from });
-	const wantIt = () => act(() => api.wantEpisode(e.id), 'Added to Wanted', 'Could not update Wanted');
+	const watchHref = (from?: number) =>
+		route(
+			'/play/[kind]/[id]',
+			{ kind: 'episode', id: e.id },
+			{ debrid: playable ? undefined : 1, from }
+		);
+	const wantIt = () =>
+		act(() => api.wantEpisode(e.id), 'Added to Wanted', 'Could not update Wanted');
 	const watched = $derived(data.watch?.watched ?? false);
 	const position = $derived(data.watch?.position_seconds ?? 0);
 	const runtimeS = $derived((e.runtime ?? 0) * 60);
-	const resumeLeft = $derived(!watched && position > 60 && runtimeS > position ? formatLeft(runtimeS - position) : null);
+	const resumeLeft = $derived(
+		!watched && position > 60 && runtimeS > position ? formatLeft(runtimeS - position) : null
+	);
 	const progress = $derived(resumeLeft ? (position / runtimeS) * 100 : null);
 	const pill = $derived(e.is_in_library ? null : statusPill(false, e.want_status));
 	const wanted = $derived(isActivelyWanted(e.want_status));
 	const playHref = $derived(route('/play/[kind]/[id]', { kind: 'episode', id: e.id }));
-	const people = $derived([...(data.cast?.series_regulars ?? []), ...(data.cast?.guest_stars ?? [])]);
+	const people = $derived([
+		...(data.cast?.series_regulars ?? []),
+		...(data.cast?.guest_stars ?? [])
+	]);
 	const directors = $derived(data.cast?.crew.filter((c) => c.job === 'Director') ?? []);
-	const writers = $derived(data.cast?.crew.filter((c) => c.department === 'Writing').slice(0, 3) ?? []);
+	const writers = $derived(
+		data.cast?.crew.filter((c) => c.department === 'Writing').slice(0, 3) ?? []
+	);
 
 	const tabs = $derived([
 		{ id: 'overview', label: 'Overview' },
@@ -71,7 +88,16 @@
 
 	function setWatched(v: boolean) {
 		menuOpen = false;
-		void act(() => api.updateEpisodeWatchState(e.id, { watched: v, watched_at: v ? new Date().toISOString() : null, position_seconds: v ? null : 0 }), v ? 'Marked as watched' : 'Marked as unwatched', 'Could not update watched state');
+		void act(
+			() =>
+				api.updateEpisodeWatchState(e.id, {
+					watched: v,
+					watched_at: v ? new Date().toISOString() : null,
+					position_seconds: v ? null : 0
+				}),
+			v ? 'Marked as watched' : 'Marked as unwatched',
+			'Could not update watched state'
+		);
 	}
 
 	async function rate(stars: number | null) {
@@ -116,18 +142,51 @@
 				{watched ? 'Watched' : 'Mark watched'}
 			</button>
 			<div class="more">
-				<button class="icon-btn ringed big-icon" aria-label="More actions" aria-haspopup="menu" aria-expanded={menuOpen} onclick={() => (menuOpen = !menuOpen)}>
+				<button
+					class="icon-btn ringed big-icon"
+					aria-label="More actions"
+					aria-haspopup="menu"
+					aria-expanded={menuOpen}
+					onclick={() => (menuOpen = !menuOpen)}
+				>
 					<Ellipsis size={22} />
 				</button>
 				<Menu open={menuOpen} onClose={() => (menuOpen = false)} label="More actions" align="start">
-					{#if watchable && resumeLeft}<a role="menuitem" href={watchHref(0)}>Play from the beginning</a>{/if}
-					{#if data.next}<a role="menuitem" href={route('/tv/episodes/[id]', { id: data.next.episode_id })}>Next: S{data.next.season_identifier} E{data.next.episode_identifier}{data.next.title ? ` · ${data.next.title}` : ''}</a>{/if}
-					<a role="menuitem" href={route('/tv/seasons/[id]', { id: season.id })}>All of {season.is_special ? 'Specials' : `Season ${season.season_identifier}`}</a>
+					{#if watchable && resumeLeft}<a role="menuitem" href={watchHref(0)}>
+							Play from the beginning
+						</a>{/if}
+					{#if data.next}<a
+							role="menuitem"
+							href={route('/tv/episodes/[id]', { id: data.next.episode_id })}
+						>
+							Next: S{data.next.season_identifier} E{data.next.episode_identifier}{data.next.title
+								? ` · ${data.next.title}`
+								: ''}
+						</a>{/if}
+					<a role="menuitem" href={route('/tv/seasons/[id]', { id: season.id })}>
+						All of {season.is_special ? 'Specials' : `Season ${season.season_identifier}`}
+					</a>
 					<a role="menuitem" href={route('/tv/[id]', { id: show.id })}>{show.title}</a>
 					{#if auth.canManage}
 						<hr />
-						{#if streamable && !wanted}<button role="menuitem" onclick={() => { menuOpen = false; void wantIt(); }}>Want this episode</button>{/if}
-						<button role="menuitem" onclick={() => { menuOpen = false; tab = 'manage'; }}>Manage files and subtitles</button>
+						{#if streamable && !wanted}<button
+								role="menuitem"
+								onclick={() => {
+									menuOpen = false;
+									void wantIt();
+								}}
+							>
+								Want this episode
+							</button>{/if}
+						<button
+							role="menuitem"
+							onclick={() => {
+								menuOpen = false;
+								tab = 'manage';
+							}}
+						>
+							Manage files and subtitles
+						</button>
 					{/if}
 				</Menu>
 			</div>
@@ -141,28 +200,56 @@
 			<div class="pad overview">
 				<Stars scale={5} mine={data.watch?.rating} onrate={rate} />
 				<dl>
-					<dt>Show</dt><dd><a href={route('/tv/[id]', { id: show.id })}>{show.title}</a></dd>
-					<dt>Season</dt><dd><a href={route('/tv/seasons/[id]', { id: season.id })}>{season.is_special ? 'Specials' : `Season ${season.season_identifier}`}</a></dd>
-					{#if directors.length}<dt>Directed by</dt><dd>{#each directors as d, i (d.person_id)}{#if i}, {/if}<a href={route('/people/[id]', { id: d.person_id })}>{d.name}</a>{/each}</dd>{/if}
-					{#if writers.length}<dt>Written by</dt><dd>{#each writers as d, i (d.person_id + d.job)}{#if i}, {/if}<a href={route('/people/[id]', { id: d.person_id })}>{d.name}</a>{/each}</dd>{/if}
-					{#if e.air_date}<dt>Aired</dt><dd>{airLabel(e)}</dd>{/if}
-					{#if e.runtime}<dt>Length</dt><dd>{formatRuntime(e.runtime)}</dd>{/if}
+					<dt>Show</dt>
+					<dd><a href={route('/tv/[id]', { id: show.id })}>{show.title}</a></dd>
+					<dt>Season</dt>
+					<dd>
+						<a href={route('/tv/seasons/[id]', { id: season.id })}>
+							{season.is_special ? 'Specials' : `Season ${season.season_identifier}`}
+						</a>
+					</dd>
+					{#if directors.length}<dt>Directed by</dt>
+						<dd>
+							{#each directors as d, i (d.person_id)}{#if i},
+								{/if}<a href={route('/people/[id]', { id: d.person_id })}>{d.name}</a>{/each}
+						</dd>{/if}
+					{#if writers.length}<dt>Written by</dt>
+						<dd>
+							{#each writers as d, i (d.person_id + d.job)}{#if i},
+								{/if}<a href={route('/people/[id]', { id: d.person_id })}>{d.name}</a>{/each}
+						</dd>{/if}
+					{#if e.air_date}<dt>Aired</dt>
+						<dd>{airLabel(e)}</dd>{/if}
+					{#if e.runtime}<dt>Length</dt>
+						<dd>{formatRuntime(e.runtime)}</dd>{/if}
 				</dl>
 			</div>
 			{#if people.length}
-				<PeopleRail title={data.cast?.guest_stars.length ? 'Cast and guests' : 'Cast'} people={people.map((p) => ({ id: p.person_id, name: p.name, role: p.character, image: p.image_url }))} />
+				<PeopleRail
+					title={data.cast?.guest_stars.length ? 'Cast and guests' : 'Cast'}
+					people={people.map((p) => ({
+						id: p.person_id,
+						name: p.name,
+						role: p.character,
+						image: p.image_url
+					}))}
+				/>
 			{/if}
 		{:else if tab === 'versions'}
 			<ul class="pad versions">
 				{#each data.files as f, i (f.id)}
 					<li>
 						<div><strong>Version {i + 1}</strong><span class="muted">{fileSummary(f)}</span></div>
-						{#if f.available}<a class="btn btn-quiet btn-sm" href={playHref + `?file=${f.id}`}><Play size={16} /> Play this version</a>{/if}
+						{#if f.available}<a class="btn btn-quiet btn-sm" href={playHref + `?file=${f.id}`}>
+								<Play size={16} /> Play this version
+							</a>{/if}
 					</li>
 				{/each}
 			</ul>
 		{:else if tab === 'manage' && auth.canManage}
-			<div class="pad"><EpisodeManage episode={e} {season} {show} files={data.files} tracks={data.tracks} /></div>
+			<div class="pad">
+				<EpisodeManage episode={e} {season} {show} files={data.files} tracks={data.tracks} />
+			</div>
 		{/if}
 	</div>
 </div>

@@ -22,36 +22,51 @@
 <svelte:head><title>To sort · kobbler</title></svelte:head>
 
 <div class="page">
-<ManageHeader title="To sort" />
+	<ManageHeader title="To sort" />
 
-<p class="muted lead">{total ? 'New files the scans could not place, and books sent in, wait here until someone says what they are.' : 'Everything is sorted. New files land here after the next scan.'}</p>
-<ul class="folders">
-	<li>
-		<a href={link('/manage/sort/sent-in')}>
-			<span class="text">
-				<strong>Sent in</strong>
-				<span class="muted small">Uploads, the Calibre plugin, downloads and full-cast renders</span>
-			</span>
-			<span class="count" class:none={!data.sentIn}>{data.sentIn ? `${data.sentIn} to sort` : 'All sorted'}</span>
-			<ChevronRight size={18} aria-hidden="true" />
-		</a>
-	</li>
-	{#each data.folders as f (f.root.id)}
+	<p class="muted lead">
+		{total
+			? 'New files the scans could not place, and books sent in, wait here until someone says what they are.'
+			: 'Everything is sorted. New files land here after the next scan.'}
+	</p>
+	<ul class="folders">
 		<li>
-			<a href={route('/manage/sort/[id]', { id: f.root.id })} class:off={!f.root.enabled}>
+			<a href={link('/manage/sort/sent-in')}>
 				<span class="text">
-					<strong>{f.root.name || f.root.path}</strong>
-					<span class="muted small">{typeLabel(f.root.media_type)}{f.root.is_default ? ' · Default' : ''}</span>
+					<strong>Sent in</strong>
+					<span class="muted small">
+						Uploads, the Calibre plugin, downloads and full-cast renders
+					</span>
 				</span>
-				<span class="count" class:none={!f.count}>{f.count ? `${f.count} to sort` : 'All sorted'}</span>
+				<span class="count" class:none={!data.sentIn}>
+					{data.sentIn ? `${data.sentIn} to sort` : 'All sorted'}
+				</span>
 				<ChevronRight size={18} aria-hidden="true" />
 			</a>
 		</li>
-	{/each}
-</ul>
-{#if !data.folders.length}
-	<p class="muted note">No media folders yet, so only books sent in show here. An admin adds the folders Kobbler scans in Settings.</p>
-{/if}
+		{#each data.folders as f (f.root.id)}
+			<li>
+				<a href={route('/manage/sort/[id]', { id: f.root.id })} class:off={!f.root.enabled}>
+					<span class="text">
+						<strong>{f.root.name || f.root.path}</strong>
+						<span class="muted small">
+							{typeLabel(f.root.media_type)}{f.root.is_default ? ' · Default' : ''}
+						</span>
+					</span>
+					<span class="count" class:none={!f.count}>
+						{f.count ? `${f.count} to sort` : 'All sorted'}
+					</span>
+					<ChevronRight size={18} aria-hidden="true" />
+				</a>
+			</li>
+		{/each}
+	</ul>
+	{#if !data.folders.length}
+		<p class="muted note">
+			No media folders yet, so only books sent in show here. An admin adds the folders Kobbler scans
+			in Settings.
+		</p>
+	{/if}
 </div>
 
 <style>

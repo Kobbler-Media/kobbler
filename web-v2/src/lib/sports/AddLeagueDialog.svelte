@@ -1,6 +1,6 @@
 <script lang="ts">
 	import { goto } from '$app/navigation';
-	import { Modal, toasts } from '@koblibs/ui';
+	import { Modal, toasts, errorText } from '@koblibs/ui';
 	import * as api from '#lib/api/index.js';
 	import type { TvSearchResult } from '#lib/api/types.js';
 	import Art from '#lib/ui/Art.svelte';
@@ -27,7 +27,7 @@
 		try {
 			results = await api.searchSportsLeagues(query.trim());
 		} catch (err) {
-			error = err instanceof Error ? err.message : 'Search failed';
+			error = errorText(err, 'Search failed');
 		} finally {
 			searching = false;
 		}
@@ -69,8 +69,15 @@
 <Modal title="Add a league" {onClose} width="720px" sheet>
 	{#if !manual}
 		<form class="search" onsubmit={search}>
-			<input class="input" placeholder="Formula 1, Premier League, NBA" aria-label="League name" bind:value={query} />
-			<button class="btn btn-primary" disabled={searching || !query.trim()}>{searching ? 'Searching' : 'Search'}</button>
+			<input
+				class="input"
+				placeholder="Formula 1, Premier League, NBA"
+				aria-label="League name"
+				bind:value={query}
+			/>
+			<button class="btn btn-primary" disabled={searching || !query.trim()}>
+				{searching ? 'Searching' : 'Search'}
+			</button>
 		</form>
 		{#if error}<p class="err" role="alert">{error}</p>{/if}
 		{#if results && results.length === 0}
@@ -81,10 +88,14 @@
 				{#each results as r (r.provider + r.external_id)}
 					<li>
 						<button disabled={busy} onclick={() => pick(r)}>
-							<span class="poster"><Art src={r.poster_url} alt="" ratio="2 / 3" seed={r.title} /></span>
+							<span class="poster">
+								<Art src={r.poster_url} alt="" ratio="2 / 3" seed={r.title} />
+							</span>
 							<span class="txt">
 								<strong>{r.title}</strong>
-								<span class="muted">{joinMeta(r.network, r.year, r.library_id ? 'Already in your library' : null)}</span>
+								<span class="muted">
+									{joinMeta(r.network, r.year, r.library_id ? 'Already in your library' : null)}
+								</span>
 								{#if r.description}<span class="desc">{r.description}</span>{/if}
 							</span>
 						</button>
@@ -93,15 +104,38 @@
 			</ul>
 		{/if}
 	{:else}
-		<form id="manual-league" class="manual" onsubmit={(e) => { e.preventDefault(); if (title.trim()) void create({ title: title.trim(), network: network.trim() || null, description: description.trim() || null, genres: [] }); }}>
+		<form
+			id="manual-league"
+			class="manual"
+			onsubmit={(e) => {
+				e.preventDefault();
+				if (title.trim())
+					void create({
+						title: title.trim(),
+						network: network.trim() || null,
+						description: description.trim() || null,
+						genres: []
+					});
+			}}
+		>
 			<label><span>Name</span><input class="input" bind:value={title} /></label>
 			<label><span>Broadcaster or network</span><input class="input" bind:value={network} /></label>
-			<label><span>Description</span><textarea class="input" bind:value={description}></textarea></label>
+			<label>
+				<span>Description</span><textarea class="input" bind:value={description}></textarea>
+			</label>
 		</form>
 	{/if}
 	{#snippet footer()}
-		<button class="btn btn-quiet" onclick={() => (manual = !manual)}>{manual ? 'Back to search' : 'Add by hand'}</button>
-		{#if manual}<button class="btn btn-primary" form="manual-league" disabled={busy || !title.trim()}>Add league</button>{/if}
+		<button class="btn btn-quiet" onclick={() => (manual = !manual)}>
+			{manual ? 'Back to search' : 'Add by hand'}
+		</button>
+		{#if manual}<button
+				class="btn btn-primary"
+				form="manual-league"
+				disabled={busy || !title.trim()}
+			>
+				Add league
+			</button>{/if}
 	{/snippet}
 </Modal>
 

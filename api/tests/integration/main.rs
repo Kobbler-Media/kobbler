@@ -212,6 +212,7 @@ mod session_restore_test;
 mod sessions_test;
 mod settings_search_test;
 mod shared_http_client_test;
+mod show_want_ids_test;
 mod sidecar_pipeline_test;
 mod skip_detect_gate_test;
 mod skip_detect_order_test;

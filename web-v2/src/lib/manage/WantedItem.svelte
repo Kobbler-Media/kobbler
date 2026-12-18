@@ -25,19 +25,37 @@
 	} = $props();
 
 	const tone = $derived<Tone>(
-		row.state === 'downloading' ? 'busy' : row.state === 'upgrade' ? 'want' : row.wantStatus === 'search_failed' ? 'bad' : 'quiet'
+		row.state === 'downloading'
+			? 'busy'
+			: row.state === 'upgrade'
+				? 'want'
+				: row.wantStatus === 'search_failed'
+					? 'bad'
+					: 'quiet'
 	);
 	const detail = $derived(row.download?.line || (row.updated ? `Updated ${ago(row.updated)}` : ''));
 </script>
 
 <li class="item" class:picked use:longpress={onLongPress}>
 	{#if selecting}
-		<button type="button" class="hit" aria-pressed={picked} aria-label="Select {row.title}" onclick={onToggle}></button>
-		<span class="box" aria-hidden="true">{#if picked}<Check size={16} strokeWidth={3.5} />{/if}</span>
+		<button
+			type="button"
+			class="hit"
+			aria-pressed={picked}
+			aria-label="Select {row.title}"
+			onclick={onToggle}
+		></button>
+		<span class="box" aria-hidden="true">
+			{#if picked}<Check size={16} strokeWidth={3.5} />{/if}
+		</span>
 	{/if}
 	<span class="thumb"><Art src={row.art} alt="" seed={row.title} /></span>
 	<div class="main">
-		{#if row.href && !selecting}<a class="title" href={row.href}>{row.title}</a>{:else}<span class="title">{row.title}</span>{/if}
+		{#if row.href && !selecting}<a class="title" href={row.href}>{row.title}</a>{:else}<span
+				class="title"
+			>
+				{row.title}
+			</span>{/if}
 		<span class="sub">{row.sub}</span>
 	</div>
 	<div class="status">

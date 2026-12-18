@@ -2,8 +2,7 @@
 	// Pages mount the dock too until the shell does; one instance renders at a
 	// time. On navigation the next page's dock mounts before the previous
 	// page's is destroyed, so a live instance takes over when the owner leaves.
-	const dock = $state<{ owner: number | null }>({ owner: null });
-	let nextId = 0;
+	const dock = $state<{ owner: symbol | null }>({ owner: null });
 </script>
 
 <script lang="ts">
@@ -14,7 +13,7 @@
 	import MiniPlayer from './MiniPlayer.svelte';
 	import { bindMediaSession, syncMediaSession } from './mediaSession.js';
 
-	const me = nextId++;
+	const me = Symbol();
 	$effect(() => {
 		if (dock.owner === null) dock.owner = me;
 	});

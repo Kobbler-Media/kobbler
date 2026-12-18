@@ -13,11 +13,8 @@
 
 	let { data } = $props();
 	const view = $derived(data.query);
-	let query = $state('');
+	let query = $derived(view.q);
 	let adding = $state(false);
-	$effect(() => {
-		query = view.q;
-	});
 
 	function go(patch: Record<string, string | number | undefined>) {
 		void goto(link('/sports', leagueUrlParams(view, patch)), { reset: false });
@@ -41,20 +38,55 @@
 	<div class="page-head">
 		<h1>Sports</h1>
 		{#if auth.canManage}
-			<button class="btn btn-primary btn-sm" onclick={() => (adding = true)}><Plus size={18} /> Add a league</button>
+			<button class="btn btn-primary btn-sm" onclick={() => (adding = true)}>
+				<Plus size={18} /> Add a league
+			</button>
 		{/if}
 	</div>
 
 	<div class="tools">
-		<form class="search" role="search" onsubmit={(e) => { e.preventDefault(); go({ q: query.trim() || undefined, from: undefined, n: undefined }); }}>
+		<form
+			class="search"
+			role="search"
+			onsubmit={(e) => {
+				e.preventDefault();
+				go({ q: query.trim() || undefined, from: undefined, n: undefined });
+			}}
+		>
 			<Search size={18} aria-hidden="true" />
-			<input class="input" type="search" placeholder="Search leagues" aria-label="Search leagues" bind:value={query} />
+			<input
+				class="input"
+				type="search"
+				placeholder="Search leagues"
+				aria-label="Search leagues"
+				bind:value={query}
+			/>
 		</form>
 		<div class="seg-bar" role="group" aria-label="Show">
-			<button aria-pressed={!view.wanting} onclick={() => go({ show: undefined, from: undefined, n: undefined })}>All</button>
-			<button aria-pressed={view.wanting} onclick={() => go({ show: 'wanting', from: undefined, n: undefined })}>Wanting</button>
+			<button
+				aria-pressed={!view.wanting}
+				onclick={() => go({ show: undefined, from: undefined, n: undefined })}
+			>
+				All
+			</button>
+			<button
+				aria-pressed={view.wanting}
+				onclick={() => go({ show: 'wanting', from: undefined, n: undefined })}
+			>
+				Wanting
+			</button>
 		</div>
-		<select class="select" aria-label="Sort" value={view.sort} onchange={(e) => go({ sort: e.currentTarget.value === 'created_at' ? 'recent' : undefined, from: undefined, n: undefined })}>
+		<select
+			class="select"
+			aria-label="Sort"
+			value={view.sort}
+			onchange={(e) =>
+				go({
+					sort: e.currentTarget.value === 'created_at' ? 'recent' : undefined,
+					from: undefined,
+					n: undefined
+				})}
+		>
 			<option value="title">A to Z</option>
 			<option value="created_at">Recently added</option>
 		</select>
@@ -67,7 +99,13 @@
 	{#if data.leagues.length === 0}
 		<div class="empty">
 			<h2>{view.q || view.wanting ? 'No leagues match' : 'No leagues yet'}</h2>
-			<p>{view.q || view.wanting ? 'Clear the search or the filter.' : auth.canManage ? 'Add a league and its seasons and events load in.' : 'An admin can add leagues to follow.'}</p>
+			<p>
+				{view.q || view.wanting
+					? 'Clear the search or the filter.'
+					: auth.canManage
+						? 'Add a league and its seasons and events load in.'
+						: 'An admin can add leagues to follow.'}
+			</p>
 		</div>
 	{:else}
 		<div class="grid">
@@ -76,7 +114,9 @@
 			{/each}
 		</div>
 		{#if data.more && view.limit < 200}
-			<div class="more"><button class="btn btn-quiet" onclick={() => go({ n: view.limit + 60 })}>Show more</button></div>
+			<div class="more">
+				<button class="btn btn-quiet" onclick={() => go({ n: view.limit + 60 })}>Show more</button>
+			</div>
 		{/if}
 	{/if}
 </div>

@@ -18,7 +18,10 @@
 		domain="video"
 		kinds={['tv']}
 		useLabel={(s) => (s.libraryId ? 'Open it' : 'Add this show')}
-		outcome={(s) => (s.libraryId ? 'Already in your library. This opens it.' : `Adds ${s.primary.title} to your library.`)}
+		outcome={(s) =>
+			s.libraryId
+				? 'Already in your library. This opens it.'
+				: `Adds ${s.primary.title} to your library.`}
 		onmanual={() => (manual = true)}
 		onuse={async (s) => {
 			try {

@@ -21,10 +21,7 @@
 	let { data } = $props();
 	const selected = new SvelteSet<string>();
 	let busy = $state(false);
-	let query = $state('');
-	$effect(() => {
-		query = data.filters.q;
-	});
+	let query = $derived(data.filters.q);
 
 	const refresh = () => void invalidateAll();
 	onMount(() => {
@@ -39,7 +36,16 @@
 	function go(patch: Partial<LineupFilters>) {
 		const f = { ...data.filters, ...patch };
 		selected.clear();
-		void goto(link('/livetv/channels', { q: f.q || undefined, network: f.network || undefined, kind: f.kind || undefined, status: f.status || undefined, guide: f.guide || undefined }), { reset: false });
+		void goto(
+			link('/livetv/channels', {
+				q: f.q || undefined,
+				network: f.network || undefined,
+				kind: f.kind || undefined,
+				status: f.status || undefined,
+				guide: f.guide || undefined
+			}),
+			{ reset: false }
+		);
 	}
 
 	async function toggle(c: LivetvChannel, patch: { enabled?: boolean; favourite?: boolean }) {
@@ -74,36 +80,79 @@
 <div class="page">
 	<div class="page-head">
 		<h1>Live TV</h1>
-		<p class="muted">{joinMeta(`${data.everything} services found`, enabledCount != null ? `${enabledCount} on` : null, `${data.leases.in_use} of ${data.leases.total} tuners in use`)}</p>
+		<p class="muted">
+			{joinMeta(
+				`${data.everything} services found`,
+				enabledCount != null ? `${enabledCount} on` : null,
+				`${data.leases.in_use} of ${data.leases.total} tuners in use`
+			)}
+		</p>
 	</div>
 	<LiveTabs current="channels" tuner />
 
 	{#if admin}<TunersCard tuners={data.tuners} inUse={data.leases.in_use} />{/if}
 
 	<div class="tools">
-		<form class="search" role="search" onsubmit={(e) => { e.preventDefault(); go({ q: query.trim() }); }}>
+		<form
+			class="search"
+			role="search"
+			onsubmit={(e) => {
+				e.preventDefault();
+				go({ q: query.trim() });
+			}}
+		>
 			<Search size={18} aria-hidden="true" />
-			<input class="input" type="search" placeholder="Search channels" aria-label="Search channels" bind:value={query} />
+			<input
+				class="input"
+				type="search"
+				placeholder="Search channels"
+				aria-label="Search channels"
+				bind:value={query}
+			/>
 		</form>
 		{#if data.facets?.network?.length}
-			<select class="select" aria-label="Network" value={data.filters.network} onchange={(e) => go({ network: e.currentTarget.value })}>
+			<select
+				class="select"
+				aria-label="Network"
+				value={data.filters.network}
+				onchange={(e) => go({ network: e.currentTarget.value })}
+			>
 				<option value="">All networks</option>
-				{#each data.facets.network as f (f.value)}<option value={f.value}>{f.label} ({f.count})</option>{/each}
+				{#each data.facets.network as f (f.value)}<option value={f.value}>
+						{f.label} ({f.count})
+					</option>{/each}
 			</select>
 		{/if}
 		{#if data.facets?.type?.length}
-			<select class="select" aria-label="Type" value={data.filters.kind} onchange={(e) => go({ kind: e.currentTarget.value })}>
+			<select
+				class="select"
+				aria-label="Type"
+				value={data.filters.kind}
+				onchange={(e) => go({ kind: e.currentTarget.value })}
+			>
 				<option value="">All types</option>
-				{#each data.facets.type as f (f.value)}<option value={f.value}>{f.label} ({f.count})</option>{/each}
+				{#each data.facets.type as f (f.value)}<option value={f.value}>
+						{f.label} ({f.count})
+					</option>{/each}
 			</select>
 		{/if}
-		<select class="select" aria-label="Status" value={data.filters.status} onchange={(e) => go({ status: e.currentTarget.value as LineupFilters['status'] })}>
+		<select
+			class="select"
+			aria-label="Status"
+			value={data.filters.status}
+			onchange={(e) => go({ status: e.currentTarget.value as LineupFilters['status'] })}
+		>
 			<option value="">On and hidden</option>
 			<option value="enabled">On</option>
 			<option value="hidden">Hidden</option>
 			<option value="favourite">Favourites</option>
 		</select>
-		<select class="select" aria-label="Guide data" value={data.filters.guide} onchange={(e) => go({ guide: e.currentTarget.value as LineupFilters['guide'] })}>
+		<select
+			class="select"
+			aria-label="Guide data"
+			value={data.filters.guide}
+			onchange={(e) => go({ guide: e.currentTarget.value as LineupFilters['guide'] })}
+		>
 			<option value="">Any guide data</option>
 			<option value="yes">Has guide data</option>
 			<option value="no">No guide data</option>
@@ -113,14 +162,27 @@
 	{#if admin && data.channels.length}
 		<div class="bulk">
 			<span class="muted">{data.total} shown · {selected.size} selected</span>
-			<button class="btn btn-quiet btn-sm" onclick={() => data.channels.forEach((c) => selected.add(c.id))}>Select all</button>
+			<button
+				class="btn btn-quiet btn-sm"
+				onclick={() => data.channels.forEach((c) => selected.add(c.id))}
+			>
+				Select all
+			</button>
 			{#if selected.size}
 				<button class="btn btn-quiet btn-sm" onclick={() => selected.clear()}>Clear</button>
 				<span class="sep"></span>
-				<button class="btn btn-quiet btn-sm" disabled={busy} onclick={() => bulk('enable')}>Turn on</button>
-				<button class="btn btn-quiet btn-sm" disabled={busy} onclick={() => bulk('hide')}>Hide</button>
-				<button class="btn btn-quiet btn-sm" disabled={busy} onclick={() => bulk('favourite')}>Favourite</button>
-				<button class="btn btn-quiet btn-sm" disabled={busy} onclick={() => bulk('unfavourite')}>Unfavourite</button>
+				<button class="btn btn-quiet btn-sm" disabled={busy} onclick={() => bulk('enable')}>
+					Turn on
+				</button>
+				<button class="btn btn-quiet btn-sm" disabled={busy} onclick={() => bulk('hide')}>
+					Hide
+				</button>
+				<button class="btn btn-quiet btn-sm" disabled={busy} onclick={() => bulk('favourite')}>
+					Favourite
+				</button>
+				<button class="btn btn-quiet btn-sm" disabled={busy} onclick={() => bulk('unfavourite')}>
+					Unfavourite
+				</button>
 			{/if}
 		</div>
 	{/if}
@@ -128,26 +190,66 @@
 	{#if data.channels.length === 0}
 		<div class="empty">
 			<h2>{data.everything ? 'No channels match' : 'Nothing scanned yet'}</h2>
-			<p>{data.everything ? 'Clear a filter or change the search.' : 'Add a tuner above and run a channel scan.'}</p>
+			<p>
+				{data.everything
+					? 'Clear a filter or change the search.'
+					: 'Add a tuner above and run a channel scan.'}
+			</p>
 		</div>
 	{:else}
 		<ul class="lineup">
 			{#each data.channels as c (c.id)}
 				<li class:off={!c.enabled}>
 					{#if admin}
-						<label class="check-hit"><input type="checkbox" aria-label="Select {c.name}" checked={selected.has(c.id)} onchange={() => (selected.has(c.id) ? selected.delete(c.id) : selected.add(c.id))} /></label>
+						<label class="check-hit">
+							<input
+								type="checkbox"
+								aria-label="Select {c.name}"
+								checked={selected.has(c.id)}
+								onchange={() => (selected.has(c.id) ? selected.delete(c.id) : selected.add(c.id))}
+							/>
+						</label>
 					{/if}
 					<ChannelLogo name={c.name} logo={c.logo_url} size={34} />
 					<div class="name">
-						<strong>{c.lcn != null ? `${c.lcn} ` : ''}{c.name}{#if c.favourite}<Star size={14} fill="currentColor" aria-label="Favourite" />{/if}</strong>
-						<span class="muted">{joinMeta(c.network, c.type_label, c.region, c.mux_label, c.signal_quality != null ? `signal ${c.signal_quality}%` : null, c.has_guide ? null : 'no guide data', c.enabled ? null : 'hidden')}</span>
+						<strong>
+							{c.lcn != null ? `${c.lcn} ` : ''}{c.name}{#if c.favourite}<Star
+									size={14}
+									fill="currentColor"
+									aria-label="Favourite"
+								/>{/if}
+						</strong>
+						<span class="muted">
+							{joinMeta(
+								c.network,
+								c.type_label,
+								c.region,
+								c.mux_label,
+								c.signal_quality != null ? `signal ${c.signal_quality}%` : null,
+								c.has_guide ? null : 'no guide data',
+								c.enabled ? null : 'hidden'
+							)}
+						</span>
 					</div>
 					<div class="acts">
 						{#if admin}
-							<button class="btn btn-quiet btn-sm" onclick={() => toggle(c, { favourite: !c.favourite })} aria-pressed={c.favourite}>{c.favourite ? 'Unfavourite' : 'Favourite'}</button>
-							<button class="btn btn-quiet btn-sm" onclick={() => toggle(c, { enabled: !c.enabled })}>{c.enabled ? 'Hide' : 'Turn on'}</button>
+							<button
+								class="btn btn-quiet btn-sm"
+								onclick={() => toggle(c, { favourite: !c.favourite })}
+								aria-pressed={c.favourite}
+							>
+								{c.favourite ? 'Unfavourite' : 'Favourite'}
+							</button>
+							<button
+								class="btn btn-quiet btn-sm"
+								onclick={() => toggle(c, { enabled: !c.enabled })}
+							>
+								{c.enabled ? 'Hide' : 'Turn on'}
+							</button>
 						{/if}
-						{#if c.enabled}<a class="btn btn-quiet btn-sm" href={watchChannelHref('tuner', c.id)}><Play size={16} fill="currentColor" /> Watch</a>{/if}
+						{#if c.enabled}<a class="btn btn-quiet btn-sm" href={watchChannelHref('tuner', c.id)}>
+								<Play size={16} fill="currentColor" /> Watch
+							</a>{/if}
 					</div>
 				</li>
 			{/each}

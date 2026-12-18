@@ -23,7 +23,12 @@
 	let hover = $state(0);
 	const shown = $derived(hover || mine || 0);
 	const label = $derived(
-		[community != null ? `Rated ${community.toFixed(1)} out of ${scale}${count ? ` by ${count.toLocaleString()} people` : ''}` : null, mine ? `you gave it ${mine} of ${STARS}` : null]
+		[
+			community != null
+				? `Rated ${community.toFixed(1)} out of ${scale}${count ? ` by ${count.toLocaleString()} people` : ''}`
+				: null,
+			mine ? `you gave it ${mine} of ${STARS}` : null
+		]
 			.filter(Boolean)
 			.join(', ')
 	);
@@ -33,16 +38,33 @@
 	<div class="rating" class:inline>
 		{#snippet face()}
 			<Star size={16} class="star {tone ?? ''}" />
-			{#if community != null}<span class="score">{community.toFixed(1)}</span>{:else}<span class="score muted">Rate it</span>{/if}
+			{#if community != null}<span class="score">{community.toFixed(1)}</span>{:else}<span
+					class="score muted"
+				>
+					Rate it
+				</span>{/if}
 			{#if mine}<span class="mine-dot" aria-hidden="true"></span>{/if}
 		{/snippet}
 		{#if onrate}
-			<button class="chip" aria-label="{label || 'Not rated yet'}. Rate it" aria-expanded={open} onclick={() => (open = !open)}>{@render face()}</button>
+			<button
+				class="chip"
+				aria-label="{label || 'Not rated yet'}. Rate it"
+				aria-expanded={open}
+				onclick={() => (open = !open)}
+			>
+				{@render face()}
+			</button>
 		{:else}
 			<span class="chip" aria-label={label}>{@render face()}</span>
 		{/if}
 		{#if open && onrate}
-			<div class="pick" role="radiogroup" tabindex="-1" aria-label="Your rating" onpointerleave={() => (hover = 0)}>
+			<div
+				class="pick"
+				role="radiogroup"
+				tabindex="-1"
+				aria-label="Your rating"
+				onpointerleave={() => (hover = 0)}
+			>
 				{#each Array.from({ length: STARS }, (_, i) => i + 1) as n (n)}
 					<button
 						role="radio"
@@ -58,7 +80,15 @@
 						<Star size={24} />
 					</button>
 				{/each}
-				{#if mine}<button class="clear" onclick={() => { onrate(null); open = false; }}>Clear</button>{/if}
+				{#if mine}<button
+						class="clear"
+						onclick={() => {
+							onrate(null);
+							open = false;
+						}}
+					>
+						Clear
+					</button>{/if}
 			</div>
 		{/if}
 	</div>

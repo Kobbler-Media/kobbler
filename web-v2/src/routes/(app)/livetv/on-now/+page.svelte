@@ -52,7 +52,12 @@
 			<p><strong>{notice.guide.title}</strong> can't be recorded: {notice.reason}</p>
 			<div class="acts">
 				{#if notice.alternative}
-					<button class="btn btn-primary btn-sm" disabled={busy === notice.alternative.id} onclick={() => notice.alternative && record(notice.alternative.id, notice.alternative.title)}>
+					<button
+						class="btn btn-primary btn-sm"
+						disabled={busy === notice.alternative.id}
+						onclick={() =>
+							notice.alternative && record(notice.alternative.id, notice.alternative.title)}
+					>
 						Record the {clock(notice.alternative.start_time)} airing instead
 					</button>
 				{/if}
@@ -63,7 +68,10 @@
 	{#if groups.length === 0}
 		<div class="empty">
 			<h2>Nothing to suggest yet</h2>
-			<p>Suggestions come from what you watch on the antenna. Watch a few programmes and this fills in, or browse the <a href={link('/livetv')}>guide</a>.</p>
+			<p>
+				Suggestions come from what you watch on the antenna. Watch a few programmes and this fills
+				in, or browse the <a href={link('/livetv')}>guide</a>.
+			</p>
 		</div>
 	{/if}
 </div>

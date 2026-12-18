@@ -7,7 +7,9 @@
 	const tabs = $derived([
 		{ id: 'recorded', label: 'Recorded', href: link('/livetv/recordings') },
 		{ id: 'scheduled', label: 'Scheduled', href: link('/livetv/recordings/scheduled') },
-		...(auth.canManage ? [{ id: 'rules', label: 'Series rules', href: link('/livetv/recordings/rules') }] : [])
+		...(auth.canManage
+			? [{ id: 'rules', label: 'Series rules', href: link('/livetv/recordings/rules') }]
+			: [])
 	]);
 </script>
 

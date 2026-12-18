@@ -20,7 +20,11 @@ interface BindOptions {
  * Wires a debrid stream to the player that shows it. Call during component
  * init: the effects live and die with the player.
  */
-export function bindStream(stream: StreamSource, engine: PlayerEngine, o: BindOptions): Keep | null {
+export function bindStream(
+	stream: StreamSource,
+	engine: PlayerEngine,
+	o: BindOptions
+): Keep | null {
 	const keep = o.canKeep ? new Keep() : null;
 	const abandoned = new Set<string>();
 	let warmed = false;
@@ -35,10 +39,11 @@ export function bindStream(stream: StreamSource, engine: PlayerEngine, o: BindOp
 		const sid = engine.session?.session_id;
 		if (!sid || !engine.error || engine.phase !== 'ready' || abandoned.has(sid)) return;
 		abandoned.add(sid);
-		untrack(() =>
-			void stream.abandon(sid).then((dropped) => {
-				if (dropped) void engine.retry();
-			})
+		untrack(
+			() =>
+				void stream.abandon(sid).then((dropped) => {
+					if (dropped) void engine.retry();
+				})
 		);
 	});
 
@@ -46,7 +51,9 @@ export function bindStream(stream: StreamSource, engine: PlayerEngine, o: BindOp
 	$effect(() => {
 		const id = stream.mediaId;
 		if (!id || !o.req.debrid?.discover) return;
-		untrack(() => replaceState(route('/play/[kind]/[id]', { kind: o.req.kind, id }, { debrid: 1 }), {}));
+		untrack(() =>
+			replaceState(route('/play/[kind]/[id]', { kind: o.req.kind, id }, { debrid: 1 }), {})
+		);
 	});
 
 	$effect(() => {

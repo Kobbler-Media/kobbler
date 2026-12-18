@@ -32,7 +32,9 @@
 			.map((r) => ({ ...r, tiles: r.tiles.filter((t) => !hidden.has(t.key)) }))
 			.filter((r) => r.tiles.length)
 	);
-	const first = $derived(rows.find((r) => r.key !== 'up-next' && r.key !== 'recent')?.tiles[0] ?? rows[0]?.tiles[0]);
+	const first = $derived(
+		rows.find((r) => r.key !== 'up-next' && r.key !== 'recent')?.tiles[0] ?? rows[0]?.tiles[0]
+	);
 
 	$effect(() => {
 		if ((!spotlight.tile || hidden.has(spotlight.tile.key)) && first) spotlight.set(first);
@@ -76,7 +78,14 @@
 
 <div class="home">
 	{#if spotlight.tile}
-		<div bind:clientHeight={heroH}><Hero tile={spotlight.tile} secondary={spotlight.tile.spot?.action?.label !== 'More info' ? { label: 'More info', href: spotlight.tile.href } : undefined} /></div>
+		<div bind:clientHeight={heroH}>
+			<Hero
+				tile={spotlight.tile}
+				secondary={spotlight.tile.spot?.action?.label !== 'More info'
+					? { label: 'More info', href: spotlight.tile.href }
+					: undefined}
+			/>
+		</div>
 	{/if}
 
 	{#if rows.length === 0}
@@ -91,7 +100,10 @@
 			{#each row.tiles as tile (tile.key)}
 				{@const target = targets.get(tile.key)}
 				{#if target}
-					<Hideable label={hideLabel(target, tile.title)} onhide={() => void hidden.hide(tile.key, target, tile.title)}>
+					<Hideable
+						label={hideLabel(target, tile.title)}
+						onhide={() => void hidden.hide(tile.key, target, tile.title)}
+					>
 						{@render card(tile, row.shape, row.showStatus)}
 					</Hideable>
 				{:else}

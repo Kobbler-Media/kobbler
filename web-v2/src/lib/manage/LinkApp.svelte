@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { errorText } from '@koblibs/ui';
 	import * as api from '#lib/api/index.js';
 	import { pairingProblem } from './profile.js';
 
@@ -18,7 +19,7 @@
 			code = '';
 			msg = { ok: true, text: 'The app is signed in to your account.' };
 		} catch (err) {
-			msg = { ok: false, text: err instanceof Error ? err.message : 'Could not link the app.' };
+			msg = { ok: false, text: errorText(err, 'Could not link the app.') };
 		} finally {
 			busy = false;
 		}
@@ -26,13 +27,30 @@
 </script>
 
 <form onsubmit={link}>
-	<p class="muted">Open kobbler on a phone or TV and choose sign in with a code. Type the code it shows here.</p>
+	<p class="muted">
+		Open kobbler on a phone or TV and choose sign in with a code. Type the code it shows here.
+	</p>
 	<div class="fields">
-		<label>Code <input class="input code" bind:value={code} maxlength="32" autocomplete="off" autocapitalize="characters" placeholder="K7M2P9XR" /></label>
-		<label>Server address the app should use <input class="input" bind:value={server} inputmode="url" /></label>
+		<label>
+			Code <input
+				class="input code"
+				bind:value={code}
+				maxlength="32"
+				autocomplete="off"
+				autocapitalize="characters"
+				placeholder="K7M2P9XR"
+			/>
+		</label>
+		<label>
+			Server address the app should use <input class="input" bind:value={server} inputmode="url" />
+		</label>
 	</div>
-	{#if msg}<p class:err={!msg.ok} class:ok={msg.ok} role={msg.ok ? 'status' : 'alert'}>{msg.text}</p>{/if}
-	<button class="btn btn-primary" disabled={busy || code.trim().length < 4 || !server.trim()}>{busy ? 'Linking…' : 'Link app'}</button>
+	{#if msg}<p class:err={!msg.ok} class:ok={msg.ok} role={msg.ok ? 'status' : 'alert'}>
+			{msg.text}
+		</p>{/if}
+	<button class="btn btn-primary" disabled={busy || code.trim().length < 4 || !server.trim()}>
+		{busy ? 'Linking…' : 'Link app'}
+	</button>
 </form>
 
 <style>

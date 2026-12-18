@@ -1,4 +1,6 @@
 <script lang="ts">
+  import { getAuthState } from '#lib/stores/auth.svelte.js';
+  const authState = getAuthState();
   import { goto } from '$app/navigation';
   import { page } from '$app/state';
   import AuthorFullPageView from '#lib/components/AuthorFullPageView.svelte';
@@ -282,10 +284,12 @@
       onRefresh={handleRefresh}
       onBookClick={handleBookClick}
       onSeriesClick={handleSeriesClick}
-      onWantAllMissing={handleWantAllMissing}
-      onUnwantAll={anyWanted ? handleUnwantAll : undefined}
+      onWantAllMissing={authState.canManageContent ? handleWantAllMissing : undefined}
+      onUnwantAll={authState.canManageContent && anyWanted ? handleUnwantAll : undefined}
       onSearch={handleSearch}
-      onSearchReleases={stats.stats.kobload_configured ? handleSearchReleases : undefined}
+      onSearchReleases={authState.canManageContent && stats.stats.kobload_configured
+        ? handleSearchReleases
+        : undefined}
     />
   {/if}
 {:else}

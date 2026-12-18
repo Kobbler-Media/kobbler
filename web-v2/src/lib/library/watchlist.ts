@@ -13,7 +13,8 @@ const RAILS: { type: WatchlistMediaType; title: string }[] = [
 	{ type: 'show', title: 'TV shows' }
 ];
 
-export const entryKey = (e: Pick<WatchlistEntry, 'media_type' | 'media_id'>) => `${e.media_type}:${e.media_id}`;
+export const entryKey = (e: Pick<WatchlistEntry, 'media_type' | 'media_id'>) =>
+	`${e.media_type}:${e.media_id}`;
 
 /** One rail per type, newest addition first, empty types left out. */
 export function watchlistRails(entries: WatchlistEntry[]): WatchlistRail[] {
@@ -24,7 +25,13 @@ export function watchlistRails(entries: WatchlistEntry[]): WatchlistRail[] {
 			.filter((e) => e.media_type === r.type)
 			.map((entry) => ({
 				entry,
-				tile: { key: entryKey(entry), href: appLink(entry.link), title: entry.title, meta: entry.subtitle ?? undefined, poster: entry.image_url }
+				tile: {
+					key: entryKey(entry),
+					href: appLink(entry.link),
+					title: entry.title,
+					meta: entry.subtitle ?? undefined,
+					poster: entry.image_url
+				}
 			}))
 	})).filter((r) => r.items.length);
 }

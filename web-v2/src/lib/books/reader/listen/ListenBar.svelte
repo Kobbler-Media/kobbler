@@ -19,7 +19,12 @@
 </script>
 
 <div class="listen" role="region" aria-label={label}>
-	<button class="play" aria-label={playing ? 'Pause' : 'Play'} disabled={starting} onclick={onToggle}>
+	<button
+		class="play"
+		aria-label={playing ? 'Pause' : 'Play'}
+		disabled={starting}
+		onclick={onToggle}
+	>
 		{#if playing}<Pause size={22} />{:else}<Play size={22} />{/if}
 	</button>
 	<div class="what">

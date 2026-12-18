@@ -10,7 +10,18 @@
 	import type { UnifiedChapter } from '#lib/api/types.js';
 	import type { AudioTrackFile } from '#lib/api/audiobooks.js';
 	import { getAudioPeaks, replaceFileChapters } from '#lib/api/audiobooks.js';
-	import { append, changedFiles, drafts, move, moveStart, payload, problem, remove, splitAt, type Draft } from './chapterEdit.js';
+	import {
+		append,
+		changedFiles,
+		drafts,
+		move,
+		moveStart,
+		payload,
+		problem,
+		remove,
+		splitAt,
+		type Draft
+	} from './chapterEdit.js';
 	import { parsePeaks, type Peaks } from './peaks.js';
 	import ChapterWave from './ChapterWave.svelte';
 	import { chapterSources, formatClock, parseClock, SOURCE_LABELS } from './timeline.js';
@@ -44,7 +55,9 @@
 		list = loaded;
 	});
 
-	const playable = $derived(files.filter((f) => f.available).sort((a, b) => a.file_index - b.file_index));
+	const playable = $derived(
+		files.filter((f) => f.available).sort((a, b) => a.file_index - b.file_index)
+	);
 	// Waveforms are a help, not a need: a file without one keeps the plain rows.
 	let waves = $state<Record<string, Peaks>>({});
 	$effect(() => {
@@ -59,7 +72,9 @@
 				);
 	});
 
-	const groups = $derived(playable.map((f) => ({ file: f, rows: list.filter((d) => d.file_id === f.id) })));
+	const groups = $derived(
+		playable.map((f) => ({ file: f, rows: list.filter((d) => d.file_id === f.id) }))
+	);
 	const changed = $derived(changedFiles(original, list));
 	const broken = $derived(list.some((d) => problem(d)));
 	const replacesOthers = $derived(sources.length > 1);
@@ -76,7 +91,8 @@
 	async function save() {
 		saving = true;
 		try {
-			for (const fileId of changed) await replaceFileChapters(bookId, fileId, payload(list, fileId));
+			for (const fileId of changed)
+				await replaceFileChapters(bookId, fileId, payload(list, fileId));
 			toasts.show('Chapters saved');
 			onsaved();
 			onclose();
@@ -88,7 +104,13 @@
 	}
 </script>
 
-<Modal title="Edit chapters" sheet width="860px" onClose={onclose} canClose={() => changed.length === 0 || confirm('Discard your chapter changes?')}>
+<Modal
+	title="Edit chapters"
+	sheet
+	width="860px"
+	onClose={onclose}
+	canClose={() => changed.length === 0 || confirm('Discard your chapter changes?')}
+>
 	{#if sources.length > 1}
 		<label class="source">
 			<span>Chapters to edit</span>
@@ -110,21 +132,64 @@
 					{@const err = problem(d)}
 					<li class:bad={!!err}>
 						<span class="n">{i + 1}</span>
-						<input class="input title" aria-label="Title of chapter {i + 1}" value={d.title} oninput={(e) => setTitle(d, e.currentTarget.value)} placeholder="Chapter title" />
-						<input class="input time start" aria-label="Start of chapter {i + 1}" value={isFinite(d.start) ? formatClock(d.start) : ''} onchange={(e) => setTime(d, 'start', e.currentTarget.value)} />
-						<input class="input time end" aria-label="End of chapter {i + 1}" value={isFinite(d.end) ? formatClock(d.end) : ''} onchange={(e) => setTime(d, 'end', e.currentTarget.value)} />
+						<input
+							class="input title"
+							aria-label="Title of chapter {i + 1}"
+							value={d.title}
+							oninput={(e) => setTitle(d, e.currentTarget.value)}
+							placeholder="Chapter title"
+						/>
+						<input
+							class="input time start"
+							aria-label="Start of chapter {i + 1}"
+							value={isFinite(d.start) ? formatClock(d.start) : ''}
+							onchange={(e) => setTime(d, 'start', e.currentTarget.value)}
+						/>
+						<input
+							class="input time end"
+							aria-label="End of chapter {i + 1}"
+							value={isFinite(d.end) ? formatClock(d.end) : ''}
+							onchange={(e) => setTime(d, 'end', e.currentTarget.value)}
+						/>
 						<span class="acts">
-							<button class="icon-btn" aria-label="Play from chapter {i + 1}" onclick={() => isFinite(d.start) && onplay(d.file_id, d.start)}><Play size={16} /></button>
-							<button class="icon-btn" aria-label="Move chapter {i + 1} up" disabled={i === 0} onclick={() => (list = move(list, d.key, -1))}><ArrowUp size={16} /></button>
-							<button class="icon-btn" aria-label="Move chapter {i + 1} down" disabled={i === g.rows.length - 1} onclick={() => (list = move(list, d.key, 1))}><ArrowDown size={16} /></button>
-							<button class="icon-btn" aria-label="Remove chapter {i + 1}" onclick={() => (list = remove(list, d.key))}><X size={16} /></button>
+							<button
+								class="icon-btn"
+								aria-label="Play from chapter {i + 1}"
+								onclick={() => isFinite(d.start) && onplay(d.file_id, d.start)}
+							>
+								<Play size={16} />
+							</button>
+							<button
+								class="icon-btn"
+								aria-label="Move chapter {i + 1} up"
+								disabled={i === 0}
+								onclick={() => (list = move(list, d.key, -1))}
+							>
+								<ArrowUp size={16} />
+							</button>
+							<button
+								class="icon-btn"
+								aria-label="Move chapter {i + 1} down"
+								disabled={i === g.rows.length - 1}
+								onclick={() => (list = move(list, d.key, 1))}
+							>
+								<ArrowDown size={16} />
+							</button>
+							<button
+								class="icon-btn"
+								aria-label="Remove chapter {i + 1}"
+								onclick={() => (list = remove(list, d.key))}
+							>
+								<X size={16} />
+							</button>
 						</span>
 						{#if waves[d.file_id] && isFinite(d.start)}
 							<span class="wave-row">
 								<ChapterWave
 									peaks={waves[d.file_id]}
 									at={d.start}
-									duration={g.file.duration_seconds ?? waves[d.file_id].data.length / 2 / waves[d.file_id].perSecond}
+									duration={g.file.duration_seconds ??
+										waves[d.file_id].data.length / 2 / waves[d.file_id].perSecond}
 									label="Start of chapter {i + 1}"
 									onpick={(s) => (list = moveStart(list, d.key, s))}
 								/>
@@ -135,9 +200,30 @@
 				{/each}
 			</ol>
 			<div class="add">
-				<button class="btn btn-quiet btn-sm" onclick={() => (list = append(list, g.file.id, g.file.file_name, g.file.duration_seconds ?? undefined))}><Plus size={16} /> Add chapter</button>
+				<button
+					class="btn btn-quiet btn-sm"
+					onclick={() =>
+						(list = append(
+							list,
+							g.file.id,
+							g.file.file_name,
+							g.file.duration_seconds ?? undefined
+						))}
+				>
+					<Plus size={16} /> Add chapter
+				</button>
 				{#if here && here.fileId === g.file.id}
-					<button class="btn btn-quiet btn-sm" onclick={() => (list = splitAt(list, g.file.id, g.file.file_name, Math.floor(here!.seconds), g.file.duration_seconds ?? undefined))}>
+					<button
+						class="btn btn-quiet btn-sm"
+						onclick={() =>
+							(list = splitAt(
+								list,
+								g.file.id,
+								g.file.file_name,
+								Math.floor(here!.seconds),
+								g.file.duration_seconds ?? undefined
+							))}
+					>
 						<Scissors size={16} /> New chapter at {formatClock(here.seconds)}
 					</button>
 				{/if}
@@ -146,9 +232,19 @@
 	{/each}
 
 	{#snippet footer()}
-		<span class="muted status">{changed.length ? `${changed.length === 1 ? 'One file' : changed.length + ' files'} changed` : 'No changes'}</span>
+		<span class="muted status">
+			{changed.length
+				? `${changed.length === 1 ? 'One file' : changed.length + ' files'} changed`
+				: 'No changes'}
+		</span>
 		<button class="btn btn-quiet" onclick={onclose} disabled={saving}>Cancel</button>
-		<button class="btn btn-primary" onclick={save} disabled={saving || broken || changed.length === 0}>{saving ? 'Saving' : 'Save chapters'}</button>
+		<button
+			class="btn btn-primary"
+			onclick={save}
+			disabled={saving || broken || changed.length === 0}
+		>
+			{saving ? 'Saving' : 'Save chapters'}
+		</button>
 	{/snippet}
 </Modal>
 

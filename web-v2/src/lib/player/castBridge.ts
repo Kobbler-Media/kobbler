@@ -13,16 +13,23 @@ import { progressTarget, type PlayRequest } from './request.js';
  * one the receiver cannot open, so a session is opened for the receiver's own
  * codecs where the title allows; live and recordings reuse this one.
  */
-export async function castTo(engine: PlayerEngine, req: PlayRequest, meta: PlayMeta): Promise<string | null> {
+export async function castTo(
+	engine: PlayerEngine,
+	req: PlayRequest,
+	meta: PlayMeta
+): Promise<string | null> {
 	const current = engine.session;
 	if (!current) return null;
 	const position = engine.position;
 	engine.pause();
 	const { token } = await api.createPlaybackToken(24);
 	const capabilities = await receiverCapabilities(castState.device() ?? '');
-	const own = engine.managed && req.kind !== 'channel' && !req.debrid
-		? await openSession(req, { start: position, audio: engine.activeAudio, capabilities }).catch(() => null)
-		: null;
+	const own =
+		engine.managed && req.kind !== 'channel' && !req.debrid
+			? await openSession(req, { start: position, audio: engine.activeAudio, capabilities }).catch(
+					() => null
+				)
+			: null;
 	const target = progressTarget(req);
 	const mediaType: InitSessionPayload['mediaType'] =
 		req.kind === 'channel' ? 'live' : req.kind === 'recording' ? 'recording' : (target ?? 'movie');

@@ -23,12 +23,18 @@
 	<header>
 		<div class="head-text">
 			<h1>{title}</h1>
-			<p class="muted">{joinMeta(deviceTypeLabel(d.device_type), ownerName(d.user_id, data.users))}</p>
+			<p class="muted">
+				{joinMeta(deviceTypeLabel(d.device_type), ownerName(d.user_id, data.users))}
+			</p>
 		</div>
 		<div class="head-actions">
 			<label class="adv">
 				<span>Advanced</span>
-				<Switch checked={advanced.on} label="Show advanced settings" onchange={(v) => advanced.set(v)} />
+				<Switch
+					checked={advanced.on}
+					label="Show advanced settings"
+					onchange={(v) => advanced.set(v)}
+				/>
 			</label>
 			<DeviceActions device={d} onRemoved={() => goto(link('/settings/devices'))} />
 		</div>
@@ -36,7 +42,11 @@
 	<div class="sections">
 		<DeviceDetails device={d} users={data.users} activity={data.activity} />
 		{#if d.device_type === 'kindle'}
-			<SectionCard id="kindle" title="Kindle delivery" help="Books picked for this device are sent to the Kindles turned on here.">
+			<SectionCard
+				id="kindle"
+				title="Kindle delivery"
+				help="Books picked for this device are sent to the Kindles turned on here."
+			>
 				<KindleAccount deviceId={d.id} initial={data.kindle} />
 			</SectionCard>
 		{/if}

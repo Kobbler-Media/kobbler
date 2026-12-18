@@ -67,11 +67,31 @@ describe('summarizeNoStreams', () => {
 			{ errors: ['torrentio: GET https://x.example/abc123 timed out after 30s'] },
 			"We couldn't find a stream for this title. Some stream sources didn't answer, so trying again later may help."
 		],
-		['streaming that is not set up', { failed: new ApiError(400, 'Kobload Base URL not configured. Go to Settings') }, "Streaming isn't set up on this server yet."],
-		['a profile that may not stream it', { failed: new ApiError(404, 'not available on a Kids profile') }, "This title can't be streamed on this profile."],
-		['a forbidden profile', { failed: new ApiError(403, 'forbidden') }, "This title can't be streamed on this profile."],
-		['a search service that is down', { failed: new ApiError(502, 'error sending request for url (http://192.0.2.11:8080)') }, "The stream search service isn't answering. Try again in a moment."],
-		['no connection at all', { failed: new TypeError('Failed to fetch') }, "The stream search service isn't answering. Try again in a moment."]
+		[
+			'streaming that is not set up',
+			{ failed: new ApiError(400, 'Kobload Base URL not configured. Go to Settings') },
+			"Streaming isn't set up on this server yet."
+		],
+		[
+			'a profile that may not stream it',
+			{ failed: new ApiError(404, 'not available on a Kids profile') },
+			"This title can't be streamed on this profile."
+		],
+		[
+			'a forbidden profile',
+			{ failed: new ApiError(403, 'forbidden') },
+			"This title can't be streamed on this profile."
+		],
+		[
+			'a search service that is down',
+			{ failed: new ApiError(502, 'error sending request for url (http://192.0.2.11:8080)') },
+			"The stream search service isn't answering. Try again in a moment."
+		],
+		[
+			'no connection at all',
+			{ failed: new TypeError('Failed to fetch') },
+			"The stream search service isn't answering. Try again in a moment."
+		]
 	] as const)('%s', (_name, input, want) => {
 		expect(summarizeNoStreams(input)).toBe(want);
 	});

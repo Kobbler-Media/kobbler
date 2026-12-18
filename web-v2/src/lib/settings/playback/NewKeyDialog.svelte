@@ -1,5 +1,5 @@
 <script lang="ts">
-	import { Modal, copyText } from '@koblibs/ui';
+	import { Modal, copyText, errorText } from '@koblibs/ui';
 	import { invalidateAll } from '$app/navigation';
 	import { createStremioKey } from '#lib/api/discover.js';
 	import { addonUrl } from './stremio.js';
@@ -20,7 +20,7 @@
 			url = addonUrl(location.origin, key.api_key);
 			await invalidateAll();
 		} catch (err) {
-			error = err instanceof Error ? err.message : 'Could not create the key.';
+			error = errorText(err, 'Could not create the key.');
 		} finally {
 			busy = false;
 		}
@@ -30,8 +30,17 @@
 <Modal title={url ? 'Your addon address' : 'New addon key'} {onClose} width="480px">
 	{#if url}
 		<div class="form">
-			<p>Add this address in Stremio under Settings, Addons. Anyone with it can stream from this server, so keep it private.</p>
-			<input class="input" readonly value={url} aria-label="Addon address" onfocus={(e) => e.currentTarget.select()} />
+			<p>
+				Add this address in Stremio under Settings, Addons. Anyone with it can stream from this
+				server, so keep it private.
+			</p>
+			<input
+				class="input"
+				readonly
+				value={url}
+				aria-label="Addon address"
+				onfocus={(e) => e.currentTarget.select()}
+			/>
 		</div>
 	{:else}
 		<form id="stremio-key" class="form" onsubmit={submit}>
@@ -42,11 +51,24 @@
 	{/if}
 	{#snippet footer()}
 		{#if url}
-			<button type="button" class="btn btn-quiet" onclick={() => copyText(url, 'Addon address copied')}>Copy</button>
+			<button
+				type="button"
+				class="btn btn-quiet"
+				onclick={() => copyText(url, 'Addon address copied')}
+			>
+				Copy
+			</button>
 			<button type="button" class="btn btn-primary" onclick={onClose}>Done</button>
 		{:else}
 			<button type="button" class="btn btn-quiet" onclick={onClose} disabled={busy}>Cancel</button>
-			<button type="submit" form="stremio-key" class="btn btn-primary" disabled={busy || !name.trim()}>{busy ? 'Creating…' : 'Create key'}</button>
+			<button
+				type="submit"
+				form="stremio-key"
+				class="btn btn-primary"
+				disabled={busy || !name.trim()}
+			>
+				{busy ? 'Creating…' : 'Create key'}
+			</button>
 		{/if}
 	{/snippet}
 </Modal>

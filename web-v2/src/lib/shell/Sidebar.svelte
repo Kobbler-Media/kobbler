@@ -11,9 +11,19 @@
 
 	const path = $derived(routePath(page.route.id));
 	const primaryNav = $derived(forProfile(allPrimary, !!auth.me?.is_kids));
-	const allHrefs = $derived([...primaryNav, ...secondaryNav].flatMap((i) => [i.href, ...(i.children ?? []).map((c) => c.href)]));
+	const allHrefs = $derived(
+		[...primaryNav, ...secondaryNav].flatMap((i) => [
+			i.href,
+			...(i.children ?? []).map((c) => c.href)
+		])
+	);
 	const active = $derived(activeHref(path, allHrefs));
-	const topActive = $derived(activeHref(path, [...primaryNav, ...secondaryNav].map((i) => i.href)));
+	const topActive = $derived(
+		activeHref(
+			path,
+			[...primaryNav, ...secondaryNav].map((i) => i.href)
+		)
+	);
 </script>
 
 <nav class="sidebar" class:rail aria-label="Main">
@@ -41,7 +51,11 @@
 					<ul class="sub">
 						{#each item.children as child (child.href)}
 							<li>
-								<a href={link(child.href)} class="subitem" class:active={active === child.href && open}>
+								<a
+									href={link(child.href)}
+									class="subitem"
+									class:active={active === child.href && open}
+								>
 									{child.label}
 								</a>
 							</li>

@@ -1,6 +1,12 @@
 import { describe, expect, it } from 'vitest';
 import type { TranscriptBacklog } from '#lib/api/types.js';
-import { backlogLine, formatHours, refreshAction, refreshErrorText, refreshJobLine } from './transcripts.js';
+import {
+	backlogLine,
+	formatHours,
+	refreshAction,
+	refreshErrorText,
+	refreshJobLine
+} from './transcripts.js';
 
 const totals = (books: number, files: number, hours: number) => ({ books, files, hours });
 const backlog = (outdated: number, missing: number): TranscriptBacklog => ({
@@ -31,8 +37,14 @@ describe('refreshJobLine', () => {
 	it.each([
 		[{ id: 'j', status: 'pending', progress: null, result: null }, 'Waiting to start'],
 		[{ id: 'j', status: 'running', progress: 40, result: null }, '40% done'],
-		[{ id: 'j', status: 'running', progress: null, result: { batches: 2, remaining_hours: 12 } }, '0% done, batch 2, 12 hours left'],
-		[{ id: 'j', status: 'running', progress: 99, result: { remaining_hours: 0 } }, '99% done, 0 hours left']
+		[
+			{ id: 'j', status: 'running', progress: null, result: { batches: 2, remaining_hours: 12 } },
+			'0% done, batch 2, 12 hours left'
+		],
+		[
+			{ id: 'j', status: 'running', progress: 99, result: { remaining_hours: 0 } },
+			'99% done, 0 hours left'
+		]
 	])('%o', (job, want) => expect(refreshJobLine(job)).toBe(want));
 });
 
@@ -53,7 +65,11 @@ describe('refreshAction', () => {
 describe('refreshErrorText', () => {
 	it.each([
 		[409, 'Already running', 'A transcript run is already going.'],
-		[409, 'Transcription is disabled (transcript_mode=off)', 'Transcription is off. Turn it on above and save first.'],
+		[
+			409,
+			'Transcription is disabled (transcript_mode=off)',
+			'Transcription is off. Turn it on above and save first.'
+		],
 		[500, 'failed to enqueue', 'failed to enqueue']
 	])('%s %s', (status, msg, want) => expect(refreshErrorText(status, msg)).toBe(want));
 });

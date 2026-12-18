@@ -12,7 +12,9 @@
 	onDestroy(() => test.stop());
 
 	const help = $derived(
-		config.tts_enabled ? 'Reads the sentence with the saved voice and variation.' : 'Turn on read aloud and save before testing.'
+		config.tts_enabled
+			? 'Reads the sentence with the saved voice and variation.'
+			: 'Turn on read aloud and save before testing.'
 	);
 
 	function play() {
@@ -20,7 +22,10 @@
 		void test.play(sentence, async (signal) => {
 			const body = await streamSpeech(
 				sentence,
-				{ voice: config.tts_default_voice ?? undefined, temperature: config.tts_default_temperature ?? undefined },
+				{
+					voice: config.tts_default_voice ?? undefined,
+					temperature: config.tts_default_temperature ?? undefined
+				},
 				signal
 			);
 			return parseKobblerNdjson(body, { text: sentence });
@@ -31,12 +36,19 @@
 <SettingRow label="Test read aloud" {help} error={test.error} forId="tts-test-text" stack>
 	<textarea id="tts-test-text" class="input" rows="2" maxlength="4000" bind:value={text}></textarea>
 	{#if test.busy}
-		<button class="btn btn-quiet btn-sm" onclick={() => test.stop()}>{test.loading ? 'Starting…' : 'Stop'}</button>
+		<button class="btn btn-quiet btn-sm" onclick={() => test.stop()}>
+			{test.loading ? 'Starting…' : 'Stop'}
+		</button>
 	{:else}
 		<button class="btn btn-quiet btn-sm" disabled={!config.tts_enabled} onclick={play}>Play</button>
 	{/if}
 	{#if test.fa && test.fa.activeWordIndex >= 0}
-		<div class="words"><FaTranscript text={text.trim() || SAMPLE_SENTENCE} activeWordIndex={test.fa.activeWordIndex} /></div>
+		<div class="words">
+			<FaTranscript
+				text={text.trim() || SAMPLE_SENTENCE}
+				activeWordIndex={test.fa.activeWordIndex}
+			/>
+		</div>
 	{/if}
 </SettingRow>
 

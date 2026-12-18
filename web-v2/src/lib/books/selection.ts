@@ -1,5 +1,11 @@
 /** Click toggles one id; shift-click selects the range from the last click. */
-export function toggleSelection(selected: ReadonlySet<string>, order: string[], id: string, anchor: string | null, shift: boolean): { selected: Set<string>; anchor: string } {
+export function toggleSelection(
+	selected: ReadonlySet<string>,
+	order: string[],
+	id: string,
+	anchor: string | null,
+	shift: boolean
+): { selected: Set<string>; anchor: string } {
 	const next = new Set(selected);
 	const a = anchor ? order.indexOf(anchor) : -1;
 	const b = order.indexOf(id);

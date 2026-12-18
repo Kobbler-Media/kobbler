@@ -64,9 +64,11 @@ build-api:
 
 fmt-web:
 	npm --prefix web run format
+	npm --prefix web-v2 run format
 
 lint-web:
 	npm --prefix web run lint
+	npm --prefix web-v2 run lint
 
 check-web:
 	npm --prefix web run check

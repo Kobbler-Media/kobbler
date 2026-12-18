@@ -14,16 +14,39 @@ export interface CrewRow extends PersonRef {
 	job: string;
 }
 
-export const DEPARTMENTS = ['Directing', 'Writing', 'Production', 'Camera', 'Editing', 'Sound', 'Art', 'Costume & Make-Up', 'Visual Effects', 'Lighting', 'Crew'];
+export const DEPARTMENTS = [
+	'Directing',
+	'Writing',
+	'Production',
+	'Camera',
+	'Editing',
+	'Sound',
+	'Art',
+	'Costume & Make-Up',
+	'Visual Effects',
+	'Lighting',
+	'Crew'
+];
 
 export function castRows(cast: CastMember[] | undefined): CastRow[] {
 	return [...(cast ?? [])]
 		.sort((a, b) => (a.cast_order ?? Infinity) - (b.cast_order ?? Infinity))
-		.map((c) => ({ person_id: c.person_id, name: c.person_name, image: c.person_image_url, character: c.character_name ?? '' }));
+		.map((c) => ({
+			person_id: c.person_id,
+			name: c.person_name,
+			image: c.person_image_url,
+			character: c.character_name ?? ''
+		}));
 }
 
 export function crewRows(crew: CrewMember[] | undefined): CrewRow[] {
-	return (crew ?? []).map((c) => ({ person_id: c.person_id, name: c.person_name, image: null, department: c.department, job: c.job }));
+	return (crew ?? []).map((c) => ({
+		person_id: c.person_id,
+		name: c.person_name,
+		image: null,
+		department: c.department,
+		job: c.job
+	}));
 }
 
 /** Billing follows row order. The API keys cast by person, so a second row for one person is dropped. */
@@ -31,7 +54,11 @@ export function castInput(rows: CastRow[]): CastInput[] {
 	const seen = new Set<string>();
 	return rows
 		.filter((r) => !seen.has(r.person_id) && seen.add(r.person_id))
-		.map((r, i) => ({ person_id: r.person_id, character_name: r.character.trim() || null, cast_order: i }));
+		.map((r, i) => ({
+			person_id: r.person_id,
+			character_name: r.character.trim() || null,
+			cast_order: i
+		}));
 }
 
 export function crewInput(rows: CrewRow[]): CrewInput[] {

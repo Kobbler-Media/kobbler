@@ -12,7 +12,11 @@ export function ago(iso: string | null | undefined, now = Date.now()): string {
 	if (hours < 24) return `${hours}h ago`;
 	const days = Math.floor(hours / 24);
 	if (days < 7) return `${days}d ago`;
-	return new Date(t).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' });
+	return new Date(t).toLocaleDateString('en-GB', {
+		day: 'numeric',
+		month: 'short',
+		year: 'numeric'
+	});
 }
 
 /** Seconds left until an ISO instant, as "45s", "12m", "2h 5m"; null once past. */
@@ -27,5 +31,10 @@ export function until(iso: string | null | undefined, now = Date.now()): string 
 
 export function stamp(iso: string | null | undefined): string {
 	if (!iso) return '';
-	return new Date(iso).toLocaleString('en-GB', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
+	return new Date(iso).toLocaleString('en-GB', {
+		day: 'numeric',
+		month: 'short',
+		hour: '2-digit',
+		minute: '2-digit'
+	});
 }

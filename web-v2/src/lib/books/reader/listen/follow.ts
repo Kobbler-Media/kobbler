@@ -8,8 +8,13 @@ export interface SyncMark {
 }
 
 /** Sync points on the audiobook's own clock, earliest first. */
-export function syncMarks(points: ReadAlongSyncPoint[], globalFor: (fileId: string, seconds: number) => number): SyncMark[] {
-	return points.map((p) => ({ at: globalFor(p.audio_file_id, p.audio_seconds), cfi: p.ebook_cfi })).sort((a, b) => a.at - b.at);
+export function syncMarks(
+	points: ReadAlongSyncPoint[],
+	globalFor: (fileId: string, seconds: number) => number
+): SyncMark[] {
+	return points
+		.map((p) => ({ at: globalFor(p.audio_file_id, p.audio_seconds), cfi: p.ebook_cfi }))
+		.sort((a, b) => a.at - b.at);
 }
 
 /** The mark the narrator has most recently passed, or -1 before the first. */
@@ -37,7 +42,8 @@ export function followFrom(
 	points: ReadAlongSyncPoint[],
 	audioFileIds: string[]
 ): { fileId: string; seconds: number } | undefined {
-	if (position?.file_id && position.seconds != null) return { fileId: position.file_id, seconds: position.seconds };
+	if (position?.file_id && position.seconds != null)
+		return { fileId: position.file_id, seconds: position.seconds };
 	if (!pageCfi || !audioFileIds[0]) return undefined;
 	const before = (p: ReadAlongSyncPoint) => {
 		try {
@@ -46,5 +52,7 @@ export function followFrom(
 			return false;
 		}
 	};
-	return points.length > 0 && points.every(before) ? { fileId: audioFileIds[0], seconds: 0 } : undefined;
+	return points.length > 0 && points.every(before)
+		? { fileId: audioFileIds[0], seconds: 0 }
+		: undefined;
 }

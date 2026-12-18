@@ -407,7 +407,7 @@
             pinned: true,
             onSelect: handleWatchlistChange
           },
-          {
+          auth.canManageContent && {
             label: wanting ? `Wanting: ${wanting}` : 'Want this show',
             icon: wanting ? 'star' : 'star_outline',
             title: wanting ? 'Want nothing more' : 'Want all episodes',
@@ -415,13 +415,18 @@
             pinned: true,
             onSelect: () => onAutoWantChange(wanting ? 'none' : 'all')
           },
-          { label: 'Want Missing', icon: 'library_add', onSelect: onWantAllMissing },
-          anyWanted && {
-            label: 'Unwant All',
-            icon: 'playlist_remove',
-            title: 'Drop every outstanding want on this show',
-            onSelect: onUnwantAll
+          auth.canManageContent && {
+            label: 'Want Missing',
+            icon: 'library_add',
+            onSelect: onWantAllMissing
           },
+          auth.canManageContent &&
+            anyWanted && {
+              label: 'Unwant All',
+              icon: 'playlist_remove',
+              title: 'Drop every outstanding want on this show',
+              onSelect: onUnwantAll
+            },
           onBulkWatchToggle && {
             label: allWatched ? 'Mark Unwatched' : 'Mark Watched',
             icon: allWatched ? 'visibility_off' : 'visibility',
@@ -435,7 +440,7 @@
             },
           onAddSeason && { label: 'Add Season', icon: 'add', onSelect: onAddSeason }
         ]}
-        menuItems={SHOW_WANT_OPTIONS.map((o) => ({
+        menuItems={(auth.canManageContent ? SHOW_WANT_OPTIONS : []).map((o) => ({
           section: 'Want this show',
           label: o.label,
           checked: autoWantMode === o.value,

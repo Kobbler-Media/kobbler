@@ -9,7 +9,9 @@
 	import { moreSections } from '#lib/library/more.js';
 	import { toSortTotal } from '#lib/settings/roots/sort/folders.js';
 
-	const sections = $derived(moreSections({ canManage: auth.canManage, isAdmin: auth.isAdmin, isKids: auth.isKids }));
+	const sections = $derived(
+		moreSections({ canManage: auth.canManage, isAdmin: auth.isAdmin, isKids: auth.isKids })
+	);
 	const s = $derived(status.stats);
 
 	function badge(href: string): string | null {
@@ -57,7 +59,11 @@
 
 	<section>
 		<ul>
-			<li><button onclick={signOut}><LogOut size={20} aria-hidden="true" /><span class="label">Sign out</span></button></li>
+			<li>
+				<button onclick={signOut}>
+					<LogOut size={20} aria-hidden="true" /><span class="label">Sign out</span>
+				</button>
+			</li>
 		</ul>
 	</section>
 </div>

@@ -15,5 +15,13 @@ export async function load({ url }) {
 		must(getLivetvChannels(lineupQuery(filters))),
 		must(getLivetvChannels({ limit: 1 }))
 	]);
-	return { tuners: tuners.items, leases, channels: list.items, total: list.total, facets: all.facets, everything: all.total, filters };
+	return {
+		tuners: tuners.items,
+		leases,
+		channels: list.items,
+		total: list.total,
+		facets: all.facets,
+		everything: all.total,
+		filters
+	};
 }

@@ -20,11 +20,22 @@
 		after?: Snippet<[number]>;
 	}
 
-	let { paragraphs, lines, byId, current = null, focus = null, clickable, label, onLine, after }: Props = $props();
+	let {
+		paragraphs,
+		lines,
+		byId,
+		current = null,
+		focus = null,
+		clickable,
+		label,
+		onLine,
+		after
+	}: Props = $props();
 
 	const rows = $derived.by(() => {
 		const bySegment = new Map<number, TextLine[]>();
-		for (const l of lines) bySegment.set(l.segment_index, [...(bySegment.get(l.segment_index) ?? []), l]);
+		for (const l of lines)
+			bySegment.set(l.segment_index, [...(bySegment.get(l.segment_index) ?? []), l]);
 		return paragraphs.map((p, i) => {
 			const own = bySegment.get(p.segment_index) ?? [];
 			const hasCurrent = own.some((l) => lineKey(l) === current && isOpen(l));
@@ -32,7 +43,12 @@
 				...p,
 				newChapter: i > 0 && p.chapter_index !== paragraphs[i - 1].chapter_index,
 				hasCurrent,
-				labels: hasCurrent ? [{ key: 'current', name: 'This line', hue: null }, ...paraLabels(own, byId).filter((x) => x.key !== 'open')] : paraLabels(own, byId),
+				labels: hasCurrent
+					? [
+							{ key: 'current', name: 'This line', hue: null },
+							...paraLabels(own, byId).filter((x) => x.key !== 'open')
+						]
+					: paraLabels(own, byId),
 				pieces: cutQuotes(p.text, own)
 			};
 		});
@@ -46,11 +62,19 @@
 
 <div class="text">
 	{#each rows as p (p.segment_index)}
-		{#if p.newChapter && p.chapter_index !== null}<p class="chapter">Chapter {p.chapter_index + 1}</p>{/if}
+		{#if p.newChapter && p.chapter_index !== null}<p class="chapter">
+				Chapter {p.chapter_index + 1}
+			</p>{/if}
 		<div class="para" class:here={p.hasCurrent}>
 			<div class="labels">
 				{#each p.labels as lb (lb.key)}
-					<span class="label" class:open={lb.key === 'open'} class:current={lb.key === 'current'} class:quiet={lb.hue === null} style:--hue={lb.hue}>
+					<span
+						class="label"
+						class:open={lb.key === 'open'}
+						class:current={lb.key === 'current'}
+						class:quiet={lb.hue === null}
+						style:--hue={lb.hue}
+					>
 						{#if lb.hue !== null}<span class="dot"></span>{/if}<span class="lname">{lb.name}</span>
 					</span>
 				{/each}
@@ -64,22 +88,34 @@
 						{#if clickable(l)}
 							<button
 								type="button"
-								class="q {who === 'open' ? 'open' : who === 'narration' || who === 'not_speech' ? 'plain' : 'said'}"
+								class="q {who === 'open'
+									? 'open'
+									: who === 'narration' || who === 'not_speech'
+										? 'plain'
+										: 'said'}"
 								class:current={k === current}
 								class:dim={dim(l)}
 								style:--hue={labelOf(who, byId).hue}
 								aria-label={label(l)}
 								data-line={k}
-								onclick={() => onLine(l)}>{piece.text}</button
+								onclick={() => onLine(l)}
 							>
+								{piece.text}
+							</button>
 						{:else}
 							<span
-								class="q {who === 'open' ? 'open' : who === 'narration' || who === 'not_speech' ? 'plain' : 'said'}"
+								class="q {who === 'open'
+									? 'open'
+									: who === 'narration' || who === 'not_speech'
+										? 'plain'
+										: 'said'}"
 								class:current={k === current}
 								class:dim={dim(l)}
 								style:--hue={labelOf(who, byId).hue}
-								data-line={k}>{piece.text}</span
+								data-line={k}
 							>
+								{piece.text}
+							</span>
 						{/if}
 					{:else}
 						<span class="narr" class:dim={dim(undefined)}>{piece.text}</span>

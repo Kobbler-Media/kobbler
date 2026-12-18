@@ -1,7 +1,13 @@
 <script lang="ts">
 	import { goto, invalidateAll } from '$app/navigation';
 	import * as api from '#lib/api/index.js';
-	import type { TracksResponse, TvEpisode, TvEpisodeFile, TvSeason, TvShow } from '#lib/api/types.js';
+	import type {
+		TracksResponse,
+		TvEpisode,
+		TvEpisodeFile,
+		TvSeason,
+		TvShow
+	} from '#lib/api/types.js';
 	import { ManageCard, Confirm, StatusPill, toasts } from '@koblibs/ui';
 	import ReleaseDialog from '#lib/acquire/ReleaseDialog.svelte';
 	import { route } from '#lib/shell/link.js';
@@ -22,7 +28,13 @@
 		show,
 		files,
 		tracks
-	}: { episode: TvEpisode; season: TvSeason; show: TvShow; files: TvEpisodeFile[]; tracks: TracksResponse | null } = $props();
+	}: {
+		episode: TvEpisode;
+		season: TvSeason;
+		show: TvShow;
+		files: TvEpisodeFile[];
+		tracks: TracksResponse | null;
+	} = $props();
 
 	let busy = $state('');
 	let releases = $state(false);
@@ -54,13 +66,45 @@
 		<div class="btns">
 			{#if !e.is_in_library}
 				{#if wanted}
-					<button class="btn btn-quiet btn-sm" disabled={!!busy} onclick={() => run('want', () => api.unwantEpisode(e.id), 'Removed from Wanted', 'Could not update Wanted')}>Remove from Wanted</button>
+					<button
+						class="btn btn-quiet btn-sm"
+						disabled={!!busy}
+						onclick={() =>
+							run(
+								'want',
+								() => api.unwantEpisode(e.id),
+								'Removed from Wanted',
+								'Could not update Wanted'
+							)}
+					>
+						Remove from Wanted
+					</button>
 				{:else}
-					<button class="btn btn-quiet btn-sm" disabled={!!busy} onclick={() => run('want', () => api.wantEpisode(e.id), 'Added to Wanted', 'Could not update Wanted')}>Add to Wanted</button>
+					<button
+						class="btn btn-quiet btn-sm"
+						disabled={!!busy}
+						onclick={() =>
+							run(
+								'want',
+								() => api.wantEpisode(e.id),
+								'Added to Wanted',
+								'Could not update Wanted'
+							)}
+					>
+						Add to Wanted
+					</button>
 				{/if}
 			{/if}
-			<button class="btn btn-quiet btn-sm" onclick={() => (releases = true)}>Search releases</button>
-			{#if files.length}<button class="btn btn-quiet btn-sm" disabled={!!busy} onclick={() => (confirmReject = true)}>Reject this download…</button>{/if}
+			<button class="btn btn-quiet btn-sm" onclick={() => (releases = true)}>
+				Search releases
+			</button>
+			{#if files.length}<button
+					class="btn btn-quiet btn-sm"
+					disabled={!!busy}
+					onclick={() => (confirmReject = true)}
+				>
+					Reject this download…
+				</button>{/if}
 		</div>
 	</ManageCard>
 
@@ -73,10 +117,14 @@
 					<li>
 						<FileCopy file={f} />
 						<div class="btns">
-							{#if f.available}<a class="btn btn-quiet btn-sm" href={playHref + `?file=${f.id}`}>Play</a>{/if}
+							{#if f.available}<a class="btn btn-quiet btn-sm" href={playHref + `?file=${f.id}`}>
+									Play
+								</a>{/if}
 							<button class="btn btn-quiet btn-sm" onclick={() => (moving = f)}>Move…</button>
 							<button class="btn btn-quiet btn-sm" onclick={() => (replacing = f)}>Replace…</button>
-							<button class="btn btn-quiet btn-sm danger-text" onclick={() => (deleting = f)}>Delete…</button>
+							<button class="btn btn-quiet btn-sm danger-text" onclick={() => (deleting = f)}>
+								Delete…
+							</button>
 						</div>
 					</li>
 				{/each}
@@ -87,18 +135,33 @@
 	{#if files.length}
 		<ManageCard title="Subtitles">
 			<SubtitleTracks {tracks} />
-			<div class="btns"><button class="btn btn-quiet btn-sm" onclick={() => (subs = true)}>Find subtitles…</button></div>
+			<div class="btns">
+				<button class="btn btn-quiet btn-sm" onclick={() => (subs = true)}>Find subtitles…</button>
+			</div>
 		</ManageCard>
 	{/if}
 
 	<ManageCard title="Details">
-		<div class="still"><ArtUpload label="Still" current={e.still_url} ratio="16 / 9" upload={(f) => api.uploadEpisodeStill(e.id, f)} /></div>
-		<div class="btns"><button class="btn btn-quiet btn-sm" onclick={() => (editing = true)}>Edit episode…</button></div>
+		<div class="still">
+			<ArtUpload
+				label="Still"
+				current={e.still_url}
+				ratio="16 / 9"
+				upload={(f) => api.uploadEpisodeStill(e.id, f)}
+			/>
+		</div>
+		<div class="btns">
+			<button class="btn btn-quiet btn-sm" onclick={() => (editing = true)}>Edit episode…</button>
+		</div>
 	</ManageCard>
 
 	<ManageCard title="Remove">
 		<p class="muted small">Removes {code} from the season, with its file.</p>
-		<div class="btns"><button class="btn btn-quiet btn-sm danger-text" onclick={() => (confirmDelete = true)}>Delete episode…</button></div>
+		<div class="btns">
+			<button class="btn btn-quiet btn-sm danger-text" onclick={() => (confirmDelete = true)}>
+				Delete episode…
+			</button>
+		</div>
 	</ManageCard>
 </div>
 
@@ -112,13 +175,27 @@
 			await api.queueEpisodeRelease(e.id, r as unknown as Record<string, unknown>, source);
 			await invalidateAll();
 		}}
-		wantFn={e.is_in_library || wanted ? undefined : async () => { await api.wantEpisode(e.id); await invalidateAll(); }}
+		wantFn={e.is_in_library || wanted
+			? undefined
+			: async () => {
+					await api.wantEpisode(e.id);
+					await invalidateAll();
+				}}
 		onClose={() => (releases = false)}
 	/>
 {/if}
-{#if editing}<EpisodeDialog seasonId={season.id} episode={e} onClose={() => (editing = false)} />{/if}
+{#if editing}<EpisodeDialog
+		seasonId={season.id}
+		episode={e}
+		onClose={() => (editing = false)}
+	/>{/if}
 {#if subs}<SubtitleDialog episodeId={e.id} {files} onClose={() => (subs = false)} />{/if}
-{#if moving}<MoveFileDialog episode={e} file={moving} {season} onClose={() => (moving = null)} />{/if}
+{#if moving}<MoveFileDialog
+		episode={e}
+		file={moving}
+		{season}
+		onClose={() => (moving = null)}
+	/>{/if}
 {#if deleting}
 	{@const f = deleting}
 	<Confirm

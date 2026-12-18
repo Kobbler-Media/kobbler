@@ -15,7 +15,14 @@
 		idle?: Snippet;
 	}
 
-	let { characters, label = 'Find anyone in the cast', disabled = false, autofocus = false, onPick, idle }: Props = $props();
+	let {
+		characters,
+		label = 'Find anyone in the cast',
+		disabled = false,
+		autofocus = false,
+		onPick,
+		idle
+	}: Props = $props();
 
 	const MOST = 30;
 	let query = $state('');
@@ -51,19 +58,19 @@
 	{#if idle && !query.trim()}
 		{@render idle()}
 	{:else}
-	<ul class="list">
-		{#each found as c (c.id)}
-			<li>
-				<button type="button" class="who" {disabled} onclick={() => onPick(c)}>
-					<span class="dot" style:--hue={speakerHue(c.id)}></span>
-					<span class="name">{c.name}</span>
-					<span class="n">{c.line_count === 1 ? '1 line' : `${c.line_count} lines`}</span>
-				</button>
-			</li>
-		{:else}
-			<li class="none">Nobody called “{query}”.</li>
-		{/each}
-	</ul>
+		<ul class="list">
+			{#each found as c (c.id)}
+				<li>
+					<button type="button" class="who" {disabled} onclick={() => onPick(c)}>
+						<span class="dot" style:--hue={speakerHue(c.id)}></span>
+						<span class="name">{c.name}</span>
+						<span class="n">{c.line_count === 1 ? '1 line' : `${c.line_count} lines`}</span>
+					</button>
+				</li>
+			{:else}
+				<li class="none">Nobody called “{query}”.</li>
+			{/each}
+		</ul>
 	{/if}
 </div>
 

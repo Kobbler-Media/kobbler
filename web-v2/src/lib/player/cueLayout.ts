@@ -9,7 +9,11 @@ const PANEL_SIZE = 60;
  * clear of the controls while they show, and left of centre while the side
  * panel covers the right. Null leaves the browser's default layout.
  */
-export function cueLayout(crop: CuePlacement | null, controls: boolean, panel: boolean): CuePlacement | null {
+export function cueLayout(
+	crop: CuePlacement | null,
+	controls: boolean,
+	panel: boolean
+): CuePlacement | null {
 	if (!controls && !panel) return crop;
 	const base = crop ?? { line: 94, position: 50, size: 100 };
 	return {

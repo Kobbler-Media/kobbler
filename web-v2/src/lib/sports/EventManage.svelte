@@ -8,7 +8,17 @@
 	import { isActivelyWanted, statusPill } from '#lib/media/status.js';
 	import { eventLabel, sortedEvents } from './sports.js';
 
-	let { event: e, files, season, onreleases }: { event: TvEpisode; files: TvEpisodeFile[]; season: TvSeason; onreleases: () => void } = $props();
+	let {
+		event: e,
+		files,
+		season,
+		onreleases
+	}: {
+		event: TvEpisode;
+		files: TvEpisodeFile[];
+		season: TvSeason;
+		onreleases: () => void;
+	} = $props();
 
 	let busy = $state('');
 	let deleting = $state<TvEpisodeFile | null>(null);
@@ -48,18 +58,46 @@
 
 <div class="grid">
 	<ManageCard title="Acquisition">
-		<div>{#if pill}<StatusPill {...pill} />{:else}<span class="muted">Not wanted</span>{/if}</div>
+		<div>
+			{#if pill}<StatusPill {...pill} />{:else}<span class="muted">Not wanted</span>{/if}
+		</div>
 		<div class="btns">
 			{#if !e.is_in_library}
 				{#if wanted}
-					<button class="btn btn-quiet btn-sm" disabled={!!busy} onclick={() => act('want', () => api.unwantSportsEvent(e.id), 'Removed from Wanted')}>Remove from Wanted</button>
+					<button
+						class="btn btn-quiet btn-sm"
+						disabled={!!busy}
+						onclick={() => act('want', () => api.unwantSportsEvent(e.id), 'Removed from Wanted')}
+					>
+						Remove from Wanted
+					</button>
 				{:else}
-					<button class="btn btn-quiet btn-sm" disabled={!!busy} onclick={() => act('want', () => api.wantSportsEvent(e.id), 'Added to Wanted')}>Add to Wanted</button>
+					<button
+						class="btn btn-quiet btn-sm"
+						disabled={!!busy}
+						onclick={() => act('want', () => api.wantSportsEvent(e.id), 'Added to Wanted')}
+					>
+						Add to Wanted
+					</button>
 				{/if}
 			{/if}
 			<button class="btn btn-quiet btn-sm" onclick={onreleases}>Search releases</button>
 			{#if e.want_status === 'downloading' || e.want_status === 'ingesting'}
-				<button class="btn btn-quiet btn-sm" disabled={!!busy} onclick={() => act('reject', async () => { await api.rejectDownload('tv_episode', e.id); onreleases(); }, 'Download rejected')}>Reject this download and search again</button>
+				<button
+					class="btn btn-quiet btn-sm"
+					disabled={!!busy}
+					onclick={() =>
+						act(
+							'reject',
+							async () => {
+								await api.rejectDownload('tv_episode', e.id);
+								onreleases();
+							},
+							'Download rejected'
+						)}
+				>
+					Reject this download and search again
+				</button>
 			{/if}
 		</div>
 	</ManageCard>
@@ -72,11 +110,28 @@
 				{#each files as f (f.id)}
 					<li>
 						<div class="path" title={f.file_path}>{f.file_path}</div>
-						<div class="muted small">{joinMeta(f.quality, f.format?.toUpperCase(), formatBytes(f.file_size), f.available ? null : 'missing on disk')}</div>
+						<div class="muted small">
+							{joinMeta(
+								f.quality,
+								f.format?.toUpperCase(),
+								formatBytes(f.file_size),
+								f.available ? null : 'missing on disk'
+							)}
+						</div>
 						<div class="btns">
-							{#if siblings.length}<button class="btn btn-quiet btn-sm" onclick={() => { moving = f; target = siblings[0].id; }}>Move to another event</button>{/if}
+							{#if siblings.length}<button
+									class="btn btn-quiet btn-sm"
+									onclick={() => {
+										moving = f;
+										target = siblings[0].id;
+									}}
+								>
+									Move to another event
+								</button>{/if}
 							<button class="btn btn-quiet btn-sm" onclick={() => (replacing = f)}>Replace</button>
-							<button class="btn btn-quiet btn-sm danger" onclick={() => (deleting = f)}>Delete</button>
+							<button class="btn btn-quiet btn-sm danger" onclick={() => (deleting = f)}>
+								Delete
+							</button>
 						</div>
 					</li>
 				{/each}
@@ -85,14 +140,51 @@
 	</ManageCard>
 
 	<ManageCard title="Details">
-		<label class="col"><span class="muted small">Name</span><input class="input" bind:value={title} /></label>
+		<label class="col">
+			<span class="muted small">Name</span><input class="input" bind:value={title} />
+		</label>
 		<div class="pair">
-			<label class="col"><span class="muted small">Date</span><input class="input" type="date" bind:value={airDate} /></label>
-			<label class="col"><span class="muted small">Minutes</span><input class="input" type="number" min="0" bind:value={runtime} /></label>
+			<label class="col">
+				<span class="muted small">Date</span><input
+					class="input"
+					type="date"
+					bind:value={airDate}
+				/>
+			</label>
+			<label class="col">
+				<span class="muted small">Minutes</span><input
+					class="input"
+					type="number"
+					min="0"
+					bind:value={runtime}
+				/>
+			</label>
 		</div>
-		<label class="col"><span class="muted small">Description</span><textarea class="input" rows="3" bind:value={description}></textarea></label>
+		<label class="col">
+			<span class="muted small">Description</span><textarea
+				class="input"
+				rows="3"
+				bind:value={description}></textarea>
+		</label>
 		<div class="btns">
-			<button class="btn btn-quiet btn-sm" disabled={!!busy} onclick={() => act('details', () => api.updateSportsEvent(e.id, { title: title.trim() || null, description: description.trim() || null, air_date: airDate || null, runtime }), 'Event saved')}>Save event</button>
+			<button
+				class="btn btn-quiet btn-sm"
+				disabled={!!busy}
+				onclick={() =>
+					act(
+						'details',
+						() =>
+							api.updateSportsEvent(e.id, {
+								title: title.trim() || null,
+								description: description.trim() || null,
+								air_date: airDate || null,
+								runtime
+							}),
+						'Event saved'
+					)}
+			>
+				Save event
+			</button>
 		</div>
 	</ManageCard>
 </div>
@@ -100,7 +192,8 @@
 {#if moving}
 	{@const f = moving}
 	<Modal title="Move this file" onClose={() => (moving = null)} width="460px">
-		<label class="col"><span class="muted small">Move it to the event it really belongs to</span>
+		<label class="col">
+			<span class="muted small">Move it to the event it really belongs to</span>
 			<select class="select" bind:value={target}>
 				{#each siblings as s (s.id)}<option value={s.id}>{eventLabel(s)}</option>{/each}
 			</select>
@@ -122,8 +215,10 @@
 					} finally {
 						busy = '';
 					}
-				}}>Move file</button
+				}}
 			>
+				Move file
+			</button>
 		{/snippet}
 	</Modal>
 {/if}

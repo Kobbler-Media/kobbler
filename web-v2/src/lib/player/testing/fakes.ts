@@ -85,7 +85,11 @@ export function fakeHlsClass() {
 			FRAG_BUFFERED: 'hlsFragBuffered',
 			INIT_PTS_FOUND: 'hlsInitPtsFound'
 		};
-		static ErrorTypes = { NETWORK_ERROR: 'networkError', MEDIA_ERROR: 'mediaError', OTHER_ERROR: 'otherError' };
+		static ErrorTypes = {
+			NETWORK_ERROR: 'networkError',
+			MEDIA_ERROR: 'mediaError',
+			OTHER_ERROR: 'otherError'
+		};
 		static isSupported() {
 			return true;
 		}
@@ -158,7 +162,12 @@ export function deps(over: Partial<EngineDeps> & { hls?: HlsClass | null } = {})
 	const status: SessionStatusResult = { kind: 'missing' };
 	return {
 		open: async () => session(),
-		seek: async (_sid, t) => ({ seek_generation: 1, from_cache: false, start_time: t, sub_segment_offset: 0 }),
+		seek: async (_sid, t) => ({
+			seek_generation: 1,
+			from_cache: false,
+			start_time: t,
+			sub_segment_offset: 0
+		}),
 		switchAudio: async () => session(),
 		destroy: async () => {},
 		heartbeat: async () => true,

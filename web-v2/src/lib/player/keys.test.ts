@@ -2,8 +2,11 @@ import { describe, expect, it } from 'vitest';
 import { keyAction } from './keys.js';
 
 const el = (tagName: string, type = '') => ({ tagName, type }) as unknown as EventTarget;
-const k = (key: string, mods: Partial<{ ctrlKey: boolean; metaKey: boolean; altKey: boolean }> = {}, target: EventTarget | null = null) =>
-	keyAction({ key, ctrlKey: false, metaKey: false, altKey: false, target, ...mods });
+const k = (
+	key: string,
+	mods: Partial<{ ctrlKey: boolean; metaKey: boolean; altKey: boolean }> = {},
+	target: EventTarget | null = null
+) => keyAction({ key, ctrlKey: false, metaKey: false, altKey: false, target, ...mods });
 
 describe('keyAction (#20)', () => {
 	it.each([
@@ -33,7 +36,9 @@ describe('keyAction (#20)', () => {
 	it('does not steal typing', () => {
 		expect(k('f', {}, el('INPUT', 'text'))).toBeNull();
 		expect(k(' ', {}, el('TEXTAREA'))).toBeNull();
-		expect(k('m', {}, { tagName: 'DIV', isContentEditable: true } as unknown as EventTarget)).toBeNull();
+		expect(
+			k('m', {}, { tagName: 'DIV', isContentEditable: true } as unknown as EventTarget)
+		).toBeNull();
 	});
 
 	it('lets space press a focused button and arrows move a slider', () => {

@@ -45,7 +45,12 @@
 	<ConfigSection id="livetvGuide" config={data.config}>
 		{#snippet after()}
 			{#if data.tuners.length}
-				<ActionRow label="Sync guide now" help="Fetches the latest programme listings from every tuner." button="Sync now" run={syncAllGuides} />
+				<ActionRow
+					label="Sync guide now"
+					help="Fetches the latest programme listings from every tuner."
+					button="Sync now"
+					run={syncAllGuides}
+				/>
 			{/if}
 		{/snippet}
 	</ConfigSection>

@@ -27,10 +27,21 @@
 		{@const tile = bookTile(b, meta)}
 		<li>
 			{#if selecting}
-				<button class="pick" aria-pressed={selected.has(b.id)} aria-label="Select {b.title}" onclick={(e) => onToggle?.(b.id, e)}>
+				<button
+					class="pick"
+					aria-pressed={selected.has(b.id)}
+					aria-label="Select {b.title}"
+					onclick={(e) => onToggle?.(b.id, e)}
+				>
 					<Art src={tile.poster} alt="" ratio="2 / 3" seed={tile.title} />
-					<span class="scrim"><span class="t">{tile.title}</span>{#if tile.meta}<span class="m">{tile.meta}</span>{/if}</span>
-					<span class="box">{#if selected.has(b.id)}<Check size={16} strokeWidth={3} />{/if}</span>
+					<span class="scrim">
+						<span class="t">{tile.title}</span>{#if tile.meta}<span class="m">
+								{tile.meta}
+							</span>{/if}
+					</span>
+					<span class="box">
+						{#if selected.has(b.id)}<Check size={16} strokeWidth={3} />{/if}
+					</span>
 				</button>
 			{:else}
 				<PosterCard {tile} {showStatus} />

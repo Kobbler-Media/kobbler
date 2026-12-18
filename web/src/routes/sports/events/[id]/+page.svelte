@@ -1,4 +1,6 @@
 <script lang="ts">
+  import { getAuthState } from '#lib/stores/auth.svelte.js';
+  const authState = getAuthState();
   import { onMount } from 'svelte';
   import { page } from '$app/state';
   import { goto } from '$app/navigation';
@@ -437,23 +439,25 @@
               onSelect: toggleWatched
             },
 
-            isActivelyWanted(event!.want_status)
-              ? {
-                  label: 'Remove from Wanted',
-                  icon: 'close',
-                  onSelect: handleUnwant
-                }
-              : !event!.is_in_library && {
-                  label: 'Want',
-                  icon: 'bookmark_add',
-                  tone: 'primary',
-                  onSelect: handleWant
-                },
-            stats.stats.kobload_configured && {
-              label: 'Search Releases',
-              icon: 'search',
-              onSelect: () => (showReleaseSearch = true)
-            },
+            authState.canManageContent &&
+              (isActivelyWanted(event!.want_status)
+                ? {
+                    label: 'Remove from Wanted',
+                    icon: 'close',
+                    onSelect: handleUnwant
+                  }
+                : !event!.is_in_library && {
+                    label: 'Want',
+                    icon: 'bookmark_add',
+                    tone: 'primary',
+                    onSelect: handleWant
+                  }),
+            authState.canManageContent &&
+              stats.stats.kobload_configured && {
+                label: 'Search Releases',
+                icon: 'search',
+                onSelect: () => (showReleaseSearch = true)
+              },
             {
               label: 'Delete',
               icon: 'delete',
@@ -526,7 +530,7 @@
               onDelete={handleDeleteFile}
               onMove={handleMoveFile}
               onReplace={handleReplace}
-              onSearchReleases={stats.stats.kobload_configured
+              onSearchReleases={authState.canManageContent && stats.stats.kobload_configured
                 ? () => (showReleaseSearch = true)
                 : undefined}
               onRejectAndResearch={handleRejectAndResearch}

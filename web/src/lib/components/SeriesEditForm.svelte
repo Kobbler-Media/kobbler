@@ -1,4 +1,6 @@
 <script lang="ts">
+  import { getAuthState } from '#lib/stores/auth.svelte.js';
+  const authState = getAuthState();
   /**
    * SeriesEditForm - Rich form for creating/editing series.
    * Works in both create mode (no existing series) and edit mode.
@@ -444,14 +446,16 @@
             </div>
           {/if}
 
-          <div class="field-group">
-            <label class="field-label" for="auto-want-select">Want this series</label>
-            <SearchSelect
-              id="auto-want-select"
-              items={SERIES_WANT_OPTIONS}
-              bind:value={autoWantMode}
-            />
-          </div>
+          {#if authState.canManageContent}
+            <div class="field-group">
+              <label class="field-label" for="auto-want-select">Want this series</label>
+              <SearchSelect
+                id="auto-want-select"
+                items={SERIES_WANT_OPTIONS}
+                bind:value={autoWantMode}
+              />
+            </div>
+          {/if}
         </div>
       </div>
     </div>

@@ -2592,7 +2592,7 @@ export async function getNextEpisode(
   episodeId: string
 ): Promise<import('#lib/types.js').NextEpisodeInfo | null> {
   try {
-    return await request(`/api/v1/admin/tv/episodes/${episodeId}/next`);
+    return (await request(`/api/v1/admin/tv/episodes/${episodeId}/next`)) ?? null;
   } catch {
     return null;
   }

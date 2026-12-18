@@ -22,7 +22,10 @@
 	{#if tile.tag}<span class="tag">{tile.tag}</span>{/if}
 	{#if showStatus && tile.status}
 		<span class="status" title={tile.status === 'library' ? 'In your library' : 'Wanted'}>
-			{#if tile.status === 'library'}<Check size={14} strokeWidth={2.6} />{:else}<BookmarkIcon size={13} strokeWidth={2.4} />{/if}
+			{#if tile.status === 'library'}<Check size={14} strokeWidth={2.6} />{:else}<BookmarkIcon
+					size={13}
+					strokeWidth={2.4}
+				/>{/if}
 		</span>
 	{/if}
 	<span class="scrim">
@@ -41,7 +44,9 @@
 		border-radius: var(--r2);
 		overflow: hidden;
 		scroll-snap-align: start;
-		transition: transform 0.2s var(--ease), box-shadow 0.2s;
+		transition:
+			transform 0.2s var(--ease),
+			box-shadow 0.2s;
 	}
 	.poster:hover,
 	.poster:focus-visible {

@@ -3,7 +3,8 @@
 	import Circle from '@lucide/svelte/icons/circle';
 	import { voiceGroup, voiceNote, type VoiceStep } from './castReview.js';
 
-	let { steps, at, onSelect }: { steps: VoiceStep[]; at: number; onSelect: (i: number) => void } = $props();
+	let { steps, at, onSelect }: { steps: VoiceStep[]; at: number; onSelect: (i: number) => void } =
+		$props();
 </script>
 
 <nav class="rail" aria-label="Voices">
@@ -11,7 +12,14 @@
 		{#if i === 0 || voiceGroup(steps[i - 1]) !== voiceGroup(s)}
 			<p class="group">{voiceGroup(s)}</p>
 		{/if}
-		<button type="button" class="item" class:active={i === at} class:approved={s.approved} aria-current={i === at ? 'true' : undefined} onclick={() => onSelect(i)}>
+		<button
+			type="button"
+			class="item"
+			class:active={i === at}
+			class:approved={s.approved}
+			aria-current={i === at ? 'true' : undefined}
+			onclick={() => onSelect(i)}
+		>
 			{#if s.approved}<CircleCheck size={16} />{:else}<Circle size={16} />{/if}
 			<span class="label">
 				<span class="name">{s.character.name}</span>

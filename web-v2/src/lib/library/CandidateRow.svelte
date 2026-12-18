@@ -2,9 +2,19 @@
 	import Plus from '@lucide/svelte/icons/plus';
 	import Art from '#lib/ui/Art.svelte';
 	import { joinMeta } from '#lib/media/format.js';
-	import { candidateDetail, candidateImage, candidateLibraryHref, candidateYear, type Candidate } from './addFlows.js';
+	import {
+		candidateDetail,
+		candidateImage,
+		candidateLibraryHref,
+		candidateYear,
+		type Candidate
+	} from './addFlows.js';
 
-	let { c, busy = false, onadd }: { c: Candidate; busy?: boolean; onadd: (c: Candidate) => void } = $props();
+	let {
+		c,
+		busy = false,
+		onadd
+	}: { c: Candidate; busy?: boolean; onadd: (c: Candidate) => void } = $props();
 
 	const KIND = { movie: 'Movie', tv: 'TV series', book: 'Book' } as const;
 	const href = $derived(candidateLibraryHref(c));

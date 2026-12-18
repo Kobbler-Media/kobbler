@@ -19,12 +19,18 @@
 		domain={book ? 'books' : 'video'}
 		kinds={book ? ['book', 'audiobook'] : ['movie']}
 		useLabel={(s) => (s.libraryId ? 'Open it' : `Add this ${mode}`)}
-		outcome={(s) => (s.libraryId ? 'Already in your library. This opens it.' : book ? `Adds ${s.primary.title} as wanted.` : `Adds ${s.primary.title} to your library.`)}
+		outcome={(s) =>
+			s.libraryId
+				? 'Already in your library. This opens it.'
+				: book
+					? `Adds ${s.primary.title} as wanted.`
+					: `Adds ${s.primary.title} to your library.`}
 		onmanual={() => (manual = true)}
 		onuse={async (s) => {
 			try {
 				const href = await addSelection(s);
-				if (!s.libraryId) toasts.show(book ? `Added ${s.primary.title} as wanted` : `Added ${s.primary.title}`);
+				if (!s.libraryId)
+					toasts.show(book ? `Added ${s.primary.title} as wanted` : `Added ${s.primary.title}`);
 				onClose();
 				await goto(href);
 			} catch (e) {

@@ -4,6 +4,9 @@ import { loadRecordings } from '#lib/livetv/loadRecordings.js';
 import { forTunerProfiles } from '#lib/livetv/sources.js';
 
 export async function load() {
-	const [recs, leases] = await Promise.all([loadRecordings(), must(forTunerProfiles(() => getLivetvLeases(), null))]);
+	const [recs, leases] = await Promise.all([
+		loadRecordings(),
+		must(forTunerProfiles(() => getLivetvLeases(), null))
+	]);
 	return { ...recs, leases };
 }

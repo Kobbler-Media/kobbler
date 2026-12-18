@@ -9,9 +9,23 @@
 		type NotificationAgentType
 	} from '#lib/api/notifications.js';
 	import DialogForm from './DialogForm.svelte';
-	import { addableTypes, buildAgentInput, editDraft, hasStoredSecret, newDraft, plain, triggerLabel, userTriggers, type AgentDraft } from './agents.js';
+	import {
+		addableTypes,
+		buildAgentInput,
+		editDraft,
+		hasStoredSecret,
+		newDraft,
+		plain,
+		triggerLabel,
+		userTriggers,
+		type AgentDraft
+	} from './agents.js';
 
-	let { types, agent, onClose }: { types: NotificationAgentType[]; agent?: NotificationAgent; onClose: () => void } = $props();
+	let {
+		types,
+		agent,
+		onClose
+	}: { types: NotificationAgentType[]; agent?: NotificationAgent; onClose: () => void } = $props();
 
 	// svelte-ignore state_referenced_locally
 	const initialType = agent ? types.find((t) => t.id === agent.agent_type) : undefined;
@@ -22,7 +36,13 @@
 	let apiError = $state('');
 	let saving = $state(false);
 
-	const title = $derived(agent ? `Edit ${agent.name}` : type ? `New ${type.display_name} service` : 'Add a notification service');
+	const title = $derived(
+		agent
+			? `Edit ${agent.name}`
+			: type
+				? `New ${type.display_name} service`
+				: 'Add a notification service'
+	);
 
 	function pick(t: NotificationAgentType) {
 		type = t;
@@ -46,8 +66,20 @@
 		errors = {};
 		saving = true;
 		try {
-			if (agent) await updateNotificationAgent(agent.id, { name: r.name, config: r.config, triggers: r.triggers });
-			else await createNotificationAgent({ agent_type: type.id, name: r.name, enabled: true, config: r.config, triggers: r.triggers });
+			if (agent)
+				await updateNotificationAgent(agent.id, {
+					name: r.name,
+					config: r.config,
+					triggers: r.triggers
+				});
+			else
+				await createNotificationAgent({
+					agent_type: type.id,
+					name: r.name,
+					enabled: true,
+					config: r.config,
+					triggers: r.triggers
+				});
 			await invalidateAll();
 			toasts.show(agent ? `${r.name} saved` : `${r.name} added`);
 			onClose();
@@ -63,7 +95,9 @@
 <Modal {title} {onClose} width="560px">
 	{#if !type || !draft}
 		{#if agent}
-			<p class="muted">This service's type is not known to this server any more, so it cannot be edited here.</p>
+			<p class="muted">
+				This service's type is not known to this server any more, so it cannot be edited here.
+			</p>
 		{:else}
 			<div class="types">
 				{#each addableTypes(types) as t (t.id)}
@@ -97,7 +131,9 @@
 					{#if f.description || f.help_url}
 						<span class="muted small">
 							{plain(f.description)}
-							{#if f.help_url}<a href={f.help_url} target="_blank" rel="noreferrer">How to find this</a>{/if}
+							{#if f.help_url}<a href={f.help_url} target="_blank" rel="noreferrer">
+									How to find this
+								</a>{/if}
 						</span>
 					{/if}
 					{#if errors[f.key]}<span class="err">{errors[f.key]}</span>{/if}
@@ -108,7 +144,11 @@
 					<legend class="label">Send a message when</legend>
 					{#each userTriggers(type) as t (t)}
 						<label class="check">
-							<input type="checkbox" checked={draft.triggers.includes(t)} onchange={(e) => toggleTrigger(t, e.currentTarget.checked)} />
+							<input
+								type="checkbox"
+								checked={draft.triggers.includes(t)}
+								onchange={(e) => toggleTrigger(t, e.currentTarget.checked)}
+							/>
 							{triggerLabel(t)}
 						</label>
 					{/each}
@@ -120,7 +160,9 @@
 	{#snippet footer()}
 		<button class="btn btn-quiet" onclick={onClose} disabled={saving}>Cancel</button>
 		{#if type && draft}
-			<button class="btn btn-primary" type="submit" form="agent-form" disabled={saving}>{saving ? 'Saving…' : agent ? 'Save' : 'Add'}</button>
+			<button class="btn btn-primary" type="submit" form="agent-form" disabled={saving}>
+				{saving ? 'Saving…' : agent ? 'Save' : 'Add'}
+			</button>
 		{/if}
 	{/snippet}
 </Modal>

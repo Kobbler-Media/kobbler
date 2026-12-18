@@ -1,3 +1,4 @@
+import { errorText } from '@koblibs/ui';
 import * as api from '#lib/api/index.js';
 
 export interface DeleteRun {
@@ -9,7 +10,11 @@ export interface DeleteRun {
 
 /** One show per request: files go inside the request and a show can hold hundreds. A request
  *  that fails outright ends the run; what earlier ones did is still reported. */
-export async function deleteShows(ids: string[], deleteFiles: boolean, onProgress: (done: number) => void = () => {}): Promise<DeleteRun> {
+export async function deleteShows(
+	ids: string[],
+	deleteFiles: boolean,
+	onProgress: (done: number) => void = () => {}
+): Promise<DeleteRun> {
 	const run: DeleteRun = { deleted: 0, bytesFreed: 0, failed: [], error: null };
 	for (const [i, id] of ids.entries()) {
 		try {
@@ -18,7 +23,7 @@ export async function deleteShows(ids: string[], deleteFiles: boolean, onProgres
 			run.bytesFreed += r.bytes_freed;
 			run.failed.push(...r.failed);
 		} catch (e) {
-			run.error = e instanceof Error ? e.message : 'Delete failed';
+			run.error = errorText(e, 'Delete failed');
 			return run;
 		}
 		onProgress(i + 1);

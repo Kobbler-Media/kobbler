@@ -38,7 +38,17 @@ describe('upstreamCurl', () => {
 			request_headers: { Host: 'proxy.local', 'X-A': "it's" },
 			request_body: '{}'
 		});
-		expect(c).toBe("curl -v -X POST \\\n  -H 'Host: storeapi.kobo.com' \\\n  -H 'X-A: it'\\''s' \\\n  -d '{}' \\\n  'https://storeapi.kobo.com/v1/x'");
+		expect(c).toBe(
+			"curl -v -X POST \\\n  -H 'Host: storeapi.kobo.com' \\\n  -H 'X-A: it'\\''s' \\\n  -d '{}' \\\n  'https://storeapi.kobo.com/v1/x'"
+		);
 	});
-	it('needs an upstream', () => expect(upstreamCurl({ upstream_url: null, request_method: 'GET', request_headers: null, request_body: null })).toBeNull());
+	it('needs an upstream', () =>
+		expect(
+			upstreamCurl({
+				upstream_url: null,
+				request_method: 'GET',
+				request_headers: null,
+				request_body: null
+			})
+		).toBeNull());
 });

@@ -1,4 +1,6 @@
 <script lang="ts">
+  import { getAuthState } from '#lib/stores/auth.svelte.js';
+  const authState = getAuthState();
   import type { TvShow, TvSeason } from '#lib/types.js';
   import { getSportsLeagueSeasons } from '#lib/api/client.js';
   import { SearchSelect } from '@koblibs/ui';
@@ -99,23 +101,25 @@
   <!-- Auto-want & Actions -->
   <div class="panel-section auto-want-section">
     <div class="auto-want-row">
-      <div class="auto-want-select">
-        <h4 class="panel-section-title">Want this league</h4>
-        <SearchSelect
-          value={autoWantMode}
-          items={LEAGUE_WANT_OPTIONS}
-          onchange={onAutoWantChange}
-        />
-      </div>
-      <button
-        class="icon-btn small"
-        type="button"
-        title="Want all missing events"
-        onclick={onWantAllMissing}
-      >
-        <span class="material-icons-outlined">playlist_add</span>
-      </button>
-      {#if onUnwantAll && anyWanted}
+      {#if authState.canManageContent}
+        <div class="auto-want-select">
+          <h4 class="panel-section-title">Want this league</h4>
+          <SearchSelect
+            value={autoWantMode}
+            items={LEAGUE_WANT_OPTIONS}
+            onchange={onAutoWantChange}
+          />
+        </div>
+        <button
+          class="icon-btn small"
+          type="button"
+          title="Want all missing events"
+          onclick={onWantAllMissing}
+        >
+          <span class="material-icons-outlined">playlist_add</span>
+        </button>
+      {/if}
+      {#if authState.canManageContent && onUnwantAll && anyWanted}
         <button
           class="icon-btn small"
           type="button"

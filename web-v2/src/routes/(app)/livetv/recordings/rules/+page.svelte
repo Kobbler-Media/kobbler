@@ -18,7 +18,9 @@
 
 	let tunerEdit = $state<{ id: string | null; initial: LivetvSeriesRuleInput } | null>(null);
 	let iptvEdit = $state<{ rule: IptvSeriesRuleInfo | null } | null>(null);
-	let deleting = $state<{ kind: 'tuner'; rule: LivetvSeriesRule } | { kind: 'iptv'; rule: IptvSeriesRuleInfo } | null>(null);
+	let deleting = $state<
+		{ kind: 'tuner'; rule: LivetvSeriesRule } | { kind: 'iptv'; rule: IptvSeriesRuleInfo } | null
+	>(null);
 
 	// The guide's "Record the series" lands here with the programme to prefill.
 	untrack(() => {
@@ -28,7 +30,15 @@
 			const existing = data.tunerRules.find((r) => r.series_id === series);
 			tunerEdit = existing
 				? { id: existing.id, initial: toInput(existing) }
-				: { id: null, initial: { ...BLANK_RULE, series_id: series, title: q.get('title') ?? '', channel_ids: q.get('channel') ? [q.get('channel')!] : [] } };
+				: {
+						id: null,
+						initial: {
+							...BLANK_RULE,
+							series_id: series,
+							title: q.get('title') ?? '',
+							channel_ids: q.get('channel') ? [q.get('channel')!] : []
+						}
+					};
 			void goto(link('/livetv/recordings/rules'), { replace: true, reset: false });
 		}
 	});
@@ -72,22 +82,39 @@
 			<section>
 				<div class="sec-head">
 					<h2>Antenna</h2>
-					<button class="btn btn-quiet btn-sm" onclick={() => (tunerEdit = { id: null, initial: { ...BLANK_RULE } })}><Plus size={16} /> New rule</button>
+					<button
+						class="btn btn-quiet btn-sm"
+						onclick={() => (tunerEdit = { id: null, initial: { ...BLANK_RULE } })}
+					>
+						<Plus size={16} /> New rule
+					</button>
 				</div>
 				{#if data.tunerRules.length === 0}
-					<p class="muted">No antenna rules. Open a programme in the guide and choose Record the series.</p>
+					<p class="muted">
+						No antenna rules. Open a programme in the guide and choose Record the series.
+					</p>
 				{:else}
 					<ul>
 						{#each data.tunerRules as r (r.id)}
 							<li class:paused={!r.enabled}>
-								<button class="main" onclick={() => (tunerEdit = { id: r.id, initial: toInput(r) })}>
+								<button
+									class="main"
+									onclick={() => (tunerEdit = { id: r.id, initial: toInput(r) })}
+								>
 									<strong>{r.title}</strong>
 									<span class="muted">{ruleSummary(toInput(r), channelName)}</span>
 									<span class="muted">{r.enabled ? `${r.queued_count} queued` : 'Paused'}</span>
 								</button>
 								<div class="acts">
-									<button class="btn btn-quiet btn-sm" onclick={() => setTunerEnabled(r)}>{r.enabled ? 'Pause' : 'Resume'}</button>
-									<button class="btn btn-quiet btn-sm danger" onclick={() => (deleting = { kind: 'tuner', rule: r })}>Delete</button>
+									<button class="btn btn-quiet btn-sm" onclick={() => setTunerEnabled(r)}>
+										{r.enabled ? 'Pause' : 'Resume'}
+									</button>
+									<button
+										class="btn btn-quiet btn-sm danger"
+										onclick={() => (deleting = { kind: 'tuner', rule: r })}
+									>
+										Delete
+									</button>
 								</div>
 							</li>
 						{/each}
@@ -99,7 +126,9 @@
 		<section>
 			<div class="sec-head">
 				<h2>IPTV</h2>
-				<button class="btn btn-quiet btn-sm" onclick={() => (iptvEdit = { rule: null })}><Plus size={16} /> New rule</button>
+				<button class="btn btn-quiet btn-sm" onclick={() => (iptvEdit = { rule: null })}>
+					<Plus size={16} /> New rule
+				</button>
 			</div>
 			{#if data.iptvRules.length === 0}
 				<p class="muted">No IPTV rules.</p>
@@ -110,12 +139,26 @@
 							<button class="main" onclick={() => (iptvEdit = { rule: r })}>
 								<strong>{r.title_pattern}</strong>
 								<span class="muted">
-									{[r.channel_id ? (data.iptvNames[r.channel_id] ?? 'One channel') : 'Any channel', r.record_new_only ? 'New episodes' : 'Every episode', r.keep_count ? `Keep ${r.keep_count}` : null, r.enabled ? null : 'Paused'].filter(Boolean).join(' · ')}
+									{[
+										r.channel_id ? (data.iptvNames[r.channel_id] ?? 'One channel') : 'Any channel',
+										r.record_new_only ? 'New episodes' : 'Every episode',
+										r.keep_count ? `Keep ${r.keep_count}` : null,
+										r.enabled ? null : 'Paused'
+									]
+										.filter(Boolean)
+										.join(' · ')}
 								</span>
 							</button>
 							<div class="acts">
-								<button class="btn btn-quiet btn-sm" onclick={() => setIptvEnabled(r)}>{r.enabled ? 'Pause' : 'Resume'}</button>
-								<button class="btn btn-quiet btn-sm danger" onclick={() => (deleting = { kind: 'iptv', rule: r })}>Delete</button>
+								<button class="btn btn-quiet btn-sm" onclick={() => setIptvEnabled(r)}>
+									{r.enabled ? 'Pause' : 'Resume'}
+								</button>
+								<button
+									class="btn btn-quiet btn-sm danger"
+									onclick={() => (deleting = { kind: 'iptv', rule: r })}
+								>
+									Delete
+								</button>
 							</div>
 						</li>
 					{/each}
@@ -126,16 +169,29 @@
 </div>
 
 {#if tunerEdit}
-	<TunerRuleDialog ruleId={tunerEdit.id} initial={tunerEdit.initial} channels={data.channels} onClose={() => (tunerEdit = null)} onsaved={refresh} />
+	<TunerRuleDialog
+		ruleId={tunerEdit.id}
+		initial={tunerEdit.initial}
+		channels={data.channels}
+		onClose={() => (tunerEdit = null)}
+		onsaved={refresh}
+	/>
 {/if}
 {#if iptvEdit}
-	<IptvRuleDialog rule={iptvEdit.rule} channelName={iptvEdit.rule?.channel_id ? (data.iptvNames[iptvEdit.rule.channel_id] ?? '') : ''} onClose={() => (iptvEdit = null)} onsaved={refresh} />
+	<IptvRuleDialog
+		rule={iptvEdit.rule}
+		channelName={iptvEdit.rule?.channel_id ? (data.iptvNames[iptvEdit.rule.channel_id] ?? '') : ''}
+		onClose={() => (iptvEdit = null)}
+		onsaved={refresh}
+	/>
 {/if}
 {#if deleting}
 	{@const d = deleting}
 	<Confirm
 		title="Delete this series rule?"
-		message={d.kind === 'tuner' ? `Recordings it already queued for ${d.rule.title} are cancelled. Finished recordings stay.` : `New airings of ${d.rule.title_pattern} won't be recorded. Finished recordings stay.`}
+		message={d.kind === 'tuner'
+			? `Recordings it already queued for ${d.rule.title} are cancelled. Finished recordings stay.`
+			: `New airings of ${d.rule.title_pattern} won't be recorded. Finished recordings stay.`}
 		confirmLabel="Delete rule"
 		onCancel={() => (deleting = null)}
 		onConfirm={async () => {

@@ -15,7 +15,9 @@
 	}: {
 		current: 'recorded' | 'scheduled';
 		head?: Snippet;
-		children: Snippet<[{ now: number; remove: (r: RecRow) => void; adbreaks: (r: RecRow) => void }]>;
+		children: Snippet<
+			[{ now: number; remove: (r: RecRow) => void; adbreaks: (r: RecRow) => void }]
+		>;
 	} = $props();
 
 	let now = $state(Date.now());
@@ -60,5 +62,11 @@
 	/>
 {/if}
 {#if breaks}
-	<AdBreaksDialog recordingId={breaks.id} title={breaks.title} length={breaks.durationS} onClose={() => (breaks = null)} onchanged={refresh} />
+	<AdBreaksDialog
+		recordingId={breaks.id}
+		title={breaks.title}
+		length={breaks.durationS}
+		onClose={() => (breaks = null)}
+		onchanged={refresh}
+	/>
 {/if}

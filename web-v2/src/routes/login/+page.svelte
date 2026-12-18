@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { errorText } from '@koblibs/ui';
 	import { goto } from '$app/navigation';
 	import { page } from '$app/state';
 	import { asset } from '$app/paths';
@@ -27,7 +28,7 @@
 		try {
 			await auth.login(email.trim(), password);
 		} catch (err) {
-			error = err instanceof Error ? err.message : 'Sign in failed.';
+			error = errorText(err, 'Sign in failed.');
 		} finally {
 			busy = false;
 		}
@@ -41,7 +42,9 @@
 		<img src={asset('brand.png')} alt="" width="64" height="64" />
 		<h1 id="login-title">Sign in to kobbler</h1>
 		{#if auth.status === 'unreachable'}
-			<p class="err" role="alert">The server isn't answering right now. You can still try to sign in.</p>
+			<p class="err" role="alert">
+				The server isn't answering right now. You can still try to sign in.
+			</p>
 		{/if}
 		<label>
 			<span>Email</span>
@@ -49,10 +52,18 @@
 		</label>
 		<label>
 			<span>Password</span>
-			<input class="input" type="password" autocomplete="current-password" required bind:value={password} />
+			<input
+				class="input"
+				type="password"
+				autocomplete="current-password"
+				required
+				bind:value={password}
+			/>
 		</label>
 		{#if error}<p class="err" role="alert">{error}</p>{/if}
-		<button class="btn btn-primary" type="submit" disabled={busy}>{busy ? 'Signing in…' : 'Sign in'}</button>
+		<button class="btn btn-primary" type="submit" disabled={busy}>
+			{busy ? 'Signing in…' : 'Sign in'}
+		</button>
 	</form>
 </main>
 
@@ -63,7 +74,11 @@
 		place-items: center;
 		padding: 24px;
 		background:
-			radial-gradient(ellipse at 30% 0%, color-mix(in srgb, var(--action) 14%, transparent), transparent 60%),
+			radial-gradient(
+				ellipse at 30% 0%,
+				color-mix(in srgb, var(--action) 14%, transparent),
+				transparent 60%
+			),
 			var(--bg);
 	}
 	form {

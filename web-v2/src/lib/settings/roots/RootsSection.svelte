@@ -5,8 +5,15 @@
 	import Ellipsis from '@lucide/svelte/icons/ellipsis';
 	import Plus from '@lucide/svelte/icons/plus';
 	import { ApiError } from '#lib/api/client.js';
-	import { deleteMediaRoot, setDefaultMediaRoot, triggerMediaRootScan, triggerWriteImages, triggerWriteSidecars, updateMediaRoot } from '#lib/api/media-roots.js';
-	import type { MediaRoot } from '#lib/api/types.js';
+	import {
+		deleteMediaRoot,
+		setDefaultMediaRoot,
+		triggerMediaRootScan,
+		triggerWriteImages,
+		triggerWriteSidecars,
+		updateMediaRoot
+	} from '#lib/api/media-roots.js';
+	import type { JobEvent, MediaRoot } from '#lib/api/types.js';
 	import { route } from '#lib/shell/link.js';
 	import { off, onDebounced } from '#lib/state/events.svelte.js';
 	import { toasts, Confirm, Menu, StatusPill, SectionCard, advanced } from '@koblibs/ui';
@@ -22,7 +29,7 @@
 
 	let handler: ReturnType<typeof onDebounced> | undefined;
 	onMount(() => {
-		handler = onDebounced('job', (ev) => {
+		handler = onDebounced('job', (ev: JobEvent) => {
 			if (rootJobSettled(ev)) void invalidateAll();
 		});
 	});
@@ -35,20 +42,44 @@
 			await invalidateAll();
 			toasts.show(done);
 		} catch (e) {
-			if (e instanceof ApiError && e.status === 409) toasts.show(`${r.name}: ${e.message || 'already queued'}`);
+			if (e instanceof ApiError && e.status === 409)
+				toasts.show(`${r.name}: ${e.message || 'already queued'}`);
 			else toasts.error(fail, e);
 		} finally {
 			busy = null;
 		}
 	}
 
-	const scan = (r: MediaRoot) => act(r, () => triggerMediaRootScan(r.id), `Scanning ${r.name}`, `Could not scan ${r.name}`);
-	const sidecars = (r: MediaRoot) => act(r, () => triggerWriteSidecars(r.id), `Writing sidecar files for ${r.name}`, `Could not write sidecar files for ${r.name}`);
-	const images = (r: MediaRoot) => act(r, () => triggerWriteImages(r.id), `Saving artwork into ${r.name}`, `Could not save artwork for ${r.name}`);
+	const scan = (r: MediaRoot) =>
+		act(r, () => triggerMediaRootScan(r.id), `Scanning ${r.name}`, `Could not scan ${r.name}`);
+	const sidecars = (r: MediaRoot) =>
+		act(
+			r,
+			() => triggerWriteSidecars(r.id),
+			`Writing sidecar files for ${r.name}`,
+			`Could not write sidecar files for ${r.name}`
+		);
+	const images = (r: MediaRoot) =>
+		act(
+			r,
+			() => triggerWriteImages(r.id),
+			`Saving artwork into ${r.name}`,
+			`Could not save artwork for ${r.name}`
+		);
 	const setDefault = (r: MediaRoot) =>
-		act(r, () => setDefaultMediaRoot(r.id), `${r.name} is now the default for ${typeLabel(r.media_type).toLowerCase()}`, `Could not make ${r.name} the default`);
+		act(
+			r,
+			() => setDefaultMediaRoot(r.id),
+			`${r.name} is now the default for ${typeLabel(r.media_type).toLowerCase()}`,
+			`Could not make ${r.name} the default`
+		);
 	const setEnabled = (r: MediaRoot, on: boolean) =>
-		act(r, () => updateMediaRoot(r.id, { enabled: on }), `${r.name} turned ${on ? 'on' : 'off'}`, `Could not turn ${r.name} ${on ? 'on' : 'off'}`);
+		act(
+			r,
+			() => updateMediaRoot(r.id, { enabled: on }),
+			`${r.name} turned ${on ? 'on' : 'off'}`,
+			`Could not turn ${r.name} ${on ? 'on' : 'off'}`
+		);
 
 	async function remove(r: MediaRoot) {
 		await deleteMediaRoot(r.id);
@@ -60,10 +91,14 @@
 
 <SectionCard {...section('roots')}>
 	{#snippet actions()}
-		<button class="btn btn-quiet btn-sm" onclick={() => (adding = true)}><Plus size={18} /> Add folder</button>
+		<button class="btn btn-quiet btn-sm" onclick={() => (adding = true)}>
+			<Plus size={18} /> Add folder
+		</button>
 	{/snippet}
 	{#if !roots.length}
-		<p class="muted none">No media folders yet. Add the folders that hold your library and Kobbler will scan them.</p>
+		<p class="muted none">
+			No media folders yet. Add the folders that hold your library and Kobbler will scan them.
+		</p>
 	{/if}
 	<ul class="list">
 		{#each roots as r (r.id)}
@@ -75,22 +110,48 @@
 						{#if r.is_default}<span class="tag">Default</span>{/if}
 					</span>
 					<span class="path" title={r.path}>{r.path}</span>
-					<span class="meta">{[typeLabel(r.media_type), fileCounts(r), lastScanLabel(r.last_scan_at)].filter(Boolean).join(' · ')}</span>
+					<span class="meta">
+						{[typeLabel(r.media_type), fileCounts(r), lastScanLabel(r.last_scan_at)]
+							.filter(Boolean)
+							.join(' · ')}
+					</span>
 					{#if advanced.on}<code class="id">{r.id}</code>{/if}
 				</a>
 				<span class="side">
 					<StatusPill label={st.label} tone={st.tone} />
 					<span class="more">
-						<button class="icon-btn" aria-label="More for {r.name}" aria-haspopup="menu" aria-expanded={menuFor === r.id} disabled={busy === r.id} onclick={() => (menuFor = menuFor === r.id ? null : r.id)}>
+						<button
+							class="icon-btn"
+							aria-label="More for {r.name}"
+							aria-haspopup="menu"
+							aria-expanded={menuFor === r.id}
+							disabled={busy === r.id}
+							onclick={() => (menuFor = menuFor === r.id ? null : r.id)}
+						>
 							<Ellipsis size={20} />
 						</button>
-						<Menu open={menuFor === r.id} onClose={() => (menuFor = null)} label="{r.name} actions" width="250px">
+						<Menu
+							open={menuFor === r.id}
+							onClose={() => (menuFor = null)}
+							label="{r.name} actions"
+							width="250px"
+						>
 							<a role="menuitem" href={route('/settings/library/roots/[id]', { id: r.id })}>Open</a>
-							<button role="menuitem" disabled={!r.enabled || r.scan_status === 'scanning'} onclick={() => scan(r)}>Scan now</button>
+							<button
+								role="menuitem"
+								disabled={!r.enabled || r.scan_status === 'scanning'}
+								onclick={() => scan(r)}
+							>
+								Scan now
+							</button>
 							<button role="menuitem" onclick={() => sidecars(r)}>Write sidecar files</button>
 							<button role="menuitem" onclick={() => images(r)}>Save artwork in the folder</button>
-							{#if !r.is_default}<button role="menuitem" onclick={() => setDefault(r)}>Make default for {typeLabel(r.media_type).toLowerCase()}</button>{/if}
-							<button role="menuitem" onclick={() => setEnabled(r, !r.enabled)}>{r.enabled ? 'Turn off' : 'Turn on'}</button>
+							{#if !r.is_default}<button role="menuitem" onclick={() => setDefault(r)}>
+									Make default for {typeLabel(r.media_type).toLowerCase()}
+								</button>{/if}
+							<button role="menuitem" onclick={() => setEnabled(r, !r.enabled)}>
+								{r.enabled ? 'Turn off' : 'Turn on'}
+							</button>
 							<hr />
 							<button role="menuitem" class="danger" onclick={() => (deleting = r)}>Remove…</button>
 						</Menu>
@@ -107,7 +168,11 @@
 	{@const r = deleting}
 	<Confirm
 		title="Remove {r.name}?"
-		message="All {r.media_type === 'tv' ? 'TV shows' : typeLabel(r.media_type).toLowerCase()} from this folder are removed from the library. Files on disk are not touched."
+		message="All {r.media_type === 'tv'
+			? 'TV shows'
+			: typeLabel(
+					r.media_type
+				).toLowerCase()} from this folder are removed from the library. Files on disk are not touched."
 		confirmLabel="Remove"
 		onCancel={() => (deleting = null)}
 		onConfirm={() => remove(r)}

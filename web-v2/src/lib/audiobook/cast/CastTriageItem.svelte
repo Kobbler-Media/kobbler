@@ -42,7 +42,13 @@
 	{:else}
 		<div class="acts">
 			{#each guesses as g (g.character_id)}
-				<button type="button" class="chip" disabled={busy} title={g.reason} onclick={() => onPick(g.character_id)}>
+				<button
+					type="button"
+					class="chip"
+					disabled={busy}
+					title={g.reason}
+					onclick={() => onPick(g.character_id)}
+				>
 					<span class="dot" style:--hue={speakerHue(g.character_id)}></span>{g.name}
 				</button>
 			{/each}

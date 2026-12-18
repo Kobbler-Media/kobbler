@@ -14,7 +14,13 @@
 	let dialog = $state<{ provider?: Provider } | null>(null);
 	let deleting = $state<Provider | null>(null);
 
-	async function act(p: Provider, run: () => Promise<unknown>, ok: string, fail: string, reload = false) {
+	async function act(
+		p: Provider,
+		run: () => Promise<unknown>,
+		ok: string,
+		fail: string,
+		reload = false
+	) {
 		busy = p.id;
 		try {
 			await run();
@@ -29,7 +35,13 @@
 
 	async function remove(p: Provider) {
 		deleting = null;
-		await act(p, () => deleteIptvProvider(p.id), `Deleted ${p.name}`, `Could not delete ${p.name}`, true);
+		await act(
+			p,
+			() => deleteIptvProvider(p.id),
+			`Deleted ${p.name}`,
+			`Could not delete ${p.name}`,
+			true
+		);
 	}
 </script>
 
@@ -38,10 +50,20 @@
 		<button class="btn btn-quiet btn-sm" onclick={() => (dialog = {})}>Add source</button>
 	{/snippet}
 	{#each providers as p (p.id)}
-		<SettingRow label={p.name} help={joinMeta(...providerMeta(p, advanced.on))} error={providerError(p)}>
+		<SettingRow
+			label={p.name}
+			help={joinMeta(...providerMeta(p, advanced.on))}
+			error={providerError(p)}
+		>
 			<MoreMenu label="More for {p.name}" disabled={busy === p.id}>
 				<button role="menuitem" onclick={() => (dialog = { provider: p })}>Edit</button>
-				<button role="menuitem" onclick={() => act(p, () => syncIptvProvider(p.id), `Syncing ${p.name}`, `Could not sync ${p.name}`)}>Sync now</button>
+				<button
+					role="menuitem"
+					onclick={() =>
+						act(p, () => syncIptvProvider(p.id), `Syncing ${p.name}`, `Could not sync ${p.name}`)}
+				>
+					Sync now
+				</button>
 				<button
 					role="menuitem"
 					onclick={() =>
@@ -51,14 +73,19 @@
 							p.enabled ? `Turned off ${p.name}` : `Turned on ${p.name}`,
 							`Could not change ${p.name}`,
 							true
-						)}>{p.enabled ? 'Turn off' : 'Turn on'}</button
+						)}
 				>
+					{p.enabled ? 'Turn off' : 'Turn on'}
+				</button>
 				<hr />
 				<button role="menuitem" class="danger" onclick={() => (deleting = p)}>Delete source</button>
 			</MoreMenu>
 		</SettingRow>
 	{:else}
-		<SettingRow label="No IPTV sources yet" help="Add one with the server address and login from your provider." />
+		<SettingRow
+			label="No IPTV sources yet"
+			help="Add one with the server address and login from your provider."
+		/>
 	{/each}
 </SectionCard>
 

@@ -3,7 +3,15 @@
 	import type { Values } from './sources.js';
 	import ChipsInput from './ChipsInput.svelte';
 
-	let { fields, form = $bindable(), genres }: { fields: DetailField[]; form: Values; genres: () => Promise<{ name: string; sub: string }[]> } = $props();
+	let {
+		fields,
+		form = $bindable(),
+		genres
+	}: {
+		fields: DetailField[];
+		form: Values;
+		genres: () => Promise<{ name: string; sub: string }[]>;
+	} = $props();
 
 	const uid = $props.id();
 	const str = (k: string) => String(form[k] ?? '');
@@ -14,12 +22,24 @@
 	{#each fields as f (f.key)}
 		{@const id = `${uid}-${f.key}`}
 		{#if f.input === 'check'}
-			<label class="check" class:wide={f.wide}><input type="checkbox" checked={!!form[f.key]} onchange={(e) => set(f.key, e.currentTarget.checked)} /> {f.label}</label>
+			<label class="check" class:wide={f.wide}>
+				<input
+					type="checkbox"
+					checked={!!form[f.key]}
+					onchange={(e) => set(f.key, e.currentTarget.checked)}
+				/>
+				{f.label}
+			</label>
 		{:else}
 			<div class="field" class:wide={f.wide}>
 				<label for={id}>{f.label}</label>
 				{#if f.input === 'textarea'}
-					<textarea {id} class="input" rows="5" value={str(f.key)} oninput={(e) => set(f.key, e.currentTarget.value)}></textarea>
+					<textarea
+						{id}
+						class="input"
+						rows="5"
+						value={str(f.key)}
+						oninput={(e) => set(f.key, e.currentTarget.value)}></textarea>
 				{:else if f.input === 'chips' || f.input === 'titles'}
 					<ChipsInput
 						{id}
@@ -30,9 +50,16 @@
 						suggest={f.key === 'genres' ? genres : undefined}
 						onchange={(v) => set(f.key, v)}
 					/>
-					{#if f.key === 'genres'}<span class="help">Type to add. Enter picks the top suggestion; Backspace removes the last one.</span>{/if}
+					{#if f.key === 'genres'}<span class="help">
+							Type to add. Enter picks the top suggestion; Backspace removes the last one.
+						</span>{/if}
 				{:else if f.input === 'select'}
-					<select {id} class="select" value={str(f.key)} onchange={(e) => set(f.key, e.currentTarget.value)}>
+					<select
+						{id}
+						class="select"
+						value={str(f.key)}
+						onchange={(e) => set(f.key, e.currentTarget.value)}
+					>
 						{#each f.options ?? [] as o (o.value)}<option value={o.value}>{o.label}</option>{/each}
 					</select>
 				{:else}

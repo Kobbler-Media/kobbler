@@ -29,7 +29,9 @@ describe('diff', () => {
 
 	it('sends 0 to clear an existing override', () => {
 		const r = { ...root, scan_interval_seconds: 900 };
-		expect(diff(r, { ...formFromRoot(r), scan_interval_seconds: '' })).toEqual({ scan_interval_seconds: 0 });
+		expect(diff(r, { ...formFromRoot(r), scan_interval_seconds: '' })).toEqual({
+			scan_interval_seconds: 0
+		});
 		expect(isDirty(r, formFromRoot(r))).toBe(false);
 	});
 });

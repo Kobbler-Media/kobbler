@@ -22,11 +22,19 @@
 	{cover}
 	meta="series"
 	overview={s.description}
-	facts={joinMeta(total ? `${owned} of ${total} books in your library` : `${plural(owned, 'book')} in your library`, s.wanted_count ? `${s.wanted_count} wanted` : null)}
+	facts={joinMeta(
+		total
+			? `${owned} of ${total} books in your library`
+			: `${plural(owned, 'book')} in your library`,
+		s.wanted_count ? `${s.wanted_count} wanted` : null
+	)}
 >
 	{#snippet byline()}
 		{#if s.authors.length}
-			by {#each s.authors as a, i (a.id ?? a.name)}{#if i}, {/if}{#if a.id}<a href={route('/authors/[id]', { id: a.id })}>{a.name}</a>{:else}{a.name}{/if}{/each}
+			by {#each s.authors as a, i (a.id ?? a.name)}{#if i},
+				{/if}{#if a.id}<a href={route('/authors/[id]', { id: a.id })}>
+						{a.name}
+					</a>{:else}{a.name}{/if}{/each}
 		{/if}
 	{/snippet}
 </CollectionPage>

@@ -1,5 +1,13 @@
 import { describe, expect, it } from 'vitest';
-import { applyJobEvents, groupJobs, jobPill, jobTitle, jobTypeLabel, jobTypeNote, resultSummary } from './jobs.js';
+import {
+	applyJobEvents,
+	groupJobs,
+	jobPill,
+	jobTitle,
+	jobTypeLabel,
+	jobTypeNote,
+	resultSummary
+} from './jobs.js';
 import type { Job, JobEvent } from '#lib/api/types.js';
 
 const job = (o: Partial<Job> = {}): Job => ({
@@ -38,7 +46,10 @@ const ev = (o: Partial<JobEvent> = {}): JobEvent => ({
 
 describe('applyJobEvents', () => {
 	it('updates a job in place', () => {
-		const out = applyJobEvents([job()], [ev({ job_id: 'j', status: 'completed', progress: 100 })], { routine: false, firstPage: true });
+		const out = applyJobEvents([job()], [ev({ job_id: 'j', status: 'completed', progress: 100 })], {
+			routine: false,
+			firstPage: true
+		});
 		expect(out).toHaveLength(1);
 		expect(out[0].status).toBe('completed');
 		expect(out[0].completed_at).not.toBeNull();
@@ -93,7 +104,9 @@ describe('labels', () => {
 
 describe('job type names', () => {
 	it('spells out Live TV in server descriptions', () => {
-		expect(jobTitle({ display: null, description: 'livetv guide sync', job_type: 'livetv_guide_sync' })).toBe('Live TV guide sync');
+		expect(
+			jobTitle({ display: null, description: 'livetv guide sync', job_type: 'livetv_guide_sync' })
+		).toBe('Live TV guide sync');
 	});
 
 	it.each([

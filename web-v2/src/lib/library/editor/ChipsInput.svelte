@@ -30,8 +30,16 @@
 
 	const q = $derived(typed.trim().toLowerCase());
 	const have = $derived(new Set(items.map((i) => i.toLowerCase())));
-	const matches = $derived(q && pool ? pool.filter((g) => g.name.toLowerCase().includes(q) && !have.has(g.name.toLowerCase())).slice(0, 6) : []);
-	const offerNew = $derived(!!q && !have.has(q) && !matches.some((m) => m.name.toLowerCase() === q));
+	const matches = $derived(
+		q && pool
+			? pool
+					.filter((g) => g.name.toLowerCase().includes(q) && !have.has(g.name.toLowerCase()))
+					.slice(0, 6)
+			: []
+	);
+	const offerNew = $derived(
+		!!q && !have.has(q) && !matches.some((m) => m.name.toLowerCase() === q)
+	);
 	const open = $derived(focused && (matches.length > 0 || offerNew));
 
 	function emit(next: string[]) {
@@ -76,7 +84,11 @@
 <div class="wrap">
 	<div class="box" class:focused>
 		{#each items as item, i (item + i)}
-			<span class="chip">{item}<button type="button" aria-label="Remove {item}" onclick={() => remove(i)}><X size={14} strokeWidth={2.4} /></button></span>
+			<span class="chip">
+				{item}<button type="button" aria-label="Remove {item}" onclick={() => remove(i)}>
+					<X size={14} strokeWidth={2.4} />
+				</button>
+			</span>
 		{/each}
 		<input
 			{id}
@@ -99,12 +111,27 @@
 	{#if open}
 		<div class="list" id="{id}-list" role="listbox">
 			{#each matches as m, i (m.name)}
-				<button type="button" role="option" aria-selected={i === active} class:on={i === active} onmousedown={(e) => e.preventDefault()} onclick={() => add(m.name)}>
+				<button
+					type="button"
+					role="option"
+					aria-selected={i === active}
+					class:on={i === active}
+					onmousedown={(e) => e.preventDefault()}
+					onclick={() => add(m.name)}
+				>
 					<span class="name">{m.name}</span><span class="sub">{m.sub}</span>
 				</button>
 			{/each}
 			{#if offerNew}
-				<button type="button" role="option" aria-selected={active === matches.length} class="new" class:on={active === matches.length} onmousedown={(e) => e.preventDefault()} onclick={() => add(typed)}>
+				<button
+					type="button"
+					role="option"
+					aria-selected={active === matches.length}
+					class="new"
+					class:on={active === matches.length}
+					onmousedown={(e) => e.preventDefault()}
+					onclick={() => add(typed)}
+				>
 					Add "{typed.trim()}" as a new {noun}
 				</button>
 			{/if}

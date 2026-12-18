@@ -14,7 +14,8 @@
 		now,
 		onremove,
 		onadbreaks
-	}: { rec: RecRow; now: number; onremove: (r: RecRow) => void; onadbreaks?: (r: RecRow) => void } = $props();
+	}: { rec: RecRow; now: number; onremove: (r: RecRow) => void; onadbreaks?: (r: RecRow) => void } =
+		$props();
 
 	let menuOpen = $state(false);
 	const live = $derived(rec.status === 'recording');
@@ -29,7 +30,11 @@
 						: 'Recording now, playable from the start shortly'
 					: joinMeta(
 							rec.durationS ? minutesLabel(rec.durationS / 60) : null,
-							rec.adBreaks == null ? null : rec.adBreaks ? `${rec.adBreaks} ad break${rec.adBreaks === 1 ? '' : 's'} marked` : 'No ads found',
+							rec.adBreaks == null
+								? null
+								: rec.adBreaks
+									? `${rec.adBreaks} ad break${rec.adBreaks === 1 ? '' : 's'} marked`
+									: 'No ads found',
 							formatBytes(rec.sizeBytes)
 						)
 	);
@@ -44,23 +49,64 @@
 	</div>
 	<div class="body">
 		<h3>{rec.title}</h3>
-		<p class="meta">{joinMeta(rec.subtitle, rec.channel, `${dayLabel(rec.start, now)} ${timeRange(rec.start, rec.end)}`)}</p>
+		<p class="meta">
+			{joinMeta(
+				rec.subtitle,
+				rec.channel,
+				`${dayLabel(rec.start, now)} ${timeRange(rec.start, rec.end)}`
+			)}
+		</p>
 		{#if detail}<p class="detail">{detail}</p>{/if}
 	</div>
 	<div class="actions">
 		{#if rec.playable}
-			<a class="btn btn-sm" class:btn-primary={live} class:btn-quiet={!live} href={playRecordingHref(rec.source, rec.id)}><Play size={16} fill="currentColor" /> {live ? 'Watch from start' : 'Play'}</a>
+			<a
+				class="btn btn-sm"
+				class:btn-primary={live}
+				class:btn-quiet={!live}
+				href={playRecordingHref(rec.source, rec.id)}
+			>
+				<Play size={16} fill="currentColor" />
+				{live ? 'Watch from start' : 'Play'}
+			</a>
 		{/if}
 		{#if manageable}
 			<div class="more">
-				<button class="icon-btn" aria-label="More for {rec.title}" aria-haspopup="menu" aria-expanded={menuOpen} onclick={() => (menuOpen = !menuOpen)}><Ellipsis size={20} /></button>
+				<button
+					class="icon-btn"
+					aria-label="More for {rec.title}"
+					aria-haspopup="menu"
+					aria-expanded={menuOpen}
+					onclick={() => (menuOpen = !menuOpen)}
+				>
+					<Ellipsis size={20} />
+				</button>
 				<Menu open={menuOpen} onClose={() => (menuOpen = false)} label="Recording actions">
 					{#if onadbreaks && rec.source === 'tuner' && rec.status === 'completed'}
-						<button role="menuitem" onclick={() => { menuOpen = false; onadbreaks?.(rec); }}>Ad breaks…</button>
+						<button
+							role="menuitem"
+							onclick={() => {
+								menuOpen = false;
+								onadbreaks?.(rec);
+							}}
+						>
+							Ad breaks…
+						</button>
 						<hr />
 					{/if}
-					<button role="menuitem" class="danger" onclick={() => { menuOpen = false; onremove(rec); }}>
-						{live && rec.source === 'tuner' ? 'Stop recording…' : rec.status === 'scheduled' ? 'Cancel recording…' : 'Delete recording…'}
+					<button
+						role="menuitem"
+						class="danger"
+						onclick={() => {
+							menuOpen = false;
+							onremove(rec);
+						}}
+					>
+						{live && rec.source === 'tuner'
+							? 'Stop recording…'
+							: rec.status === 'scheduled'
+								? 'Cancel recording…'
+								: 'Delete recording…'}
 					</button>
 				</Menu>
 			</div>

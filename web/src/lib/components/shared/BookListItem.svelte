@@ -34,8 +34,8 @@
   const showPulse = $derived(
     statusClass === 'searching' || statusClass === 'downloading' || statusClass === 'watching'
   );
-  const showWant = $derived(!isOwned && shouldShowWantButton(statusClass));
-  const showSkip = $derived(!isOwned && shouldShowSkipButton(statusClass));
+  const showWant = $derived(!!onWant && !isOwned && shouldShowWantButton(statusClass));
+  const showSkip = $derived(!!onSkip && !isOwned && shouldShowSkipButton(statusClass));
 </script>
 
 <div

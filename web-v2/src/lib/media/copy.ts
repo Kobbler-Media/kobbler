@@ -6,7 +6,9 @@ export function fileQuality(q: unknown): string | undefined {
 	if (typeof q === 'string') return q;
 	if (typeof q === 'object') {
 		const o = q as Record<string, unknown>;
-		const parts = [o.resolution, o.source, o.codec].filter((x): x is string => typeof x === 'string' && x !== '');
+		const parts = [o.resolution, o.source, o.codec].filter(
+			(x): x is string => typeof x === 'string' && x !== ''
+		);
 		return parts.length ? parts.join(' ') : undefined;
 	}
 	return undefined;

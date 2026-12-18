@@ -41,7 +41,10 @@ const START_OVER: AnalysisOption = {
 };
 
 /** What the page menu offers: nothing while rendering, only starting over while analysing. */
-export function analysisOptions(state: { analysing: boolean; rendering: boolean }): AnalysisOption[] {
+export function analysisOptions(state: {
+	analysing: boolean;
+	rendering: boolean;
+}): AnalysisOption[] {
 	if (state.rendering) return [];
 	return state.analysing ? [START_OVER] : [RERUN_BIBLE, RERUN_CHAPTERS, START_OVER];
 }

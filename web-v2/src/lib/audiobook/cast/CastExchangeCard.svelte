@@ -18,7 +18,9 @@
 
 <section class="card" aria-label="Answer the whole exchange">
 	<h3>Answer the whole exchange</h3>
-	<p class="note">{swapped ? 'Swapped: the open lines now go the other way round.' : exchange.note}</p>
+	<p class="note">
+		{swapped ? 'Swapped: the open lines now go the other way round.' : exchange.note}
+	</p>
 	<ol>
 		{#each exchange.lines as l (lineKey(l))}
 			<li>
@@ -29,7 +31,15 @@
 		{/each}
 	</ol>
 	<div class="row">
-		<button type="button" class="btn btn-primary" {disabled} onclick={onAnswer} aria-keyshortcuts="e">Answer these {exchange.lines.length}</button>
+		<button
+			type="button"
+			class="btn btn-primary"
+			{disabled}
+			onclick={onAnswer}
+			aria-keyshortcuts="e"
+		>
+			Answer these {exchange.lines.length}
+		</button>
 		<button type="button" class="btn btn-ghost" {disabled} onclick={onSwap}>Swap the order</button>
 	</div>
 </section>

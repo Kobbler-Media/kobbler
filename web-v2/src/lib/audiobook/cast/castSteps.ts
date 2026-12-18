@@ -62,7 +62,13 @@ export function castSteps(cast: BookCast): CastStep[] {
 			id: 'voices',
 			title: 'Voices',
 			detail: locked ? after : `${approved}/${voices.length} approved`,
-			status: locked ? 'locked' : cast.approving ? 'working' : approved < voices.length ? 'todo' : 'done'
+			status: locked
+				? 'locked'
+				: cast.approving
+					? 'working'
+					: approved < voices.length
+						? 'todo'
+						: 'done'
 		},
 		{
 			id: 'render',
@@ -108,7 +114,9 @@ export function staleSummary(render: BookCastRender): string {
 	const parts: string[] = [];
 	if (reattributed > 0) parts.push(`lines reattributed in ${chapters(reattributed)}`);
 	if (voices.length > 0) {
-		parts.push(`new voices for ${voices.map(([name, n]) => `${name} (${chapters(n)})`).join(', ')}`);
+		parts.push(
+			`new voices for ${voices.map(([name, n]) => `${name} (${chapters(n)})`).join(', ')}`
+		);
 	}
 	return `${chapters(render.chapters.stale)} changed since rendered${parts.length ? `: ${parts.join('; ')}` : ''}.`;
 }

@@ -114,7 +114,7 @@
     playback,
     onMessage: showMessage,
     want: async () => onWant(),
-    canWant: () => !isActivelyWanted(movie.want_status)
+    canWant: () => auth.canManageContent && !isActivelyWanted(movie.want_status)
   });
 
   const titleKeep = useTitleKeep(showMessage);
@@ -379,19 +379,21 @@
           },
           files.length === 0 && titleKeep.action,
           files.length === 0 &&
+            auth.canManageContent &&
             stats.kobload_configured && {
               label: 'Search Releases',
               icon: 'search',
               onSelect: () => (showReleaseSearch = true)
             },
-          isActivelyWanted(movie.want_status)
-            ? { label: 'Remove from Wanted', icon: 'close', onSelect: onUnwant }
-            : !movie.is_in_library && {
-                label: 'Want',
-                icon: 'bookmark_add',
-                tone: 'primary',
-                onSelect: onWant
-              },
+          auth.canManageContent &&
+            (isActivelyWanted(movie.want_status)
+              ? { label: 'Remove from Wanted', icon: 'close', onSelect: onUnwant }
+              : !movie.is_in_library && {
+                  label: 'Want',
+                  icon: 'bookmark_add',
+                  tone: 'primary',
+                  onSelect: onWant
+                }),
           { label: 'Delete', icon: 'delete', tone: 'danger', iconOnly: true, onSelect: onDelete }
         ]}
       >
@@ -497,7 +499,7 @@
             onDelete={handleDeleteFile}
             onMove={onMoveFile}
             onReplace={handleReplace}
-            onSearchReleases={stats.kobload_configured
+            onSearchReleases={auth.canManageContent && stats.kobload_configured
               ? () => (showReleaseSearch = true)
               : undefined}
             onRejectAndResearch={handleRejectAndResearch}

@@ -89,6 +89,8 @@ fn admin_only() -> Vec<Call> {
         Call::Post(format!("{roots}/{id}/reinterpret"), json!({})),
         Call::Post(format!("{roots}/{id}/match-to-library"), json!({})),
         Call::Post(format!("{roots}/sidecar-rewrite"), json!({})),
+        Call::Get("/api/v1/admin/filesystem/browse?path=/nowhere".into()),
+        Call::Get("/api/v1/admin/filesystem/detect-media-type?path=/nowhere".into()),
     ]
 }
 
@@ -113,6 +115,16 @@ fn contributor() -> Vec<Call> {
         Call::Post(format!("{b}/extract-text"), json!({})),
         Call::Put(format!("{b}/audio-files/order"), json!({ "file_ids": [] })),
         Call::Get("/api/v1/admin/iptv/unmatched".into()),
+        Call::Post(
+            format!("/api/v1/library/authors/{item}/want-pending"),
+            json!({}),
+        ),
+        Call::Delete(format!("/api/v1/library/authors/{item}/want-pending")),
+        Call::Post(
+            format!("/api/v1/library/series/{item}/want-pending"),
+            json!({}),
+        ),
+        Call::Delete(format!("/api/v1/library/series/{item}/want-pending")),
         // An unknown stream session: a caller past the role check gets a 404.
         Call::Post(format!("/api/v1/admin/stream/{item}/keep"), json!({})),
         Call::Post(
@@ -132,7 +144,55 @@ fn contributor() -> Vec<Call> {
             format!("/api/v1/library/series/{item}/apply-metadata"),
             json!({ "provider": "", "provider_id": "" }),
         ),
+        Call::Post(format!("/api/v1/library/authors/{item}/refresh"), json!({})),
+        Call::Post(format!("/api/v1/library/series/{item}/refresh"), json!({})),
+        Call::Post(
+            format!("/api/v1/library/books/{item}/files/{file}/move"),
+            json!({ "target_book_id": item }),
+        ),
+        Call::Post(
+            format!("/api/v1/admin/books/{item}/move-to-media-root"),
+            json!({ "media_root_id": item }),
+        ),
     ]
+}
+
+// Wanting is adding to the library. Unknown ids: a caller past the role check gets a 404
+// before anything is queued.
+fn wanting() -> Vec<Call> {
+    let id = Uuid::new_v4();
+    let (tv, sports) = ("/api/v1/admin/tv", "/api/v1/admin/sports");
+    let mode = json!({ "auto_want_mode": "none" });
+    let grab = json!({ "source": "manual", "release": {} });
+    let mut calls = vec![
+        Call::Post(format!("/api/v1/admin/movies/{id}/want"), json!({})),
+        Call::Delete(format!("/api/v1/admin/movies/{id}/want")),
+        Call::Post(format!("/api/v1/admin/movies/{id}/queue"), grab.clone()),
+        Call::Post(format!("{tv}/episodes/{id}/queue"), grab.clone()),
+        Call::Post(format!("{sports}/events/{id}/queue"), grab),
+        Call::Post(format!("{tv}/shows/{id}/auto-want"), mode.clone()),
+        Call::Post(format!("{tv}/seasons/{id}/auto-want"), mode.clone()),
+        Call::Post(format!("{sports}/leagues/{id}/auto-want"), mode.clone()),
+        Call::Post(format!("{sports}/seasons/{id}/auto-want"), mode),
+        Call::Post(format!("/api/v1/library/books/{id}/want"), json!({})),
+        Call::Post(format!("/api/v1/library/books/{id}/skip"), json!({})),
+        Call::Post(
+            "/api/v1/library/search/download".into(),
+            json!({ "release": {}, "book_id": id }),
+        ),
+    ];
+    for path in [
+        format!("{tv}/shows/{id}/want-all-missing"),
+        format!("{tv}/seasons/{id}/want"),
+        format!("{tv}/episodes/{id}/want"),
+        format!("{sports}/leagues/{id}/want-all-missing"),
+        format!("{sports}/seasons/{id}/want"),
+        format!("{sports}/events/{id}/want"),
+    ] {
+        calls.push(Call::Post(path.clone(), json!({})));
+        calls.push(Call::Delete(path));
+    }
+    calls
 }
 
 // Unknown ids and empty lists: a caller past the role check gets a 404, 400 or a no-op.
@@ -201,6 +261,7 @@ async fn viewers_reach_neither_admin_nor_curation_routes() {
     assert_all(&statuses(&viewer, &admin_only()).await, true);
     assert_all(&statuses(&viewer, &contributor()).await, true);
     assert_all(&statuses(&viewer, &sorting()).await, true);
+    assert_all(&statuses(&viewer, &wanting()).await, true);
 }
 
 #[tokio::test]
@@ -221,6 +282,14 @@ async fn contributors_sort_new_files_but_not_folder_setup() {
 }
 
 #[tokio::test]
+async fn contributors_want_and_unwant() {
+    let server = TestServer::start_api_only().await;
+    let contributor_client = create_user_client(&server, "c@test.com", "contributor").await;
+
+    assert_all(&statuses(&contributor_client, &wanting()).await, false);
+}
+
+#[tokio::test]
 async fn admins_reach_every_gated_route() {
     let server = TestServer::start_api_only().await;
     let admin = server.admin_client();
@@ -228,6 +297,7 @@ async fn admins_reach_every_gated_route() {
     assert_all(&statuses(&admin, &admin_only()).await, false);
     assert_all(&statuses(&admin, &contributor()).await, false);
     assert_all(&statuses(&admin, &sorting()).await, false);
+    assert_all(&statuses(&admin, &wanting()).await, false);
     admin.get("/api/v1/admin/proxy-logs").await.assert_ok();
     admin.get("/api/v1/admin/search/status").await.assert_ok();
     admin.get("/api/v1/admin/iptv/settings").await.assert_ok();
@@ -257,6 +327,7 @@ async fn gated_routes_still_need_a_session() {
         .into_iter()
         .chain(contributor())
         .chain(sorting())
+        .chain(wanting())
     {
         let status = call.send(&anonymous).await.status;
         assert_eq!(status, StatusCode::UNAUTHORIZED, "{}", call.name());

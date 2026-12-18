@@ -10,7 +10,9 @@
 	let { data } = $props();
 	const c = $derived(data.config);
 	const koblemActive = $derived(!!c.koblem_service_url?.trim());
-	const embedderActive = $derived(!!c.vision_service_url?.trim() || (c.route_gpu_via_koblem && koblemActive));
+	const embedderActive = $derived(
+		!!c.vision_service_url?.trim() || (c.route_gpu_via_koblem && koblemActive)
+	);
 </script>
 
 <GroupPage id="search">
@@ -18,8 +20,16 @@
 		{#snippet before()}
 			<StatusRow label="Status" line={searchLine(data.searchStatus, c.semantic_search_enabled)} />
 			{#if !embedderActive}
-				<SettingRow label="Semantic search needs the image analysis service" help="Set it under Library, Media analysis, in the Advanced view.">
-					<a class="btn btn-quiet btn-sm" href={link('/settings/library', { find: 'vision_service_url' })}>Open</a>
+				<SettingRow
+					label="Semantic search needs the image analysis service"
+					help="Set it under Library, Media analysis, in the Advanced view."
+				>
+					<a
+						class="btn btn-quiet btn-sm"
+						href={link('/settings/library', { find: 'vision_service_url' })}
+					>
+						Open
+					</a>
 				</SettingRow>
 			{/if}
 		{/snippet}
@@ -30,7 +40,10 @@
 	<ConfigSection id="assistant" config={c}>
 		{#snippet before()}
 			{#if c.chat_enabled && koblemActive}
-				<SettingRow label="Running on local AI" help="The assistant uses Koblem, so the provider settings below are ignored. Clear the Koblem address to use a provider." />
+				<SettingRow
+					label="Running on local AI"
+					help="The assistant uses Koblem, so the provider settings below are ignored. Clear the Koblem address to use a provider."
+				/>
 			{/if}
 		{/snippet}
 	</ConfigSection>

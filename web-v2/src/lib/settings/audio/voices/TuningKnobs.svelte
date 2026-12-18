@@ -15,8 +15,29 @@
 		</select>
 		<p class="help">Built-in narrator. Cloning a clip gives a steadier voice.</p>
 	</div>
-	<SliderField id="vp-top-p" label="Top-p sampling" field="top_p" value={form.topP} min={0.1} max={1} step={0.05} fallback={0.95} onchange={(v) => (form.topP = v)} />
-	<SliderField id="vp-top-k" label="Top-k sampling" field="top_k" value={form.topK} min={1} max={200} step={1} fallback={50} digits={0} onchange={(v) => (form.topK = v)} />
+	<SliderField
+		id="vp-top-p"
+		label="Top-p sampling"
+		field="top_p"
+		value={form.topP}
+		min={0.1}
+		max={1}
+		step={0.05}
+		fallback={0.95}
+		onchange={(v) => (form.topP = v)}
+	/>
+	<SliderField
+		id="vp-top-k"
+		label="Top-k sampling"
+		field="top_k"
+		value={form.topK}
+		min={1}
+		max={200}
+		step={1}
+		fallback={50}
+		digits={0}
+		onchange={(v) => (form.topK = v)}
+	/>
 	<SliderField
 		id="vp-rep"
 		label="Repetition penalty"

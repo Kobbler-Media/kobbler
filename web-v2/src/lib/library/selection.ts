@@ -1,6 +1,12 @@
 /** Toggles one id, or with shift the whole run from the last clicked id to this one,
  *  set to the clicked card's new state, like a file manager. */
-export function toggleSelection(selected: ReadonlySet<string>, order: string[], id: string, anchor: string | null, shift: boolean): Set<string> {
+export function toggleSelection(
+	selected: ReadonlySet<string>,
+	order: string[],
+	id: string,
+	anchor: string | null,
+	shift: boolean
+): Set<string> {
 	const next = new Set(selected);
 	const on = !next.has(id);
 	const a = anchor ? order.indexOf(anchor) : -1;

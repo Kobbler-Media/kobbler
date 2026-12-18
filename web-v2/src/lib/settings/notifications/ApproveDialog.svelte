@@ -8,7 +8,13 @@
 	import DialogForm from './DialogForm.svelte';
 	import { userOptions } from './identities.js';
 
-	let { pairing, users, service, onClose }: { pairing: ChatPendingPairing; users: UserSummary[]; service: string; onClose: () => void } = $props();
+	let {
+		pairing,
+		users,
+		service,
+		onClose
+	}: { pairing: ChatPendingPairing; users: UserSummary[]; service: string; onClose: () => void } =
+		$props();
 
 	let userId = $state('');
 	let maxRole = $state('contributor');
@@ -30,7 +36,8 @@
 			onClose();
 		} catch (e) {
 			// 409 already approved or bound, 410 expired, 400 bad pick: all things to fix here.
-			if (e instanceof ApiError && [400, 409, 410, 422].includes(e.status)) error = e.message.charAt(0).toUpperCase() + e.message.slice(1) + '.';
+			if (e instanceof ApiError && [400, 409, 410, 422].includes(e.status))
+				error = e.message.charAt(0).toUpperCase() + e.message.slice(1) + '.';
 			else toasts.error('Could not approve the request', e);
 		} finally {
 			saving = false;
@@ -41,7 +48,8 @@
 <Modal title="Approve {who}" {onClose} width="480px">
 	<DialogForm id="approve-form" onsubmit={() => void approve()}>
 		<p class="muted">
-			Only approve if they were shown the code <strong class="code">{pairing.code}</strong> on {service}. It links their {service} account to the person you pick.
+			Only approve if they were shown the code <strong class="code">{pairing.code}</strong> on {service}.
+			It links their {service} account to the person you pick.
 		</p>
 		<label class="field">
 			<span class="label">Person</span>
@@ -55,7 +63,9 @@
 	</DialogForm>
 	{#snippet footer()}
 		<button class="btn btn-quiet" onclick={onClose} disabled={saving}>Cancel</button>
-		<button class="btn btn-primary" type="submit" form="approve-form" disabled={saving}>{saving ? 'Approving…' : 'Approve'}</button>
+		<button class="btn btn-primary" type="submit" form="approve-form" disabled={saving}>
+			{saving ? 'Approving…' : 'Approve'}
+		</button>
 	{/snippet}
 </Modal>
 

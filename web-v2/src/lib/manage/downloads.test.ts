@@ -1,5 +1,8 @@
 import { describe, expect, it, vi } from 'vitest';
-vi.mock('$app/paths', () => ({ resolve: (id: string, p?: Record<string, string>) => id.replace(/\[(\w+)\]/g, (_, k) => p?.[k] ?? '') }));
+vi.mock('$app/paths', () => ({
+	resolve: (id: string, p?: Record<string, string>) =>
+		id.replace(/\[(\w+)\]/g, (_, k) => p?.[k] ?? '')
+}));
 const d = await import('./downloads.js');
 import type { EnrichedDownload } from '#lib/api/wanted.js';
 
@@ -79,7 +82,10 @@ describe('rejectTarget', () => {
 	it.each([
 		[{ book_id: 'b' }, { type: 'book', id: 'b' }],
 		[{ movie_id: 'm' }, { type: 'movie', id: 'm' }],
-		[{ episode_id: 'e', show_id: 's' }, { type: 'tv_episode', id: 'e' }],
+		[
+			{ episode_id: 'e', show_id: 's' },
+			{ type: 'tv_episode', id: 'e' }
+		],
 		[{ original_metadata: { season_id: 's2' } }, { type: 'tv_season', id: 's2' }],
 		[{ show_id: 's' }, null],
 		[null, null]
@@ -87,7 +93,17 @@ describe('rejectTarget', () => {
 });
 
 describe('mediaHref', () => {
-	const media = { id: 'M', title: 't', cover_url: null, author: null, author_id: null, series: null, series_id: null, series_index: null, subtitle: null };
+	const media = {
+		id: 'M',
+		title: 't',
+		cover_url: null,
+		author: null,
+		author_id: null,
+		series: null,
+		series_id: null,
+		series_index: null,
+		subtitle: null
+	};
 	it.each([
 		[{ movie_id: 'x' }, '/movies/M'],
 		[{ episode_id: 'x' }, '/tv/M'],
@@ -99,16 +115,35 @@ describe('mediaHref', () => {
 describe('progressLine', () => {
 	const now = Date.parse('2026-12-17T12:00:00Z');
 	it('shows done of total, speed and eta', () => {
-		const x = dl({ progress: 50, client_progress: { total_size: 2 * 1024 ** 3, download_rate: 5 * 1024 ** 2, eta_time: '2026-12-17T12:10:00Z' } });
+		const x = dl({
+			progress: 50,
+			client_progress: {
+				total_size: 2 * 1024 ** 3,
+				download_rate: 5 * 1024 ** 2,
+				eta_time: '2026-12-17T12:10:00Z'
+			}
+		});
 		expect(d.progressLine(x, now)).toBe('1.0 GB of 2.0 GB · 5.0 MB/s · 10m left');
 	});
 	it('falls back to the release size', () => {
-		expect(d.progressLine(dl({ progress: null, release_payload: { size: 1024 ** 2 } }), now)).toBe('1.0 MB');
+		expect(d.progressLine(dl({ progress: null, release_payload: { size: 1024 ** 2 } }), now)).toBe(
+			'1.0 MB'
+		);
 	});
 });
 
 describe('applyEvent', () => {
-	const media = { id: 'M', title: 't', cover_url: null, author: null, author_id: null, series: null, series_id: null, series_index: null, subtitle: null };
+	const media = {
+		id: 'M',
+		title: 't',
+		cover_url: null,
+		author: null,
+		author_id: null,
+		series: null,
+		series_id: null,
+		series_index: null,
+		subtitle: null
+	};
 	const list = [dl({ id: 'a', media, progress: 10 })];
 	it('update keeps enrichment', () => {
 		const { media: _m, ...raw } = dl({ id: 'a', progress: 70 });
@@ -118,13 +153,18 @@ describe('applyEvent', () => {
 	});
 	it('created prepends', () => {
 		const { media: _m, ...raw } = dl({ id: 'b' });
-		expect(d.applyEvent(list, { kind: 'kobload_download_created', download: raw }).map((x) => x.id)).toEqual(['b', 'a']);
+		expect(
+			d.applyEvent(list, { kind: 'kobload_download_created', download: raw }).map((x) => x.id)
+		).toEqual(['b', 'a']);
 	});
 	it('snapshot replaces the list but keeps known media', () => {
 		const { media: _m, ...a } = dl({ id: 'a' });
 		const { media: _n, ...c } = dl({ id: 'c' });
 		const out = d.applyEvent(list, { kind: 'kobload_download_snapshot', downloads: [a, c] });
-		expect(out.map((x) => [x.id, x.media?.id ?? null])).toEqual([['a', 'M'], ['c', null]]);
+		expect(out.map((x) => [x.id, x.media?.id ?? null])).toEqual([
+			['a', 'M'],
+			['c', null]
+		]);
 	});
 });
 

@@ -12,7 +12,10 @@ export interface ProgressSave {
 /** Whether this browser syncs its reading position for a book. Off by default
  *  so skimming a book on the web doesn't move the place a Kobo resumes from;
  *  the key is v1's, so a choice made there carries over. */
-export function isTracking(bookId: string, store: Pick<Storage, 'getItem'> = localStorage): boolean {
+export function isTracking(
+	bookId: string,
+	store: Pick<Storage, 'getItem'> = localStorage
+): boolean {
 	try {
 		return store.getItem(TRACK_KEY + bookId) === 'true';
 	} catch {
@@ -20,7 +23,11 @@ export function isTracking(bookId: string, store: Pick<Storage, 'getItem'> = loc
 	}
 }
 
-export function setTracking(bookId: string, on: boolean, store: Pick<Storage, 'setItem' | 'removeItem'> = localStorage): void {
+export function setTracking(
+	bookId: string,
+	on: boolean,
+	store: Pick<Storage, 'setItem' | 'removeItem'> = localStorage
+): void {
 	try {
 		if (on) store.setItem(TRACK_KEY + bookId, 'true');
 		else store.removeItem(TRACK_KEY + bookId);

@@ -148,7 +148,11 @@ export class ReadAloud {
 		const ac = new AbortController();
 		this.#abort = ac;
 		try {
-			const body = await streamSpeech(passage.text, { speed: this.speed, book_id: this.bookId }, ac.signal);
+			const body = await streamSpeech(
+				passage.text,
+				{ speed: this.speed, book_id: this.bookId },
+				ac.signal
+			);
 			if (run !== this.#run) return;
 			const fa = createFaPlayback({
 				events: parseKobblerNdjson(body, { text: passage.text }),
@@ -168,7 +172,8 @@ export class ReadAloud {
 		// A passage that produced no sound failed; every later one would fail the same way.
 		if (fa !== this.#fa || fa === this.#ended || !passage) return;
 		this.#ended = fa;
-		if (fa.timings.ttfaMs === undefined) return this.#fail(this.error || 'The voice sent no audio.');
+		if (fa.timings.ttfaMs === undefined)
+			return this.#fail(this.error || 'The voice sent no audio.');
 		const next = passage.last ? await this.page.nextSectionStart() : after(passage);
 		if (fa !== this.#fa) return;
 		if (next) await this.#readFrom(next, 0);

@@ -9,7 +9,13 @@
 	import { formatBytes, joinMeta } from '#lib/media/format.js';
 	import { toggleSelection } from '#lib/library/selection.js';
 	import EpisodeRow from './EpisodeRow.svelte';
-	import { episodeCode, seasonLabel, seasonSubtitle, sortedSeasons, unwantMessage } from './episodes.js';
+	import {
+		episodeCode,
+		seasonLabel,
+		seasonSubtitle,
+		sortedSeasons,
+		unwantMessage
+	} from './episodes.js';
 	import { bulkDone, deleteConfirm, selectionText, tally, wantFirst } from './episodeBulk.js';
 	import { releaseQuery } from './files.js';
 	import { act } from './act.js';
@@ -32,7 +38,9 @@
 
 	const ordered = $derived(sortedSeasons(seasons));
 	const season = $derived(ordered.find((s) => s.id === seasonId) ?? ordered[0]);
-	const episodes = $derived([...(season?.episodes ?? [])].sort((a, b) => a.episode_sort_order - b.episode_sort_order));
+	const episodes = $derived(
+		[...(season?.episodes ?? [])].sort((a, b) => a.episode_sort_order - b.episode_sort_order)
+	);
 	const where = $derived(season ? seasonLabel(season) : '');
 	const all = $derived(tally(episodes));
 
@@ -47,8 +55,21 @@
 
 	const chosen = $derived(episodes.filter((e) => picked.has(e.id)));
 	const sel = $derived(tally(chosen));
-	const selText = $derived(sel.count ? selectionText(sel, where) : { count: 'Nothing selected', detail: 'Tap episodes to pick them. Shift-click picks a run.' });
-	const pendingText = $derived(pending ? deleteConfirm(pending.action, tally(episodes.filter((e) => pending!.ids.includes(e.id))), where, showTitle) : null);
+	const selText = $derived(
+		sel.count
+			? selectionText(sel, where)
+			: { count: 'Nothing selected', detail: 'Tap episodes to pick them. Shift-click picks a run.' }
+	);
+	const pendingText = $derived(
+		pending
+			? deleteConfirm(
+					pending.action,
+					tally(episodes.filter((e) => pending!.ids.includes(e.id))),
+					where,
+					showTitle
+				)
+			: null
+	);
 
 	// A different season (or show) is a different list: drop the selection. Only the id is
 	// tracked, so a reload of the same season after a write keeps the selection alone.
@@ -105,7 +126,12 @@
 
 	function seasonWatched(v: boolean) {
 		if (!season) return;
-		void act(() => api.bulkUpdateSeasonWatchState(season.id, v), (r) => `Marked ${r.updated_count} episode${r.updated_count === 1 ? '' : 's'} ${v ? 'watched' : 'unwatched'}`, 'Could not update watched state');
+		void act(
+			() => api.bulkUpdateSeasonWatchState(season.id, v),
+			(r) =>
+				`Marked ${r.updated_count} episode${r.updated_count === 1 ? '' : 's'} ${v ? 'watched' : 'unwatched'}`,
+			'Could not update watched state'
+		);
 	}
 </script>
 
@@ -115,14 +141,23 @@
 	{#if picker && ordered.length > 1}
 		<div class="seasons" role="tablist" aria-label="Seasons">
 			{#each ordered as s (s.id)}
-				<button role="tab" class="chip" aria-selected={s.id === season.id} onclick={() => (seasonId = s.id)}>{seasonLabel(s)}</button>
+				<button
+					role="tab"
+					class="chip"
+					aria-selected={s.id === season.id}
+					onclick={() => (seasonId = s.id)}
+				>
+					{seasonLabel(s)}
+				</button>
 			{/each}
 		</div>
 	{/if}
 
 	<div class="head">
 		<h2>
-			{#if picker}<a href={route('/tv/seasons/[id]', { id: season.id })}>{where}</a>{:else}Episodes{/if}
+			{#if picker}<a href={route('/tv/seasons/[id]', { id: season.id })}>
+					{where}
+				</a>{:else}Episodes{/if}
 			{#if picker && seasonSubtitle(season)}<span class="sub">{seasonSubtitle(season)}</span>{/if}
 		</h2>
 		<p class="muted small">
@@ -150,16 +185,50 @@
 			{/if}
 			{#if auth.canManage}
 				{#if all.missing}
-					<button class="pill" onclick={() => act(() => api.wantSeason(season.id), `Wanted the missing episodes of ${where}`, 'Could not want this season')}>Want season · {all.missing}</button>
+					<button
+						class="pill"
+						onclick={() =>
+							act(
+								() => api.wantSeason(season.id),
+								`Wanted the missing episodes of ${where}`,
+								'Could not want this season'
+							)}
+					>
+						Want season · {all.missing}
+					</button>
 				{/if}
 				{#if all.wanted}
-					<button class="pill" onclick={() => act(() => api.unwantSeason(season.id), (r) => unwantMessage(r, 'season'), 'Could not unwant this season')}>Unwant season · {all.wanted}</button>
+					<button
+						class="pill"
+						onclick={() =>
+							act(
+								() => api.unwantSeason(season.id),
+								(r) => unwantMessage(r, 'season'),
+								'Could not unwant this season'
+							)}
+					>
+						Unwant season · {all.wanted}
+					</button>
 				{/if}
 				<span class="sep" aria-hidden="true"></span>
 				{#if all.onDisk}
-					<button class="pill danger" onclick={() => (pending = { action: 'delete_files', ids: ids(episodes.filter((e) => e.is_in_library)) })}>Delete files…</button>
+					<button
+						class="pill danger"
+						onclick={() =>
+							(pending = {
+								action: 'delete_files',
+								ids: ids(episodes.filter((e) => e.is_in_library))
+							})}
+					>
+						Delete files…
+					</button>
 				{/if}
-				<button class="pill danger" onclick={() => (pending = { action: 'delete_episodes', ids: ids(episodes) })}>Delete episodes…</button>
+				<button
+					class="pill danger"
+					onclick={() => (pending = { action: 'delete_episodes', ids: ids(episodes) })}
+				>
+					Delete episodes…
+				</button>
 			{/if}
 		</div>
 	{/if}
@@ -188,27 +257,79 @@
 		<BulkBar label="Selected episodes" count={selText.count} detail={selText.detail} onClear={stop}>
 			{#snippet actions()}
 				{#if auth.canManage}
-					<button class="btn {wantFirst(sel) ? 'btn-primary' : 'btn-quiet'}" disabled={busy || !sel.missing} onclick={() => run('want', ids(chosen))}>{sel.missing ? `Want ${sel.missing}` : 'Want'}</button>
+					<button
+						class="btn {wantFirst(sel) ? 'btn-primary' : 'btn-quiet'}"
+						disabled={busy || !sel.missing}
+						onclick={() => run('want', ids(chosen))}
+					>
+						{sel.missing ? `Want ${sel.missing}` : 'Want'}
+					</button>
 				{/if}
-				<button class="btn {wantFirst(sel) || !auth.canManage ? 'btn-quiet' : 'btn-primary'}" disabled={busy || !sel.count || sel.watched === sel.count} onclick={() => run('mark_watched', ids(chosen))}>Mark watched</button>
+				<button
+					class="btn {wantFirst(sel) || !auth.canManage ? 'btn-quiet' : 'btn-primary'}"
+					disabled={busy || !sel.count || sel.watched === sel.count}
+					onclick={() => run('mark_watched', ids(chosen))}
+				>
+					Mark watched
+				</button>
 				{#if !auth.canManage}
-					<button class="btn btn-quiet" disabled={busy || !sel.watched} onclick={() => run('mark_unwatched', ids(chosen))}>Mark unwatched</button>
+					<button
+						class="btn btn-quiet"
+						disabled={busy || !sel.watched}
+						onclick={() => run('mark_unwatched', ids(chosen))}
+					>
+						Mark unwatched
+					</button>
 				{/if}
 			{/snippet}
 			{#snippet more()}
 				{#if auth.canManage}
-					<button role="menuitem" disabled={busy || !sel.wanted} onclick={() => run('unwant', ids(chosen))}>
-						Unwant<span class="hint">{sel.wanted ? `Stop looking for ${sel.wanted} episode${sel.wanted === 1 ? '' : 's'}` : 'Nothing selected is wanted'}</span>
+					<button
+						role="menuitem"
+						disabled={busy || !sel.wanted}
+						onclick={() => run('unwant', ids(chosen))}
+					>
+						Unwant<span class="hint">
+							{sel.wanted
+								? `Stop looking for ${sel.wanted} episode${sel.wanted === 1 ? '' : 's'}`
+								: 'Nothing selected is wanted'}
+						</span>
 					</button>
-					<button role="menuitem" disabled={busy || !sel.watched} onclick={() => run('mark_unwatched', ids(chosen))}>
-						Mark unwatched<span class="hint">{sel.watched ? `${sel.watched} marked watched now` : 'None are marked watched'}</span>
+					<button
+						role="menuitem"
+						disabled={busy || !sel.watched}
+						onclick={() => run('mark_unwatched', ids(chosen))}
+					>
+						Mark unwatched<span class="hint">
+							{sel.watched ? `${sel.watched} marked watched now` : 'None are marked watched'}
+						</span>
 					</button>
 					<hr />
-					<button role="menuitem" class="danger" disabled={busy || !sel.onDisk} onclick={() => (pending = { action: 'delete_files', ids: ids(chosen.filter((e) => e.is_in_library)) })}>
-						Delete files…<span class="hint">{sel.onDisk ? `${sel.onDisk} file${sel.onDisk === 1 ? '' : 's'}, frees ${formatBytes(sel.bytes)}` : 'No files on disk in this selection'}</span>
+					<button
+						role="menuitem"
+						class="danger"
+						disabled={busy || !sel.onDisk}
+						onclick={() =>
+							(pending = {
+								action: 'delete_files',
+								ids: ids(chosen.filter((e) => e.is_in_library))
+							})}
+					>
+						Delete files…<span class="hint">
+							{sel.onDisk
+								? `${sel.onDisk} file${sel.onDisk === 1 ? '' : 's'}, frees ${formatBytes(sel.bytes)}`
+								: 'No files on disk in this selection'}
+						</span>
 					</button>
-					<button role="menuitem" class="danger" disabled={busy || !sel.count} onclick={() => (pending = { action: 'delete_episodes', ids: ids(chosen) })}>
-						Delete episodes…<span class="hint">Remove {sel.count} episode{sel.count === 1 ? '' : 's'} from the show</span>
+					<button
+						role="menuitem"
+						class="danger"
+						disabled={busy || !sel.count}
+						onclick={() => (pending = { action: 'delete_episodes', ids: ids(chosen) })}
+					>
+						Delete episodes…<span class="hint">
+							Remove {sel.count} episode{sel.count === 1 ? '' : 's'} from the show
+						</span>
 					</button>
 				{/if}
 			{/snippet}
@@ -227,7 +348,12 @@
 			await api.queueEpisodeRelease(e.id, r as unknown as Record<string, unknown>, source);
 			await invalidateAll();
 		}}
-		wantFn={e.is_in_library ? undefined : async () => { await api.wantEpisode(e.id); await invalidateAll(); }}
+		wantFn={e.is_in_library
+			? undefined
+			: async () => {
+					await api.wantEpisode(e.id);
+					await invalidateAll();
+				}}
 		onClose={() => (releaseFor = null)}
 	/>
 {/if}

@@ -1,4 +1,6 @@
 <script lang="ts">
+  import { getAuthState } from '#lib/stores/auth.svelte.js';
+  const authState = getAuthState();
   import { ratingScale } from '#lib/utils/rating.js';
   import { goto } from '$app/navigation';
   import { onMount, untrack } from 'svelte';
@@ -86,7 +88,7 @@
     onMessage: showMessage,
     getAutoCreate: () => autoCreateFor(item, provider, providerId, streaming),
     want: () => (streaming ? wantEpisode(streaming) : want()),
-    canWant: () => true
+    canWant: () => authState.canManageContent
   });
 
   const libraryReturn = createDiscoverReturn({
@@ -231,14 +233,15 @@
       {#snippet actions()}
         <HeroActions
           actions={[
-            (canStream ? !!streamLabel : false) && {
-              label: wanting ? 'Adding…' : 'Want',
-              icon: 'bookmark_add',
-              title: 'Add to your library and download it',
-              busy: wanting,
-              pinned: true,
-              onSelect: want
-            },
+            authState.canManageContent &&
+              (canStream ? !!streamLabel : false) && {
+                label: wanting ? 'Adding…' : 'Want',
+                icon: 'bookmark_add',
+                title: 'Add to your library and download it',
+                busy: wanting,
+                pinned: true,
+                onSelect: want
+              },
             (mediaType === 'tv' || mediaType === 'movie') && {
               label: listing ? 'Adding…' : 'Add to My List',
               icon: 'playlist_add',
@@ -261,7 +264,7 @@
                 onPlay={() => play(target)}
                 onPickStream={() => chooseRelease(target)}
               />
-            {:else}
+            {:else if authState.canManageContent}
               <button class="want-primary" type="button" disabled={wanting} onclick={want}>
                 <span class="material-icons-outlined">bookmark_add</span>
                 {wanting ? 'Adding…' : 'Want'}
@@ -302,7 +305,7 @@
               isWanting={(ref) => wantingEpisode === refKey(ref)}
               onStream={play}
               onChooseRelease={chooseRelease}
-              onWant={wantEpisode}
+              onWant={authState.canManageContent ? wantEpisode : undefined}
             />
           </DetailSection>
         {/if}

@@ -19,10 +19,13 @@
 		busy = h.key;
 		try {
 			const body = createFromHit(h, mode ?? ops.defaultMode);
-			const { id } = kind === 'author' ? await api.createAuthor(body) : await api.createSeries(body);
+			const { id } =
+				kind === 'author' ? await api.createAuthor(body) : await api.createSeries(body);
 			toasts.show(`Added ${h.name}`);
 			onClose();
-			await goto(kind === 'author' ? route('/authors/[id]', { id }) : route('/series/[id]', { id }));
+			await goto(
+				kind === 'author' ? route('/authors/[id]', { id }) : route('/series/[id]', { id })
+			);
 		} catch (e) {
 			toasts.error(`Could not add ${h.name}`, e);
 		} finally {
@@ -37,16 +40,24 @@
 	<Modal title={kind === 'author' ? 'Add an author' : 'Add a series'} {onClose} width="640px" sheet>
 		<CollectionSearch {kind}>
 			{#snippet action(h)}
-				<button class="btn btn-quiet btn-sm" disabled={!!busy} onclick={() => add(h)}>{busy === h.key ? 'Adding…' : 'Add'}</button>
+				<button class="btn btn-quiet btn-sm" disabled={!!busy} onclick={() => add(h)}>
+					{busy === h.key ? 'Adding…' : 'Add'}
+				</button>
 			{/snippet}
 		</CollectionSearch>
 		<label class="want">
 			<span>{ops.wantTitle}</span>
-			<select class="select" value={mode ?? ops.defaultMode} onchange={(e) => (mode = e.currentTarget.value)}>
+			<select
+				class="select"
+				value={mode ?? ops.defaultMode}
+				onchange={(e) => (mode = e.currentTarget.value)}
+			>
 				{#each ops.modes as m (m.id)}<option value={m.id}>{m.label}</option>{/each}
 			</select>
 		</label>
-		<p class="muted alt">Not listed? <button class="link" onclick={() => (manual = true)}>Add it by hand</button></p>
+		<p class="muted alt">
+			Not listed? <button class="link" onclick={() => (manual = true)}>Add it by hand</button>
+		</p>
 	</Modal>
 {/if}
 

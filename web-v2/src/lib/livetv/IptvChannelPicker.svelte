@@ -35,13 +35,27 @@
 
 <label class="pick">
 	<span>{label}{optional ? ' (optional)' : ''}</span>
-	<input class="input" placeholder={optional ? 'Any channel' : 'Search channels'} value={name || search} oninput={(e) => find(e.currentTarget.value)} />
+	<input
+		class="input"
+		placeholder={optional ? 'Any channel' : 'Search channels'}
+		value={name || search}
+		oninput={(e) => find(e.currentTarget.value)}
+	/>
 </label>
 {#if found.length && !id}
 	<ul class="found">
 		{#each found as c (c.id)}
 			<li>
-				<button type="button" onclick={() => { id = c.id; name = c.name; found = []; }}>{c.name}{c.category ? ` · ${c.category}` : ''}</button>
+				<button
+					type="button"
+					onclick={() => {
+						id = c.id;
+						name = c.name;
+						found = [];
+					}}
+				>
+					{c.name}{c.category ? ` · ${c.category}` : ''}
+				</button>
 			</li>
 		{/each}
 	</ul>

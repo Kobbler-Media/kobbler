@@ -14,11 +14,20 @@ export interface Span {
 
 let nextKey = 1;
 
-export function toSpans(segments: (SkipSegment & { id?: string })[], types: readonly SkipType[]): Span[] {
+export function toSpans(
+	segments: (SkipSegment & { id?: string })[],
+	types: readonly SkipType[]
+): Span[] {
 	return segments
 		.filter((s) => types.includes(s.segment_type))
 		.sort((a, b) => a.start_seconds - b.start_seconds)
-		.map((s) => ({ key: nextKey++, type: s.segment_type, start: s.start_seconds, end: s.end_seconds, id: s.id }));
+		.map((s) => ({
+			key: nextKey++,
+			type: s.segment_type,
+			start: s.start_seconds,
+			end: s.end_seconds,
+			id: s.id
+		}));
 }
 
 const DEFAULT_LENGTH_S = 60;
@@ -44,7 +53,9 @@ export function spanProblem(span: Span, all: Span[], duration: number): string |
 	if (span.end <= span.start) return 'It ends before it starts.';
 	if (duration > 0 && span.end > duration + 1) return 'It runs past the end of the video.';
 	const clash = all.find((o) => o.key !== span.key && o.type === span.type && overlaps(o, span));
-	return clash ? `It overlaps another ${(SEGMENT_LABELS[span.type] ?? 'segment').toLowerCase()}.` : null;
+	return clash
+		? `It overlaps another ${(SEGMENT_LABELS[span.type] ?? 'segment').toLowerCase()}.`
+		: null;
 }
 
 const round = (n: number) => Math.round(n * 100) / 100;
@@ -57,18 +68,27 @@ const shape = (spans: Span[], type: SkipType) =>
 
 /** Only the types that changed are sent: the server treats a sent type as checked by hand. */
 export function fileEdit(before: Span[], after: Span[]): SkipSegmentEdit | null {
-	const types = [...new Set([...before, ...after].map((s) => s.type))].filter((t) => shape(before, t) !== shape(after, t));
+	const types = [...new Set([...before, ...after].map((s) => s.type))].filter(
+		(t) => shape(before, t) !== shape(after, t)
+	);
 	if (types.length === 0) return null;
 	return {
 		types,
 		segments: after
 			.filter((s) => types.includes(s.type))
 			.sort((a, b) => a.start - b.start)
-			.map((s) => ({ segment_type: s.type, start_seconds: round(s.start), end_seconds: round(s.end) }))
+			.map((s) => ({
+				segment_type: s.type,
+				start_seconds: round(s.start),
+				end_seconds: round(s.end)
+			}))
 	};
 }
 
-export function adBreakChanges(before: Span[], after: Span[]): { update: { id: string; start: number; end: number }[]; remove: string[] } {
+export function adBreakChanges(
+	before: Span[],
+	after: Span[]
+): { update: { id: string; start: number; end: number }[]; remove: string[] } {
 	const kept = new Map(after.filter((s) => s.id).map((s) => [s.id!, s]));
 	const update = before.flatMap((b) => {
 		const a = b.id ? kept.get(b.id) : undefined;

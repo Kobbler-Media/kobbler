@@ -11,6 +11,13 @@ describe('must', () => {
 		const e = await must(Promise.reject(new ApiError(s, 'boom'))).catch((x) => x);
 		expect(isHttpError(e) && e.status).toBe(s);
 	});
+	it.each([
+		[500, 'database error', 'Something went wrong. Try again.'],
+		[403, 'You need contributor access', 'You need contributor access']
+	])('shows ApiError %i text only when the user can act on it', async (s, msg, shown) => {
+		const e = await must(Promise.reject(new ApiError(s, msg))).catch((x) => x);
+		expect(isHttpError(e) && e.body.message).toBe(shown);
+	});
 	it('turns network failures into 503', async () => {
 		const e = await must(Promise.reject(new TypeError('fetch failed'))).catch((x) => x);
 		expect(isHttpError(e) && e.status).toBe(503);

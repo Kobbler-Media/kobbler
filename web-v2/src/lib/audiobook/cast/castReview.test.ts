@@ -2,14 +2,13 @@ import { describe, expect, it } from 'vitest';
 import { firstOpen, voiceGroup, voiceNote, voiceSteps } from './castReview.js';
 import { character, voice } from './fixtures.js';
 
-
 describe('voiceSteps', () => {
 	it('puts the narrator first, then speaking parts by lines, pools last', () => {
 		const steps = voiceSteps([
-		  character('Tom', { line_count: 3 }),
-		  character('guard', { pooled: true, line_count: 1 }),
-		  character('Ann', { line_count: 40 }),
-		  character('Narrator', { narrator: true, line_count: 0 })
+			character('Tom', { line_count: 3 }),
+			character('guard', { pooled: true, line_count: 1 }),
+			character('Ann', { line_count: 40 }),
+			character('Narrator', { narrator: true, line_count: 0 })
 		]);
 		expect(steps.map((s) => s.character.name)).toEqual(['Narrator', 'Ann', 'Tom', 'guard']);
 	});
@@ -20,17 +19,17 @@ describe('voiceSteps', () => {
 
 	it('gives each voice change its own step', () => {
 		const ann = character('Ann', {
-		  voices: [voice({ character_id: 'Ann' }), voice({ character_id: 'Ann', from_chapter: 4 })]
+			voices: [voice({ character_id: 'Ann' }), voice({ character_id: 'Ann', from_chapter: 4 })]
 		});
 		expect(voiceSteps([ann]).map((s) => s.voice?.from_chapter)).toEqual([0, 4]);
 	});
 
 	it('reviews a pooled voice once for everyone sharing it', () => {
 		const shared = (name: string) =>
-		  character(name, {
-		    pooled: true,
-		    voices: [voice({ character_id: name, preset_id: 'old-man', design_preset_id: 'old-man' })]
-		  });
+			character(name, {
+				pooled: true,
+				voices: [voice({ character_id: name, preset_id: 'old-man', design_preset_id: 'old-man' })]
+			});
 		const steps = voiceSteps([shared('guard'), shared('innkeeper'), shared('priest')]);
 		expect(steps).toHaveLength(1);
 		expect(steps[0].character.name).toBe('guard');
@@ -39,23 +38,23 @@ describe('voiceSteps', () => {
 
 	it('marks approved voices, and a part with no voice as not approved', () => {
 		const steps = voiceSteps([
-		  character('Ann', {
-		    voices: [voice({ character_id: 'Ann', approved_at: '2026-11-10T00:00:00Z' })]
-		  }),
-		  character('Tom', { voices: [] })
+			character('Ann', {
+				voices: [voice({ character_id: 'Ann', approved_at: '2026-11-10T00:00:00Z' })]
+			}),
+			character('Tom', { voices: [] })
 		]);
 		expect(steps.map((s) => [s.character.name, s.approved, s.voice === null])).toEqual([
-		  ['Ann', true, false],
-		  ['Tom', false, true]
+			['Ann', true, false],
+			['Tom', false, true]
 		]);
 	});
 
 	it('keys each step uniquely', () => {
 		const steps = voiceSteps([
-		  character('Ann', {
-		    voices: [voice({ character_id: 'Ann' }), voice({ character_id: 'Ann', from_chapter: 2 })]
-		  }),
-		  character('Tom', { voices: [] })
+			character('Ann', {
+				voices: [voice({ character_id: 'Ann' }), voice({ character_id: 'Ann', from_chapter: 2 })]
+			}),
+			character('Tom', { voices: [] })
 		]);
 		expect(new Set(steps.map((s) => s.key)).size).toBe(steps.length);
 	});

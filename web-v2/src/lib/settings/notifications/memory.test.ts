@@ -2,7 +2,12 @@ import { describe, expect, it } from 'vitest';
 import type { ChatMemoryUser, ChatProfileFact } from '#lib/api/types.js';
 import { forgetResultLine, groupFacts, kindLabel, usageLine } from './memory.js';
 
-const fact = (id: string, kind: ChatProfileFact['kind']): ChatProfileFact => ({ id, kind, value: id, created_at: '' });
+const fact = (id: string, kind: ChatProfileFact['kind']): ChatProfileFact => ({
+	id,
+	kind,
+	value: id,
+	created_at: ''
+});
 
 describe('memory', () => {
 	it('groups facts in prefers, likes, avoids order and drops empty groups', () => {
@@ -23,7 +28,8 @@ describe('memory', () => {
 		[{ messages: 12, sessions: 0, facts: 3 }, 'Forgot 12 messages, 0 conversations and 3 facts.']
 	])('forget result %o', (r, line) => expect(forgetResultLine(r)).toBe(line));
 
-	const u = (s: number, m: number, f: number) => ({ session_count: s, message_count: m, fact_count: f }) as ChatMemoryUser;
+	const u = (s: number, m: number, f: number) =>
+		({ session_count: s, message_count: m, fact_count: f }) as ChatMemoryUser;
 	it.each([
 		[u(0, 0, 0), 'Has not used the assistant'],
 		[u(1, 1, 0), '1 conversation, 1 message, 0 remembered'],

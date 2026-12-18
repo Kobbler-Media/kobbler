@@ -2,7 +2,7 @@
 	import { onMount } from 'svelte';
 	import * as api from '#lib/api/index.js';
 	import type { Book } from '#lib/api/types.js';
-	import { ManageCard, toasts } from '@koblibs/ui';
+	import { ManageCard, toasts, errorText } from '@koblibs/ui';
 
 	let { book }: { book: Book } = $props();
 
@@ -14,7 +14,7 @@
 		try {
 			status = await api.getBookDevices(book.id);
 		} catch (e) {
-			loadError = e instanceof Error ? e.message : 'Could not load devices.';
+			loadError = errorText(e, 'Could not load devices.');
 		}
 	}
 	onMount(load);
@@ -37,8 +37,14 @@
 
 	function toggle(d: api.BookDeviceStatus) {
 		const name = d.device_name || 'the device';
-		if (on(d)) void act(d.device_id, () => api.removeBookDevice(book.id, d.device_id), `Removed from ${name}`);
-		else void act(d.device_id, () => api.addBookDevice(book.id, d.device_id), `Will sync to ${name}`);
+		if (on(d))
+			void act(
+				d.device_id,
+				() => api.removeBookDevice(book.id, d.device_id),
+				`Removed from ${name}`
+			);
+		else
+			void act(d.device_id, () => api.addBookDevice(book.id, d.device_id), `Will sync to ${name}`);
 	}
 </script>
 
@@ -59,15 +65,32 @@
 					<label>
 						<input type="checkbox" checked={on(d)} disabled={!!busy} onchange={() => toggle(d)} />
 						<span>{d.device_name || 'Unnamed device'}</span>
-						<span class="muted small">{d.device_type === 'kobo' ? 'Kobo' : d.device_type === 'kindle' ? 'Kindle' : 'Reader'}</span>
+						<span class="muted small">
+							{d.device_type === 'kobo' ? 'Kobo' : d.device_type === 'kindle' ? 'Kindle' : 'Reader'}
+						</span>
 					</label>
-					{#if on(d)}<span class="state" class:ok={synced}>{synced ? 'Synced' : 'Waiting to sync'}</span>{/if}
+					{#if on(d)}<span class="state" class:ok={synced}>
+							{synced ? 'Synced' : 'Waiting to sync'}
+						</span>{/if}
 				</li>
 			{/each}
 		</ul>
 		<div class="btns">
-			<button class="btn btn-quiet btn-sm" disabled={!!busy} onclick={() => act('all', () => api.addBookAllDevices(book.id), 'Will sync to every device')}>Send to every device</button>
-			<button class="btn btn-quiet btn-sm" disabled={!!busy} onclick={() => act('resync', () => api.touchBooks([book.id]), 'The book will sync again')}>Sync again</button>
+			<button
+				class="btn btn-quiet btn-sm"
+				disabled={!!busy}
+				onclick={() =>
+					act('all', () => api.addBookAllDevices(book.id), 'Will sync to every device')}
+			>
+				Send to every device
+			</button>
+			<button
+				class="btn btn-quiet btn-sm"
+				disabled={!!busy}
+				onclick={() => act('resync', () => api.touchBooks([book.id]), 'The book will sync again')}
+			>
+				Sync again
+			</button>
 		</div>
 	{/if}
 </ManageCard>

@@ -179,23 +179,7 @@ fn build_tv_episode_media_want(
     season_identifier: &str,
     episode_identifier: &str,
 ) -> nats_jobs::MediaWant {
-    let identifiers = nats_jobs::TvIdentifiers {
-        tmdb_id: show
-            .identifiers
-            .get("tmdb_id")
-            .and_then(|v| v.as_str())
-            .map(String::from),
-        tvdb_id: show
-            .identifiers
-            .get("tvdb_id")
-            .and_then(|v| v.as_str())
-            .map(String::from),
-        imdb_id: show
-            .identifiers
-            .get("imdb_id")
-            .and_then(|v| v.as_str())
-            .map(String::from),
-    };
+    let identifiers = api::wanted::tv_identifiers::tv_identifiers(&show.identifiers);
 
     nats_jobs::MediaWant::TvEpisode {
         absolute: None,
@@ -218,23 +202,7 @@ fn build_tv_season_media_want(
     show: &tv_shows::TvShowRow,
     season_identifier: &str,
 ) -> nats_jobs::MediaWant {
-    let identifiers = nats_jobs::TvIdentifiers {
-        tmdb_id: show
-            .identifiers
-            .get("tmdb_id")
-            .and_then(|v| v.as_str())
-            .map(String::from),
-        tvdb_id: show
-            .identifiers
-            .get("tvdb_id")
-            .and_then(|v| v.as_str())
-            .map(String::from),
-        imdb_id: show
-            .identifiers
-            .get("imdb_id")
-            .and_then(|v| v.as_str())
-            .map(String::from),
-    };
+    let identifiers = api::wanted::tv_identifiers::tv_identifiers(&show.identifiers);
 
     nats_jobs::MediaWant::TvSeason {
         show_name: show.title.clone(),

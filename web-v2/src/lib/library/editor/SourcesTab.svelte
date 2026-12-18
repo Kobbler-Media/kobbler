@@ -33,10 +33,18 @@
 	} = $props();
 
 	const used = $derived(matches.filter((m) => ticked.includes(m.provider)));
-	const sources = $derived<Source[]>(used.map((m) => ({ id: m.provider, label: m.label, values: m.values })));
+	const sources = $derived<Source[]>(
+		used.map((m) => ({ id: m.provider, label: m.label, values: m.values }))
+	);
 	const cmp = $derived(compareRows(adapter.compare, original, sources));
-	const withCredits = $derived(adapter.credits ? used.filter((m) => m.credits && (m.credits.cast.length || m.credits.crew.length)) : []);
-	const ownCredits = $derived(adapter.credits ? (adapter.credits.cast?.length ?? 0) + (adapter.credits.crew?.length ?? 0) : 0);
+	const withCredits = $derived(
+		adapter.credits
+			? used.filter((m) => m.credits && (m.credits.cast.length || m.credits.crew.length))
+			: []
+	);
+	const ownCredits = $derived(
+		adapter.credits ? (adapter.credits.cast?.length ?? 0) + (adapter.credits.crew?.length ?? 0) : 0
+	);
 
 	function toggle(p: string) {
 		ticked = ticked.includes(p) ? ticked.filter((x) => x !== p) : [...ticked, p];
@@ -52,26 +60,52 @@
 	const creditLine = (m: Match) => {
 		const c = m.credits!;
 		const names = c.cast.slice(0, 3).map((p) => p.name);
-		return [plural(c.cast.length, 'in the cast', 'in the cast'), c.crew.length ? `${c.crew.length} crew` : ''].filter(Boolean).join(', ') + (names.length ? `: ${names.join(', ')}` : '');
+		return (
+			[
+				plural(c.cast.length, 'in the cast', 'in the cast'),
+				c.crew.length ? `${c.crew.length} crew` : ''
+			]
+				.filter(Boolean)
+				.join(', ') + (names.length ? `: ${names.join(', ')}` : '')
+		);
 	};
 </script>
 
 <div class="sources">
 	<section class="matches" aria-labelledby="src-matches">
 		<h3 id="src-matches">Matches</h3>
-		<p class="muted small">Tick the right match from each source. Ticked ones feed the choices here and get linked when you save, so later refreshes pull from them.</p>
+		<p class="muted small">
+			Tick the right match from each source. Ticked ones feed the choices here and get linked when
+			you save, so later refreshes pull from them.
+		</p>
 		{#if loading}
-			<p class="muted" role="status">Asking {asked || 'each'} {asked === 1 ? 'source' : 'sources'} about {adapter.title}…</p>
+			<p class="muted" role="status">
+				Asking {asked || 'each'}
+				{asked === 1 ? 'source' : 'sources'} about {adapter.title}…
+			</p>
 		{:else if error}
 			<p class="err" role="alert">{error}</p>
 		{:else if !matches.length}
-			<p class="muted">{asked ? `No source found anything called ${adapter.title}.` : 'No metadata source is turned on. Turn one on in Settings, under Metadata.'}</p>
+			<p class="muted">
+				{asked
+					? `No source found anything called ${adapter.title}.`
+					: 'No metadata source is turned on. Turn one on in Settings, under Metadata.'}
+			</p>
 		{/if}
 		{#each matches as m (m.provider)}
-			<MatchCard match={m} ticked={ticked.includes(m.provider)} posterRatio={adapter.posterRatio} ontoggle={() => toggle(m.provider)} search={(q) => adapter.candidates(m.provider, q)} onpick={(c) => replace(m.provider, c.id)} />
+			<MatchCard
+				match={m}
+				ticked={ticked.includes(m.provider)}
+				posterRatio={adapter.posterRatio}
+				ontoggle={() => toggle(m.provider)}
+				search={(q) => adapter.candidates(m.provider, q)}
+				onpick={(c) => replace(m.provider, c.id)}
+			/>
 		{/each}
 		{#if failed.length}<p class="note" role="status">Could not reach {failed.join(', ')}.</p>{/if}
-		{#if missing.length}<p class="note">{missing.join(', ')} found nothing called {adapter.title}.</p>{/if}
+		{#if missing.length}<p class="note">
+				{missing.join(', ')} found nothing called {adapter.title}.
+			</p>{/if}
 	</section>
 
 	<section class="keep" aria-labelledby="src-keep">
@@ -79,15 +113,37 @@
 			<h3 id="src-keep">Choose what to keep</h3>
 			{#if used.length}
 				<div class="quick">
-					<button type="button" class="btn btn-ghost btn-sm" onclick={() => ((form = { ...form, ...original }), (credits = CURRENT))}>Keep all of mine</button>
+					<button
+						type="button"
+						class="btn btn-ghost btn-sm"
+						onclick={() => ((form = { ...form, ...original }), (credits = CURRENT))}
+					>
+						Keep all of mine
+					</button>
 					{#each used as m (m.provider)}
-						<button type="button" class="btn btn-ghost btn-sm" onclick={() => (form = useAll(adapter.compare, form, { id: m.provider, label: m.label, values: m.values }))}>Use all from {m.label}</button>
+						<button
+							type="button"
+							class="btn btn-ghost btn-sm"
+							onclick={() =>
+								(form = useAll(adapter.compare, form, {
+									id: m.provider,
+									label: m.label,
+									values: m.values
+								}))}
+						>
+							Use all from {m.label}
+						</button>
 					{/each}
 				</div>
 			{/if}
 		</div>
 		{#if cmp.same.length}
-			<p class="same"><Check size={16} strokeWidth={3} aria-hidden="true" /><span><b>Same everywhere:</b> {cmp.same.map((f) => f.label).join(', ')}</span></p>
+			<p class="same">
+				<Check size={16} strokeWidth={3} aria-hidden="true" /><span>
+					<b>Same everywhere:</b>
+					{cmp.same.map((f) => f.label).join(', ')}
+				</span>
+			</p>
 		{/if}
 		{#if !used.length && !loading}
 			<p class="empty">Tick a match to compare it with what you have.</p>
@@ -99,17 +155,26 @@
 		{/each}
 		{#if withCredits.length}
 			<div class="credits">
-				<label class="name" for="src-credits">Cast and crew{#if credits !== CURRENT}<span class="tag">Will change</span>{/if}</label>
+				<label class="name" for="src-credits">
+					Cast and crew{#if credits !== CURRENT}<span class="tag">Will change</span>{/if}
+				</label>
 				<select id="src-credits" class="select" bind:value={credits}>
-					<option value={CURRENT}>Yours ({ownCredits} {ownCredits === 1 ? 'person' : 'people'})</option>
+					<option value={CURRENT}>
+						Yours ({ownCredits}
+						{ownCredits === 1 ? 'person' : 'people'})
+					</option>
 					{#each withCredits as m (m.provider)}<option value={m.provider}>{m.label}</option>{/each}
-					<option value={COMBINE}>Yours plus {withCredits.map((m) => m.label).join(' and ')}</option>
+					<option value={COMBINE}>
+						Yours plus {withCredits.map((m) => m.label).join(' and ')}
+					</option>
 				</select>
 				<p class="preview">
 					{#if credits === CURRENT}
 						Keeps the people credited now.
 					{:else if credits === COMBINE}
-						Keeps everyone credited now and adds the people {withCredits.map((m) => m.label).join(' and ')} list.
+						Keeps everyone credited now and adds the people {withCredits
+							.map((m) => m.label)
+							.join(' and ')} list.
 					{:else}
 						{@const m = withCredits.find((x) => x.provider === credits)}
 						{m ? `Replaced with ${m.label}: ${creditLine(m)}` : ''}

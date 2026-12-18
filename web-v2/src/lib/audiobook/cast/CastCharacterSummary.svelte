@@ -12,7 +12,9 @@
 	let { character, samples = 3, actions }: Props = $props();
 
 	const traits = $derived(
-		(['gender', 'age', 'accent'] as const).map((f) => bibleText(character, f)).filter((t): t is string => t !== null)
+		(['gender', 'age', 'accent'] as const)
+			.map((f) => bibleText(character, f))
+			.filter((t): t is string => t !== null)
 	);
 	const personality = $derived(bibleText(character, 'personality'));
 	const otherNames = $derived(character.names.slice(1).filter((n) => n.lines > 0));
@@ -24,7 +26,10 @@
 		<h2>{character.name}</h2>
 		{#if label}<span class="pill">{label}</span>{/if}
 		{#if !character.narrator}
-			<span class="muted count">{character.line_count} {character.line_count === 1 ? 'line' : 'lines'}</span>
+			<span class="muted count">
+				{character.line_count}
+				{character.line_count === 1 ? 'line' : 'lines'}
+			</span>
 		{/if}
 		<span class="spacer"></span>
 		{@render actions?.()}
@@ -38,7 +43,10 @@
 	{#if otherNames.length > 0}
 		<p class="muted">
 			Also called
-			{#each otherNames as n, i (n.name)}<strong>{n.name}</strong> ({n.lines}){i < otherNames.length - 1 ? ', ' : ''}{/each}
+			{#each otherNames as n, i (n.name)}<strong>{n.name}</strong> ({n.lines}){i <
+				otherNames.length - 1
+					? ', '
+					: ''}{/each}
 		</p>
 	{/if}
 	{#if samples > 0 && character.samples.length > 0}

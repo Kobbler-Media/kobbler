@@ -15,7 +15,12 @@
 		onwatched,
 		onwant,
 		onreleases
-	}: { event: TvEpisode; onwatched: (e: TvEpisode) => void; onwant: (e: TvEpisode, want: boolean) => void; onreleases: (e: TvEpisode) => void } = $props();
+	}: {
+		event: TvEpisode;
+		onwatched: (e: TvEpisode) => void;
+		onwant: (e: TvEpisode, want: boolean) => void;
+		onreleases: (e: TvEpisode) => void;
+	} = $props();
 
 	let menuOpen = $state(false);
 	const pill = $derived(e.is_in_library ? null : statusPill(false, e.want_status));
@@ -25,21 +30,60 @@
 <li class="ev" class:watched={e.watched}>
 	<a class="main" href={route('/sports/events/[id]', { id: e.id })}>
 		<span class="t">{eventLabel(e)}</span>
-		<span class="m">{#if e.watched}<Check size={14} aria-label="Watched" />{/if}{formatRuntime(e.runtime)}</span>
+		<span class="m">
+			{#if e.watched}<Check size={14} aria-label="Watched" />{/if}{formatRuntime(e.runtime)}
+		</span>
 	</a>
 	{#if pill}<StatusPill {...pill} />{/if}
 	{#if e.is_in_library}
-		<a class="btn btn-quiet btn-sm" href={route('/play/[kind]/[id]', { kind: 'episode', id: e.id })}><Play size={16} fill="currentColor" /> Play</a>
+		<a
+			class="btn btn-quiet btn-sm"
+			href={route('/play/[kind]/[id]', { kind: 'episode', id: e.id })}
+		>
+			<Play size={16} fill="currentColor" /> Play
+		</a>
 	{/if}
 	<div class="more">
-		<button class="icon-btn" aria-label="More for {eventLabel(e)}" aria-haspopup="menu" aria-expanded={menuOpen} onclick={() => (menuOpen = !menuOpen)}><Ellipsis size={20} /></button>
+		<button
+			class="icon-btn"
+			aria-label="More for {eventLabel(e)}"
+			aria-haspopup="menu"
+			aria-expanded={menuOpen}
+			onclick={() => (menuOpen = !menuOpen)}
+		>
+			<Ellipsis size={20} />
+		</button>
 		<Menu open={menuOpen} onClose={() => (menuOpen = false)} label="Event actions">
-			<button role="menuitem" onclick={() => { menuOpen = false; onwatched(e); }}>{e.watched ? 'Mark as unwatched' : 'Mark as watched'}</button>
+			<button
+				role="menuitem"
+				onclick={() => {
+					menuOpen = false;
+					onwatched(e);
+				}}
+			>
+				{e.watched ? 'Mark as unwatched' : 'Mark as watched'}
+			</button>
 			{#if auth.canManage && !e.is_in_library}
-				<button role="menuitem" onclick={() => { menuOpen = false; onwant(e, !wanted); }}>{wanted ? 'Remove from Wanted' : 'Add to Wanted'}</button>
+				<button
+					role="menuitem"
+					onclick={() => {
+						menuOpen = false;
+						onwant(e, !wanted);
+					}}
+				>
+					{wanted ? 'Remove from Wanted' : 'Add to Wanted'}
+				</button>
 			{/if}
 			{#if auth.canManage}
-				<button role="menuitem" onclick={() => { menuOpen = false; onreleases(e); }}>Search releases…</button>
+				<button
+					role="menuitem"
+					onclick={() => {
+						menuOpen = false;
+						onreleases(e);
+					}}
+				>
+					Search releases…
+				</button>
 			{/if}
 		</Menu>
 	</div>

@@ -1,6 +1,12 @@
 import { describe, expect, it, vi } from 'vitest';
 import type { VideoTitleDetails } from '#lib/api/types.js';
-import { findVideoSources, linkedIdentifiers, providerIdFor, videoImages, videoValues } from './video.js';
+import {
+	findVideoSources,
+	linkedIdentifiers,
+	providerIdFor,
+	videoImages,
+	videoValues
+} from './video.js';
 
 const details = (over: Partial<VideoTitleDetails> = {}): VideoTitleDetails => ({
 	provider: 'tmdb',
@@ -32,7 +38,14 @@ describe('providerIdFor', () => {
 
 describe('videoValues', () => {
 	it('puts a movie in the shape the edit form uses', () => {
-		const v = videoValues('movie', { ...details(), original_title: 'The Bear', release_date: '2022-06-23T00:00:00Z', content_rating: 'TV-MA', logo_url: 'https://t/l.png', alternate_titles: ["L'Ours"] });
+		const v = videoValues('movie', {
+			...details(),
+			original_title: 'The Bear',
+			release_date: '2022-06-23T00:00:00Z',
+			content_rating: 'TV-MA',
+			logo_url: 'https://t/l.png',
+			alternate_titles: ["L'Ours"]
+		});
 		expect(v).toEqual({
 			title: 'The Bear',
 			original_title: 'The Bear',
@@ -50,7 +63,13 @@ describe('videoValues', () => {
 	});
 	it('adds the network and first air date for a show and leaves blanks empty', () => {
 		const v = videoValues('tv', details({ runtime: null, first_aired: '2022-06-23' }));
-		expect(v).toMatchObject({ network: 'FX', first_aired: '2022-06-23', runtime: '', logo: null, alternate_titles: [] });
+		expect(v).toMatchObject({
+			network: 'FX',
+			first_aired: '2022-06-23',
+			runtime: '',
+			logo: null,
+			alternate_titles: []
+		});
 	});
 });
 
@@ -76,17 +95,33 @@ describe('videoImages', () => {
 describe('linkedIdentifiers', () => {
 	it('fills ids the title lacks from every linked source without overwriting them', () => {
 		const out = linkedIdentifiers({ tmdb_id: '949', imdb_id: 'tt9', kobload_id: 'x' }, [
-			{ provider: 'tmdb', provider_id: '949', identifiers: { tmdb_id: '949', imdb_id: 'tt1', tvdb_id: '3' } },
+			{
+				provider: 'tmdb',
+				provider_id: '949',
+				identifiers: { tmdb_id: '949', imdb_id: 'tt1', tvdb_id: '3' }
+			},
 			{ provider: 'tvmaze', provider_id: '7', identifiers: {} }
 		]);
-		expect(out).toEqual({ tmdb_id: '949', imdb_id: 'tt9', kobload_id: 'x', tvdb_id: '3', tvmaze_id: '7' });
+		expect(out).toEqual({
+			tmdb_id: '949',
+			imdb_id: 'tt9',
+			kobload_id: 'x',
+			tvdb_id: '3',
+			tvmaze_id: '7'
+		});
 	});
 	it('relinks a provider to the match ticked for it', () => {
-		const out = linkedIdentifiers({ tmdb_id: '949' }, [{ provider: 'tmdb', provider_id: '1', identifiers: { tmdb_id: '1' } }]);
+		const out = linkedIdentifiers({ tmdb_id: '949' }, [
+			{ provider: 'tmdb', provider_id: '1', identifiers: { tmdb_id: '1' } }
+		]);
 		expect(out).toEqual({ tmdb_id: '1' });
 	});
 	it('is null when nothing new', () => {
-		expect(linkedIdentifiers({ tmdb_id: '1' }, [{ provider: 'tmdb', provider_id: '1', identifiers: { tmdb_id: '1' } }])).toBeNull();
+		expect(
+			linkedIdentifiers({ tmdb_id: '1' }, [
+				{ provider: 'tmdb', provider_id: '1', identifiers: { tmdb_id: '1' } }
+			])
+		).toBeNull();
 	});
 });
 
@@ -104,7 +139,11 @@ describe('findVideoSources', () => {
 					]
 				: []
 		);
-		const out = await findVideoSources({ title: 'The Bear', year: 2022, identifiers: { tmdb_id: 136315, imdb_id: 'tt1' } }, ['tmdb', 'omdb', 'tvmaze', 'tvdb'], { get, search });
+		const out = await findVideoSources(
+			{ title: 'The Bear', year: 2022, identifiers: { tmdb_id: 136315, imdb_id: 'tt1' } },
+			['tmdb', 'omdb', 'tvmaze', 'tvdb'],
+			{ get, search }
+		);
 		expect(out.found.map((s) => [s.details.provider, s.details.provider_id, s.byTitle])).toEqual([
 			['tmdb', '136315', false],
 			['tvmaze', 'm9', true]

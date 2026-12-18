@@ -1,6 +1,16 @@
 import { describe, expect, it } from 'vitest';
 import type { UnifiedChapter } from '#lib/api/types.js';
-import { chapterAt, chapterSources, chaptersFrom, fileOffsets, formatClock, locate, parseClock, progressPercent, totalOf } from './timeline.js';
+import {
+	chapterAt,
+	chapterSources,
+	chaptersFrom,
+	fileOffsets,
+	formatClock,
+	locate,
+	parseClock,
+	progressPercent,
+	totalOf
+} from './timeline.js';
 
 const ch = (id: string, file: string, start: number, source = 'embedded'): UnifiedChapter => ({
 	id,

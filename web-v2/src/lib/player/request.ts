@@ -57,7 +57,11 @@ function debridOf(kind: PlayKind, q: URLSearchParams): PlayRequest['debrid'] {
 	if (kind !== 'movie' && kind !== 'episode') return null;
 	const discover = q.get('discover') || null;
 	if (!discover && q.get('debrid') !== '1') return null;
-	return { discover, season: discover ? num(q.get('season')) : null, episode: discover ? num(q.get('episode')) : null };
+	return {
+		discover,
+		season: discover ? num(q.get('season')) : null,
+		episode: discover ? num(q.get('episode')) : null
+	};
 }
 
 /** What this request saves progress against; extras, recordings and channels save nothing. */
@@ -100,11 +104,17 @@ export type OpenPlan =
 	| { api: 'iptv-catchup'; channelId: string; epgId: string }
 	| { api: 'livetv-recording'; recordingId: string };
 
-export function openPlan(req: PlayRequest, start: number, capabilities: ClientCapabilities): OpenPlan {
+export function openPlan(
+	req: PlayRequest,
+	start: number,
+	capabilities: ClientCapabilities
+): OpenPlan {
 	const start_time = start > 5 ? start : undefined;
 	switch (req.kind) {
 		case 'channel':
-			return req.catchup ? { api: 'iptv-catchup', channelId: req.id, epgId: req.catchup } : { api: 'iptv', channelId: req.id, sourceId: req.streamId ?? undefined };
+			return req.catchup
+				? { api: 'iptv-catchup', channelId: req.id, epgId: req.catchup }
+				: { api: 'iptv', channelId: req.id, sourceId: req.streamId ?? undefined };
 		case 'recording':
 			return req.source === 'iptv'
 				? { api: 'playback', params: { media_type: 'recording', file_id: req.id, capabilities } }

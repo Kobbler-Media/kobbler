@@ -13,7 +13,11 @@
 	<ul>
 		{#each items.slice(0, 8) as c (c.id)}
 			<li>
-				<a href={appLink(c.link)}><strong>{c.title}</strong>{#if c.subtitle}<span class="sub">{c.subtitle}</span>{/if} · {day(c.date)}</a>
+				<a href={appLink(c.link)}>
+					<strong>{c.title}</strong>{#if c.subtitle}<span class="sub">{c.subtitle}</span>{/if} · {day(
+						c.date
+					)}
+				</a>
 			</li>
 		{/each}
 	</ul>

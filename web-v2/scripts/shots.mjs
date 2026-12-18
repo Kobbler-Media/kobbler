@@ -36,7 +36,12 @@ for (const spec of pathsArg.split(',')) {
 			await page.mouse.wheel(0, Number(action.slice(7)));
 			await page.waitForTimeout(800);
 		}
-		const name = (path.replace(/[^a-z0-9]+/gi, '_') || 'home') + (action ? '_' + action.replace(/[^a-z0-9]+/gi, '') : '') + '_' + w + '.png';
+		const name =
+			(path.replace(/[^a-z0-9]+/gi, '_') || 'home') +
+			(action ? '_' + action.replace(/[^a-z0-9]+/gi, '') : '') +
+			'_' +
+			w +
+			'.png';
 		await page.screenshot({ path: `${out}/${name}` });
 		console.log(`${out}/${name}`);
 	}

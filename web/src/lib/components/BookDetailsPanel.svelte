@@ -1,4 +1,6 @@
 <script lang="ts">
+  import { getAuthState } from '#lib/stores/auth.svelte.js';
+  const authState = getAuthState();
   import type { Book, DeviceSummary, ReadingData, ReadingStatus } from '#lib/types.js';
   import { getWantStatusOverride } from '#lib/stores/wantStatus.svelte.js';
   import GenreChips from './GenreChips.svelte';
@@ -62,10 +64,10 @@
     onForceResync,
     onSendToDevice: _onSendToDevice,
     onAddToShelf,
-    onSearchReleases,
+    onSearchReleases: searchReleasesProp,
     onLinkSource,
-    onWant,
-    onSkip,
+    onWant: wantProp,
+    onSkip: skipProp,
     onViewInLibrary,
     onApprove,
     onReject,
@@ -80,6 +82,10 @@
     onRefresh,
     onEditChapters
   }: Props = $props();
+
+  const onSearchReleases = $derived(authState.canManageContent ? searchReleasesProp : undefined);
+  const onWant = $derived(authState.canManageContent ? wantProp : undefined);
+  const onSkip = $derived(authState.canManageContent ? skipProp : undefined);
 
   let descriptionExpanded = $state(false);
   let wantLoading = $state(false);

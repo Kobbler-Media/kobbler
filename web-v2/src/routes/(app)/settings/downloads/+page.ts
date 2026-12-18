@@ -6,6 +6,11 @@ import { must } from '#lib/api/load.js';
 
 export async function load({ parent }) {
 	await parent();
-	const [config, roots, plex, users] = await Promise.all([must(getSystemConfig()), must(listMediaRoots()), must(getPlexStatus()), must(getUsers())]);
+	const [config, roots, plex, users] = await Promise.all([
+		must(getSystemConfig()),
+		must(listMediaRoots()),
+		must(getPlexStatus()),
+		must(getUsers())
+	]);
 	return { config, roots, plex, users };
 }

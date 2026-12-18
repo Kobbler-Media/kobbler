@@ -23,7 +23,11 @@ const ACTIVATES = new Set(['BUTTON', 'A', 'SUMMARY']);
 
 function tagOf(t: EventTarget | null): { tag: string; editable: boolean; type: string } {
 	const el = t as { tagName?: string; isContentEditable?: boolean; type?: string } | null;
-	return { tag: el?.tagName?.toUpperCase() ?? '', editable: !!el?.isContentEditable, type: el?.type ?? '' };
+	return {
+		tag: el?.tagName?.toUpperCase() ?? '',
+		editable: !!el?.isContentEditable,
+		type: el?.type ?? ''
+	};
 }
 
 /** The player's shortcut for a key, or null to leave the key to the browser. */

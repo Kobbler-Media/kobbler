@@ -11,7 +11,11 @@ class Target extends EventTarget {
 let win: Target;
 let doc: Target;
 let position: number;
-let d: ProgressDeps & { save: Mock<(s: number) => Promise<void>>; saveOnExit: Mock<(s: number) => void>; markWatched: Mock<() => Promise<void>> };
+let d: ProgressDeps & {
+	save: Mock<(s: number) => Promise<void>>;
+	saveOnExit: Mock<(s: number) => void>;
+	markWatched: Mock<() => Promise<void>>;
+};
 
 beforeEach(() => {
 	vi.useFakeTimers();

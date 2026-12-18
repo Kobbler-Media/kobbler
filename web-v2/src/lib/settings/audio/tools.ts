@@ -1,4 +1,5 @@
-const plural = (n: number, one: string, many: string) => `${n.toLocaleString('en')} ${n === 1 ? one : many}`;
+const plural = (n: number, one: string, many: string) =>
+	`${n.toLocaleString('en')} ${n === 1 ? one : many}`;
 
 export function queuedLine(queued: number, what: string): string {
 	if (queued === 0) return 'Nothing needed it.';
@@ -10,4 +11,5 @@ export function kepubLine(outstanding: number): string {
 	return `Building ${plural(outstanding, 'KEPUB', 'KEPUBs')}. Those books download again on the Kobo.`;
 }
 
-export const SWEEP_LINE = 'Started. It runs in the background; Activity lists what it finds and fixes.';
+export const SWEEP_LINE =
+	'Started. It runs in the background; Activity lists what it finds and fixes.';

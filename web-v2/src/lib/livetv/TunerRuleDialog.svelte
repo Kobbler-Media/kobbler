@@ -1,10 +1,21 @@
 <script lang="ts">
 	import { untrack } from 'svelte';
-	import { Modal, toasts } from '@koblibs/ui';
+	import { Modal, toasts, errorText } from '@koblibs/ui';
 	import * as api from '#lib/api/index.js';
-	import type { LivetvChannel, LivetvSeriesRuleInput, LivetvSeriesRulePreview } from '#lib/api/types.js';
+	import type {
+		LivetvChannel,
+		LivetvSeriesRuleInput,
+		LivetvSeriesRulePreview
+	} from '#lib/api/types.js';
 	import { clock, dayLabel } from './guide.js';
-	import { CLASH, WEEKDAYS, episodeMode, ruleProblem, toggled, withEpisodeMode } from './seriesRule.js';
+	import {
+		CLASH,
+		WEEKDAYS,
+		episodeMode,
+		ruleProblem,
+		toggled,
+		withEpisodeMode
+	} from './seriesRule.js';
 
 	let {
 		ruleId = null,
@@ -12,9 +23,17 @@
 		channels,
 		onClose,
 		onsaved
-	}: { ruleId?: string | null; initial: LivetvSeriesRuleInput; channels: LivetvChannel[]; onClose: () => void; onsaved: () => void } = $props();
+	}: {
+		ruleId?: string | null;
+		initial: LivetvSeriesRuleInput;
+		channels: LivetvChannel[];
+		onClose: () => void;
+		onsaved: () => void;
+	} = $props();
 
-	let d = $state<LivetvSeriesRuleInput>(untrack(() => structuredClone($state.snapshot(initial)) as LivetvSeriesRuleInput));
+	let d = $state<LivetvSeriesRuleInput>(
+		untrack(() => structuredClone($state.snapshot(initial)) as LivetvSeriesRuleInput)
+	);
 	let busy = $state(false);
 	let tried = $state(false);
 	let preview = $state<LivetvSeriesRulePreview | null>(null);
@@ -40,7 +59,7 @@
 					previewError = '';
 				}
 			} catch (e) {
-				if (mine === gen) previewError = e instanceof Error ? e.message : 'The preview is unavailable.';
+				if (mine === gen) previewError = errorText(e, 'The preview is unavailable.');
 			}
 		}, 400);
 		return () => clearTimeout(timer);
@@ -68,7 +87,12 @@
 	const minutes = (s: number) => Math.round(s / 60);
 </script>
 
-<Modal title={ruleId ? `Series rule: ${initial.title}` : 'New series rule'} {onClose} width="680px" sheet>
+<Modal
+	title={ruleId ? `Series rule: ${initial.title}` : 'New series rule'}
+	{onClose}
+	width="680px"
+	sheet
+>
 	<form id="rule-form" class="form" onsubmit={save}>
 		<div class="two">
 			<label><span>Title</span><input class="input" bind:value={d.title} /></label>
@@ -79,7 +103,12 @@
 			<legend>Channels</legend>
 			<div class="chips">
 				{#each channels as c (c.id)}
-					<button type="button" class="chip" aria-pressed={d.channel_ids.includes(c.id)} onclick={() => (d.channel_ids = toggled(d.channel_ids, c.id))}>
+					<button
+						type="button"
+						class="chip"
+						aria-pressed={d.channel_ids.includes(c.id)}
+						onclick={() => (d.channel_ids = toggled(d.channel_ids, c.id))}
+					>
 						{c.lcn != null ? `${c.lcn} ` : ''}{c.name}
 					</button>
 				{/each}
@@ -91,13 +120,32 @@
 			<legend>Airs</legend>
 			<div class="chips">
 				{#each WEEKDAYS as w, i (w)}
-					<button type="button" class="chip" aria-pressed={d.weekdays.includes(i)} onclick={() => (d.weekdays = toggled(d.weekdays, i).sort((a, b) => a - b))}>{w}</button>
+					<button
+						type="button"
+						class="chip"
+						aria-pressed={d.weekdays.includes(i)}
+						onclick={() => (d.weekdays = toggled(d.weekdays, i).sort((a, b) => a - b))}
+					>
+						{w}
+					</button>
 				{/each}
 			</div>
 			<div class="row">
-				<input class="input time" type="time" aria-label="From" value={d.window_start?.slice(0, 5) ?? ''} onchange={(e) => (d.window_start = e.currentTarget.value || null)} />
+				<input
+					class="input time"
+					type="time"
+					aria-label="From"
+					value={d.window_start?.slice(0, 5) ?? ''}
+					onchange={(e) => (d.window_start = e.currentTarget.value || null)}
+				/>
 				<span class="muted">to</span>
-				<input class="input time" type="time" aria-label="To" value={d.window_end?.slice(0, 5) ?? ''} onchange={(e) => (d.window_end = e.currentTarget.value || null)} />
+				<input
+					class="input time"
+					type="time"
+					aria-label="To"
+					value={d.window_end?.slice(0, 5) ?? ''}
+					onchange={(e) => (d.window_end = e.currentTarget.value || null)}
+				/>
 				<span class="muted">{d.window_start && d.window_end ? '' : 'Any time'}</span>
 			</div>
 		</fieldset>
@@ -105,11 +153,39 @@
 		<fieldset>
 			<legend>Episodes</legend>
 			<div class="chips">
-				<button type="button" class="chip" aria-pressed={mode === 'new'} onclick={() => (d = withEpisodeMode(d, 'new'))}>New only</button>
-				<button type="button" class="chip" aria-pressed={mode === 'all'} onclick={() => (d = withEpisodeMode(d, 'all'))}>Every episode</button>
-				<button type="button" class="chip" aria-pressed={mode === 'season'} onclick={() => (d = withEpisodeMode(d, 'season'))}>From a season</button>
+				<button
+					type="button"
+					class="chip"
+					aria-pressed={mode === 'new'}
+					onclick={() => (d = withEpisodeMode(d, 'new'))}
+				>
+					New only
+				</button>
+				<button
+					type="button"
+					class="chip"
+					aria-pressed={mode === 'all'}
+					onclick={() => (d = withEpisodeMode(d, 'all'))}
+				>
+					Every episode
+				</button>
+				<button
+					type="button"
+					class="chip"
+					aria-pressed={mode === 'season'}
+					onclick={() => (d = withEpisodeMode(d, 'season'))}
+				>
+					From a season
+				</button>
 				{#if mode === 'season'}
-					<input class="input num" type="number" min="1" aria-label="First season" value={d.min_season ?? 1} onchange={(e) => (d.min_season = Number(e.currentTarget.value) || 1)} />
+					<input
+						class="input num"
+						type="number"
+						min="1"
+						aria-label="First season"
+						value={d.min_season ?? 1}
+						onchange={(e) => (d.min_season = Number(e.currentTarget.value) || 1)}
+					/>
 				{/if}
 			</div>
 		</fieldset>
@@ -118,7 +194,14 @@
 			<legend>When every tuner is busy</legend>
 			<div class="chips">
 				{#each CLASH as c (c.id)}
-					<button type="button" class="chip" aria-pressed={d.on_clash === c.id} onclick={() => (d.on_clash = c.id)}>{c.label}</button>
+					<button
+						type="button"
+						class="chip"
+						aria-pressed={d.on_clash === c.id}
+						onclick={() => (d.on_clash = c.id)}
+					>
+						{c.label}
+					</button>
 				{/each}
 			</div>
 		</fieldset>
@@ -127,17 +210,47 @@
 			<fieldset>
 				<legend>Keep</legend>
 				<div class="row">
-					<input class="input num" type="number" min="0" placeholder="All" aria-label="Episodes to keep" value={d.keep_count ?? ''} onchange={(e) => (d.keep_count = e.currentTarget.value ? Number(e.currentTarget.value) : null)} />
+					<input
+						class="input num"
+						type="number"
+						min="0"
+						placeholder="All"
+						aria-label="Episodes to keep"
+						value={d.keep_count ?? ''}
+						onchange={(e) =>
+							(d.keep_count = e.currentTarget.value ? Number(e.currentTarget.value) : null)}
+					/>
 					<span class="muted">most recent</span>
-					<button type="button" class="chip" aria-pressed={d.keep_until === 'watched'} onclick={() => (d.keep_until = d.keep_until === 'watched' ? null : 'watched')}>Until watched</button>
+					<button
+						type="button"
+						class="chip"
+						aria-pressed={d.keep_until === 'watched'}
+						onclick={() => (d.keep_until = d.keep_until === 'watched' ? null : 'watched')}
+					>
+						Until watched
+					</button>
 				</div>
 			</fieldset>
 			<fieldset>
 				<legend>Padding</legend>
 				<div class="row">
-					<input class="input num" type="number" min="0" aria-label="Minutes before" value={minutes(d.padding_before_secs)} onchange={(e) => (d.padding_before_secs = Number(e.currentTarget.value) * 60)} />
+					<input
+						class="input num"
+						type="number"
+						min="0"
+						aria-label="Minutes before"
+						value={minutes(d.padding_before_secs)}
+						onchange={(e) => (d.padding_before_secs = Number(e.currentTarget.value) * 60)}
+					/>
 					<span class="muted">min before</span>
-					<input class="input num" type="number" min="0" aria-label="Minutes after" value={minutes(d.padding_after_secs)} onchange={(e) => (d.padding_after_secs = Number(e.currentTarget.value) * 60)} />
+					<input
+						class="input num"
+						type="number"
+						min="0"
+						aria-label="Minutes after"
+						value={minutes(d.padding_after_secs)}
+						onchange={(e) => (d.padding_after_secs = Number(e.currentTarget.value) * 60)}
+					/>
 					<span class="muted">after</span>
 				</div>
 			</fieldset>
@@ -152,14 +265,21 @@
 			{:else if preview.clusters.length === 0}
 				<p class="muted">Nothing in the current guide matches.</p>
 			{:else}
-				<p class="muted">{preview.would_record} to record, {preview.suppressed} repeat{preview.suppressed === 1 ? '' : 's'} skipped</p>
+				<p class="muted">
+					{preview.would_record} to record, {preview.suppressed} repeat{preview.suppressed === 1
+						? ''
+						: 's'} skipped
+				</p>
 				<ul>
 					{#each preview.clusters as cl (cl.label + cl.start_time)}
 						<li>
 							<strong>{cl.label}</strong>
 							{#each cl.members as m (m.guide_id)}
 								<span class="member" class:skip={m.action === 'skip'}>
-									{dayLabel(m.start_time)} {clock(m.start_time)} on {m.channel_name}{m.action === 'skip' && m.reason ? `, skipped: ${m.reason}` : ''}
+									{dayLabel(m.start_time)}
+									{clock(m.start_time)} on {m.channel_name}{m.action === 'skip' && m.reason
+										? `, skipped: ${m.reason}`
+										: ''}
 								</span>
 							{/each}
 						</li>
@@ -171,7 +291,9 @@
 	</form>
 	{#snippet footer()}
 		<button class="btn btn-quiet" onclick={onClose}>Cancel</button>
-		<button class="btn btn-primary" form="rule-form" disabled={busy}>{ruleId ? 'Save rule' : 'Create rule'}</button>
+		<button class="btn btn-primary" form="rule-form" disabled={busy}>
+			{ruleId ? 'Save rule' : 'Create rule'}
+		</button>
 	{/snippet}
 </Modal>
 

@@ -1,14 +1,28 @@
 <script lang="ts">
 	import { Modal, toasts, BulkBar, Confirm, Menu } from '@koblibs/ui';
 	import ArrowDownUp from '@lucide/svelte/icons/arrow-down-up';
-	import { dismissCastDuplicate, getCastDuplicates, mergeCastCharacters, setCastPool, updateCastCharacters } from '#lib/api/cast.js';
+	import {
+		dismissCastDuplicate,
+		getCastDuplicates,
+		mergeCastCharacters,
+		setCastPool,
+		updateCastCharacters
+	} from '#lib/api/cast.js';
 	import type { BookCast, BookCastCharacter, BookCastDuplicate } from '#lib/api/types.js';
 	import CastCharacterDetail from './CastCharacterDetail.svelte';
 	import CastCharacterLines from './CastCharacterLines.svelte';
 	import CastDuplicates from './CastDuplicates.svelte';
 	import CastPoolPanel from './CastPoolPanel.svelte';
 	import CastRosterRow from './CastRosterRow.svelte';
-	import { GROUPS, groupCounts, rangeBetween, roster, SORTS, type GroupId, type Sort } from './castRoster.js';
+	import {
+		GROUPS,
+		groupCounts,
+		rangeBetween,
+		roster,
+		SORTS,
+		type GroupId,
+		type Sort
+	} from './castRoster.js';
 
 	interface Props {
 		bookId: string;
@@ -45,8 +59,12 @@
 	const counts = $derived(groupCounts(speaking));
 	const most = $derived(Math.max(1, ...speaking.map((c) => c.line_count)));
 	const order = $derived(groups.flatMap((g) => g.characters.map((c) => c.id)));
-	const picked = $derived(selected.map((id) => byId.get(id)).filter((c): c is BookCastCharacter => !!c));
-	const detail = $derived(byId.get(detailId ?? '') ?? speaking.toSorted((a, b) => b.line_count - a.line_count)[0]);
+	const picked = $derived(
+		selected.map((id) => byId.get(id)).filter((c): c is BookCastCharacter => !!c)
+	);
+	const detail = $derived(
+		byId.get(detailId ?? '') ?? speaking.toSorted((a, b) => b.line_count - a.line_count)[0]
+	);
 	const readingCharacter = $derived(reading ? byId.get(reading) : undefined);
 	const live = $derived(duplicates.filter((d) => byId.has(d.from) && byId.has(d.into)));
 
@@ -108,7 +126,11 @@
 		});
 	}
 
-	async function bulk(patch: { pooled?: boolean; generic?: boolean }, said: string, pool?: { off: string[]; before: string[] }) {
+	async function bulk(
+		patch: { pooled?: boolean; generic?: boolean },
+		said: string,
+		pool?: { off: string[]; before: string[] }
+	) {
 		const ids = [...selected];
 		const back = partsOf(ids);
 		busy = true;
@@ -123,8 +145,10 @@
 					label: 'Undo',
 					run: async () => {
 						try {
-							if (pool && pool.off.join() !== pool.before.join()) await setCastPool(bookId, pool.before);
-							for (const b of back) await updateCastCharacters(bookId, b.ids, { pooled: b.pooled, generic: b.generic });
+							if (pool && pool.off.join() !== pool.before.join())
+								await setCastPool(bookId, pool.before);
+							for (const b of back)
+								await updateCastCharacters(bookId, b.ids, { pooled: b.pooled, generic: b.generic });
 							onChanged();
 						} catch (e) {
 							toasts.error('Could not undo that', e);
@@ -179,37 +203,76 @@
 <svelte:window bind:innerWidth={width} />
 
 {#if readingCharacter}
-	<CastCharacterLines {bookId} character={readingCharacter} characters={cast.characters} {onChanged} onBack={() => (reading = null)} />
+	<CastCharacterLines
+		{bookId}
+		character={readingCharacter}
+		characters={cast.characters}
+		{onChanged}
+		onBack={() => (reading = null)}
+	/>
 {:else}
 	<section class="roster">
 		<header class="head">
 			<div class="title">
 				<h2>Characters</h2>
-				<p class="muted">{speaking.length.toLocaleString()} people speak in this book. Main characters get a voice of their own; everyone else shares.</p>
+				<p class="muted">
+					{speaking.length.toLocaleString()} people speak in this book. Main characters get a voice of
+					their own; everyone else shares.
+				</p>
 			</div>
 			<div class="tools">
-				<input class="input search" type="search" placeholder="Find by name or alias" aria-label="Find a character" bind:value={query} />
+				<input
+					class="input search"
+					type="search"
+					placeholder="Find by name or alias"
+					aria-label="Find a character"
+					bind:value={query}
+				/>
 				<div class="chips" role="group" aria-label="Groups">
-					<button type="button" class="chip" aria-pressed={only === 'all'} onclick={() => (only = 'all')}>Everyone <span>{counts.all}</span></button>
+					<button
+						type="button"
+						class="chip"
+						aria-pressed={only === 'all'}
+						onclick={() => (only = 'all')}
+					>
+						Everyone <span>{counts.all}</span>
+					</button>
 					{#each GROUPS as g (g.id)}
-						<button type="button" class="chip" aria-pressed={only === g.id} onclick={() => (only = g.id)}>{g.title} <span>{counts[g.id]}</span></button>
+						<button
+							type="button"
+							class="chip"
+							aria-pressed={only === g.id}
+							onclick={() => (only = g.id)}
+						>
+							{g.title} <span>{counts[g.id]}</span>
+						</button>
 					{/each}
 				</div>
 				<span class="spacer"></span>
 				<div class="sort">
-					<button type="button" class="btn btn-ghost" aria-haspopup="menu" aria-expanded={sorting} onclick={() => (sorting = !sorting)}>
+					<button
+						type="button"
+						class="btn btn-ghost"
+						aria-haspopup="menu"
+						aria-expanded={sorting}
+						onclick={() => (sorting = !sorting)}
+					>
 						<ArrowDownUp size={16} aria-hidden="true" />{SORTS.find((s) => s.id === sort)?.label}
 					</button>
 					<Menu open={sorting} onClose={() => (sorting = false)} label="Sort" width="240px">
 						{#each SORTS as s (s.id)}
-							<button type="button" role="menuitem" onclick={() => (sort = s.id)}>{s.label}{#if s.id === sort}<span class="hint">Now</span>{/if}</button>
+							<button type="button" role="menuitem" onclick={() => (sort = s.id)}>
+								{s.label}{#if s.id === sort}<span class="hint">Now</span>{/if}
+							</button>
 						{/each}
 					</Menu>
 				</div>
 				{#if selecting}
 					<button type="button" class="btn done-sel" onclick={stopSelecting}>Done selecting</button>
 				{:else}
-					<button type="button" class="btn btn-quiet" onclick={() => (selecting = true)}>Select</button>
+					<button type="button" class="btn btn-quiet" onclick={() => (selecting = true)}>
+						Select
+					</button>
 				{/if}
 			</div>
 		</header>
@@ -217,7 +280,13 @@
 		<div class="body">
 			<div class="list">
 				{#if live.length > 0 && !selecting}
-					<CastDuplicates duplicates={live} {byId} {busy} onMerge={mergeDuplicate} onDismiss={dismiss} />
+					<CastDuplicates
+						duplicates={live}
+						{byId}
+						{busy}
+						onMerge={mergeDuplicate}
+						onDismiss={dismiss}
+					/>
 				{/if}
 
 				{#each groups as g (g.id)}
@@ -229,45 +298,116 @@
 							<span class="muted">{g.characters.length} · {g.note}</span>
 							<span class="spacer"></span>
 							{#if selecting}
-								<button type="button" class="link" onclick={() => selectAll(g.characters.map((c) => c.id))}>Select all {g.characters.length}</button>
-								<button type="button" class="link range" aria-pressed={ranging} onclick={() => (ranging = !ranging)}>{ranging ? 'Now tap the last one' : 'Range'}</button>
+								<button
+									type="button"
+									class="link"
+									onclick={() => selectAll(g.characters.map((c) => c.id))}
+								>
+									Select all {g.characters.length}
+								</button>
+								<button
+									type="button"
+									class="link range"
+									aria-pressed={ranging}
+									onclick={() => (ranging = !ranging)}
+								>
+									{ranging ? 'Now tap the last one' : 'Range'}
+								</button>
 							{/if}
 						</div>
 						<div class="rows">
 							{#each g.characters.slice(0, limit) as c (c.id)}
-								<CastRosterRow character={c} {most} {selecting} selected={selected.includes(c.id)} active={detail?.id === c.id} onTap={(e) => tap(c, e)} />
+								<CastRosterRow
+									character={c}
+									{most}
+									{selecting}
+									selected={selected.includes(c.id)}
+									active={detail?.id === c.id}
+									onTap={(e) => tap(c, e)}
+								/>
 							{/each}
 							{#if rest > 0}
-								<button type="button" class="more" onclick={() => (shown = { ...shown, [g.id]: limit + MORE })}>
-									{selecting && g.characters.slice(limit).every((c) => selected.includes(c.id)) ? `and ${rest} more, all selected` : `Show ${Math.min(rest, MORE)} more`}
+								<button
+									type="button"
+									class="more"
+									onclick={() => (shown = { ...shown, [g.id]: limit + MORE })}
+								>
+									{selecting && g.characters.slice(limit).every((c) => selected.includes(c.id))
+										? `and ${rest} more, all selected`
+										: `Show ${Math.min(rest, MORE)} more`}
 								</button>
 							{/if}
 						</div>
 					</section>
 				{:else}
-					<p class="muted">{query.trim() ? `Nobody matches “${query.trim()}”.` : 'Nobody in this group.'}</p>
+					<p class="muted">
+						{query.trim() ? `Nobody matches “${query.trim()}”.` : 'Nobody in this group.'}
+					</p>
 				{/each}
 
 				{#if selecting && selected.length > 0}
-					<BulkBar label="Selected characters" count="{selected.length} selected" detail={narrow ? 'Range takes everything between two taps' : 'Shift-click selects a range'} onClear={() => (selected = [])}>
+					<BulkBar
+						label="Selected characters"
+						count="{selected.length} selected"
+						detail={narrow
+							? 'Range takes everything between two taps'
+							: 'Shift-click selects a range'}
+						onClear={() => (selected = [])}
+					>
 						{#snippet actions()}
-							<button type="button" class="btn btn-primary tight" disabled={busy} onclick={() => (pooling = true)}>{narrow ? 'Background voices' : 'Give background voices'}</button>
+							<button
+								type="button"
+								class="btn btn-primary tight"
+								disabled={busy}
+								onclick={() => (pooling = true)}
+							>
+								{narrow ? 'Background voices' : 'Give background voices'}
+							</button>
 							<button
 								type="button"
 								class="btn btn-quiet tight"
 								disabled={busy}
-								onclick={() => bulk({ generic: true }, `The narrator reads ${n(selected.length)}`)}>{narrow ? 'Narrator' : 'Narrator reads them'}</button
+								onclick={() => bulk({ generic: true }, `The narrator reads ${n(selected.length)}`)}
 							>
+								{narrow ? 'Narrator' : 'Narrator reads them'}
+							</button>
 						{/snippet}
 						{#snippet more()}
-							<button type="button" role="menuitem" disabled={busy || selected.length < 2} onclick={() => (merging = true)}>
-								Merge into one character<span class="hint">For extras who are really the same person</span>
+							<button
+								type="button"
+								role="menuitem"
+								disabled={busy || selected.length < 2}
+								onclick={() => (merging = true)}
+							>
+								Merge into one character<span class="hint">
+									For extras who are really the same person
+								</span>
 							</button>
-							<button type="button" role="menuitem" disabled={busy} onclick={() => bulk({ pooled: false, generic: false }, `${n(selected.length)} get a voice of their own`)}>
-								Give each their own voice<span class="hint">Each is designed and auditioned on their own</span>
+							<button
+								type="button"
+								role="menuitem"
+								disabled={busy}
+								onclick={() =>
+									bulk(
+										{ pooled: false, generic: false },
+										`${n(selected.length)} get a voice of their own`
+									)}
+							>
+								Give each their own voice<span class="hint">
+									Each is designed and auditioned on their own
+								</span>
 							</button>
-							<button type="button" role="menuitem" disabled={selected.length !== 1} onclick={() => (reading = selected[0])}>
-								Ask who really says their lines<span class="hint">{selected.length === 1 ? 'Rereads each line in its scene; nothing changes until you accept' : 'Pick one character for this'}</span>
+							<button
+								type="button"
+								role="menuitem"
+								disabled={selected.length !== 1}
+								onclick={() => (reading = selected[0])}
+							>
+								Ask who really says their lines<span class="hint">
+									{selected.length === 1
+										? 'Rereads each line in its scene; nothing changes until you accept'
+										: 'Pick one character for this'}
+								</span>
 							</button>
 						{/snippet}
 					</BulkBar>
@@ -282,18 +422,33 @@
 								{bookId}
 								count={selected.length}
 								{busy}
-								onApply={(off, before) => bulk({ pooled: true, generic: false }, `${n(selected.length)} now share background voices`, { off, before })}
+								onApply={(off, before) =>
+									bulk(
+										{ pooled: true, generic: false },
+										`${n(selected.length)} now share background voices`,
+										{ off, before }
+									)}
 								onCancel={() => (pooling = false)}
 							/>
 						</div>
 					{:else if selecting}
 						<div class="panel hintbox">
 							<h3>Selecting</h3>
-							<p>Click rows to add them. Shift-click the last of a run to take everything between. Select all on a group takes every one in it, including the ones not shown.</p>
+							<p>
+								Click rows to add them. Shift-click the last of a run to take everything between.
+								Select all on a group takes every one in it, including the ones not shown.
+							</p>
 						</div>
 					{:else if detail}
 						<div class="panel">
-							<CastCharacterDetail {bookId} character={detail} {cast} {onChanged} onReadAll={() => (reading = detail.id)} onMerged={(id) => (detailId = id)} />
+							<CastCharacterDetail
+								{bookId}
+								character={detail}
+								{cast}
+								{onChanged}
+								onReadAll={() => (reading = detail.id)}
+								onMerged={(id) => (detailId = id)}
+							/>
 						</div>
 					{/if}
 				</aside>
@@ -307,13 +462,25 @@
 				{bookId}
 				count={selected.length}
 				{busy}
-				onApply={(off, before) => bulk({ pooled: true, generic: false }, `${n(selected.length)} now share background voices`, { off, before })}
+				onApply={(off, before) =>
+					bulk(
+						{ pooled: true, generic: false },
+						`${n(selected.length)} now share background voices`,
+						{ off, before }
+					)}
 				onCancel={() => (pooling = false)}
 			/>
 		</Modal>
 	{:else if narrow && detailId && detail && !selecting}
 		<Modal title={detail.name} onClose={() => (detailId = null)} width="560px" sheet>
-			<CastCharacterDetail {bookId} character={detail} {cast} {onChanged} onReadAll={() => (reading = detail.id)} onMerged={(id) => (detailId = id)} />
+			<CastCharacterDetail
+				{bookId}
+				character={detail}
+				{cast}
+				{onChanged}
+				onReadAll={() => (reading = detail.id)}
+				onMerged={(id) => (detailId = id)}
+			/>
 		</Modal>
 	{/if}
 
@@ -321,7 +488,9 @@
 		{@const into = picked.toSorted((a, b) => b.line_count - a.line_count)[0]}
 		<Confirm
 			title="Merge into one character"
-			message="{n(picked.length - 1)} and all their lines fold into {into.name}, whose name and voice they keep."
+			message="{n(
+				picked.length - 1
+			)} and all their lines fold into {into.name}, whose name and voice they keep."
 			confirmLabel="Merge"
 			danger={false}
 			onConfirm={mergeAll}

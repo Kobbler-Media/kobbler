@@ -5,7 +5,17 @@
 	import { updateMediaRoot } from '#lib/api/media-roots.js';
 	import type { MediaRoot } from '#lib/api/types.js';
 	import { toasts, SectionCard } from '@koblibs/ui';
-	import { DEFAULT_TEMPLATE, SAMPLES, TOKENS, effectiveTemplate, insertAt, previewSegments, templateToSave, tokenText, unknownTokens } from './naming.js';
+	import {
+		DEFAULT_TEMPLATE,
+		SAMPLES,
+		TOKENS,
+		effectiveTemplate,
+		insertAt,
+		previewSegments,
+		templateToSave,
+		tokenText,
+		unknownTokens
+	} from './naming.js';
 
 	let { root }: { root: MediaRoot } = $props();
 
@@ -49,11 +59,24 @@
 	}
 </script>
 
-<SectionCard id="root-naming" title="Naming template" help="How files are named and foldered when they are added or reorganised.">
+<SectionCard
+	id="root-naming"
+	title="Naming template"
+	help="How files are named and foldered when they are added or reorganised."
+>
 	<label class="lbl" for="root-template">Template</label>
-	<textarea id="root-template" class="input mono" rows="2" spellcheck="false" bind:this={area} bind:value={text}></textarea>
+	<textarea
+		id="root-template"
+		class="input mono"
+		rows="2"
+		spellcheck="false"
+		bind:this={area}
+		bind:value={text}></textarea>
 	{#if unknown.length}
-		<p class="warn">{unknown.map((u) => `{${u}}`).join(', ')} {unknown.length === 1 ? 'is' : 'are'} not filled in for this kind of folder and will be left out.</p>
+		<p class="warn">
+			{unknown.map((u) => `{${u}}`).join(', ')}
+			{unknown.length === 1 ? 'is' : 'are'} not filled in for this kind of folder and will be left out.
+		</p>
 	{/if}
 	{#if error}<p class="err" role="alert">{error}</p>{/if}
 
@@ -75,9 +98,25 @@
 	</ul>
 
 	{#snippet footer()}
-		{#if !isDefault}<button type="button" class="btn btn-quiet btn-sm reset" disabled={saving} onclick={() => (text = DEFAULT_TEMPLATE[type])}>Use the default</button>{/if}
-		<button type="button" class="btn btn-quiet btn-sm" disabled={!dirty || saving} onclick={() => (text = current)}>Undo changes</button>
-		<button type="button" class="btn btn-primary btn-sm" disabled={!dirty || saving} onclick={save}>{saving ? 'Saving…' : 'Save'}</button>
+		{#if !isDefault}<button
+				type="button"
+				class="btn btn-quiet btn-sm reset"
+				disabled={saving}
+				onclick={() => (text = DEFAULT_TEMPLATE[type])}
+			>
+				Use the default
+			</button>{/if}
+		<button
+			type="button"
+			class="btn btn-quiet btn-sm"
+			disabled={!dirty || saving}
+			onclick={() => (text = current)}
+		>
+			Undo changes
+		</button>
+		<button type="button" class="btn btn-primary btn-sm" disabled={!dirty || saving} onclick={save}>
+			{saving ? 'Saving…' : 'Save'}
+		</button>
 	{/snippet}
 </SectionCard>
 

@@ -21,6 +21,7 @@ use crate::LibraryEvent;
 use crate::file_link_mode::{AcquireQuery, FileLinkMode};
 use crate::images::{self, ImageEntry, endpoint_url, source_url};
 use crate::jobs::{self, JobContext};
+use crate::kids::Title;
 use crate::kobload::CreateDownloadRequest as KobloadDownloadRequest;
 use crate::library_delete::{FileFate, Outcome, delete_title};
 use crate::repositories::storage_usage::{LibraryKind, StorageUsage};
@@ -59,6 +60,15 @@ impl IntoResponse for AppError {
             AppError::Internal(msg) => (StatusCode::INTERNAL_SERVER_ERROR, msg),
         };
         (status, Json(json!({ "error": message }))).into_response()
+    }
+}
+
+impl From<crate::kids::Hidden> for AppError {
+    fn from(hidden: crate::kids::Hidden) -> Self {
+        match hidden {
+            crate::kids::Hidden::Blocked(missing) => AppError::NotFound(missing.into()),
+            crate::kids::Hidden::Db(e) => AppError::Internal(format!("Failed to check title: {e}")),
+        }
     }
 }
 
@@ -1244,13 +1254,7 @@ pub async fn get_season(
         .await
         .map_err(|e| AppError::Internal(format!("Failed to get season: {e}")))?
         .ok_or_else(|| AppError::NotFound("Season not found".into()))?;
-    if auth.is_kids
-        && !crate::kids::show_allowed(&state.pool, season.show_id)
-            .await
-            .map_err(|e| AppError::Internal(format!("Failed to check season: {e}")))?
-    {
-        return Err(AppError::NotFound("Season not found".into()));
-    }
+    crate::kids::require_visible(&state.pool, auth.is_kids, Title::Show(season.show_id)).await?;
 
     let episodes = tv_episodes::list_by_season(&state.pool, id)
         .await
@@ -1496,13 +1500,7 @@ pub async fn get_episode(
         .await
         .map_err(|e| AppError::Internal(format!("Failed to get episode: {e}")))?
         .ok_or_else(|| AppError::NotFound("Episode not found".into()))?;
-    if auth.is_kids
-        && !crate::kids::episode_allowed(&state.pool, id)
-            .await
-            .map_err(|e| AppError::Internal(format!("Failed to check episode: {e}")))?
-    {
-        return Err(AppError::NotFound("Episode not found".into()));
-    }
+    crate::kids::require_visible(&state.pool, auth.is_kids, Title::Episode(id)).await?;
 
     let mut response = episode_row_to_response(episode);
     attach_file_summaries(&state.pool, std::iter::once(&mut response)).await?;
@@ -1516,12 +1514,18 @@ pub async fn get_episode(
 /// GET /api/v1/admin/tv/episodes/:id/next
 pub async fn next_episode(
     State(state): State<AppState>,
-    _auth: PlaybackAuth,
+    auth: PlaybackAuth,
     Path(episode_id): Path<Uuid>,
 ) -> impl IntoResponse {
+    if let Err(hidden) =
+        crate::kids::require_visible(&state.pool, auth.is_kids, Title::Episode(episode_id)).await
+    {
+        return hidden.into_response();
+    }
     match tv_episodes::get_next_episode(&state.pool, episode_id).await {
         Ok(Some(info)) => Json(info).into_response(),
-        Ok(None) => StatusCode::NOT_FOUND.into_response(),
+        // The end of a show is an ordinary answer, not a missing resource.
+        Ok(None) => StatusCode::NO_CONTENT.into_response(),
         Err(e) => {
             warn!(error = %e, "Failed to get next episode");
             StatusCode::INTERNAL_SERVER_ERROR.into_response()
@@ -1696,9 +1700,10 @@ pub async fn unwant_episode(
 /// GET /api/v1/admin/tv/episodes/:id/files
 pub async fn list_episode_files(
     State(state): State<AppState>,
-    _auth: AuthUser,
+    auth: AuthUser,
     Path(id): Path<Uuid>,
 ) -> Result<impl IntoResponse, AppError> {
+    crate::kids::require_visible(&state.pool, auth.is_kids, Title::Episode(id)).await?;
     let files = tv_episode_files::list_by_episode(&state.pool, id)
         .await
         .map_err(|e| AppError::Internal(format!("Failed to list episode files: {e}")))?;
@@ -1930,6 +1935,7 @@ pub async fn get_watch_state(
     auth: PlaybackAuth,
     Path(id): Path<Uuid>,
 ) -> Result<impl IntoResponse, AppError> {
+    crate::kids::require_visible(&state.pool, auth.is_kids, Title::Episode(id)).await?;
     let user_id = auth.user_id;
 
     let ws = tv_watch_states::get(&state.pool, id, user_id)
@@ -3286,6 +3292,7 @@ pub async fn get_show_rating(
     auth: AuthUser,
     Path(id): Path<Uuid>,
 ) -> Result<impl IntoResponse, AppError> {
+    crate::kids::require_visible(&state.pool, auth.is_kids, Title::Show(id)).await?;
     let user_id = auth.user_id;
 
     let rating_row = tv_show_ratings::get(&state.pool, id, user_id)
@@ -3359,14 +3366,14 @@ struct EpisodeTracksResponse {
 /// Returns all audio tracks, subtitle tracks, and external subs across all files.
 pub async fn get_episode_tracks(
     State(state): State<AppState>,
-    _auth: AuthUser,
+    auth: AuthUser,
     Path(episode_id): Path<Uuid>,
 ) -> Result<impl IntoResponse, AppError> {
-    // Verify episode exists
     tv_episodes::get(&state.pool, episode_id)
         .await
         .map_err(|e| AppError::Internal(format!("Failed to get episode: {e}")))?
         .ok_or_else(|| AppError::NotFound("Episode not found".into()))?;
+    crate::kids::require_visible(&state.pool, auth.is_kids, Title::Episode(episode_id)).await?;
 
     let files = tv_episode_files::list_by_episode(&state.pool, episode_id)
         .await
@@ -3481,10 +3488,15 @@ pub struct EpisodeReleasesQuery {
 /// GET /api/v1/admin/tv/episodes/{id}/releases
 pub async fn search_episode_releases(
     State(state): State<AppState>,
-    _auth: AuthUser,
+    auth: AuthUser,
     Path(id): Path<Uuid>,
     Query(query): Query<EpisodeReleasesQuery>,
 ) -> impl IntoResponse {
+    if let Err(hidden) =
+        crate::kids::require_visible(&state.pool, auth.is_kids, Title::Episode(id)).await
+    {
+        return hidden.into_response();
+    }
     let episode = match tv_episodes::get(&state.pool, id).await {
         Ok(Some(e)) => e,
         Ok(None) => return (StatusCode::NOT_FOUND, "episode not found").into_response(),
@@ -3536,23 +3548,7 @@ pub async fn search_episode_releases(
         .await
         .want
     } else {
-        let identifiers = nats_jobs::TvIdentifiers {
-            tmdb_id: show
-                .identifiers
-                .get("tmdb_id")
-                .and_then(|v| v.as_str())
-                .map(String::from),
-            tvdb_id: show
-                .identifiers
-                .get("tvdb_id")
-                .and_then(|v| v.as_str())
-                .map(String::from),
-            imdb_id: show
-                .identifiers
-                .get("imdb_id")
-                .and_then(|v| v.as_str())
-                .map(String::from),
-        };
+        let identifiers = crate::wanted::tv_identifiers::tv_identifiers(&show.identifiers);
 
         let season_premiere = tv_seasons::premiere(&state.pool, season.id).await;
         let absolute = tv_episodes::absolute_numbers(&state.pool, show.id)

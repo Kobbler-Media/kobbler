@@ -95,7 +95,10 @@ describe('retry after a failed open (#11)', () => {
 describe('recovery', () => {
 	it('stops at once when the open path refuses, instead of backing off and asking again', async () => {
 		vi.useFakeTimers();
-		const open = vi.fn().mockResolvedValueOnce(session()).mockRejectedValue(new OpenRefused('None of the 3 streams we tried would play.'));
+		const open = vi
+			.fn()
+			.mockResolvedValueOnce(session())
+			.mockRejectedValue(new OpenRefused('None of the 3 streams we tried would play.'));
 		const e = engine(deps({ open }));
 		e.attach(new FakeVideo() as unknown as HTMLVideoElement);
 		await e.open(0);
@@ -190,7 +193,11 @@ describe("the server's reason for a failed stream", () => {
 			response: { code: 503, text: 'Service Unavailable' },
 			networkDetails: xhrSaying('The live source disconnected.')
 		});
-		instances[0].emit(Hls.Events.ERROR, { fatal: true, type: Hls.ErrorTypes.NETWORK_ERROR, details: 'fragParsingError' });
+		instances[0].emit(Hls.Events.ERROR, {
+			fatal: true,
+			type: Hls.ErrorTypes.NETWORK_ERROR,
+			details: 'fragParsingError'
+		});
 		await vi.advanceTimersByTimeAsync(60_000);
 		expect(e.error).toBe('The live source disconnected.');
 	});
@@ -200,7 +207,10 @@ describe('recovery that reuses the session', () => {
 	it('carries on counting from where it reconnected', async () => {
 		vi.useFakeTimers();
 		const { Hls, instances } = fakeHlsClass();
-		const status = vi.fn(async (): Promise<SessionStatusResult> => ({ kind: 'status', status: { state: 'running' } as never }));
+		const status = vi.fn(async (): Promise<SessionStatusResult> => ({
+			kind: 'status',
+			status: { state: 'running' } as never
+		}));
 		const video = new FakeVideo();
 		const e = engine(deps({ open: async () => hlsSession(), hls: Hls, status }));
 		e.attach(video as unknown as HTMLVideoElement);
@@ -222,7 +232,10 @@ describe('openError', () => {
 	it.each([
 		[new ApiError(404, 'no available file for media'), 'There is no playable file for this title.'],
 		[
-			new ApiError(500, 'Failed to create IPTV session: all sources exhausted for channel 00000000-0000-4000-8000-000000000401'),
+			new ApiError(
+				500,
+				'Failed to create IPTV session: all sources exhausted for channel 00000000-0000-4000-8000-000000000401'
+			),
 			'The server could not start playback. Try again in a moment.'
 		],
 		[new Error('server exploded'), 'Server exploded'],
@@ -239,7 +252,11 @@ describe('errors clear once playback is back (#20)', () => {
 		const e = engine(deps({ open: async () => hlsSession(), hls: Hls }));
 		e.attach(video as unknown as HTMLVideoElement);
 		await e.open(0);
-		instances[0].emit(Hls.Events.ERROR, { fatal: true, type: Hls.ErrorTypes.OTHER_ERROR, details: 'x' });
+		instances[0].emit(Hls.Events.ERROR, {
+			fatal: true,
+			type: Hls.ErrorTypes.OTHER_ERROR,
+			details: 'x'
+		});
 		expect(e.error).not.toBeNull();
 		video.fire('playing');
 		expect(e.error).toBeNull();
@@ -252,8 +269,20 @@ describe('seeking (#20)', () => {
 		let release!: () => void;
 		const seek = vi.fn(
 			(_sid: string, t: number) =>
-				new Promise<{ seek_generation: number; from_cache: boolean; start_time: number; sub_segment_offset: number }>(
-					(r) => (release = () => r({ seek_generation: 3, from_cache: false, start_time: t - 2, sub_segment_offset: 2 }))
+				new Promise<{
+					seek_generation: number;
+					from_cache: boolean;
+					start_time: number;
+					sub_segment_offset: number;
+				}>(
+					(r) =>
+						(release = () =>
+							r({
+								seek_generation: 3,
+								from_cache: false,
+								start_time: t - 2,
+								sub_segment_offset: 2
+							}))
 				)
 		);
 		const video = new FakeVideo();

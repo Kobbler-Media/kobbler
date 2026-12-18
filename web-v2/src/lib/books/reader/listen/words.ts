@@ -19,19 +19,50 @@ export interface Passage {
 }
 
 const BLOCKS = new Set([
-	'ADDRESS', 'ARTICLE', 'ASIDE', 'BLOCKQUOTE', 'BODY', 'DD', 'DIV', 'DL', 'DT', 'FIGCAPTION', 'FIGURE', 'FOOTER',
-	'H1', 'H2', 'H3', 'H4', 'H5', 'H6', 'HEADER', 'HR', 'LI', 'MAIN', 'NAV', 'OL', 'P', 'PRE', 'SECTION', 'TABLE',
-	'TD', 'TH', 'TR', 'UL'
+	'ADDRESS',
+	'ARTICLE',
+	'ASIDE',
+	'BLOCKQUOTE',
+	'BODY',
+	'DD',
+	'DIV',
+	'DL',
+	'DT',
+	'FIGCAPTION',
+	'FIGURE',
+	'FOOTER',
+	'H1',
+	'H2',
+	'H3',
+	'H4',
+	'H5',
+	'H6',
+	'HEADER',
+	'HR',
+	'LI',
+	'MAIN',
+	'NAV',
+	'OL',
+	'P',
+	'PRE',
+	'SECTION',
+	'TABLE',
+	'TD',
+	'TH',
+	'TR',
+	'UL'
 ]);
 const SILENT = new Set(['SCRIPT', 'STYLE', 'NOSCRIPT', 'RT', 'RP', 'TEMPLATE']);
 
 function blockOf(node: Node): Node | null {
-	for (let n = node.parentNode; n; n = n.parentNode) if (BLOCKS.has(n.nodeName.toUpperCase())) return n;
+	for (let n = node.parentNode; n; n = n.parentNode)
+		if (BLOCKS.has(n.nodeName.toUpperCase())) return n;
 	return null;
 }
 
 function silent(node: Node): boolean {
-	for (let n = node.parentNode; n; n = n.parentNode) if (SILENT.has(n.nodeName.toUpperCase())) return true;
+	for (let n = node.parentNode; n; n = n.parentNode)
+		if (SILENT.has(n.nodeName.toUpperCase())) return true;
 	return false;
 }
 

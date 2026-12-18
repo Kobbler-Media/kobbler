@@ -1,14 +1,25 @@
 <script lang="ts">
-	import { Modal, advanced } from '@koblibs/ui';
+	import { Modal, advanced, errorText } from '@koblibs/ui';
 	import { getMediaRootFile } from '#lib/api/media-roots.js';
 	import type { MediaRootFile } from '#lib/api/types.js';
 	import { route } from '#lib/shell/link.js';
-	import { externalIds, fileRows, readNotes, readRows, sidecarRows, type InfoRow } from './fileinfo.js';
+	import {
+		externalIds,
+		fileRows,
+		readNotes,
+		readRows,
+		sidecarRows,
+		type InfoRow
+	} from './fileinfo.js';
 	import { needsMatch } from './labels.js';
 	import { pickFromCandidate, pickItem } from './match.js';
 	import PickList from './PickList.svelte';
 
-	let { fileId, onclose, onresolve }: { fileId: string; onclose: () => void; onresolve: (f: MediaRootFile) => void } = $props();
+	let {
+		fileId,
+		onclose,
+		onresolve
+	}: { fileId: string; onclose: () => void; onresolve: (f: MediaRootFile) => void } = $props();
 
 	let file = $state<MediaRootFile | null>(null);
 	let error = $state('');
@@ -16,7 +27,7 @@
 	$effect(() => {
 		getMediaRootFile(fileId).then(
 			(f) => (file = f),
-			(e) => (error = e instanceof Error ? e.message : 'Could not load the file.')
+			(e) => (error = errorText(e, 'Could not load the file.'))
 		);
 	});
 </script>
@@ -24,7 +35,10 @@
 {#snippet rows(list: InfoRow[])}
 	<dl>
 		{#each list as [k, v], i (i)}
-			<div class="kv"><dt>{k}</dt><dd>{v}</dd></div>
+			<div class="kv">
+				<dt>{k}</dt>
+				<dd>{v}</dd>
+			</div>
 		{/each}
 	</dl>
 {/snippet}
@@ -68,7 +82,15 @@
 		{#if advanced.on}
 			<details>
 				<summary>Raw data</summary>
-				<pre>{JSON.stringify({ interpretation: f.interpretation, sidecar_metadata: f.sidecar_metadata, match_candidates: f.match_candidates }, null, 2)}</pre>
+				<pre>{JSON.stringify(
+						{
+							interpretation: f.interpretation,
+							sidecar_metadata: f.sidecar_metadata,
+							match_candidates: f.match_candidates
+						},
+						null,
+						2
+					)}</pre>
 			</details>
 		{/if}
 	{/if}

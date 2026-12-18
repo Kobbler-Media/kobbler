@@ -14,9 +14,16 @@ export interface UnmatchedPage {
 
 export async function loadUnmatched(): Promise<UnmatchedPage> {
 	const page = await getIptvUnmatched(UNMATCHED_PAGE, 0);
-	const ids = [...new Set(page.items.map((s) => s.suggested_channel_id).filter((id): id is string => !!id))];
-	const names = await Promise.all(ids.map(async (id) => [id, (await maybe(getIptvChannel(id)))?.name] as const));
-	return { ...page, suggested: Object.fromEntries(names.filter((n): n is readonly [string, string] => !!n[1])) };
+	const ids = [
+		...new Set(page.items.map((s) => s.suggested_channel_id).filter((id): id is string => !!id))
+	];
+	const names = await Promise.all(
+		ids.map(async (id) => [id, (await maybe(getIptvChannel(id)))?.name] as const)
+	);
+	return {
+		...page,
+		suggested: Object.fromEntries(names.filter((n): n is readonly [string, string] => !!n[1]))
+	};
 }
 
 /** How sure the matcher was, in words; null without a suggestion. */
@@ -28,5 +35,10 @@ export function matchLabel(confidence: number | null): string | null {
 }
 
 export function streamMeta(s: IptvUnmatchedSource, providerName: string | undefined): string {
-	return joinMeta(providerName, s.remote_category_name, s.language?.toUpperCase(), s.stream_type === 'live' ? null : s.stream_type);
+	return joinMeta(
+		providerName,
+		s.remote_category_name,
+		s.language?.toUpperCase(),
+		s.stream_type === 'live' ? null : s.stream_type
+	);
 }

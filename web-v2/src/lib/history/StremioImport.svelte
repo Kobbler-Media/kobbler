@@ -1,23 +1,30 @@
 <script lang="ts">
 	import Search from '@lucide/svelte/icons/search';
-	import { getStremioHistory, importStremioHistory, stopStremioImport, type StremioHistoryItem } from '#lib/api/discover.js';
+	import {
+		getStremioHistory,
+		importStremioHistory,
+		stopStremioImport,
+		type StremioHistoryItem
+	} from '#lib/api/discover.js';
 	import Rows from '#lib/manage/Rows.svelte';
 	import Row from '#lib/manage/Row.svelte';
 	import Segmented from '#lib/manage/Segmented.svelte';
 	import { StatusPill, toasts } from '@koblibs/ui';
-	import { STREMIO_FILTERS, stremioMeta, stremioVisible, titles, type StremioFilter } from './history.js';
+	import {
+		STREMIO_FILTERS,
+		stremioMeta,
+		stremioVisible,
+		titles,
+		type StremioFilter
+	} from './history.js';
 
 	let { initial }: { initial: StremioHistoryItem[] } = $props();
 
-	let items = $state<StremioHistoryItem[]>([]);
+	let items = $derived(initial);
 	let q = $state('');
 	let filter = $state<StremioFilter>('new');
 	let picked = $state(new Set<string>());
 	let busy = $state(false);
-
-	$effect(() => {
-		items = initial;
-	});
 
 	const visible = $derived(stremioVisible(items, filter, q));
 	const open = $derived(visible.filter((i) => !i.imported));
@@ -62,24 +69,49 @@
 </script>
 
 <p class="intro muted">
-	Pick what you watched on the shared Stremio account. Kobbler marks it watched for you only, so Up next finds the next episode or season. Titles you bring in keep following Stremio until you stop them.
+	Pick what you watched on the shared Stremio account. Kobbler marks it watched for you only, so Up
+	next finds the next episode or season. Titles you bring in keep following Stremio until you stop
+	them.
 </p>
 
 <div class="tools">
 	<label class="search">
 		<Search size={18} aria-hidden="true" />
-		<input class="input" type="search" placeholder="Find a title" aria-label="Find a title" bind:value={q} />
+		<input
+			class="input"
+			type="search"
+			placeholder="Find a title"
+			aria-label="Find a title"
+			bind:value={q}
+		/>
 	</label>
-	<Segmented label="Show" options={STREMIO_FILTERS} value={filter} onchange={(id) => (filter = id as StremioFilter)} />
+	<Segmented
+		label="Show"
+		options={STREMIO_FILTERS}
+		value={filter}
+		onchange={(id) => (filter = id as StremioFilter)}
+	/>
 	{#if open.length}
-		<button class="btn btn-quiet btn-sm" onclick={() => (picked = open.every((i) => picked.has(i.stremio_id)) ? new Set() : new Set(open.map((i) => i.stremio_id)))}>
+		<button
+			class="btn btn-quiet btn-sm"
+			onclick={() =>
+				(picked = open.every((i) => picked.has(i.stremio_id))
+					? new Set()
+					: new Set(open.map((i) => i.stremio_id)))}
+		>
 			{open.every((i) => picked.has(i.stremio_id)) ? 'Clear selection' : 'Select all'}
 		</button>
 	{/if}
 </div>
 
 {#if visible.length === 0}
-	<p class="empty muted">{q ? 'No titles match.' : filter === 'imported' ? "You aren't following anything from Stremio yet." : 'Nothing left to bring in.'}</p>
+	<p class="empty muted">
+		{q
+			? 'No titles match.'
+			: filter === 'imported'
+				? "You aren't following anything from Stremio yet."
+				: 'Nothing left to bring in.'}
+	</p>
 {:else}
 	<Rows label="Stremio history">
 		{#each visible as i (i.stremio_id)}
@@ -90,9 +122,17 @@
 				{/snippet}
 				{#snippet actions()}
 					{#if i.imported}
-						<button class="btn btn-quiet btn-sm" disabled={busy} onclick={() => stop(i)}>Stop following</button>
+						<button class="btn btn-quiet btn-sm" disabled={busy} onclick={() => stop(i)}>
+							Stop following
+						</button>
 					{:else}
-						<label class="pick"><input type="checkbox" checked={picked.has(i.stremio_id)} onchange={() => toggle(i.stremio_id)} /><span class="sr-only">Select {i.title}</span></label>
+						<label class="pick">
+							<input
+								type="checkbox"
+								checked={picked.has(i.stremio_id)}
+								onchange={() => toggle(i.stremio_id)}
+							/><span class="sr-only">Select {i.title}</span>
+						</label>
 					{/if}
 				{/snippet}
 			</Row>
@@ -104,7 +144,9 @@
 	<div class="selbar" role="region" aria-label="Selection">
 		<span class="n">{picked.size} selected</span>
 		<button class="btn btn-quiet btn-sm" onclick={() => (picked = new Set())}>Clear</button>
-		<button class="btn btn-primary btn-sm" disabled={busy} onclick={bringIn}>Mark {titles(picked.size)} watched</button>
+		<button class="btn btn-primary btn-sm" disabled={busy} onclick={bringIn}>
+			Mark {titles(picked.size)} watched
+		</button>
 	</div>
 {/if}
 

@@ -1,4 +1,6 @@
 <script lang="ts">
+  import { getAuthState } from '#lib/stores/auth.svelte.js';
+  const authState = getAuthState();
   import type { BulkEpisodeAction } from '#lib/types.js';
 
   interface Props {
@@ -35,14 +37,16 @@
   </div>
 
   <div class="batch-controls">
-    <button class="btn-action" type="button" {disabled} onclick={() => onApply('want')}>
-      <span class="material-icons-outlined">add_circle_outline</span>
-      Want
-    </button>
-    <button class="btn-action" type="button" {disabled} onclick={() => onApply('unwant')}>
-      <span class="material-icons-outlined">remove_circle_outline</span>
-      Unwant
-    </button>
+    {#if authState.canManageContent}
+      <button class="btn-action" type="button" {disabled} onclick={() => onApply('want')}>
+        <span class="material-icons-outlined">add_circle_outline</span>
+        Want
+      </button>
+      <button class="btn-action" type="button" {disabled} onclick={() => onApply('unwant')}>
+        <span class="material-icons-outlined">remove_circle_outline</span>
+        Unwant
+      </button>
+    {/if}
     <button class="btn-action" type="button" {disabled} onclick={() => onApply('mark_watched')}>
       <span class="material-icons-outlined">visibility</span>
       Watched

@@ -1,13 +1,41 @@
 import { describe, expect, it, vi } from 'vitest';
-vi.mock('$app/paths', () => ({ resolve: (id: string, p?: Record<string, string>) => id.replace(/\[(\w+)\]/g, (_, k) => p?.[k] ?? '') }));
+vi.mock('$app/paths', () => ({
+	resolve: (id: string, p?: Record<string, string>) =>
+		id.replace(/\[(\w+)\]/g, (_, k) => p?.[k] ?? '')
+}));
 const w = await import('./wanted.js');
 import type { WantedEntry } from '#lib/api/wanted.js';
 import type { EnrichedDownload } from '#lib/api/wanted.js';
 
-const base = { art_url: null, has_file: false, updated_at: '2026-12-08T00:00:00Z', want_status: 'wanted' };
-const movie: WantedEntry = { ...base, kind: 'movie', id: 'm1', title: 'Dune: Part Two', year: 2024 };
-const upgrade: WantedEntry = { ...base, kind: 'movie', id: 'm2', title: 'The Holdovers', has_file: true, want_status: 'searching' };
-const book: WantedEntry = { ...base, kind: 'book', id: 'b1', title: 'Piranesi', author: 'Susanna Clarke', updated_at: '2026-12-09T00:00:00Z' };
+const base = {
+	art_url: null,
+	has_file: false,
+	updated_at: '2026-12-08T00:00:00Z',
+	want_status: 'wanted'
+};
+const movie: WantedEntry = {
+	...base,
+	kind: 'movie',
+	id: 'm1',
+	title: 'Dune: Part Two',
+	year: 2024
+};
+const upgrade: WantedEntry = {
+	...base,
+	kind: 'movie',
+	id: 'm2',
+	title: 'The Holdovers',
+	has_file: true,
+	want_status: 'searching'
+};
+const book: WantedEntry = {
+	...base,
+	kind: 'book',
+	id: 'b1',
+	title: 'Piranesi',
+	author: 'Susanna Clarke',
+	updated_at: '2026-12-09T00:00:00Z'
+};
 const season: WantedEntry = {
 	...base,
 	kind: 'tv_season',
@@ -21,8 +49,20 @@ const season: WantedEntry = {
 	want_status: 'downloading'
 };
 
-function dl(meta: Record<string, string>, progress: number, size: number, status = 'downloading'): EnrichedDownload {
-	return { id: Math.random().toString(), status, progress, metadata: meta, client_progress: { total_size: size }, media: null } as unknown as EnrichedDownload;
+function dl(
+	meta: Record<string, string>,
+	progress: number,
+	size: number,
+	status = 'downloading'
+): EnrichedDownload {
+	return {
+		id: Math.random().toString(),
+		status,
+		progress,
+		metadata: meta,
+		client_progress: { total_size: size },
+		media: null
+	} as unknown as EnrichedDownload;
 }
 
 describe('toRow', () => {
@@ -37,7 +77,9 @@ describe('toRow', () => {
 	});
 	it('says every episode when the whole season is wanted', () => {
 		expect(w.toRow({ ...season, episodes: 18 }).sub).toBe('Season 6 · 18 episodes');
-		expect(w.toRow({ ...season, is_special: true, episodes: 1, season_episodes: 1 }).sub).toBe('Specials · 1 episode');
+		expect(w.toRow({ ...season, is_special: true, episodes: 1, season_episodes: 1 }).sub).toBe(
+			'Specials · 1 episode'
+		);
 	});
 });
 
@@ -82,10 +124,20 @@ describe('filterRows and counts', () => {
 		['all', 'upgrade', '', ['m2']],
 		['all', 'all', 'clarke', ['b1']]
 	] as const)('%s %s %s', (kind, state, q, ids) => {
-		expect(w.filterRows(rows, kind, state, q).map((r) => r.id).sort()).toEqual(ids);
+		expect(
+			w
+				.filterRows(rows, kind, state, q)
+				.map((r) => r.id)
+				.sort()
+		).toEqual(ids);
 	});
 	it('counts states within the kind', () => {
-		expect(w.stateCounts(rows, 'movie', '')).toEqual({ all: 2, notfound: 1, downloading: 0, upgrade: 1 });
+		expect(w.stateCounts(rows, 'movie', '')).toEqual({
+			all: 2,
+			notfound: 1,
+			downloading: 0,
+			upgrade: 1
+		});
 		expect(w.kindCounts(rows)).toEqual({ all: 4, movie: 2, show: 1, book: 1 });
 	});
 });
@@ -100,7 +152,15 @@ describe('breakdown', () => {
 
 describe('banner', () => {
 	it.each([
-		[1, 3, 'movie', 'notfound', false, '1 selected. There are 3 not found movies in this view.', 'Select all 3 not found'],
+		[
+			1,
+			3,
+			'movie',
+			'notfound',
+			false,
+			'1 selected. There are 3 not found movies in this view.',
+			'Select all 3 not found'
+		],
 		[3, 3, 'movie', 'notfound', true, 'All 3 not found movies are selected.', 'Clear selection'],
 		[0, 2, 'all', 'all', false, '0 selected. There are 2 items in this view.', 'Select all 2'],
 		[1, 1, 'book', 'downloading', true, 'The 1 downloading book is selected.', 'Clear selection']
@@ -124,10 +184,20 @@ describe('bulkToast', () => {
 		results: failed ? [{ kind: 'movie' as const, id: 'x', outcome: 'failed' as const, error }] : []
 	});
 	it.each([
-		['search', res(3, 0, 0), 'Searching for 3 items now. Results land here as they come in.', false],
+		[
+			'search',
+			res(3, 0, 0),
+			'Searching for 3 items now. Results land here as they come in.',
+			false
+		],
 		['unwant', res(1, 0, 0), 'Stopped looking for 1 item.', false],
 		['cancel', res(2, 1, 0), 'Cancelled 2 downloads. 1 had nothing downloading.', false],
-		['search', res(1, 0, 2, 'Kobload not configured'), 'Searching for 1 item now. Results land here as they come in. 2 did not work: Kobload not configured', false],
+		[
+			'search',
+			res(1, 0, 2, 'Kobload not configured'),
+			'Searching for 1 item now. Results land here as they come in. 2 did not work: Kobload not configured',
+			false
+		],
 		['unwant', res(0, 0, 1, 'boom'), 'Could not stop looking for 1 item: boom', true]
 	] as const)('%s %#', (action, r, message, bad) => {
 		expect(w.bulkToast(action, r)).toEqual({ message, bad });

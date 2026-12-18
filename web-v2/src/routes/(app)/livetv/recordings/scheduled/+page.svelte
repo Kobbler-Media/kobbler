@@ -20,14 +20,21 @@
 <RecordingsPage current="scheduled">
 	{#snippet head()}
 		{#if auth.canManage}
-			<button class="btn btn-quiet btn-sm" onclick={() => (slot = true)}><Plus size={16} /> Record an IPTV time slot</button>
+			<button class="btn btn-quiet btn-sm" onclick={() => (slot = true)}>
+				<Plus size={16} /> Record an IPTV time slot
+			</button>
 		{/if}
 	{/snippet}
 	{#snippet children({ now, remove })}
 		{#if queued.length === 0}
 			<div class="empty">
 				<h2>Nothing queued</h2>
-				<p>Series rules re-run whenever the guide refreshes, so their recordings appear here a day or two ahead.{#if auth.canManage}{' '}<a href={link('/livetv/recordings/rules')}>Series rules</a>{/if}</p>
+				<p>
+					Series rules re-run whenever the guide refreshes, so their recordings appear here a day or
+					two ahead. {#if auth.canManage}<a href={link('/livetv/recordings/rules')}>
+							Series rules
+						</a>{/if}
+				</p>
 			</div>
 		{/if}
 		{#each byDay(queued, (r) => r.start, now) as day (day.label)}
@@ -37,7 +44,9 @@
 					{#each day.items as rec (rec.key)}
 						<div>
 							<RecordingRow {rec} {now} onremove={remove} />
-							{#if ruleName(rec.ruleId)}<p class="rule muted">From the series rule for {ruleName(rec.ruleId)}</p>{/if}
+							{#if ruleName(rec.ruleId)}<p class="rule muted">
+									From the series rule for {ruleName(rec.ruleId)}
+								</p>{/if}
 						</div>
 					{/each}
 				</div>

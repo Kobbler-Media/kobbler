@@ -1,4 +1,6 @@
 <script lang="ts">
+  import { getAuthState } from '#lib/stores/auth.svelte.js';
+  const authState = getAuthState();
   /**
    * BookFullPageView - Full page view for book details.
    * Renders within the content area using ContentPageView.
@@ -377,7 +379,7 @@
       {/if}
 
       <!-- Download Status (library context, book in wanted/download pipeline) -->
-      {#if context === 'library' && book.want_status && ['wanted', 'searching', 'downloading', 'watching'].includes(book.want_status)}
+      {#if authState.canManageContent && context === 'library' && book.want_status && ['wanted', 'searching', 'downloading', 'watching'].includes(book.want_status)}
         <div class="section card-section">
           <div class="label">Download Status</div>
           <WantedStatusPanel wantedId={book.id} onStatusChange={onRefresh} {onSearchReleases} />

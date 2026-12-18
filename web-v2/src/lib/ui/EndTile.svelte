@@ -1,6 +1,10 @@
 <script lang="ts">
 	import ArrowRight from '@lucide/svelte/icons/arrow-right';
-	let { href, label = 'See all', shape = 'poster' }: { href: string; label?: string; shape?: 'poster' | 'wide' } = $props();
+	let {
+		href,
+		label = 'See all',
+		shape = 'poster'
+	}: { href: string; label?: string; shape?: 'poster' | 'wide' } = $props();
 </script>
 
 <a class="end {shape}" {href}>

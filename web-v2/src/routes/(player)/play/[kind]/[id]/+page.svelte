@@ -8,7 +8,14 @@
 		const discover = req.debrid?.discover;
 		if (discover) {
 			const mediaType = req.kind === 'episode' ? 'tv' : 'movie';
-			return { href: route('/discover/[mediaType]/[provider]/[providerId]', { mediaType, provider: discover, providerId: req.id }), label: 'Back' };
+			return {
+				href: route('/discover/[mediaType]/[provider]/[providerId]', {
+					mediaType,
+					provider: discover,
+					providerId: req.id
+				}),
+				label: 'Back'
+			};
 		}
 		switch (req.kind) {
 			case 'movie':
@@ -29,9 +36,15 @@
 
 	const to = $derived(back(data.req));
 	const title = $derived(
-		data.tuner ? `${data.tuner.channel.name} · Live TV` : data.meta?.subtitle ? `${data.meta.title} · ${data.meta.subtitle}` : (data.meta?.title ?? 'Playing')
+		data.tuner
+			? `${data.tuner.channel.name} · Live TV`
+			: data.meta?.subtitle
+				? `${data.meta.title} · ${data.meta.subtitle}`
+				: (data.meta?.title ?? 'Playing')
 	);
-	const key = $derived(`${data.req.kind}/${data.req.id}/${data.req.from}/${data.req.fileId}/${data.req.extra?.playlist}/${data.req.catchup}/${data.req.streamId}/${data.req.debrid?.discover}/${!!data.req.debrid}`);
+	const key = $derived(
+		`${data.req.kind}/${data.req.id}/${data.req.from}/${data.req.fileId}/${data.req.extra?.playlist}/${data.req.catchup}/${data.req.streamId}/${data.req.debrid?.discover}/${!!data.req.debrid}`
+	);
 </script>
 
 <svelte:head><title>{title} · kobbler</title></svelte:head>

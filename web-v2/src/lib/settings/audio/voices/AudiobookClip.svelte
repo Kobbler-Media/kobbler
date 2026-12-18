@@ -1,10 +1,19 @@
 <script lang="ts">
-	import { WaveformTrim, blobToMonoSamples, detectBestWindow } from '@koblibs/ui';
+	import { WaveformTrim, blobToMonoSamples, detectBestWindow, errorText } from '@koblibs/ui';
 	import { fetchAudiobookClip } from '#lib/api/settings.js';
-	import { getAudiobook, searchAudiobooks, suggestAudiobookClip, type AudiobookDetail, type AudiobookSummary } from '#lib/api/voices.js';
+	import {
+		getAudiobook,
+		searchAudiobooks,
+		suggestAudiobookClip,
+		type AudiobookDetail,
+		type AudiobookSummary
+	} from '#lib/api/voices.js';
 	import { clock, type AudiobookSelection } from './preset.js';
 
-	let { maxSeconds, onchange }: { maxSeconds: number; onchange: (sel: AudiobookSelection | null) => void } = $props();
+	let {
+		maxSeconds,
+		onchange
+	}: { maxSeconds: number; onchange: (sel: AudiobookSelection | null) => void } = $props();
 
 	const WINDOW = 60;
 
@@ -20,7 +29,8 @@
 	let error = $state('');
 
 	function emit() {
-		if (!book || chapter == null || !samples || rate <= 0 || trim.end <= trim.start) return onchange(null);
+		if (!book || chapter == null || !samples || rate <= 0 || trim.end <= trim.start)
+			return onchange(null);
 		onchange({
 			audiobookId: book.id,
 			chapterIndex: chapter,
@@ -35,7 +45,7 @@
 		try {
 			return await fn();
 		} catch (e) {
-			error = e instanceof Error ? e.message : 'That did not work.';
+			error = errorText(e, 'That did not work.');
 		} finally {
 			busy = '';
 		}
@@ -63,15 +73,26 @@
 		chapter = index;
 		const id = book.id;
 		// The server picks the liveliest stretch; without it, skip opening credits.
-		const s = await suggestAudiobookClip({ audiobookId: id, chapterIndex: index, durationSeconds: WINDOW }).catch(() => null);
+		const s = await suggestAudiobookClip({
+			audiobookId: id,
+			chapterIndex: index,
+			durationSeconds: WINDOW
+		}).catch(() => null);
 		const dur = book.chapters[index]?.duration_seconds ?? 0;
 		await load(s ? Math.max(0, Math.round(s.offset_seconds)) : dur > WINDOW ? 30 : 0);
 	}
 
 	async function load(at: number) {
 		if (!book || chapter == null) return;
-		const sel = { audiobookId: book.id, chapterIndex: chapter, offsetSeconds: at, durationSeconds: WINDOW };
-		const decoded = await step('Loading audio…', async () => blobToMonoSamples(await fetchAudiobookClip(sel)));
+		const sel = {
+			audiobookId: book.id,
+			chapterIndex: chapter,
+			offsetSeconds: at,
+			durationSeconds: WINDOW
+		};
+		const decoded = await step('Loading audio…', async () =>
+			blobToMonoSamples(await fetchAudiobookClip(sel))
+		);
 		if (!decoded) return;
 		offset = at;
 		samples = decoded.samples;
@@ -88,13 +109,21 @@
 		onchange(null);
 	}
 
-	const chapterEnd = $derived(book && chapter != null ? (book.chapters[chapter]?.duration_seconds ?? null) : null);
+	const chapterEnd = $derived(
+		book && chapter != null ? (book.chapters[chapter]?.duration_seconds ?? null) : null
+	);
 </script>
 
 <div class="ab">
 	{#if !book}
 		<form class="search" onsubmit={search}>
-			<input class="input" type="search" placeholder="Search audiobooks by title or narrator" aria-label="Search audiobooks" bind:value={query} />
+			<input
+				class="input"
+				type="search"
+				placeholder="Search audiobooks by title or narrator"
+				aria-label="Search audiobooks"
+				bind:value={query}
+			/>
 			<button class="btn btn-quiet btn-sm" disabled={!!busy || !query.trim()}>Search</button>
 		</form>
 		{#if results}
@@ -106,7 +135,9 @@
 						<li>
 							<button type="button" class="result" disabled={!!busy} onclick={() => pickBook(r.id)}>
 								<span class="title">{r.title}</span>
-								{#if r.author || r.narrator}<span class="muted small">{[r.author, r.narrator && `read by ${r.narrator}`].filter(Boolean).join(', ')}</span>{/if}
+								{#if r.author || r.narrator}<span class="muted small">
+										{[r.author, r.narrator && `read by ${r.narrator}`].filter(Boolean).join(', ')}
+									</span>{/if}
 							</button>
 						</li>
 					{/each}
@@ -122,16 +153,38 @@
 			<button type="button" class="btn btn-quiet btn-sm" onclick={reset}>Change</button>
 		</div>
 		<label class="lbl" for="ab-chapter">Chapter</label>
-		<select id="ab-chapter" class="select" value={chapter ?? 0} disabled={!!busy} onchange={(e) => pickChapter(Number(e.currentTarget.value))}>
+		<select
+			id="ab-chapter"
+			class="select"
+			value={chapter ?? 0}
+			disabled={!!busy}
+			onchange={(e) => pickChapter(Number(e.currentTarget.value))}
+		>
 			{#each book.chapters as ch, i (ch.index)}
-				<option value={i}>{ch.title}{ch.duration_seconds != null ? ` (${clock(ch.duration_seconds)})` : ''}</option>
+				<option value={i}>
+					{ch.title}{ch.duration_seconds != null ? ` (${clock(ch.duration_seconds)})` : ''}
+				</option>
 			{/each}
 		</select>
 		{#if samples}
 			<div class="pan">
 				<span class="muted small">{clock(offset)} to {clock(offset + WINDOW)}</span>
-				<button type="button" class="btn btn-quiet btn-sm" disabled={!!busy || offset <= 0} onclick={() => load(Math.max(0, offset - WINDOW))}>Earlier</button>
-				<button type="button" class="btn btn-quiet btn-sm" disabled={!!busy || (chapterEnd != null && offset + WINDOW >= chapterEnd)} onclick={() => load(offset + WINDOW)}>Later</button>
+				<button
+					type="button"
+					class="btn btn-quiet btn-sm"
+					disabled={!!busy || offset <= 0}
+					onclick={() => load(Math.max(0, offset - WINDOW))}
+				>
+					Earlier
+				</button>
+				<button
+					type="button"
+					class="btn btn-quiet btn-sm"
+					disabled={!!busy || (chapterEnd != null && offset + WINDOW >= chapterEnd)}
+					onclick={() => load(offset + WINDOW)}
+				>
+					Later
+				</button>
 			</div>
 			{#key samples}
 				<WaveformTrim
@@ -146,7 +199,9 @@
 					}}
 				/>
 			{/key}
-			<p class="muted small">Drag the handles over clean speech, up to {maxSeconds} seconds, with no music.</p>
+			<p class="muted small">
+				Drag the handles over clean speech, up to {maxSeconds} seconds, with no music.
+			</p>
 		{/if}
 	{/if}
 	{#if busy}<p class="muted small" role="status">{busy}</p>{/if}

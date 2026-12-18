@@ -1,9 +1,18 @@
 import { describe, expect, it } from 'vitest';
-import { castSteps, isCastJob, isWorking, pickView, renderLabel, staleSummary, type View } from './castSteps.js';
+import {
+	castSteps,
+	isCastJob,
+	isWorking,
+	pickView,
+	renderLabel,
+	staleSummary,
+	type View
+} from './castSteps.js';
 import { cast, character, render, voice } from './fixtures.js';
 
 const approved = '2026-11-10T00:00:00Z';
-const ann = (at: string | null) => character('Ann', { voices: [voice({ character_id: 'Ann', approved_at: at })] });
+const ann = (at: string | null) =>
+	character('Ann', { voices: [voice({ character_id: 'Ann', approved_at: at })] });
 
 describe('castSteps', () => {
 	it.each([
@@ -85,7 +94,10 @@ describe('pickView', () => {
 	const finished = castSteps(
 		cast({
 			characters: [ann(approved)],
-			render: render({ chapters: { total: 1, done: 1, stale: 0, missing: 0 }, audiobook: { book_id: 'b', file_id: 'f' } })
+			render: render({
+				chapters: { total: 1, done: 1, stale: 0, missing: 0 },
+				audiobook: { book_id: 'b', file_id: 'f' }
+			})
 		})
 	);
 	it.each<[string, ReturnType<typeof castSteps>, View | null, View]>([
@@ -104,7 +116,11 @@ describe('isWorking', () => {
 	it.each([
 		['analysing', cast({ state: 'voices' }), true],
 		['rendering', cast({ state: 'rendering' }), true],
-		['approving every voice', cast({ approving: { id: 'j', status: 'pending', progress: null } }), true],
+		[
+			'approving every voice',
+			cast({ approving: { id: 'j', status: 'pending', progress: null } }),
+			true
+		],
 		['idle', cast({ state: 'done' }), false],
 		['failed', cast({ state: 'failed' }), false]
 	])('%s', (_, c, want) => {
@@ -145,7 +161,11 @@ describe('staleSummary', () => {
 describe('renderLabel', () => {
 	it.each([
 		['a first render', render(), 'Render'],
-		['an update', render({ chapters: { total: 10, done: 7, stale: 1, missing: 2 } }), 'Render 3 chapters']
+		[
+			'an update',
+			render({ chapters: { total: 10, done: 7, stale: 1, missing: 2 } }),
+			'Render 3 chapters'
+		]
 	])('%s', (_, r, want) => {
 		expect(renderLabel(r)).toBe(want);
 	});

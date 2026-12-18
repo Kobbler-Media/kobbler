@@ -27,7 +27,9 @@
 	let Palette = $state<Component | null>(null);
 	let palettePromise: Promise<unknown> | null = null;
 	function loadPalette() {
-		palettePromise ??= import('#lib/shell/palette/Palette.svelte').then((m) => (Palette = m.default));
+		palettePromise ??= import('#lib/shell/palette/Palette.svelte').then(
+			(m) => (Palette = m.default)
+		);
 	}
 	$effect(() => {
 		if (ui.paletteOpen) loadPalette();

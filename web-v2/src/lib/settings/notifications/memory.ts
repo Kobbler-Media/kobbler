@@ -10,8 +10,14 @@ export function kindLabel(kind: string): string {
 	return KINDS.find((k) => k.value === kind)?.label ?? kind;
 }
 
-export function groupFacts(facts: ChatProfileFact[]): { kind: ChatFactKind; label: string; facts: ChatProfileFact[] }[] {
-	return KINDS.map((k) => ({ kind: k.value, label: k.label, facts: facts.filter((f) => f.kind === k.value) })).filter((g) => g.facts.length);
+export function groupFacts(
+	facts: ChatProfileFact[]
+): { kind: ChatFactKind; label: string; facts: ChatProfileFact[] }[] {
+	return KINDS.map((k) => ({
+		kind: k.value,
+		label: k.label,
+		facts: facts.filter((f) => f.kind === k.value)
+	})).filter((g) => g.facts.length);
 }
 
 export function forgetResultLine(r: { messages: number; sessions: number; facts: number }): string {

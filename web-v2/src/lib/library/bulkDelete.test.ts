@@ -18,7 +18,7 @@ describe('deleteTitles', () => {
 		const del = vi
 			.fn()
 			.mockResolvedValueOnce({ ...ok(1), failed: [{ id: 'x', title: 'X', reason: 'busy' }] })
-			.mockRejectedValueOnce(new Error('boom'));
+			.mockRejectedValueOnce(Object.assign(new Error('boom'), { status: 409 }));
 		const r = await deleteTitles(del, 'show', ['a', 'b', 'c'], false);
 		expect(del).toHaveBeenCalledTimes(2);
 		expect(r).toMatchObject({ deleted: 1, error: 'boom', failed: [{ id: 'x' }] });

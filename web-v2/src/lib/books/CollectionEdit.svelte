@@ -9,7 +9,8 @@
 	import { collectionForm, collectionPatch, type CollectionEntity } from './collectionEdit.js';
 
 	/** No entity: create a new one by hand. */
-	let { kind, entity, onClose }: { kind: Kind; entity?: CollectionEntity; onClose: () => void } = $props();
+	let { kind, entity, onClose }: { kind: Kind; entity?: CollectionEntity; onClose: () => void } =
+		$props();
 
 	const blank: CollectionEntity = { id: '', name: '' };
 	const f = $state(untrack(() => collectionForm(kind, entity ?? blank)));
@@ -46,14 +47,29 @@
 	{onClose}
 >
 	{#snippet art()}
-		<div class="pic" class:round={kind === 'author'}><Art src={f.image.trim() || null} ratio={kind === 'author' ? '1 / 1' : '2 / 3'} seed={f.name || noun} /></div>
+		<div class="pic" class:round={kind === 'author'}>
+			<Art
+				src={f.image.trim() || null}
+				ratio={kind === 'author' ? '1 / 1' : '2 / 3'}
+				seed={f.name || noun}
+			/>
+		</div>
 	{/snippet}
 	<label class="wide">Name<input class="input" bind:value={f.name} required /></label>
-	<label class="wide">Picture address<input class="input" type="url" bind:value={f.image} placeholder="https://…" /></label>
+	<label class="wide">
+		Picture address<input class="input" type="url" bind:value={f.image} placeholder="https://…" />
+	</label>
 	{#if kind === 'series'}
-		<label>Books in the series<input class="input" bind:value={f.total} inputmode="numeric" /></label>
+		<label>
+			Books in the series<input class="input" bind:value={f.total} inputmode="numeric" />
+		</label>
 	{/if}
-	<label class="wide">{kind === 'author' ? 'Biography' : 'Description'}<textarea class="input" rows="6" bind:value={f.about}></textarea></label>
+	<label class="wide">
+		{kind === 'author' ? 'Biography' : 'Description'}<textarea
+			class="input"
+			rows="6"
+			bind:value={f.about}></textarea>
+	</label>
 </EditorSheet>
 
 <style>

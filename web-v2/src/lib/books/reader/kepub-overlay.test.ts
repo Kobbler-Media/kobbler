@@ -11,7 +11,9 @@ describe('patchKoboTextLayer', () => {
 		expect(patchKoboTextLayer(html)).toBe(html);
 	});
 	it('unhides the text layer and pins it over the page', () => {
-		const out = patchKoboTextLayer(page('<div class="kobo-page-text" hidden="hidden" style="color:red">t</div>'));
+		const out = patchKoboTextLayer(
+			page('<div class="kobo-page-text" hidden="hidden" style="color:red">t</div>')
+		);
 		expect(out).not.toContain('hidden=');
 		expect(out).toContain('color:red;position:absolute;top:0;left:0;width:100%;height:100%;');
 	});
@@ -34,7 +36,9 @@ describe('installKoboTextOverlay', () => {
 			target.dispatchEvent(new CustomEvent('data', { detail }));
 			return detail.data;
 		};
-		expect(await fire(page('<div class="kobo-page-text" hidden="">t</div>'), 'application/xhtml+xml')).toContain('position:absolute');
+		expect(
+			await fire(page('<div class="kobo-page-text" hidden="">t</div>'), 'application/xhtml+xml')
+		).toContain('position:absolute');
 		expect(await fire('.kobo-page-text{}', 'text/css')).toBe('.kobo-page-text{}');
 	});
 });

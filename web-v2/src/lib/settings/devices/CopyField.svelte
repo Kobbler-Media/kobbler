@@ -2,7 +2,12 @@
 	import Copy from '@lucide/svelte/icons/copy';
 	import { toasts } from '@koblibs/ui';
 
-	let { label, value, id, hideLabel = false }: { label: string; value: string; id: string; hideLabel?: boolean } = $props();
+	let {
+		label,
+		value,
+		id,
+		hideLabel = false
+	}: { label: string; value: string; id: string; hideLabel?: boolean } = $props();
 	let input = $state<HTMLInputElement>();
 
 	async function copy() {
@@ -20,7 +25,14 @@
 <div class="field">
 	<label for={id} class:sr-only={hideLabel}>{label}</label>
 	<div class="row">
-		<input bind:this={input} {id} class="input" readonly {value} onfocus={(e) => e.currentTarget.select()} />
+		<input
+			bind:this={input}
+			{id}
+			class="input"
+			readonly
+			{value}
+			onfocus={(e) => e.currentTarget.select()}
+		/>
 		<button class="btn btn-quiet" type="button" onclick={copy}><Copy size={16} /> Copy</button>
 	</div>
 </div>

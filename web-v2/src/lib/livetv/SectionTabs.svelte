@@ -1,10 +1,21 @@
 <script lang="ts">
-	let { tabs, current, label }: { tabs: { href: string; label: string; id: string }[]; current: string; label: string } = $props();
+	let {
+		tabs,
+		current,
+		label
+	}: { tabs: { href: string; label: string; id: string }[]; current: string; label: string } =
+		$props();
 </script>
 
 <nav class="tabs" aria-label={label}>
 	{#each tabs as t (t.id)}
-		<a href={t.href} class:on={t.id === current} aria-current={t.id === current ? 'page' : undefined}>{t.label}</a>
+		<a
+			href={t.href}
+			class:on={t.id === current}
+			aria-current={t.id === current ? 'page' : undefined}
+		>
+			{t.label}
+		</a>
 	{/each}
 </nav>
 

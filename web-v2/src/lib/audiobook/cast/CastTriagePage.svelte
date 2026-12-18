@@ -40,7 +40,9 @@
 			// On a phone the answer sheet covers the bottom of the screen, so bring the line up top.
 			if (innerWidth <= 700) {
 				await tick();
-				document.querySelector(`[data-line="${current}"]`)?.scrollIntoView({ block: 'start', behavior: 'smooth' });
+				document
+					.querySelector(`[data-line="${current}"]`)
+					?.scrollIntoView({ block: 'start', behavior: 'smooth' });
 			}
 		} catch (e) {
 			toasts.error('Could not read the page', e);
@@ -63,7 +65,14 @@
 		<h3>{chapter}</h3>
 		<span class="spacer"></span>
 		{#if !atStart}
-			<button type="button" class="btn btn-ghost btn-sm" disabled={loading} onclick={() => (earlier = { key: current, n: extra + MORE })}>Show earlier</button>
+			<button
+				type="button"
+				class="btn btn-ghost btn-sm"
+				disabled={loading}
+				onclick={() => (earlier = { key: current, n: extra + MORE })}
+			>
+				Show earlier
+			</button>
 		{/if}
 	</div>
 	<article>

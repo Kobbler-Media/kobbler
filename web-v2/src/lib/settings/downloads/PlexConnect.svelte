@@ -28,13 +28,32 @@
 </script>
 
 <SettingRow label="Server address" help="Your Plex Media Server, with its port." forId="plex-url">
-	<input id="plex-url" class="input" type="url" autocomplete="off" spellcheck="false" placeholder="http://192.168.1.10:32400" bind:value={url} disabled={busy} />
+	<input
+		id="plex-url"
+		class="input"
+		type="url"
+		autocomplete="off"
+		spellcheck="false"
+		placeholder="http://192.168.1.10:32400"
+		bind:value={url}
+		disabled={busy}
+	/>
 </SettingRow>
-<SettingRow label="Owner's Plex token" help="The X-Plex-Token of the account that owns the server." forId="plex-token">
+<SettingRow
+	label="Owner's Plex token"
+	help="The X-Plex-Token of the account that owns the server."
+	forId="plex-token"
+>
 	<SecretInput id="plex-token" bind:value={token} disabled={busy} />
 </SettingRow>
 <SettingRow label="Connect" help="Checks the server answers and accepts the token." {error}>
-	<button class="btn btn-primary btn-sm" disabled={busy || !url.trim() || !token.trim()} onclick={connect}>{busy ? 'Connecting…' : 'Connect'}</button>
+	<button
+		class="btn btn-primary btn-sm"
+		disabled={busy || !url.trim() || !token.trim()}
+		onclick={connect}
+	>
+		{busy ? 'Connecting…' : 'Connect'}
+	</button>
 </SettingRow>
 
 <style>

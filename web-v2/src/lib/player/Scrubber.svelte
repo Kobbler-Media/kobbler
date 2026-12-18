@@ -18,7 +18,17 @@
 		onActive?: (active: boolean) => void;
 	}
 
-	let { position, duration, bufferedEnd, sections, segments, editing = false, thumbnailsUrl, onSeek, onActive }: Props = $props();
+	let {
+		position,
+		duration,
+		bufferedEnd,
+		sections,
+		segments,
+		editing = false,
+		thumbnailsUrl,
+		onSeek,
+		onActive
+	}: Props = $props();
 
 	let track = $state<HTMLDivElement>();
 	let hoverX = $state<number | null>(null);
@@ -79,11 +89,15 @@
 	function key(e: KeyboardEvent) {
 		const step = e.shiftKey ? 60 : 10;
 		const to =
-			e.key === 'ArrowLeft' ? shown - step
-			: e.key === 'ArrowRight' ? shown + step
-			: e.key === 'Home' ? 0
-			: e.key === 'End' ? duration
-			: null;
+			e.key === 'ArrowLeft'
+				? shown - step
+				: e.key === 'ArrowRight'
+					? shown + step
+					: e.key === 'Home'
+						? 0
+						: e.key === 'End'
+							? duration
+							: null;
 		if (to === null) return;
 		e.preventDefault();
 		e.stopPropagation();
@@ -112,7 +126,12 @@
 		onkeydown={key}
 	>
 		{#each sections as s (s.start)}
-			<div class="section" style:left="{s.left}%" style:width="{s.width}%" title={s.title ?? undefined}>
+			<div
+				class="section"
+				style:left="{s.left}%"
+				style:width="{s.width}%"
+				title={s.title ?? undefined}
+			>
 				<div class="buffered" style:width="{fill(s, bufferedEnd)}%"></div>
 				<div class="played" style:width="{fill(s, shown)}%"></div>
 			</div>
@@ -142,7 +161,11 @@
 						></div>
 					</div>
 				{/if}
-				<div class="tip-text"><b>{formatClock(tipTime)}</b>{#if tipSection?.title}<span>{' · '}{tipSection.title}</span>{/if}</div>
+				<div class="tip-text">
+					<b>{formatClock(tipTime)}</b>{#if tipSection?.title}<span>
+							{` · ${tipSection.title}`}
+						</span>{/if}
+				</div>
 			</div>
 		{/if}
 	</div>

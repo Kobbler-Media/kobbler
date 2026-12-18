@@ -31,7 +31,9 @@
 				{/if}
 				{#if secondary}<a class="btn btn-ghost big" href={secondary.href}>{secondary.label}</a>{/if}
 			</div>
-			{#if tile.progress}<div class="progress"><span style:width="{tile.progress}%"></span></div>{/if}
+			{#if tile.progress}<div class="progress">
+					<span style:width="{tile.progress}%"></span>
+				</div>{/if}
 		</div>
 	{/key}
 </div>

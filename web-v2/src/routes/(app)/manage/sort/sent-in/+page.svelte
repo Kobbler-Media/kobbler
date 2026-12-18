@@ -11,13 +11,15 @@
 <svelte:head><title>Sent in · To sort · kobbler</title></svelte:head>
 
 <div class="page">
-<ManageHeader title="Sent in" />
-<p class="meta">
-	<a class="back" href={link('/manage/sort')}><ChevronLeft size={18} /> To sort</a>
-	{#if left !== null}<span class="muted">{left ? `${plural(left, 'book')} waiting` : 'Nothing waiting'}</span>{/if}
-</p>
+	<ManageHeader title="Sent in" />
+	<p class="meta">
+		<a class="back" href={link('/manage/sort')}><ChevronLeft size={18} /> To sort</a>
+		{#if left !== null}<span class="muted">
+				{left ? `${plural(left, 'book')} waiting` : 'Nothing waiting'}
+			</span>{/if}
+	</p>
 
-<ArrivedSection oncount={(n) => (left = n)} />
+	<ArrivedSection oncount={(n) => (left = n)} />
 </div>
 
 <style>

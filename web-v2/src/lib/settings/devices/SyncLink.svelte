@@ -11,7 +11,9 @@
 <div class="sync">
 	<CopyField label="Sync link" value={url} id="sync-link" />
 	{#if problem}
-		<p class="warn" role="alert">{problem} <a href={link('/settings/devices', { find: 'public_proxy_url' })}>Open Kobo sync</a></p>
+		<p class="warn" role="alert">
+			{problem} <a href={link('/settings/devices', { find: 'public_proxy_url' })}>Open Kobo sync</a>
+		</p>
 	{/if}
 	{#if type === 'kobo'}
 		<ol class="steps">
@@ -23,7 +25,9 @@
 	{:else}
 		<p class="muted">Paste the sync link into the reader app that syncs with kobbler.</p>
 	{/if}
-	<p class="muted small">Anyone with this link can sync as this device. You can make a new one at any time.</p>
+	<p class="muted small">
+		Anyone with this link can sync as this device. You can make a new one at any time.
+	</p>
 </div>
 
 <style>

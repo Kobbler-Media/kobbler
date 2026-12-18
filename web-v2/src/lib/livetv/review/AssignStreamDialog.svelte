@@ -2,7 +2,15 @@
 	import { Modal } from '@koblibs/ui';
 	import IptvChannelPicker from '#lib/livetv/IptvChannelPicker.svelte';
 
-	let { stream, onClose, onAssign }: { stream: string; onClose: () => void; onAssign: (channel: { id: string; name: string }) => Promise<void> } = $props();
+	let {
+		stream,
+		onClose,
+		onAssign
+	}: {
+		stream: string;
+		onClose: () => void;
+		onAssign: (channel: { id: string; name: string }) => Promise<void>;
+	} = $props();
 
 	let id = $state('');
 	let name = $state('');
@@ -28,7 +36,9 @@
 	</form>
 	{#snippet footer()}
 		<button class="btn btn-quiet" onclick={onClose}>Cancel</button>
-		<button class="btn btn-primary" form="assign-form" disabled={!id || busy}>Add to channel</button>
+		<button class="btn btn-primary" form="assign-form" disabled={!id || busy}>
+			Add to channel
+		</button>
 	{/snippet}
 </Modal>
 

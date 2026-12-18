@@ -6,7 +6,12 @@ export function resultKey(r: IdentifyResult): string {
 	return `${r.kind}:${s?.provider}:${s?.provider_id}`;
 }
 
-export const KIND_LABEL: Record<IdentifyKind, string> = { movie: 'Movie', tv: 'TV show', book: 'Book', audiobook: 'Audiobook' };
+export const KIND_LABEL: Record<IdentifyKind, string> = {
+	movie: 'Movie',
+	tv: 'TV show',
+	book: 'Book',
+	audiobook: 'Audiobook'
+};
 
 /** Which results are picked, and which of each picked result's sources the person unticked. */
 export interface PickState {
@@ -48,7 +53,9 @@ function norm(t: string): string {
 }
 
 export function picked(results: IdentifyResult[], s: PickState): IdentifyResult[] {
-	return s.picks.map((k) => results.find((r) => resultKey(r) === k)).filter((r): r is IdentifyResult => !!r);
+	return s.picks
+		.map((k) => results.find((r) => resultKey(r) === k))
+		.filter((r): r is IdentifyResult => !!r);
 }
 
 export function keptSources(r: IdentifyResult, s: PickState): IdentifySource[] {
@@ -69,8 +76,15 @@ export function selection(results: IdentifyResult[], s: PickState): Selection | 
 			if (!(k in ids)) ids[k] = v;
 		}
 		for (const src of kept) {
-			if (sources.some((x) => x.provider === src.provider && x.provider_id === src.provider_id)) continue;
-			sources.push({ ...src, kind: r.kind, byline: r.byline, authors: r.authors ?? [], narrator: r.narrator });
+			if (sources.some((x) => x.provider === src.provider && x.provider_id === src.provider_id))
+				continue;
+			sources.push({
+				...src,
+				kind: r.kind,
+				byline: r.byline,
+				authors: r.authors ?? [],
+				narrator: r.narrator
+			});
 			ids[`${src.provider}_id`] ??= src.provider_id;
 		}
 	}
@@ -103,7 +117,9 @@ export function flipSource(s: PickState, r: IdentifyResult, provider: string): P
 	const key = resultKey(r);
 	if (!s.picks.includes(key)) return s;
 	const dropped = s.dropped[key] ?? [];
-	const next = dropped.includes(provider) ? dropped.filter((p) => p !== provider) : [...dropped, provider];
+	const next = dropped.includes(provider)
+		? dropped.filter((p) => p !== provider)
+		: [...dropped, provider];
 	if (next.length >= r.sources.length) return s;
 	return { ...s, dropped: { ...s.dropped, [key]: next } };
 }
@@ -124,6 +140,8 @@ export function manualCandidate(s: Selection): ManualCandidate {
 		title: s.primary.title,
 		year: s.primary.year,
 		identifiers,
-		...(books ? { cover_url: s.primary.art, authors: s.primary.authors } : { poster_url: s.primary.art })
+		...(books
+			? { cover_url: s.primary.art, authors: s.primary.authors }
+			: { poster_url: s.primary.art })
 	};
 }

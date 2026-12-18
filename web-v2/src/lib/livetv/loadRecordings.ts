@@ -13,11 +13,16 @@ export async function loadRecordings(): Promise<{ rows: RecRow[]; tuner: boolean
 	const names = new Map<string, string>();
 	if (ids.length) {
 		const now = new Date().toISOString();
-		const grid = await must(getIptvEpgGrid({ from: now, to: now, channel_ids: ids.join(','), enabled_only: false }));
+		const grid = await must(
+			getIptvEpgGrid({ from: now, to: now, channel_ids: ids.join(','), enabled_only: false })
+		);
 		for (const g of grid.grid) names.set(g.channel.id, g.channel.name);
 	}
 	return {
-		rows: [...(tuner ?? []).map(fromTunerRecording), ...iptv.map((r) => fromIptvRecording(r, (id) => names.get(id) ?? 'IPTV'))],
+		rows: [
+			...(tuner ?? []).map(fromTunerRecording),
+			...iptv.map((r) => fromIptvRecording(r, (id) => names.get(id) ?? 'IPTV'))
+		],
 		tuner: tuner !== null
 	};
 }

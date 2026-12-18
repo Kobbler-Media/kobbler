@@ -1,7 +1,13 @@
 /** Roving tabindex: one item in a list is tabbable, arrows move between them. */
-export function nextIndex(key: string, current: number, count: number, orientation: 'vertical' | 'horizontal' = 'vertical'): number | null {
+export function nextIndex(
+	key: string,
+	current: number,
+	count: number,
+	orientation: 'vertical' | 'horizontal' = 'vertical'
+): number | null {
 	if (count === 0) return null;
-	const [back, fwd] = orientation === 'vertical' ? ['ArrowUp', 'ArrowDown'] : ['ArrowLeft', 'ArrowRight'];
+	const [back, fwd] =
+		orientation === 'vertical' ? ['ArrowUp', 'ArrowDown'] : ['ArrowLeft', 'ArrowRight'];
 	if (key === fwd) return (current + 1) % count;
 	if (key === back) return (current - 1 + count) % count;
 	if (key === 'Home') return 0;
@@ -12,12 +18,18 @@ export function nextIndex(key: string, current: number, count: number, orientati
 /** Svelte action over a container: items matching `selector` get tabindex
  *  0/-1 and arrow-key focus movement. The item marked aria-current (or the
  *  first) is the tab stop. */
-export function roving(node: HTMLElement, opts: { selector: string; orientation?: 'vertical' | 'horizontal' }) {
+export function roving(
+	node: HTMLElement,
+	opts: { selector: string; orientation?: 'vertical' | 'horizontal' }
+) {
 	let o = opts;
 	const items = () => [...node.querySelectorAll<HTMLElement>(o.selector)];
 	const sync = () => {
 		const list = items();
-		const active = list.find((el) => el === document.activeElement) ?? list.find((el) => el.getAttribute('aria-current')) ?? list[0];
+		const active =
+			list.find((el) => el === document.activeElement) ??
+			list.find((el) => el.getAttribute('aria-current')) ??
+			list[0];
 		for (const el of list) el.tabIndex = el === active ? 0 : -1;
 	};
 	const onKey = (e: KeyboardEvent) => {
@@ -31,7 +43,12 @@ export function roving(node: HTMLElement, opts: { selector: string; orientation?
 		sync();
 	};
 	const mo = new MutationObserver(sync);
-	mo.observe(node, { childList: true, subtree: true, attributes: true, attributeFilter: ['aria-current'] });
+	mo.observe(node, {
+		childList: true,
+		subtree: true,
+		attributes: true,
+		attributeFilter: ['aria-current']
+	});
 	node.addEventListener('keydown', onKey);
 	node.addEventListener('focusin', sync);
 	sync();

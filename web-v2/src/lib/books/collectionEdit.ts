@@ -48,7 +48,10 @@ export function collectionPatch(kind: Kind, f: CollectionForm, e: CollectionEnti
 	}
 	const out = drop({
 		name: name !== e.name ? name : undefined,
-		[kind === 'author' ? 'bio' : 'description']: changed(f.about, kind === 'author' ? e.bio : e.description),
+		[kind === 'author' ? 'bio' : 'description']: changed(
+			f.about,
+			kind === 'author' ? e.bio : e.description
+		),
 		image_url: changed(f.image, e.image_url),
 		total_book_count: total
 	});
@@ -56,10 +59,27 @@ export function collectionPatch(kind: Kind, f: CollectionForm, e: CollectionEnti
 }
 
 export type Hit =
-	| { kind: 'author'; key: string; name: string; image: string | null; detail: string; r: AuthorMetadataSearchResult }
-	| { kind: 'series'; key: string; name: string; image: string | null; detail: string; r: SeriesSearchResult & { external_id: string } };
+	| {
+			kind: 'author';
+			key: string;
+			name: string;
+			image: string | null;
+			detail: string;
+			r: AuthorMetadataSearchResult;
+	  }
+	| {
+			kind: 'series';
+			key: string;
+			name: string;
+			image: string | null;
+			detail: string;
+			r: SeriesSearchResult & { external_id: string };
+	  };
 
-export function toHits(kind: Kind, results: (AuthorMetadataSearchResult | SeriesSearchResult)[]): Hit[] {
+export function toHits(
+	kind: Kind,
+	results: (AuthorMetadataSearchResult | SeriesSearchResult)[]
+): Hit[] {
 	if (kind === 'author')
 		return (results as AuthorMetadataSearchResult[]).map((r) => ({
 			kind,
@@ -76,15 +96,25 @@ export function toHits(kind: Kind, results: (AuthorMetadataSearchResult | Series
 			key: `${r.provider}:${r.external_id}`,
 			name: r.name,
 			image: r.image_url,
-			detail: joinMeta(r.authors.slice(0, 2).join(', '), r.book_count != null ? plural(r.book_count, 'book') : null),
+			detail: joinMeta(
+				r.authors.slice(0, 2).join(', '),
+				r.book_count != null ? plural(r.book_count, 'book') : null
+			),
 			r
 		}));
 }
 
 /** Body for apply-metadata: links the provider entry and fills in what it knows. */
 export function matchFromHit(h: Hit) {
-	const base = { provider: h.r.provider, provider_id: h.r.external_id, provider_slug: h.r.slug, image_url: h.r.image_url };
-	return h.kind === 'author' ? base : { ...base, description: h.r.description, total_book_count: h.r.book_count };
+	const base = {
+		provider: h.r.provider,
+		provider_id: h.r.external_id,
+		provider_slug: h.r.slug,
+		image_url: h.r.image_url
+	};
+	return h.kind === 'author'
+		? base
+		: { ...base, description: h.r.description, total_book_count: h.r.book_count };
 }
 
 export function createFromHit(h: Hit, autoWantMode: string) {

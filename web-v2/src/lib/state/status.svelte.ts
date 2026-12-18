@@ -1,4 +1,9 @@
-import { getLibraryStats, getRunningJobsCount, getUnreadNotificationCount, type LibraryStats } from '#lib/api/index.js';
+import {
+	getLibraryStats,
+	getRunningJobsCount,
+	getUnreadNotificationCount,
+	type LibraryStats
+} from '#lib/api/index.js';
 import { auth } from './auth.svelte.js';
 import { on, onDebounced, setOnReconnect } from './events.svelte.js';
 
@@ -25,7 +30,13 @@ class Status {
 
 	listen() {
 		const refresh = () => void this.refresh();
-		for (const t of ['library_updated', 'movie_updated', 'tv_show_updated', 'ingest_queue', 'jobs_resync'] as const) {
+		for (const t of [
+			'library_updated',
+			'movie_updated',
+			'tv_show_updated',
+			'ingest_queue',
+			'jobs_resync'
+		] as const) {
 			onDebounced(t, refresh, 800, 5000);
 		}
 		onDebounced('job', refresh, 800, 5000);

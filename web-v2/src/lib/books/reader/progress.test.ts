@@ -21,7 +21,11 @@ describe('tracking toggle', () => {
 		expect(isTracking('b1', s)).toBe(false);
 	});
 	it('treats a throwing store as off', () => {
-		const bad = { getItem: () => { throw new Error('denied'); } };
+		const bad = {
+			getItem: () => {
+				throw new Error('denied');
+			}
+		};
 		expect(isTracking('b1', bad)).toBe(false);
 	});
 });
@@ -37,7 +41,9 @@ describe('ProgressTracker', () => {
 		t.update(10, 'cfi-a');
 		t.update(11, 'cfi-b');
 		await vi.advanceTimersByTimeAsync(3000);
-		expect(saves).toEqual([{ progress_percent: 11, cfi: 'cfi-b', minutes_since_last_save: undefined, closing: false }]);
+		expect(saves).toEqual([
+			{ progress_percent: 11, cfi: 'cfi-b', minutes_since_last_save: undefined, closing: false }
+		]);
 		await t.stop();
 	});
 
@@ -48,7 +54,9 @@ describe('ProgressTracker', () => {
 		await vi.advanceTimersByTimeAsync(60_000);
 		expect(save).not.toHaveBeenCalled();
 		await t.stop();
-		expect(save).toHaveBeenCalledWith(expect.objectContaining({ closing: true, minutes_since_last_save: 1 }));
+		expect(save).toHaveBeenCalledWith(
+			expect.objectContaining({ closing: true, minutes_since_last_save: 1 })
+		);
 	});
 
 	it('retries a failed save and reports the error', async () => {

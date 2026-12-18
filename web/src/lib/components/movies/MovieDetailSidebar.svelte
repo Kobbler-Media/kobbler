@@ -1,4 +1,6 @@
 <script lang="ts">
+  import { getAuthState } from '#lib/stores/auth.svelte.js';
+  const authState = getAuthState();
   import { VIDEO_RATING_SCALE } from '#lib/utils/rating.js';
   import { onMount } from 'svelte';
   import type {
@@ -85,7 +87,7 @@
     playback,
     onMessage: showMessage,
     want: async () => onWant(),
-    canWant: () => !isActivelyWanted(movie.want_status)
+    canWant: () => authState.canManageContent && !isActivelyWanted(movie.want_status)
   });
 
   const runtime = $derived.by(() => {
@@ -292,12 +294,12 @@
         </span>
         {watchState?.watched ? 'Watched' : 'Unwatched'}
       </button>
-      {#if isActivelyWanted(movie.want_status)}
+      {#if authState.canManageContent && isActivelyWanted(movie.want_status)}
         <button class="panel-pill active" type="button" onclick={onUnwant}>
           <span class="material-icons-outlined">bookmark</span>
           Wanted
         </button>
-      {:else if !movie.is_in_library}
+      {:else if authState.canManageContent && !movie.is_in_library}
         <button class="panel-pill" type="button" onclick={onWant}>
           <span class="material-icons-outlined">bookmark_add</span>
           Want

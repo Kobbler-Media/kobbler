@@ -55,7 +55,10 @@
 	const pickedBytes = $derived(picked.reduce((s, m) => s + (m.size_bytes ?? 0), 0));
 
 	function view(patch: Partial<MovieQuery>) {
-		return goto(link('/movies', movieQueryString({ ...q, ...patch })), { replace: true, reset: false });
+		return goto(link('/movies', movieQueryString({ ...q, ...patch })), {
+			replace: true,
+			reset: false
+		});
 	}
 
 	let typing: ReturnType<typeof setTimeout> | undefined;
@@ -106,7 +109,8 @@
 	// Re-request the rows already on screen so a change elsewhere shows up without losing the place.
 	function reloadInPlace() {
 		const limit = Math.min(Math.max(items.length, 60), 200);
-		if (prev && items[0] && q.sort === 'title') return fetchPage({ around: items[0].id, around_before: 0, limit }, 'replace');
+		if (prev && items[0] && q.sort === 'title')
+			return fetchPage({ around: items[0].id, around_before: 0, limit }, 'replace');
 		return fetchPage({ limit }, 'replace');
 	}
 
@@ -117,7 +121,13 @@
 	});
 
 	function toggle(key: string, shift: boolean) {
-		selected = toggleSelection(selected, items.map((m) => m.id), key, anchor, shift);
+		selected = toggleSelection(
+			selected,
+			items.map((m) => m.id),
+			key,
+			anchor,
+			shift
+		);
 		anchor = key;
 	}
 
@@ -127,7 +137,9 @@
 		anchor = null;
 	}
 
-	const heading = $derived(q.filter === 'wanted' ? 'Wanted' : q.filter === 'library' ? 'In your library' : 'All movies');
+	const heading = $derived(
+		q.filter === 'wanted' ? 'Wanted' : q.filter === 'library' ? 'In your library' : 'All movies'
+	);
 </script>
 
 <svelte:head><title>Movies · kobbler</title></svelte:head>
@@ -136,18 +148,33 @@
 	<header class="page-head">
 		<div>
 			<h1>Movies</h1>
-			<p class="muted">{heading}{total != null ? ` · ${total} ${total === 1 ? 'movie' : 'movies'}` : ''}</p>
+			<p class="muted">
+				{heading}{total != null ? ` · ${total} ${total === 1 ? 'movie' : 'movies'}` : ''}
+			</p>
 		</div>
 		<div class="list-tools">
 			<label class="list-search">
 				<Search size={18} aria-hidden="true" />
-				<input class="input" type="search" placeholder="Search movies" aria-label="Search movies" bind:value={text} oninput={onSearchInput} />
+				<input
+					class="input"
+					type="search"
+					placeholder="Search movies"
+					aria-label="Search movies"
+					bind:value={text}
+					oninput={onSearchInput}
+				/>
 			</label>
 			{#if auth.canManage}
-				<button class="btn btn-quiet" aria-pressed={selecting} onclick={() => (selecting ? endSelect() : (selecting = true))}>
+				<button
+					class="btn btn-quiet"
+					aria-pressed={selecting}
+					onclick={() => (selecting ? endSelect() : (selecting = true))}
+				>
 					<ListChecks size={18} /> Select
 				</button>
-				<button class="btn btn-primary" onclick={() => (adding = true)}><Plus size={18} /> Add a movie</button>
+				<button class="btn btn-primary" onclick={() => (adding = true)}>
+					<Plus size={18} /> Add a movie
+				</button>
 			{/if}
 		</div>
 	</header>
@@ -155,12 +182,18 @@
 	<div class="filters">
 		<div class="seg-bar" role="group" aria-label="Show">
 			{#each MOVIE_FILTERS as f (f.id)}
-				<button aria-pressed={q.filter === f.id} onclick={() => view({ filter: f.id })}>{f.label}</button>
+				<button aria-pressed={q.filter === f.id} onclick={() => view({ filter: f.id })}>
+					{f.label}
+				</button>
 			{/each}
 		</div>
 		<label class="sort">
 			<span class="muted">Sort</span>
-			<select class="select" value={q.sort} onchange={(e) => view({ sort: e.currentTarget.value as MovieQuery['sort'] })}>
+			<select
+				class="select"
+				value={q.sort}
+				onchange={(e) => view({ sort: e.currentTarget.value as MovieQuery['sort'] })}
+			>
 				{#each MOVIE_SORTS as s (s.value)}<option value={s.value}>{s.label}</option>{/each}
 			</select>
 		</label>
@@ -184,19 +217,33 @@
 
 	{#if prev}
 		<div class="earlier">
-			<button class="btn btn-quiet btn-sm" disabled={loading} onclick={() => fetchPage({ cursor: prev ?? undefined, direction: 'backward' }, 'prepend')}>Show earlier titles</button>
+			<button
+				class="btn btn-quiet btn-sm"
+				disabled={loading}
+				onclick={() => fetchPage({ cursor: prev ?? undefined, direction: 'backward' }, 'prepend')}
+			>
+				Show earlier titles
+			</button>
 		</div>
 	{/if}
 
 	{#if items.length}
 		<MediaGrid {tiles} showStatus={q.filter === 'all'} {selecting} {selected} ontoggle={toggle} />
-		<InfiniteScroll hasMore={!!next} {loading} onLoadMore={() => fetchPage({ cursor: next ?? undefined, direction: 'forward' }, 'append')} />
+		<InfiniteScroll
+			hasMore={!!next}
+			{loading}
+			onLoadMore={() => fetchPage({ cursor: next ?? undefined, direction: 'forward' }, 'append')}
+		/>
 	{:else if q.q}
 		<p class="empty">No movies match "{q.q}".</p>
 	{:else if q.filter === 'wanted'}
 		<p class="empty">Nothing is wanted right now.</p>
 	{:else}
-		<p class="empty">No movies yet.{auth.canManage ? ' Add one, or point a media folder at your movies in Settings.' : ''}</p>
+		<p class="empty">
+			No movies yet.{auth.canManage
+				? ' Add one, or point a media folder at your movies in Settings.'
+				: ''}
+		</p>
 	{/if}
 </div>
 

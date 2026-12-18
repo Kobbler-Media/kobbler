@@ -72,7 +72,10 @@
 
 	$effect(() => {
 		if (!sentinel) return;
-		const io = new IntersectionObserver((es) => es.some((e) => e.isIntersecting) && !failed && void more(), { rootMargin: '800px' });
+		const io = new IntersectionObserver(
+			(es) => es.some((e) => e.isIntersecting) && !failed && void more(),
+			{ rootMargin: '800px' }
+		);
 		io.observe(sentinel);
 		return () => io.disconnect();
 	});
@@ -81,7 +84,11 @@
 	function onSearch() {
 		clearTimeout(timer);
 		timer = setTimeout(() => {
-			if (search.trim() !== q) void goto(href({ q: search.trim() || undefined, wanting: wanting ? '1' : undefined }), { reset: false, replace: true });
+			if (search.trim() !== q)
+				void goto(href({ q: search.trim() || undefined, wanting: wanting ? '1' : undefined }), {
+					reset: false,
+					replace: true
+				});
 		}, 350);
 	}
 
@@ -89,10 +96,15 @@
 		const author = kind === 'author' ? (i as AuthorSummary) : null;
 		return {
 			key: i.id,
-			href: kind === 'author' ? route('/authors/[id]', { id: i.id }) : route('/series/[id]', { id: i.id }),
+			href:
+				kind === 'author'
+					? route('/authors/[id]', { id: i.id })
+					: route('/series/[id]', { id: i.id }),
 			title: i.name,
 			meta: plural(i.book_count, 'book') + (i.wanted_count ? ` · ${i.wanted_count} wanted` : ''),
-			poster: author ? (author.image_url ?? null) : ((i as SeriesSummary).image_url ?? i.cover_urls[0] ?? null)
+			poster: author
+				? (author.image_url ?? null)
+				: ((i as SeriesSummary).image_url ?? i.cover_urls[0] ?? null)
 		};
 	};
 </script>
@@ -101,22 +113,47 @@
 	<header class="page-head">
 		<div>
 			<h1>{title}</h1>
-			<p class="muted">{total.toLocaleString()} {kind === 'author' ? (total === 1 ? 'author' : 'authors') : 'series'}</p>
+			<p class="muted">
+				{total.toLocaleString()}
+				{kind === 'author' ? (total === 1 ? 'author' : 'authors') : 'series'}
+			</p>
 		</div>
 		<div class="list-tools">
 			<label class="list-search">
 				<Search size={18} />
-				<input class="input" type="search" placeholder="Search {title.toLowerCase()}" aria-label="Search {title.toLowerCase()}" bind:value={search} oninput={onSearch} />
+				<input
+					class="input"
+					type="search"
+					placeholder="Search {title.toLowerCase()}"
+					aria-label="Search {title.toLowerCase()}"
+					bind:value={search}
+					oninput={onSearch}
+				/>
 			</label>
-			<a class="btn btn-quiet" aria-current={wanting ? 'true' : undefined} href={href({ q: q || undefined, wanting: wanting ? undefined : '1' })}>{wanting ? 'Showing wanting' : 'Wanting only'}</a>
+			<a
+				class="btn btn-quiet"
+				aria-current={wanting ? 'true' : undefined}
+				href={href({ q: q || undefined, wanting: wanting ? undefined : '1' })}
+			>
+				{wanting ? 'Showing wanting' : 'Wanting only'}
+			</a>
 			{#if auth.canManage}
-				<button class="btn btn-primary" onclick={() => (adding = true)}><Plus size={18} /> {kind === 'author' ? 'Add an author' : 'Add a series'}</button>
+				<button class="btn btn-primary" onclick={() => (adding = true)}>
+					<Plus size={18} />
+					{kind === 'author' ? 'Add an author' : 'Add a series'}
+				</button>
 			{/if}
 		</div>
 	</header>
 
 	{#if items.length === 0}
-		<p class="empty">{q ? `Nothing matches "${q}".` : wanting ? 'Nothing is set to want books yet.' : 'Nothing here yet.'}</p>
+		<p class="empty">
+			{q
+				? `Nothing matches "${q}".`
+				: wanting
+					? 'Nothing is set to want books yet.'
+					: 'Nothing here yet.'}
+		</p>
 	{:else}
 		<ul class="grid" class:round={kind === 'author'}>
 			{#each items as i (i.id)}
@@ -126,7 +163,9 @@
 	{/if}
 	{#if hasMore}
 		<div class="more" bind:this={sentinel}>
-			<button class="btn btn-quiet" disabled={loading} onclick={more}>{loading ? 'Loading…' : failed ? 'Try again' : 'Load more'}</button>
+			<button class="btn btn-quiet" disabled={loading} onclick={more}>
+				{loading ? 'Loading…' : failed ? 'Try again' : 'Load more'}
+			</button>
 		</div>
 	{/if}
 </div>

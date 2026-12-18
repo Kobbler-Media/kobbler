@@ -1,6 +1,6 @@
 <script lang="ts">
 	import { onMount } from 'svelte';
-	import { Modal, toasts } from '@koblibs/ui';
+	import { Modal, toasts, errorText } from '@koblibs/ui';
 	import * as api from '#lib/api/index.js';
 	import type { DeviceRef } from '#lib/api/kobo.js';
 	import { auth } from '#lib/state/auth.svelte.js';
@@ -17,7 +17,7 @@
 		try {
 			devices = await api.getDevices();
 		} catch (e) {
-			loadError = e instanceof Error ? e.message : 'Could not load devices.';
+			loadError = errorText(e, 'Could not load devices.');
 		}
 	});
 
@@ -34,7 +34,9 @@
 		}
 		busy = false;
 		if (failed.length === 0) {
-			toasts.show(`Sent ${bookIds.length === 1 ? 'the book' : `${bookIds.length} books`} to ${chosen.length === 1 ? 'the device' : `${chosen.length} devices`}. They arrive on the next sync.`);
+			toasts.show(
+				`Sent ${bookIds.length === 1 ? 'the book' : `${bookIds.length} books`} to ${chosen.length === 1 ? 'the device' : `${chosen.length} devices`}. They arrive on the next sync.`
+			);
 			onClose();
 		}
 	}
@@ -46,7 +48,11 @@
 	{:else if devices === null}
 		<p class="muted">Loading devices…</p>
 	{:else if devices.length === 0}
-		<p class="muted">{auth.isAdmin ? 'No reading devices are set up. Add one in Settings, Devices.' : 'You have no reading devices yet. An admin can add your Kobo or e-reader.'}</p>
+		<p class="muted">
+			{auth.isAdmin
+				? 'No reading devices are set up. Add one in Settings, Devices.'
+				: 'You have no reading devices yet. An admin can add your Kobo or e-reader.'}
+		</p>
 	{:else}
 		<fieldset>
 			<legend class="sr-only">Devices</legend>
@@ -61,7 +67,9 @@
 	{#if bookIds.length === 1}<KindleCard bookId={bookIds[0]} />{/if}
 	{#snippet footer()}
 		<button class="btn btn-quiet" onclick={onClose}>Cancel</button>
-		<button class="btn btn-primary" disabled={busy || chosen.length === 0} onclick={send}>{busy ? 'Sending…' : 'Send'}</button>
+		<button class="btn btn-primary" disabled={busy || chosen.length === 0} onclick={send}>
+			{busy ? 'Sending…' : 'Send'}
+		</button>
 	{/snippet}
 </Modal>
 

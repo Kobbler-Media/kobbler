@@ -13,7 +13,11 @@
 	import TitleEditor from '#lib/library/editor/TitleEditor.svelte';
 	import { movieAdapter } from '#lib/library/editor/videoAdapter.js';
 
-	let { movie, files, tracks }: { movie: Movie; files: MovieFile[]; tracks: TracksResponse | null } = $props();
+	let {
+		movie,
+		files,
+		tracks
+	}: { movie: Movie; files: MovieFile[]; tracks: TracksResponse | null } = $props();
 
 	let releases = $state(false);
 	let dialog = $state<'' | 'edit' | 'match' | 'cast' | 'compare'>('');
@@ -37,10 +41,16 @@
 		}
 	}
 
-	const kids = $derived(movie.kids_override === true ? 'allow' : movie.kids_override === false ? 'block' : 'auto');
+	const kids = $derived(
+		movie.kids_override === true ? 'allow' : movie.kids_override === false ? 'block' : 'auto'
+	);
 	function setKids(v: string) {
 		const value = v === 'allow' ? true : v === 'block' ? false : null;
-		void act('kids', () => api.updateMovie(movie.id, { kids_override: value }), 'Kids access updated');
+		void act(
+			'kids',
+			() => api.updateMovie(movie.id, { kids_override: value }),
+			'Kids access updated'
+		);
 	}
 </script>
 
@@ -52,12 +62,26 @@
 		<div class="btns">
 			{#if !movie.is_in_library}
 				{#if wanted}
-					<button class="btn btn-quiet btn-sm" disabled={!!busy} onclick={() => act('want', () => api.unwantMovie(movie.id), 'Removed from Wanted')}>Remove from Wanted</button>
+					<button
+						class="btn btn-quiet btn-sm"
+						disabled={!!busy}
+						onclick={() => act('want', () => api.unwantMovie(movie.id), 'Removed from Wanted')}
+					>
+						Remove from Wanted
+					</button>
 				{:else}
-					<button class="btn btn-quiet btn-sm" disabled={!!busy} onclick={() => act('want', () => api.wantMovie(movie.id), 'Added to Wanted')}>Add to Wanted</button>
+					<button
+						class="btn btn-quiet btn-sm"
+						disabled={!!busy}
+						onclick={() => act('want', () => api.wantMovie(movie.id), 'Added to Wanted')}
+					>
+						Add to Wanted
+					</button>
 				{/if}
 			{/if}
-			<button class="btn btn-quiet btn-sm" onclick={() => (releases = true)}>Search releases</button>
+			<button class="btn btn-quiet btn-sm" onclick={() => (releases = true)}>
+				Search releases
+			</button>
 		</div>
 	</ManageCard>
 
@@ -71,7 +95,9 @@
 						<FileCopy file={f} />
 						<span class="btns">
 							<button class="btn btn-quiet btn-sm" onclick={() => (moving = f)}>Move…</button>
-							<button class="btn btn-quiet btn-sm danger-text" onclick={() => (deleting = f)}>Delete…</button>
+							<button class="btn btn-quiet btn-sm danger-text" onclick={() => (deleting = f)}>
+								Delete…
+							</button>
 						</span>
 					</li>
 				{/each}
@@ -80,20 +106,45 @@
 	</ManageCard>
 
 	<ManageCard title="Analysis">
-		<p class="muted small">Re-reads tracks, chapters, loudness and intro/credits markers from the file.</p>
+		<p class="muted small">
+			Re-reads tracks, chapters, loudness and intro/credits markers from the file.
+		</p>
 		<div class="btns">
-			<button class="btn btn-quiet btn-sm" disabled={!!busy || !files.length} onclick={() => act('analyze', () => api.runMediaAnalyzeMovie(movie.id), 'Analysis queued')}>Analyze</button>
-			<button class="btn btn-quiet btn-sm" disabled={!!busy || !files.length} onclick={() => act('analyze', () => api.runMediaAnalyzeMovie(movie.id, true), 'Full re-analysis queued')}>Re-analyze from scratch</button>
+			<button
+				class="btn btn-quiet btn-sm"
+				disabled={!!busy || !files.length}
+				onclick={() => act('analyze', () => api.runMediaAnalyzeMovie(movie.id), 'Analysis queued')}
+			>
+				Analyze
+			</button>
+			<button
+				class="btn btn-quiet btn-sm"
+				disabled={!!busy || !files.length}
+				onclick={() =>
+					act('analyze', () => api.runMediaAnalyzeMovie(movie.id, true), 'Full re-analysis queued')}
+			>
+				Re-analyze from scratch
+			</button>
 		</div>
 	</ManageCard>
 
 	<ManageCard title="Details and match">
-		<p class="muted small">Fix the title, artwork and credits by hand, or point the movie at a different metadata entry.</p>
+		<p class="muted small">
+			Fix the title, artwork and credits by hand, or point the movie at a different metadata entry.
+		</p>
 		<div class="btns">
 			<button class="btn btn-quiet btn-sm" onclick={() => (dialog = 'edit')}>Edit details…</button>
 			<button class="btn btn-quiet btn-sm" onclick={() => (dialog = 'cast')}>Cast and crew…</button>
 			<button class="btn btn-quiet btn-sm" onclick={() => (dialog = 'match')}>Fix match…</button>
-			<button class="btn btn-quiet btn-sm" disabled={!!busy || !hasTmdb} title={hasTmdb ? undefined : 'This movie is not matched yet'} onclick={() => act('refresh', () => api.refreshMovieMetadata(movie.id), 'Details refreshed')}>Refresh details</button>
+			<button
+				class="btn btn-quiet btn-sm"
+				disabled={!!busy || !hasTmdb}
+				title={hasTmdb ? undefined : 'This movie is not matched yet'}
+				onclick={() =>
+					act('refresh', () => api.refreshMovieMetadata(movie.id), 'Details refreshed')}
+			>
+				Refresh details
+			</button>
 		</div>
 	</ManageCard>
 
@@ -107,13 +158,22 @@
 		<ManageCard title="Kids profiles">
 			<label class="row">
 				<span class="muted small">Who can see this on a kids profile</span>
-				<select class="select" value={kids} onchange={(e) => setKids(e.currentTarget.value)} disabled={busy === 'kids'}>
-					<option value="auto">Follow the rating{movie.content_rating ? ` (${movie.content_rating})` : ''}</option>
+				<select
+					class="select"
+					value={kids}
+					onchange={(e) => setKids(e.currentTarget.value)}
+					disabled={busy === 'kids'}
+				>
+					<option value="auto">
+						Follow the rating{movie.content_rating ? ` (${movie.content_rating})` : ''}
+					</option>
 					<option value="allow">Always allow</option>
 					<option value="block">Always hide</option>
 				</select>
 			</label>
-			{#if movie.kids_allowed !== undefined}<p class="muted small">{movie.kids_allowed ? 'Shown on kids profiles' : 'Hidden from kids profiles'}</p>{/if}
+			{#if movie.kids_allowed !== undefined}<p class="muted small">
+					{movie.kids_allowed ? 'Shown on kids profiles' : 'Hidden from kids profiles'}
+				</p>{/if}
 		</ManageCard>
 	{/if}
 </div>
@@ -128,7 +188,12 @@
 			await api.queueMovieRelease(movie.id, r, source);
 			await invalidateAll();
 		}}
-		wantFn={movie.is_in_library || wanted ? undefined : async () => { await api.wantMovie(movie.id); await invalidateAll(); }}
+		wantFn={movie.is_in_library || wanted
+			? undefined
+			: async () => {
+					await api.wantMovie(movie.id);
+					await invalidateAll();
+				}}
 		onClose={() => (releases = false)}
 	/>
 {/if}
@@ -136,7 +201,11 @@
 {#if dialog === 'match'}
 	<MovieMatchDialog {movie} onClose={() => (dialog = '')} onCompare={() => (dialog = 'compare')} />
 {:else if dialog}
-	<TitleEditor adapter={movieAdapter(movie)} start={dialog === 'cast' ? 'people' : dialog === 'compare' ? 'sources' : 'details'} onClose={() => (dialog = '')} />
+	<TitleEditor
+		adapter={movieAdapter(movie)}
+		start={dialog === 'cast' ? 'people' : dialog === 'compare' ? 'sources' : 'details'}
+		onClose={() => (dialog = '')}
+	/>
 {/if}
 
 {#if moving}
@@ -144,7 +213,10 @@
 	<MoveToTitle
 		title="Move this file to another movie"
 		hint="Use this when a file was matched to the wrong movie."
-		find={async (q) => (await api.getMovies({ search: q, limit: 20 })).items.filter((x) => x.id !== movie.id).map((x) => ({ id: x.id, title: x.title, detail: x.year ? String(x.year) : null }))}
+		find={async (q) =>
+			(await api.getMovies({ search: q, limit: 20 })).items
+				.filter((x) => x.id !== movie.id)
+				.map((x) => ({ id: x.id, title: x.title, detail: x.year ? String(x.year) : null }))}
 		move={async (t) => {
 			await api.moveMovieFile(movie.id, f.id, t.id);
 			toasts.show(`File moved to ${t.title}`);

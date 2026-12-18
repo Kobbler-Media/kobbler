@@ -79,10 +79,16 @@ fn err(status: StatusCode, msg: String) -> (StatusCode, Json<Value>) {
 /// GET /api/v1/admin/tv/episodes/{id}/cast
 pub async fn get_episode_cast(
     State(state): State<AppState>,
-    _auth: AuthUser,
+    auth: AuthUser,
     Path(episode_id): Path<Uuid>,
 ) -> impl IntoResponse {
     let pool = &state.pool;
+    if let Err(hidden) =
+        crate::kids::require_visible(pool, auth.is_kids, crate::kids::Title::Episode(episode_id))
+            .await
+    {
+        return hidden.into_response();
+    }
 
     let episode = match tv_episodes::get(pool, episode_id).await {
         Ok(Some(e)) => e,

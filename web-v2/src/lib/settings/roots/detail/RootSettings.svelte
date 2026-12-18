@@ -45,15 +45,28 @@
 </script>
 
 <SectionCard id="root-settings" title="Settings">
-	<SettingRow label="Name" help="Shown in Settings and when picking where something goes." forId="root-name">
+	<SettingRow
+		label="Name"
+		help="Shown in Settings and when picking where something goes."
+		forId="root-name"
+	>
 		<input id="root-name" class="input" bind:value={form.name} autocomplete="off" />
 	</SettingRow>
 	<SettingRow label="Folder" help="Where the files live on the server." error={errors.path}>
 		<code class="path" title={form.path}><bdi>{form.path}</bdi></code>
-		<button type="button" class="btn btn-quiet btn-sm" onclick={() => (browsing = true)}>Change</button>
+		<button type="button" class="btn btn-quiet btn-sm" onclick={() => (browsing = true)}>
+			Change
+		</button>
 	</SettingRow>
-	<SettingRow label="Add new files on their own" help="Off: new files wait under Ready to add until you add them.">
-		<Switch checked={form.auto_add} label="Add new files on their own" onchange={(v) => (form.auto_add = v)} />
+	<SettingRow
+		label="Add new files on their own"
+		help="Off: new files wait under Ready to add until you add them."
+	>
+		<Switch
+			checked={form.auto_add}
+			label="Add new files on their own"
+			onchange={(v) => (form.auto_add = v)}
+		/>
 	</SettingRow>
 	{#if advanced.on}
 		<SettingRow
@@ -63,7 +76,12 @@
 			forId="root-io"
 			error={errors.max_concurrent_io}
 		>
-			<input id="root-io" class="input num" inputmode="numeric" bind:value={form.max_concurrent_io} />
+			<input
+				id="root-io"
+				class="input num"
+				inputmode="numeric"
+				bind:value={form.max_concurrent_io}
+			/>
 		</SettingRow>
 		<SettingRow
 			label="Full rescan every (seconds)"
@@ -72,13 +90,28 @@
 			forId="root-scan"
 			error={errors.scan_interval_seconds}
 		>
-			<input id="root-scan" class="input num" inputmode="numeric" placeholder="Default" bind:value={form.scan_interval_seconds} />
+			<input
+				id="root-scan"
+				class="input num"
+				inputmode="numeric"
+				placeholder="Default"
+				bind:value={form.scan_interval_seconds}
+			/>
 		</SettingRow>
 	{/if}
 	{#snippet footer()}
 		{#if serverError}<p class="err" role="alert">{serverError}</p>{/if}
-		<button type="button" class="btn btn-quiet btn-sm" disabled={!dirty || saving} onclick={() => (form = formFromRoot(root))}>Reset</button>
-		<button type="button" class="btn btn-primary btn-sm" disabled={!dirty || saving} onclick={save}>{saving ? 'Saving…' : 'Save'}</button>
+		<button
+			type="button"
+			class="btn btn-quiet btn-sm"
+			disabled={!dirty || saving}
+			onclick={() => (form = formFromRoot(root))}
+		>
+			Reset
+		</button>
+		<button type="button" class="btn btn-primary btn-sm" disabled={!dirty || saving} onclick={save}>
+			{saving ? 'Saving…' : 'Save'}
+		</button>
 	{/snippet}
 </SectionCard>
 

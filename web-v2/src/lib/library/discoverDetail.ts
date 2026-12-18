@@ -56,7 +56,10 @@ export function parseDiscoverDetail(detail: DiscoverDetailResponse): DiscoverTit
 	const num = (k: string) => (typeof d[k] === 'number' ? (d[k] as number) : null);
 	const list = <T>(k: string) => (Array.isArray(d[k]) ? (d[k] as T[]) : []);
 	const pub = str('publish_date');
-	const ids = (d.identifiers && typeof d.identifiers === 'object' ? d.identifiers : {}) as Record<string, unknown>;
+	const ids = (d.identifiers && typeof d.identifiers === 'object' ? d.identifiers : {}) as Record<
+		string,
+		unknown
+	>;
 	return {
 		title: str('title') ?? '',
 		year: num('year') ?? (pub && /^\d{4}/.test(pub) ? parseInt(pub, 10) : null),
@@ -73,7 +76,9 @@ export function parseDiscoverDetail(detail: DiscoverDetailResponse): DiscoverTit
 		status: str('status'),
 		network: str('network'),
 		contentRating: str('content_rating'),
-		identifiers: Object.fromEntries(Object.entries(ids).filter((e): e is [string, string] => typeof e[1] === 'string')),
+		identifiers: Object.fromEntries(
+			Object.entries(ids).filter((e): e is [string, string] => typeof e[1] === 'string')
+		),
 		cast: list<DiscoverCast>('cast'),
 		seasons: list<DiscoverSeason>('seasons'),
 		authors: list<string>('authors'),
@@ -166,22 +171,60 @@ export async function wantTitle(mediaType: string, t: DiscoverTitle): Promise<st
 }
 
 /** On the caller's watchlist, in the library but not wanted. */
-export async function watchlistTitle(mediaType: 'movie' | 'tv', provider: string, providerId: string, t: DiscoverTitle): Promise<string> {
-	const r = await addDiscoverToWatchlist({ ...showSpec(t), media_type: mediaType, provider, provider_id: providerId });
-	return r.media_type === 'show' ? route('/tv/[id]', { id: r.media_id }) : route('/movies/[id]', { id: r.media_id });
+export async function watchlistTitle(
+	mediaType: 'movie' | 'tv',
+	provider: string,
+	providerId: string,
+	t: DiscoverTitle
+): Promise<string> {
+	const r = await addDiscoverToWatchlist({
+		...showSpec(t),
+		media_type: mediaType,
+		provider,
+		provider_id: providerId
+	});
+	return r.media_type === 'show'
+		? route('/tv/[id]', { id: r.media_id })
+		: route('/movies/[id]', { id: r.media_id });
 }
 
-export async function wantEpisode(provider: string, providerId: string, t: DiscoverTitle, season: number, episode: number): Promise<string> {
-	const r = await wantDiscoverEpisode({ ...showSpec(t), provider, provider_id: providerId, season_number: season, episode_number: episode });
+export async function wantEpisode(
+	provider: string,
+	providerId: string,
+	t: DiscoverTitle,
+	season: number,
+	episode: number
+): Promise<string> {
+	const r = await wantDiscoverEpisode({
+		...showSpec(t),
+		provider,
+		provider_id: providerId,
+		season_number: season,
+		episode_number: episode
+	});
 	return route('/tv/[id]', { id: r.show_id });
 }
 
-export async function wantSeason(provider: string, providerId: string, t: DiscoverTitle, season: number) {
-	const r = await wantDiscoverSeason({ ...showSpec(t), provider, provider_id: providerId, season_number: season });
+export async function wantSeason(
+	provider: string,
+	providerId: string,
+	t: DiscoverTitle,
+	season: number
+) {
+	const r = await wantDiscoverSeason({
+		...showSpec(t),
+		provider,
+		provider_id: providerId,
+		season_number: season
+	});
 	return { href: route('/tv/[id]', { id: r.show_id }), result: r };
 }
 
-export function seasonWantMessage(label: string, r: { newly_wanted: number; already_have: number; already_wanted: number }): string {
-	if (!r.newly_wanted) return `Nothing new to want in ${label}: ${r.already_have} in your library, ${r.already_wanted} already wanted`;
+export function seasonWantMessage(
+	label: string,
+	r: { newly_wanted: number; already_have: number; already_wanted: number }
+): string {
+	if (!r.newly_wanted)
+		return `Nothing new to want in ${label}: ${r.already_have} in your library, ${r.already_wanted} already wanted`;
 	return `Wanted ${r.newly_wanted} episode${r.newly_wanted === 1 ? '' : 's'} of ${label}`;
 }

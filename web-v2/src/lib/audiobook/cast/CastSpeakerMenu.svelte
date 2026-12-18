@@ -28,7 +28,9 @@
 	const byId = $derived(new Map(speakers.map((c) => [c.id, c])));
 	const options = $derived(speakerOptions(speakers, query));
 	const label = $derived(speakerLabel(value, byId));
-	const hue = $derived(value && value !== 'not_speech' && byId.has(value) ? speakerHue(value) : null);
+	const hue = $derived(
+		value && value !== 'not_speech' && byId.has(value) ? speakerHue(value) : null
+	);
 
 	$effect(() => {
 		if (!open) {

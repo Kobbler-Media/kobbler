@@ -41,10 +41,12 @@ export function validate(f: RootForm): FormErrors {
 	const e: FormErrors = {};
 	if (!f.path.trim()) e.path = 'Choose a folder.';
 	const io = whole(f.max_concurrent_io);
-	if (io === null || io < IO_RANGE[0] || io > IO_RANGE[1]) e.max_concurrent_io = `Use a whole number from ${IO_RANGE[0]} to ${IO_RANGE[1]}.`;
+	if (io === null || io < IO_RANGE[0] || io > IO_RANGE[1])
+		e.max_concurrent_io = `Use a whole number from ${IO_RANGE[0]} to ${IO_RANGE[1]}.`;
 	if (f.scan_interval_seconds.trim() !== '') {
 		const s = whole(f.scan_interval_seconds);
-		if (s === null || s < SCAN_RANGE[0] || s > SCAN_RANGE[1]) e.scan_interval_seconds = `Use ${SCAN_RANGE[0]} to ${SCAN_RANGE[1]} seconds, or leave it empty.`;
+		if (s === null || s < SCAN_RANGE[0] || s > SCAN_RANGE[1])
+			e.scan_interval_seconds = `Use ${SCAN_RANGE[0]} to ${SCAN_RANGE[1]} seconds, or leave it empty.`;
 	}
 	return e;
 }

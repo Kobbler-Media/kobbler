@@ -62,7 +62,10 @@
 </script>
 
 {#if !backlog}
-	<SettingRow label="Transcript backlog" help="Not available: the server could not count transcripts." />
+	<SettingRow
+		label="Transcript backlog"
+		help="Not available: the server could not count transcripts."
+	/>
 {:else}
 	<SettingRow label="Outdated transcripts" help="Made with an older speech model or settings.">
 		<span class="count">{backlogLine(backlog.outdated)}</span>
@@ -73,11 +76,15 @@
 	{#if job}
 		<SettingRow label="Transcript run" help={refreshJobLine(job)} {error}>
 			<progress max="100" value={job.progress ?? 0} aria-label="Transcript run progress"></progress>
-			<button class="btn btn-quiet btn-sm" disabled={busy} onclick={cancel}>{busy ? 'Working…' : 'Cancel'}</button>
+			<button class="btn btn-quiet btn-sm" disabled={busy} onclick={cancel}>
+				{busy ? 'Working…' : 'Cancel'}
+			</button>
 		</SettingRow>
 	{:else if action}
 		<SettingRow label="Refresh transcripts" help={action.reason} {error}>
-			<button class="btn btn-quiet btn-sm" disabled={busy || action.disabled} onclick={start}>{busy ? 'Starting…' : action.label}</button>
+			<button class="btn btn-quiet btn-sm" disabled={busy || action.disabled} onclick={start}>
+				{busy ? 'Starting…' : action.label}
+			</button>
 		</SettingRow>
 	{/if}
 {/if}

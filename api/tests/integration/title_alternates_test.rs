@@ -2,93 +2,20 @@
 //! alternate names, with and without a leading "The", and titles that are not
 //! in the library get theirs from TMDB once, through the metadata cache.
 
+use crate::common::library_want_rig::{
+    LibraryWantRig, SHOW_IMDB_ID, library_movie, library_show, library_want_rig,
+};
 use crate::common::*;
-use api::jobs::handlers::{MovieWantHandler, TvWantHandler};
+use api::jobs::handlers::MovieWantHandler;
 use api::jobs::worker::JobHandler;
 use serde_json::{Value, json};
 use tokio_util::sync::CancellationToken;
 use uuid::Uuid;
-use wiremock::matchers::{method, path, path_regex};
+use wiremock::matchers::{method, path};
 use wiremock::{Mock, MockServer, ResponseTemplate};
 
 const MOVIE_ALTERNATES: &[&str] = &["La Cosa", "Thing"];
 const SHOW_ALTERNATES: &[&str] = &["Office (US)", "Office"];
-
-struct Rig {
-    server: TestServer,
-    kobload: MockServer,
-    stremio_key: String,
-}
-
-async fn rig() -> Rig {
-    let kobload = MockServer::start().await;
-    Mock::given(method("POST"))
-        .and(path_regex("/api/v1/stream/search$"))
-        .respond_with(ResponseTemplate::new(200).set_body_json(json!({ "options": [] })))
-        .mount(&kobload)
-        .await;
-    Mock::given(method("POST"))
-        .and(path("/api/v1/search"))
-        .respond_with(ResponseTemplate::new(200).set_body_json(json!({ "results": [] })))
-        .mount(&kobload)
-        .await;
-
-    let server = TestServer::start_api_only().await;
-    configure_kobload_at(&server, &kobload.uri()).await;
-    let user: Uuid = sqlx::query_scalar("SELECT id FROM users WHERE role = 'admin' LIMIT 1")
-        .fetch_one(&server.pool)
-        .await
-        .unwrap();
-    let stremio_key = format!("alt-{}", Uuid::now_v7().simple());
-    sqlx::query("INSERT INTO stremio_api_keys (user_id, api_key) VALUES ($1, $2)")
-        .bind(user)
-        .bind(&stremio_key)
-        .execute(&server.pool)
-        .await
-        .unwrap();
-    Rig {
-        server,
-        kobload,
-        stremio_key,
-    }
-}
-
-impl Rig {
-    async fn sent_to_kobload(&self, suffix: &str) -> Value {
-        let requests = self.kobload.received_requests().await.unwrap();
-        let last = requests
-            .iter()
-            .rev()
-            .find(|r| r.url.path().ends_with(suffix))
-            .unwrap_or_else(|| panic!("nothing sent to {suffix}"));
-        serde_json::from_slice::<Value>(&last.body).unwrap()["media_want"].clone()
-    }
-
-    async fn stream_search(&self, body: Value) -> Value {
-        self.server
-            .admin_client()
-            .post_json("/api/v1/admin/stream/search", &body)
-            .await
-            .assert_ok();
-        self.sent_to_kobload("/stream/search").await
-    }
-
-    async fn release_search(&self, route: &str) -> Value {
-        self.server.admin_client().get(route).await.assert_ok();
-        self.sent_to_kobload("/api/v1/search").await
-    }
-
-    async fn stremio(&self, kind: &str, id: &str) -> Value {
-        TestClient::new(&self.server.api_url)
-            .get(&format!(
-                "/stremio/{}/stream/{kind}/{id}.json",
-                self.stremio_key
-            ))
-            .await
-            .assert_ok();
-        self.sent_to_kobload("/stream/search").await
-    }
-}
 
 fn assert_alternates(entry: &str, want: &Value, expected: &[&str], primary: &str) {
     let titles: Vec<&str> = want["alternate_titles"]
@@ -106,58 +33,9 @@ fn assert_alternates(entry: &str, want: &Value, expected: &[&str], primary: &str
     );
 }
 
-async fn library_movie(pool: &sqlx::PgPool, imdb_id: &str) -> Uuid {
-    let id = Uuid::now_v7();
-    sqlx::query(
-        "INSERT INTO movies (id, title, year, identifiers, alternate_titles, enriched_at)
-         VALUES ($1, 'The Thing', 1982, $2, ARRAY['La Cosa'], NOW())",
-    )
-    .bind(id)
-    .bind(json!({ "tmdb_id": "1091", "imdb_id": imdb_id }))
-    .execute(pool)
-    .await
-    .unwrap();
-    id
-}
-
-/// Returns (show, season, episode).
-async fn library_show(pool: &sqlx::PgPool, imdb_id: &str) -> (Uuid, Uuid, Uuid) {
-    let show = Uuid::now_v7();
-    sqlx::query(
-        "INSERT INTO tv_shows (id, title, year, identifiers, alternate_titles)
-         VALUES ($1, 'The Office', 2005, $2, ARRAY['Office (US)'])",
-    )
-    .bind(show)
-    .bind(json!({ "tmdb_id": "2316", "imdb_id": imdb_id }))
-    .execute(pool)
-    .await
-    .unwrap();
-    let season = Uuid::now_v7();
-    sqlx::query(
-        "INSERT INTO tv_seasons (id, show_id, season_identifier, season_sort_order, is_special)
-         VALUES ($1, $2, '1', 1, false)",
-    )
-    .bind(season)
-    .bind(show)
-    .execute(pool)
-    .await
-    .unwrap();
-    let episode = Uuid::now_v7();
-    sqlx::query(
-        "INSERT INTO tv_episodes (id, season_id, episode_identifier, episode_sort_order, title)
-         VALUES ($1, $2, '1', 1, 'Pilot')",
-    )
-    .bind(episode)
-    .bind(season)
-    .execute(pool)
-    .await
-    .unwrap();
-    (show, season, episode)
-}
-
 #[tokio::test]
 async fn library_movie_wants_carry_alternate_titles() {
-    let rig = rig().await;
+    let rig = library_want_rig().await;
     let movie = library_movie(&rig.server.pool, "tt0084787").await;
 
     let handler = MovieWantHandler::new(
@@ -198,58 +76,14 @@ async fn library_movie_wants_carry_alternate_titles() {
 
 #[tokio::test]
 async fn library_show_wants_carry_alternate_titles() {
-    let rig = rig().await;
-    let (show, season, episode) = library_show(&rig.server.pool, "tt0386676").await;
-
-    let handler = TvWantHandler::new(
-        rig.server.pool.clone(),
-        rig.server.runtime_config.clone(),
-        rig.server.nats_publisher.clone(),
-        rig.server.library_events.clone(),
-    );
-    let tip = stream_tip(&rig.server).await;
-    handler
-        .execute(
-            Uuid::now_v7(),
-            json!({ "show_id": show, "season_id": season, "episode_ids": [episode] }),
-            CancellationToken::new(),
-        )
-        .await
-        .unwrap();
-    let sent = want_requests_since(&rig.server, tip, &season.to_string()).await;
-    let job = sent.last().expect("tv_want published nothing")["media_want"].clone();
-
-    let built = rig
-        .server
-        .admin_client()
-        .post_json(
-            "/api/v1/providers/library/build-media-want",
-            &json!({ "show_id": show, "season_id": season }),
-        )
-        .await;
-    built.assert_ok();
-    let built: Value = built.json();
-
-    let entries = [
-        ("tv_want", job),
-        ("build-media-want", built),
-        (
-            "episode release search",
-            rig.release_search(&format!("/api/v1/admin/tv/episodes/{episode}/releases"))
-                .await,
-        ),
-        (
-            "stream search",
-            rig.stream_search(json!({ "episode_id": episode })).await,
-        ),
-        ("stremio", rig.stremio("series", "tt0386676:1:1").await),
-    ];
-    for (entry, want) in entries {
+    let rig = library_want_rig().await;
+    let (show, season, episode) = library_show(&rig.server.pool).await;
+    for (entry, want) in rig.show_wants(show, season, episode).await {
         assert_alternates(entry, &want, SHOW_ALTERNATES, "The Office");
     }
 }
 
-async fn tmdb(rig: &Rig) -> MockServer {
+async fn tmdb(rig: &LibraryWantRig) -> MockServer {
     let tmdb = MockServer::start().await;
     sqlx::query(
         "UPDATE video_metadata_providers
@@ -313,7 +147,7 @@ async fn tmdb_calls(tmdb: &MockServer, route: &str) -> usize {
 /// come from TMDB, which is asked once per title however often it is searched.
 #[tokio::test]
 async fn unlisted_titles_fetch_alternates_once_through_the_cache() {
-    let rig = rig().await;
+    let rig = library_want_rig().await;
     let tmdb = tmdb(&rig).await;
 
     let discover_movie = json!({ "title": "The Thing", "tmdb_id": 1091, "media_type": "movie" });
@@ -342,7 +176,7 @@ async fn unlisted_titles_fetch_alternates_once_through_the_cache() {
             ),
             (
                 "stremio episode",
-                rig.stremio("series", "tt0386676:1:1").await,
+                rig.stremio("series", &format!("{SHOW_IMDB_ID}:1:1")).await,
                 SHOW_ALTERNATES,
                 "The Office",
             ),

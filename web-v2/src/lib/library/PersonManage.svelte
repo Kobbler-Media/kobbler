@@ -23,7 +23,6 @@
 		death = person.death_date ?? '';
 	});
 
-
 	async function act(key: string, fn: () => Promise<unknown>, done: string) {
 		busy = key;
 		try {
@@ -43,7 +42,13 @@
 
 	function save(e: Event) {
 		e.preventDefault();
-		const body = { name: name.trim(), sort_name: sortName.trim() || null, bio: bio.trim() || null, birth_date: birth || null, death_date: death || null };
+		const body = {
+			name: name.trim(),
+			sort_name: sortName.trim() || null,
+			bio: bio.trim() || null,
+			birth_date: birth || null,
+			death_date: death || null
+		};
 		void act('save', () => api.updatePerson(person.id, body), 'Saved');
 	}
 
@@ -67,7 +72,13 @@
 
 <div class="grid">
 	<ManageCard title="Want their films">
-		<select class="select" aria-label="Want their films" value={person.auto_want_mode || 'none'} disabled={busy === 'want'} onchange={(e) => setMode(e.currentTarget.value)}>
+		<select
+			class="select"
+			aria-label="Want their films"
+			value={person.auto_want_mode || 'none'}
+			disabled={busy === 'want'}
+			onchange={(e) => setMode(e.currentTarget.value)}
+		>
 			<option value="all">All their films</option>
 			<option value="new_only">Their new films</option>
 			<option value="none">Nothing</option>
@@ -75,9 +86,17 @@
 	</ManageCard>
 
 	<ManageCard title="Metadata">
-		<p class="muted small">Pull the latest biography, portrait and credits from the metadata provider.</p>
+		<p class="muted small">
+			Pull the latest biography, portrait and credits from the metadata provider.
+		</p>
 		<div class="btns">
-			<button class="btn btn-quiet btn-sm" disabled={!!busy} onclick={() => act('refresh', () => api.refreshPersonMetadata(person.id), 'Refresh queued')}>Refresh metadata</button>
+			<button
+				class="btn btn-quiet btn-sm"
+				disabled={!!busy}
+				onclick={() => act('refresh', () => api.refreshPersonMetadata(person.id), 'Refresh queued')}
+			>
+				Refresh metadata
+			</button>
 			<label class="btn btn-quiet btn-sm upload">
 				{busy === 'image' ? 'Uploading…' : 'Upload portrait'}
 				<input class="sr-only" type="file" accept="image/*" onchange={upload} disabled={!!busy} />
@@ -94,13 +113,23 @@
 				<label>Died<input class="input" type="date" bind:value={death} /></label>
 			</div>
 			<label>Biography<textarea class="input" rows="5" bind:value={bio}></textarea></label>
-			<div><button class="btn btn-primary btn-sm" disabled={!!busy || !name.trim()}>{busy === 'save' ? 'Saving…' : 'Save'}</button></div>
+			<div>
+				<button class="btn btn-primary btn-sm" disabled={!!busy || !name.trim()}>
+					{busy === 'save' ? 'Saving…' : 'Save'}
+				</button>
+			</div>
 		</form>
 	</ManageCard>
 
 	<ManageCard title="Remove">
-		<p class="muted small">Removes this person and their cast and crew links. Movies and shows stay.</p>
-		<div><button class="btn btn-quiet btn-sm danger" onclick={() => (confirmDelete = true)}>Delete person…</button></div>
+		<p class="muted small">
+			Removes this person and their cast and crew links. Movies and shows stay.
+		</p>
+		<div>
+			<button class="btn btn-quiet btn-sm danger" onclick={() => (confirmDelete = true)}>
+				Delete person…
+			</button>
+		</div>
 	</ManageCard>
 </div>
 

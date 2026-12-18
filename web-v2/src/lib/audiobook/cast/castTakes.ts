@@ -10,15 +10,28 @@ export interface Take {
 }
 
 export function freshTakes(n = SEEDS, random = Math.random): Take[] {
-	return Array.from({ length: n }, () => ({ seed: Math.floor(random() * 2_147_483_647), url: null, error: null }));
+	return Array.from({ length: n }, () => ({
+		seed: Math.floor(random() * 2_147_483_647),
+		url: null,
+		error: null
+	}));
 }
 
 export function takeRequest(line: BookCastTake, seed: number, withCue: boolean): CastTakeRequest {
-	return { segment_index: line.segment_index, span_start: line.span_start, seed, with_cue: withCue };
+	return {
+		segment_index: line.segment_index,
+		span_start: line.span_start,
+		seed,
+		with_cue: withCue
+	};
 }
 
 /** A take approves its own seed on its line; no take approves the voice as it is. */
-export function approval(take: Take | null, line: BookCastTake | null, withCue: boolean): Partial<CastTakeRequest> {
+export function approval(
+	take: Take | null,
+	line: BookCastTake | null,
+	withCue: boolean
+): Partial<CastTakeRequest> {
 	return take && line ? takeRequest(line, take.seed, withCue) : {};
 }
 

@@ -1,5 +1,12 @@
 import { describe, expect, it } from 'vitest';
-import { dayTag, episodeLabel, formatBytes, formatLeft, formatRuntime, joinMeta } from './format.js';
+import {
+	dayTag,
+	episodeLabel,
+	formatBytes,
+	formatLeft,
+	formatRuntime,
+	joinMeta
+} from './format.js';
 
 describe('format', () => {
 	it.each([

@@ -1,4 +1,10 @@
-import type { EnrichedDownload, WantedBulkAction, WantedBulkResponse, WantedEntry, WantedEntryKind } from '#lib/api/wanted.js';
+import type {
+	EnrichedDownload,
+	WantedBulkAction,
+	WantedBulkResponse,
+	WantedEntry,
+	WantedEntryKind
+} from '#lib/api/wanted.js';
 import { joinMeta } from '#lib/media/format.js';
 import { downloadMeta, progressLine, section } from './downloads.js';
 import { entityHref } from './entity.js';
@@ -21,7 +27,12 @@ export const STATES: { id: StateFilter; label: string }[] = [
 	{ id: 'upgrade', label: 'Upgrading' }
 ];
 
-const KIND_OF: Record<KindFilter, WantedEntryKind | null> = { all: null, movie: 'movie', show: 'tv_season', book: 'book' };
+const KIND_OF: Record<KindFilter, WantedEntryKind | null> = {
+	all: null,
+	movie: 'movie',
+	show: 'tv_season',
+	book: 'book'
+};
 
 export interface WantedDownload {
 	pct: number | null;
@@ -61,7 +72,12 @@ export function toRow(e: WantedEntry): WantedRow {
 		kind: e.kind,
 		id: e.id,
 		title: e.title,
-		sub: e.kind === 'movie' ? joinMeta('Movie', e.year) : e.kind === 'book' ? joinMeta('Book', e.author, e.series) : seasonSub(e),
+		sub:
+			e.kind === 'movie'
+				? joinMeta('Movie', e.year)
+				: e.kind === 'book'
+					? joinMeta('Book', e.author, e.series)
+					: seasonSub(e),
 		art: e.art_url,
 		wantStatus: e.want_status,
 		state: BUSY.has(e.want_status) ? 'downloading' : e.has_file ? 'upgrade' : 'notfound',
@@ -71,10 +87,18 @@ export function toRow(e: WantedEntry): WantedRow {
 	};
 }
 
-const ID_FIELDS: Record<WantedEntryKind, string> = { book: 'book_id', movie: 'movie_id', tv_season: 'season_id' };
+const ID_FIELDS: Record<WantedEntryKind, string> = {
+	book: 'book_id',
+	movie: 'movie_id',
+	tv_season: 'season_id'
+};
 
 /** Running downloads, summed per wanted row: a season can be fetching several episodes at once. */
-export function withDownloads(rows: WantedRow[], list: EnrichedDownload[], now = Date.now()): WantedRow[] {
+export function withDownloads(
+	rows: WantedRow[],
+	list: EnrichedDownload[],
+	now = Date.now()
+): WantedRow[] {
 	const running = list.filter((d) => section(d) === 'active');
 	return rows.map((r) => {
 		const mine = running.filter((d) => downloadMeta(d)[ID_FIELDS[r.kind]] === r.id);
@@ -82,7 +106,8 @@ export function withDownloads(rows: WantedRow[], list: EnrichedDownload[], now =
 		let fetched = 0;
 		let size = 0;
 		for (const d of mine) {
-			const s = d.client_progress?.total_size ?? (d.release_payload as { size?: number } | null)?.size ?? 0;
+			const s =
+				d.client_progress?.total_size ?? (d.release_payload as { size?: number } | null)?.size ?? 0;
 			size += s;
 			fetched += ((d.progress ?? 0) / 100) * s;
 		}
@@ -108,12 +133,21 @@ function matches(r: WantedRow, kind: KindFilter, q: string): boolean {
 	return !q || r.title.toLowerCase().includes(q) || r.sub.toLowerCase().includes(q);
 }
 
-export function filterRows(rows: WantedRow[], kind: KindFilter, state: StateFilter, q: string): WantedRow[] {
+export function filterRows(
+	rows: WantedRow[],
+	kind: KindFilter,
+	state: StateFilter,
+	q: string
+): WantedRow[] {
 	const needle = q.trim().toLowerCase();
 	return rows.filter((r) => matches(r, kind, needle) && (state === 'all' || r.state === state));
 }
 
-export function stateCounts(rows: WantedRow[], kind: KindFilter, q: string): Record<StateFilter, number> {
+export function stateCounts(
+	rows: WantedRow[],
+	kind: KindFilter,
+	q: string
+): Record<StateFilter, number> {
 	const out: Record<StateFilter, number> = { all: 0, notfound: 0, downloading: 0, upgrade: 0 };
 	for (const r of filterRows(rows, kind, 'all', q)) {
 		out.all++;
@@ -133,7 +167,11 @@ const NOUN: Record<WantedEntryKind, string> = { movie: 'movie', book: 'book', tv
 /** "2 movies, 1 book · none downloading" */
 export function breakdown(rows: WantedRow[]): string {
 	const kinds = (['movie', 'tv_season', 'book'] as const)
-		.map((k) => rows.filter((r) => r.kind === k).length && plural(rows.filter((r) => r.kind === k).length, NOUN[k]))
+		.map(
+			(k) =>
+				rows.filter((r) => r.kind === k).length &&
+				plural(rows.filter((r) => r.kind === k).length, NOUN[k])
+		)
 		.filter(Boolean)
 		.join(', ');
 	const busy = rows.filter((r) => r.state === 'downloading').length;
@@ -146,15 +184,29 @@ const KIND_WORDS: Record<KindFilter, [string, string]> = {
 	show: ['show', 'shows'],
 	book: ['book', 'books']
 };
-const STATE_WORD: Record<StateFilter, string> = { all: '', notfound: 'not found', downloading: 'downloading', upgrade: 'upgrading' };
+const STATE_WORD: Record<StateFilter, string> = {
+	all: '',
+	notfound: 'not found',
+	downloading: 'downloading',
+	upgrade: 'upgrading'
+};
 
 /** The "select everything this filter shows" banner. */
-export function banner(picked: number, shown: number, kind: KindFilter, state: StateFilter, allPicked: boolean) {
+export function banner(
+	picked: number,
+	shown: number,
+	kind: KindFilter,
+	state: StateFilter,
+	allPicked: boolean
+) {
 	const st = STATE_WORD[state];
 	const [one, many] = KIND_WORDS[kind];
 	const what = [st, shown === 1 ? one : many].filter(Boolean).join(' ');
 	if (allPicked) {
-		return { text: shown === 1 ? `The 1 ${what} is selected.` : `All ${shown} ${what} are selected.`, action: 'Clear selection' };
+		return {
+			text: shown === 1 ? `The 1 ${what} is selected.` : `All ${shown} ${what} are selected.`,
+			action: 'Clear selection'
+		};
 	}
 	return {
 		text: `${picked} selected. There ${shown === 1 ? 'is' : 'are'} ${shown} ${what} in this view.`,
@@ -172,17 +224,34 @@ const DONE: Record<WantedBulkAction, (n: number) => string> = {
 	unwant: (n) => `Stopped looking for ${plural(n, 'item')}.`,
 	cancel: (n) => `Cancelled ${plural(n, 'download')}.`
 };
-const NONE: Record<WantedBulkAction, string> = { search: 'Could not search for', unwant: 'Could not stop looking for', cancel: 'Could not cancel' };
-const SKIPPED: Record<WantedBulkAction, string> = { search: 'were already gone', unwant: 'were already gone', cancel: 'had nothing downloading' };
+const NONE: Record<WantedBulkAction, string> = {
+	search: 'Could not search for',
+	unwant: 'Could not stop looking for',
+	cancel: 'Could not cancel'
+};
+const SKIPPED: Record<WantedBulkAction, string> = {
+	search: 'were already gone',
+	unwant: 'were already gone',
+	cancel: 'had nothing downloading'
+};
 
 /** What a bulk action actually did, as one toast. */
-export function bulkToast(action: WantedBulkAction, res: WantedBulkResponse): { message: string; bad: boolean } {
+export function bulkToast(
+	action: WantedBulkAction,
+	res: WantedBulkResponse
+): { message: string; bad: boolean } {
 	const why = res.results.find((r) => r.outcome === 'failed')?.error;
 	if (!res.done && res.failed) {
-		return { message: `${NONE[action]} ${plural(res.failed, action === 'cancel' ? 'download' : 'item')}${why ? `: ${why}` : ''}`, bad: true };
+		return {
+			message: `${NONE[action]} ${plural(res.failed, action === 'cancel' ? 'download' : 'item')}${why ? `: ${why}` : ''}`,
+			bad: true
+		};
 	}
 	const parts = [DONE[action](res.done)];
-	if (res.skipped) parts.push(`${res.skipped} ${res.skipped === 1 ? SKIPPED[action].replace('were', 'was') : SKIPPED[action]}.`);
+	if (res.skipped)
+		parts.push(
+			`${res.skipped} ${res.skipped === 1 ? SKIPPED[action].replace('were', 'was') : SKIPPED[action]}.`
+		);
 	if (res.failed) parts.push(`${res.failed} did not work${why ? `: ${why}` : '.'}`);
 	return { message: parts.join(' '), bad: false };
 }

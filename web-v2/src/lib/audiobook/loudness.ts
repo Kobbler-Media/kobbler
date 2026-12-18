@@ -8,7 +8,8 @@ const PEAK_CEILING_DB = -1;
  *  quiet files are lifted at most 6 dB. */
 export function levellingGain({ lufs, downmix_peak_db }: PlaybackLoudness): number {
 	if (lufs == null || !isFinite(lufs)) return 1;
-	const headroomDb = downmix_peak_db == null ? Infinity : Math.max(PEAK_CEILING_DB - downmix_peak_db, 0);
+	const headroomDb =
+		downmix_peak_db == null ? Infinity : Math.max(PEAK_CEILING_DB - downmix_peak_db, 0);
 	const gainDb = Math.min(TARGET_LUFS - lufs, MAX_BOOST_DB, headroomDb);
 	return Math.pow(10, gainDb / 20);
 }

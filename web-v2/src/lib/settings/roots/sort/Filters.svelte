@@ -1,12 +1,27 @@
 <script lang="ts">
 	import type { SortKind } from './inbox.js';
 
-	let { filters, value, onpick }: { filters: { id: SortKind | 'all'; label: string; count: number }[]; value: string; onpick: (id: SortKind | 'all') => void } = $props();
+	let {
+		filters,
+		value,
+		onpick
+	}: {
+		filters: { id: SortKind | 'all'; label: string; count: number }[];
+		value: string;
+		onpick: (id: SortKind | 'all') => void;
+	} = $props();
 </script>
 
 <div class="filters" role="group" aria-label="Show">
 	{#each filters as f (f.id)}
-		<button type="button" class:on={value === f.id} aria-pressed={value === f.id} onclick={() => onpick(f.id)}>{f.label} · {f.count}</button>
+		<button
+			type="button"
+			class:on={value === f.id}
+			aria-pressed={value === f.id}
+			onclick={() => onpick(f.id)}
+		>
+			{f.label} · {f.count}
+		</button>
 	{/each}
 </div>
 

@@ -1,4 +1,6 @@
 <script lang="ts">
+  import { getAuthState } from '#lib/stores/auth.svelte.js';
+  const authState = getAuthState();
   import { onMount } from 'svelte';
   import { getKobloadQualityProfiles, type KobloadQualityProfile } from '#lib/api/client.js';
 
@@ -41,13 +43,15 @@
 </script>
 
 <div class="batch-controls">
-  <select class="batch-select" bind:value={autoWantMode}>
-    <option value="">Auto-want...</option>
-    <option value="none">None</option>
-    <option value="new_only">New only</option>
-    <option value="all">All episodes</option>
-    <option value="fill_gaps">Fill gaps</option>
-  </select>
+  {#if authState.canManageContent}
+    <select class="batch-select" bind:value={autoWantMode}>
+      <option value="">Auto-want...</option>
+      <option value="none">None</option>
+      <option value="new_only">New only</option>
+      <option value="all">All episodes</option>
+      <option value="fill_gaps">Fill gaps</option>
+    </select>
+  {/if}
   {#if qualityProfiles.length > 0}
     <select class="batch-select" bind:value={qualityProfileId}>
       <option value="">Quality profile...</option>

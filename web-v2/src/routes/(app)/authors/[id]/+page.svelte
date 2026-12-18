@@ -19,7 +19,11 @@
 	books={data.books}
 	cover={a.image_url}
 	overview={a.bio}
-	facts={joinMeta(plural(owned, 'book') + ' in your library', a.known_book_count ? `${a.known_book_count} known` : null, series.length ? plural(series.length, 'series', 'series') : null)}
+	facts={joinMeta(
+		plural(owned, 'book') + ' in your library',
+		a.known_book_count ? `${a.known_book_count} known` : null,
+		series.length ? plural(series.length, 'series', 'series') : null
+	)}
 >
 	{#snippet extra()}
 		{#if series.length}
@@ -27,7 +31,11 @@
 				<h2>Series</h2>
 				<ul>
 					{#each series as s (s.id)}
-						<li><a class="btn btn-quiet btn-sm" href={route('/series/[id]', { id: s.id })}>{s.name} <span class="muted">{s.count}</span></a></li>
+						<li>
+							<a class="btn btn-quiet btn-sm" href={route('/series/[id]', { id: s.id })}>
+								{s.name} <span class="muted">{s.count}</span>
+							</a>
+						</li>
 					{/each}
 				</ul>
 			</section>

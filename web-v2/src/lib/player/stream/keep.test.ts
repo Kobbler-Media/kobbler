@@ -5,7 +5,9 @@ import { Keep } from './keep.svelte.js';
 function harness(statuses: KeepStatus[]) {
 	const api = {
 		keepStream: vi.fn(async () => ({ job_id: 'j1', state: 'queued' as const })),
-		getKeepStatus: vi.fn(async () => statuses.shift() ?? { state: 'downloading' as const, progress: 0.5 })
+		getKeepStatus: vi.fn(
+			async () => statuses.shift() ?? { state: 'downloading' as const, progress: 0.5 }
+		)
 	};
 	return { api, keep: new Keep(api) };
 }

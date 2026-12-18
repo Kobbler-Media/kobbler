@@ -5,6 +5,10 @@ import { must } from '#lib/api/load.js';
 
 export async function load({ parent }) {
 	await parent();
-	const [users, sessions, tokens] = await Promise.all([must(getUsers()), must(getSessions(true)), must(getIngestTokens())]);
+	const [users, sessions, tokens] = await Promise.all([
+		must(getUsers()),
+		must(getSessions(true)),
+		must(getIngestTokens())
+	]);
 	return { users, sessions, tokens };
 }

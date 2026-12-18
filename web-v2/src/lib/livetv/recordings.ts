@@ -25,7 +25,8 @@ export interface RecRow {
 }
 
 const KNOWN: RecStatus[] = ['scheduled', 'recording', 'completed', 'failed', 'cancelled'];
-const statusOf = (s: string): RecStatus => (KNOWN.includes(s as RecStatus) ? (s as RecStatus) : 'failed');
+const statusOf = (s: string): RecStatus =>
+	KNOWN.includes(s as RecStatus) ? (s as RecStatus) : 'failed';
 
 export function fromTunerRecording(r: LivetvRecording): RecRow {
 	const status = r.is_in_progress ? 'recording' : statusOf(r.status);
@@ -49,7 +50,10 @@ export function fromTunerRecording(r: LivetvRecording): RecRow {
 	};
 }
 
-export function fromIptvRecording(r: IptvRecordingInfo, channelName: (id: string) => string): RecRow {
+export function fromIptvRecording(
+	r: IptvRecordingInfo,
+	channelName: (id: string) => string
+): RecRow {
 	const status = statusOf(r.status);
 	return {
 		key: `iptv:${r.id}`,
@@ -103,7 +107,11 @@ export function parsePosition(text: string): number | null {
 	return parts.map(Number).reduce((acc, n) => acc * 60 + n, 0);
 }
 
-export function breakProblem(start: number | null, end: number | null, length: number | null): string | null {
+export function breakProblem(
+	start: number | null,
+	end: number | null,
+	length: number | null
+): string | null {
 	if (start == null || end == null) return 'Use minutes and seconds, like 12:30.';
 	if (end <= start) return 'The end has to be after the start.';
 	if (length != null && end > length) return 'That runs past the end of the recording.';

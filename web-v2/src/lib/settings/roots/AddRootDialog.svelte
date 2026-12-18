@@ -1,9 +1,13 @@
 <script lang="ts">
 	import { invalidateAll } from '$app/navigation';
-	import { Modal, toasts, Switch } from '@koblibs/ui';
+	import { Modal, toasts, Switch, errorText } from '@koblibs/ui';
 	import FolderOpen from '@lucide/svelte/icons/folder-open';
 	import { ApiError } from '#lib/api/client.js';
-	import { createMediaRoot, detectMediaType, type DetectMediaTypeResponse } from '#lib/api/media-roots.js';
+	import {
+		createMediaRoot,
+		detectMediaType,
+		type DetectMediaTypeResponse
+	} from '#lib/api/media-roots.js';
 	import FolderBrowser from './FolderBrowser.svelte';
 	import { MEDIA_TYPES, detectHint, folderName, typeLabel, type MediaType } from './roots.js';
 
@@ -38,7 +42,7 @@
 			detection = r;
 			if (r.suggested_type) type = r.suggested_type;
 		} catch (e) {
-			if (lastDetected === p) detectError = e instanceof Error ? e.message : 'Could not read that folder.';
+			if (lastDetected === p) detectError = errorText(e, 'Could not read that folder.');
 		} finally {
 			if (lastDetected === p) detecting = false;
 		}
@@ -68,7 +72,7 @@
 			onclose();
 		} catch (err) {
 			if (err instanceof ApiError && [400, 409, 422].includes(err.status)) pathError = err.message;
-			else error = err instanceof Error ? err.message : 'Could not add the folder.';
+			else error = errorText(err, 'Could not add the folder.');
 		} finally {
 			saving = false;
 		}
@@ -90,7 +94,9 @@
 					bind:value={path}
 					onchange={() => detect(path)}
 				/>
-				<button type="button" class="btn btn-quiet" onclick={() => (browsing = true)}><FolderOpen size={18} /> Browse</button>
+				<button type="button" class="btn btn-quiet" onclick={() => (browsing = true)}>
+					<FolderOpen size={18} /> Browse
+				</button>
 			</span>
 			{#if pathError}<span class="err" role="alert">{pathError}</span>{/if}
 		</div>
@@ -100,34 +106,67 @@
 				{#each MEDIA_TYPES as m (m.value)}<option value={m.value}>{m.label}</option>{/each}
 			</select>
 			<span class="help" role="status">
-				{#if detecting}Looking inside the folder…{:else if detectError}{detectError}{:else}{detectHint(detection)}{/if}
+				{#if detecting}Looking inside the folder…{:else if detectError}{detectError}{:else}{detectHint(
+						detection
+					)}{/if}
 			</span>
 		</div>
 		<div class="field">
 			<label class="label" for="root-name">Name</label>
-			<input id="root-name" class="input" placeholder={folderName(path) || typeLabel(type)} bind:value={name} />
+			<input
+				id="root-name"
+				class="input"
+				placeholder={folderName(path) || typeLabel(type)}
+				bind:value={name}
+			/>
 		</div>
 		<div class="row">
-			<span><span class="label">Add new finds automatically</span><span class="help">Off sends them to review first.</span></span>
-			<Switch checked={autoAdd} label="Add new finds automatically" onchange={(v) => (autoAdd = v)} />
+			<span>
+				<span class="label">Add new finds automatically</span><span class="help">
+					Off sends them to review first.
+				</span>
+			</span>
+			<Switch
+				checked={autoAdd}
+				label="Add new finds automatically"
+				onchange={(v) => (autoAdd = v)}
+			/>
 		</div>
 		<div class="row">
-			<span><span class="label">Write sidecar files</span><span class="help">NFO and metadata files other media apps can read.</span></span>
+			<span>
+				<span class="label">Write sidecar files</span><span class="help">
+					NFO and metadata files other media apps can read.
+				</span>
+			</span>
 			<Switch checked={sidecars} label="Write sidecar files" onchange={(v) => (sidecars = v)} />
 		</div>
 		<div class="row">
-			<span><span class="label">Save artwork in the folder</span><span class="help">Posters and backgrounds next to the files.</span></span>
+			<span>
+				<span class="label">Save artwork in the folder</span><span class="help">
+					Posters and backgrounds next to the files.
+				</span>
+			</span>
 			<Switch checked={images} label="Save artwork in the folder" onchange={(v) => (images = v)} />
 		</div>
 		<div class="row">
-			<span><span class="label">Default for {typeLabel(type).toLowerCase()}</span><span class="help">New downloads of this type land here.</span></span>
-			<Switch checked={isDefault} label="Default folder for this type" onchange={(v) => (isDefault = v)} />
+			<span>
+				<span class="label">Default for {typeLabel(type).toLowerCase()}</span><span class="help">
+					New downloads of this type land here.
+				</span>
+			</span>
+			<Switch
+				checked={isDefault}
+				label="Default folder for this type"
+				onchange={(v) => (isDefault = v)}
+			/>
 		</div>
 		{#if error}<p class="err" role="alert">{error}</p>{/if}
 	</form>
 	{#snippet footer()}
 		<button type="button" class="btn btn-quiet" onclick={onclose} disabled={saving}>Cancel</button>
-		<button type="submit" form="add-root" class="btn btn-primary" disabled={saving}>{saving ? 'Adding…' : 'Add folder'}</button>
+		<button type="submit" form="add-root" class="btn btn-primary" disabled={saving}>
+			{saving ? 'Adding…' : 'Add folder'}
+		</button>
 	{/snippet}
 </Modal>
 

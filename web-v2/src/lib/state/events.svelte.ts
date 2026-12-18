@@ -34,8 +34,10 @@ let backoffAttempt = 0;
 // Stale data threshold (60 seconds)
 const STALE_THRESHOLD_MS = 60_000;
 
-// Callback registry — supports multiple listeners per event type (not reactive, internal only)
-type Callback = (data: any) => void;
+// Callback registry — supports multiple listeners per event type (not reactive, internal only).
+// Payloads are unvalidated JSON, so each handler declares the shape it expects; a `never`
+// parameter accepts handlers of any payload type.
+type Callback = (data: never) => void;
 const callbacks = new Map<string, Set<Callback>>();
 let onReconnectCallback: (() => void) | null = null;
 
@@ -44,44 +46,44 @@ const reconnectCallbacks = new Set<() => void>();
 
 // All SSE event types we listen for
 const EVENT_TYPES = [
-  'library_updated',
-  'author_updated',
-  'series_updated',
-  'movie_updated',
-  'tv_show_updated',
-  'proxy_log_created',
-  'kobload_download_snapshot',
-  'kobload_download_created',
-  'kobload_download_updated',
-  'wanted_status_updated',
-  'job',
-  'jobs_resync',
-  'ingest_queue',
-  'notification_created',
-  'stream_warm_ready',
-  'skip_segments_ready',
-  'watch_progress',
-  'activity_log_updated',
-  'livetv_lease_changed',
-  'livetv_recording_updated',
-  'livetv_guide_synced',
-  'livetv_scan_progress'
+	'library_updated',
+	'author_updated',
+	'series_updated',
+	'movie_updated',
+	'tv_show_updated',
+	'proxy_log_created',
+	'kobload_download_snapshot',
+	'kobload_download_created',
+	'kobload_download_updated',
+	'wanted_status_updated',
+	'job',
+	'jobs_resync',
+	'ingest_queue',
+	'notification_created',
+	'stream_warm_ready',
+	'skip_segments_ready',
+	'watch_progress',
+	'activity_log_updated',
+	'livetv_lease_changed',
+	'livetv_recording_updated',
+	'livetv_guide_synced',
+	'livetv_scan_progress'
 ] as const;
 
 export type EventType = (typeof EVENT_TYPES)[number];
 
 export function getStreamState() {
-  return {
-    get connected() {
-      return connected;
-    },
-    get showBanner() {
-      return showBanner;
-    },
-    get gaveUp() {
-      return gaveUp;
-    }
-  };
+	return {
+		get connected() {
+			return connected;
+		},
+		get showBanner() {
+			return showBanner;
+		},
+		get gaveUp() {
+			return gaveUp;
+		}
+	};
 }
 
 /**
@@ -89,13 +91,13 @@ export function getStreamState() {
  * Multiple callbacks can be registered for the same event type.
  */
 export function on(eventType: EventType, callback: Callback): Callback {
-  let set = callbacks.get(eventType);
-  if (!set) {
-    set = new Set();
-    callbacks.set(eventType, set);
-  }
-  set.add(callback);
-  return callback;
+	let set = callbacks.get(eventType);
+	if (!set) {
+		set = new Set();
+		callbacks.set(eventType, set);
+	}
+	set.add(callback);
+	return callback;
 }
 
 /**
@@ -105,42 +107,42 @@ export function on(eventType: EventType, callback: Callback): Callback {
  * Returns the internal callback for use with off().
  */
 export function onDebounced(
-  eventType: EventType,
-  callback: Callback,
-  ms = 500,
-  maxWait = 3000
+	eventType: EventType,
+	callback: Callback,
+	ms = 500,
+	maxWait = 3000
 ): Callback {
-  let timer: ReturnType<typeof setTimeout> | undefined;
-  let lastFired = 0;
-  const debounced: Callback = (data) => {
-    clearTimeout(timer);
-    const now = Date.now();
-    if (now - lastFired >= maxWait) {
-      lastFired = now;
-      callback(data);
-    } else {
-      timer = setTimeout(() => {
-        lastFired = Date.now();
-        callback(data);
-      }, ms);
-    }
-  };
-  return on(eventType, debounced);
+	let timer: ReturnType<typeof setTimeout> | undefined;
+	let lastFired = 0;
+	const debounced: Callback = (data) => {
+		clearTimeout(timer);
+		const now = Date.now();
+		if (now - lastFired >= maxWait) {
+			lastFired = now;
+			callback(data);
+		} else {
+			timer = setTimeout(() => {
+				lastFired = Date.now();
+				callback(data);
+			}, ms);
+		}
+	};
+	return on(eventType, debounced);
 }
 
 /**
  * Unregister a specific callback for an event type.
  */
 export function off(eventType: EventType, callback: Callback) {
-  const set = callbacks.get(eventType);
-  if (set) {
-    set.delete(callback);
-    if (set.size === 0) callbacks.delete(eventType);
-  }
+	const set = callbacks.get(eventType);
+	if (set) {
+		set.delete(callback);
+		if (set.size === 0) callbacks.delete(eventType);
+	}
 }
 
 export function setOnReconnect(callback: (() => void) | null) {
-  onReconnectCallback = callback;
+	onReconnectCallback = callback;
 }
 
 /**
@@ -149,29 +151,29 @@ export function setOnReconnect(callback: (() => void) | null) {
  * Returns the callback for use with offReconnect().
  */
 export function onReconnect(callback: () => void): () => void {
-  reconnectCallbacks.add(callback);
-  return callback;
+	reconnectCallbacks.add(callback);
+	return callback;
 }
 
 /**
  * Unregister a reconnect callback.
  */
 export function offReconnect(callback: () => void) {
-  reconnectCallbacks.delete(callback);
+	reconnectCallbacks.delete(callback);
 }
 
 function clearBannerTimer() {
-  if (bannerTimer) {
-    clearTimeout(bannerTimer);
-    bannerTimer = null;
-  }
+	if (bannerTimer) {
+		clearTimeout(bannerTimer);
+		bannerTimer = null;
+	}
 }
 
 function clearReconnectTimer() {
-  if (reconnectTimer) {
-    clearTimeout(reconnectTimer);
-    reconnectTimer = null;
-  }
+	if (reconnectTimer) {
+		clearTimeout(reconnectTimer);
+		reconnectTimer = null;
+	}
 }
 
 /**
@@ -181,181 +183,181 @@ function clearReconnectTimer() {
  * they no longer have to reload the page to get them back.
  */
 function scheduleReconnect() {
-  clearReconnectTimer();
-  const delay = RECONNECT_BACKOFFS_MS[Math.min(backoffAttempt, RECONNECT_BACKOFFS_MS.length - 1)];
-  backoffAttempt++;
-  reconnectTimer = setTimeout(() => {
-    reconnectTimer = null;
-    if (!lastIsAuthed) return;
-    // Deliberately leave consecutiveErrors past the threshold: if this attempt
-    // fails, onerror re-schedules straight away at the next delay instead of
-    // burning another ~30s of EventSource's 3s retries first. That keeps a long
-    // outage to one attempt per interval. onopen resets the counters on success.
-    connectStream(lastIsAuthed);
-  }, delay);
+	clearReconnectTimer();
+	const delay = RECONNECT_BACKOFFS_MS[Math.min(backoffAttempt, RECONNECT_BACKOFFS_MS.length - 1)];
+	backoffAttempt++;
+	reconnectTimer = setTimeout(() => {
+		reconnectTimer = null;
+		if (!lastIsAuthed) return;
+		// Deliberately leave consecutiveErrors past the threshold: if this attempt
+		// fails, onerror re-schedules straight away at the next delay instead of
+		// burning another ~30s of EventSource's 3s retries first. That keeps a long
+		// outage to one attempt per interval. onopen resets the counters on success.
+		connectStream(lastIsAuthed);
+	}, delay);
 }
 
 function handleVisibilityChange() {
-  if (document.visibilityState !== 'visible' || !lastIsAuthed) return;
+	if (document.visibilityState !== 'visible' || !lastIsAuthed) return;
 
-  if (!es || es.readyState === EventSource.CLOSED) {
-    // Connection died while hidden — reconnect now rather than waiting out
-    // whatever backoff delay is pending. es.onopen fires the reconnect
-    // re-sync once the new connection opens.
-    consecutiveErrors = 0;
-    backoffAttempt = 0;
-    gaveUp = false;
-    connectStream(true);
-  } else if (Date.now() - lastEventTime > STALE_THRESHOLD_MS) {
-    // Connected but stale — force a reconnect to catch up. es.onopen fires
-    // the reconnect re-sync once the new connection opens.
-    closeStream();
-    connectStream(lastIsAuthed);
-  }
+	if (!es || es.readyState === EventSource.CLOSED) {
+		// Connection died while hidden — reconnect now rather than waiting out
+		// whatever backoff delay is pending. es.onopen fires the reconnect
+		// re-sync once the new connection opens.
+		consecutiveErrors = 0;
+		backoffAttempt = 0;
+		gaveUp = false;
+		connectStream(true);
+	} else if (Date.now() - lastEventTime > STALE_THRESHOLD_MS) {
+		// Connected but stale — force a reconnect to catch up. es.onopen fires
+		// the reconnect re-sync once the new connection opens.
+		closeStream();
+		connectStream(lastIsAuthed);
+	}
 }
 
 function setupVisibilityListener() {
-  if (visibilityListenerActive || typeof document === 'undefined') return;
-  document.addEventListener('visibilitychange', handleVisibilityChange);
-  visibilityListenerActive = true;
+	if (visibilityListenerActive || typeof document === 'undefined') return;
+	document.addEventListener('visibilitychange', handleVisibilityChange);
+	visibilityListenerActive = true;
 }
 
 function removeVisibilityListener() {
-  if (!visibilityListenerActive || typeof document === 'undefined') return;
-  document.removeEventListener('visibilitychange', handleVisibilityChange);
-  visibilityListenerActive = false;
+	if (!visibilityListenerActive || typeof document === 'undefined') return;
+	document.removeEventListener('visibilitychange', handleVisibilityChange);
+	visibilityListenerActive = false;
 }
 
 export function ensureStream(isAuthed: boolean) {
-  if (!isAuthed || gaveUp) return;
-  if (es && es.readyState !== EventSource.CLOSED) return;
-  connectStream(isAuthed);
+	if (!isAuthed || gaveUp) return;
+	if (es && es.readyState !== EventSource.CLOSED) return;
+	connectStream(isAuthed);
 }
 
 export function connectStream(isAuthed: boolean) {
-  if (!isAuthed) return;
+	if (!isAuthed) return;
 
-  lastIsAuthed = isAuthed;
-  setupVisibilityListener();
-  // We're connecting now — drop any pending backoff attempt.
-  clearReconnectTimer();
+	lastIsAuthed = isAuthed;
+	setupVisibilityListener();
+	// We're connecting now — drop any pending backoff attempt.
+	clearReconnectTimer();
 
-  if (es) {
-    es.close();
-    es = null;
-  }
+	if (es) {
+		es.close();
+		es = null;
+	}
 
-  connected = false;
-  // Keep the banner up across a backoff reconnect — clearing it on every
-  // attempt would flicker it off and back on through a long outage. The
-  // explicit entry points (retryStream, visibility change) clear gaveUp first,
-  // so a user-driven retry still dismisses it immediately.
-  if (!gaveUp) showBanner = false;
-  clearBannerTimer();
+	connected = false;
+	// Keep the banner up across a backoff reconnect — clearing it on every
+	// attempt would flicker it off and back on through a long outage. The
+	// explicit entry points (retryStream, visibility change) clear gaveUp first,
+	// so a user-driven retry still dismisses it immediately.
+	if (!gaveUp) showBanner = false;
+	clearBannerTimer();
 
-  const url = '/api/v1/admin/events';
-  es = new EventSource(url, { withCredentials: true });
+	const url = '/api/v1/admin/events';
+	es = new EventSource(url, { withCredentials: true });
 
-  es.onopen = () => {
-    connected = true;
-    showBanner = false;
-    gaveUp = false;
-    consecutiveErrors = 0;
-    backoffAttempt = 0;
-    clearReconnectTimer();
-    clearBannerTimer();
-    lastEventTime = Date.now();
-    // Reconnect re-sync: covers silent auto-reconnects (the browser's
-    // EventSource retries after a drop without any further error callback)
-    // as well as tab-visibility reconnects. Delayed so the SSE stream
-    // delivers fresh events first (event handlers already debounce their
-    // API calls). Not fired on the initial connect — startup loads data.
-    if (everConnected) {
-      setTimeout(() => {
-        onReconnectCallback?.();
-        for (const cb of reconnectCallbacks) {
-          try {
-            cb();
-          } catch {
-            // Ignore handler errors
-          }
-        }
-      }, 500);
-    }
-    everConnected = true;
-  };
+	es.onopen = () => {
+		connected = true;
+		showBanner = false;
+		gaveUp = false;
+		consecutiveErrors = 0;
+		backoffAttempt = 0;
+		clearReconnectTimer();
+		clearBannerTimer();
+		lastEventTime = Date.now();
+		// Reconnect re-sync: covers silent auto-reconnects (the browser's
+		// EventSource retries after a drop without any further error callback)
+		// as well as tab-visibility reconnects. Delayed so the SSE stream
+		// delivers fresh events first (event handlers already debounce their
+		// API calls). Not fired on the initial connect — startup loads data.
+		if (everConnected) {
+			setTimeout(() => {
+				onReconnectCallback?.();
+				for (const cb of reconnectCallbacks) {
+					try {
+						cb();
+					} catch {
+						// Ignore handler errors
+					}
+				}
+			}, 500);
+		}
+		everConnected = true;
+	};
 
-  es.onerror = () => {
-    connected = false;
-    consecutiveErrors++;
+	es.onerror = () => {
+		connected = false;
+		consecutiveErrors++;
 
-    if (consecutiveErrors >= MAX_ERRORS_BEFORE_GIVEUP) {
-      // EventSource's fast retry isn't getting through. Drop it and hand over
-      // to our slow backoff, which keeps trying until the server is back.
-      gaveUp = true;
-      showBanner = true;
-      clearBannerTimer();
-      if (es) {
-        es.close();
-        es = null;
-      }
-      scheduleReconnect();
-      return;
-    }
+		if (consecutiveErrors >= MAX_ERRORS_BEFORE_GIVEUP) {
+			// EventSource's fast retry isn't getting through. Drop it and hand over
+			// to our slow backoff, which keeps trying until the server is back.
+			gaveUp = true;
+			showBanner = true;
+			clearBannerTimer();
+			if (es) {
+				es.close();
+				es = null;
+			}
+			scheduleReconnect();
+			return;
+		}
 
-    // Show banner after 4s of disconnection
-    if (!bannerTimer) {
-      bannerTimer = setTimeout(() => {
-        if (!connected) showBanner = true;
-      }, 4000);
-    }
-    // EventSource auto-reconnects — no manual backoff needed
-  };
+		// Show banner after 4s of disconnection
+		if (!bannerTimer) {
+			bannerTimer = setTimeout(() => {
+				if (!connected) showBanner = true;
+			}, 4000);
+		}
+		// EventSource auto-reconnects — no manual backoff needed
+	};
 
-  // Register listeners for each event type
-  for (const eventName of EVENT_TYPES) {
-    es.addEventListener(eventName, (e: MessageEvent) => {
-      // Track event time for stale detection
-      lastEventTime = Date.now();
+	// Register listeners for each event type
+	for (const eventName of EVENT_TYPES) {
+		es.addEventListener(eventName, (e: MessageEvent) => {
+			// Track event time for stale detection
+			lastEventTime = Date.now();
 
-      // Clear banner on successful message
-      if (showBanner) showBanner = false;
-      clearBannerTimer();
-      consecutiveErrors = 0;
+			// Clear banner on successful message
+			if (showBanner) showBanner = false;
+			clearBannerTimer();
+			consecutiveErrors = 0;
 
-      const handlers = callbacks.get(eventName);
-      if (handlers) {
-        let parsed: unknown;
-        try {
-          parsed = JSON.parse(e.data);
-        } catch {
-          return;
-        }
-        for (const handler of handlers) {
-          try {
-            handler(parsed);
-          } catch (err) {
-            console.error(`[SSE] Error in ${eventName} handler:`, err);
-          }
-        }
-      }
-    });
-  }
+			const handlers = callbacks.get(eventName);
+			if (handlers) {
+				let parsed: unknown;
+				try {
+					parsed = JSON.parse(e.data);
+				} catch {
+					return;
+				}
+				for (const handler of handlers) {
+					try {
+						handler(parsed as never);
+					} catch (err) {
+						console.error(`[SSE] Error in ${eventName} handler:`, err);
+					}
+				}
+			}
+		});
+	}
 }
 
 export function closeStream() {
-  connected = false;
-  showBanner = false;
-  gaveUp = false;
-  consecutiveErrors = 0;
-  backoffAttempt = 0;
-  clearBannerTimer();
-  clearReconnectTimer();
+	connected = false;
+	showBanner = false;
+	gaveUp = false;
+	consecutiveErrors = 0;
+	backoffAttempt = 0;
+	clearBannerTimer();
+	clearReconnectTimer();
 
-  if (es) {
-    es.close();
-    es = null;
-  }
+	if (es) {
+		es.close();
+		es = null;
+	}
 }
 
 /**
@@ -363,21 +365,21 @@ export function closeStream() {
  * Call when user explicitly clicks retry.
  */
 export function retryStream(isAuthed: boolean) {
-  gaveUp = false;
-  consecutiveErrors = 0;
-  backoffAttempt = 0;
-  connectStream(isAuthed);
+	gaveUp = false;
+	consecutiveErrors = 0;
+	backoffAttempt = 0;
+	connectStream(isAuthed);
 }
 
 /**
  * Clean up all resources. Call on component unmount.
  */
 export function cleanup() {
-  closeStream();
-  removeVisibilityListener();
-  lastIsAuthed = false;
-  everConnected = false;
-  callbacks.clear();
-  reconnectCallbacks.clear();
-  onReconnectCallback = null;
+	closeStream();
+	removeVisibilityListener();
+	lastIsAuthed = false;
+	everConnected = false;
+	callbacks.clear();
+	reconnectCallbacks.clear();
+	onReconnectCallback = null;
 }

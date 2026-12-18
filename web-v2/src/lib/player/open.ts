@@ -30,7 +30,11 @@ export function openSession(req: PlayRequest, o: OpenOptions): Promise<PlaybackS
 	const plan = openPlan(req, o.start, capabilities);
 	switch (plan.api) {
 		case 'iptv':
-			return api.createIptvSession({ channel_id: plan.channelId, source_id: plan.sourceId, capabilities });
+			return api.createIptvSession({
+				channel_id: plan.channelId,
+				source_id: plan.sourceId,
+				capabilities
+			});
 		case 'iptv-catchup':
 			return api.catchupIptv(plan.channelId, plan.epgId).catch((e) => {
 				toasts.error('Catch-up is not available for that programme, playing live instead', e);
@@ -39,7 +43,9 @@ export function openSession(req: PlayRequest, o: OpenOptions): Promise<PlaybackS
 		case 'livetv-recording':
 			return recordingSession(plan.recordingId);
 		case 'playback':
-			return api.createPlaybackSession(o.audio != null ? { ...plan.params, audio_track_index: o.audio } : plan.params);
+			return api.createPlaybackSession(
+				o.audio != null ? { ...plan.params, audio_track_index: o.audio } : plan.params
+			);
 	}
 }
 

@@ -1,6 +1,11 @@
 import { ApiError } from '#lib/api/client.js';
 import { isStreamCaching } from '#lib/api/stream.js';
-import type { StreamOption, StreamResolveCachingResponse, StreamResolveResponse, StreamSearchResponse } from '#lib/api/stream.js';
+import type {
+	StreamOption,
+	StreamResolveCachingResponse,
+	StreamResolveResponse,
+	StreamSearchResponse
+} from '#lib/api/stream.js';
 import type { PlaybackSessionResponse } from '#lib/api/types.js';
 
 // kobload prewarms the top 8 in rank order; past ~6 the next option is

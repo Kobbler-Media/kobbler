@@ -27,7 +27,11 @@
 		if (!cursor) return;
 		more = true;
 		try {
-			const next = await listAudiobooks({ sort: data.sort === 'created_at' ? 'created_at' : 'title', limit: 60, cursor });
+			const next = await listAudiobooks({
+				sort: data.sort === 'created_at' ? 'created_at' : 'title',
+				limit: 60,
+				cursor
+			});
 			extra = [...extra, ...next.items];
 			cursor = next.next_cursor ?? null;
 		} catch (e) {
@@ -48,7 +52,17 @@
 		</div>
 		<label class="sort">
 			<span class="muted">Sort</span>
-			<select class="select" value={data.sort === 'created_at' ? 'recent' : 'title'} onchange={(e) => goto(link('/audiobooks', { sort: e.currentTarget.value === 'recent' ? 'recent' : undefined }), { reset: false, replace: true })}>
+			<select
+				class="select"
+				value={data.sort === 'created_at' ? 'recent' : 'title'}
+				onchange={(e) =>
+					goto(
+						link('/audiobooks', {
+							sort: e.currentTarget.value === 'recent' ? 'recent' : undefined
+						}),
+						{ reset: false, replace: true }
+					)}
+			>
 				<option value="title">Title</option>
 				<option value="recent">Recently added</option>
 			</select>
@@ -76,11 +90,14 @@
 			</div>
 		</section>
 		{#if cursor}
-			<div class="more"><button class="btn btn-quiet" onclick={loadMore} disabled={more}>{more ? 'Loading' : 'Show more'}</button></div>
+			<div class="more">
+				<button class="btn btn-quiet" onclick={loadMore} disabled={more}>
+					{more ? 'Loading' : 'Show more'}
+				</button>
+			</div>
 		{/if}
 	{/if}
 </div>
-
 
 <style>
 	.sort {

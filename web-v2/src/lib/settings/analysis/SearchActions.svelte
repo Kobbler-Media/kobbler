@@ -14,13 +14,18 @@
 	help={url ? 'Checks the saved address and key.' : 'Save a Meilisearch address first (Advanced).'}
 	button="Test"
 	disabled={!url}
-	run={async () => testResult(await testSearchConnection({ url: url ?? '', master_key: masterKey ?? '' }))}
+	run={async () =>
+		testResult(await testSearchConnection({ url: url ?? '', master_key: masterKey ?? '' }))}
 />
 <ActionRow
 	label="Rebuild search index"
 	help="Rebuilds every index from the library. Use it when results look stale."
 	button="Rebuild"
-	run={async () => withJob('Rebuilding the search index. Results fill in as it runs.', (await triggerReindex()).job_id)}
+	run={async () =>
+		withJob(
+			'Rebuilding the search index. Results fill in as it runs.',
+			(await triggerReindex()).job_id
+		)}
 />
 <ActionRow
 	label="Rebuild transcript index"

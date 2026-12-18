@@ -22,13 +22,21 @@ describe('chat stream parser', () => {
 				'data: [DONE]\n'
 		);
 		expect(out).toEqual([
-			{ kind: 'sources', sources: [{ type: 'movie', id: 'm1', title: 'Dune', url: '/movies/m1', coverUrl: '/c', year: 2021 }] }
+			{
+				kind: 'sources',
+				sources: [
+					{ type: 'movie', id: 'm1', title: 'Dune', url: '/movies/m1', coverUrl: '/c', year: 2021 }
+				]
+			}
 		]);
 	});
 
 	it('only applies an event type to the next data line', () => {
 		const feed = createChatParser();
 		const out = feed('event: sources\ndata: [] \n' + delta('x'));
-		expect(out).toEqual([{ kind: 'sources', sources: [] }, { kind: 'delta', text: 'x' }]);
+		expect(out).toEqual([
+			{ kind: 'sources', sources: [] },
+			{ kind: 'delta', text: 'x' }
+		]);
 	});
 });

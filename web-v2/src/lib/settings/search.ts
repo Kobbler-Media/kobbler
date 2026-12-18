@@ -8,7 +8,9 @@ export function settingHref(h: Pick<SettingHit, 'path'>): string {
 }
 
 /** Where it lives, for the line under its name. */
-export function settingPlace(h: Pick<SettingHit, 'kind' | 'group_label' | 'section_title'>): string {
+export function settingPlace(
+	h: Pick<SettingHit, 'kind' | 'group_label' | 'section_title'>
+): string {
 	if (h.kind === 'field' && h.section_title) return `${h.group_label} · ${h.section_title}`;
 	return h.kind === 'group' ? 'Settings' : h.group_label;
 }

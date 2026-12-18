@@ -1,15 +1,43 @@
 <script lang="ts">
 	import Art from '#lib/ui/Art.svelte';
-	import { EDITED, formValue, isEmpty, optionsFor, pickedOption, same, type FieldSpec, type Source, type Values } from './sources.js';
+	import {
+		EDITED,
+		formValue,
+		isEmpty,
+		optionsFor,
+		pickedOption,
+		same,
+		type FieldSpec,
+		type Source,
+		type Values
+	} from './sources.js';
 
-	let { spec, original, sources, form = $bindable(), artRatio = '2 / 3' }: { spec: FieldSpec; original: Values; sources: Source[]; form: Values; artRatio?: string } = $props();
+	let {
+		spec,
+		original,
+		sources,
+		form = $bindable(),
+		artRatio = '2 / 3'
+	}: {
+		spec: FieldSpec;
+		original: Values;
+		sources: Source[];
+		form: Values;
+		artRatio?: string;
+	} = $props();
 
 	const uid = $props.id();
 	const opts = $derived(optionsFor(spec, original, sources));
 	const picked = $derived(pickedOption(spec, form[spec.key], opts));
 	const value = $derived(form[spec.key]);
 	const changed = $derived(!same(spec.kind, value, original[spec.key]));
-	const items = (v: unknown) => (Array.isArray(v) ? v.map(String) : String(v ?? '').split(',').map((s) => s.trim()).filter(Boolean));
+	const items = (v: unknown) =>
+		Array.isArray(v)
+			? v.map(String)
+			: String(v ?? '')
+					.split(',')
+					.map((s) => s.trim())
+					.filter(Boolean);
 
 	function choose(id: string) {
 		const o = opts.find((x) => x.id === id);
@@ -23,16 +51,28 @@
 		{#if changed}<span class="tag">Will change</span>{/if}
 	</label>
 	<select id={uid} class="select" value={picked} onchange={(e) => choose(e.currentTarget.value)}>
-		{#each opts as o (o.id)}<option value={o.id}>{o.label}{isEmpty(spec.kind, o.value) ? ' (nothing)' : ''}</option>{/each}
+		{#each opts as o (o.id)}<option value={o.id}>
+				{o.label}{isEmpty(spec.kind, o.value) ? ' (nothing)' : ''}
+			</option>{/each}
 		{#if picked === EDITED}<option value={EDITED} disabled>Your edit</option>{/if}
 	</select>
 	<div class="preview">
 		{#if isEmpty(spec.kind, value)}
 			<span class="none">{spec.kind === 'art' ? 'No image' : 'Nothing here'}</span>
 		{:else if spec.kind === 'art'}
-			<span class="thumb" class:wide={spec.key !== 'poster' && spec.key !== 'cover'}><Art src={String(value)} ratio={spec.key === 'poster' || spec.key === 'cover' ? artRatio : '16 / 9'} fit={spec.key === 'logo' ? 'contain' : 'cover'} seed={spec.label} alt="" /></span>
+			<span class="thumb" class:wide={spec.key !== 'poster' && spec.key !== 'cover'}>
+				<Art
+					src={String(value)}
+					ratio={spec.key === 'poster' || spec.key === 'cover' ? artRatio : '16 / 9'}
+					fit={spec.key === 'logo' ? 'contain' : 'cover'}
+					seed={spec.label}
+					alt=""
+				/>
+			</span>
 		{:else if spec.kind === 'list'}
-			<span class="chips">{#each items(value) as c (c)}<span class="chip">{c}</span>{/each}</span>
+			<span class="chips">
+				{#each items(value) as c (c)}<span class="chip">{c}</span>{/each}
+			</span>
 		{:else}
 			<span class="text">{String(value)}</span>
 		{/if}

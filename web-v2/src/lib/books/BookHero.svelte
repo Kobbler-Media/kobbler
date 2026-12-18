@@ -46,7 +46,14 @@
 	{/if}
 	<div class="inner">
 		<div class="cover" class:round>
-			<Art src={cover} alt="" eager seed={title} ratio={round ? '1 / 1' : '2 / 3'} onload={(img) => (tint = tintOf(img) ?? tint)} />
+			<Art
+				src={cover}
+				alt=""
+				eager
+				seed={title}
+				ratio={round ? '1 / 1' : '2 / 3'}
+				onload={(img) => (tint = tintOf(img) ?? tint)}
+			/>
 			{#if progress}<span class="bar"><span style:width="{progress}%"></span></span>{/if}
 		</div>
 		<div class="text">
@@ -58,7 +65,9 @@
 			{#if overview}
 				<p class="overview" class:expanded>{overview}</p>
 				{#if overview.length > 280}
-					<button class="more" onclick={() => (expanded = !expanded)} aria-expanded={expanded}>{expanded ? 'Less' : 'More'}</button>
+					<button class="more" onclick={() => (expanded = !expanded)} aria-expanded={expanded}>
+						{expanded ? 'Less' : 'More'}
+					</button>
 				{/if}
 			{/if}
 			{#if actions}<div class="actions">{@render actions()}</div>{/if}
@@ -71,7 +80,12 @@
 		position: relative;
 		margin-top: calc(-1 * var(--topbar-h));
 		padding: calc(var(--topbar-h) + 16px) var(--gutter, clamp(16px, 3vw, 48px)) 32px;
-		background: linear-gradient(to bottom, color-mix(in srgb, var(--tint) 90%, var(--bg)) 0%, color-mix(in srgb, var(--tint) 55%, var(--bg)) 55%, var(--bg) 100%);
+		background: linear-gradient(
+			to bottom,
+			color-mix(in srgb, var(--tint) 90%, var(--bg)) 0%,
+			color-mix(in srgb, var(--tint) 55%, var(--bg)) 55%,
+			var(--bg) 100%
+		);
 		transition: background 0.6s var(--ease);
 	}
 	.back {

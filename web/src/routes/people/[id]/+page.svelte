@@ -1,4 +1,6 @@
 <script lang="ts">
+  import { getAuthState } from '#lib/stores/auth.svelte.js';
+  const authState = getAuthState();
   import { onMount } from 'svelte';
   import { page } from '$app/state';
   import { goto } from '$app/navigation';
@@ -542,18 +544,20 @@
                         <span class="material-icons-outlined">undo</span>
                       </button>
                     {:else if !credit.in_library}
-                      <button
-                        type="button"
-                        class="action-btn want"
-                        disabled={isWanting}
-                        onclick={(e) => {
-                          e.stopPropagation();
-                          handleWant(credit);
-                        }}
-                        title="Want"
-                      >
-                        {isWanting ? '...' : 'Want'}
-                      </button>
+                      {#if authState.canManageContent}
+                        <button
+                          type="button"
+                          class="action-btn want"
+                          disabled={isWanting}
+                          onclick={(e) => {
+                            e.stopPropagation();
+                            handleWant(credit);
+                          }}
+                          title="Want"
+                        >
+                          {isWanting ? '...' : 'Want'}
+                        </button>
+                      {/if}
                       <button
                         type="button"
                         class="action-btn dismiss"
@@ -589,16 +593,18 @@
         <div class="section card-section accent-border">
           <div class="collection-header">
             <div class="label">Want their films</div>
-            <div class="section-actions">
-              <button
-                type="button"
-                class="icon-btn-small"
-                onclick={handleWantAllMissing}
-                title="Want all missing cast credits"
-              >
-                <span class="material-icons-outlined">playlist_add</span>
-              </button>
-            </div>
+            {#if authState.canManageContent}
+              <div class="section-actions">
+                <button
+                  type="button"
+                  class="icon-btn-small"
+                  onclick={handleWantAllMissing}
+                  title="Want all missing cast credits"
+                >
+                  <span class="material-icons-outlined">playlist_add</span>
+                </button>
+              </div>
+            {/if}
           </div>
 
           <div class="stat-row">
@@ -609,31 +615,33 @@
             </span>
           </div>
 
-          <div class="auto-want-row">
-            <div class="segmented-toggle" class:disabled={updatingAutoWant}>
-              {#each PERSON_WANT_OPTIONS as mode (mode.value)}
-                <button
-                  type="button"
-                  class="segment"
-                  class:active={effectiveAutoWantMode === mode.value}
-                  disabled={updatingAutoWant}
-                  onclick={() => handleAutoWantModeChange(mode.value)}
-                >
-                  {mode.label}
-                </button>
-              {/each}
+          {#if authState.canManageContent}
+            <div class="auto-want-row">
+              <div class="segmented-toggle" class:disabled={updatingAutoWant}>
+                {#each PERSON_WANT_OPTIONS as mode (mode.value)}
+                  <button
+                    type="button"
+                    class="segment"
+                    class:active={effectiveAutoWantMode === mode.value}
+                    disabled={updatingAutoWant}
+                    onclick={() => handleAutoWantModeChange(mode.value)}
+                  >
+                    {mode.label}
+                  </button>
+                {/each}
+              </div>
             </div>
-          </div>
 
-          <div class="want-note">
-            {#if effectiveAutoWantMode === 'none'}
-              New credits won't be wanted automatically.
-            {:else if effectiveAutoWantMode === 'new_only'}
-              New acting credits released from now on will be wanted.
-            {:else if effectiveAutoWantMode === 'all'}
-              All acting credits not in the library will be wanted.
-            {/if}
-          </div>
+            <div class="want-note">
+              {#if effectiveAutoWantMode === 'none'}
+                New credits won't be wanted automatically.
+              {:else if effectiveAutoWantMode === 'new_only'}
+                New acting credits released from now on will be wanted.
+              {:else if effectiveAutoWantMode === 'all'}
+                All acting credits not in the library will be wanted.
+              {/if}
+            </div>
+          {/if}
         </div>
       </div>
     </div>

@@ -43,10 +43,23 @@
 
 <section class="hero" style:--tint={tint ?? 'var(--bg)'}>
 	<div class="art wide">
-		<Art src={backdrop ?? poster} alt="" eager seed={title} position="50% 25%" onload={(img) => (tint = tintOf(img) ?? tint)} />
+		<Art
+			src={backdrop ?? poster}
+			alt=""
+			eager
+			seed={title}
+			position="50% 25%"
+			onload={(img) => (tint = tintOf(img) ?? tint)}
+		/>
 	</div>
 	<div class="art tall">
-		<Art src={backdrop ?? poster} alt="" eager seed={title} position={backdrop ? '50% 25%' : '50% 20%'} />
+		<Art
+			src={backdrop ?? poster}
+			alt=""
+			eager
+			seed={title}
+			position={backdrop ? '50% 25%' : '50% 20%'}
+		/>
 	</div>
 	<div class="scrim"></div>
 
@@ -61,14 +74,20 @@
 		{:else}
 			<h1 class="title">{title}</h1>
 		{/if}
-		{#if facts || rating}<p class="facts">{#if rating}{@render rating()}{#if facts}<span class="sep" aria-hidden="true">·</span>{/if}{/if}{facts}</p>{/if}
+		{#if facts || rating}<p class="facts">
+				{#if rating}{@render rating()}{#if facts}<span class="sep" aria-hidden="true">
+							·
+						</span>{/if}{/if}{facts}
+			</p>{/if}
 		{#if pills}<div class="pills">{@render pills()}</div>{/if}
 		{#if overview}
 			<p class="overview" class:expanded>
 				{overview}
 			</p>
 			{#if overview.length > 260}
-				<button class="more" onclick={() => (expanded = !expanded)}>{expanded ? 'Less' : 'More'}</button>
+				<button class="more" onclick={() => (expanded = !expanded)}>
+					{expanded ? 'Less' : 'More'}
+				</button>
 			{/if}
 		{/if}
 		{#if actions}<div class="actions">{@render actions()}</div>{/if}
@@ -97,7 +116,9 @@
 	}
 	.art.wide {
 		width: min(100%, max(72%, 900px));
-		mask-image: linear-gradient(to right, transparent 0%, black 35%), linear-gradient(to bottom, black 65%, transparent 100%);
+		mask-image:
+			linear-gradient(to right, transparent 0%, black 35%),
+			linear-gradient(to bottom, black 65%, transparent 100%);
 		mask-composite: intersect;
 	}
 	.art.tall {
@@ -108,8 +129,17 @@
 		inset: 0;
 		z-index: -1;
 		background:
-			linear-gradient(to top, var(--hero-foot) 0%, color-mix(in srgb, var(--hero-foot) 70%, transparent) 14%, transparent 40%),
-			linear-gradient(to right, color-mix(in srgb, var(--tint) 92%, transparent) 0%, transparent 65%);
+			linear-gradient(
+				to top,
+				var(--hero-foot) 0%,
+				color-mix(in srgb, var(--hero-foot) 70%, transparent) 14%,
+				transparent 40%
+			),
+			linear-gradient(
+				to right,
+				color-mix(in srgb, var(--tint) 92%, transparent) 0%,
+				transparent 65%
+			);
 	}
 	/* The title's colour carries on behind the tabs and the first rows, then settles into the page.
 	   What follows the hero is positioned so it paints over this run-off (and stays clickable). */
@@ -241,7 +271,13 @@
 		.scrim {
 			background:
 				linear-gradient(to bottom, rgba(12, 10, 8, 0.45) 0%, transparent 18%),
-				linear-gradient(to top, var(--hero-foot) 0%, color-mix(in srgb, var(--bg) 88%, transparent) 40%, color-mix(in srgb, var(--bg) 60%, transparent) 62%, transparent 85%);
+				linear-gradient(
+					to top,
+					var(--hero-foot) 0%,
+					color-mix(in srgb, var(--bg) 88%, transparent) 40%,
+					color-mix(in srgb, var(--bg) 60%, transparent) 62%,
+					transparent 85%
+				);
 		}
 		.content {
 			width: 100%;

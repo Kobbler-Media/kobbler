@@ -17,7 +17,11 @@ describe('findTarget', () => {
 		['group id', 'livetv', 'livetv', '', false]
 	])('%s: %s', (_n, q, group, anchor, advanced) => {
 		const t = findTarget(q);
-		expect(t && { group: t.group.id, anchor: t.anchor, advanced: t.advanced }).toEqual({ group, anchor, advanced });
+		expect(t && { group: t.group.id, anchor: t.anchor, advanced: t.advanced }).toEqual({
+			group,
+			anchor,
+			advanced
+		});
 	});
 
 	it.each(['', '   ', 'no such thing'])('misses %j', (q) => {

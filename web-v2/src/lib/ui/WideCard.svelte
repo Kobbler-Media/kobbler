@@ -13,16 +13,30 @@
 	onfocus={() => onfocusitem?.(tile)}
 	aria-label={[tile.title, tile.meta].filter(Boolean).join(', ')}
 >
-	<Art src={tile.backdrop ?? tile.poster} alt="" ratio="16 / 9" seed={tile.title} position="50% 25%" />
+	<Art
+		src={tile.backdrop ?? tile.poster}
+		alt=""
+		ratio="16 / 9"
+		seed={tile.title}
+		position="50% 25%"
+	/>
 	<span class="scrim">
 		{#if tile.logo && !logoFailed}
-			<img class="logo" src={tile.logo} alt={tile.title} loading="lazy" onerror={() => (logoFailed = true)} />
+			<img
+				class="logo"
+				src={tile.logo}
+				alt={tile.title}
+				loading="lazy"
+				onerror={() => (logoFailed = true)}
+			/>
 		{:else}
 			<span class="t">{tile.title}</span>
 		{/if}
 		{#if tile.meta}<span class="m">{tile.meta}</span>{/if}
 	</span>
-	{#if tile.progress != null}<span class="bar"><span style:width="{Math.max(2, tile.progress)}%"></span></span>{/if}
+	{#if tile.progress != null}<span class="bar">
+			<span style:width="{Math.max(2, tile.progress)}%"></span>
+		</span>{/if}
 </a>
 
 <style>
@@ -34,7 +48,9 @@
 		border-radius: 12px;
 		overflow: hidden;
 		scroll-snap-align: start;
-		transition: transform 0.2s var(--ease), box-shadow 0.2s;
+		transition:
+			transform 0.2s var(--ease),
+			box-shadow 0.2s;
 	}
 	.wide:hover,
 	.wide:focus-visible {
@@ -49,7 +65,12 @@
 		justify-content: flex-end;
 		gap: 4px;
 		padding: 14px 14px 16px;
-		background: linear-gradient(to top, rgba(10, 8, 6, 0.88), rgba(10, 8, 6, 0.25) 55%, transparent 75%);
+		background: linear-gradient(
+			to top,
+			rgba(10, 8, 6, 0.88),
+			rgba(10, 8, 6, 0.25) 55%,
+			transparent 75%
+		);
 		color: var(--cover-text);
 	}
 	.logo {

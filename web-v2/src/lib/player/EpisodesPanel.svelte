@@ -23,10 +23,18 @@
 	<ol>
 		{#each playable as ep (ep.id)}
 			<li>
-				<a href={hrefFor(ep)} aria-current={ep.id === currentId ? 'true' : undefined} data-sveltekit-replacestate>
+				<a
+					href={hrefFor(ep)}
+					aria-current={ep.id === currentId ? 'true' : undefined}
+					data-sveltekit-replacestate
+				>
 					<span class="still"><Art src={ep.still_url} ratio="16/9" seed={ep.id} /></span>
 					<span class="text">
-						<small>{episodeLabel(`E${ep.episode_identifier}`) ?? ep.episode_identifier}{ep.watched ? ' · Watched' : ''}</small>
+						<small>
+							{episodeLabel(`E${ep.episode_identifier}`) ?? ep.episode_identifier}{ep.watched
+								? ' · Watched'
+								: ''}
+						</small>
 						<span>{ep.title ?? `Episode ${ep.episode_identifier}`}</span>
 					</span>
 				</a>

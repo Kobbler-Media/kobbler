@@ -15,7 +15,9 @@
 
 <header class="topbar" class:solid class:detail={!!shell.back}>
 	{#if shell.back}
-		<a class="back icon-btn" href={shell.back.href} aria-label="Back to {shell.back.label}"><ChevronLeft size={22} /></a>
+		<a class="back icon-btn" href={shell.back.href} aria-label="Back to {shell.back.label}">
+			<ChevronLeft size={22} />
+		</a>
 	{/if}
 	<button class="search" onclick={() => ui.openPalette()} aria-label="Search or ask kobbler">
 		<Search size={18} aria-hidden="true" />
@@ -27,7 +29,11 @@
 		{#if solid && title}{@render title()}{/if}
 	</div>
 
-	<a class="icon-btn ringed bell" href={link('/notifications')} aria-label="Notifications{status.unread ? `, ${status.unread} unread` : ''}">
+	<a
+		class="icon-btn ringed bell"
+		href={link('/notifications')}
+		aria-label="Notifications{status.unread ? `, ${status.unread} unread` : ''}"
+	>
 		<Bell size={20} />
 		{#if status.unread}<span class="count">{status.unread > 9 ? '9+' : status.unread}</span>{/if}
 	</a>

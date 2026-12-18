@@ -19,7 +19,9 @@
 </script>
 
 <header class="top">
-	<a class="icon-btn" href={backHref} aria-label={backLabel} title={backLabel} onclick={onBack}><ChevronLeft size={24} /></a>
+	<a class="icon-btn" href={backHref} aria-label={backLabel} title={backLabel} onclick={onBack}>
+		<ChevronLeft size={24} />
+	</a>
 	<div class="titles">
 		<h1>{title}</h1>
 		{#if subtitle}<p>{subtitle}</p>{/if}
@@ -36,7 +38,14 @@
 		</button>
 	{/if}
 	{#if onPip}
-		<button class="icon-btn" class:on={pip} aria-label="Picture in picture" aria-pressed={pip} title="Picture in picture" onclick={onPip}>
+		<button
+			class="icon-btn"
+			class:on={pip}
+			aria-label="Picture in picture"
+			aria-pressed={pip}
+			title="Picture in picture"
+			onclick={onPip}
+		>
 			<PictureInPicture size={22} />
 		</button>
 	{/if}

@@ -1,7 +1,17 @@
 <script lang="ts">
 	import Check from '@lucide/svelte/icons/check';
-	import { approveCastVoice, removeCastVoiceChange, unapproveCastVoice, updateCastVoice } from '#lib/api/cast.js';
-	import type { BookCastCharacter, BookCastPresetChoice, BookCastTake, BookCastVoice } from '#lib/api/types.js';
+	import {
+		approveCastVoice,
+		removeCastVoiceChange,
+		unapproveCastVoice,
+		updateCastVoice
+	} from '#lib/api/cast.js';
+	import type {
+		BookCastCharacter,
+		BookCastPresetChoice,
+		BookCastTake,
+		BookCastVoice
+	} from '#lib/api/types.js';
 	import { act } from './castAct.js';
 	import { approval, isDesigned, voiceTitle, type Take } from './castTakes.js';
 	import CastAudition from './CastAudition.svelte';
@@ -25,7 +35,11 @@
 	const approved = $derived(voice.approved_at !== null);
 	const dirty = $derived(description.trim() !== (voice.description ?? ''));
 
-	async function run(work: () => Promise<unknown>, failed: string, done?: string): Promise<boolean> {
+	async function run(
+		work: () => Promise<unknown>,
+		failed: string,
+		done?: string
+	): Promise<boolean> {
 		busy = true;
 		const ok = await act(work, failed, done);
 		busy = false;
@@ -54,7 +68,11 @@
 				type="button"
 				class="btn btn-quiet btn-sm"
 				disabled={busy}
-				onclick={() => run(() => unapproveCastVoice(bookId, character.id, voice.from_chapter), 'Could not take the approval back')}
+				onclick={() =>
+					run(
+						() => unapproveCastVoice(bookId, character.id, voice.from_chapter),
+						'Could not take the approval back'
+					)}
 			>
 				Unapprove
 			</button>
@@ -64,7 +82,12 @@
 				type="button"
 				class="btn btn-quiet btn-sm danger-text"
 				disabled={busy}
-				onclick={() => run(() => removeCastVoiceChange(bookId, character.id, voice.from_chapter), 'Could not remove the voice change', 'Voice change removed')}
+				onclick={() =>
+					run(
+						() => removeCastVoiceChange(bookId, character.id, voice.from_chapter),
+						'Could not remove the voice change',
+						'Voice change removed'
+					)}
 			>
 				Remove change
 			</button>
@@ -83,40 +106,70 @@
 					disabled={busy}
 					onchange={(e) =>
 						run(
-							() => updateCastVoice(bookId, character.id, voice.from_chapter, { preset_id: e.currentTarget.value || null }),
+							() =>
+								updateCastVoice(bookId, character.id, voice.from_chapter, {
+									preset_id: e.currentTarget.value || null
+								}),
 							'Could not change the voice'
 						)}
 				>
-					<option value="">A description{voice.preset_name && designed ? ` (${voice.preset_name})` : ''}</option>
+					<option value="">
+						A description{voice.preset_name && designed ? ` (${voice.preset_name})` : ''}
+					</option>
 					{#each presets as p (p.id)}
 						<option value={p.id}>Preset: {p.name}{p.has_clip ? ' (clone)' : ''}</option>
 					{/each}
 				</select>
 			</label>
 			{#if designed}
-				<textarea class="input" rows="3" bind:value={description} disabled={busy} aria-label="Voice description"></textarea>
+				<textarea
+					class="input"
+					rows="3"
+					bind:value={description}
+					disabled={busy}
+					aria-label="Voice description"></textarea>
 				{#if dirty}
 					<div class="row">
 						<button
 							type="button"
 							class="btn btn-quiet btn-sm"
 							disabled={busy || !description.trim()}
-							onclick={() => run(() => updateCastVoice(bookId, character.id, voice.from_chapter, { description }), 'Could not save the description')}
+							onclick={() =>
+								run(
+									() => updateCastVoice(bookId, character.id, voice.from_chapter, { description }),
+									'Could not save the description'
+								)}
 						>
 							Save description
 						</button>
-						{#if approved}<span class="muted small">Saving takes the approval back; approve a new take after.</span>{/if}
+						{#if approved}<span class="muted small">
+								Saving takes the approval back; approve a new take after.
+							</span>{/if}
 					</div>
 				{/if}
 			{:else if !approved}
 				<div class="row">
-					<button type="button" class="btn btn-primary btn-sm" disabled={busy} onclick={() => approve(null, null, false)}>Approve this preset</button>
+					<button
+						type="button"
+						class="btn btn-primary btn-sm"
+						disabled={busy}
+						onclick={() => approve(null, null, false)}
+					>
+						Approve this preset
+					</button>
 				</div>
 			{/if}
 		</div>
 	</div>
 
-	<CastAudition {bookId} {voice} {designed} {approved} {busy} onApprove={(t, l, cue) => approve(t, l, cue)} />
+	<CastAudition
+		{bookId}
+		{voice}
+		{designed}
+		{approved}
+		{busy}
+		onApprove={(t, l, cue) => approve(t, l, cue)}
+	/>
 </div>
 
 <style>

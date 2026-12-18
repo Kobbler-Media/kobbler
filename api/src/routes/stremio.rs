@@ -978,24 +978,12 @@ async fn build_series_search(
 
     if let Some(s) = show {
         // Show is in library — use its full metadata
-        let identifiers = nats_jobs::TvIdentifiers {
-            tmdb_id: s
-                .identifiers
-                .get("tmdb_id")
-                .and_then(|v| v.as_str())
-                .map(String::from),
-            tvdb_id: s
-                .identifiers
-                .get("tvdb_id")
-                .and_then(|v| v.as_str())
-                .map(String::from),
-            imdb_id: Some(imdb_id.to_string()),
-        };
+        let identifiers = crate::wanted::tv_identifiers::tv_identifiers(&s.identifiers);
 
         // Try to find the specific episode for richer metadata
         let ep = sqlx::query!(
             r#"
-            SELECT e.title, e.air_date, e.season_id
+            SELECT e.id, e.title, e.air_date, e.season_id
             FROM tv_episodes e
             JOIN tv_seasons s ON s.id = e.season_id
             WHERE s.show_id = $1
@@ -1019,13 +1007,19 @@ async fn build_series_search(
                     ..Default::default()
                 });
 
-        let season_premiere = match &ep {
-            Some(e) => crate::repositories::tv_seasons::premiere(&state.pool, e.season_id).await,
-            None => None,
+        let (season_premiere, absolute) = match &ep {
+            Some(e) => (
+                crate::repositories::tv_seasons::premiere(&state.pool, e.season_id).await,
+                crate::repositories::tv_episodes::absolute_numbers(&state.pool, s.id)
+                    .await
+                    .ok()
+                    .and_then(|all| all.get(&e.id).copied()),
+            ),
+            None => (None, None),
         };
 
         let media_want = nats_jobs::MediaWant::TvEpisode {
-            absolute: None,
+            absolute,
             show_name: s.title.clone(),
             season: season_identifier,
             episode: episode_identifier,
@@ -1232,6 +1226,7 @@ async fn resolve_imdb_tv_episode(
             tmdb_id: Some(tmdb_id.clone()),
             tvdb_id: show.identifiers.tvdb_id.clone(),
             imdb_id: Some(imdb_id.to_string()),
+            tvmaze_id: show.identifiers.tvmaze_id.clone(),
         };
 
         let media_want = nats_jobs::MediaWant::TvEpisode {
@@ -1269,6 +1264,7 @@ async fn resolve_imdb_tv_episode(
             tmdb_id: None,
             tvdb_id: result.tvdb_id,
             imdb_id: Some(imdb_id.to_string()),
+            tvmaze_id: Some(result.tvmaze_id),
         };
 
         let media_want = nats_jobs::MediaWant::TvEpisode {
@@ -1308,6 +1304,7 @@ async fn resolve_imdb_tv_episode(
             tmdb_id: None,
             tvdb_id: None,
             imdb_id: Some(imdb_id.to_string()),
+            tvmaze_id: None,
         };
 
         let media_want = nats_jobs::MediaWant::TvEpisode {
@@ -1349,6 +1346,7 @@ async fn resolve_imdb_tv_episode(
         tmdb_id: None,
         tvdb_id: None,
         imdb_id: Some(imdb_id.to_string()),
+        tvmaze_id: None,
     };
 
     let media_want = nats_jobs::MediaWant::TvEpisode {

@@ -1,7 +1,15 @@
 <script lang="ts">
 	import { invalidateAll } from '$app/navigation';
 	import Ellipsis from '@lucide/svelte/icons/ellipsis';
-	import { deleteVoiceClip, deleteVoicePreset, setActivePreset, transcribePresetClip, updateVoicePreset, type TtsVoice, type UserVoicePreset } from '#lib/api/voices.js';
+	import {
+		deleteVoiceClip,
+		deleteVoicePreset,
+		setActivePreset,
+		transcribePresetClip,
+		updateVoicePreset,
+		type TtsVoice,
+		type UserVoicePreset
+	} from '#lib/api/voices.js';
 	import { toasts, Confirm, Menu, advanced } from '@koblibs/ui';
 	import { needsTranscript, presetSummary } from './preset.js';
 
@@ -11,7 +19,13 @@
 		voices,
 		isBreeze,
 		onedit
-	}: { preset: UserVoicePreset; active: boolean; voices: TtsVoice[]; isBreeze: boolean; onedit: () => void } = $props();
+	}: {
+		preset: UserVoicePreset;
+		active: boolean;
+		voices: TtsVoice[];
+		isBreeze: boolean;
+		onedit: () => void;
+	} = $props();
 
 	let menuOpen = $state(false);
 	let busy = $state(false);
@@ -31,7 +45,11 @@
 	}
 
 	const toggleActive = () =>
-		act(() => setActivePreset(active ? null : preset.id), active ? 'Read aloud uses the default voice again' : `Read aloud now uses ${preset.name}`, 'Could not change the voice in use');
+		act(
+			() => setActivePreset(active ? null : preset.id),
+			active ? 'Read aloud uses the default voice again' : `Read aloud now uses ${preset.name}`,
+			'Could not change the voice in use'
+		);
 
 	const transcribe = () =>
 		act(
@@ -59,17 +77,30 @@
 	</div>
 	<div class="actions">
 		{#if needsTranscript(preset, isBreeze)}
-			<button class="btn btn-quiet btn-sm" disabled={busy} onclick={transcribe}>Transcribe clip</button>
+			<button class="btn btn-quiet btn-sm" disabled={busy} onclick={transcribe}>
+				Transcribe clip
+			</button>
 		{:else}
-			<button class="btn btn-quiet btn-sm" disabled={busy} onclick={toggleActive}>{active ? 'Stop using' : 'Use'}</button>
+			<button class="btn btn-quiet btn-sm" disabled={busy} onclick={toggleActive}>
+				{active ? 'Stop using' : 'Use'}
+			</button>
 		{/if}
 		<div class="more">
-			<button class="icon-btn" aria-label="More for {preset.name}" aria-haspopup="menu" aria-expanded={menuOpen} disabled={busy} onclick={() => (menuOpen = !menuOpen)}>
+			<button
+				class="icon-btn"
+				aria-label="More for {preset.name}"
+				aria-haspopup="menu"
+				aria-expanded={menuOpen}
+				disabled={busy}
+				onclick={() => (menuOpen = !menuOpen)}
+			>
 				<Ellipsis size={20} />
 			</button>
 			<Menu open={menuOpen} onClose={() => (menuOpen = false)} label="Voice preset actions">
 				{#if needsTranscript(preset, isBreeze)}
-					<button role="menuitem" onclick={toggleActive}>{active ? 'Stop using for read aloud' : 'Use for read aloud'}</button>
+					<button role="menuitem" onclick={toggleActive}>
+						{active ? 'Stop using for read aloud' : 'Use for read aloud'}
+					</button>
 				{/if}
 				<button role="menuitem" onclick={onedit}>Edit and listen…</button>
 				{#if preset.clip_filename}
@@ -88,7 +119,9 @@
 {#if asking === 'delete'}
 	<Confirm
 		title="Delete {preset.name}?"
-		message={active ? 'Read aloud goes back to the default voice. Its clip is deleted too.' : 'Its settings and voice clip are deleted.'}
+		message={active
+			? 'Read aloud goes back to the default voice. Its clip is deleted too.'
+			: 'Its settings and voice clip are deleted.'}
 		onCancel={() => (asking = null)}
 		onConfirm={async () => {
 			await deleteVoicePreset(preset.id);

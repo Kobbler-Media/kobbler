@@ -14,7 +14,9 @@ export function byFileName<T extends { file_name: string }>(files: readonly T[])
 }
 
 /** Someone who saved an order chose it, so it is not offered back as a mistake. */
-export function offersNameSort<T extends { id: string; file_name: string; order_manual: boolean }>(files: readonly T[]): boolean {
+export function offersNameSort<T extends { id: string; file_name: string; order_manual: boolean }>(
+	files: readonly T[]
+): boolean {
 	return files.length > 1 && !files[0].order_manual && !sameOrder(files, byFileName(files));
 }
 

@@ -16,7 +16,10 @@ describe('changeMyPassword', () => {
 	])('%i shows the server message and keeps the session', async (status, text) => {
 		const signedOut = vi.fn();
 		setUnauthorizedHandler(signedOut);
-		vi.stubGlobal('fetch', vi.fn(async () => new Response(text, { status })));
+		vi.stubGlobal(
+			'fetch',
+			vi.fn(async () => new Response(text, { status }))
+		);
 		await expect(changeMyPassword('old', 'newpassword')).rejects.toThrow(text);
 		expect(signedOut).not.toHaveBeenCalled();
 	});
@@ -25,6 +28,12 @@ describe('changeMyPassword', () => {
 		const f = vi.fn(async () => new Response(null, { status: 204 }));
 		vi.stubGlobal('fetch', f);
 		await changeMyPassword('old', 'newpassword');
-		expect(f).toHaveBeenCalledWith('/api/v1/admin/me/password', expect.objectContaining({ method: 'PUT', body: JSON.stringify({ current_password: 'old', new_password: 'newpassword' }) }));
+		expect(f).toHaveBeenCalledWith(
+			'/api/v1/admin/me/password',
+			expect.objectContaining({
+				method: 'PUT',
+				body: JSON.stringify({ current_password: 'old', new_password: 'newpassword' })
+			})
+		);
 	});
 });

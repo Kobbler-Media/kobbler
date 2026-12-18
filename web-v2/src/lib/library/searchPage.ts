@@ -15,11 +15,18 @@ export interface SearchView {
 
 // Unified search leaves transcripts out (too noisy beside titles), so passages come from their own endpoint.
 export function passageSection(hits: TranscriptSearchResult[]): ResultSection | null {
-	const items = hits.map((h) => toItem({ type: 'transcript', ...h })).filter((i): i is ResultItem => !!i);
+	const items = hits
+		.map((h) => toItem({ type: 'transcript', ...h }))
+		.filter((i): i is ResultItem => !!i);
 	return items.length ? { key: 'passages', label: 'Passages in your books', items, more: 0 } : null;
 }
 
-export function searchView(res: UnifiedSearchResponse, section: string | null, passages: TranscriptSearchResult[] = [], access?: Access): SearchView {
+export function searchView(
+	res: UnifiedSearchResponse,
+	section: string | null,
+	passages: TranscriptSearchResult[] = [],
+	access?: Access
+): SearchView {
 	const shaped = shape(res, 'all', access, Number.POSITIVE_INFINITY);
 	const top = shaped.top;
 	const lines = passageSection(passages);

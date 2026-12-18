@@ -16,10 +16,14 @@
 	let favouritesOnly = $state(false);
 	let list = $state<HTMLUListElement>();
 	const hasFavourites = $derived(channels.some((c) => c.favourite));
-	const shown = $derived(favouritesOnly ? channels.filter((c) => c.favourite || c.id === activeId) : channels);
+	const shown = $derived(
+		favouritesOnly ? channels.filter((c) => c.favourite || c.id === activeId) : channels
+	);
 
 	$effect(() => {
-		list?.querySelector<HTMLButtonElement>('[aria-current="true"]')?.scrollIntoView({ block: 'center' });
+		list
+			?.querySelector<HTMLButtonElement>('[aria-current="true"]')
+			?.scrollIntoView({ block: 'center' });
 	});
 
 	function left(c: LivetvChannel): string | null {
@@ -32,7 +36,13 @@
 	<header>
 		<h2>Channels</h2>
 		{#if hasFavourites}
-			<button class="chip" aria-pressed={favouritesOnly} onclick={() => (favouritesOnly = !favouritesOnly)}>Favourites</button>
+			<button
+				class="chip"
+				aria-pressed={favouritesOnly}
+				onclick={() => (favouritesOnly = !favouritesOnly)}
+			>
+				Favourites
+			</button>
 		{/if}
 		<button class="icon-btn" aria-label="Close channels" onclick={onClose}><X size={22} /></button>
 	</header>

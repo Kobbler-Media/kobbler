@@ -1,7 +1,12 @@
 import { describe, expect, it, vi } from 'vitest';
 import { Scrub, fill, formatClock, sectionAt, sections } from './timeline.js';
 
-const ch = (index: number, start: number, end: number, title: string) => ({ index, start_seconds: start, end_seconds: end, title });
+const ch = (index: number, start: number, end: number, title: string) => ({
+	index,
+	start_seconds: start,
+	end_seconds: end,
+	title
+});
 
 describe('sections', () => {
 	it('one section without chapters', () => {
@@ -9,7 +14,10 @@ describe('sections', () => {
 	});
 
 	it('splits by chapter and stretches the ends to the title', () => {
-		const s = sections([ch(1, 60, 90, 'Intro'), ch(0, 2, 60, 'Cold open'), ch(2, 90, 590, 'Rest')], 600);
+		const s = sections(
+			[ch(1, 60, 90, 'Intro'), ch(0, 2, 60, 'Cold open'), ch(2, 90, 590, 'Rest')],
+			600
+		);
 		expect(s.map((x) => [x.start, x.end, x.title])).toEqual([
 			[0, 60, 'Cold open'],
 			[60, 90, 'Intro'],

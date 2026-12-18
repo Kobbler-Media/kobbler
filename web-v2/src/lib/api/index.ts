@@ -10,24 +10,13 @@
 // types.ts keeps its own shape for internal cross-module use.
 export type { AuthorInput } from './books.js';
 export type { MetadataProvider } from './settings.js';
-export type {
-  DownloadMediaInfo,
-  EnrichedDownload,
-  EnrichedDownloadsResponse
-} from './wanted.js';
+export type { DownloadMediaInfo, EnrichedDownload, EnrichedDownloadsResponse } from './wanted.js';
 export type { DirectoryEntry } from './media-roots.js';
 export type { NotificationTrigger } from './notifications.js';
 
 export { setUnauthorizedHandler } from './config.js';
 
-export {
-  ApiError,
-  apiFetch,
-  buildQueryString,
-  dedup,
-  optionalString,
-  request
-} from './client.js';
+export { ApiError, apiFetch, buildQueryString, dedup, optionalString, request } from './client.js';
 
 export type { ClientCapabilities, HdrFormat } from './capabilities.js';
 export { detectCapabilities } from './capabilities.js';

@@ -11,7 +11,7 @@
 		type KindleAccount,
 		type KindleTarget
 	} from '#lib/api/kindle.js';
-	import { toasts, Confirm, advanced, SettingRow, Switch } from '@koblibs/ui';
+	import { toasts, Confirm, advanced, SettingRow, Switch, errorText } from '@koblibs/ui';
 
 	let { deviceId, initial = null }: { deviceId: string; initial?: KindleAccount | null } = $props();
 
@@ -33,7 +33,7 @@
 		try {
 			account = await getKindleAccount();
 		} catch (e) {
-			loadError = e instanceof Error ? e.message : 'Could not load the Amazon account.';
+			loadError = errorText(e, 'Could not load the Amazon account.');
 		}
 	}
 
@@ -59,7 +59,10 @@
 			await invalidateAll();
 			toasts.show('Amazon account connected');
 		} catch (e) {
-			pasteError = e instanceof Error ? e.message : 'That address did not work. Sign in again and paste the new address.';
+			pasteError = errorText(
+				e,
+				'That address did not work. Sign in again and paste the new address.'
+			);
 		} finally {
 			busy = false;
 		}
@@ -90,8 +93,16 @@
 	async function toggle(t: KindleTarget, enabled: boolean) {
 		try {
 			await updateKindleTarget(t.id, enabled);
-			if (account) account = { ...account, targets: account.targets.map((x) => (x.id === t.id ? { ...x, enabled } : x)) };
-			toasts.show(enabled ? `Books will go to ${t.device_name || t.device_serial}` : `Books will not go to ${t.device_name || t.device_serial}`);
+			if (account)
+				account = {
+					...account,
+					targets: account.targets.map((x) => (x.id === t.id ? { ...x, enabled } : x))
+				};
+			toasts.show(
+				enabled
+					? `Books will go to ${t.device_name || t.device_serial}`
+					: `Books will not go to ${t.device_name || t.device_serial}`
+			);
 		} catch (e) {
 			toasts.error('Could not change that Kindle', e);
 		}
@@ -107,37 +118,77 @@
 {:else if !account.connected}
 	{#if !signInUrl}
 		<SettingRow label="Amazon account" help="Not connected. Connect it to send books to Kindles.">
-			<button class="btn btn-primary btn-sm" disabled={busy} onclick={startConnect}>{busy ? 'Opening…' : 'Connect'}</button>
+			<button class="btn btn-primary btn-sm" disabled={busy} onclick={startConnect}>
+				{busy ? 'Opening…' : 'Connect'}
+			</button>
 		</SettingRow>
 	{:else}
 		<div class="connect">
 			<p>
-				1. <a href={signInUrl} target="_blank" rel="noopener noreferrer">Sign in to Amazon</a> in a new tab.
+				1. <a href={signInUrl} target="_blank" rel="noopener noreferrer">Sign in to Amazon</a> in a new
+				tab.
 			</p>
-			<p>2. When Amazon shows a blank or error page, copy the whole address from the address bar and paste it here.</p>
+			<p>
+				2. When Amazon shows a blank or error page, copy the whole address from the address bar and
+				paste it here.
+			</p>
 			<label class="sr-only" for="kindle-paste-{deviceId}">Address after signing in</label>
-			<input id="kindle-paste-{deviceId}" class="input" placeholder="Paste the address here" bind:value={pasted} disabled={busy} />
+			<input
+				id="kindle-paste-{deviceId}"
+				class="input"
+				placeholder="Paste the address here"
+				bind:value={pasted}
+				disabled={busy}
+			/>
 			{#if pasteError}<p class="err" role="alert">{pasteError}</p>{/if}
 			<div class="buttons">
-				<button class="btn btn-quiet btn-sm" disabled={busy} onclick={() => (signInUrl = '')}>Cancel</button>
-				<button class="btn btn-primary btn-sm" disabled={busy || !pasted.trim()} onclick={finishConnect}>{busy ? 'Connecting…' : 'Connect'}</button>
+				<button class="btn btn-quiet btn-sm" disabled={busy} onclick={() => (signInUrl = '')}>
+					Cancel
+				</button>
+				<button
+					class="btn btn-primary btn-sm"
+					disabled={busy || !pasted.trim()}
+					onclick={finishConnect}
+				>
+					{busy ? 'Connecting…' : 'Connect'}
+				</button>
 			</div>
 		</div>
 	{/if}
 {:else}
-	<SettingRow label="Amazon account" help={advanced.on && account.account_id ? `Connected (${account.account_id})` : 'Connected'}>
-		<button class="btn btn-quiet btn-sm" disabled={busy} onclick={refresh}>{busy ? 'Looking…' : 'Find Kindles'}</button>
+	<SettingRow
+		label="Amazon account"
+		help={advanced.on && account.account_id ? `Connected (${account.account_id})` : 'Connected'}
+	>
+		<button class="btn btn-quiet btn-sm" disabled={busy} onclick={refresh}>
+			{busy ? 'Looking…' : 'Find Kindles'}
+		</button>
 	</SettingRow>
 	{#if account.targets.length === 0}
-		<p class="muted small">No Kindles found yet. Use Find Kindles after registering one to this Amazon account.</p>
+		<p class="muted small">
+			No Kindles found yet. Use Find Kindles after registering one to this Amazon account.
+		</p>
 	{/if}
 	{#each account.targets as t (t.id)}
-		<SettingRow label={t.device_name || t.device_serial} help={advanced.on ? t.device_serial : t.enabled ? 'Gets books picked for this device' : 'Off'}>
-			<Switch checked={t.enabled} label="Send books to {t.device_name || t.device_serial}" onchange={(v) => toggle(t, v)} />
+		<SettingRow
+			label={t.device_name || t.device_serial}
+			help={advanced.on ? t.device_serial : t.enabled ? 'Gets books picked for this device' : 'Off'}
+		>
+			<Switch
+				checked={t.enabled}
+				label="Send books to {t.device_name || t.device_serial}"
+				onchange={(v) => toggle(t, v)}
+			/>
 		</SettingRow>
 	{/each}
 	<SettingRow label="Disconnect Amazon account" help="Stops sending books to every Kindle.">
-		<button class="btn btn-quiet btn-sm danger-text" disabled={busy} onclick={() => (confirmDisconnect = true)}>Disconnect</button>
+		<button
+			class="btn btn-quiet btn-sm danger-text"
+			disabled={busy}
+			onclick={() => (confirmDisconnect = true)}
+		>
+			Disconnect
+		</button>
 	</SettingRow>
 {/if}
 

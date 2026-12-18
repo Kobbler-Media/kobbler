@@ -35,20 +35,40 @@
 <Row
 	title={jobTitle(job)}
 	{href}
-	sub={joinMeta(job.display?.subtitle, jobTypeNote(job), job.entity_type && href ? entityLabel(job.entity_type) : null, job.scheduled ? 'Routine' : null, ago(job.completed_at ?? job.started_at ?? job.created_at))}
+	sub={joinMeta(
+		job.display?.subtitle,
+		jobTypeNote(job),
+		job.entity_type && href ? entityLabel(job.entity_type) : null,
+		job.scheduled ? 'Routine' : null,
+		ago(job.completed_at ?? job.started_at ?? job.created_at)
+	)}
 	art={job.display?.image_url}
 	noArt={!job.display?.image_url}
 	tone={job.status === 'failed' ? 'bad' : undefined}
 >
 	{#if job.status === 'running' && job.progress}
-		<div class="bar" role="progressbar" aria-label="Progress" aria-valuenow={Math.round(job.progress)} aria-valuemin={0} aria-valuemax={100}><span style:width="{job.progress}%"></span></div>
+		<div
+			class="bar"
+			role="progressbar"
+			aria-label="Progress"
+			aria-valuenow={Math.round(job.progress)}
+			aria-valuemin={0}
+			aria-valuemax={100}
+		>
+			<span style:width="{job.progress}%"></span>
+		</div>
 	{/if}
-	{#if job.error}<div class="error">{job.error}</div>{:else if summary}<div class="muted">{summary}</div>{/if}
+	{#if job.error}<div class="error">{job.error}</div>{:else if summary}<div class="muted">
+			{summary}
+		</div>{/if}
 	{#if details}
 		<dl>
-			<dt>Queued</dt><dd>{stamp(job.created_at)}</dd>
-			{#if job.started_at}<dt>Started</dt><dd>{stamp(job.started_at)}</dd>{/if}
-			{#if job.completed_at}<dt>Finished</dt><dd>{stamp(job.completed_at)}</dd>{/if}
+			<dt>Queued</dt>
+			<dd>{stamp(job.created_at)}</dd>
+			{#if job.started_at}<dt>Started</dt>
+				<dd>{stamp(job.started_at)}</dd>{/if}
+			{#if job.completed_at}<dt>Finished</dt>
+				<dd>{stamp(job.completed_at)}</dd>{/if}
 		</dl>
 		{#if Object.keys(job.payload ?? {}).length}<pre>{prettyJson(job.payload)}</pre>{/if}
 		{#if job.result}<pre>{prettyJson(job.result)}</pre>{/if}
@@ -56,16 +76,41 @@
 	{#snippet pill()}<StatusPill label={sp.label} tone={sp.tone} />{/snippet}
 	{#snippet actions()}
 		{#if isActive(job.status)}
-			<button class="btn btn-quiet btn-sm" disabled={busy} onclick={() => act(() => api.cancelJob(job.id), 'Job cancelled', 'Could not cancel the job')}>Cancel</button>
+			<button
+				class="btn btn-quiet btn-sm"
+				disabled={busy}
+				onclick={() =>
+					act(() => api.cancelJob(job.id), 'Job cancelled', 'Could not cancel the job')}
+			>
+				Cancel
+			</button>
 		{:else if job.status === 'failed'}
-			<button class="btn btn-quiet btn-sm" disabled={busy} onclick={() => act(() => api.retryJob(job.id), 'Job queued again', 'Could not retry the job')}>Retry</button>
+			<button
+				class="btn btn-quiet btn-sm"
+				disabled={busy}
+				onclick={() =>
+					act(() => api.retryJob(job.id), 'Job queued again', 'Could not retry the job')}
+			>
+				Retry
+			</button>
 		{/if}
 		<MoreMenu label="More for {jobTitle(job)}" disabled={busy}>
-			<button role="menuitem" onclick={() => (details = !details)}>{details ? 'Hide details' : 'Show details'}</button>
-			{#if href}<a role="menuitem" {href}>Open {entityLabel(job.entity_type ?? '').toLowerCase()}</a>{/if}
+			<button role="menuitem" onclick={() => (details = !details)}>
+				{details ? 'Hide details' : 'Show details'}
+			</button>
+			{#if href}<a role="menuitem" {href}>
+					Open {entityLabel(job.entity_type ?? '').toLowerCase()}
+				</a>{/if}
 			{#if !isActive(job.status)}
 				<hr />
-				<button role="menuitem" class="danger" onclick={() => act(() => api.deleteJob(job.id), 'Removed from the list', 'Could not remove the job')}>Remove from list</button>
+				<button
+					role="menuitem"
+					class="danger"
+					onclick={() =>
+						act(() => api.deleteJob(job.id), 'Removed from the list', 'Could not remove the job')}
+				>
+					Remove from list
+				</button>
 			{/if}
 		</MoreMenu>
 	{/snippet}

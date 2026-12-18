@@ -17,7 +17,10 @@ const V1: Record<string, (id: string) => string> = {
 };
 
 /** The v2 page for an entity the API names by type and id, or null when there is none. */
-export function entityHref(type: string | null | undefined, id: string | null | undefined): string | null {
+export function entityHref(
+	type: string | null | undefined,
+	id: string | null | undefined
+): string | null {
 	if (!type || !id) return null;
 	const v1 = V1[type];
 	return v1 ? appLink(v1(id)) : null;

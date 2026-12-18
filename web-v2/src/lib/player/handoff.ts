@@ -23,6 +23,7 @@ export function judgeHandoff(p: WatchProgress, c: HandoffContext): 'offer' | 'ab
 	if (!c.scopeId || p.scope_id !== c.scopeId || p.client_id === c.clientId) return 'ignore';
 	const savedAt = Date.parse(p.saved_at);
 	if (!(savedAt > c.since) || c.playing) return 'ignore';
-	if (p.media_id === c.mediaId && Math.abs(p.position_seconds - c.position) < MIN_DELTA_SECONDS) return 'absorb';
+	if (p.media_id === c.mediaId && Math.abs(p.position_seconds - c.position) < MIN_DELTA_SECONDS)
+		return 'absorb';
 	return 'offer';
 }

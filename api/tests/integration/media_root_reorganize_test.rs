@@ -166,3 +166,29 @@ async fn a_preview_reports_the_collision_it_would_skip() {
     assert!(a.exists() && b.exists());
     assert!(!rig.target().exists());
 }
+
+#[tokio::test]
+async fn a_renamed_file_still_plays_from_its_title() {
+    let rig = Rig::new().await;
+    let a = rig.add("a.mkv", "film").await;
+    sqlx::query(
+        "INSERT INTO movie_files (id, movie_id, file_path, format, available) VALUES ($1, $2, $3, 'MKV', TRUE)",
+    )
+    .bind(Uuid::now_v7())
+    .bind(rig.movie)
+    .bind(a.to_string_lossy().to_string())
+    .execute(&rig.server.pool)
+    .await
+    .unwrap();
+
+    let result = rig.reorganize(false).await;
+
+    assert_eq!(result["renamed"], 1, "{result}");
+    let played: String =
+        sqlx::query_scalar("SELECT file_path FROM movie_files WHERE movie_id = $1")
+            .bind(rig.movie)
+            .fetch_one(&rig.server.pool)
+            .await
+            .unwrap();
+    assert_eq!(played, rig.target().to_string_lossy());
+}

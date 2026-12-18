@@ -757,3 +757,75 @@ async fn kids_profile_has_no_activity_log() {
         .await
         .assert_ok();
 }
+
+async fn seed_two_episode_season(server: &TestServer, show_id: Uuid) -> (Uuid, Uuid, Uuid) {
+    let season_id = Uuid::new_v4();
+    sqlx::query(
+        "INSERT INTO tv_seasons (id, show_id, season_identifier, season_sort_order) VALUES ($1, $2, '1', 1)",
+    )
+    .bind(season_id)
+    .bind(show_id)
+    .execute(&server.pool)
+    .await
+    .unwrap();
+    let mut episodes = Vec::new();
+    for n in 1..=2 {
+        let episode_id = Uuid::new_v4();
+        sqlx::query(
+            "INSERT INTO tv_episodes (id, season_id, episode_identifier, episode_sort_order)
+             VALUES ($1, $2, $3, $3::int)",
+        )
+        .bind(episode_id)
+        .bind(season_id)
+        .bind(n.to_string())
+        .execute(&server.pool)
+        .await
+        .unwrap();
+        create_stub_episode_file(&server.pool, episode_id).await;
+        episodes.push(episode_id);
+    }
+    (season_id, episodes[0], episodes[1])
+}
+
+/// Every per-title read answers a Kids profile as if a blocked title did not exist, while
+/// the same route still works for an adult. Books carry no rating and sports are refused
+/// wholesale, so movies and TV are the whole surface.
+#[tokio::test]
+async fn kids_profile_cannot_read_any_detail_of_a_blocked_title() {
+    let server = TestServer::start_api_only().await;
+    let kids = kids_client(&server, "kid@test.com").await;
+    let adult = create_user_client(&server, "parent@test.com", "viewer").await;
+    let gore = seed_movie(&server, "Gorefest", Some("R"), &[], None).await;
+    let show = seed_show(&server, "Late Night", Some("TV-MA"), &[], None).await;
+    let (season, first, _last) = seed_two_episode_season(&server, show).await;
+
+    let movie = format!("/api/v1/admin/movies/{gore}");
+    let shows = format!("/api/v1/admin/tv/shows/{show}");
+    let ep = format!("/api/v1/admin/tv/episodes/{first}");
+    let paths = [
+        movie.clone(),
+        format!("{movie}/files"),
+        format!("{movie}/tracks"),
+        format!("{movie}/watch-state"),
+        format!("{movie}/extras"),
+        format!("{movie}/releases"),
+        shows.clone(),
+        format!("{shows}/rating"),
+        format!("/api/v1/admin/tv/seasons/{season}"),
+        ep.clone(),
+        format!("{ep}/next"),
+        format!("{ep}/cast"),
+        format!("{ep}/files"),
+        format!("{ep}/tracks"),
+        format!("{ep}/watch-state"),
+        format!("{ep}/releases"),
+    ];
+    let mut leaks = Vec::new();
+    for path in &paths {
+        let (kid, grown) = (kids.get(path).await.status, adult.get(path).await.status);
+        if kid != StatusCode::NOT_FOUND || grown == StatusCode::NOT_FOUND {
+            leaks.push(format!("GET {path}: kids {kid}, adult {grown}"));
+        }
+    }
+    assert!(leaks.is_empty(), "{leaks:#?}");
+}

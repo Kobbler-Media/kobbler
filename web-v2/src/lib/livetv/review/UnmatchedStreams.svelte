@@ -1,5 +1,10 @@
 <script lang="ts">
-	import { assignIptvUnmatched, createChannelFromUnmatched, dismissIptvUnmatched, getIptvUnmatched } from '#lib/api/iptv.js';
+	import {
+		assignIptvUnmatched,
+		createChannelFromUnmatched,
+		dismissIptvUnmatched,
+		getIptvUnmatched
+	} from '#lib/api/iptv.js';
 	import type { IptvUnmatchedSource } from '#lib/api/types.js';
 	import ChannelLogo from '#lib/livetv/ChannelLogo.svelte';
 	import MoreMenu from '#lib/manage/MoreMenu.svelte';
@@ -7,9 +12,11 @@
 	import AssignStreamDialog from './AssignStreamDialog.svelte';
 	import { matchLabel, streamMeta, UNMATCHED_PAGE, type UnmatchedPage } from './unmatched.js';
 
-
 	// Provider names come from an admin-only list, so managers see streams without them.
-	let { unmatched, providers = [] }: { unmatched: UnmatchedPage; providers?: { id: string; name: string }[] } = $props();
+	let {
+		unmatched,
+		providers = []
+	}: { unmatched: UnmatchedPage; providers?: { id: string; name: string }[] } = $props();
 
 	let items = $state<IptvUnmatchedSource[]>([]);
 	let total = $state(0);
@@ -24,7 +31,12 @@
 	const providerName = (id: string) => providers.find((p) => p.id === id)?.name;
 	const label = (s: IptvUnmatchedSource) => s.name ?? 'Unnamed stream';
 
-	async function act(s: IptvUnmatchedSource, run: () => Promise<unknown>, ok: string, fail: string) {
+	async function act(
+		s: IptvUnmatchedSource,
+		run: () => Promise<unknown>,
+		ok: string,
+		fail: string
+	) {
 		busy = s.id;
 		try {
 			await run();
@@ -40,11 +52,26 @@
 	}
 
 	const assign = (s: IptvUnmatchedSource, ch: { id: string; name: string }) =>
-		act(s, () => assignIptvUnmatched(s.id, ch.id), `Added ${label(s)} to ${ch.name}`, `Could not add ${label(s)} to ${ch.name}`);
+		act(
+			s,
+			() => assignIptvUnmatched(s.id, ch.id),
+			`Added ${label(s)} to ${ch.name}`,
+			`Could not add ${label(s)} to ${ch.name}`
+		);
 	const create = (s: IptvUnmatchedSource) =>
-		act(s, () => createChannelFromUnmatched(s.id), `Made ${label(s)} a channel`, `Could not make ${label(s)} a channel`).catch(() => {});
+		act(
+			s,
+			() => createChannelFromUnmatched(s.id),
+			`Made ${label(s)} a channel`,
+			`Could not make ${label(s)} a channel`
+		).catch(() => {});
 	const dismiss = (s: IptvUnmatchedSource) =>
-		act(s, () => dismissIptvUnmatched(s.id), `Dismissed ${label(s)}`, `Could not dismiss ${label(s)}`).catch(() => {});
+		act(
+			s,
+			() => dismissIptvUnmatched(s.id),
+			`Dismissed ${label(s)}`,
+			`Could not dismiss ${label(s)}`
+		).catch(() => {});
 
 	async function more() {
 		loadingMore = true;
@@ -61,7 +88,11 @@
 	}
 </script>
 
-<SectionCard id="iptvUnmatched" title="Unmatched streams" help="Streams your IPTV sources send that did not match a channel. Add each one to a channel, make it a channel of its own, or dismiss it.">
+<SectionCard
+	id="iptvUnmatched"
+	title="Unmatched streams"
+	help="Streams your IPTV sources send that did not match a channel. Add each one to a channel, make it a channel of its own, or dismiss it."
+>
 	{#snippet actions()}
 		{#if total}<span class="count">{total} to review</span>{/if}
 	{/snippet}
@@ -70,23 +101,41 @@
 	{:else}
 		<ul>
 			{#each items as s (s.id)}
-				{@const suggestion = s.suggested_channel_id ? unmatched.suggested[s.suggested_channel_id] : undefined}
+				{@const suggestion = s.suggested_channel_id
+					? unmatched.suggested[s.suggested_channel_id]
+					: undefined}
 				<li class:busy={busy === s.id}>
 					<ChannelLogo name={label(s)} logo={s.icon_url} size={44} />
 					<div class="text">
 						<strong>{label(s)}</strong>
 						<span class="muted">{streamMeta(s, providerName(s.provider_id))}</span>
-						{#if suggestion}<span class="hint">{matchLabel(s.suggested_confidence)}: {suggestion}</span>{/if}
+						{#if suggestion}<span class="hint">
+								{matchLabel(s.suggested_confidence)}: {suggestion}
+							</span>{/if}
 					</div>
 					<div class="acts">
 						{#if suggestion && s.suggested_channel_id}
 							{@const id = s.suggested_channel_id}
-							<button class="btn btn-ghost btn-sm" disabled={busy === s.id} onclick={() => assign(s, { id, name: suggestion }).catch(() => {})}>Add to {suggestion}</button>
+							<button
+								class="btn btn-ghost btn-sm"
+								disabled={busy === s.id}
+								onclick={() => assign(s, { id, name: suggestion }).catch(() => {})}
+							>
+								Add to {suggestion}
+							</button>
 						{:else}
-							<button class="btn btn-ghost btn-sm" disabled={busy === s.id} onclick={() => (picking = s)}>Add to a channel…</button>
+							<button
+								class="btn btn-ghost btn-sm"
+								disabled={busy === s.id}
+								onclick={() => (picking = s)}
+							>
+								Add to a channel…
+							</button>
 						{/if}
 						<MoreMenu label="More for {label(s)}" disabled={busy === s.id}>
-							{#if suggestion}<button role="menuitem" onclick={() => (picking = s)}>Add to another channel…</button>{/if}
+							{#if suggestion}<button role="menuitem" onclick={() => (picking = s)}>
+									Add to another channel…
+								</button>{/if}
 							<button role="menuitem" onclick={() => create(s)}>Make it a new channel</button>
 							<hr />
 							<button role="menuitem" onclick={() => dismiss(s)}>Dismiss</button>
@@ -96,14 +145,22 @@
 			{/each}
 		</ul>
 		{#if total > items.length}
-			<div class="more"><button class="btn btn-quiet btn-sm" disabled={loadingMore} onclick={more}>Show more streams</button></div>
+			<div class="more">
+				<button class="btn btn-quiet btn-sm" disabled={loadingMore} onclick={more}>
+					Show more streams
+				</button>
+			</div>
 		{/if}
 	{/if}
 </SectionCard>
 
 {#if picking}
 	{@const s = picking}
-	<AssignStreamDialog stream={label(s)} onClose={() => (picking = null)} onAssign={(ch) => assign(s, ch)} />
+	<AssignStreamDialog
+		stream={label(s)}
+		onClose={() => (picking = null)}
+		onAssign={(ch) => assign(s, ch)}
+	/>
 {/if}
 
 <style>

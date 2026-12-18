@@ -1,8 +1,23 @@
 import { describe, expect, it } from 'vitest';
 import type { IdentifyResult } from '#lib/api/identify.js';
-import { flipSource, manualCandidate, resultKey, selection, sourceList, toggle, type PickState } from './pick.js';
+import {
+	flipSource,
+	manualCandidate,
+	resultKey,
+	selection,
+	sourceList,
+	toggle,
+	type PickState
+} from './pick.js';
 
-function result(kind: IdentifyResult['kind'], title: string, year: number | null, sources: [string, string][], ids: Record<string, string> = {}, extra: Partial<IdentifyResult> = {}): IdentifyResult {
+function result(
+	kind: IdentifyResult['kind'],
+	title: string,
+	year: number | null,
+	sources: [string, string][],
+	ids: Record<string, string> = {},
+	extra: Partial<IdentifyResult> = {}
+): IdentifyResult {
 	return {
 		kind,
 		title,
@@ -14,22 +29,60 @@ function result(kind: IdentifyResult['kind'], title: string, year: number | null
 		duration_seconds: null,
 		page_count: null,
 		identifiers: { ...Object.fromEntries(sources.map(([p, id]) => [`${p}_id`, id])), ...ids },
-		sources: sources.map(([provider, provider_id]) => ({ provider, provider_id, title, year, description: null, art: `${provider}.jpg` })),
+		sources: sources.map(([provider, provider_id]) => ({
+			provider,
+			provider_id,
+			title,
+			year,
+			description: null,
+			art: `${provider}.jpg`
+		})),
 		related: false,
 		library_id: null,
 		...extra
 	};
 }
 
-const sev = result('tv', 'Severance', 2022, [['tmdb', '95396'], ['omdb', 'tt1']], { imdb_id: 'tt1' });
+const sev = result(
+	'tv',
+	'Severance',
+	2022,
+	[
+		['tmdb', '95396'],
+		['omdb', 'tt1']
+	],
+	{ imdb_id: 'tt1' }
+);
 const sevTvdb = result('tv', 'Severance', 2022, [['tvdb', '371980']]);
 const sevMovie = result('movie', 'Severance', 2006, [['tmdb', '9846']]);
-const phm = result('book', 'Project Hail Mary', 2021, [['hardcover', 'h1'], ['openlibrary', 'o1']], { isbn: '978' }, { authors: ['Andy Weir'] });
-const phmAudio = result('audiobook', 'Project Hail Mary', 2021, [['audnexus', 'B0']], { asin: 'B0' }, { narrator: 'Ray Porter' });
+const phm = result(
+	'book',
+	'Project Hail Mary',
+	2021,
+	[
+		['hardcover', 'h1'],
+		['openlibrary', 'o1']
+	],
+	{ isbn: '978' },
+	{ authors: ['Andy Weir'] }
+);
+const phmAudio = result(
+	'audiobook',
+	'Project Hail Mary',
+	2021,
+	[['audnexus', 'B0']],
+	{ asin: 'B0' },
+	{ narrator: 'Ray Porter' }
+);
 const martian = result('book', 'The Martian', 2014, [['hardcover', 'h2']]);
 const all = [sev, sevTvdb, sevMovie, phm, phmAudio, martian];
 
-const state = (picks: IdentifyResult[], extra: Partial<PickState> = {}): PickState => ({ picks: picks.map(resultKey), dropped: {}, detailsFrom: null, ...extra });
+const state = (picks: IdentifyResult[], extra: Partial<PickState> = {}): PickState => ({
+	picks: picks.map(resultKey),
+	dropped: {},
+	detailsFrom: null,
+	...extra
+});
 
 describe('selection', () => {
 	it('is empty with nothing picked', () => {
@@ -39,7 +92,12 @@ describe('selection', () => {
 	it('links every source of every pick, first one supplying details', () => {
 		const s = selection(all, state([sev, sevTvdb]))!;
 		expect(s.sources.map((x) => x.provider)).toEqual(['tmdb', 'omdb', 'tvdb']);
-		expect(s.identifiers).toEqual({ tmdb_id: '95396', omdb_id: 'tt1', imdb_id: 'tt1', tvdb_id: '371980' });
+		expect(s.identifiers).toEqual({
+			tmdb_id: '95396',
+			omdb_id: 'tt1',
+			imdb_id: 'tt1',
+			tvdb_id: '371980'
+		});
 		expect(s.primary.provider).toBe('tmdb');
 		expect(s.clash).toBe(false);
 	});
@@ -70,7 +128,12 @@ describe('selection', () => {
 	it('knows a book and its recording', () => {
 		const s = selection(all, state([phm, phmAudio]))!;
 		expect(s.bookAndRecording).toBe(true);
-		expect(s.identifiers).toMatchObject({ isbn: '978', asin: 'B0', hardcover_id: 'h1', audnexus_id: 'B0' });
+		expect(s.identifiers).toMatchObject({
+			isbn: '978',
+			asin: 'B0',
+			hardcover_id: 'h1',
+			audnexus_id: 'B0'
+		});
 		expect(s.primary.authors).toEqual(['Andy Weir']);
 	});
 
@@ -110,7 +173,14 @@ describe('sourceList', () => {
 describe('manualCandidate', () => {
 	it('names the details source and carries the rest as identifiers', () => {
 		const c = manualCandidate(selection(all, state([sev, sevTvdb], { detailsFrom: 'tvdb' }))!);
-		expect(c).toEqual({ provider: 'tvdb', provider_id: '371980', title: 'Severance', year: 2022, identifiers: { tmdb_id: '95396', omdb_id: 'tt1', imdb_id: 'tt1' }, poster_url: 'tvdb.jpg' });
+		expect(c).toEqual({
+			provider: 'tvdb',
+			provider_id: '371980',
+			title: 'Severance',
+			year: 2022,
+			identifiers: { tmdb_id: '95396', omdb_id: 'tt1', imdb_id: 'tt1' },
+			poster_url: 'tvdb.jpg'
+		});
 	});
 
 	it('gives books a cover and authors', () => {

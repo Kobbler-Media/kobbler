@@ -9,13 +9,17 @@ export function lineDiff(a: string, b: string): DiffLine[] {
 	const x = a ? a.split('\n') : [];
 	const y = b ? b.split('\n') : [];
 	if (x.length * y.length > 4_000_000) {
-		return [...x.map((t) => ({ op: '-' as const, text: t })), ...y.map((t) => ({ op: '+' as const, text: t }))];
+		return [
+			...x.map((t) => ({ op: '-' as const, text: t })),
+			...y.map((t) => ({ op: '+' as const, text: t }))
+		];
 	}
 	const n = x.length;
 	const m = y.length;
 	const lcs: number[][] = Array.from({ length: n + 1 }, () => new Array(m + 1).fill(0));
 	for (let i = n - 1; i >= 0; i--)
-		for (let j = m - 1; j >= 0; j--) lcs[i][j] = x[i] === y[j] ? lcs[i + 1][j + 1] + 1 : Math.max(lcs[i + 1][j], lcs[i][j + 1]);
+		for (let j = m - 1; j >= 0; j--)
+			lcs[i][j] = x[i] === y[j] ? lcs[i + 1][j + 1] + 1 : Math.max(lcs[i + 1][j], lcs[i][j + 1]);
 	const out: DiffLine[] = [];
 	let i = 0;
 	let j = 0;
@@ -54,10 +58,19 @@ export function prettyJson(input: string | object | null | undefined, sorted = f
 }
 
 const METHODS = new Set(['GET', 'POST', 'PUT', 'PATCH', 'DELETE']);
-const SEVERITY: Record<string, string> = { info: 'info', warn: 'warning', warning: 'warning', error: 'error' };
+const SEVERITY: Record<string, string> = {
+	info: 'info',
+	warn: 'warning',
+	warning: 'warning',
+	error: 'error'
+};
 
 /** "GET error sync" → method GET, severity error, path "sync". */
-export function parseProxyFilter(text: string): { path?: string; method?: string; severity?: string } {
+export function parseProxyFilter(text: string): {
+	path?: string;
+	method?: string;
+	severity?: string;
+} {
 	const path: string[] = [];
 	let method: string | undefined;
 	let severity: string | undefined;
@@ -79,7 +92,7 @@ export function upstreamCurl(log: {
 	request_body: string | null;
 }): string | null {
 	if (!log.upstream_url) return null;
-	let host = '';
+	let host: string;
 	try {
 		host = new URL(log.upstream_url).host;
 	} catch {

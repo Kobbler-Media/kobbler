@@ -32,7 +32,12 @@
 			.catch(() => {});
 	});
 
-	const show = $derived(!dismissed && offer?.file_id && offer.seconds != null && Math.abs(globalFor(offer.file_id, offer.seconds) - current) > 30);
+	const show = $derived(
+		!dismissed &&
+			offer?.file_id &&
+			offer.seconds != null &&
+			Math.abs(globalFor(offer.file_id, offer.seconds) - current) > 30
+	);
 </script>
 
 {#if show && offer}
@@ -49,8 +54,10 @@
 				onclick={() => {
 					dismissed = true;
 					onlisten({ fileId: offer!.file_id!, seconds: offer!.seconds! });
-				}}>Listen from there</button
+				}}
 			>
+				Listen from there
+			</button>
 		</div>
 	</aside>
 {/if}

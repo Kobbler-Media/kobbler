@@ -1,5 +1,5 @@
 <script lang="ts">
-	import { Modal, toasts } from '@koblibs/ui';
+	import { Modal, toasts, errorText } from '@koblibs/ui';
 
 	type Target = { id: string; title: string; detail?: string | null };
 
@@ -34,7 +34,7 @@
 		try {
 			results = await find(query.trim());
 		} catch (err) {
-			error = err instanceof Error ? err.message : 'Search failed';
+			error = errorText(err, 'Search failed');
 		} finally {
 			searching = false;
 		}
@@ -57,7 +57,9 @@
 	<p class="muted hint">{hint}</p>
 	<form onsubmit={search}>
 		<input class="input" bind:value={query} {placeholder} aria-label={placeholder} />
-		<button class="btn btn-primary" type="submit" disabled={searching || !query.trim()}>Search</button>
+		<button class="btn btn-primary" type="submit" disabled={searching || !query.trim()}>
+			Search
+		</button>
 	</form>
 	{#if error}
 		<p class="err" role="alert">{error}</p>
@@ -73,7 +75,9 @@
 						<strong>{t.title}</strong>
 						{#if t.detail}<span class="muted">{t.detail}</span>{/if}
 					</div>
-					<button class="btn btn-quiet btn-sm" disabled={!!moving} onclick={() => pick(t)}>{moving === t.id ? 'Moving…' : 'Move here'}</button>
+					<button class="btn btn-quiet btn-sm" disabled={!!moving} onclick={() => pick(t)}>
+						{moving === t.id ? 'Moving…' : 'Move here'}
+					</button>
 				</li>
 			{/each}
 		</ul>

@@ -23,7 +23,9 @@
 		try {
 			await updateUser(u.id, { is_kids: v });
 			await invalidateAll();
-			toasts.show(v ? `${userName(u)} now has a kids profile` : `${userName(u)} no longer has a kids profile`);
+			toasts.show(
+				v ? `${userName(u)} now has a kids profile` : `${userName(u)} no longer has a kids profile`
+			);
 		} catch (e) {
 			toasts.error('Could not change the kids profile', e);
 		}
@@ -39,7 +41,9 @@
 
 <SectionCard {...section('users')}>
 	{#snippet actions()}
-		<button class="btn btn-primary btn-sm" onclick={() => (editing = 'new')}><Plus size={16} /> Add person</button>
+		<button class="btn btn-primary btn-sm" onclick={() => (editing = 'new')}>
+			<Plus size={16} /> Add person
+		</button>
 	{/snippet}
 	{#each sorted as u (u.id)}
 		{@const isMe = u.id === meId}
@@ -53,7 +57,9 @@
 				<button role="menuitem" onclick={() => (editing = u)}>Edit…</button>
 				<button role="menuitem" onclick={() => (resetting = u)}>Reset password…</button>
 				{#if !isMe}
-					<button role="menuitem" onclick={() => setKids(u, !u.is_kids)}>{u.is_kids ? 'Turn off kids profile' : 'Make a kids profile'}</button>
+					<button role="menuitem" onclick={() => setKids(u, !u.is_kids)}>
+						{u.is_kids ? 'Turn off kids profile' : 'Make a kids profile'}
+					</button>
 					<hr />
 					<button role="menuitem" class="danger" onclick={() => (deleting = u)}>Delete…</button>
 				{/if}
@@ -63,7 +69,11 @@
 </SectionCard>
 
 {#if editing}
-	<UserDialog user={editing === 'new' ? null : editing} isMe={editing !== 'new' && editing.id === meId} onClose={() => (editing = null)} />
+	<UserDialog
+		user={editing === 'new' ? null : editing}
+		isMe={editing !== 'new' && editing.id === meId}
+		onClose={() => (editing = null)}
+	/>
 {/if}
 {#if resetting}
 	<PasswordDialog user={resetting} onClose={() => (resetting = null)} />

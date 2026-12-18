@@ -14,7 +14,16 @@ const LABEL: Record<string, string> = {
 
 export function ingestPill(status: string | null | undefined): { label: string; tone: Tone } {
 	const s = status ?? 'pending';
-	const tone: Tone = s === 'pending' ? 'want' : s === 'error' ? 'bad' : s === 'approved' ? 'ok' : s === 'rejected' ? 'quiet' : 'busy';
+	const tone: Tone =
+		s === 'pending'
+			? 'want'
+			: s === 'error'
+				? 'bad'
+				: s === 'approved'
+					? 'ok'
+					: s === 'rejected'
+						? 'quiet'
+						: 'busy';
 	return { label: LABEL[s] ?? s, tone };
 }
 
@@ -27,16 +36,25 @@ export function displayTitle(b: Book): string {
 }
 
 export function byline(b: Book): string {
-	const authors = (b.authors?.length ? b.authors.map((a) => a.name) : (b.ingest_info?.pending_authors ?? []).map((a) => a.name)).join(', ');
+	const authors = (
+		b.authors?.length
+			? b.authors.map((a) => a.name)
+			: (b.ingest_info?.pending_authors ?? []).map((a) => a.name)
+	).join(', ');
 	const series = b.series_name ?? b.ingest_info?.pending_series?.name;
 	const idx = b.series_index ?? b.ingest_info?.pending_series_index;
-	return [authors, series ? `${series}${idx != null ? ` #${idx}` : ''}` : ''].filter(Boolean).join(' · ');
+	return [authors, series ? `${series}${idx != null ? ` #${idx}` : ''}` : '']
+		.filter(Boolean)
+		.join(' · ');
 }
 
 /** The body apply-metadata takes, from a provider search result. */
 /** One approve call per item; unlike batch reject there is no batch endpoint, so
  *  a failure is recorded and the rest still go through. */
-export async function approveEach(ids: string[], approve: (id: string) => Promise<unknown>): Promise<{ added: number; failed: string[] }> {
+export async function approveEach(
+	ids: string[],
+	approve: (id: string) => Promise<unknown>
+): Promise<{ added: number; failed: string[] }> {
 	const failed: string[] = [];
 	for (const id of ids) {
 		try {
@@ -52,7 +70,10 @@ export function applyPayload(r: MetadataResult): ApplyIngestMetadata {
 	return {
 		title: r.title,
 		authors: r.authors_with_ids?.length
-			? r.authors_with_ids.map((a) => ({ name: a.name, ...(a.provider_id && r.provider === 'hardcover' ? { hardcover_id: a.provider_id } : {}) }))
+			? r.authors_with_ids.map((a) => ({
+					name: a.name,
+					...(a.provider_id && r.provider === 'hardcover' ? { hardcover_id: a.provider_id } : {})
+				}))
 			: r.authors.map((name) => ({ name })),
 		isbn: r.isbn,
 		description: r.description,

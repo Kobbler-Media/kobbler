@@ -1,12 +1,16 @@
 <script lang="ts">
-	import { Modal, toasts } from '@koblibs/ui';
+	import { Modal, toasts, errorText } from '@koblibs/ui';
 	import { invalidateAll } from '$app/navigation';
 	import * as api from '#lib/api/index.js';
 	import type { SubtitleSearchResult, TvEpisodeFile } from '#lib/api/types.js';
 	import { joinMeta } from '#lib/media/format.js';
 	import { list } from '#lib/media/fields.js';
 
-	let { episodeId, files, onClose }: { episodeId: string; files: TvEpisodeFile[]; onClose: () => void } = $props();
+	let {
+		episodeId,
+		files,
+		onClose
+	}: { episodeId: string; files: TvEpisodeFile[]; onClose: () => void } = $props();
 
 	let langs = $state('en');
 	let forcedOnly = $state(false);
@@ -26,10 +30,13 @@
 		busy = true;
 		error = '';
 		try {
-			results = await api.searchEpisodeSubtitles(episodeId, { languages: list(langs), forced_only: forcedOnly });
+			results = await api.searchEpisodeSubtitles(episodeId, {
+				languages: list(langs),
+				forced_only: forcedOnly
+			});
 		} catch (err) {
 			results = [];
-			error = err instanceof Error ? err.message : 'Search failed';
+			error = errorText(err, 'Search failed');
 		} finally {
 			busy = false;
 			searched = true;
@@ -39,7 +46,14 @@
 	async function get(r: SubtitleSearchResult) {
 		getting = r.provider + r.id;
 		try {
-			await api.downloadSubtitle({ provider: r.provider, subtitle_id: r.id, episode_file_id: fileId, language: r.language, is_forced: r.is_forced, is_hearing_impaired: r.is_hearing_impaired });
+			await api.downloadSubtitle({
+				provider: r.provider,
+				subtitle_id: r.id,
+				episode_file_id: fileId,
+				language: r.language,
+				is_forced: r.is_forced,
+				is_hearing_impaired: r.is_hearing_impaired
+			});
 			toasts.show(`Added ${r.language} subtitles`);
 			await invalidateAll();
 		} catch (err) {
@@ -54,14 +68,16 @@
 	<form class="q" onsubmit={search}>
 		<label>Languages<input class="input" bind:value={langs} placeholder="en, fr" /></label>
 		{#if files.length > 1}
-			<label
-				>For file<select class="select" bind:value={fileId}>
+			<label>
+				For file<select class="select" bind:value={fileId}>
 					{#each files as f, i (f.id)}<option value={f.id}>Version {i + 1}</option>{/each}
-				</select></label
-			>
+				</select>
+			</label>
 		{/if}
 		<label class="check"><input type="checkbox" bind:checked={forcedOnly} /> Forced only</label>
-		<button class="btn btn-primary" disabled={busy || !list(langs).length}>{busy ? 'Searching…' : 'Search'}</button>
+		<button class="btn btn-primary" disabled={busy || !list(langs).length}>
+			{busy ? 'Searching…' : 'Search'}
+		</button>
 	</form>
 	{#if error}
 		<p class="err" role="alert">{error}</p>
@@ -73,9 +89,19 @@
 			<li>
 				<div>
 					<strong>{r.language}</strong>
-					<span class="muted small">{joinMeta(r.format?.toUpperCase(), r.provider, r.is_forced && 'forced', r.is_hearing_impaired && 'SDH', r.download_count ? `${r.download_count} downloads` : null)}</span>
+					<span class="muted small">
+						{joinMeta(
+							r.format?.toUpperCase(),
+							r.provider,
+							r.is_forced && 'forced',
+							r.is_hearing_impaired && 'SDH',
+							r.download_count ? `${r.download_count} downloads` : null
+						)}
+					</span>
 				</div>
-				<button class="btn btn-quiet btn-sm" disabled={!!getting} onclick={() => get(r)}>{getting === r.provider + r.id ? 'Adding…' : 'Add'}</button>
+				<button class="btn btn-quiet btn-sm" disabled={!!getting} onclick={() => get(r)}>
+					{getting === r.provider + r.id ? 'Adding…' : 'Add'}
+				</button>
 			</li>
 		{/each}
 	</ul>

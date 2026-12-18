@@ -19,11 +19,19 @@ export function userName(u: Pick<UserSummary, 'display_name' | 'email'>): string
 }
 
 export function userMeta(u: UserSummary, meId: string | undefined): string {
-	return joinMeta(u.display_name?.trim() && u.email, roleLabel(u.role), u.is_kids && 'Kids profile', u.id === meId && 'You');
+	return joinMeta(
+		u.display_name?.trim() && u.email,
+		roleLabel(u.role),
+		u.is_kids && 'Kids profile',
+		u.id === meId && 'You'
+	);
 }
 
 export function sortUsers(users: UserSummary[], meId: string | undefined): UserSummary[] {
-	return [...users].sort((a, b) => Number(b.id === meId) - Number(a.id === meId) || userName(a).localeCompare(userName(b)));
+	return [...users].sort(
+		(a, b) =>
+			Number(b.id === meId) - Number(a.id === meId) || userName(a).localeCompare(userName(b))
+	);
 }
 
 export interface UserDraft {
@@ -36,7 +44,14 @@ export interface UserDraft {
 }
 
 export function emptyDraft(): UserDraft {
-	return { email: '', display_name: '', password: '', role: 'viewer', is_kids: false, timezone: '' };
+	return {
+		email: '',
+		display_name: '',
+		password: '',
+		role: 'viewer',
+		is_kids: false,
+		timezone: ''
+	};
 }
 
 export function draftFromUser(u: UserSummary): UserDraft {
@@ -96,8 +111,13 @@ export function errorField(message: string): { field: UserField; message: string
 	if (m.includes('password')) return { field: 'password', message: sentence(message) };
 	if (m.includes('email')) return { field: 'email', message: sentence(message) };
 	// create_user answers every insert failure, a taken email included, this way.
-	if (m === 'failed to create user') return { field: 'email', message: 'Could not add this person. Check that the email is not already in use.' };
-	if (m.includes('admin') || m.includes('role')) return { field: 'role', message: sentence(message) };
+	if (m === 'failed to create user')
+		return {
+			field: 'email',
+			message: 'Could not add this person. Check that the email is not already in use.'
+		};
+	if (m.includes('admin') || m.includes('role'))
+		return { field: 'role', message: sentence(message) };
 	if (m.includes('zone')) return { field: 'timezone', message: sentence(message) };
 	return { field: 'form', message: sentence(message) };
 }
@@ -109,7 +129,13 @@ function sentence(s: string): string {
 
 // Sessions
 
-const CLIENT_LABELS: Record<string, string> = { android: 'Android', androidtv: 'Android TV', desktop: 'Desktop app', web: 'Browser', ios: 'iPhone or iPad' };
+const CLIENT_LABELS: Record<string, string> = {
+	android: 'Android',
+	androidtv: 'Android TV',
+	desktop: 'Desktop app',
+	web: 'Browser',
+	ios: 'iPhone or iPad'
+};
 
 export function clientLabel(kind: string | null): string {
 	return kind ? (CLIENT_LABELS[kind] ?? kind) : 'Unknown app';
@@ -147,15 +173,27 @@ const lastSeen = (s: SessionSummary) => new Date(s.last_used_at ?? s.created_at)
 
 /** One group per person, yours first; inside a group the current session
  *  first, then most recently used. */
-export function groupSessions(sessions: SessionSummary[], meId: string | undefined): SessionGroup[] {
+export function groupSessions(
+	sessions: SessionSummary[],
+	meId: string | undefined
+): SessionGroup[] {
 	const by = new Map<string, SessionGroup>();
 	for (const s of sessions) {
-		const g = by.get(s.user_id) ?? { userId: s.user_id, name: s.display_name?.trim() || s.email, sessions: [] };
+		const g = by.get(s.user_id) ?? {
+			userId: s.user_id,
+			name: s.display_name?.trim() || s.email,
+			sessions: []
+		};
 		g.sessions.push(s);
 		by.set(s.user_id, g);
 	}
-	for (const g of by.values()) g.sessions.sort((a, b) => Number(b.is_current) - Number(a.is_current) || lastSeen(b) - lastSeen(a));
-	return [...by.values()].sort((a, b) => Number(b.userId === meId) - Number(a.userId === meId) || a.name.localeCompare(b.name));
+	for (const g of by.values())
+		g.sessions.sort(
+			(a, b) => Number(b.is_current) - Number(a.is_current) || lastSeen(b) - lastSeen(a)
+		);
+	return [...by.values()].sort(
+		(a, b) => Number(b.userId === meId) - Number(a.userId === meId) || a.name.localeCompare(b.name)
+	);
 }
 
 // Upload tokens
@@ -165,12 +203,18 @@ export function tokenTitle(t: Pick<IngestTokenSummary, 'name'>): string {
 }
 
 export function tokenMeta(t: IngestTokenSummary): string {
-	const made = new Date(t.created_at).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' });
+	const made = new Date(t.created_at).toLocaleDateString('en-GB', {
+		day: 'numeric',
+		month: 'short',
+		year: 'numeric'
+	});
 	return joinMeta(`Made ${made}`, t.revoked && 'Revoked');
 }
 
 export function sortTokens(tokens: IngestTokenSummary[]): IngestTokenSummary[] {
-	return [...tokens].sort((a, b) => Number(a.revoked) - Number(b.revoked) || b.created_at.localeCompare(a.created_at));
+	return [...tokens].sort(
+		(a, b) => Number(a.revoked) - Number(b.revoked) || b.created_at.localeCompare(a.created_at)
+	);
 }
 
 /** Where Kobload and scripts post finished downloads (POST /api/v1/ingest/{token}). */

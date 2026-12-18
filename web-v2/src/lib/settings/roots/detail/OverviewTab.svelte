@@ -1,6 +1,11 @@
 <script lang="ts">
 	import { goto, invalidateAll } from '$app/navigation';
-	import { deleteMediaRoot, setDefaultMediaRoot, triggerMediaRootScan, updateMediaRoot } from '#lib/api/media-roots.js';
+	import {
+		deleteMediaRoot,
+		setDefaultMediaRoot,
+		triggerMediaRootScan,
+		updateMediaRoot
+	} from '#lib/api/media-roots.js';
 	import type { MediaRoot } from '#lib/api/types.js';
 	import { link } from '#lib/shell/link.js';
 	import { toasts, ActionRow, SectionCard, SettingRow, Switch } from '@koblibs/ui';
@@ -29,11 +34,17 @@
 	}
 </script>
 
-<SectionCard id="root-files" title="Files" help={root.last_scan_at ? `Last scanned ${since(root.last_scan_at)}.` : 'Not scanned yet.'}>
+<SectionCard
+	id="root-files"
+	title="Files"
+	help={root.last_scan_at ? `Last scanned ${since(root.last_scan_at)}.` : 'Not scanned yet.'}
+>
 	{#if health === 'unavailable'}
 		<p class="alert">
-			The folder can't be reached right now. Scanning and imports pause and pick up again on their own when it comes back.
-			{#if root.deferred_ingest_count > 0}{plural(root.deferred_ingest_count, 'download')} {root.deferred_ingest_count === 1 ? 'is' : 'are'} waiting for it.{/if}
+			The folder can't be reached right now. Scanning and imports pause and pick up again on their
+			own when it comes back.
+			{#if root.deferred_ingest_count > 0}{plural(root.deferred_ingest_count, 'download')}
+				{root.deferred_ingest_count === 1 ? 'is' : 'are'} waiting for it.{/if}
 		</p>
 	{:else if health === 'error' && root.scan_error}
 		<p class="alert">The last scan failed: {root.scan_error}</p>
@@ -41,13 +52,16 @@
 	{#if total > 0}
 		<p class="total">{plural(total, 'file')}</p>
 		<div class="bar" aria-hidden="true">
-			{#each items as it (it.status)}<span class="seg {it.tone}" style:flex-grow={it.count}></span>{/each}
+			{#each items as it (it.status)}<span class="seg {it.tone}" style:flex-grow={it.count}
+				></span>{/each}
 		</div>
 		<ul class="legend">
 			{#each items as it (it.status)}
 				<li>
 					<button type="button" class="leg" onclick={() => onfilter(it.status)}>
-						<span class="dot {it.tone}"></span><span>{it.label}</span><span class="n">{it.count.toLocaleString()}</span>
+						<span class="dot {it.tone}"></span><span>{it.label}</span><span class="n">
+							{it.count.toLocaleString()}
+						</span>
 					</button>
 				</li>
 			{/each}
@@ -73,16 +87,31 @@
 			checked={root.enabled}
 			label="Turned on"
 			disabled={busy === 'enabled'}
-			onchange={(v) => toggle('enabled', () => updateMediaRoot(root.id, { enabled: v }), v ? 'Folder turned on' : 'Folder turned off', 'Could not change the folder')}
+			onchange={(v) =>
+				toggle(
+					'enabled',
+					() => updateMediaRoot(root.id, { enabled: v }),
+					v ? 'Folder turned on' : 'Folder turned off',
+					'Could not change the folder'
+				)}
 		/>
 	</SettingRow>
-	<SettingRow label="Default folder for {TYPE_LABEL[root.media_type].toLowerCase()}" help="New downloads and uploads of this type land here.">
+	<SettingRow
+		label="Default folder for {TYPE_LABEL[root.media_type].toLowerCase()}"
+		help="New downloads and uploads of this type land here."
+	>
 		<Switch
 			checked={root.is_default}
 			label="Default folder"
 			disabled={busy === 'default'}
 			onchange={(v) =>
-				toggle('default', () => (v ? setDefaultMediaRoot(root.id) : updateMediaRoot(root.id, { is_default: false })), v ? 'Now the default folder' : 'No longer the default folder', 'Could not change the default folder')}
+				toggle(
+					'default',
+					() =>
+						v ? setDefaultMediaRoot(root.id) : updateMediaRoot(root.id, { is_default: false }),
+					v ? 'Now the default folder' : 'No longer the default folder',
+					'Could not change the default folder'
+				)}
 		/>
 	</SettingRow>
 </SectionCard>
@@ -97,7 +126,8 @@
 		danger
 		confirm={{
 			title: `Remove ${root.name || 'this folder'}?`,
-			message: 'Every title kobbler added from this folder leaves the library. The files on disk stay where they are. This cannot be undone.',
+			message:
+				'Every title kobbler added from this folder leaves the library. The files on disk stay where they are. This cannot be undone.',
 			confirmLabel: 'Remove folder'
 		}}
 		run={async () => {

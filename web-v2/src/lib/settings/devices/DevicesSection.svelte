@@ -8,16 +8,25 @@
 	import DeviceActions from './DeviceActions.svelte';
 	import { deviceMeta, deviceTitle } from './devices.js';
 
-	let { devices, users, counts }: { devices: DeviceSummary[]; users: UserSummary[]; counts: Record<string, number | null> } = $props();
+	let {
+		devices,
+		users,
+		counts
+	}: { devices: DeviceSummary[]; users: UserSummary[]; counts: Record<string, number | null> } =
+		$props();
 	let adding = $state(false);
 </script>
 
 <SectionCard {...section('devices')}>
 	{#snippet actions()}
-		<button class="btn btn-primary btn-sm" onclick={() => (adding = true)}><Plus size={16} /> Add device</button>
+		<button class="btn btn-primary btn-sm" onclick={() => (adding = true)}>
+			<Plus size={16} /> Add device
+		</button>
 	{/snippet}
 	{#if devices.length === 0}
-		<p class="empty-row">No devices yet. Add a Kobo, a Kindle or another e-reader to send it books.</p>
+		<p class="empty-row">
+			No devices yet. Add a Kobo, a Kindle or another e-reader to send it books.
+		</p>
 	{/if}
 	{#each devices as d (d.id)}
 		<div class="row">

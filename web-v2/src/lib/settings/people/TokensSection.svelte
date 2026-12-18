@@ -44,7 +44,9 @@
 
 <SectionCard {...section('tokens')}>
 	{#snippet actions()}
-		<button class="btn btn-primary btn-sm" onclick={() => (creating = true)}><Plus size={16} /> New token</button>
+		<button class="btn btn-primary btn-sm" onclick={() => (creating = true)}>
+			<Plus size={16} /> New token
+		</button>
 	{/snippet}
 	{#if sorted.length === 0}
 		<p class="empty-row">No tokens yet.</p>
@@ -58,7 +60,12 @@
 			<RowMenu label="Actions for {tokenTitle(t)}">
 				{#if !t.revoked}
 					<button role="menuitem" onclick={() => copy(t.token, 'Token')}>Copy token</button>
-					<button role="menuitem" onclick={() => copy(uploadAddress(location.origin, t.token), 'Upload address')}>Copy Kobload upload address</button>
+					<button
+						role="menuitem"
+						onclick={() => copy(uploadAddress(location.origin, t.token), 'Upload address')}
+					>
+						Copy Kobload upload address
+					</button>
 				{/if}
 				<button role="menuitem" onclick={() => (renaming = t)}>Rename…</button>
 				<hr />
@@ -77,7 +84,14 @@
 {/if}
 {#if renaming}
 	{@const t = renaming}
-	<NameDialog title="Rename token" label="Name" initial={t.name ?? ''} placeholder="Kobload" onSave={(n) => rename(t, n)} onClose={() => (renaming = null)} />
+	<NameDialog
+		title="Rename token"
+		label="Name"
+		initial={t.name ?? ''}
+		placeholder="Kobload"
+		onSave={(n) => rename(t, n)}
+		onClose={() => (renaming = null)}
+	/>
 {/if}
 {#if revoking}
 	{@const t = revoking}

@@ -1,6 +1,11 @@
+import { errorText } from '@koblibs/ui';
 import type { BulkDeleteResult, LibraryKind } from '#lib/api/types.js';
 
-type DeleteBatch = (kind: LibraryKind, ids: string[], deleteFiles: boolean) => Promise<BulkDeleteResult>;
+type DeleteBatch = (
+	kind: LibraryKind,
+	ids: string[],
+	deleteFiles: boolean
+) => Promise<BulkDeleteResult>;
 
 /** Small, because files are deleted within the request and a show can hold hundreds. */
 const BATCH: Record<LibraryKind, number> = { movie: 10, show: 1, book: 10 };
@@ -24,7 +29,7 @@ export async function deleteTitles(
 			total.bytes_freed += r.bytes_freed;
 			total.failed.push(...r.failed);
 		} catch (e) {
-			return { ...total, error: e instanceof Error ? e.message : 'Delete failed' };
+			return { ...total, error: errorText(e, 'Delete failed') };
 		}
 		onProgress(i + batch.length);
 	}

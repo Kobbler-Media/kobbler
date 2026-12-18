@@ -21,7 +21,15 @@ import {
 } from './people.js';
 
 const NOW = Date.parse('2026-12-17T12:00:00Z');
-const user = (o: Partial<UserSummary> = {}): UserSummary => ({ id: 'u1', email: 'ann@x.io', role: 'viewer', display_name: null, timezone: null, is_kids: false, ...o });
+const user = (o: Partial<UserSummary> = {}): UserSummary => ({
+	id: 'u1',
+	email: 'ann@x.io',
+	role: 'viewer',
+	display_name: null,
+	timezone: null,
+	is_kids: false,
+	...o
+});
 
 describe('roleLabel', () => {
 	it.each([
@@ -42,7 +50,11 @@ describe('userMeta', () => {
 
 describe('sortUsers', () => {
 	it('puts you first, then by name', () => {
-		const list = [user({ id: 'a', email: 'zed@x' }), user({ id: 'b', email: 'amy@x' }), user({ id: 'me', email: 'max@x' })];
+		const list = [
+			user({ id: 'a', email: 'zed@x' }),
+			user({ id: 'b', email: 'amy@x' }),
+			user({ id: 'me', email: 'max@x' })
+		];
 		expect(sortUsers(list, 'me').map((u) => u.id)).toEqual(['me', 'b', 'a']);
 	});
 });
@@ -50,11 +62,17 @@ describe('sortUsers', () => {
 describe('validateDraft', () => {
 	it.each([
 		[{ email: '', password: 'longenough' }, 'add', { email: 'Enter an email address.' }],
-		[{ email: 'nope', password: 'longenough' }, 'add', { email: 'That does not look like an email address.' }],
+		[
+			{ email: 'nope', password: 'longenough' },
+			'add',
+			{ email: 'That does not look like an email address.' }
+		],
 		[{ email: 'a@b', password: 'short' }, 'add', { password: 'Use at least 8 characters.' }],
 		[{ email: 'a@b', password: '' }, 'edit', {}],
 		[{ email: ' a@b ', password: '12345678' }, 'add', {}]
-	] as const)('%o %s', (d, mode, want) => expect(validateDraft({ ...emptyDraft(), ...d }, mode)).toEqual(want));
+	] as const)('%o %s', (d, mode, want) =>
+		expect(validateDraft({ ...emptyDraft(), ...d }, mode)).toEqual(want)
+	);
 });
 
 describe('userPatch', () => {
@@ -64,16 +82,29 @@ describe('userPatch', () => {
 		[{ email: ' new@x.io ' }, { email: 'new@x.io' }],
 		[{ display_name: '' }, { display_name: '' }],
 		[{ role: 'admin' }, { role: 'admin' }],
-		[{ is_kids: true, timezone: '' }, { is_kids: true, timezone: '' }],
+		[
+			{ is_kids: true, timezone: '' },
+			{ is_kids: true, timezone: '' }
+		],
 		[{ password: 'ignored-here' }, {}]
-	] as const)('%o', (change, want) => expect(userPatch(u, { ...draftFromUser(u), ...change })).toEqual(want));
+	] as const)('%o', (change, want) =>
+		expect(userPatch(u, { ...draftFromUser(u), ...change })).toEqual(want)
+	);
 });
 
 describe('errorField', () => {
 	it.each([
-		['password must be at least 8 characters', 'password', 'Password must be at least 8 characters.'],
+		[
+			'password must be at least 8 characters',
+			'password',
+			'Password must be at least 8 characters.'
+		],
 		['email already in use', 'email', 'Email already in use.'],
-		['failed to create user', 'email', 'Could not add this person. Check that the email is not already in use.'],
+		[
+			'failed to create user',
+			'email',
+			'Could not add this person. Check that the email is not already in use.'
+		],
 		['cannot remove the last admin', 'role', 'Cannot remove the last admin.'],
 		['invalid role', 'role', 'Invalid role.'],
 		['unknown time zone "Mars/Base"', 'timezone', 'Unknown time zone "Mars/Base".'],
@@ -120,7 +151,12 @@ describe('sessions', () => {
 	it.each([
 		[session(), 'Signed in 10 Dec 2026 · Expires 1 Mar 2027'],
 		[
-			session({ device_name: 'Shield', client_kind: 'androidtv', last_used_at: '2026-12-17T10:00:00Z', created_by_email: 'admin@x' }),
+			session({
+				device_name: 'Shield',
+				client_kind: 'androidtv',
+				last_used_at: '2026-12-17T10:00:00Z',
+				created_by_email: 'admin@x'
+			}),
 			'Android TV · Used 2h ago · Expires 1 Mar 2027 · Set up by admin@x'
 		]
 	])('sessionMeta %#', (s, want) => expect(sessionMeta(s, NOW)).toBe(want));
@@ -128,9 +164,24 @@ describe('sessions', () => {
 	it('groups by person, yours first, current then most recent', () => {
 		const groups = groupSessions(
 			[
-				session({ id: 'b-old', user_id: 'b', email: 'bob@x', last_used_at: '2026-12-01T00:00:00Z' }),
-				session({ id: 'me-old', user_id: 'me', email: 'zz@x', last_used_at: '2026-12-02T00:00:00Z' }),
-				session({ id: 'b-new', user_id: 'b', email: 'bob@x', last_used_at: '2026-12-16T00:00:00Z' }),
+				session({
+					id: 'b-old',
+					user_id: 'b',
+					email: 'bob@x',
+					last_used_at: '2026-12-01T00:00:00Z'
+				}),
+				session({
+					id: 'me-old',
+					user_id: 'me',
+					email: 'zz@x',
+					last_used_at: '2026-12-02T00:00:00Z'
+				}),
+				session({
+					id: 'b-new',
+					user_id: 'b',
+					email: 'bob@x',
+					last_used_at: '2026-12-16T00:00:00Z'
+				}),
 				session({ id: 'me-cur', user_id: 'me', email: 'zz@x', is_current: true }),
 				session({ id: 'a', user_id: 'a', email: 'amy@x', display_name: 'Amy' })
 			],
@@ -144,7 +195,14 @@ describe('sessions', () => {
 	});
 });
 
-const token = (o: Partial<IngestTokenSummary> = {}): IngestTokenSummary => ({ id: 't', token: 'abc', name: 'Calibre', created_at: '2026-12-07T12:00:00Z', revoked: false, ...o });
+const token = (o: Partial<IngestTokenSummary> = {}): IngestTokenSummary => ({
+	id: 't',
+	token: 'abc',
+	name: 'Calibre',
+	created_at: '2026-12-07T12:00:00Z',
+	revoked: false,
+	...o
+});
 
 describe('tokens', () => {
 	it.each([
@@ -159,7 +217,11 @@ describe('tokens', () => {
 	])('tokenMeta %#', (t, want) => expect(tokenMeta(t)).toBe(want));
 
 	it('lists live tokens first, newest first', () => {
-		const list = [token({ id: 'old', created_at: '2026-01-01' }), token({ id: 'dead', revoked: true, created_at: '2026-12-01' }), token({ id: 'new', created_at: '2026-06-01' })];
+		const list = [
+			token({ id: 'old', created_at: '2026-01-01' }),
+			token({ id: 'dead', revoked: true, created_at: '2026-12-01' }),
+			token({ id: 'new', created_at: '2026-06-01' })
+		];
 		expect(sortTokens(list).map((t) => t.id)).toEqual(['new', 'old', 'dead']);
 	});
 

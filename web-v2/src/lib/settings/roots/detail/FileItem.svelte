@@ -34,24 +34,51 @@
 </script>
 
 <li class="row" class:selected>
-	<label class="check-hit"><input type="checkbox" checked={selected} aria-label="Select {row.name}" onchange={(e) => onselect(e.currentTarget.checked)} /></label>
+	<label class="check-hit">
+		<input
+			type="checkbox"
+			checked={selected}
+			aria-label="Select {row.name}"
+			onchange={(e) => onselect(e.currentTarget.checked)}
+		/>
+	</label>
 	<button type="button" class="text" onclick={oninfo}>
 		<span class="name" title={row.path}>{row.name}</span>
-		<span class="meta"><StatusPill label={statusLabel(row.status)} tone={statusTone(row.status)} />{#if sub}<span class="sub">{sub}</span>{/if}</span>
+		<span class="meta">
+			<StatusPill label={statusLabel(row.status)} tone={statusTone(row.status)} />{#if sub}<span
+					class="sub"
+				>
+					{sub}
+				</span>{/if}
+		</span>
 	</button>
 	<div class="more">
-		<button type="button" class="icon-btn" aria-label="More for {row.name}" aria-haspopup="menu" aria-expanded={open} disabled={busy} onclick={() => (open = !open)}>
+		<button
+			type="button"
+			class="icon-btn"
+			aria-label="More for {row.name}"
+			aria-haspopup="menu"
+			aria-expanded={open}
+			disabled={busy}
+			onclick={() => (open = !open)}
+		>
 			<Ellipsis size={20} />
 		</button>
 		<Menu {open} onClose={() => (open = false)} label="File actions">
 			<button role="menuitem" type="button" onclick={oninfo}>Details</button>
-			{#if needsMatch(row.status)}<button role="menuitem" type="button" onclick={onresolve}>Find a match</button>{/if}
-			{#if row.status === 'review'}<button role="menuitem" type="button" onclick={onadd}>Add to library</button>{/if}
+			{#if needsMatch(row.status)}<button role="menuitem" type="button" onclick={onresolve}>
+					Find a match
+				</button>{/if}
+			{#if row.status === 'review'}<button role="menuitem" type="button" onclick={onadd}>
+					Add to library
+				</button>{/if}
 			<button role="menuitem" type="button" onclick={onreassign}>Match to a different title</button>
 			<button role="menuitem" type="button" onclick={onrematch}>Match again from scratch</button>
 			{#if row.status !== 'ignored'}
 				<hr />
-				<button role="menuitem" type="button" class="danger" onclick={onignore}>Ignore this file</button>
+				<button role="menuitem" type="button" class="danger" onclick={onignore}>
+					Ignore this file
+				</button>
 			{/if}
 		</Menu>
 	</div>

@@ -33,7 +33,11 @@ export interface LiveHls {
 	destroy(): void;
 }
 
-export function createLiveHls(Ctor: HlsCtor, video: HTMLVideoElement, onFatal: (message: string) => void): LiveHls {
+export function createLiveHls(
+	Ctor: HlsCtor,
+	video: HTMLVideoElement,
+	onFatal: (message: string) => void
+): LiveHls {
 	let instance: Hls | null = null;
 	let recoveries: number[] = [];
 	let destroyed = false;
@@ -49,7 +53,11 @@ export function createLiveHls(Ctor: HlsCtor, video: HTMLVideoElement, onFatal: (
 	function steer() {
 		const details = instance?.latestLevelDetails;
 		if (!instance || video.paused || !details?.live) return;
-		const target = liveTargetLatency(LIVE_SYNC_DURATION_S, details.totalduration, details.targetduration);
+		const target = liveTargetLatency(
+			LIVE_SYNC_DURATION_S,
+			details.totalduration,
+			details.targetduration
+		);
 		const rate = liveSyncRate({
 			latency: Number.isFinite(instance.latency) ? instance.latency : null,
 			targetLatency: target,

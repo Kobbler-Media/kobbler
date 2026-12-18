@@ -3,7 +3,19 @@
 	import { invalidateAll } from '$app/navigation';
 	import { ApiError } from '#lib/api/client.js';
 	import { updateSystemConfig, type SystemConfig } from '#lib/api/settings.js';
-	import { toasts, advanced, buildPatch, fieldForError, humanizeError, toDraft, type Draft, FieldControl, SectionCard, SettingRow, isShown } from '@koblibs/ui';
+	import {
+		toasts,
+		advanced,
+		buildPatch,
+		fieldForError,
+		humanizeError,
+		toDraft,
+		type Draft,
+		FieldControl,
+		SectionCard,
+		SettingRow,
+		isShown
+	} from '@koblibs/ui';
 	import { configFields, section, sectionDef } from './fields.js';
 
 	let {
@@ -29,9 +41,17 @@
 	let sectionError = $state('');
 	let saving = $state(false);
 
-	const values = $derived(Object.fromEntries(fields.map((f) => [f.key, f.key in edits ? edits[f.key] : toDraft(f, raw[f.key])])));
-	const visible = $derived(fields.filter((f) => (advanced.on || !f.advanced) && isShown(f, values)));
-	const dirty = $derived(fields.some((f) => f.key in edits && edits[f.key] !== toDraft(f, raw[f.key])));
+	const values = $derived(
+		Object.fromEntries(
+			fields.map((f) => [f.key, f.key in edits ? edits[f.key] : toDraft(f, raw[f.key])])
+		)
+	);
+	const visible = $derived(
+		fields.filter((f) => (advanced.on || !f.advanced) && isShown(f, values))
+	);
+	const dirty = $derived(
+		fields.some((f) => f.key in edits && edits[f.key] !== toDraft(f, raw[f.key]))
+	);
 
 	function set(key: string, v: Draft) {
 		edits = { ...edits, [key]: v };
@@ -75,16 +95,33 @@
 	<SectionCard {...section(id)} showFooter={visible.length > 0}>
 		{@render before?.()}
 		{#each visible as f (f.key)}
-			<SettingRow label={f.label} help={f.help} field={f.key} error={errors[f.key]} forId="cfg-{f.key}" stack={f.kind === 'list'}>
-				<FieldControl field={f} id="cfg-{f.key}" value={values[f.key]} disabled={saving} onchange={(v) => set(f.key, v)} />
+			<SettingRow
+				label={f.label}
+				help={f.help}
+				field={f.key}
+				error={errors[f.key]}
+				forId="cfg-{f.key}"
+				stack={f.kind === 'list'}
+			>
+				<FieldControl
+					field={f}
+					id="cfg-{f.key}"
+					value={values[f.key]}
+					disabled={saving}
+					onchange={(v) => set(f.key, v)}
+				/>
 			</SettingRow>
 		{/each}
 		{@render after?.()}
 		{#snippet footer()}
 			{#if sectionError}<p class="err" role="alert">{sectionError}</p>{/if}
 			{#if dirty}<span class="muted small">Unsaved changes</span>{/if}
-			<button class="btn btn-quiet btn-sm" disabled={!dirty || saving} onclick={reset}>Reset</button>
-			<button class="btn btn-primary btn-sm" disabled={!dirty || saving} onclick={save}>{saving ? 'Saving…' : 'Save'}</button>
+			<button class="btn btn-quiet btn-sm" disabled={!dirty || saving} onclick={reset}>
+				Reset
+			</button>
+			<button class="btn btn-primary btn-sm" disabled={!dirty || saving} onclick={save}>
+				{saving ? 'Saving…' : 'Save'}
+			</button>
 		{/snippet}
 	</SectionCard>
 {/if}

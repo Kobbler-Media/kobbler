@@ -7,7 +7,13 @@
 		marks = [],
 		rate = 1,
 		onseek
-	}: { value: number; max: number; marks?: number[]; rate?: number; onseek: (s: number) => void } = $props();
+	}: {
+		value: number;
+		max: number;
+		marks?: number[];
+		rate?: number;
+		onseek: (s: number) => void;
+	} = $props();
 
 	// While dragging the thumb follows the pointer, not playback.
 	let drag = $state<number | null>(null);

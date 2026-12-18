@@ -6,198 +6,198 @@ import type { MediaScope } from './types.js';
 import type { TranscriptSearchResult } from './audiobooks.js';
 
 export interface SearchBookDocument {
-  id: string;
-  title: string;
-  authors: string[];
-  series_name: string | null;
-  series_index: number | null;
-  cover_url: string | null;
-  is_in_library: boolean;
-  want_status: string;
-  ingest_status: string | null;
-  has_audiobook: boolean;
-  has_ebook: boolean;
-  narrator: string | null;
+	id: string;
+	title: string;
+	authors: string[];
+	series_name: string | null;
+	series_index: number | null;
+	cover_url: string | null;
+	is_in_library: boolean;
+	want_status: string;
+	ingest_status: string | null;
+	has_audiobook: boolean;
+	has_ebook: boolean;
+	narrator: string | null;
 }
 
 export interface SearchAuthorDocument {
-  id: string;
-  name: string;
-  image_url: string | null;
-  book_count: number;
+	id: string;
+	name: string;
+	image_url: string | null;
+	book_count: number;
 }
 
 export interface SearchSeriesDocument {
-  id: string;
-  name: string;
-  book_count: number;
+	id: string;
+	name: string;
+	book_count: number;
 }
 
 export interface SearchGenreDocument {
-  id: string;
-  name: string;
-  book_count: number;
+	id: string;
+	name: string;
+	book_count: number;
 }
 
 export interface SearchPageDocument {
-  id: string;
-  label: string;
-  path: string;
-  aliases: string[];
-  icon: string;
+	id: string;
+	label: string;
+	path: string;
+	aliases: string[];
+	icon: string;
 }
 
 export interface SearchCommandDocument {
-  id: string;
-  label: string;
-  action: string;
-  aliases: string[];
-  icon: string;
+	id: string;
+	label: string;
+	action: string;
+	aliases: string[];
+	icon: string;
 }
 
 export interface SearchMovieDocument {
-  id: string;
-  title: string;
-  year: number | null;
-  directors: string[];
-  genres: string[];
-  poster_url: string | null;
-  is_in_library: boolean;
-  want_status: string;
-  first_letter: string;
+	id: string;
+	title: string;
+	year: number | null;
+	directors: string[];
+	genres: string[];
+	poster_url: string | null;
+	is_in_library: boolean;
+	want_status: string;
+	first_letter: string;
 }
 
 export interface SearchTvShowDocument {
-  id: string;
-  title: string;
-  year: number | null;
-  genres: string[];
-  poster_url: string | null;
-  status: string | null;
-  network: string | null;
-  first_letter: string;
+	id: string;
+	title: string;
+	year: number | null;
+	genres: string[];
+	poster_url: string | null;
+	status: string | null;
+	network: string | null;
+	first_letter: string;
 }
 
 export interface SearchTvSeasonDocument {
-  id: string;
-  show_id: string;
-  show_title: string;
-  display_title: string;
-  season_title: string | null;
-  season_identifier: string;
-  season_code: string;
-  poster_url: string | null;
-  episode_count: number;
-  is_special: boolean;
+	id: string;
+	show_id: string;
+	show_title: string;
+	display_title: string;
+	season_title: string | null;
+	season_identifier: string;
+	season_code: string;
+	poster_url: string | null;
+	episode_count: number;
+	is_special: boolean;
 }
 
 export interface SearchTvEpisodeDocument {
-  id: string;
-  show_id: string;
-  season_id: string;
-  show_title: string;
-  display_title: string;
-  episode_title: string | null;
-  episode_code: string;
-  still_url: string | null;
-  is_in_library: boolean;
-  want_status: string;
+	id: string;
+	show_id: string;
+	season_id: string;
+	show_title: string;
+	display_title: string;
+	episode_title: string | null;
+	episode_code: string;
+	still_url: string | null;
+	is_in_library: boolean;
+	want_status: string;
 }
 
 export interface SearchPersonDocument {
-  id: string;
-  name: string;
-  sort_name: string | null;
-  image_url: string | null;
-  bio: string | null;
-  movie_count: number;
-  tv_show_count: number;
+	id: string;
+	name: string;
+	sort_name: string | null;
+	image_url: string | null;
+	bio: string | null;
+	movie_count: number;
+	tv_show_count: number;
 }
 
 export interface SearchIptvChannelDocument {
-  id: string;
-  name: string;
-  category: string | null;
-  icon_url: string | null;
-  group_name: string | null;
-  source_count: number;
+	id: string;
+	name: string;
+	category: string | null;
+	icon_url: string | null;
+	group_name: string | null;
+	source_count: number;
 }
 
 export interface SearchIptvEpgDocument {
-  id: string;
-  channel_id: string;
-  channel_name: string;
-  title: string;
-  description: string | null;
-  categories: string[];
-  start_time: number;
-  stop_time: number;
-  start_time_iso: string;
-  stop_time_iso: string;
-  channel_icon_url: string | null;
-  is_live: boolean;
+	id: string;
+	channel_id: string;
+	channel_name: string;
+	title: string;
+	description: string | null;
+	categories: string[];
+	start_time: number;
+	stop_time: number;
+	start_time_iso: string;
+	stop_time_iso: string;
+	channel_icon_url: string | null;
+	is_live: boolean;
 }
 
 export interface SearchLivetvChannelDocument {
-  id: string;
-  name: string;
-  lcn: number | null;
-  network: string | null;
-  region: string | null;
-  type_label: string;
-  logo_url: string | null;
-  hd: boolean;
-  enabled: boolean;
-  has_guide: boolean;
+	id: string;
+	name: string;
+	lcn: number | null;
+	network: string | null;
+	region: string | null;
+	type_label: string;
+	logo_url: string | null;
+	hd: boolean;
+	enabled: boolean;
+	has_guide: boolean;
 }
 
 export interface SearchLivetvGuideDocument {
-  id: string;
-  channel_id: string;
-  channel_name: string;
-  title: string;
-  episode_title: string | null;
-  synopsis: string | null;
-  genres: string[];
-  start_time: number;
-  start_time_iso: string;
-  end_time_iso: string;
-  image_url: string | null;
-  is_now: boolean;
+	id: string;
+	channel_id: string;
+	channel_name: string;
+	title: string;
+	episode_title: string | null;
+	synopsis: string | null;
+	genres: string[];
+	start_time: number;
+	start_time_iso: string;
+	end_time_iso: string;
+	image_url: string | null;
+	is_now: boolean;
 }
 
 /** A single search hit with type discrimination */
 
 export type SearchHit =
-  | ({ type: 'book' } & SearchBookDocument)
-  | ({ type: 'author' } & SearchAuthorDocument)
-  | ({ type: 'series' } & SearchSeriesDocument)
-  | ({ type: 'genre' } & SearchGenreDocument)
-  | ({ type: 'page' } & SearchPageDocument)
-  | ({ type: 'command' } & SearchCommandDocument)
-  | ({ type: 'movie' } & SearchMovieDocument)
-  | ({ type: 'tv_show' } & SearchTvShowDocument)
-  | ({ type: 'tv_season' } & SearchTvSeasonDocument)
-  | ({ type: 'tv_episode' } & SearchTvEpisodeDocument)
-  | ({ type: 'person' } & SearchPersonDocument)
-  | ({ type: 'transcript' } & TranscriptSearchResult)
-  | ({ type: 'iptv_channel' } & SearchIptvChannelDocument)
-  | ({ type: 'iptv_epg' } & SearchIptvEpgDocument)
-  | ({ type: 'livetv_channel' } & SearchLivetvChannelDocument)
-  | ({ type: 'livetv_guide' } & SearchLivetvGuideDocument);
+	| ({ type: 'book' } & SearchBookDocument)
+	| ({ type: 'author' } & SearchAuthorDocument)
+	| ({ type: 'series' } & SearchSeriesDocument)
+	| ({ type: 'genre' } & SearchGenreDocument)
+	| ({ type: 'page' } & SearchPageDocument)
+	| ({ type: 'command' } & SearchCommandDocument)
+	| ({ type: 'movie' } & SearchMovieDocument)
+	| ({ type: 'tv_show' } & SearchTvShowDocument)
+	| ({ type: 'tv_season' } & SearchTvSeasonDocument)
+	| ({ type: 'tv_episode' } & SearchTvEpisodeDocument)
+	| ({ type: 'person' } & SearchPersonDocument)
+	| ({ type: 'transcript' } & TranscriptSearchResult)
+	| ({ type: 'iptv_channel' } & SearchIptvChannelDocument)
+	| ({ type: 'iptv_epg' } & SearchIptvEpgDocument)
+	| ({ type: 'livetv_channel' } & SearchLivetvChannelDocument)
+	| ({ type: 'livetv_guide' } & SearchLivetvGuideDocument);
 
 export interface SearchMediaRootFileDocument {
-  id: string;
-  file_name: string;
-  file_path: string;
-  media_root_id: string;
-  media_root_name: string;
-  match_status: string;
-  entity_type: string | null;
-  show_name: string | null;
-  movie_title: string | null;
-  book_title: string | null;
-  series_name: string | null;
+	id: string;
+	file_name: string;
+	file_path: string;
+	media_root_id: string;
+	media_root_name: string;
+	match_status: string;
+	entity_type: string | null;
+	show_name: string | null;
+	movie_title: string | null;
+	book_title: string | null;
+	series_name: string | null;
 }
 
 /**
@@ -207,8 +207,8 @@ export interface SearchMediaRootFileDocument {
  */
 
 export interface UnifiedSearchResponse {
-  top_hits: SearchHit[];
-  remaining: SearchHit[];
+	top_hits: SearchHit[];
+	remaining: SearchHit[];
 }
 
 /** Legacy types for backward compatibility */
@@ -226,41 +226,49 @@ export type UnifiedSearchSeries = SearchSeriesDocument;
  */
 
 export async function unifiedSearch(query: string, limit = 5): Promise<UnifiedSearchResponse> {
-  return request(`/api/v1/admin/search${buildQueryString({ q: query, limit })}`);
+	return request(`/api/v1/admin/search${buildQueryString({ q: query, limit })}`);
 }
 
 export interface SearchSuggestion {
-  title: string;
-  media_type: 'movie' | 'tv' | 'sports' | 'book' | 'author' | 'livetv' | 'iptv';
-  source: 'library' | 'tmdb' | 'guide' | 'hardcover' | (string & {});
+	title: string;
+	media_type: 'movie' | 'tv' | 'sports' | 'book' | 'author' | 'livetv' | 'iptv';
+	source: 'library' | 'tmdb' | 'guide' | 'hardcover' | (string & {});
 }
 
 /** Title completions from the library, TMDB and Hardcover; titles only, no ids. */
 /** A settings group, section or field from the API's settings catalogue. */
 export interface SettingHit {
-  id: string;
-  kind: 'group' | 'section' | 'field';
-  key: string | null;
-  label: string;
-  help: string;
-  group_label: string;
-  section_title: string | null;
-  /** Web path that opens it, with `?find=` to scroll to and highlight it. */
-  path: string;
-  admin_only: boolean;
-  advanced: boolean;
-  aliases: string[];
+	id: string;
+	kind: 'group' | 'section' | 'field';
+	key: string | null;
+	label: string;
+	help: string;
+	group_label: string;
+	section_title: string | null;
+	/** Web path that opens it, with `?find=` to scroll to and highlight it. */
+	path: string;
+	admin_only: boolean;
+	advanced: boolean;
+	aliases: string[];
 }
 
 /** Typo-tolerant settings search; the server leaves out admin-only settings for everyone else. */
 export async function searchSettings(query: string, limit = 20): Promise<SettingHit[]> {
-  const res = await request<{ hits: SettingHit[] }>(`/api/v1/admin/settings/search${buildQueryString({ q: query, limit })}`);
-  return res.hits;
+	const res = await request<{ hits: SettingHit[] }>(
+		`/api/v1/admin/settings/search${buildQueryString({ q: query, limit })}`
+	);
+	return res.hits;
 }
 
-export async function getSearchSuggestions(query: string, media: string, limit = 8): Promise<SearchSuggestion[]> {
-  const res = await request<{ suggestions: SearchSuggestion[] }>(`/api/v1/admin/search/suggestions${buildQueryString({ q: query, media, limit })}`);
-  return res.suggestions;
+export async function getSearchSuggestions(
+	query: string,
+	media: string,
+	limit = 8
+): Promise<SearchSuggestion[]> {
+	const res = await request<{ suggestions: SearchSuggestion[] }>(
+		`/api/v1/admin/search/suggestions${buildQueryString({ q: query, media, limit })}`
+	);
+	return res.suggestions;
 }
 
 /**
@@ -268,7 +276,7 @@ export async function getSearchSuggestions(query: string, media: string, limit =
  */
 
 export async function triggerReindex(): Promise<{ message: string; job_id: string }> {
-  return request('/api/v1/admin/search/reindex', { method: 'POST' });
+	return request('/api/v1/admin/search/reindex', { method: 'POST' });
 }
 
 /**
@@ -280,15 +288,15 @@ export async function triggerReindex(): Promise<{ message: string; job_id: strin
  */
 
 export async function triggerEnrichmentBackfill(
-  opts: { allVideo?: boolean; mediaType?: MediaScope } = {}
+	opts: { allVideo?: boolean; mediaType?: MediaScope } = {}
 ): Promise<{ job_id: string }> {
-  return request('/api/v1/admin/playback/enrich-backfill', {
-    method: 'POST',
-    body: JSON.stringify({
-      all_video: opts.allVideo ?? false,
-      media_type: opts.mediaType ?? null
-    })
-  });
+	return request('/api/v1/admin/playback/enrich-backfill', {
+		method: 'POST',
+		body: JSON.stringify({
+			all_video: opts.allVideo ?? false,
+			media_type: opts.mediaType ?? null
+		})
+	});
 }
 
 /**
@@ -306,16 +314,16 @@ export async function triggerEnrichmentBackfill(
  */
 
 export async function runIntegrityCheck(
-  opts: { stampOnly?: boolean; remediate?: boolean; remediateMissing?: boolean } = {}
+	opts: { stampOnly?: boolean; remediate?: boolean; remediateMissing?: boolean } = {}
 ): Promise<{ job_id: string }> {
-  return request('/api/v1/admin/playback/integrity-check', {
-    method: 'POST',
-    body: JSON.stringify({
-      stamp_only: opts.stampOnly ?? false,
-      remediate: opts.remediate ?? false,
-      remediate_missing: opts.remediateMissing ?? false
-    })
-  });
+	return request('/api/v1/admin/playback/integrity-check', {
+		method: 'POST',
+		body: JSON.stringify({
+			stamp_only: opts.stampOnly ?? false,
+			remediate: opts.remediate ?? false,
+			remediate_missing: opts.remediateMissing ?? false
+		})
+	});
 }
 
 /**
@@ -332,20 +340,20 @@ export async function runIntegrityCheck(
  */
 
 export async function rerunSkipDetect(
-  force = false,
-  mediaType?: MediaScope
+	force = false,
+	mediaType?: MediaScope
 ): Promise<{
-  queued: number;
-  failed: number;
-  seasons: number;
-  movies: number;
-  forced: boolean;
-  media_type: MediaScope | null;
+	queued: number;
+	failed: number;
+	seasons: number;
+	movies: number;
+	forced: boolean;
+	media_type: MediaScope | null;
 }> {
-  return request('/api/v1/admin/playback/skip-detect-rerun', {
-    method: 'POST',
-    body: JSON.stringify({ force, media_type: mediaType ?? null })
-  });
+	return request('/api/v1/admin/playback/skip-detect-rerun', {
+		method: 'POST',
+		body: JSON.stringify({ force, media_type: mediaType ?? null })
+	});
 }
 
 /**
@@ -353,10 +361,10 @@ export async function rerunSkipDetect(
  */
 
 export async function reindexTranscripts(): Promise<{ message: string; job_id: string }> {
-  return request('/api/v1/admin/search/reindex', {
-    method: 'POST',
-    body: JSON.stringify({ entity_types: ['transcripts'] })
-  });
+	return request('/api/v1/admin/search/reindex', {
+		method: 'POST',
+		body: JSON.stringify({ entity_types: ['transcripts'] })
+	});
 }
 
 // Recents (Command Palette Frecency)

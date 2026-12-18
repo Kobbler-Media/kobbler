@@ -9,7 +9,15 @@
 		onClear,
 		onDelete,
 		onDone
-	}: { count: number; bytes: number; noun: string; onSelectAll: () => void; onClear: () => void; onDelete: () => void; onDone: () => void } = $props();
+	}: {
+		count: number;
+		bytes: number;
+		noun: string;
+		onSelectAll: () => void;
+		onClear: () => void;
+		onDelete: () => void;
+		onDone: () => void;
+	} = $props();
 </script>
 
 <div class="bar" role="toolbar" aria-label="Selection">

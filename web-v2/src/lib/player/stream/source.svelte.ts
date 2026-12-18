@@ -1,5 +1,10 @@
 import * as streamApi from '#lib/api/stream.js';
-import type { StreamOption, StreamPrewarmParams, StreamResolveParams, StreamSearchResponse } from '#lib/api/stream.js';
+import type {
+	StreamOption,
+	StreamPrewarmParams,
+	StreamResolveParams,
+	StreamSearchResponse
+} from '#lib/api/stream.js';
 import type { ClientCapabilities } from '#lib/api/capabilities.js';
 import type { PlaybackSessionResponse } from '#lib/api/types.js';
 import { OpenRefused, type OpenOptions } from '../engine.svelte.js';
@@ -7,7 +12,16 @@ import { StreamAbortedError, waitForCache, type CachingState } from './cacheWait
 import { PLAYER_FAILURE_REASON, summarizeFailures, summarizeNoStreams } from './failure.js';
 import { watchPause } from './pauseWatch.js';
 import type { Prewarm } from './prewarm.js';
-import { newWalkState, optionKey, rankOptions, refillBudget, toFailure, untriedOptions, walkStreams, type WalkState } from './walk.js';
+import {
+	newWalkState,
+	optionKey,
+	rankOptions,
+	refillBudget,
+	toFailure,
+	untriedOptions,
+	walkStreams,
+	type WalkState
+} from './walk.js';
 
 export interface StreamTarget {
 	mediaType: 'movie' | 'episode';
@@ -20,7 +34,14 @@ export interface StreamTarget {
 
 export type StreamApi = Pick<
 	typeof streamApi,
-	'streamSearch' | 'streamResolve' | 'streamLocal' | 'streamPause' | 'streamResolveStatus' | 'reportStreamOutcome' | 'deleteStreamSession' | 'reportBadRelease'
+	| 'streamSearch'
+	| 'streamResolve'
+	| 'streamLocal'
+	| 'streamPause'
+	| 'streamResolveStatus'
+	| 'reportStreamOutcome'
+	| 'deleteStreamSession'
+	| 'reportBadRelease'
 >;
 
 export interface StreamDeps {
@@ -86,7 +107,7 @@ export class StreamSource {
 				if (again) return this.deliver(prev.option, again, true);
 			}
 			if (prev.started) start = Math.max(0, start - SWITCH_REWIND_SEC);
-			this.note = prev.bad ? 'Trying another copy' : "That stream stopped. Trying another.";
+			this.note = prev.bad ? 'Trying another copy' : 'That stream stopped. Trying another.';
 		} else if (!this.run) {
 			this.run = newWalkState();
 			const warm = await this.claimWarm(caps);
@@ -135,7 +156,10 @@ export class StreamSource {
 	}
 
 	prewarmNext(episodeId: string) {
-		this.deps.warm.start({ media_type: 'episode', media_id: episodeId, capabilities: this.deps.capabilities() }, 0);
+		this.deps.warm.start(
+			{ media_type: 'episode', media_id: episodeId, capabilities: this.deps.capabilities() },
+			0
+		);
 	}
 
 	dispose() {
@@ -176,12 +200,20 @@ export class StreamSource {
 			void this.deps.api.deleteStreamSession(prev.sessionId).catch(() => {});
 		}
 		if (!prev.started || prev.retried) {
-			run.failures.push({ message: "The player couldn't play that stream.", reason: PLAYER_FAILURE_REASON, release: prev.option.release_title });
+			run.failures.push({
+				message: "The player couldn't play that stream.",
+				reason: PLAYER_FAILURE_REASON,
+				release: prev.option.release_title
+			});
 			run.attempts++;
 		}
 	}
 
-	private params(option: StreamOption, start: number, caps: ClientCapabilities): StreamResolveParams {
+	private params(
+		option: StreamOption,
+		start: number,
+		caps: ClientCapabilities
+	): StreamResolveParams {
 		const p: StreamResolveParams = {
 			debrid_provider_id: option.debrid_provider_id,
 			release_key: option.release_key,
@@ -201,7 +233,12 @@ export class StreamSource {
 		return p;
 	}
 
-	private resolve(option: StreamOption, start: number, caps: ClientCapabilities, signal: AbortSignal) {
+	private resolve(
+		option: StreamOption,
+		start: number,
+		caps: ClientCapabilities,
+		signal: AbortSignal
+	) {
 		return watchPause(
 			this.deps.api.streamResolve(this.params(option, start, caps)),
 			() => this.deps.api.streamPause(option.debrid_provider_id),
@@ -210,7 +247,12 @@ export class StreamSource {
 		);
 	}
 
-	private async tryOne(option: StreamOption, start: number, caps: ClientCapabilities, signal: AbortSignal) {
+	private async tryOne(
+		option: StreamOption,
+		start: number,
+		caps: ClientCapabilities,
+		signal: AbortSignal
+	) {
 		try {
 			const r = await this.resolve(option, start, caps, signal);
 			if (signal.aborted) throw new StreamAbortedError();
@@ -222,7 +264,11 @@ export class StreamSource {
 		}
 	}
 
-	private async walk(start: number, caps: ClientCapabilities, signal: AbortSignal): Promise<PlaybackSessionResponse> {
+	private async walk(
+		start: number,
+		caps: ClientCapabilities,
+		signal: AbortSignal
+	): Promise<PlaybackSessionResponse> {
 		const run = (this.run ??= newWalkState());
 		if (!this.search) {
 			let found: StreamSearchResponse;
@@ -267,7 +313,11 @@ export class StreamSource {
 		throw new OpenRefused(summarizeFailures(failures, run.tried.size));
 	}
 
-	private deliver(option: StreamOption, session: PlaybackSessionResponse, retried: boolean): PlaybackSessionResponse {
+	private deliver(
+		option: StreamOption,
+		session: PlaybackSessionResponse,
+		retried: boolean
+	): PlaybackSessionResponse {
 		this.current = { option, sessionId: session.session_id, retried, started: false, bad: false };
 		this.option = option;
 		this.sessionId = session.session_id;

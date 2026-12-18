@@ -12,5 +12,13 @@ export async function load({ url }) {
 		find ? must(unifiedSearch(q, SEARCH_STEP)) : null,
 		find ? searchAllTranscripts(q).catch(() => null) : []
 	]);
-	return { q, add, section: p.get('in'), kind: p.get('kind'), provider: p.get('provider'), res, passages };
+	return {
+		q,
+		add,
+		section: p.get('in'),
+		kind: p.get('kind'),
+		provider: p.get('provider'),
+		res,
+		passages
+	};
 }

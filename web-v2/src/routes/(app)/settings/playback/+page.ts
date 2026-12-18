@@ -4,6 +4,10 @@ import { must } from '#lib/api/load.js';
 
 export async function load({ parent }) {
 	await parent();
-	const [config, account, keys] = await Promise.all([must(getSystemConfig()), must(getStremioAccount()), must(getStremioKeys())]);
+	const [config, account, keys] = await Promise.all([
+		must(getSystemConfig()),
+		must(getStremioAccount()),
+		must(getStremioKeys())
+	]);
 	return { config, stremioAccount: account.account, stremioKeys: keys.keys };
 }

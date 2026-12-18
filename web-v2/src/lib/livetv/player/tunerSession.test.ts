@@ -1,13 +1,30 @@
 import { describe, expect, it, vi } from 'vitest';
 import { ApiError } from '#lib/api/client.js';
-import type { LivetvBufferState, LivetvGuideEntry, LivetvRecording, LivetvSession } from '#lib/api/types.js';
+import type {
+	LivetvBufferState,
+	LivetvGuideEntry,
+	LivetvRecording,
+	LivetvSession
+} from '#lib/api/types.js';
 import { TunerSession, type TunerDeps } from './tunerSession.svelte.js';
 
 const T0 = Date.parse('2026-12-17T10:00:00Z');
-const entry = (id: string, endOffsetS: number) => ({ id, end_time: new Date(T0 + endOffsetS * 1000).toISOString(), duration_seconds: 1800 }) as LivetvGuideEntry;
+const entry = (id: string, endOffsetS: number) =>
+	({
+		id,
+		end_time: new Date(T0 + endOffsetS * 1000).toISOString(),
+		duration_seconds: 1800
+	}) as LivetvGuideEntry;
 const session = (channel: string, now: LivetvGuideEntry | null = null) =>
-	({ session_id: 's1', channel_id: channel, now, next: null, buffer_start_time: new Date(T0).toISOString() }) as LivetvSession;
-const buffer = (patch: Partial<LivetvBufferState> = {}) => ({ live_edge_seconds: 30, preempted: false, tune_error: null, ...patch }) as LivetvBufferState;
+	({
+		session_id: 's1',
+		channel_id: channel,
+		now,
+		next: null,
+		buffer_start_time: new Date(T0).toISOString()
+	}) as LivetvSession;
+const buffer = (patch: Partial<LivetvBufferState> = {}) =>
+	({ live_edge_seconds: 30, preempted: false, tune_error: null, ...patch }) as LivetvBufferState;
 
 function setup(patch: Partial<TunerDeps> = {}) {
 	let clock = T0;
@@ -17,7 +34,9 @@ function setup(patch: Partial<TunerDeps> = {}) {
 		destroy: vi.fn(async () => {}),
 		heartbeat: vi.fn(async () => ({ ok: true })),
 		buffer: vi.fn(async () => buffer()),
-		record: vi.fn(async () => ({ id: 'r1', title: 'News', status: 'recording' }) as LivetvRecording),
+		record: vi.fn(
+			async () => ({ id: 'r1', title: 'News', status: 'recording' }) as LivetvRecording
+		),
 		watchEvent: vi.fn(async () => {}),
 		now: () => clock,
 		...patch
@@ -35,7 +54,9 @@ describe('TunerSession', () => {
 	});
 
 	it('says why when no tuner is free', async () => {
-		const { t } = setup({ create: async () => Promise.reject(new ApiError(400, 'All 4 tuners are busy')) });
+		const { t } = setup({
+			create: async () => Promise.reject(new ApiError(400, 'All 4 tuners are busy'))
+		});
 		expect(await t.open('c1')).toBeNull();
 		expect(t.error).toBe('All 4 tuners are busy');
 	});
@@ -58,7 +79,9 @@ describe('TunerSession', () => {
 		await t.switchTo('c2');
 		expect(d.switchTo).toHaveBeenCalledWith('s1', 'c2');
 		expect(t.session?.channel_id).toBe('c2');
-		expect(d.watchEvent).toHaveBeenCalledWith(expect.objectContaining({ channel_id: 'c1', watched_secs: 60, source: 'web' }));
+		expect(d.watchEvent).toHaveBeenCalledWith(
+			expect.objectContaining({ channel_id: 'c1', watched_secs: 60, source: 'web' })
+		);
 	});
 
 	it('does nothing when asked for the channel already playing', async () => {
@@ -103,7 +126,9 @@ describe('TunerSession', () => {
 		await a.t.poll();
 		expect(a.t.error).toBe('No signal on this channel');
 
-		const b = setup({ heartbeat: async () => Promise.reject(new ApiError(502, 'Tuner dropped the stream')) });
+		const b = setup({
+			heartbeat: async () => Promise.reject(new ApiError(502, 'Tuner dropped the stream'))
+		});
 		await b.t.open('c1');
 		await b.t.beat(1);
 		expect(b.t.error).toBe('Tuner dropped the stream');

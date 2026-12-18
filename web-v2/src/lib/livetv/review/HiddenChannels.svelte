@@ -22,7 +22,11 @@
 	}
 </script>
 
-<SectionCard id="iptvHidden" title="Hidden channels" help="Channels hidden from the channel list and the guide.">
+<SectionCard
+	id="iptvHidden"
+	title="Hidden channels"
+	help="Channels hidden from the channel list and the guide."
+>
 	{#if !total}
 		<p class="empty">No channels are hidden.</p>
 	{:else}
@@ -31,7 +35,9 @@
 				<li>
 					<ChannelLogo name={c.name} logo={c.icon_url} size={36} />
 					<a href={route('/livetv/iptv/[id]', { id: c.id })}>{c.name}</a>
-					<button class="btn btn-quiet btn-sm" disabled={busy === c.id} onclick={() => show(c)}>Show</button>
+					<button class="btn btn-quiet btn-sm" disabled={busy === c.id} onclick={() => show(c)}>
+						Show
+					</button>
 				</li>
 			{/each}
 		</ul>

@@ -45,11 +45,18 @@
 	});
 	onDestroy(() => off('tv_show_updated', onUpdated));
 
-	const wanting = $derived(isWanting(l.auto_want_mode) ? AUTO_WANT.find((m) => m.value === l.auto_want_mode)?.label : undefined);
+	const wanting = $derived(
+		isWanting(l.auto_want_mode)
+			? AUTO_WANT.find((m) => m.value === l.auto_want_mode)?.label
+			: undefined
+	);
 	const latest = $derived(data.seasons[0]);
 	const total = $derived(l.event_count ?? 0);
 	const allWatched = $derived(total > 0 && l.watched_event_count === total);
-	const tabs = $derived([{ id: 'seasons', label: `Seasons (${data.totalSeasons})` }, ...(auth.canManage ? [{ id: 'manage', label: 'Manage' }] : [])]);
+	const tabs = $derived([
+		{ id: 'seasons', label: `Seasons (${data.totalSeasons})` },
+		...(auth.canManage ? [{ id: 'manage', label: 'Manage' }] : [])
+	]);
 
 	async function act(fn: () => Promise<unknown>, done: string | ((r: unknown) => string)) {
 		menuOpen = false;
@@ -72,7 +79,12 @@
 		poster={l.poster_url}
 		logo={l.logo_url}
 		back={{ label: 'Sports', href: link('/sports') }}
-		facts={joinMeta(l.network, l.status === 'ended' ? 'Ended' : l.status === 'continuing' ? 'Continuing' : null, total ? `${total} events` : null, l.in_library_event_count ? `${l.in_library_event_count} in your library` : null)}
+		facts={joinMeta(
+			l.network,
+			l.status === 'ended' ? 'Ended' : l.status === 'continuing' ? 'Continuing' : null,
+			total ? `${total} events` : null,
+			l.in_library_event_count ? `${l.in_library_event_count} in your library` : null
+		)}
 		overview={l.description}
 		bind:tint
 	>
@@ -82,26 +94,83 @@
 		{/snippet}
 		{#snippet actions()}
 			{#if latest}
-				<a class="btn btn-primary big" href={route('/sports/seasons/[id]', { id: latest.id })}>{seasonLabel(latest)} <ChevronRight size={18} /></a>
+				<a class="btn btn-primary big" href={route('/sports/seasons/[id]', { id: latest.id })}>
+					{seasonLabel(latest)}
+					<ChevronRight size={18} />
+				</a>
 			{/if}
 			<div class="more">
-				<button class="icon-btn ringed big-icon" aria-label="More actions" aria-haspopup="menu" aria-expanded={menuOpen} onclick={() => (menuOpen = !menuOpen)}><Ellipsis size={22} /></button>
+				<button
+					class="icon-btn ringed big-icon"
+					aria-label="More actions"
+					aria-haspopup="menu"
+					aria-expanded={menuOpen}
+					onclick={() => (menuOpen = !menuOpen)}
+				>
+					<Ellipsis size={22} />
+				</button>
 				<Menu open={menuOpen} onClose={() => (menuOpen = false)} label="More actions" align="start">
 					{#if total}
-						<button role="menuitem" onclick={() => act(() => api.bulkUpdateShowWatchState(l.id, !allWatched), (r) => `Marked ${(r as { updated_count: number }).updated_count} events as ${allWatched ? 'unwatched' : 'watched'}`)}>
+						<button
+							role="menuitem"
+							onclick={() =>
+								act(
+									() => api.bulkUpdateShowWatchState(l.id, !allWatched),
+									(r) =>
+										`Marked ${(r as { updated_count: number }).updated_count} events as ${allWatched ? 'unwatched' : 'watched'}`
+								)}
+						>
 							{allWatched ? 'Mark all as unwatched' : 'Mark all as watched'}
 						</button>
 					{/if}
 					{#if auth.canManage}
 						<hr />
-						<button role="menuitem" onclick={() => act(() => api.wantAllMissingSports(l.id), 'Added every missing event to Wanted')}>Want every missing event</button>
+						<button
+							role="menuitem"
+							onclick={() =>
+								act(() => api.wantAllMissingSports(l.id), 'Added every missing event to Wanted')}
+						>
+							Want every missing event
+						</button>
 						{#if (l.wanted_event_count ?? 0) > 0}
-							<button role="menuitem" onclick={() => act(() => api.unwantAllSports(l.id), (r) => unwantMessage(r as never, 'league'))}>Remove all from Wanted</button>
+							<button
+								role="menuitem"
+								onclick={() =>
+									act(
+										() => api.unwantAllSports(l.id),
+										(r) => unwantMessage(r as never, 'league')
+									)}
+							>
+								Remove all from Wanted
+							</button>
 						{/if}
-						<button role="menuitem" onclick={() => act(() => api.refreshSportsMetadata(l.id), 'Refreshing seasons and events')}>Refresh metadata</button>
-						<button role="menuitem" onclick={() => { menuOpen = false; tab = 'manage'; }}>Want, edit details and add seasons</button>
+						<button
+							role="menuitem"
+							onclick={() =>
+								act(() => api.refreshSportsMetadata(l.id), 'Refreshing seasons and events')}
+						>
+							Refresh metadata
+						</button>
+						<button
+							role="menuitem"
+							onclick={() => {
+								menuOpen = false;
+								tab = 'manage';
+							}}
+						>
+							Want, edit details and add seasons
+						</button>
 						<hr />
-						<button role="menuitem" class="danger" onclick={() => { menuOpen = false; confirmDelete = true; }}>Delete league…</button>
+						<button
+							role="menuitem"
+							class="danger"
+							onclick={() => {
+								menuOpen = false;
+								confirmDelete = true;
+							}}
+						>
+							Delete league…
+						</button>
 					{/if}
 				</Menu>
 			</div>
@@ -113,7 +182,11 @@
 	<div class="panel" role="tabpanel" id="panel-{tab}" aria-labelledby="tab-{tab}">
 		{#if tab === 'seasons'}
 			{#if data.seasons.length === 0}
-				<p class="empty">No seasons yet.{auth.canManage ? ' They appear once the metadata provider has been read, or add one under Manage.' : ''}</p>
+				<p class="empty">
+					No seasons yet.{auth.canManage
+						? ' They appear once the metadata provider has been read, or add one under Manage.'
+						: ''}
+				</p>
 			{:else}
 				<div class="grid">
 					{#each data.seasons as s (s.id)}

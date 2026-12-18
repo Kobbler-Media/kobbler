@@ -1,5 +1,13 @@
 import { describe, expect, it } from 'vitest';
-import { rootJobSettled, detectHint, fileCounts, folderName, lastScanLabel, rootStatus, typeLabel } from './roots.js';
+import {
+	rootJobSettled,
+	detectHint,
+	fileCounts,
+	folderName,
+	lastScanLabel,
+	rootStatus,
+	typeLabel
+} from './roots.js';
 
 const base = { enabled: true, scan_status: 'idle' as const, scan_error: null, error_count: 0 };
 
@@ -7,9 +15,21 @@ describe('rootStatus', () => {
 	it.each([
 		[{ ...base, enabled: false, scan_status: 'scanning' as const }, 'Off', 'quiet'],
 		[{ ...base, scan_status: 'scanning' as const }, 'Scanning', 'busy'],
-		[{ ...base, scan_status: 'error' as const, scan_error: 'Directory not found: /x' }, 'Folder not found', 'bad'],
-		[{ ...base, scan_status: 'error' as const, scan_error: 'boom', error_count: 1 }, 'Scan failed', 'bad'],
-		[{ ...base, scan_status: 'error' as const, scan_error: 'boom', error_count: 3 }, 'Scan failed 3 times', 'bad'],
+		[
+			{ ...base, scan_status: 'error' as const, scan_error: 'Directory not found: /x' },
+			'Folder not found',
+			'bad'
+		],
+		[
+			{ ...base, scan_status: 'error' as const, scan_error: 'boom', error_count: 1 },
+			'Scan failed',
+			'bad'
+		],
+		[
+			{ ...base, scan_status: 'error' as const, scan_error: 'boom', error_count: 3 },
+			'Scan failed 3 times',
+			'bad'
+		],
 		[base, 'Ready', 'ok']
 	])('%j', (r, label, tone) => {
 		expect(rootStatus(r)).toEqual({ label, tone });
@@ -33,7 +53,16 @@ describe('lastScanLabel', () => {
 });
 
 describe('fileCounts', () => {
-	const stats = { total_files: 1234, added: 1200, review: 2, ambiguous: 1, unmatched: 1, ignored: 0, pending: 0, identified: 0 };
+	const stats = {
+		total_files: 1234,
+		added: 1200,
+		review: 2,
+		ambiguous: 1,
+		unmatched: 1,
+		ignored: 0,
+		pending: 0,
+		identified: 0
+	};
 	it.each([
 		[{}, ''],
 		[{ stats: { ...stats, total_files: 1, review: 0, ambiguous: 0, unmatched: 0 } }, '1 file'],
@@ -47,10 +76,27 @@ describe('detectHint', () => {
 	const counts = { book: 0, video: 12, audio: 0, subtitle: 3 };
 	it.each([
 		[null, ''],
-		[{ suggested_type: 'movie' as const, confidence: 'high' as const, counts, files_sampled: 15 }, 'Found movies, from 12 media files.'],
-		[{ suggested_type: 'tv' as const, confidence: 'low' as const, counts, files_sampled: 15 }, 'Looks like TV shows, from 12 media files.'],
-		[{ suggested_type: null, confidence: null, counts, files_sampled: 15 }, 'Could not tell what this folder holds. Pick a type.'],
-		[{ suggested_type: null, confidence: null, counts: { book: 0, video: 0, audio: 0, subtitle: 0 }, files_sampled: 0 }, 'No media files found in this folder yet. Pick a type.']
+		[
+			{ suggested_type: 'movie' as const, confidence: 'high' as const, counts, files_sampled: 15 },
+			'Found movies, from 12 media files.'
+		],
+		[
+			{ suggested_type: 'tv' as const, confidence: 'low' as const, counts, files_sampled: 15 },
+			'Looks like TV shows, from 12 media files.'
+		],
+		[
+			{ suggested_type: null, confidence: null, counts, files_sampled: 15 },
+			'Could not tell what this folder holds. Pick a type.'
+		],
+		[
+			{
+				suggested_type: null,
+				confidence: null,
+				counts: { book: 0, video: 0, audio: 0, subtitle: 0 },
+				files_sampled: 0
+			},
+			'No media files found in this folder yet. Pick a type.'
+		]
 	])('%j', (d, want) => {
 		expect(detectHint(d)).toBe(want);
 	});

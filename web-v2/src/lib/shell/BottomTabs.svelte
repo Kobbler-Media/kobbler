@@ -8,12 +8,21 @@
 
 	const phoneTabs = $derived(forProfile(allTabs, !!auth.me?.is_kids));
 	const path = $derived(routePath(page.route.id));
-	const active = $derived(activeHref(path, phoneTabs.map((t) => t.href)));
+	const active = $derived(
+		activeHref(
+			path,
+			phoneTabs.map((t) => t.href)
+		)
+	);
 </script>
 
 <nav class="tabs" aria-label="Main" style:--n={phoneTabs.length}>
 	{#each phoneTabs as t (t.href)}
-		<a href={link(t.href)} class:active={active === t.href} aria-current={active === t.href ? 'page' : undefined}>
+		<a
+			href={link(t.href)}
+			class:active={active === t.href}
+			aria-current={active === t.href ? 'page' : undefined}
+		>
 			<t.icon size={22} strokeWidth={1.8} aria-hidden="true" />
 			<span>{t.label}</span>
 		</a>

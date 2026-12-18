@@ -19,7 +19,11 @@ export function loadBookmarks(bookId: string, store: Pick<Storage, 'getItem'>): 
 	}
 }
 
-export function saveBookmarks(bookId: string, list: Bookmark[], store: Pick<Storage, 'setItem' | 'removeItem'>): void {
+export function saveBookmarks(
+	bookId: string,
+	list: Bookmark[],
+	store: Pick<Storage, 'setItem' | 'removeItem'>
+): void {
 	try {
 		if (list.length) store.setItem(KEY + bookId, JSON.stringify(list));
 		else store.removeItem(KEY + bookId);

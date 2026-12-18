@@ -1,5 +1,5 @@
 <script lang="ts">
-	import { Modal } from '@koblibs/ui';
+	import { Modal, errorText } from '@koblibs/ui';
 	import { invalidateAll } from '$app/navigation';
 	import { createDevice } from '#lib/api/kobo.js';
 	import type { DeviceType, UserSummary } from '#lib/api/types.js';
@@ -27,7 +27,7 @@
 			created = { id: r.device_id, url: r.sync_url, type };
 			await invalidateAll();
 		} catch (err) {
-			error = err instanceof Error ? err.message : 'Could not add the device.';
+			error = errorText(err, 'Could not add the device.');
 		} finally {
 			busy = false;
 		}
@@ -61,7 +61,10 @@
 			{#if error}<p class="err" role="alert">{error}</p>{/if}
 		</form>
 	{:else if created.type === 'kindle'}
-		<p class="muted lead">Device added. Connect the Amazon account the Kindle is registered to, then turn on the Kindles that should get books.</p>
+		<p class="muted lead">
+			Device added. Connect the Amazon account the Kindle is registered to, then turn on the Kindles
+			that should get books.
+		</p>
 		<KindleAccount deviceId={created.id} />
 	{:else}
 		<p class="muted lead">Device added. Point it at this link to start syncing.</p>
@@ -70,7 +73,9 @@
 	{#snippet footer()}
 		{#if !created}
 			<button class="btn btn-quiet" type="button" onclick={onClose} disabled={busy}>Cancel</button>
-			<button class="btn btn-primary" type="submit" form="add-device" disabled={busy || !owner}>{busy ? 'Adding…' : 'Add device'}</button>
+			<button class="btn btn-primary" type="submit" form="add-device" disabled={busy || !owner}>
+				{busy ? 'Adding…' : 'Add device'}
+			</button>
 		{:else}
 			<button class="btn btn-primary" type="button" onclick={onClose}>Done</button>
 		{/if}

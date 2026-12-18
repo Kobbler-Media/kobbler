@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { errorText } from '@koblibs/ui';
 	import * as api from '#lib/api/index.js';
 	import type { MetadataResult } from '#lib/api/library.js';
 	import type { Book } from '#lib/api/types.js';
@@ -27,9 +28,12 @@
 		busy = true;
 		error = '';
 		try {
-			results = await api.searchIngestMetadata({ title: title.trim() || undefined, author: author.trim() || undefined });
+			results = await api.searchIngestMetadata({
+				title: title.trim() || undefined,
+				author: author.trim() || undefined
+			});
 		} catch (err) {
-			error = err instanceof Error ? err.message : 'Search failed.';
+			error = errorText(err, 'Search failed.');
 		} finally {
 			busy = false;
 		}
@@ -42,7 +46,7 @@
 			await api.applyIngestMetadata(item.id, applyPayload(r));
 			await onApplied(r.title);
 		} catch (err) {
-			error = err instanceof Error ? err.message : 'Could not apply that match.';
+			error = errorText(err, 'Could not apply that match.');
 		} finally {
 			applying = -1;
 		}
@@ -52,7 +56,9 @@
 <form class="q" onsubmit={search}>
 	<input class="input" bind:value={title} placeholder="Title" aria-label="Title" />
 	<input class="input" bind:value={author} placeholder="Author" aria-label="Author" />
-	<button class="btn btn-quiet" disabled={busy || (!title.trim() && !author.trim())}>{busy ? 'Searching…' : 'Search'}</button>
+	<button class="btn btn-quiet" disabled={busy || (!title.trim() && !author.trim())}>
+		{busy ? 'Searching…' : 'Search'}
+	</button>
 </form>
 {#if error}<p class="err" role="alert">{error}</p>{/if}
 {#if results}
@@ -65,10 +71,21 @@
 					<span class="cover"><Art src={r.cover_url} alt="" seed={r.title} ratio="2 / 3" /></span>
 					<div class="info">
 						<strong>{r.title}</strong>
-						<span class="muted">{joinMeta(r.authors.join(', '), r.series ? `${r.series}${r.series_index != null ? ` #${r.series_index}` : ''}` : null, r.publish_date?.slice(0, 4), r.provider)}</span>
+						<span class="muted">
+							{joinMeta(
+								r.authors.join(', '),
+								r.series
+									? `${r.series}${r.series_index != null ? ` #${r.series_index}` : ''}`
+									: null,
+								r.publish_date?.slice(0, 4),
+								r.provider
+							)}
+						</span>
 						{#if r.description}<p class="desc">{r.description}</p>{/if}
 					</div>
-					<button class="btn btn-quiet btn-sm" disabled={applying !== -1} onclick={() => use(r, i)}>{applying === i ? 'Applying…' : 'Use this'}</button>
+					<button class="btn btn-quiet btn-sm" disabled={applying !== -1} onclick={() => use(r, i)}>
+						{applying === i ? 'Applying…' : 'Use this'}
+					</button>
 				</li>
 			{/each}
 		</ul>

@@ -1,12 +1,24 @@
-import type { LivetvBufferState, LivetvGuideEntry, LivetvRecording, LivetvSession, LivetvWatchEventInput } from '#lib/api/types.js';
+import type {
+	LivetvBufferState,
+	LivetvGuideEntry,
+	LivetvRecording,
+	LivetvSession,
+	LivetvWatchEventInput
+} from '#lib/api/types.js';
 
 export interface TunerDeps {
 	create: (channelId: string) => Promise<LivetvSession>;
 	switchTo: (sessionId: string, channelId: string) => Promise<LivetvSession>;
 	destroy: (sessionId: string) => Promise<void>;
-	heartbeat: (sessionId: string, body: { position_seconds: number; source: string }) => Promise<unknown>;
+	heartbeat: (
+		sessionId: string,
+		body: { position_seconds: number; source: string }
+	) => Promise<unknown>;
 	buffer: (sessionId: string) => Promise<LivetvBufferState>;
-	record: (sessionId: string, body: { mode: 'programme' | 'open_ended'; guide_id?: string }) => Promise<LivetvRecording>;
+	record: (
+		sessionId: string,
+		body: { mode: 'programme' | 'open_ended'; guide_id?: string }
+	) => Promise<LivetvRecording>;
 	watchEvent: (body: LivetvWatchEventInput) => Promise<void>;
 	now: () => number;
 }
@@ -14,7 +26,8 @@ export interface TunerDeps {
 // Under this, a tune is channel surfing rather than watching.
 const MIN_WATCH_S = 5;
 
-const message = (e: unknown, fallback: string) => (e instanceof Error && e.message ? e.message : fallback);
+const message = (e: unknown, fallback: string) =>
+	e instanceof Error && e.message ? e.message : fallback;
 
 /**
  * One tuner lease for the life of the player: tune, hop channels on the same
@@ -91,10 +104,14 @@ export class TunerSession {
 		const s = this.session;
 		if (!s) return;
 		try {
-			await this.deps.heartbeat(s.session_id, { position_seconds: Math.round(position), source: 'web' });
+			await this.deps.heartbeat(s.session_id, {
+				position_seconds: Math.round(position),
+				source: 'web'
+			});
 		} catch (e) {
 			// 502 carries why the tune died; anything else is a blip the next beat retries.
-			if ((e as { status?: number }).status === 502) this.error = message(e, 'The tuner stopped sending this channel.');
+			if ((e as { status?: number }).status === 502)
+				this.error = message(e, 'The tuner stopped sending this channel.');
 		}
 	}
 
@@ -117,7 +134,10 @@ export class TunerSession {
 		this.recordBusy = true;
 		try {
 			const now = this.liveNow(s.now);
-			const r = await this.deps.record(s.session_id, now ? { mode: 'programme', guide_id: now.id } : { mode: 'open_ended' });
+			const r = await this.deps.record(
+				s.session_id,
+				now ? { mode: 'programme', guide_id: now.id } : { mode: 'open_ended' }
+			);
 			this.recording = r;
 			return r;
 		} finally {

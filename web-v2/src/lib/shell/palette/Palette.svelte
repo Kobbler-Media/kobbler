@@ -6,7 +6,14 @@
 	import BookmarkIcon from '@lucide/svelte/icons/bookmark';
 	import { goto } from '$app/navigation';
 	import { registerOverlay, unregisterOverlay } from '@koblibs/ui';
-	import { getSearchSuggestions, searchSettings, unifiedSearch, type SearchSuggestion, type SettingHit, type UnifiedSearchResponse } from '#lib/api/search.js';
+	import {
+		getSearchSuggestions,
+		searchSettings,
+		unifiedSearch,
+		type SearchSuggestion,
+		type SettingHit,
+		type UnifiedSearchResponse
+	} from '#lib/api/search.js';
 	import { ui } from '#lib/state/ui.svelte.js';
 	import { auth } from '#lib/state/auth.svelte.js';
 	import { chat } from '#lib/state/chat.svelte.js';
@@ -25,7 +32,17 @@
 
 	const parsed = $derived(parseQuery(ui.paletteQuery));
 	const mode = $derived(parsed.scope === 'ask' ? 'ask' : ui.paletteMode);
-	const shaped = $derived(res ? shape(res, parsed.scope, { canManage: auth.canManage, isAdmin: auth.isAdmin }, 3, settingHits) : { top: [], sections: [] });
+	const shaped = $derived(
+		res
+			? shape(
+					res,
+					parsed.scope,
+					{ canManage: auth.canManage, isAdmin: auth.isAdmin },
+					3,
+					settingHits
+				)
+			: { top: [], sections: [] }
+	);
 
 	interface Action {
 		key: string;
@@ -33,18 +50,39 @@
 		hint: string;
 		run: () => void;
 	}
-	const actions = $derived<Action[]>(parsed.q ? [{ key: 'ask', title: `Ask kobbler about "${parsed.q}"`, hint: 'Tab', run: () => ask() }] : []);
-	const shownTitles = $derived([...shaped.top, ...shaped.sections.flatMap((s) => s.items)].map((i) => i.title));
+	const actions = $derived<Action[]>(
+		parsed.q
+			? [{ key: 'ask', title: `Ask kobbler about "${parsed.q}"`, hint: 'Tab', run: () => ask() }]
+			: []
+	);
+	const shownTitles = $derived(
+		[...shaped.top, ...shaped.sections.flatMap((s) => s.items)].map((i) => i.title)
+	);
 	// Adding is managers' work; titles come from the suggestions endpoint, which knows TMDB and Hardcover beyond the library.
 	const adds = $derived<Action[]>(
 		parsed.q && auth.canManage
 			? [
-					{ key: 'add', title: `Find "${parsed.q}" to add`, hint: 'TMDB, Hardcover, indexers', run: () => open(link('/search', { q: parsed.q, add: 1 })) },
-					...addSuggestions(suggestions, shownTitles).map((s) => ({ key: s.key, title: s.title, hint: s.kind, run: () => open(s.href) }))
+					{
+						key: 'add',
+						title: `Find "${parsed.q}" to add`,
+						hint: 'TMDB, Hardcover, indexers',
+						run: () => open(link('/search', { q: parsed.q, add: 1 }))
+					},
+					...addSuggestions(suggestions, shownTitles).map((s) => ({
+						key: s.key,
+						title: s.title,
+						hint: s.kind,
+						run: () => open(s.href)
+					}))
 				]
 			: []
 	);
-	const flat = $derived<(ResultItem | Action)[]>([...shaped.top, ...shaped.sections.flatMap((s) => s.items), ...actions, ...adds]);
+	const flat = $derived<(ResultItem | Action)[]>([
+		...shaped.top,
+		...shaped.sections.flatMap((s) => s.items),
+		...actions,
+		...adds
+	]);
 
 	$effect(() => {
 		if (!ui.paletteOpen) return;
@@ -67,11 +105,18 @@
 		const t = setTimeout(async () => {
 			searching = true;
 			failed = false;
-			if (wantAdds) void getSearchSuggestions(q, 'movie,tv,book').then((s) => my === seq && (suggestions = s), () => my === seq && (suggestions = []));
+			if (wantAdds)
+				void getSearchSuggestions(q, 'movie,tv,book').then(
+					(s) => my === seq && (suggestions = s),
+					() => my === seq && (suggestions = [])
+				);
 			else suggestions = [];
 			try {
 				// Settings search is its own typo-tolerant, role-filtered index; a failure there leaves the rest.
-				const settings = scope === 'all' || scope === 'settings' ? searchSettings(q, 8).catch((): SettingHit[] => []) : Promise.resolve([]);
+				const settings =
+					scope === 'all' || scope === 'settings'
+						? searchSettings(q, 8).catch((): SettingHit[] => [])
+						: Promise.resolve([]);
 				const [r, s] = await Promise.all([unifiedSearch(q, 8), settings]);
 				if (my === seq) {
 					settingHits = s;
@@ -125,8 +170,15 @@
 		}
 		if (e.key === 'ArrowDown') sel = sel < topN ? topN : Math.min(flat.length - 1, sel + 1);
 		else if (e.key === 'ArrowUp') sel = sel <= topN ? 0 : sel - 1;
-		else if (e.key === 'ArrowRight' && sel < topN && input?.selectionStart === input?.value.length) sel = Math.min(topN - 1, sel + 1);
-		else if (e.key === 'ArrowLeft' && sel < topN && sel > 0 && input?.selectionStart === input?.value.length) sel -= 1;
+		else if (e.key === 'ArrowRight' && sel < topN && input?.selectionStart === input?.value.length)
+			sel = Math.min(topN - 1, sel + 1);
+		else if (
+			e.key === 'ArrowLeft' &&
+			sel < topN &&
+			sel > 0 &&
+			input?.selectionStart === input?.value.length
+		)
+			sel -= 1;
 		else if (e.key === 'Enter') activate(sel);
 		else return;
 		e.preventDefault();
@@ -146,16 +198,26 @@
 </script>
 
 {#snippet title(text: string)}
-	{#each highlight(text, parsed.q) as part, i (i)}{#if part.hit}<mark>{part.t}</mark>{:else}{part.t}{/if}{/each}
+	{#each highlight(text, parsed.q) as part, i (i)}{#if part.hit}<mark>
+				{part.t}
+			</mark>{:else}{part.t}{/if}{/each}
 {/snippet}
 
 {#snippet statusIcon(s: ResultItem['status'])}
-	{#if s === 'library'}<span class="st" title="In your library"><Check size={13} strokeWidth={2.6} /></span>
-	{:else if s === 'wanted'}<span class="st" title="Wanted"><BookmarkIcon size={12} strokeWidth={2.4} /></span>{/if}
+	{#if s === 'library'}<span class="st" title="In your library">
+			<Check size={13} strokeWidth={2.6} />
+		</span>
+	{:else if s === 'wanted'}<span class="st" title="Wanted">
+			<BookmarkIcon size={12} strokeWidth={2.4} />
+		</span>{/if}
 {/snippet}
 
 {#if ui.paletteOpen}
-	<div class="backdrop" role="presentation" onpointerdown={(e) => e.target === e.currentTarget && close()}>
+	<div
+		class="backdrop"
+		role="presentation"
+		onpointerdown={(e) => e.target === e.currentTarget && close()}
+	>
 		<div class="palette" role="dialog" aria-modal="true" aria-label="Search and ask">
 			<div class="field">
 				{#if mode === 'ask'}<Sparkles size={20} />{:else}<SearchIcon size={20} />{/if}
@@ -163,7 +225,9 @@
 					bind:this={input}
 					bind:value={ui.paletteQuery}
 					onkeydown={onKeydown}
-					placeholder={mode === 'ask' ? 'Ask about your library' : 'Search movies, shows, books, people, settings'}
+					placeholder={mode === 'ask'
+						? 'Ask about your library'
+						: 'Search movies, shows, books, people, settings'}
 					role="combobox"
 					aria-expanded={flat.length > 0}
 					aria-controls="palette-results"
@@ -182,24 +246,47 @@
 				<button onclick={() => (ui.paletteQuery = '? ' + parsed.q)}><kbd>?</kbd> ask</button>
 			</div>
 			<div class="modes" role="tablist">
-				<button role="tab" aria-selected={mode === 'search'} class:on={mode === 'search'} onclick={() => (ui.paletteMode = 'search')}>
+				<button
+					role="tab"
+					aria-selected={mode === 'search'}
+					class:on={mode === 'search'}
+					onclick={() => (ui.paletteMode = 'search')}
+				>
 					<SearchIcon size={16} /> Search
 				</button>
-				<button role="tab" aria-selected={mode === 'ask'} class:on={mode === 'ask'} onclick={() => (ui.paletteMode = 'ask')}>
+				<button
+					role="tab"
+					aria-selected={mode === 'ask'}
+					class:on={mode === 'ask'}
+					onclick={() => (ui.paletteMode = 'ask')}
+				>
 					<Sparkles size={16} /> Ask kobbler
 				</button>
 			</div>
 
 			{#if mode === 'ask'}
-				{#await import('./AskPanel.svelte') then { default: AskPanel }}<AskPanel onnavigate={close} />{/await}
+				{#await import('./AskPanel.svelte') then { default: AskPanel }}<AskPanel
+						onnavigate={close}
+					/>{/await}
 			{:else}
 				<div class="results" id="palette-results" role="listbox">
 					{#if shaped.top.length}
 						<div class="label">Top matches</div>
 						<div class="tops">
 							{#each shaped.top as t (t.key)}
-								<a id="pi-{idx(t)}" role="option" aria-selected={sel === idx(t)} class="top" class:sel={sel === idx(t)} href={t.href} onclick={close} onpointermove={() => (sel = idx(t))}>
-									<span class="thumb" class:round={t.round}>{#if t.thumb}<img src={t.thumb} alt="" />{/if}</span>
+								<a
+									id="pi-{idx(t)}"
+									role="option"
+									aria-selected={sel === idx(t)}
+									class="top"
+									class:sel={sel === idx(t)}
+									href={t.href}
+									onclick={close}
+									onpointermove={() => (sel = idx(t))}
+								>
+									<span class="thumb" class:round={t.round}>
+										{#if t.thumb}<img src={t.thumb} alt="" />{/if}
+									</span>
 									<span class="tx">
 										<small>{t.kind}</small>
 										<strong>{@render title(t.title)}</strong>
@@ -212,8 +299,19 @@
 					{#each shaped.sections as s (s.key)}
 						<div class="label">{s.label} <span>{s.items.length + s.more}</span></div>
 						{#each s.items as it (it.key)}
-							<a id="pi-{idx(it)}" role="option" aria-selected={sel === idx(it)} class="row" class:sel={sel === idx(it)} href={it.href} onclick={close} onpointermove={() => (sel = idx(it))}>
-								<span class="thumb sm" class:round={it.round}>{#if it.thumb}<img src={it.thumb} alt="" />{/if}</span>
+							<a
+								id="pi-{idx(it)}"
+								role="option"
+								aria-selected={sel === idx(it)}
+								class="row"
+								class:sel={sel === idx(it)}
+								href={it.href}
+								onclick={close}
+								onpointermove={() => (sel = idx(it))}
+							>
+								<span class="thumb sm" class:round={it.round}>
+									{#if it.thumb}<img src={it.thumb} alt="" />{/if}
+								</span>
 								<span class="rt">{@render title(it.title)}</span>
 								<span class="d">{it.detail ?? ''}</span>
 								{@render statusIcon(it.status)}
@@ -221,13 +319,23 @@
 							</a>
 						{/each}
 						{#if s.more}
-							<a class="more" href={link('/search', { q: parsed.q })} onclick={close}>{s.more} more {s.label.toLowerCase()}</a>
+							<a class="more" href={link('/search', { q: parsed.q })} onclick={close}>
+								{s.more} more {s.label.toLowerCase()}
+							</a>
 						{/if}
 					{/each}
 					{#if actions.length}
 						<div class="label">Actions</div>
 						{#each actions as a (a.key)}
-							<button id="pi-{idx(a)}" role="option" aria-selected={sel === idx(a)} class="row" class:sel={sel === idx(a)} onclick={a.run} onpointermove={() => (sel = idx(a))}>
+							<button
+								id="pi-{idx(a)}"
+								role="option"
+								aria-selected={sel === idx(a)}
+								class="row"
+								class:sel={sel === idx(a)}
+								onclick={a.run}
+								onpointermove={() => (sel = idx(a))}
+							>
 								<span class="thumb sm icon"><Sparkles size={16} /></span>
 								<span class="rt">{a.title}</span>
 								<span class="kind">{a.hint}</span>
@@ -237,15 +345,27 @@
 					{#if adds.length}
 						<div class="label">Find to add</div>
 						{#each adds as a (a.key)}
-							<button id="pi-{idx(a)}" role="option" aria-selected={sel === idx(a)} class="row" class:sel={sel === idx(a)} onclick={a.run} onpointermove={() => (sel = idx(a))}>
+							<button
+								id="pi-{idx(a)}"
+								role="option"
+								aria-selected={sel === idx(a)}
+								class="row"
+								class:sel={sel === idx(a)}
+								onclick={a.run}
+								onpointermove={() => (sel = idx(a))}
+							>
 								<span class="thumb sm icon"><Plus size={16} /></span>
-								<span class="rt">{#if a.key === 'add'}{a.title}{:else}{@render title(a.title)}{/if}</span>
+								<span class="rt">
+									{#if a.key === 'add'}{a.title}{:else}{@render title(a.title)}{/if}
+								</span>
 								<span class="kind">{a.hint}</span>
 							</button>
 						{/each}
 					{/if}
 					{#if !parsed.q}
-						<p class="empty-hint">Type to search everything in kobbler. Press Tab to ask a question instead.</p>
+						<p class="empty-hint">
+							Type to search everything in kobbler. Press Tab to ask a question instead.
+						</p>
 					{:else if failed}
 						<p class="empty-hint err">Search isn't responding. Try again in a moment.</p>
 					{:else if !searching && res && !shaped.top.length && !shaped.sections.length}

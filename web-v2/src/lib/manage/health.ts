@@ -22,7 +22,8 @@ const CLIENTS: Record<string, string> = {
 	web: 'Browser'
 };
 
-export const clientLabel = (kind: string | null | undefined) => (kind ? (CLIENTS[kind] ?? kind) : 'Unknown client');
+export const clientLabel = (kind: string | null | undefined) =>
+	kind ? (CLIENTS[kind] ?? kind) : 'Unknown client';
 
 /** Reports open with "Playback failed" and a context block; the line worth
  *  showing collapsed is the first one naming an exception or error. */
@@ -45,7 +46,9 @@ export function reportsJson(reports: PlaybackReport[]): string {
 
 export function reportsFilename(reports: PlaybackReport[], now = new Date()): string {
 	const day = now.toISOString().slice(0, 10);
-	return reports.length === 1 ? `playback-report-${reports[0].id}.json` : `playback-reports-${day}.json`;
+	return reports.length === 1
+		? `playback-report-${reports[0].id}.json`
+		: `playback-reports-${day}.json`;
 }
 
 export function statusTone(code: number | null): Tone {

@@ -34,10 +34,19 @@
 	});
 	const access = $derived({ canManage: auth.canManage, isAdmin: auth.isAdmin });
 	const view = $derived(res ? searchView(res, data.section, data.passages ?? [], access) : null);
-	const allSections = $derived(res ? searchView(res, null, data.passages ?? [], access).sections : []);
+	const allSections = $derived(
+		res ? searchView(res, null, data.passages ?? [], access).sections : []
+	);
 
 	function go(patch: Record<string, string | undefined>, replace = true) {
-		const query = { q: data.q || undefined, add: data.add ? '1' : undefined, in: data.section ?? undefined, kind: data.kind ?? undefined, provider: data.provider ?? undefined, ...patch };
+		const query = {
+			q: data.q || undefined,
+			add: data.add ? '1' : undefined,
+			in: data.section ?? undefined,
+			kind: data.kind ?? undefined,
+			provider: data.provider ?? undefined,
+			...patch
+		};
 		return goto(link('/search', query), { replace, reset: false });
 	}
 
@@ -66,35 +75,83 @@
 <div class="page">
 	<form class="q" role="search" onsubmit={submit}>
 		<Search size={20} aria-hidden="true" />
-		<input class="input" type="search" placeholder={add ? 'Find a movie, show or book to add' : 'Search your library'} aria-label="Search" bind:value={text} />
+		<input
+			class="input"
+			type="search"
+			placeholder={add ? 'Find a movie, show or book to add' : 'Search your library'}
+			aria-label="Search"
+			bind:value={text}
+		/>
 		<button class="btn btn-primary">Search</button>
 	</form>
 
 	{#if auth.canManage}
 		<div class="modes" role="tablist" aria-label="Search in">
-			<a role="tab" aria-selected={!add} class:on={!add} href={link('/search', { q: data.q || undefined })}>Your library</a>
-			<a role="tab" aria-selected={add} class:on={add} href={link('/search', { q: data.q || undefined, add: '1' })}>Find to add</a>
+			<a
+				role="tab"
+				aria-selected={!add}
+				class:on={!add}
+				href={link('/search', { q: data.q || undefined })}
+			>
+				Your library
+			</a>
+			<a
+				role="tab"
+				aria-selected={add}
+				class:on={add}
+				href={link('/search', { q: data.q || undefined, add: '1' })}
+			>
+				Find to add
+			</a>
 		</div>
 	{/if}
 
 	{#if add}
-		<AddSearch q={data.q} kind={data.kind} provider={data.provider} onchange={(p) => go({ kind: p.kind ?? data.kind ?? undefined, provider: p.provider ?? data.provider ?? undefined })} />
+		<AddSearch
+			q={data.q}
+			kind={data.kind}
+			provider={data.provider}
+			onchange={(p) =>
+				go({
+					kind: p.kind ?? data.kind ?? undefined,
+					provider: p.provider ?? data.provider ?? undefined
+				})}
+		/>
 	{:else if !data.q}
 		<div class="empty">
 			<h2>Search your library</h2>
-			<p>Movies, shows, books, people, channels and lines inside your books. Press Ctrl K anywhere for quick find.</p>
+			<p>
+				Movies, shows, books, people, channels and lines inside your books. Press Ctrl K anywhere
+				for quick find.
+			</p>
 		</div>
 	{:else if view && view.total === 0}
 		<div class="empty">
 			<h2>Nothing in your library matches "{data.q}"</h2>
-			{#if auth.canManage}<p><a class="btn btn-quiet" href={link('/search', { q: data.q, add: '1' })}>Find it to add</a></p>{/if}
+			{#if auth.canManage}<p>
+					<a class="btn btn-quiet" href={link('/search', { q: data.q, add: '1' })}>
+						Find it to add
+					</a>
+				</p>{/if}
 		</div>
 	{:else if view}
 		{#if allSections.length > 1}
 			<div class="chips" role="group" aria-label="Show">
-				<button class:on={!data.section} aria-pressed={!data.section} onclick={() => go({ in: undefined })}>All</button>
+				<button
+					class:on={!data.section}
+					aria-pressed={!data.section}
+					onclick={() => go({ in: undefined })}
+				>
+					All
+				</button>
 				{#each allSections as s (s.key)}
-					<button class:on={data.section === s.key} aria-pressed={data.section === s.key} onclick={() => go({ in: s.key })}>{s.label}</button>
+					<button
+						class:on={data.section === s.key}
+						aria-pressed={data.section === s.key}
+						onclick={() => go({ in: s.key })}
+					>
+						{s.label}
+					</button>
 				{/each}
 			</div>
 		{/if}
@@ -106,7 +163,9 @@
 					{#each view.top as t (t.key)}
 						<li>
 							<a href={t.href} class="tile">
-								<span class="art" class:round={t.round}><Art src={t.thumb} alt="" ratio={t.round ? '1 / 1' : '2 / 3'} seed={t.title} /></span>
+								<span class="art" class:round={t.round}>
+									<Art src={t.thumb} alt="" ratio={t.round ? '1 / 1' : '2 / 3'} seed={t.title} />
+								</span>
 								<span class="tt">
 									<span class="kind">{t.kind}</span>
 									<strong>{t.title}</strong>
@@ -134,7 +193,9 @@
 
 		{#if res && mayHaveMore(res, limit)}
 			<div class="more">
-				<button class="btn btn-quiet" disabled={loadingMore} onclick={more}>{loadingMore ? 'Loading…' : 'Show more results'}</button>
+				<button class="btn btn-quiet" disabled={loadingMore} onclick={more}>
+					{loadingMore ? 'Loading…' : 'Show more results'}
+				</button>
 			</div>
 		{/if}
 	{/if}

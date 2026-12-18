@@ -40,7 +40,9 @@
 		aspect-ratio: 16 / 9;
 		border-radius: var(--r3);
 		overflow: hidden;
-		transition: transform 0.2s var(--ease), box-shadow 0.2s;
+		transition:
+			transform 0.2s var(--ease),
+			box-shadow 0.2s;
 	}
 	.tile:hover,
 	.tile:focus-visible {
@@ -54,7 +56,12 @@
 		flex-direction: column;
 		justify-content: flex-end;
 		padding: 16px 18px;
-		background: linear-gradient(to top, rgba(10, 8, 6, 0.88), rgba(10, 8, 6, 0.25) 55%, transparent);
+		background: linear-gradient(
+			to top,
+			rgba(10, 8, 6, 0.88),
+			rgba(10, 8, 6, 0.25) 55%,
+			transparent
+		);
 		color: var(--cover-text);
 	}
 	strong {

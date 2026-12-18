@@ -6,9 +6,27 @@
 	let { log }: { log: ChatTurnLogEntry } = $props();
 
 	const stages = $derived([
-		{ key: 'extract', label: 'Extract', ms: log.extract_ms, error: log.extract_error, detail: log.content?.extract_output },
-		{ key: 'resolve', label: 'Resolve', ms: log.resolve_ms, error: log.resolve_error, detail: log.content?.resolve_candidates },
-		{ key: 'action', label: 'Action', ms: log.action_ms, error: log.action_error, detail: log.content?.action_result }
+		{
+			key: 'extract',
+			label: 'Extract',
+			ms: log.extract_ms,
+			error: log.extract_error,
+			detail: log.content?.extract_output
+		},
+		{
+			key: 'resolve',
+			label: 'Resolve',
+			ms: log.resolve_ms,
+			error: log.resolve_error,
+			detail: log.content?.resolve_candidates
+		},
+		{
+			key: 'action',
+			label: 'Action',
+			ms: log.action_ms,
+			error: log.action_error,
+			detail: log.content?.action_result
+		}
 	]);
 	const slots = $derived(Object.entries(log.extract_shape ?? {}));
 
@@ -28,11 +46,16 @@
 		<span class="mono muted">{log.id}</span>
 	</div>
 	{#if !log.content}
-		<p class="note">This conversation belongs to someone else. Timings, errors and tool names are shown; what was said is not.</p>
+		<p class="note">
+			This conversation belongs to someone else. Timings, errors and tool names are shown; what was
+			said is not.
+		</p>
 	{:else}
 		<div class="bubbles">
 			<p class="bubble user">{log.content.user_message ?? '(no message)'}</p>
-			{#if log.content.assistant_text}<p class="bubble bot">{log.content.assistant_text}</p>{:else}<p class="muted">No reply was produced.</p>{/if}
+			{#if log.content.assistant_text}<p class="bubble bot">
+					{log.content.assistant_text}
+				</p>{:else}<p class="muted">No reply was produced.</p>{/if}
 		</div>
 	{/if}
 	{#if log.turn_error}<pre class="err">{log.turn_error}</pre>{/if}
@@ -40,15 +63,25 @@
 	<div class="stages">
 		{#each stages as s (s.key)}
 			<section class="stage" class:bad={!!s.error} class:idle={s.ms === null}>
-				<header><strong>{s.label}</strong><span class="muted">{s.ms === null ? 'not run' : `${s.ms} ms`}</span></header>
+				<header>
+					<strong>{s.label}</strong><span class="muted">
+						{s.ms === null ? 'not run' : `${s.ms} ms`}
+					</span>
+				</header>
 				{#if s.key === 'extract' && slots.length}
 					<ul class="slots">
-						{#each slots as [slot, type] (slot)}<li class:empty={type === null}><span class="mono">{slot}</span> <span class="mono muted">{type ?? 'null'}</span></li>{/each}
+						{#each slots as [slot, type] (slot)}<li class:empty={type === null}>
+								<span class="mono">{slot}</span> <span class="mono muted">{type ?? 'null'}</span>
+							</li>{/each}
 					</ul>
 				{/if}
 				{#if s.key === 'resolve'}
-					{#if log.resolve_candidate_count !== null}<p class="muted">{log.resolve_candidate_count} candidates</p>{/if}
-					{#if log.content?.resolve_query}<p class="mono">query: {log.content.resolve_query}</p>{/if}
+					{#if log.resolve_candidate_count !== null}<p class="muted">
+							{log.resolve_candidate_count} candidates
+						</p>{/if}
+					{#if log.content?.resolve_query}<p class="mono">
+							query: {log.content.resolve_query}
+						</p>{/if}
 					{#if log.content?.resolved_ref}<p class="mono">ref: {log.content.resolved_ref}</p>{/if}
 				{/if}
 				{#if s.key === 'action' && log.action_name}<p class="mono">{log.action_name}</p>{/if}
@@ -59,12 +92,18 @@
 	</div>
 
 	<dl>
-		<dt>Model</dt><dd>{[log.llm_provider, log.llm_model].filter(Boolean).join(' / ') || 'none'}</dd>
-		<dt>Rounds</dt><dd>{log.rounds}</dd>
-		<dt>Model time</dt><dd>{log.llm_ms ?? 0} ms</dd>
-		<dt>Tokens</dt><dd>{log.prompt_tokens ?? 0} in, {log.completion_tokens ?? 0} out</dd>
-		<dt>User</dt><dd class="mono">{log.user_id ?? 'none'}</dd>
-		<dt>Session</dt><dd class="mono">{log.session_id ?? 'none'}</dd>
+		<dt>Model</dt>
+		<dd>{[log.llm_provider, log.llm_model].filter(Boolean).join(' / ') || 'none'}</dd>
+		<dt>Rounds</dt>
+		<dd>{log.rounds}</dd>
+		<dt>Model time</dt>
+		<dd>{log.llm_ms ?? 0} ms</dd>
+		<dt>Tokens</dt>
+		<dd>{log.prompt_tokens ?? 0} in, {log.completion_tokens ?? 0} out</dd>
+		<dt>User</dt>
+		<dd class="mono">{log.user_id ?? 'none'}</dd>
+		<dt>Session</dt>
+		<dd class="mono">{log.session_id ?? 'none'}</dd>
 	</dl>
 
 	<h4>Tool calls ({log.tool_call_count})</h4>
@@ -73,9 +112,13 @@
 	{:else if log.content}
 		{#each log.content.tool_calls as c, i (i)}
 			<section class="stage" class:bad={!!c.error}>
-				<header><strong class="mono">{c.name}</strong><span class="muted">{c.duration_ms} ms</span></header>
+				<header>
+					<strong class="mono">{c.name}</strong><span class="muted">{c.duration_ms} ms</span>
+				</header>
 				{#if c.arguments}<pre>{prettyJson(c.arguments as object)}</pre>{/if}
-				{#if c.error}<pre class="err">{c.error}</pre>{:else if c.result}<pre>{prettyJson(c.result as object)}</pre>{/if}
+				{#if c.error}<pre class="err">{c.error}</pre>{:else if c.result}<pre>{prettyJson(
+							c.result as object
+						)}</pre>{/if}
 			</section>
 		{/each}
 	{:else}

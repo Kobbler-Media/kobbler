@@ -11,7 +11,11 @@ export function behindLabel(behindS: number): string {
 }
 
 /** The channel `delta` steps along the lineup, wrapping like a remote does. */
-export function neighbour(list: LivetvChannel[], currentId: string, delta: number): LivetvChannel | null {
+export function neighbour(
+	list: LivetvChannel[],
+	currentId: string,
+	delta: number
+): LivetvChannel | null {
 	if (list.length < 2) return null;
 	const i = list.findIndex((c) => c.id === currentId);
 	if (i < 0) return list[0];
@@ -24,7 +28,11 @@ export function clampSeek(t: number, availableStart: number, liveEdge: number): 
 }
 
 /** Where the current programme started, in media seconds, or null if before the buffer. */
-export function programmeStartAt(programmeStart: string | null | undefined, bufferStartMs: number, availableStart: number): number | null {
+export function programmeStartAt(
+	programmeStart: string | null | undefined,
+	bufferStartMs: number,
+	availableStart: number
+): number | null {
 	if (!programmeStart || !bufferStartMs) return null;
 	const at = (Date.parse(programmeStart) - bufferStartMs) / 1000;
 	return at >= availableStart - 2 ? Math.max(at, availableStart) : null;

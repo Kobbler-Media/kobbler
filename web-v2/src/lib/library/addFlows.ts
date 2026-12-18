@@ -1,4 +1,13 @@
-import { createBook, createMovie, createTvShow, searchBooks, searchMovies, searchTvShows, type MetadataResult } from '#lib/api/index.js';
+import { errorText } from '@koblibs/ui';
+import {
+	createBook,
+	createMovie,
+	createTvShow,
+	searchBooks,
+	searchMovies,
+	searchTvShows,
+	type MetadataResult
+} from '#lib/api/index.js';
 import type { MovieSearchResult, TvSearchResult } from '#lib/api/types.js';
 import { route } from '#lib/shell/link.js';
 
@@ -32,10 +41,14 @@ export function candidateDetail(c: Candidate): string | null {
 /** Where the title already lives in the library, when it does. Book search carries no library match. */
 export function candidateLibraryHref(c: Candidate): string | null {
 	if (c.kind === 'book' || !c.r.library_id) return null;
-	return c.kind === 'movie' ? route('/movies/[id]', { id: c.r.library_id }) : route('/tv/[id]', { id: c.r.library_id });
+	return c.kind === 'movie'
+		? route('/movies/[id]', { id: c.r.library_id })
+		: route('/tv/[id]', { id: c.r.library_id });
 }
 
-const ids = (o: Record<string, string | null | undefined> | null | undefined): Record<string, string> =>
+const ids = (
+	o: Record<string, string | null | undefined> | null | undefined
+): Record<string, string> =>
 	Object.fromEntries(Object.entries(o ?? {}).filter((e): e is [string, string] => !!e[1]));
 
 export function moviePayload(r: MovieSearchResult) {
@@ -100,22 +113,37 @@ export interface ProviderSearch {
 }
 
 /** TV first, then movies, then books, as web v1 ordered them: exact show titles deserve the top slot. */
-export async function searchProviders(q: string, kinds: AddKind[], opts: { year?: number; provider?: string } = {}): Promise<ProviderSearch> {
+export async function searchProviders(
+	q: string,
+	kinds: AddKind[],
+	opts: { year?: number; provider?: string } = {}
+): Promise<ProviderSearch> {
 	const run = async <K extends AddKind>(kind: K, fn: () => Promise<Candidate[]>) => {
 		if (!kinds.includes(kind)) return { kind, results: [] as Candidate[] };
 		try {
 			return { kind, results: await fn() };
 		} catch (e) {
-			return { kind, results: [] as Candidate[], error: e instanceof Error ? e.message : 'Search failed' };
+			return { kind, results: [] as Candidate[], error: errorText(e, 'Search failed') };
 		}
 	};
 	const parts = await Promise.all([
-		run('tv', async () => (await searchTvShows(q, { provider: opts.provider })).map((r) => ({ kind: 'tv' as const, r }))),
-		run('movie', async () => (await searchMovies(q, { year: opts.year, provider: opts.provider })).map((r) => ({ kind: 'movie' as const, r }))),
-		run('book', async () => (await searchBooks(q, { provider: opts.provider })).map((r) => ({ kind: 'book' as const, r })))
+		run('tv', async () =>
+			(await searchTvShows(q, { provider: opts.provider })).map((r) => ({ kind: 'tv' as const, r }))
+		),
+		run('movie', async () =>
+			(await searchMovies(q, { year: opts.year, provider: opts.provider })).map((r) => ({
+				kind: 'movie' as const,
+				r
+			}))
+		),
+		run('book', async () =>
+			(await searchBooks(q, { provider: opts.provider })).map((r) => ({ kind: 'book' as const, r }))
+		)
 	]);
 	return {
 		results: parts.flatMap((p) => p.results),
-		errors: parts.flatMap((p) => ('error' in p && p.error ? [{ kind: p.kind, message: p.error }] : []))
+		errors: parts.flatMap((p) =>
+			'error' in p && p.error ? [{ kind: p.kind, message: p.error }] : []
+		)
 	};
 }

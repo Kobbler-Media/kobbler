@@ -49,7 +49,9 @@
 	{/each}
 	<div class="foot">
 		{#if shown < all.length}
-			<button type="button" class="btn btn-quiet" onclick={() => (shown += STEP)}>Show the next scenes</button>
+			<button type="button" class="btn btn-quiet" onclick={() => (shown += STEP)}>
+				Show the next scenes
+			</button>
 		{/if}
 		<span class="muted">Scenes stay together so a back-and-forth reads in order.</span>
 	</div>

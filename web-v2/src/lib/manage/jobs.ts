@@ -4,18 +4,34 @@ import type { Tone } from '@koblibs/ui';
 export const JOBS_PAGE = 30;
 
 const LABELS: Record<string, string> = { hardcover_pull: 'Hardcover reading sync' };
-const WORDS: Record<string, string> = { livetv: 'Live TV', iptv: 'IPTV', epg: 'guide', tts: 'read-aloud', nfo: 'NFO' };
+const WORDS: Record<string, string> = {
+	livetv: 'Live TV',
+	iptv: 'IPTV',
+	epg: 'guide',
+	tts: 'read-aloud',
+	nfo: 'NFO'
+};
 
 const sentence = (s: string) => s.replace(/^./, (c) => c.toUpperCase());
 // Server descriptions sometimes spell the job type out ("livetv guide sync").
 const words = (s: string) => s.replace(/\b(livetv|iptv|epg)\b/gi, (w) => WORDS[w.toLowerCase()]);
 
 export function jobTypeLabel(t: string): string {
-	return LABELS[t] ?? sentence(t.split('_').map((w) => WORDS[w] ?? w).join(' '));
+	return (
+		LABELS[t] ??
+		sentence(
+			t
+				.split('_')
+				.map((w) => WORDS[w] ?? w)
+				.join(' ')
+		)
+	);
 }
 
 export function jobTitle(j: Pick<Job, 'display' | 'description' | 'job_type'>): string {
-	return j.display?.title || (j.description ? sentence(words(j.description)) : jobTypeLabel(j.job_type));
+	return (
+		j.display?.title || (j.description ? sentence(words(j.description)) : jobTypeLabel(j.job_type))
+	);
 }
 
 /** The job type under the title, unless the title already says it. */
@@ -79,7 +95,10 @@ export function applyJobEvents(
 				description: e.description ?? prev.description,
 				display: e.display ?? prev.display,
 				result: e.result ?? prev.result,
-				completed_at: e.status === 'completed' || e.status === 'failed' ? (prev.completed_at ?? new Date().toISOString()) : prev.completed_at
+				completed_at:
+					e.status === 'completed' || e.status === 'failed'
+						? (prev.completed_at ?? new Date().toISOString())
+						: prev.completed_at
 			};
 			out = [...out.slice(0, i), merged, ...out.slice(i + 1)];
 			continue;
@@ -138,7 +157,10 @@ export function groupJobs(jobs: Job[]): JobGroup[] {
 		const status = js.some((j) => isActive(j.status)) ? 'running' : failed ? 'failed' : 'completed';
 		const first = js[0];
 		const shared = js.every((j) => j.description && j.description === first.description);
-		const label = js.length === 1 ? jobTitle(first) : first.display?.title || (shared ? jobTitle(first) : jobTypeLabel(family(first.job_type)));
+		const label =
+			js.length === 1
+				? jobTitle(first)
+				: first.display?.title || (shared ? jobTitle(first) : jobTypeLabel(family(first.job_type)));
 		return { key, label, jobs: js, done, failed, status };
 	});
 }

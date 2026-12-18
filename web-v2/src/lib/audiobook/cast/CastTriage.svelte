@@ -7,7 +7,11 @@
 		getUnattributedCastLines,
 		type CastAssign
 	} from '#lib/api/cast.js';
-	import type { BookCast, BookCastLineSuggestions, BookCastUnattributedLine } from '#lib/api/types.js';
+	import type {
+		BookCast,
+		BookCastLineSuggestions,
+		BookCastUnattributedLine
+	} from '#lib/api/types.js';
 	import { toasts } from '@koblibs/ui';
 	import { speakerHue } from './castCharacter.js';
 	import CastExchangeCard from './CastExchangeCard.svelte';
@@ -15,7 +19,16 @@
 	import CastTriageAnswer from './CastTriageAnswer.svelte';
 	import CastTriageList from './CastTriageList.svelte';
 	import CastTriagePage from './CastTriagePage.svelte';
-	import { answerOptions, chapterName, exchangeAnswers, nextOpen, progress, reopenOf, sharedName, swapExchange } from './castTriage.js';
+	import {
+		answerOptions,
+		chapterName,
+		exchangeAnswers,
+		nextOpen,
+		progress,
+		reopenOf,
+		sharedName,
+		swapExchange
+	} from './castTriage.js';
 	import { isTyping } from './keys.js';
 
 	interface Props {
@@ -55,7 +68,9 @@
 		if (!ex || !ex.lines.every((l) => open.some((o) => lineKey(o) === lineKey(l)))) return null;
 		return swapped ? swapExchange(ex) : ex;
 	});
-	const words = $derived(new Map(lines.map((l) => [lineKey(l), (l.text ?? '').split(/\s+/).slice(0, 7).join(' ') + '…'])));
+	const words = $derived(
+		new Map(lines.map((l) => [lineKey(l), (l.text ?? '').split(/\s+/).slice(0, 7).join(' ') + '…']))
+	);
 	const tally = $derived(progress(cast.answered, cast.unresolved));
 
 	async function load() {
@@ -103,7 +118,12 @@
 		return open.filter((x) => x.speaker?.toLowerCase() === s);
 	}
 
-	async function commit(those: BookCastUnattributedLine[], work: () => Promise<Who | void>, who: Who, failed: string) {
+	async function commit(
+		those: BookCastUnattributedLine[],
+		work: () => Promise<Who | void>,
+		who: Who,
+		failed: string
+	) {
 		busy = true;
 		try {
 			const named = (await work()) ?? who;
@@ -121,18 +141,27 @@
 		}
 	}
 
-	const ref = (t: BookCastUnattributedLine) => ({ segment_index: t.segment_index, span_start: t.span_start });
+	const ref = (t: BookCastUnattributedLine) => ({
+		segment_index: t.segment_index,
+		span_start: t.span_start
+	});
 
 	function pick(characterId: string | null) {
 		if (!line) return;
 		const those = targets(line);
-		const who: Who = characterId ? { name: byId.get(characterId)?.name ?? 'Someone', hue: speakerHue(characterId) } : { name: 'Narrator', hue: null };
+		const who: Who = characterId
+			? { name: byId.get(characterId)?.name ?? 'Someone', hue: speakerHue(characterId) }
+			: { name: 'Narrator', hue: null };
 		const all = shared && applyAll && those.length > 1;
 		void commit(
 			those,
 			async () => {
 				if (all) await attachCastSpeaker(bookId, shared.speaker, characterId);
-				else await assignCastLines(bookId, those.map((t) => ({ ...ref(t), character_id: characterId })));
+				else
+					await assignCastLines(
+						bookId,
+						those.map((t) => ({ ...ref(t), character_id: characterId }))
+					);
 			},
 			who,
 			'Could not set who says it'
@@ -153,7 +182,8 @@
 	function someoneNew(name: string) {
 		if (!line) return;
 		const those = targets(line);
-		const asMinor = shared && applyAll && those.length > 1 && name.toLowerCase() === shared.speaker.toLowerCase();
+		const asMinor =
+			shared && applyAll && those.length > 1 && name.toLowerCase() === shared.speaker.toLowerCase();
 		void commit(
 			those,
 			async () => {
@@ -161,7 +191,10 @@
 					await attachCastSpeaker(bookId, shared.speaker, 'minor');
 					return { name, hue: null };
 				}
-				const res = await assignCastLines(bookId, those.map((t) => ({ ...ref(t), new_name: name })));
+				const res = await assignCastLines(
+					bookId,
+					those.map((t) => ({ ...ref(t), new_name: name }))
+				);
 				const made = res.created[0];
 				return { name, hue: made ? speakerHue(made.id) : null };
 			},
@@ -176,7 +209,10 @@
 		void commit(
 			those,
 			async () => {
-				await assignCastLines(bookId, those.map((t) => ({ ...ref(t), not_speech: true as const })));
+				await assignCastLines(
+					bookId,
+					those.map((t) => ({ ...ref(t), not_speech: true as const }))
+				);
 			},
 			{ name: 'Not said aloud', hue: null },
 			'Could not mark it'
@@ -192,7 +228,11 @@
 		assignCastLines(bookId, exchangeAnswers(ex))
 			.then(() => {
 				const next = new Map(answers);
-				for (const l of ex.lines) next.set(lineKey(l), { name: byId.get(l.character_id)?.name ?? 'Someone', hue: speakerHue(l.character_id) });
+				for (const l of ex.lines)
+					next.set(lineKey(l), {
+						name: byId.get(l.character_id)?.name ?? 'Someone',
+						hue: speakerHue(l.character_id)
+					});
 				answers = next;
 				history = [...history, { keys: [...keys], undo: those.map(reopenOf) }];
 				cur = nextOpen(lines, cur, new Set(next.keys()));
@@ -257,17 +297,26 @@
 	<header class="head">
 		<div class="title">
 			<h2>Who said this?</h2>
-			<p class="muted">Lines the first read of the book could not place. Answer from the scene around each one.</p>
+			<p class="muted">
+				Lines the first read of the book could not place. Answer from the scene around each one.
+			</p>
 		</div>
 		<span class="spacer"></span>
 		<div class="modes" role="group" aria-label="View">
-			<button type="button" aria-pressed={mode === 'one'} onclick={() => (mode = 'one')}>One at a time</button>
-			<button type="button" aria-pressed={mode === 'list'} onclick={() => (mode = 'list')}>As a list</button>
+			<button type="button" aria-pressed={mode === 'one'} onclick={() => (mode = 'one')}>
+				One at a time
+			</button>
+			<button type="button" aria-pressed={mode === 'list'} onclick={() => (mode = 'list')}>
+				As a list
+			</button>
 		</div>
 	</header>
 	<div class="progress">
 		<span class="bar" aria-hidden="true"><span style:width="{tally.pct}%"></span></span>
-		<span class="count"><b>{cast.answered.toLocaleString()}</b> of {tally.total.toLocaleString()} answered · {cast.unresolved.toLocaleString()} to go</span>
+		<span class="count">
+			<b>{cast.answered.toLocaleString()}</b> of {tally.total.toLocaleString()} answered · {cast.unresolved.toLocaleString()}
+			to go
+		</span>
 	</div>
 
 	{#if !loaded}
@@ -278,7 +327,14 @@
 			<h3>Every line has a speaker</h3>
 			<p class="muted">Nothing left to answer here.</p>
 			<div class="row">
-				{#if history.length}<button type="button" class="btn btn-ghost" disabled={busy} onclick={undo}>Undo the last answer</button>{/if}
+				{#if history.length}<button
+						type="button"
+						class="btn btn-ghost"
+						disabled={busy}
+						onclick={undo}
+					>
+						Undo the last answer
+					</button>{/if}
 				<button type="button" class="btn btn-primary" onclick={onDone}>Next: voices</button>
 			</div>
 		</div>
@@ -297,7 +353,14 @@
 		/>
 	{:else if line}
 		<div class="one">
-			<CastTriagePage {bookId} focus={ref(line)} chapter={chapterName(line.chapter_index, line.chapter_title)} {byId} {version} onPick={(k) => (cur = k)} />
+			<CastTriagePage
+				{bookId}
+				focus={ref(line)}
+				chapter={chapterName(line.chapter_index, line.chapter_title)}
+				{byId}
+				{version}
+				onPick={(k) => (cur = k)}
+			/>
 			<aside class="side">
 				<CastTriageAnswer
 					{line}
@@ -316,9 +379,21 @@
 					onUndo={undo}
 				/>
 				{#if exchange}
-					<CastExchangeCard {exchange} {words} {byId} {swapped} disabled={busy} onAnswer={answerExchange} onSwap={() => (swapped = !swapped)} />
+					<CastExchangeCard
+						{exchange}
+						{words}
+						{byId}
+						{swapped}
+						disabled={busy}
+						onAnswer={answerExchange}
+						onSwap={() => (swapped = !swapped)}
+					/>
 				{/if}
-				<p class="keys muted">Keys: <kbd>1</kbd> to <kbd>9</kbd> answer, <kbd>S</kbd> skip, <kbd>X</kbd> not said aloud, <kbd>N</kbd> someone new, <kbd>A</kbd> anyone, <kbd>E</kbd> the whole exchange, <kbd>U</kbd> undo</p>
+				<p class="keys muted">
+					Keys: <kbd>1</kbd> to <kbd>9</kbd> answer, <kbd>S</kbd> skip, <kbd>X</kbd> not said aloud,
+					<kbd>N</kbd>
+					someone new, <kbd>A</kbd> anyone, <kbd>E</kbd> the whole exchange, <kbd>U</kbd> undo
+				</p>
 			</aside>
 		</div>
 	{/if}

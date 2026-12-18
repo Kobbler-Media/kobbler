@@ -17,7 +17,9 @@
 		if (t.advanced && !advanced.on) advanced.set(true);
 		let stop: (() => void) | undefined;
 		void tick().then(() => {
-			const el = document.querySelector<HTMLElement>(`[data-field="${CSS.escape(t.anchor)}"]`) ?? document.getElementById(t.anchor);
+			const el =
+				document.querySelector<HTMLElement>(`[data-field="${CSS.escape(t.anchor)}"]`) ??
+				document.getElementById(t.anchor);
 			if (el) stop = flash(el);
 		});
 		return () => stop?.();
@@ -35,7 +37,11 @@
 		</div>
 		<label class="adv">
 			<span>Advanced</span>
-			<Switch checked={advanced.on} label="Show advanced settings" onchange={(v) => advanced.set(v)} />
+			<Switch
+				checked={advanced.on}
+				label="Show advanced settings"
+				onchange={(v) => advanced.set(v)}
+			/>
 		</label>
 	</header>
 	<div class="sections">

@@ -14,7 +14,9 @@ describe('playNative', () => {
 		const onFatal = vi.fn();
 		playNative(el, 'http://x/live.m3u8', onFatal);
 		el.dispatchEvent(new Event('error'));
-		expect(onFatal).toHaveBeenCalledWith('The channel stopped sending a picture. Try again, or pick another channel.');
+		expect(onFatal).toHaveBeenCalledWith(
+			'The channel stopped sending a picture. Try again, or pick another channel.'
+		);
 	});
 
 	it('ignores errors once another stream has replaced it', () => {

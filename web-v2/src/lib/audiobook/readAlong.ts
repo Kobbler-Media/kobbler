@@ -2,7 +2,11 @@ import type { ReadAlongTranscriptSegment } from '#lib/api/audiobooks.js';
 
 /** Index of the segment being spoken, or -1. Segments are in book order, so a
  *  binary search over the playing file's run keeps this cheap at 50k lines. */
-export function activeSegment(segs: ReadAlongTranscriptSegment[], fileId: string | null, t: number): number {
+export function activeSegment(
+	segs: ReadAlongTranscriptSegment[],
+	fileId: string | null,
+	t: number
+): number {
 	if (!fileId) return -1;
 	let lo = segs.findIndex((s) => s.file_id === fileId);
 	if (lo < 0) return -1;
@@ -35,7 +39,10 @@ const MARK_SLACK = 0.25;
 /** Groups transcript lines into reader paragraphs: a new one at each chapter,
  *  after a pause, or every few lines. Times are on the whole-book timeline and
  *  both lists are in order. */
-export function paragraphs(lines: { start: number; end: number }[], chapters: { title: string | null; start: number }[]): Paragraph[] {
+export function paragraphs(
+	lines: { start: number; end: number }[],
+	chapters: { title: string | null; start: number }[]
+): Paragraph[] {
 	const out: Paragraph[] = [];
 	let c = -1;
 	let shown = -1;
@@ -43,8 +50,17 @@ export function paragraphs(lines: { start: number; end: number }[], chapters: { 
 		while (c + 1 < chapters.length && chapters[c + 1].start <= lines[i].start + MARK_SLACK) c++;
 		const last = out.at(-1);
 		const newChapter = c !== shown;
-		if (!last || newChapter || lines[i].start - lines[i - 1].end > PAUSE || last.to - last.from >= MAX_LINES) {
-			out.push({ heading: newChapter ? (chapters[c].title ?? `Chapter ${c + 1}`) : null, from: i, to: i + 1 });
+		if (
+			!last ||
+			newChapter ||
+			lines[i].start - lines[i - 1].end > PAUSE ||
+			last.to - last.from >= MAX_LINES
+		) {
+			out.push({
+				heading: newChapter ? (chapters[c].title ?? `Chapter ${c + 1}`) : null,
+				from: i,
+				to: i + 1
+			});
 			shown = c;
 		} else last.to = i + 1;
 	}
@@ -71,5 +87,9 @@ const SCROLL_KEYS = new Set(['ArrowUp', 'ArrowDown', 'PageUp', 'PageDown', 'Home
 
 /** Input that means the listener is reading elsewhere in the text, so it stops following the voice. */
 export function scrollsByHand(e: { type: string; key?: string }): boolean {
-	return e.type === 'wheel' || e.type === 'touchmove' || (e.type === 'keydown' && SCROLL_KEYS.has(e.key ?? ''));
+	return (
+		e.type === 'wheel' ||
+		e.type === 'touchmove' ||
+		(e.type === 'keydown' && SCROLL_KEYS.has(e.key ?? ''))
+	);
 }

@@ -1,6 +1,6 @@
 <script lang="ts">
 	import { goto, invalidateAll } from '$app/navigation';
-	import { Modal, ManageCard, Confirm, toasts } from '@koblibs/ui';
+	import { Modal, ManageCard, Confirm, toasts, errorText } from '@koblibs/ui';
 	import type { Book } from '#lib/api/types.js';
 	import { route } from '#lib/shell/link.js';
 	import { chasing, missing } from './want.js';
@@ -35,7 +35,11 @@
 	let mergeTarget = $state<{ id: string; name: string } | null>(null);
 	let mergeError = $state('');
 
-	async function act(key: string, fn: () => Promise<unknown>, done: string | ((r: unknown) => string)) {
+	async function act(
+		key: string,
+		fn: () => Promise<unknown>,
+		done: string | ((r: unknown) => string)
+	) {
 		busy = key;
 		try {
 			const r = await fn();
@@ -54,14 +58,17 @@
 		try {
 			mergeResults = (await ops.search(mergeQuery.trim())).filter((x) => x.id !== entity.id);
 		} catch (err) {
-			mergeError = err instanceof Error ? err.message : 'Search failed';
+			mergeError = errorText(err, 'Search failed');
 		}
 	}
 </script>
 
 <div class="grid">
 	<ManageCard title={ops.wantTitle}>
-		<p class="muted small">kobbler keeps checking the metadata provider for books it doesn't have yet. This picks which of them it goes and gets.</p>
+		<p class="muted small">
+			kobbler keeps checking the metadata provider for books it doesn't have yet. This picks which
+			of them it goes and gets.
+		</p>
 		<select
 			class="select"
 			aria-label={ops.wantTitle}
@@ -77,23 +84,64 @@
 	</ManageCard>
 
 	<ManageCard title="Wanted">
-		<p class="muted small">{plural(nMissing, 'book')} not in the library and not wanted, {plural(nChasing, 'book')} being looked for.</p>
+		<p class="muted small">
+			{plural(nMissing, 'book')} not in the library and not wanted, {plural(nChasing, 'book')} being looked
+			for.
+		</p>
 		<div class="btns">
-			<button class="btn btn-quiet btn-sm" disabled={!!busy || nMissing === 0} onclick={() => act('want', () => ops.wantAll(entity.id), (n) => `Wanted ${plural(n as number, 'book')}`)}>Want all missing</button>
-			<button class="btn btn-quiet btn-sm" disabled={!!busy || nChasing === 0} onclick={() => (confirmUnwant = true)}>Stop wanting all</button>
-			{#if canReleases}<button class="btn btn-quiet btn-sm" onclick={onReleases}>Search releases</button>{/if}
+			<button
+				class="btn btn-quiet btn-sm"
+				disabled={!!busy || nMissing === 0}
+				onclick={() =>
+					act(
+						'want',
+						() => ops.wantAll(entity.id),
+						(n) => `Wanted ${plural(n as number, 'book')}`
+					)}
+			>
+				Want all missing
+			</button>
+			<button
+				class="btn btn-quiet btn-sm"
+				disabled={!!busy || nChasing === 0}
+				onclick={() => (confirmUnwant = true)}
+			>
+				Stop wanting all
+			</button>
+			{#if canReleases}<button class="btn btn-quiet btn-sm" onclick={onReleases}>
+					Search releases
+				</button>{/if}
 		</div>
 	</ManageCard>
 
 	<ManageCard title="Details">
-		<p class="muted small">{entity.identifiers?.hardcover ? 'Linked to Hardcover.' : 'Not linked to Hardcover yet, so kobbler can\'t look for missing books.'}</p>
+		<p class="muted small">
+			{entity.identifiers?.hardcover
+				? 'Linked to Hardcover.'
+				: "Not linked to Hardcover yet, so kobbler can't look for missing books."}
+		</p>
 		<div class="btns">
 			<button class="btn btn-quiet btn-sm" onclick={() => (dialog = 'edit')}>Edit details…</button>
-			<button class="btn btn-quiet btn-sm" onclick={() => (dialog = 'match')}>{entity.identifiers?.hardcover ? 'Fix match…' : 'Find on Hardcover…'}</button>
+			<button class="btn btn-quiet btn-sm" onclick={() => (dialog = 'match')}>
+				{entity.identifiers?.hardcover ? 'Fix match…' : 'Find on Hardcover…'}
+			</button>
 			{#if entity.identifiers?.hardcover}
-				<button class="btn btn-quiet btn-sm" disabled={!!busy} onclick={() => act('refresh', () => ops.refresh(entity.id), (r) => (r as { message?: string })?.message || 'Refreshing metadata')}>Refresh metadata</button>
+				<button
+					class="btn btn-quiet btn-sm"
+					disabled={!!busy}
+					onclick={() =>
+						act(
+							'refresh',
+							() => ops.refresh(entity.id),
+							(r) => (r as { message?: string })?.message || 'Refreshing metadata'
+						)}
+				>
+					Refresh metadata
+				</button>
 			{/if}
-			<button class="btn btn-quiet btn-sm" onclick={() => (merging = true)}>Merge into another {ops.noun}…</button>
+			<button class="btn btn-quiet btn-sm" onclick={() => (merging = true)}>
+				Merge into another {ops.noun}…
+			</button>
 		</div>
 	</ManageCard>
 </div>
@@ -123,15 +171,26 @@
 	<Modal title="Merge {entity.name} into…" onClose={() => (merging = false)} width="520px">
 		<p class="muted small">Books move to the {ops.noun} you pick and {entity.name} is removed.</p>
 		<form class="find" onsubmit={findMerge}>
-			<input class="input" bind:value={mergeQuery} placeholder="Search by name" aria-label="Search" />
-			<button class="btn btn-primary btn-sm" type="submit" disabled={!mergeQuery.trim()}>Search</button>
+			<input
+				class="input"
+				bind:value={mergeQuery}
+				placeholder="Search by name"
+				aria-label="Search"
+			/>
+			<button class="btn btn-primary btn-sm" type="submit" disabled={!mergeQuery.trim()}>
+				Search
+			</button>
 		</form>
 		{#if mergeError}<p class="err" role="alert">{mergeError}</p>{/if}
 		{#if mergeResults}
 			{#if mergeResults.length === 0}<p class="muted">Nothing matches.</p>{/if}
 			<ul class="pick">
 				{#each mergeResults as r (r.id)}
-					<li><button onclick={() => (mergeTarget = r)}><span>{r.name}</span><span class="muted">{plural(r.book_count, 'book')}</span></button></li>
+					<li>
+						<button onclick={() => (mergeTarget = r)}>
+							<span>{r.name}</span><span class="muted">{plural(r.book_count, 'book')}</span>
+						</button>
+					</li>
 				{/each}
 			</ul>
 		{/if}
@@ -148,7 +207,11 @@
 		onConfirm={async () => {
 			await ops.merge(entity.id, t.id);
 			toasts.show(`Merged into ${t.name}`);
-			await goto(kind === 'author' ? route('/authors/[id]', { id: t.id }) : route('/series/[id]', { id: t.id }));
+			await goto(
+				kind === 'author'
+					? route('/authors/[id]', { id: t.id })
+					: route('/series/[id]', { id: t.id })
+			);
 		}}
 	/>
 {/if}

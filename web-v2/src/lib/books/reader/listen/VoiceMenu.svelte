@@ -1,7 +1,12 @@
 <script lang="ts">
 	import Check from '@lucide/svelte/icons/check';
 	import Mic from '@lucide/svelte/icons/mic';
-	import { getActivePreset, listVoicePresets, setActivePreset, type UserVoicePreset } from '#lib/api/voices.js';
+	import {
+		getActivePreset,
+		listVoicePresets,
+		setActivePreset,
+		type UserVoicePreset
+	} from '#lib/api/voices.js';
 	import { toasts, Menu } from '@koblibs/ui';
 
 	let { onChanged }: { onChanged: () => void } = $props();
@@ -36,7 +41,9 @@
 </script>
 
 <div class="anchor">
-	<button class="tb" aria-label="Voice" aria-haspopup="menu" aria-expanded={open} onclick={toggle}><Mic size={20} /></button>
+	<button class="tb" aria-label="Voice" aria-haspopup="menu" aria-expanded={open} onclick={toggle}>
+		<Mic size={20} />
+	</button>
 	<Menu {open} onClose={() => (open = false)} label="Voice" placement="above" width="250px">
 		{#if presets}
 			<button role="menuitem" onclick={() => pick(null)}>

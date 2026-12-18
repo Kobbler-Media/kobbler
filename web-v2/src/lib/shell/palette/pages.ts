@@ -27,6 +27,9 @@ const PAGES: Record<string, [StaticRoute, Gate]> = {
 	'/livetv': ['/livetv', 'all'],
 	'/livetv/guide': ['/livetv', 'all'],
 	'/livetv/recordings': ['/livetv/recordings', 'all'],
+	'/livetv/scheduled': ['/livetv/recordings/scheduled', 'all'],
+	'/livetv/series-rules': ['/livetv/recordings/rules', 'all'],
+	'/iptv/guide': ['/livetv', 'all'],
 	'/iptv': ['/livetv/iptv', 'all'],
 	'/iptv/channels': ['/livetv/iptv', 'all'],
 	'/iptv/recordings': ['/livetv/recordings', 'all'],
@@ -54,11 +57,19 @@ const PERSONAL: Record<string, StaticRoute> = {
 	'/settings/stremio-history': '/profile/history'
 };
 
+/** The page here that stands in for a web v1 page, whoever may open it. */
+export function v1PageRoute(path: string): StaticRoute | null {
+	if (PERSONAL[path]) return PERSONAL[path];
+	if (PAGES[path]) return PAGES[path][0];
+	return path.startsWith('/settings/') ? '/settings' : null;
+}
+
 /** Where a search page hit opens, or null when this profile can't open it here. */
 export function pageHref(path: string, label: string, access: Access): string | null {
 	if (PERSONAL[path]) return link(PERSONAL[path]);
 	if (path === '/settings/devices' && !access.isAdmin) return link('/profile');
 	const hit = PAGES[path];
-	if (!hit && path.startsWith('/settings/')) return access.isAdmin ? link('/settings', { find: label }) : null;
+	if (!hit && path.startsWith('/settings/'))
+		return access.isAdmin ? link('/settings', { find: label }) : null;
 	return hit && allowed(hit[1], access) ? link(hit[0]) : null;
 }

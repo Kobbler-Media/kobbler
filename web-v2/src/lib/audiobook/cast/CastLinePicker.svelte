@@ -22,13 +22,29 @@
 		onClose: () => void;
 	}
 
-	let { bookId, line, characters, altCount, alt = $bindable(), busy, onPick, onNotSpoken, onNew, onClose }: Props = $props();
+	let {
+		bookId,
+		line,
+		characters,
+		altCount,
+		alt = $bindable(),
+		busy,
+		onPick,
+		onNotSpoken,
+		onNew,
+		onClose
+	}: Props = $props();
 
 	let guesses = $state<BookCastLineGuess[]>([]);
 	let adding = $state(false);
 
 	const open = $derived(line.character_id === null && !line.not_speech && line.source !== 'user');
-	const options = $derived(answerOptions(guesses, characters).filter((o) => o.character_id !== null).slice(0, 4).map((o) => ({ ...o, best: o.best && open })));
+	const options = $derived(
+		answerOptions(guesses, characters)
+			.filter((o) => o.character_id !== null)
+			.slice(0, 4)
+			.map((o) => ({ ...o, best: o.best && open }))
+	);
 
 	$effect(() => {
 		let live = true;
@@ -46,25 +62,45 @@
 <div class="picker" role="dialog" aria-label="Who says this">
 	<div class="top">
 		<span class="ask">Who says the highlighted line?</span>
-		<button type="button" class="icon-btn" aria-label="Close" onclick={onClose}><X size={18} /></button>
+		<button type="button" class="icon-btn" aria-label="Close" onclick={onClose}>
+			<X size={18} />
+		</button>
 	</div>
 	{#if adding}
-		<CastNewCharacter disabled={busy} action="Add and answer" onAdd={onNew} onCancel={() => (adding = false)} />
+		<CastNewCharacter
+			disabled={busy}
+			action="Add and answer"
+			onAdd={onNew}
+			onCancel={() => (adding = false)}
+		/>
 	{:else}
 		<CastFindPicker {characters} disabled={busy} onPick={(c) => onPick(c.id)}>
 			{#snippet idle()}
-				<CastWhoOptions {options} current={line.character_id} disabled={busy} onPick={(o) => onPick(o.character_id)} />
+				<CastWhoOptions
+					{options}
+					current={line.character_id}
+					disabled={busy}
+					onPick={(o) => onPick(o.character_id)}
+				/>
 			{/snippet}
 		</CastFindPicker>
 		<div class="acts">
-			<button type="button" class="ghost" disabled={busy} onclick={() => onPick(null)}>Narrator</button>
-			<button type="button" class="ghost" disabled={busy} onclick={onNotSpoken}>Not said aloud</button>
-			<button type="button" class="ghost" disabled={busy} onclick={() => (adding = true)}>Someone new</button>
+			<button type="button" class="ghost" disabled={busy} onclick={() => onPick(null)}>
+				Narrator
+			</button>
+			<button type="button" class="ghost" disabled={busy} onclick={onNotSpoken}>
+				Not said aloud
+			</button>
+			<button type="button" class="ghost" disabled={busy} onclick={() => (adding = true)}>
+				Someone new
+			</button>
 		</div>
 		{#if altCount > 0}
 			<label class="alt">
 				<span class="check-hit"><input type="checkbox" bind:checked={alt} /></span>
-				<span>Then alternate the {altCount === 1 ? 'open line' : `${altCount} open lines`} after it</span>
+				<span>
+					Then alternate the {altCount === 1 ? 'open line' : `${altCount} open lines`} after it
+				</span>
 			</label>
 		{/if}
 	{/if}

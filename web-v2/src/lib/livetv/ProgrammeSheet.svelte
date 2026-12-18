@@ -10,7 +10,16 @@
 	import { auth } from '#lib/state/auth.svelte.js';
 	import { link } from '#lib/shell/link.js';
 	import { joinMeta } from '#lib/media/format.js';
-	import { airState, canCatchUp, dayLabel, minutesLabel, progress, timeRange, type GuideChannel, type GuideProgramme } from './guide.js';
+	import {
+		airState,
+		canCatchUp,
+		dayLabel,
+		minutesLabel,
+		progress,
+		timeRange,
+		type GuideChannel,
+		type GuideProgramme
+	} from './guide.js';
 	import { watchChannelHref } from './links.js';
 
 	let {
@@ -19,14 +28,25 @@
 		now,
 		onClose,
 		onchanged
-	}: { programme: GuideProgramme; channel: GuideChannel; now: number; onClose: () => void; onchanged: () => void } = $props();
+	}: {
+		programme: GuideProgramme;
+		channel: GuideChannel;
+		now: number;
+		onClose: () => void;
+		onchanged: () => void;
+	} = $props();
 
 	const air = $derived(airState(p, now));
 	const catchup = $derived(auth.canManage && canCatchUp(p, channel, now));
 	let busy = $state(false);
 
 	const facts = $derived(
-		joinMeta(dayLabel(p.start, now), timeRange(p.start, p.end), minutesLabel((p.end - p.start) / 60_000), channel.name)
+		joinMeta(
+			dayLabel(p.start, now),
+			timeRange(p.start, p.end),
+			minutesLabel((p.end - p.start) / 60_000),
+			channel.name
+		)
 	);
 
 	async function record() {
@@ -46,7 +66,10 @@
 			}
 			onchanged();
 		} catch (e) {
-			toasts.error(p.recording ? 'Could not cancel that recording' : 'Could not schedule that recording', e);
+			toasts.error(
+				p.recording ? 'Could not cancel that recording' : 'Could not schedule that recording',
+				e
+			);
 		} finally {
 			busy = false;
 		}
@@ -62,7 +85,13 @@
 	}
 
 	const ruleHref = $derived(
-		p.seriesId ? link('/livetv/recordings/rules', { series: p.seriesId, title: p.title, channel: channel.id }) : null
+		p.seriesId
+			? link('/livetv/recordings/rules', {
+					series: p.seriesId,
+					title: p.title,
+					channel: channel.id
+				})
+			: null
 	);
 </script>
 
@@ -73,7 +102,9 @@
 		{/if}
 		<p class="facts">{facts}</p>
 		{#if air === 'live'}
-			<div class="bar" aria-label="{Math.round(progress(p, now))}% through"><span style:width="{progress(p, now)}%"></span></div>
+			<div class="bar" aria-label="{Math.round(progress(p, now))}% through">
+				<span style:width="{progress(p, now)}%"></span>
+			</div>
 		{/if}
 		{#if p.subtitle}<p class="sub">{p.subtitle}</p>{/if}
 		{#if p.genres.length}<p class="muted">{p.genres.join(', ')}</p>{/if}
@@ -82,9 +113,13 @@
 	{#snippet footer()}
 		<div class="actions">
 			{#if air === 'live'}
-				<a class="btn btn-primary" href={watchChannelHref(channel.source, channel.id)}><Play size={18} fill="currentColor" /> Watch live</a>
+				<a class="btn btn-primary" href={watchChannelHref(channel.source, channel.id)}>
+					<Play size={18} fill="currentColor" /> Watch live
+				</a>
 			{:else if catchup}
-				<a class="btn btn-primary" href={watchChannelHref('iptv', channel.id, { catchup: p.id })}><History size={18} /> Watch from the archive</a>
+				<a class="btn btn-primary" href={watchChannelHref('iptv', channel.id, { catchup: p.id })}>
+					<History size={18} /> Watch from the archive
+				</a>
 			{/if}
 			{#if auth.canManage && air !== 'past'}
 				<RecordButton recording={!!p.recording} {busy} onclick={record} />

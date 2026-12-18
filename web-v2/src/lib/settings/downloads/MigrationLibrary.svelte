@@ -4,7 +4,18 @@
 	import type { MediaRoot } from '#lib/api/types.js';
 	import { link } from '#lib/shell/link.js';
 	import { advanced, SettingRow, Switch } from '@koblibs/ui';
-	import { FILTERS, SERVICES, importBadge, itemDetail, rootsFor, searchItems, selectableIds, summarize, summaryLine, type FilterId } from './migration.js';
+	import {
+		FILTERS,
+		SERVICES,
+		importBadge,
+		itemDetail,
+		rootsFor,
+		searchItems,
+		selectableIds,
+		summarize,
+		summaryLine,
+		type FilterId
+	} from './migration.js';
 
 	let {
 		service,
@@ -59,13 +70,22 @@
 <div class="lib">
 	<div class="head">
 		<p class="muted small" role="status">{summaryLine(summary)}</p>
-		<button class="btn btn-quiet btn-sm" disabled={loading} onclick={onreload}>{loading ? 'Loading…' : 'Load again'}</button>
+		<button class="btn btn-quiet btn-sm" disabled={loading} onclick={onreload}>
+			{loading ? 'Loading…' : 'Load again'}
+		</button>
 	</div>
 
 	<div class="picks" role="group" aria-label="Quick picks">
 		<span class="muted small">Quick picks</span>
 		{#each FILTERS[service] as f (f.id)}
-			<button type="button" class="pick" aria-pressed={filters.includes(f.id)} onclick={() => toggleFilter(f.id)}>{f.label}</button>
+			<button
+				type="button"
+				class="pick"
+				aria-pressed={filters.includes(f.id)}
+				onclick={() => toggleFilter(f.id)}
+			>
+				{f.label}
+			</button>
 		{/each}
 	</div>
 
@@ -80,7 +100,12 @@
 			{/if}
 			{#each preview.root_folders as f (f.path)}
 				<SettingRow label={f.path} help="{svc.label} folder" forId="map-{f.path}">
-					<select id="map-{f.path}" class="select" value={mapping[f.path] ?? ''} onchange={(e) => (mapping = { ...mapping, [f.path]: e.currentTarget.value })}>
+					<select
+						id="map-{f.path}"
+						class="select"
+						value={mapping[f.path] ?? ''}
+						onchange={(e) => (mapping = { ...mapping, [f.path]: e.currentTarget.value })}
+					>
 						<option value="" disabled>Choose a kobbler folder</option>
 						{#each choices as r (r.id)}
 							<option value={r.id}>{r.name}{advanced.on ? ` (${r.path})` : ''}</option>
@@ -92,13 +117,34 @@
 	{/if}
 
 	<SettingRow label="Search for what is missing" help={wantHelp}>
-		<Switch checked={wantMissing} label="Search for what is missing" onchange={(v) => (wantMissing = v)} />
+		<Switch
+			checked={wantMissing}
+			label="Search for what is missing"
+			onchange={(v) => (wantMissing = v)}
+		/>
 	</SettingRow>
 
 	<div class="tools">
-		<input class="input" type="search" placeholder="Filter by title or year" aria-label="Filter by title or year" bind:value={query} />
-		<button class="btn btn-quiet btn-sm" onclick={() => (selected = new Set([...selected, ...selectableIds(shown)]))}>Select all</button>
-		<button class="btn btn-quiet btn-sm" onclick={() => (selected = new Set([...selected].filter((id) => !shown.some((i) => i.tmdb_id === id))))}>Select none</button>
+		<input
+			class="input"
+			type="search"
+			placeholder="Filter by title or year"
+			aria-label="Filter by title or year"
+			bind:value={query}
+		/>
+		<button
+			class="btn btn-quiet btn-sm"
+			onclick={() => (selected = new Set([...selected, ...selectableIds(shown)]))}
+		>
+			Select all
+		</button>
+		<button
+			class="btn btn-quiet btn-sm"
+			onclick={() =>
+				(selected = new Set([...selected].filter((id) => !shown.some((i) => i.tmdb_id === id))))}
+		>
+			Select none
+		</button>
 	</div>
 
 	<ul class="items">
@@ -106,16 +152,27 @@
 			{@const badge = importBadge(item)}
 			<li>
 				<label class="item" class:off={!item.tmdb_id}>
-					<input type="checkbox" checked={!!item.tmdb_id && selected.has(item.tmdb_id)} disabled={!item.tmdb_id} onchange={() => item.tmdb_id && toggle(item.tmdb_id)} />
+					<input
+						type="checkbox"
+						checked={!!item.tmdb_id && selected.has(item.tmdb_id)}
+						disabled={!item.tmdb_id}
+						onchange={() => item.tmdb_id && toggle(item.tmdb_id)}
+					/>
 					<span class="text">
 						<span class="title">{item.title}</span>
-						<span class="detail">{itemDetail(service, item)}{advanced.on && item.tmdb_id ? ` · TMDB ${item.tmdb_id}` : ''}</span>
+						<span class="detail">
+							{itemDetail(service, item)}{advanced.on && item.tmdb_id
+								? ` · TMDB ${item.tmdb_id}`
+								: ''}
+						</span>
 					</span>
 					<span class="badge {badge.tone}">{badge.label}</span>
 				</label>
 			</li>
 		{:else}
-			<li class="empty-row muted">{query ? 'Nothing matches that filter.' : `No ${svc.things} in ${svc.label}.`}</li>
+			<li class="empty-row muted">
+				{query ? 'Nothing matches that filter.' : `No ${svc.things} in ${svc.label}.`}
+			</li>
 		{/each}
 	</ul>
 </div>

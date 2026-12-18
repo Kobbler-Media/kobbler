@@ -1,4 +1,6 @@
 <script lang="ts">
+  import { getAuthState } from '#lib/stores/auth.svelte.js';
+  const authState = getAuthState();
   /**
    * SeriesFullPageView - Full page view for series details.
    * Two-column layout matching mockup: cover sidebar + main content.
@@ -61,9 +63,11 @@
   const getStatusBadge = (book: Book) => getBookListStatusBadge(book);
 
   const canWant = (status: string) =>
-    status === 'missing' || status === 'failed' || status === 'skipped';
+    authState.canManageContent &&
+    (status === 'missing' || status === 'failed' || status === 'skipped');
   const canSkip = (status: string) =>
-    status === 'missing' || status === 'failed' || status === 'wanted';
+    authState.canManageContent &&
+    (status === 'missing' || status === 'failed' || status === 'wanted');
   const isActive = (status: string) =>
     status === 'searching' ||
     status === 'downloading' ||

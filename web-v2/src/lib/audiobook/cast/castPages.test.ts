@@ -49,7 +49,15 @@ describe('pageBreaks', () => {
 
 describe('paraLabels', () => {
 	it('names each speaker once, in order, with open lines as Who?', () => {
-		const got = paraLabels([tl(1, { character_id: 'Eli' }), tl(1, { span_start: 9 }), tl(1, { span_start: 20, character_id: 'Eli' }), tl(1, { span_start: 30, source: 'user' })], byId);
+		const got = paraLabels(
+			[
+				tl(1, { character_id: 'Eli' }),
+				tl(1, { span_start: 9 }),
+				tl(1, { span_start: 20, character_id: 'Eli' }),
+				tl(1, { span_start: 30, source: 'user' })
+			],
+			byId
+		);
 		expect(got.map((l) => [l.key, l.name])).toEqual([
 			['Eli', 'Eli'],
 			['open', 'Who?'],
@@ -60,7 +68,16 @@ describe('paraLabels', () => {
 
 describe('legend', () => {
 	it('counts each speaker on the page, most first, and the open lines apart', () => {
-		const got = legend([tl(1, { character_id: 'Dar' }), tl(2, { character_id: 'Eli' }), tl(3, { character_id: 'Eli' }), tl(4), tl(5, { character_id: 'Narrator' })], byId);
+		const got = legend(
+			[
+				tl(1, { character_id: 'Dar' }),
+				tl(2, { character_id: 'Eli' }),
+				tl(3, { character_id: 'Eli' }),
+				tl(4),
+				tl(5, { character_id: 'Narrator' })
+			],
+			byId
+		);
 		expect(got.speakers.map((s) => [s.id, s.count])).toEqual([
 			['Eli', 2],
 			['Dar', 1]
@@ -70,7 +87,14 @@ describe('legend', () => {
 });
 
 describe('alternation', () => {
-	const page = [tl(1, { character_id: 'Dar' }), tl(2), tl(3), tl(4), tl(6), tl(7, { character_id: 'Eli' })];
+	const page = [
+		tl(1, { character_id: 'Dar' }),
+		tl(2),
+		tl(3),
+		tl(4),
+		tl(6),
+		tl(7, { character_id: 'Eli' })
+	];
 	it('alternates the run of open lines after the answer with the other person in the talk', () => {
 		expect(alternation(page, '2:0', 'Eli')).toEqual([
 			{ segment_index: 3, span_start: 0, character_id: 'Dar' },
@@ -79,13 +103,18 @@ describe('alternation', () => {
 	});
 	it('takes the next speaker as the other person when nobody else spoke before', () => {
 		const lines = [tl(1, { character_id: 'Eli' }), tl(2), tl(3), tl(4, { character_id: 'Dar' })];
-		expect(alternation(lines, '2:0', 'Eli')).toEqual([{ segment_index: 3, span_start: 0, character_id: 'Dar' }]);
+		expect(alternation(lines, '2:0', 'Eli')).toEqual([
+			{ segment_index: 3, span_start: 0, character_id: 'Dar' }
+		]);
 	});
 	it.each([
 		['the narrator', null],
 		['someone with nobody else talking before', 'Dar']
 	])('nothing for %s', (_, picked) => {
-		const got = picked === 'Dar' ? alternation([tl(2), tl(3)], '2:0', 'Dar') : alternation(page, '2:0', picked);
+		const got =
+			picked === 'Dar'
+				? alternation([tl(2), tl(3)], '2:0', 'Dar')
+				: alternation(page, '2:0', picked);
 		expect(got).toEqual([]);
 	});
 });

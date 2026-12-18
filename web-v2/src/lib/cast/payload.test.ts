@@ -26,7 +26,20 @@ describe('castPayload', () => {
 				direct_url: null,
 				duration_seconds: 0,
 				subtitles: [
-					{ track_id: 'a', stream_index: 3, codec: 'subrip', language: 'eng', language_name: 'English', title: null, url: '/subs/a.vtt', format: 'vtt', is_default: false, is_forced: false, is_hearing_impaired: false, requires_transcode: false }
+					{
+						track_id: 'a',
+						stream_index: 3,
+						codec: 'subrip',
+						language: 'eng',
+						language_name: 'English',
+						title: null,
+						url: '/subs/a.vtt',
+						format: 'vtt',
+						is_default: false,
+						is_forced: false,
+						is_hearing_impaired: false,
+						requires_transcode: false
+					}
 				],
 				audio_tracks: []
 			}
@@ -42,7 +55,15 @@ describe('castPayload', () => {
 	it('direct play has no offset', () => {
 		const p = castPayload({
 			...base,
-			session: { session_id: 's1', method: 'direct_play', playlist_url: null, direct_url: '/d', duration_seconds: 900, subtitles: [], audio_tracks: [] }
+			session: {
+				session_id: 's1',
+				method: 'direct_play',
+				playlist_url: null,
+				direct_url: '/d',
+				duration_seconds: 900,
+				subtitles: [],
+				audio_tracks: []
+			}
 		});
 		expect(p.method).toBe('direct_play');
 		expect(p.startOffset).toBe(0);

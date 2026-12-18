@@ -40,22 +40,50 @@
 	}
 
 	let p: Props = $props();
-	const VolumeIcon = $derived(p.muted || p.volume === 0 ? VolumeX : p.volume < 0.5 ? Volume1 : Volume2);
+	const VolumeIcon = $derived(
+		p.muted || p.volume === 0 ? VolumeX : p.volume < 0.5 ? Volume1 : Volume2
+	);
 </script>
 
 <div class="bar">
 	<button class="play" aria-label={p.playing ? 'Pause' : 'Play'} onclick={p.onToggle}>
-		{#if p.playing}<Pause size={22} fill="currentColor" />{:else}<Play size={22} fill="currentColor" />{/if}
+		{#if p.playing}<Pause size={22} fill="currentColor" />{:else}<Play
+				size={22}
+				fill="currentColor"
+			/>{/if}
 	</button>
 	{#if !p.live}
-		<button class="icon-btn" aria-label="Back 10 seconds" title="Back 10 seconds" onclick={p.onBack}><RotateCcw size={22} /></button>
-		<button class="icon-btn" aria-label="Forward 10 seconds" title="Forward 10 seconds" onclick={p.onForward}><RotateCw size={22} /></button>
+		<button
+			class="icon-btn"
+			aria-label="Back 10 seconds"
+			title="Back 10 seconds"
+			onclick={p.onBack}
+		>
+			<RotateCcw size={22} />
+		</button>
+		<button
+			class="icon-btn"
+			aria-label="Forward 10 seconds"
+			title="Forward 10 seconds"
+			onclick={p.onForward}
+		>
+			<RotateCw size={22} />
+		</button>
 	{/if}
 	{#if p.hasNext}
-		<button class="icon-btn" aria-label="Next episode" title="Next episode" onclick={p.onNext}><SkipForward size={22} /></button>
+		<button class="icon-btn" aria-label="Next episode" title="Next episode" onclick={p.onNext}>
+			<SkipForward size={22} />
+		</button>
 	{/if}
 	<div class="volume">
-		<button class="icon-btn" aria-label={p.muted ? 'Unmute' : 'Mute'} title={p.muted ? 'Unmute' : 'Mute'} onclick={p.onMute}><VolumeIcon size={22} /></button>
+		<button
+			class="icon-btn"
+			aria-label={p.muted ? 'Unmute' : 'Mute'}
+			title={p.muted ? 'Unmute' : 'Mute'}
+			onclick={p.onMute}
+		>
+			<VolumeIcon size={22} />
+		</button>
 		<input
 			type="range"
 			min="0"
@@ -93,7 +121,14 @@
 			<ListVideo size={22} />
 		</button>
 	{/if}
-	<button class="icon-btn hide-phone" aria-label={p.aspectLabel} title={p.aspectLabel} onclick={p.onAspect}><RectangleHorizontal size={22} /></button>
+	<button
+		class="icon-btn hide-phone"
+		aria-label={p.aspectLabel}
+		title={p.aspectLabel}
+		onclick={p.onAspect}
+	>
+		<RectangleHorizontal size={22} />
+	</button>
 	<div class="anchor">
 		<button
 			class="icon-btn"
@@ -109,7 +144,12 @@
 		{#if p.panel === 'settings'}{@render p.settings()}{/if}
 	</div>
 	{#if p.canFullscreen}
-		<button class="icon-btn" aria-label={p.fullscreen ? 'Exit full screen' : 'Full screen'} title={p.fullscreen ? 'Exit full screen' : 'Full screen'} onclick={p.onFullscreen}>
+		<button
+			class="icon-btn"
+			aria-label={p.fullscreen ? 'Exit full screen' : 'Full screen'}
+			title={p.fullscreen ? 'Exit full screen' : 'Full screen'}
+			onclick={p.onFullscreen}
+		>
 			{#if p.fullscreen}<Minimize size={22} />{:else}<Maximize size={22} />{/if}
 		</button>
 	{/if}
@@ -149,12 +189,20 @@
 	input[type='range']::-webkit-slider-runnable-track {
 		height: 4px;
 		border-radius: 2px;
-		background: linear-gradient(to right, var(--text-hi) var(--fill), color-mix(in srgb, var(--text-hi) 25%, transparent) var(--fill));
+		background: linear-gradient(
+			to right,
+			var(--text-hi) var(--fill),
+			color-mix(in srgb, var(--text-hi) 25%, transparent) var(--fill)
+		);
 	}
 	input[type='range']::-moz-range-track {
 		height: 4px;
 		border-radius: 2px;
-		background: linear-gradient(to right, var(--text-hi) var(--fill), color-mix(in srgb, var(--text-hi) 25%, transparent) var(--fill));
+		background: linear-gradient(
+			to right,
+			var(--text-hi) var(--fill),
+			color-mix(in srgb, var(--text-hi) 25%, transparent) var(--fill)
+		);
 	}
 	input[type='range']::-webkit-slider-thumb {
 		appearance: none;

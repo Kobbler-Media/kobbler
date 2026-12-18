@@ -1,9 +1,21 @@
 import { describe, expect, it } from 'vitest';
 import type { BookCastExchange, BookCastUnattributedLine } from '#lib/api/types.js';
-import { answerOptions, exchangeAnswers, nextOpen, progress, reopenOf, scenes, sharedName, swapExchange } from './castTriage.js';
+import {
+	answerOptions,
+	exchangeAnswers,
+	nextOpen,
+	progress,
+	reopenOf,
+	scenes,
+	sharedName,
+	swapExchange
+} from './castTriage.js';
 import { character } from './fixtures.js';
 
-function line(segment_index: number, over: Partial<BookCastUnattributedLine> = {}): BookCastUnattributedLine {
+function line(
+	segment_index: number,
+	over: Partial<BookCastUnattributedLine> = {}
+): BookCastUnattributedLine {
 	return {
 		segment_index,
 		span_start: 0,
@@ -53,7 +65,10 @@ describe('answerOptions', () => {
 	it('drops guesses for characters no longer in the cast and keeps at most nine keys', () => {
 		const many = Array.from({ length: 12 }, (_, i) => character(`C${i}`));
 		const got = answerOptions(
-			[{ character_id: 'gone', name: 'Gone', reason: '' }, ...many.map((c) => ({ character_id: c.id, name: c.name, reason: '' }))],
+			[
+				{ character_id: 'gone', name: 'Gone', reason: '' },
+				...many.map((c) => ({ character_id: c.id, name: c.name, reason: '' }))
+			],
 			many
 		);
 		expect(got.some((o) => o.name === 'Gone')).toBe(false);

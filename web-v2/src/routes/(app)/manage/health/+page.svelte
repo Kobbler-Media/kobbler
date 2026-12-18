@@ -13,12 +13,10 @@
 		{ id: 'playback', label: 'Playback reports' },
 		{ id: 'proxy', label: 'Kobo log' }
 	];
-	let tab = $state('status');
+	let tab = $derived(data.tab);
 	$effect(() => {
-		tab = data.tab;
-	});
-	$effect(() => {
-		if (tab !== data.tab) void setQuery({ tab: tab === 'status' ? null : tab, q: null, alerts: null });
+		if (tab !== data.tab)
+			void setQuery({ tab: tab === 'status' ? null : tab, q: null, alerts: null });
 	});
 </script>
 
@@ -29,7 +27,14 @@
 	<div class="tabs"><Tabs {tabs} bind:value={tab} label="Health sections" /></div>
 	<div role="tabpanel" id="panel-{data.tab}" aria-labelledby="tab-{data.tab}">
 		{#if data.tab === 'status'}
-			<HealthStatus search={data.search} nas={data.nas} vision={data.vision} chat={data.chat} jobs={data.jobs} dev={data.dev} />
+			<HealthStatus
+				search={data.search}
+				nas={data.nas}
+				vision={data.vision}
+				chat={data.chat}
+				jobs={data.jobs}
+				dev={data.dev}
+			/>
 		{:else if data.tab === 'playback'}
 			<PlaybackReports reports={data.reports} />
 		{:else if data.tab === 'proxy'}

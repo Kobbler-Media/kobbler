@@ -15,7 +15,13 @@
 		onReleases,
 		onEdit,
 		onMatch
-	}: { book: Book; canSearchReleases: boolean; onReleases: () => void; onEdit: () => void; onMatch: () => void } = $props();
+	}: {
+		book: Book;
+		canSearchReleases: boolean;
+		onReleases: () => void;
+		onEdit: () => void;
+		onMatch: () => void;
+	} = $props();
 
 	const inLibrary = $derived(book.is_in_library !== false);
 	const pill = $derived(statusPill(inLibrary, book.want_status));
@@ -46,9 +52,21 @@
 		<div class="btns">
 			{#if !inLibrary}
 				{#if wanted}
-					<button class="btn btn-quiet btn-sm" disabled={busy} onclick={() => act(() => api.skipBook(book.id), 'Removed from Wanted')}>Stop wanting</button>
+					<button
+						class="btn btn-quiet btn-sm"
+						disabled={busy}
+						onclick={() => act(() => api.skipBook(book.id), 'Removed from Wanted')}
+					>
+						Stop wanting
+					</button>
 				{:else}
-					<button class="btn btn-quiet btn-sm" disabled={busy} onclick={() => act(() => api.wantBook(book.id), 'Added to Wanted')}>Add to Wanted</button>
+					<button
+						class="btn btn-quiet btn-sm"
+						disabled={busy}
+						onclick={() => act(() => api.wantBook(book.id), 'Added to Wanted')}
+					>
+						Add to Wanted
+					</button>
 				{/if}
 			{/if}
 			{#if canSearchReleases}
@@ -58,14 +76,17 @@
 	</ManageCard>
 
 	<ManageCard title="Details">
-		<p class="muted small">Fix the title, authors or series by hand, or match the book against the metadata providers.</p>
+		<p class="muted small">
+			Fix the title, authors or series by hand, or match the book against the metadata providers.
+		</p>
 		<div class="btns">
 			<button class="btn btn-quiet btn-sm" onclick={onEdit}>Edit details</button>
 			<button class="btn btn-quiet btn-sm" onclick={onMatch}>Fix match</button>
 		</div>
 		{#if ids.length}
 			<dl>
-				{#each ids as [k, v] (k)}<dt>{k}</dt><dd>{v}</dd>{/each}
+				{#each ids as [k, v] (k)}<dt>{k}</dt>
+					<dd>{v}</dd>{/each}
 			</dl>
 		{/if}
 	</ManageCard>

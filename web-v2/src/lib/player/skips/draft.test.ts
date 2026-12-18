@@ -1,18 +1,40 @@
 import { describe, expect, it } from 'vitest';
 import type { SkipSegment } from '#lib/api/types.js';
-import { adBreakChanges, fileEdit, newSpan, parseClock, spanProblem, toSpans, type Span } from './draft.js';
+import {
+	adBreakChanges,
+	fileEdit,
+	newSpan,
+	parseClock,
+	spanProblem,
+	toSpans,
+	type Span
+} from './draft.js';
 
-const seg = (segment_type: SkipSegment['segment_type'], start: number, end: number, source = 'fusion'): SkipSegment => ({
+const seg = (
+	segment_type: SkipSegment['segment_type'],
+	start: number,
+	end: number,
+	source = 'fusion'
+): SkipSegment => ({
 	segment_type,
 	start_seconds: start,
 	end_seconds: end,
 	source
 });
-const span = (type: Span['type'], start: number, end: number, id?: string): Span => ({ key: start * 1000 + end, type, start, end, id });
+const span = (type: Span['type'], start: number, end: number, id?: string): Span => ({
+	key: start * 1000 + end,
+	type,
+	start,
+	end,
+	id
+});
 
 describe('toSpans', () => {
 	it('keeps only the editable types, in time order', () => {
-		const spans = toSpans([seg('credits', 900, 1000), seg('intro', 10, 70), seg('ad_break', 300, 400)], ['intro', 'credits']);
+		const spans = toSpans(
+			[seg('credits', 900, 1000), seg('intro', 10, 70), seg('ad_break', 300, 400)],
+			['intro', 'credits']
+		);
 		expect(spans.map((s) => [s.type, s.start, s.end])).toEqual([
 			['intro', 10, 70],
 			['credits', 900, 1000]
@@ -42,9 +64,21 @@ describe('spanProblem', () => {
 		['a good span', intro, [intro], 1000, null],
 		['an end before the start', span('intro', 70, 10), [], 1000, 'It ends before it starts.'],
 		['a zero-length span', span('intro', 10, 10), [], 1000, 'It ends before it starts.'],
-		['a span past the end', span('credits', 900, 1100), [], 1000, 'It runs past the end of the video.'],
+		[
+			'a span past the end',
+			span('credits', 900, 1100),
+			[],
+			1000,
+			'It runs past the end of the video.'
+		],
 		['an unknown duration', span('credits', 900, 1100), [], 0, null],
-		['an overlap with the same type', span('intro', 60, 90), [intro], 1000, 'It overlaps another intro.'],
+		[
+			'an overlap with the same type',
+			span('intro', 60, 90),
+			[intro],
+			1000,
+			'It overlaps another intro.'
+		],
 		['an overlap with another type', span('recap', 60, 90), [intro], 1000, null]
 	])('%s', (_name, s, all, duration, want) => {
 		expect(spanProblem(s, [...all, s], duration)).toBe(want);
@@ -58,9 +92,16 @@ describe('fileEdit', () => {
 		[
 			'a moved intro sends only the intro',
 			[span('intro', 12, 70), span('credits', 900, 1000)],
-			{ types: ['intro'], segments: [{ segment_type: 'intro', start_seconds: 12, end_seconds: 70 }] }
+			{
+				types: ['intro'],
+				segments: [{ segment_type: 'intro', start_seconds: 12, end_seconds: 70 }]
+			}
 		],
-		['a deleted type is sent empty', [span('credits', 900, 1000)], { types: ['intro'], segments: [] }],
+		[
+			'a deleted type is sent empty',
+			[span('credits', 900, 1000)],
+			{ types: ['intro'], segments: [] }
+		],
 		[
 			'an added recap is sent alone',
 			[...before, span('recap', 0, 8)],
@@ -84,9 +125,16 @@ describe('fileEdit', () => {
 
 describe('adBreakChanges', () => {
 	it('patches moved breaks and deletes removed ones', () => {
-		const before = [span('ad_break', 100, 200, 'a'), span('ad_break', 500, 600, 'b'), span('ad_break', 900, 950, 'c')];
+		const before = [
+			span('ad_break', 100, 200, 'a'),
+			span('ad_break', 500, 600, 'b'),
+			span('ad_break', 900, 950, 'c')
+		];
 		const after = [span('ad_break', 100, 210, 'a'), span('ad_break', 900, 950, 'c')];
-		expect(adBreakChanges(before, after)).toEqual({ update: [{ id: 'a', start: 100, end: 210 }], remove: ['b'] });
+		expect(adBreakChanges(before, after)).toEqual({
+			update: [{ id: 'a', start: 100, end: 210 }],
+			remove: ['b']
+		});
 	});
 });
 
@@ -94,7 +142,13 @@ describe('newSpan', () => {
 	it.each([
 		['starts at the playhead', 'intro', 120, 3000, [120, 180]],
 		['stops at the end of the video', 'credits', 2980, 3000, [2980, 3000]],
-		['backs off when the playhead is at the very end', 'post_credits_scene', 3000, 3000, [2940, 3000]]
+		[
+			'backs off when the playhead is at the very end',
+			'post_credits_scene',
+			3000,
+			3000,
+			[2940, 3000]
+		]
 	] as const)('%s', (_name, type, at, duration, [start, end]) => {
 		const s = newSpan(type, at, duration);
 		expect([s.type, s.start, s.end]).toEqual([type, start, end]);

@@ -47,7 +47,12 @@
 	{:else if source === 'audiobook'}
 		<AudiobookClip maxSeconds={isBreeze ? 10 : 30} onchange={onaudiobook} />
 	{:else}
-		<textarea class="input" rows="3" aria-label="Voice description" placeholder="A warm, friendly young woman with a gentle American accent." bind:value={instructions}></textarea>
+		<textarea
+			class="input"
+			rows="3"
+			aria-label="Voice description"
+			placeholder="A warm, friendly young woman with a gentle American accent."
+			bind:value={instructions}></textarea>
 		<p class="help">Describe the voice in plain words. No clip needed.</p>
 	{/if}
 </fieldset>

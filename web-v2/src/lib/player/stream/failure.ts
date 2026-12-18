@@ -37,13 +37,18 @@ export function explainFailure(failure: StreamFailure): string {
 }
 
 export function summarizeFailures(failures: StreamFailure[], tried: number): string {
-	const lead = tried <= 1 ? "The stream we tried wouldn't play." : `None of the ${tried} streams we tried would play.`;
+	const lead =
+		tried <= 1
+			? "The stream we tried wouldn't play."
+			: `None of the ${tried} streams we tried would play.`;
 	const dominant = dominantFailure(failures);
 	return dominant ? `${lead} ${explainFailure(dominant)}` : lead;
 }
 
 /** Why a search came back empty. Search errors are indexer and network text, never shown as is. */
-export function summarizeNoStreams(search: { errors: readonly string[] } | { failed: unknown }): string {
+export function summarizeNoStreams(
+	search: { errors: readonly string[] } | { failed: unknown }
+): string {
 	if ('failed' in search) {
 		const status = search.failed instanceof ApiError ? search.failed.status : 0;
 		if (status === 400) return "Streaming isn't set up on this server yet.";
@@ -51,5 +56,7 @@ export function summarizeNoStreams(search: { errors: readonly string[] } | { fai
 		return "The stream search service isn't answering. Try again in a moment.";
 	}
 	const none = "We couldn't find a stream for this title.";
-	return search.errors.length > 0 ? `${none} Some stream sources didn't answer, so trying again later may help.` : none;
+	return search.errors.length > 0
+		? `${none} Some stream sources didn't answer, so trying again later may help.`
+		: none;
 }

@@ -1,5 +1,10 @@
 import type { CastAssign } from '#lib/api/cast.js';
-import type { BookCastCharacter, BookCastExchange, BookCastLineGuess, BookCastUnattributedLine } from '#lib/api/types.js';
+import type {
+	BookCastCharacter,
+	BookCastExchange,
+	BookCastLineGuess,
+	BookCastUnattributedLine
+} from '#lib/api/types.js';
 import { speakerHue } from './castCharacter.js';
 import { lineKey, type LineRef } from './castSuggest.js';
 
@@ -24,11 +29,19 @@ export interface AnswerOption {
 }
 
 /** The ranked guesses, then the narrator, numbered for the keys 1 to 9. */
-export function answerOptions(guesses: BookCastLineGuess[], characters: BookCastCharacter[]): AnswerOption[] {
+export function answerOptions(
+	guesses: BookCastLineGuess[],
+	characters: BookCastCharacter[]
+): AnswerOption[] {
 	const known = new Set(characters.filter((c) => !c.narrator).map((c) => c.id));
 	const ranked = guesses.filter((g) => known.has(g.character_id)).slice(0, 8);
 	return [
-		...ranked.map((g) => ({ character_id: g.character_id as string | null, name: g.name, reason: g.reason, hue: speakerHue(g.character_id) as number | null })),
+		...ranked.map((g) => ({
+			character_id: g.character_id as string | null,
+			name: g.name,
+			reason: g.reason,
+			hue: speakerHue(g.character_id) as number | null
+		})),
 		{ character_id: null, name: 'Narrator', reason: 'Reads it as part of the story', hue: null }
 	].map((o, i) => ({ ...o, key: String(i + 1), best: i === 0 && o.character_id !== null }));
 }
@@ -37,15 +50,26 @@ export function swapExchange(ex: BookCastExchange): BookCastExchange {
 	const ids = [...new Set(ex.lines.map((l) => l.character_id))];
 	if (ids.length !== 2) return ex;
 	const [a, b] = ids;
-	return { ...ex, lines: ex.lines.map((l) => ({ ...l, character_id: l.character_id === a ? b : a })) };
+	return {
+		...ex,
+		lines: ex.lines.map((l) => ({ ...l, character_id: l.character_id === a ? b : a }))
+	};
 }
 
 export function exchangeAnswers(ex: BookCastExchange): CastAssign[] {
-	return ex.lines.map((l) => ({ segment_index: l.segment_index, span_start: l.span_start, character_id: l.character_id }));
+	return ex.lines.map((l) => ({
+		segment_index: l.segment_index,
+		span_start: l.span_start,
+		character_id: l.character_id
+	}));
 }
 
 export function reopenOf(l: BookCastUnattributedLine): CastAssign {
-	return { segment_index: l.segment_index, span_start: l.span_start, reopen: { speaker: l.speaker } };
+	return {
+		segment_index: l.segment_index,
+		span_start: l.span_start,
+		reopen: { speaker: l.speaker }
+	};
 }
 
 /** A first-read speaker name no character claims, said on more than this line: one answer can take them all. */
@@ -77,7 +101,11 @@ export function scenes(lines: BookCastUnattributedLine[]): Scene[] {
 	const out: Scene[] = [];
 	for (const l of lines) {
 		const last = out.at(-1)?.lines.at(-1);
-		if (!last || last.chapter_index !== l.chapter_index || l.segment_index - last.segment_index > SCENE_GAP) {
+		if (
+			!last ||
+			last.chapter_index !== l.chapter_index ||
+			l.segment_index - last.segment_index > SCENE_GAP
+		) {
 			const title = chapterName(l.chapter_index, l.chapter_title);
 			out.push({ key: lineKey(l), title, lines: [] });
 		}

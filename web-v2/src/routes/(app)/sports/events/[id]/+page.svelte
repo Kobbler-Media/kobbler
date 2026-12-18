@@ -40,13 +40,26 @@
 	const watched = $derived(data.watch?.watched ?? e.watched ?? false);
 	const position = $derived(data.watch?.position_seconds ?? 0);
 	const runtimeS = $derived((e.runtime ?? 0) * 60);
-	const resumeLeft = $derived(position > 60 && runtimeS > position ? formatLeft(runtimeS - position) : null);
+	const resumeLeft = $derived(
+		position > 60 && runtimeS > position ? formatLeft(runtimeS - position) : null
+	);
 	const progress = $derived(resumeLeft && runtimeS ? (position / runtimeS) * 100 : null);
 	const pill = $derived(e.is_in_library ? null : statusPill(false, e.want_status));
 	const wanted = $derived(isActivelyWanted(e.want_status));
 	const playHref = $derived(route('/play/[kind]/[id]', { kind: 'episode', id: e.id }));
-	const date = $derived(e.air_date ? new Date(`${e.air_date.slice(0, 10)}T12:00:00`).toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric' }) : null);
-	const tabs = $derived([{ id: 'overview', label: 'Overview' }, ...(auth.canManage ? [{ id: 'manage', label: 'Manage' }] : [])]);
+	const date = $derived(
+		e.air_date
+			? new Date(`${e.air_date.slice(0, 10)}T12:00:00`).toLocaleDateString('en-GB', {
+					day: 'numeric',
+					month: 'long',
+					year: 'numeric'
+				})
+			: null
+	);
+	const tabs = $derived([
+		{ id: 'overview', label: 'Overview' },
+		...(auth.canManage ? [{ id: 'manage', label: 'Manage' }] : [])
+	]);
 
 	async function act(fn: () => Promise<unknown>, done: string) {
 		menuOpen = false;
@@ -58,7 +71,15 @@
 			toasts.error('That did not work', err);
 		}
 	}
-	const setWatched = (v: boolean) => act(() => api.updateEpisodeWatchState(e.id, { watched: v, watched_at: v ? new Date().toISOString() : null }), v ? 'Marked as watched' : 'Marked as unwatched');
+	const setWatched = (v: boolean) =>
+		act(
+			() =>
+				api.updateEpisodeWatchState(e.id, {
+					watched: v,
+					watched_at: v ? new Date().toISOString() : null
+				}),
+			v ? 'Marked as watched' : 'Marked as unwatched'
+		);
 </script>
 
 <svelte:head><title>{eventLabel(e)} · {l.title} · kobbler</title></svelte:head>
@@ -68,7 +89,10 @@
 		title={eventLabel(e)}
 		backdrop={e.still_url ?? l.backdrop_url}
 		poster={l.poster_url}
-		back={{ label: `${l.title} ${seasonLabel(data.season)}`, href: route('/sports/seasons/[id]', { id: data.season.id }) }}
+		back={{
+			label: `${l.title} ${seasonLabel(data.season)}`,
+			href: route('/sports/seasons/[id]', { id: data.season.id })
+		}}
 		facts={joinMeta(l.title, date, formatRuntime(e.runtime))}
 		overview={e.description}
 		{progress}
@@ -80,25 +104,77 @@
 		{/snippet}
 		{#snippet actions()}
 			{#if playable}
-				<a class="btn btn-primary big" href={playHref + (resumeLeft ? '' : '?from=0')}><Play size={18} fill="currentColor" /> {resumeLeft ? `Resume · ${resumeLeft}` : 'Play'}</a>
+				<a class="btn btn-primary big" href={playHref + (resumeLeft ? '' : '?from=0')}>
+					<Play size={18} fill="currentColor" />
+					{resumeLeft ? `Resume · ${resumeLeft}` : 'Play'}
+				</a>
 			{:else if auth.canManage}
 				<button class="btn btn-primary big" onclick={() => (releases = true)}>Find a copy</button>
 			{/if}
-			<button class="btn btn-ghost big" aria-pressed={watched} onclick={() => setWatched(!watched)}><Check size={18} /> {watched ? 'Watched' : 'Mark watched'}</button>
+			<button class="btn btn-ghost big" aria-pressed={watched} onclick={() => setWatched(!watched)}>
+				<Check size={18} />
+				{watched ? 'Watched' : 'Mark watched'}
+			</button>
 			<div class="more">
-				<button class="icon-btn ringed big-icon" aria-label="More actions" aria-haspopup="menu" aria-expanded={menuOpen} onclick={() => (menuOpen = !menuOpen)}><Ellipsis size={22} /></button>
+				<button
+					class="icon-btn ringed big-icon"
+					aria-label="More actions"
+					aria-haspopup="menu"
+					aria-expanded={menuOpen}
+					onclick={() => (menuOpen = !menuOpen)}
+				>
+					<Ellipsis size={22} />
+				</button>
 				<Menu open={menuOpen} onClose={() => (menuOpen = false)} label="More actions" align="start">
-					{#if playable && resumeLeft}<a role="menuitem" href={playHref + '?from=0'}>Play from the beginning</a>{/if}
-					<a role="menuitem" href={route('/sports/seasons/[id]', { id: data.season.id })}>All events in {seasonLabel(data.season)}</a>
+					{#if playable && resumeLeft}<a role="menuitem" href={playHref + '?from=0'}>
+							Play from the beginning
+						</a>{/if}
+					<a role="menuitem" href={route('/sports/seasons/[id]', { id: data.season.id })}>
+						All events in {seasonLabel(data.season)}
+					</a>
 					{#if auth.canManage}
 						<hr />
 						{#if !e.is_in_library}
-							<button role="menuitem" onclick={() => act(() => (wanted ? api.unwantSportsEvent(e.id) : api.wantSportsEvent(e.id)), wanted ? 'Removed from Wanted' : 'Added to Wanted')}>{wanted ? 'Remove from Wanted' : 'Add to Wanted'}</button>
+							<button
+								role="menuitem"
+								onclick={() =>
+									act(
+										() => (wanted ? api.unwantSportsEvent(e.id) : api.wantSportsEvent(e.id)),
+										wanted ? 'Removed from Wanted' : 'Added to Wanted'
+									)}
+							>
+								{wanted ? 'Remove from Wanted' : 'Add to Wanted'}
+							</button>
 						{/if}
-						<button role="menuitem" onclick={() => { menuOpen = false; releases = true; }}>Search releases…</button>
-						<button role="menuitem" onclick={() => { menuOpen = false; tab = 'manage'; }}>Edit and manage files</button>
+						<button
+							role="menuitem"
+							onclick={() => {
+								menuOpen = false;
+								releases = true;
+							}}
+						>
+							Search releases…
+						</button>
+						<button
+							role="menuitem"
+							onclick={() => {
+								menuOpen = false;
+								tab = 'manage';
+							}}
+						>
+							Edit and manage files
+						</button>
 						<hr />
-						<button role="menuitem" class="danger" onclick={() => { menuOpen = false; confirmDelete = true; }}>Delete event…</button>
+						<button
+							role="menuitem"
+							class="danger"
+							onclick={() => {
+								menuOpen = false;
+								confirmDelete = true;
+							}}
+						>
+							Delete event…
+						</button>
 					{/if}
 				</Menu>
 			</div>
@@ -110,13 +186,32 @@
 	<div class="panel" role="tabpanel" id="panel-{tab}" aria-labelledby="tab-{tab}">
 		{#if tab === 'overview'}
 			<dl>
-				<dt>League</dt><dd><a href={route('/sports/[id]', { id: l.id })}>{l.title}</a></dd>
-				<dt>Season</dt><dd><a href={route('/sports/seasons/[id]', { id: data.season.id })}>{seasonLabel(data.season)}</a></dd>
-				{#if date}<dt>Date</dt><dd>{date}</dd>{/if}
-				{#if data.files.length}<dt>In your library</dt><dd>{joinMeta(data.files[0].quality, data.files[0].format?.toUpperCase(), formatBytes(data.files[0].file_size))}{data.files.length > 1 ? ` and ${data.files.length - 1} more` : ''}</dd>{/if}
+				<dt>League</dt>
+				<dd><a href={route('/sports/[id]', { id: l.id })}>{l.title}</a></dd>
+				<dt>Season</dt>
+				<dd>
+					<a href={route('/sports/seasons/[id]', { id: data.season.id })}>
+						{seasonLabel(data.season)}
+					</a>
+				</dd>
+				{#if date}<dt>Date</dt>
+					<dd>{date}</dd>{/if}
+				{#if data.files.length}<dt>In your library</dt>
+					<dd>
+						{joinMeta(
+							data.files[0].quality,
+							data.files[0].format?.toUpperCase(),
+							formatBytes(data.files[0].file_size)
+						)}{data.files.length > 1 ? ` and ${data.files.length - 1} more` : ''}
+					</dd>{/if}
 			</dl>
 		{:else if tab === 'manage' && auth.canManage}
-			<EventManage event={e} files={data.files} season={data.season} onreleases={() => (releases = true)} />
+			<EventManage
+				event={e}
+				files={data.files}
+				season={data.season}
+				onreleases={() => (releases = true)}
+			/>
 		{/if}
 	</div>
 </div>
@@ -131,7 +226,12 @@
 			await api.queueSportsEventRelease(e.id, source, r as unknown as Record<string, unknown>);
 			await invalidateAll();
 		}}
-		wantFn={e.is_in_library || wanted ? undefined : async () => { await api.wantSportsEvent(e.id); await invalidateAll(); }}
+		wantFn={e.is_in_library || wanted
+			? undefined
+			: async () => {
+					await api.wantSportsEvent(e.id);
+					await invalidateAll();
+				}}
 		onClose={() => (releases = false)}
 	/>
 {/if}

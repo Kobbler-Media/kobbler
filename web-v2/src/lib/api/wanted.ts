@@ -2,86 +2,98 @@
 // Ported from the old web's src/lib/api/client.ts.
 
 import { buildQueryString, request } from './client.js';
-import type { DownloadToLibraryRequest, DownloadToLibraryResponse, KobloadDownloadListItem, LibrarySearchResponse, ListWantedResponse, WantedStatusResponse } from './types.js';
+import type {
+	DownloadToLibraryRequest,
+	DownloadToLibraryResponse,
+	KobloadDownloadListItem,
+	LibrarySearchResponse,
+	ListWantedResponse,
+	WantedStatusResponse
+} from './types.js';
 
 export interface ListWantedQuery {
-  search?: string;
-  status?: string;
+	search?: string;
+	status?: string;
 }
 
 /** The list endpoint returns books only, shaped differently from WantedItem. */
 export interface WantedBook {
-  id: string;
-  title: string;
-  author: string | null;
-  series: string | null;
-  series_index: number | null;
-  identifiers: Record<string, string> | null;
-  cover_url: string | null;
-  want_status: string;
-  attempt_status: string | null;
-  last_attempt_at: string | null;
-  created_at: string;
-  updated_at: string;
+	id: string;
+	title: string;
+	author: string | null;
+	series: string | null;
+	series_index: number | null;
+	identifiers: Record<string, string> | null;
+	cover_url: string | null;
+	want_status: string;
+	attempt_status: string | null;
+	last_attempt_at: string | null;
+	created_at: string;
+	updated_at: string;
 }
 
 export interface WantedBooksResponse {
-  items: WantedBook[];
-  status_counts: ListWantedResponse['status_counts'];
+	items: WantedBook[];
+	status_counts: ListWantedResponse['status_counts'];
 }
 
 export async function listWanted(query: ListWantedQuery = {}): Promise<WantedBooksResponse> {
-  return request(
-    `/api/v1/admin/wanted${buildQueryString({
-      search: query.search?.trim(),
-      status: query.status?.trim()
-    })}`
-  );
+	return request(
+		`/api/v1/admin/wanted${buildQueryString({
+			search: query.search?.trim(),
+			status: query.status?.trim()
+		})}`
+	);
 }
 
 export type WantedEntryKind = 'book' | 'movie' | 'tv_season';
 
 /** One row of GET /admin/wanted/items. A TV season stands for its wanted episodes. */
 export interface WantedEntry {
-  kind: WantedEntryKind;
-  id: string;
-  title: string;
-  art_url: string | null;
-  want_status: string;
-  /** The library already holds it, so the want is for a better copy. */
-  has_file: boolean;
-  updated_at: string;
-  year?: number | null;
-  author?: string | null;
-  series?: string | null;
-  show_id?: string;
-  season_identifier?: string;
-  is_special?: boolean;
-  episodes?: number;
-  season_episodes?: number;
+	kind: WantedEntryKind;
+	id: string;
+	title: string;
+	art_url: string | null;
+	want_status: string;
+	/** The library already holds it, so the want is for a better copy. */
+	has_file: boolean;
+	updated_at: string;
+	year?: number | null;
+	author?: string | null;
+	series?: string | null;
+	show_id?: string;
+	season_identifier?: string;
+	is_special?: boolean;
+	episodes?: number;
+	season_episodes?: number;
 }
 
 export async function listWantedItems(): Promise<{ items: WantedEntry[] }> {
-  return request('/api/v1/admin/wanted/items');
+	return request('/api/v1/admin/wanted/items');
 }
 
 export type WantedBulkAction = 'search' | 'unwant' | 'cancel';
 
 export interface WantedBulkResponse {
-  done: number;
-  skipped: number;
-  failed: number;
-  results: { kind: WantedEntryKind; id: string; outcome: 'done' | 'skipped' | 'failed'; error?: string }[];
+	done: number;
+	skipped: number;
+	failed: number;
+	results: {
+		kind: WantedEntryKind;
+		id: string;
+		outcome: 'done' | 'skipped' | 'failed';
+		error?: string;
+	}[];
 }
 
 export async function bulkWanted(
-  action: WantedBulkAction,
-  items: { kind: WantedEntryKind; id: string }[]
+	action: WantedBulkAction,
+	items: { kind: WantedEntryKind; id: string }[]
 ): Promise<WantedBulkResponse> {
-  return request('/api/v1/admin/wanted/bulk', {
-    method: 'POST',
-    body: JSON.stringify({ action, items })
-  });
+	return request('/api/v1/admin/wanted/bulk', {
+		method: 'POST',
+		body: JSON.stringify({ action, items })
+	});
 }
 
 /**
@@ -91,19 +103,19 @@ export async function bulkWanted(
  */
 
 export async function searchBookReleases(
-  bookId: string,
-  query?: string,
-  scope?: string
+	bookId: string,
+	query?: string,
+	scope?: string
 ): Promise<LibrarySearchResponse> {
-  const params = new URLSearchParams();
-  if (query && query.trim()) {
-    params.set('q', query.trim());
-  }
-  if (scope) {
-    params.set('scope', scope);
-  }
-  const suffix = params.toString();
-  return request(`/api/v1/admin/books/${bookId}/releases${suffix ? `?${suffix}` : ''}`);
+	const params = new URLSearchParams();
+	if (query && query.trim()) {
+		params.set('q', query.trim());
+	}
+	if (scope) {
+		params.set('scope', scope);
+	}
+	const suffix = params.toString();
+	return request(`/api/v1/admin/books/${bookId}/releases${suffix ? `?${suffix}` : ''}`);
 }
 
 /**
@@ -111,82 +123,80 @@ export async function searchBookReleases(
  */
 
 export async function queueBookRelease(
-  bookId: string,
-  release: Record<string, unknown>,
-  source: string
+	bookId: string,
+	release: Record<string, unknown>,
+	source: string
 ): Promise<void> {
-  await request(`/api/v1/admin/books/${bookId}/queue`, {
-    method: 'POST',
-    body: JSON.stringify({ source, release })
-  });
+	await request(`/api/v1/admin/books/${bookId}/queue`, {
+		method: 'POST',
+		body: JSON.stringify({ source, release })
+	});
 }
 
 export async function deleteWanted(id: string): Promise<void> {
-  await request(`/api/v1/admin/wanted/${id}`, {
-    method: 'DELETE'
-  });
+	await request(`/api/v1/admin/wanted/${id}`, {
+		method: 'DELETE'
+	});
 }
 
 // Wanted status and actions
 
-export async function getWantedStatus(
-  id: string
-): Promise<import('./types.js').WantedStatusResponse> {
-  return request(`/api/v1/admin/wanted/${id}/status`);
+export async function getWantedStatus(id: string): Promise<WantedStatusResponse> {
+	return request(`/api/v1/admin/wanted/${id}/status`);
 }
 
 export async function searchWantedNow(id: string): Promise<void> {
-  await request(`/api/v1/admin/wanted/${id}/search-now`, {
-    method: 'POST'
-  });
+	await request(`/api/v1/admin/wanted/${id}/search-now`, {
+		method: 'POST'
+	});
 }
 
 export async function grabHeldMatch(id: string): Promise<void> {
-  await request(`/api/v1/admin/wanted/${id}/grab-held`, {
-    method: 'POST'
-  });
+	await request(`/api/v1/admin/wanted/${id}/grab-held`, {
+		method: 'POST'
+	});
 }
 
 // Get URL for downloading a proxy log blob
 
 export type KobloadQualityProfile = {
-  id: string;
-  name: string;
-  media_kind: string;
-  is_default: boolean;
-  min_resolution: string | null;
-  max_resolution: string | null;
-  preferred_resolution: string | null;
+	id: string;
+	name: string;
+	media_kind: string;
+	is_default: boolean;
+	min_resolution: string | null;
+	max_resolution: string | null;
+	preferred_resolution: string | null;
 };
 
 export async function getKobloadQualityProfiles(): Promise<KobloadQualityProfile[]> {
-  return request('/api/v1/admin/kobload/quality-profiles');
+	return request('/api/v1/admin/kobload/quality-profiles');
 }
 
 // Kobload connection testing
 
 export type TestConnectionResult = {
-  success: boolean;
-  message: string;
+	success: boolean;
+	message: string;
 };
 
 export async function testKobloadConnection(config?: {
-  kobload_base_url?: string;
-  kobload_api_key?: string;
+	kobload_base_url?: string;
+	kobload_api_key?: string;
 }): Promise<TestConnectionResult> {
-  return request('/api/v1/admin/test-kobload', {
-    method: 'POST',
-    body: config ? JSON.stringify(config) : undefined
-  });
+	return request('/api/v1/admin/test-kobload', {
+		method: 'POST',
+		body: config ? JSON.stringify(config) : undefined
+	});
 }
 
 // Dev Snapshot (Dev Mode Only)
 
 export interface LibrarySearchParams {
-  q: string;
-  book_id?: string;
-  /** "any" drops the book category filter; omit to scope the search to books. */
-  scope?: string;
+	q: string;
+	book_id?: string;
+	/** "any" drops the book category filter; omit to scope the search to books. */
+	scope?: string;
 }
 
 /**
@@ -194,17 +204,17 @@ export interface LibrarySearchParams {
  */
 
 export async function searchLibraryReleases(
-  params: LibrarySearchParams
+	params: LibrarySearchParams
 ): Promise<LibrarySearchResponse> {
-  const searchParams = new URLSearchParams();
-  searchParams.set('q', params.q);
-  if (params.book_id) {
-    searchParams.set('book_id', params.book_id);
-  }
-  if (params.scope) {
-    searchParams.set('scope', params.scope);
-  }
-  return request(`/api/v1/library/search/releases?${searchParams.toString()}`);
+	const searchParams = new URLSearchParams();
+	searchParams.set('q', params.q);
+	if (params.book_id) {
+		searchParams.set('book_id', params.book_id);
+	}
+	if (params.scope) {
+		searchParams.set('scope', params.scope);
+	}
+	return request(`/api/v1/library/search/releases?${searchParams.toString()}`);
 }
 
 /**
@@ -212,12 +222,12 @@ export async function searchLibraryReleases(
  */
 
 export async function downloadToLibrary(
-  payload: DownloadToLibraryRequest
+	payload: DownloadToLibraryRequest
 ): Promise<DownloadToLibraryResponse> {
-  return request('/api/v1/library/search/download', {
-    method: 'POST',
-    body: JSON.stringify(payload)
-  });
+	return request('/api/v1/library/search/download', {
+		method: 'POST',
+		body: JSON.stringify(payload)
+	});
 }
 
 /**
@@ -225,14 +235,14 @@ export async function downloadToLibrary(
  */
 
 export async function rejectDownload(
-  mediaType: 'book' | 'movie' | 'tv_episode' | 'tv_season',
-  entityId: string,
-  reason?: string
+	mediaType: 'book' | 'movie' | 'tv_episode' | 'tv_season',
+	entityId: string,
+	reason?: string
 ): Promise<void> {
-  return request(`/api/v1/admin/library/${mediaType}/${entityId}/reject-download`, {
-    method: 'POST',
-    body: JSON.stringify({ reason: reason ?? null })
-  });
+	return request(`/api/v1/admin/library/${mediaType}/${entityId}/reject-download`, {
+		method: 'POST',
+		body: JSON.stringify({ reason: reason ?? null })
+	});
 }
 
 /**
@@ -242,15 +252,15 @@ export async function rejectDownload(
  */
 
 export async function replaceFile(
-  mediaType: 'book' | 'audiobook' | 'movie' | 'tv_episode',
-  entityId: string,
-  fileId: string,
-  reason?: string
+	mediaType: 'book' | 'audiobook' | 'movie' | 'tv_episode',
+	entityId: string,
+	fileId: string,
+	reason?: string
 ): Promise<void> {
-  return request(`/api/v1/admin/library/${mediaType}/${entityId}/replace`, {
-    method: 'POST',
-    body: JSON.stringify({ file_id: fileId, reason: reason ?? null })
-  });
+	return request(`/api/v1/admin/library/${mediaType}/${entityId}/replace`, {
+		method: 'POST',
+		body: JSON.stringify({ file_id: fileId, reason: reason ?? null })
+	});
 }
 
 /**
@@ -259,32 +269,32 @@ export async function replaceFile(
  */
 
 export interface DownloadsQueryParams {
-  limit?: number;
-  cursor?: string;
-  status?: string;
+	limit?: number;
+	cursor?: string;
+	status?: string;
 }
 
 export interface DownloadMediaInfo {
-  id: string;
-  title: string;
-  cover_url: string | null;
-  author: string | null;
-  author_id: string | null;
-  series: string | null;
-  series_id: string | null;
-  series_index: number | null;
-  subtitle: string | null;
+	id: string;
+	title: string;
+	cover_url: string | null;
+	author: string | null;
+	author_id: string | null;
+	series: string | null;
+	series_id: string | null;
+	series_index: number | null;
+	subtitle: string | null;
 }
 
 // Enriched download: all kobload fields flattened, plus optional media info
 
 export type EnrichedDownload = KobloadDownloadListItem & {
-  media: DownloadMediaInfo | null;
+	media: DownloadMediaInfo | null;
 };
 
 export interface EnrichedDownloadsResponse {
-  items: EnrichedDownload[];
-  next_cursor: string | null;
+	items: EnrichedDownload[];
+	next_cursor: string | null;
 }
 
 /**
@@ -292,14 +302,14 @@ export interface EnrichedDownloadsResponse {
  */
 
 export async function getDownloads(
-  params: DownloadsQueryParams = {}
+	params: DownloadsQueryParams = {}
 ): Promise<EnrichedDownloadsResponse> {
-  const qs = new URLSearchParams();
-  if (params.limit) qs.set('limit', String(params.limit));
-  if (params.cursor) qs.set('cursor', params.cursor);
-  if (params.status) qs.set('status', params.status);
-  const query = qs.toString();
-  return request(`/api/v1/admin/downloads${query ? `?${query}` : ''}`);
+	const qs = new URLSearchParams();
+	if (params.limit) qs.set('limit', String(params.limit));
+	if (params.cursor) qs.set('cursor', params.cursor);
+	if (params.status) qs.set('status', params.status);
+	const query = qs.toString();
+	return request(`/api/v1/admin/downloads${query ? `?${query}` : ''}`);
 }
 
 /**
@@ -307,9 +317,9 @@ export async function getDownloads(
  */
 
 export async function cancelDownload(downloadId: string): Promise<void> {
-  return request(`/api/v1/admin/downloads/${downloadId}/cancel`, {
-    method: 'POST'
-  });
+	return request(`/api/v1/admin/downloads/${downloadId}/cancel`, {
+		method: 'POST'
+	});
 }
 
 /**
@@ -317,11 +327,11 @@ export async function cancelDownload(downloadId: string): Promise<void> {
  */
 
 export async function retryDownload(
-  downloadId: string
+	downloadId: string
 ): Promise<{ message: string; book_id: string }> {
-  return request(`/api/v1/admin/downloads/${downloadId}/retry`, {
-    method: 'POST'
-  });
+	return request(`/api/v1/admin/downloads/${downloadId}/retry`, {
+		method: 'POST'
+	});
 }
 
 /**
@@ -330,13 +340,13 @@ export async function retryDownload(
 
 /** Drops the download from Kobload's list without cancelling anything. */
 export async function removeDownload(downloadId: string): Promise<void> {
-  return request(`/api/v1/admin/downloads/${downloadId}`, { method: 'DELETE' });
+	return request(`/api/v1/admin/downloads/${downloadId}`, { method: 'DELETE' });
 }
 
 export async function retryCallback(downloadId: string): Promise<{ message: string }> {
-  return request(`/api/v1/admin/downloads/${downloadId}/retry-callback`, {
-    method: 'POST'
-  });
+	return request(`/api/v1/admin/downloads/${downloadId}/retry-callback`, {
+		method: 'POST'
+	});
 }
 
 /**

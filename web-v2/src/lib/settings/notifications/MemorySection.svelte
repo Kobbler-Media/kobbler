@@ -37,19 +37,26 @@
 
 <SectionCard {...section('memory')}>
 	{#snippet actions()}
-		<button class="btn btn-quiet btn-sm" disabled={atCap} onclick={() => (adding = true)}>Add</button>
+		<button class="btn btn-quiet btn-sm" disabled={atCap} onclick={() => (adding = true)}>
+			Add
+		</button>
 	{/snippet}
 
 	<h3 class="sub">About you · {memory.facts.length} of {memory.max_facts}</h3>
 	{#each groupFacts(memory.facts) as g (g.kind)}
 		{#each g.facts as f (f.id)}
-			<SettingRow label={f.value} help="{g.label}{f.created_at ? ` · learned ${ago(f.created_at)}` : ''}">
+			<SettingRow
+				label={f.value}
+				help="{g.label}{f.created_at ? ` · learned ${ago(f.created_at)}` : ''}"
+			>
 				<button class="btn btn-quiet btn-sm" onclick={() => (editing = f)}>Edit</button>
 				<button class="btn btn-quiet btn-sm danger" onclick={() => (deleting = f)}>Forget</button>
 			</SettingRow>
 		{/each}
 	{:else}
-		<p class="muted empty-row">Nothing yet. It picks things up as you talk to it, or add one yourself.</p>
+		<p class="muted empty-row">
+			Nothing yet. It picks things up as you talk to it, or add one yourself.
+		</p>
 	{/each}
 	{#if atCap}<p class="muted note">That is as many as it keeps. Forget one to make room.</p>{/if}
 
@@ -63,7 +70,10 @@
 	{#if people.length}
 		<h3 class="sub">Who uses the assistant</h3>
 		{#each people as p (p.user_id)}
-			<SettingRow label={personLabel(p)} help="{usageLine(p)}{p.last_seen ? ` · last seen ${ago(p.last_seen)}` : ''}" />
+			<SettingRow
+				label={personLabel(p)}
+				help="{usageLine(p)}{p.last_seen ? ` · last seen ${ago(p.last_seen)}` : ''}"
+			/>
 		{/each}
 	{/if}
 
@@ -72,7 +82,12 @@
 		help="Deletes every message, conversation summary and remembered fact of yours. Other people's are untouched."
 		button="Forget everything"
 		danger
-		confirm={{ title: 'Forget everything?', message: 'Every chat message, conversation summary and remembered fact of yours is deleted. This cannot be undone.', confirmLabel: 'Forget everything' }}
+		confirm={{
+			title: 'Forget everything?',
+			message:
+				'Every chat message, conversation summary and remembered fact of yours is deleted. This cannot be undone.',
+			confirmLabel: 'Forget everything'
+		}}
 		run={forgetAll}
 	/>
 </SectionCard>
@@ -81,7 +96,13 @@
 {#if editing}<FactDialog fact={editing} onClose={() => (editing = undefined)} />{/if}
 {#if deleting}
 	{@const d = deleting}
-	<Confirm title="Forget this?" message="“{d.value}” is removed from what the assistant remembers." confirmLabel="Forget" onCancel={() => (deleting = undefined)} onConfirm={() => remove(d)} />
+	<Confirm
+		title="Forget this?"
+		message="“{d.value}” is removed from what the assistant remembers."
+		confirmLabel="Forget"
+		onCancel={() => (deleting = undefined)}
+		onConfirm={() => remove(d)}
+	/>
 {/if}
 
 <style>

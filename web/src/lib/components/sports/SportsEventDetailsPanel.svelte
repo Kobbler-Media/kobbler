@@ -1,4 +1,6 @@
 <script lang="ts">
+  import { getAuthState } from '#lib/stores/auth.svelte.js';
+  const authState = getAuthState();
   import MetaLine from '#lib/components/shared/MetaLine.svelte';
   import { formatCalendarDate } from '#lib/utils/format.js';
   import { onMount } from 'svelte';
@@ -39,14 +41,18 @@
     event,
     leagueTitle,
     seasonTitle,
-    onWant,
-    onUnwant,
-    onSearchReleases,
+    onWant: wantProp,
+    onUnwant: unwantProp,
+    onSearchReleases: searchReleasesProp,
     onFileChanged,
     onMoveFile,
     onEdit,
     onDelete
   }: Props = $props();
+
+  const onWant = $derived(authState.canManageContent ? wantProp : undefined);
+  const onUnwant = $derived(authState.canManageContent ? unwantProp : undefined);
+  const onSearchReleases = $derived(authState.canManageContent ? searchReleasesProp : undefined);
 
   let files = $state<TvEpisodeFile[]>([]);
   let watchState = $state<TvWatchState | null>(null);
@@ -226,12 +232,12 @@
         size="small"
         onToggle={toggleWatched}
       />
-      {#if isActivelyWanted(event.want_status)}
+      {#if onUnwant && isActivelyWanted(event.want_status)}
         <button class="panel-pill active" type="button" onclick={onUnwant}>
           <span class="material-icons-outlined">bookmark</span>
           Wanted
         </button>
-      {:else if !event.is_in_library}
+      {:else if onWant && !event.is_in_library}
         <button class="panel-pill" type="button" onclick={onWant}>
           <span class="material-icons-outlined">bookmark_add</span>
           Want

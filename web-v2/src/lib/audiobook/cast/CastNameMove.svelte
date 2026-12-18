@@ -36,14 +36,21 @@
 			<span>Name</span>
 			<select class="select" bind:value={name}>
 				<option value="">Choose a name…</option>
-				{#each aliasNames as n (n.name)}<option value={n.name}>{n.name} ({n.lines} lines)</option>{/each}
+				{#each aliasNames as n (n.name)}<option value={n.name}>
+						{n.name} ({n.lines} lines)
+					</option>{/each}
 			</select>
 		</label>
 		<button
 			type="button"
 			class="btn btn-quiet btn-sm"
 			disabled={busy || !name}
-			onclick={() => run(() => updateCastCharacter(bookId, character.id, { name }), 'Could not rename them', 'Renamed')}
+			onclick={() =>
+				run(
+					() => updateCastCharacter(bookId, character.id, { name }),
+					'Could not rename them',
+					'Renamed'
+				)}
 		>
 			Use as main name
 		</button>
@@ -68,7 +75,11 @@
 			disabled={busy || !name}
 			onclick={() =>
 				run(
-					() => moveCastName(bookId, character.id, { name, ...(to ? { character_id: to } : { new_name: newName.trim() || name }) }),
+					() =>
+						moveCastName(bookId, character.id, {
+							name,
+							...(to ? { character_id: to } : { new_name: newName.trim() || name })
+						}),
 					'Could not move the name',
 					'Name moved'
 				)}

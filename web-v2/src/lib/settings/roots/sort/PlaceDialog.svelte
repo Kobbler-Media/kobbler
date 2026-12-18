@@ -11,7 +11,17 @@
 	import { plural } from '../detail/labels.js';
 	import { placeNote, type SortRow } from './inbox.js';
 
-	let { rows, show: initialShow, onclose, ondone }: { rows: SortRow[]; show: ManualCandidate | null; onclose: () => void; ondone: () => void } = $props();
+	let {
+		rows,
+		show: initialShow,
+		onclose,
+		ondone
+	}: {
+		rows: SortRow[];
+		show: ManualCandidate | null;
+		onclose: () => void;
+		ondone: () => void;
+	} = $props();
 
 	let show = $state<ManualCandidate | null>(untrack(() => initialShow));
 	let order = $state<SortRow[]>(untrack(() => [...rows]));
@@ -34,9 +44,13 @@
 		);
 	});
 
-	const length = $derived(episodes?.length ? Math.max(...episodes.map((e) => e.episode_number)) : null);
+	const length = $derived(
+		episodes?.length ? Math.max(...episodes.map((e) => e.episode_number)) : null
+	);
 	const note = $derived(placeNote(start, order.length, length));
-	const titleOf = (n: number) => episodes?.find((e) => e.episode_number === n)?.title ?? (episodes ? 'Past the last episode' : `Episode ${n}`);
+	const titleOf = (n: number) =>
+		episodes?.find((e) => e.episode_number === n)?.title ??
+		(episodes ? 'Past the last episode' : `Episode ${n}`);
 
 	function move(i: number, by: number) {
 		const j = i + by;
@@ -50,7 +64,12 @@
 		if (!show) return;
 		busy = true;
 		try {
-			const r = await placeEpisodes({ ...show, file_ids: order.map((x) => x.id), season, start_episode: start });
+			const r = await placeEpisodes({
+				...show,
+				file_ids: order.map((x) => x.id),
+				season,
+				start_episode: start
+			});
 			toasts.show(`Placed ${plural(r.placed, 'episode')} in ${show.title}. They are ready to add.`);
 			ondone();
 		} catch (e) {
@@ -65,7 +84,14 @@
 	<div class="step">
 		<span class="cap">{label}</span>
 		<div class="ctl">
-			<button type="button" aria-label="{label}: less" disabled={value <= min} onclick={() => set(value - 1)}>-</button>
+			<button
+				type="button"
+				aria-label="{label}: less"
+				disabled={value <= min}
+				onclick={() => set(value - 1)}
+			>
+				-
+			</button>
 			<span class="v" aria-live="polite">{value}</span>
 			<button type="button" aria-label="{label}: more" onclick={() => set(value + 1)}>+</button>
 		</div>
@@ -86,11 +112,20 @@
 		}}
 	/>
 {:else if show}
-	<Modal title="These {order.length} files are" onClose={() => !busy && onclose()} width="560px" sheet>
+	<Modal
+		title="These {order.length} files are"
+		onClose={() => !busy && onclose()}
+		width="560px"
+		sheet
+	>
 		<div class="body">
 			<button type="button" class="show" onclick={() => (finding = true)}>
-				<span class="poster"><Art src={show.poster_url} alt="" seed={show.title} ratio="2/3" /></span>
-				<span class="t"><strong>{show.title}</strong>{#if show.year}<span class="muted">{show.year}</span>{/if}</span>
+				<span class="poster">
+					<Art src={show.poster_url} alt="" seed={show.title} ratio="2/3" />
+				</span>
+				<span class="t">
+					<strong>{show.title}</strong>{#if show.year}<span class="muted">{show.year}</span>{/if}
+				</span>
 				<span class="change">Change</span>
 			</button>
 			<div class="steps">
@@ -102,10 +137,30 @@
 				{#each order as r, i (r.id)}
 					<li>
 						<span class="ep">E{start + i}</span>
-						<span class="t"><span class="name">{titleOf(start + i)}</span><span class="muted file">{r.item.file_name}</span></span>
+						<span class="t">
+							<span class="name">{titleOf(start + i)}</span><span class="muted file">
+								{r.item.file_name}
+							</span>
+						</span>
 						<span class="mv">
-							<button type="button" class="icon-btn" aria-label="Move {r.item.file_name} up" disabled={i === 0} onclick={() => move(i, -1)}><ArrowUp size={16} /></button>
-							<button type="button" class="icon-btn" aria-label="Move {r.item.file_name} down" disabled={i === order.length - 1} onclick={() => move(i, 1)}><ArrowDown size={16} /></button>
+							<button
+								type="button"
+								class="icon-btn"
+								aria-label="Move {r.item.file_name} up"
+								disabled={i === 0}
+								onclick={() => move(i, -1)}
+							>
+								<ArrowUp size={16} />
+							</button>
+							<button
+								type="button"
+								class="icon-btn"
+								aria-label="Move {r.item.file_name} down"
+								disabled={i === order.length - 1}
+								onclick={() => move(i, 1)}
+							>
+								<ArrowDown size={16} />
+							</button>
 						</span>
 					</li>
 				{/each}
@@ -114,7 +169,9 @@
 		</div>
 		{#snippet footer()}
 			<button type="button" class="btn btn-quiet" disabled={busy} onclick={onclose}>Cancel</button>
-			<button type="button" class="btn btn-primary" disabled={busy} onclick={place}>{busy ? 'Placing…' : `Place ${plural(order.length, 'episode')}`}</button>
+			<button type="button" class="btn btn-primary" disabled={busy} onclick={place}>
+				{busy ? 'Placing…' : `Place ${plural(order.length, 'episode')}`}
+			</button>
 		{/snippet}
 	</Modal>
 {/if}

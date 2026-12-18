@@ -15,14 +15,20 @@
 		<h1>{root.name || root.path}</h1>
 		<p class="meta">
 			<span>{TYPE_LABEL[root.media_type]}</span>
-			{#if root.is_default}<span class="pill">Default for {TYPE_LABEL[root.media_type].toLowerCase()}</span>{/if}
+			{#if root.is_default}<span class="pill">
+					Default for {TYPE_LABEL[root.media_type].toLowerCase()}
+				</span>{/if}
 			{#if pill}<StatusPill {...pill} />{/if}
 		</p>
 		<code class="path" title={root.path}>{root.path}</code>
 	</div>
 	<label class="adv">
 		<span>Advanced</span>
-		<Switch checked={advanced.on} label="Show advanced settings" onchange={(v) => advanced.set(v)} />
+		<Switch
+			checked={advanced.on}
+			label="Show advanced settings"
+			onchange={(v) => advanced.set(v)}
+		/>
 	</label>
 </header>
 

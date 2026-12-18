@@ -2,7 +2,7 @@
 	import { goto, invalidateAll } from '$app/navigation';
 	import Ellipsis from '@lucide/svelte/icons/ellipsis';
 	import Plus from '@lucide/svelte/icons/plus';
-	import { Modal, Menu, Confirm, toasts } from '@koblibs/ui';
+	import { Modal, Menu, Confirm, toasts, errorText } from '@koblibs/ui';
 	import * as api from '#lib/api/index.js';
 	import type { Book } from '#lib/api/types.js';
 	import BookGrid from '#lib/books/BookGrid.svelte';
@@ -63,7 +63,7 @@
 		try {
 			found = (await api.getBooks({ search: query.trim(), limit: 30 })).items;
 		} catch (err) {
-			findError = err instanceof Error ? err.message : 'Search failed';
+			findError = errorText(err, 'Search failed');
 		}
 	}
 
@@ -88,30 +88,58 @@
 			<p class="muted">{plural(data.books.length, 'book')}</p>
 		</div>
 		<div class="tools">
-			<button class="btn btn-primary" onclick={() => (dialog = 'add')}><Plus size={18} /> Add books</button>
+			<button class="btn btn-primary" onclick={() => (dialog = 'add')}>
+				<Plus size={18} /> Add books
+			</button>
 			{#if data.books.length}
-				<button class="btn btn-quiet" aria-pressed={selecting} onclick={() => ((selecting = !selecting), (selected = new Set()))}>{selecting ? 'Done' : 'Select'}</button>
+				<button
+					class="btn btn-quiet"
+					aria-pressed={selecting}
+					onclick={() => ((selecting = !selecting), (selected = new Set()))}
+				>
+					{selecting ? 'Done' : 'Select'}
+				</button>
 			{/if}
 			<div class="more">
-				<button class="icon-btn ringed" aria-label="More actions" aria-haspopup="menu" aria-expanded={menuOpen} onclick={() => (menuOpen = !menuOpen)}><Ellipsis size={20} /></button>
+				<button
+					class="icon-btn ringed"
+					aria-label="More actions"
+					aria-haspopup="menu"
+					aria-expanded={menuOpen}
+					onclick={() => (menuOpen = !menuOpen)}
+				>
+					<Ellipsis size={20} />
+				</button>
 				<Menu open={menuOpen} onClose={() => (menuOpen = false)} label="Shelf actions">
-					<button role="menuitem" onclick={() => ((name = shelf.name), (dialog = 'rename'))}>Rename…</button>
+					<button role="menuitem" onclick={() => ((name = shelf.name), (dialog = 'rename'))}>
+						Rename…
+					</button>
 					<hr />
-					<button role="menuitem" class="danger" onclick={() => (dialog = 'delete')}>Delete shelf…</button>
+					<button role="menuitem" class="danger" onclick={() => (dialog = 'delete')}>
+						Delete shelf…
+					</button>
 				</Menu>
 			</div>
 		</div>
 	</header>
 
 	{#if data.books.length === 0}
-		<p class="empty">This shelf is empty. Add books here, from a book's page, or by selecting several on Books.</p>
+		<p class="empty">
+			This shelf is empty. Add books here, from a book's page, or by selecting several on Books.
+		</p>
 	{:else}
 		<BookGrid
 			books={data.books}
 			{selecting}
 			{selected}
 			onToggle={(id, e) => {
-				const r = toggleSelection(selected, data.books.map((b) => b.id), id, anchor, e.shiftKey);
+				const r = toggleSelection(
+					selected,
+					data.books.map((b) => b.id),
+					id,
+					anchor,
+					e.shiftKey
+				);
 				selected = r.selected;
 				anchor = r.anchor;
 			}}
@@ -122,8 +150,15 @@
 {#if selecting}
 	<div class="selbar" role="region" aria-label="Selection">
 		<span class="count">{selected.size} selected</span>
-		<button class="btn btn-quiet btn-sm" onclick={() => (selected = new Set(data.books.map((b) => b.id)))}>Select all</button>
-		<button class="btn btn-danger btn-sm" disabled={!selected.size || busy} onclick={remove}>Remove from shelf</button>
+		<button
+			class="btn btn-quiet btn-sm"
+			onclick={() => (selected = new Set(data.books.map((b) => b.id)))}
+		>
+			Select all
+		</button>
+		<button class="btn btn-danger btn-sm" disabled={!selected.size || busy} onclick={remove}>
+			Remove from shelf
+		</button>
 	</div>
 {/if}
 
@@ -134,7 +169,14 @@
 		</form>
 		{#snippet footer()}
 			<button class="btn btn-quiet" onclick={() => (dialog = '')}>Cancel</button>
-			<button class="btn btn-primary" type="submit" form="rename-shelf" disabled={busy || !name.trim() || name.trim() === shelf.name}>Rename</button>
+			<button
+				class="btn btn-primary"
+				type="submit"
+				form="rename-shelf"
+				disabled={busy || !name.trim() || name.trim() === shelf.name}
+			>
+				Rename
+			</button>
 		{/snippet}
 	</Modal>
 {:else if dialog === 'delete'}
@@ -152,7 +194,12 @@
 {:else if dialog === 'add'}
 	<Modal title="Add books to {shelf.name}" onClose={() => (dialog = '')} width="560px">
 		<form class="find" onsubmit={find}>
-			<input class="input" bind:value={query} placeholder="Search by title or author" aria-label="Find books" />
+			<input
+				class="input"
+				bind:value={query}
+				placeholder="Search by title or author"
+				aria-label="Find books"
+			/>
 			<button class="btn btn-primary" type="submit" disabled={!query.trim()}>Search</button>
 		</form>
 		{#if findError}<p class="err" role="alert">{findError}</p>{/if}

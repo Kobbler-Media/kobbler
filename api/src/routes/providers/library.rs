@@ -292,23 +292,7 @@ async fn build_media_want(
         })?;
 
     // Extract identifiers
-    let identifiers = nats_jobs::TvIdentifiers {
-        tmdb_id: show
-            .identifiers
-            .get("tmdb_id")
-            .and_then(|v| v.as_str())
-            .map(String::from),
-        tvdb_id: show
-            .identifiers
-            .get("tvdb_id")
-            .and_then(|v| v.as_str())
-            .map(String::from),
-        imdb_id: show
-            .identifiers
-            .get("imdb_id")
-            .and_then(|v| v.as_str())
-            .map(String::from),
-    };
+    let identifiers = crate::wanted::tv_identifiers::tv_identifiers(&show.identifiers);
 
     let season_id = payload.season_id.ok_or_else(|| {
         (
@@ -355,6 +339,10 @@ async fn build_media_want(
             .map(|q| (q.episode_id, q))
             .collect();
 
+    let absolutes = tv_episodes::absolute_numbers(&state.pool, show.id)
+        .await
+        .unwrap_or_default();
+
     // Build episodes_needed — same logic as tv_want.rs
     let mut episodes_needed = Vec::new();
     for ep in &episodes {
@@ -367,7 +355,7 @@ async fn build_media_want(
             (Some(false), None)
         };
         episodes_needed.push(nats_jobs::EpisodeRef {
-            absolute: None,
+            absolute: absolutes.get(&ep.id).copied(),
             season: season.season_identifier.clone(),
             episode: ep.episode_identifier.clone(),
             sort_order: Some(ep.episode_sort_order),

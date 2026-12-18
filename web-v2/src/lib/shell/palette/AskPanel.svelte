@@ -21,9 +21,15 @@
 
 <div class="ask" bind:this={log} aria-live="polite">
 	{#if chat.available === false}
-		<p class="hint">Ask needs a chat model, and none is set up on this server yet. An admin can add one in Settings under Search and AI.</p>
+		<p class="hint">
+			Ask needs a chat model, and none is set up on this server yet. An admin can add one in
+			Settings under Search and AI.
+		</p>
 	{:else if chat.messages.length === 0}
-		<p class="hint">Ask about your library and what you've watched. "What should I watch tonight?" or "Which Dune books do I have?"</p>
+		<p class="hint">
+			Ask about your library and what you've watched. "What should I watch tonight?" or "Which Dune
+			books do I have?"
+		</p>
 	{/if}
 	{#each chat.messages as m, i (i)}
 		{#if m.role === 'user'}
@@ -43,7 +49,9 @@
 							{#each m.sources as s (s.type + s.id)}
 								<a class="chip" href={appLink(s.url)} onclick={onnavigate}>
 									{#if s.coverUrl}<img src={s.coverUrl} alt="" />{/if}
-									<span><strong>{s.title}</strong>{#if s.year}<small>{s.year}</small>{/if}</span>
+									<span>
+										<strong>{s.title}</strong>{#if s.year}<small>{s.year}</small>{/if}
+									</span>
 								</a>
 							{/each}
 						</div>

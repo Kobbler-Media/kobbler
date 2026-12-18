@@ -3,9 +3,14 @@ import { fileSummary, releaseQuery } from './files.js';
 
 describe('fileSummary', () => {
 	it('joins what is known', () => {
-		expect(fileSummary({ quality: { resolution: '720p' } as never, format: 'mkv', file_size: 1024 * 1024 * 1024 * 1.5, available: false })).toBe(
-			'720p · MKV · 1.5 GB · missing on disk'
-		);
+		expect(
+			fileSummary({
+				quality: { resolution: '720p' } as never,
+				format: 'mkv',
+				file_size: 1024 * 1024 * 1024 * 1.5,
+				available: false
+			})
+		).toBe('720p · MKV · 1.5 GB · missing on disk');
 	});
 });
 

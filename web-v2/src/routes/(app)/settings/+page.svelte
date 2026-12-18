@@ -18,14 +18,18 @@
 <div class="page-head">
 	<div>
 		<h1>Settings</h1>
-		<p class="muted">Server-wide settings. Your own preferences are on <a href={link('/profile')}>your profile</a>.</p>
+		<p class="muted">
+			Server-wide settings. Your own preferences are on <a href={link('/profile')}>your profile</a>.
+		</p>
 	</div>
 </div>
 
 <div class="find"><SettingsSearch {...settingsSearch} /></div>
 
 {#if data.missed}
-	<p class="missed" role="status">No setting matches "{data.missed}". Try the search above, or pick a group.</p>
+	<p class="missed" role="status">
+		No setting matches "{data.missed}". Try the search above, or pick a group.
+	</p>
 {/if}
 
 <ul class="groups">

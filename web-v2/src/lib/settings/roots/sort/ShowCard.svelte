@@ -5,7 +5,7 @@
 	import Art from '#lib/ui/Art.svelte';
 	import { plural } from '../detail/labels.js';
 	import FileRow from './FileRow.svelte';
-		import { better, entries, episodeLabel, type ShowGroup, type SortRow } from './inbox.js';
+	import { better, entries, episodeLabel, type ShowGroup, type SortRow } from './inbox.js';
 
 	let {
 		group,
@@ -51,28 +51,48 @@
 	const ready = $derived(group.rows.filter((r) => r.kind === 'ready' || r.kind === 'check'));
 	const pickable = $derived(group.rows.filter((r) => r.kind !== 'dupe'));
 	const allOn = $derived(pickable.length > 0 && pickable.every((r) => selected.includes(r.id)));
-	const dupes = $derived(new Set(group.rows.filter((r) => r.kind === 'dupe').map((r) => `${r.season}|${r.episodes[0]}`)).size);
+	const dupes = $derived(
+		new Set(group.rows.filter((r) => r.kind === 'dupe').map((r) => `${r.season}|${r.episodes[0]}`))
+			.size
+	);
 	const doubles = $derived(group.rows.filter((r) => r.episodes.length > 1).length);
 	const line = $derived(
-		[plural(group.rows.length, 'file'), dupes ? `${plural(dupes, 'episode')} ${dupes === 1 ? 'has' : 'have'} two files` : '', doubles ? plural(doubles, 'double episode') : ''].filter(Boolean).join(' · ')
+		[
+			plural(group.rows.length, 'file'),
+			dupes ? `${plural(dupes, 'episode')} ${dupes === 1 ? 'has' : 'have'} two files` : '',
+			doubles ? plural(doubles, 'double episode') : ''
+		]
+			.filter(Boolean)
+			.join(' · ')
 	);
 
 	function epTitle(r: SortRow): string {
 		const n = r.episodes[0];
-		const fromProvider = r.season != null && n != null ? seasons[r.season]?.find((e) => e.episode_number === n)?.title : null;
+		const fromProvider =
+			r.season != null && n != null
+				? seasons[r.season]?.find((e) => e.episode_number === n)?.title
+				: null;
 		const read = r.item.interpretation?.episode_title;
-		return fromProvider ?? (typeof read === 'string' && read ? read : n != null ? `Episode ${n}` : r.item.file_name);
+		return (
+			fromProvider ??
+			(typeof read === 'string' && read ? read : n != null ? `Episode ${n}` : r.item.file_name)
+		);
 	}
 
 	function strip(season: number) {
 		const eps = seasons[season];
 		if (!eps?.length) return [];
 		const here = new Map<number, SortRow[]>();
-		for (const r of group.rows) if (r.season === season) for (const e of r.episodes) here.set(e, [...(here.get(e) ?? []), r]);
+		for (const r of group.rows)
+			if (r.season === season) for (const e of r.episodes) here.set(e, [...(here.get(e) ?? []), r]);
 		return eps.map((e) => {
 			const files = here.get(e.episode_number) ?? [];
 			const state = files.length > 1 ? 'two' : files.length ? 'here' : 'not';
-			return { n: e.episode_number, state, label: `Episode ${e.episode_number}: ${state === 'two' ? 'two files' : state === 'here' ? 'arriving' : 'not in this batch'}` };
+			return {
+				n: e.episode_number,
+				state,
+				label: `Episode ${e.episode_number}: ${state === 'two' ? 'two files' : state === 'here' ? 'arriving' : 'not in this batch'}`
+			};
 		});
 	}
 
@@ -80,7 +100,7 @@
 		const missing = cells.filter((c) => c.state === 'not').map((c) => c.n);
 		if (!missing.length) return 'Every episode of the season is here';
 		const runs: string[] = [];
-		for (let i = 0; i < missing.length; ) {
+		for (let i = 0; i < missing.length;) {
 			let j = i;
 			while (j + 1 < missing.length && missing[j + 1] === missing[j] + 1) j++;
 			runs.push(i === j ? `${missing[i]}` : `${missing[i]} to ${missing[j]}`);
@@ -107,14 +127,25 @@
 				{#if group.year}<span class="muted">{group.year}</span>{/if}
 			</span>
 			<span class="line">{line}</span>
-			{#if group.unplaced}<span class="muted small">From the folder {group.title}. Select them and say which show and episodes they are.</span>{/if}
+			{#if group.unplaced}<span class="muted small">
+					From the folder {group.title}. Select them and say which show and episodes they are.
+				</span>{/if}
 		</div>
 		{#if group.unplaced}
-			<button type="button" class="btn btn-ghost sel" aria-pressed={allOn} onclick={() => onselectall(pickable)}>
-				<span class="mark" class:on={allOn} aria-hidden="true">{#if allOn}<Check size={14} strokeWidth={3.2} />{/if}</span>{allOn ? 'Clear' : `Select all ${pickable.length}`}
+			<button
+				type="button"
+				class="btn btn-ghost sel"
+				aria-pressed={allOn}
+				onclick={() => onselectall(pickable)}
+			>
+				<span class="mark" class:on={allOn} aria-hidden="true">
+					{#if allOn}<Check size={14} strokeWidth={3.2} />{/if}
+				</span>{allOn ? 'Clear' : `Select all ${pickable.length}`}
 			</button>
 		{:else if ready.length}
-			<button type="button" class="btn btn-ghost" onclick={() => onadd(ready)}>Add {plural(ready.length, 'episode')}</button>
+			<button type="button" class="btn btn-ghost" onclick={() => onadd(ready)}>
+				Add {plural(ready.length, 'episode')}
+			</button>
 		{/if}
 	</div>
 
@@ -125,7 +156,9 @@
 				<div class="strip">
 					<span class="season">{s === 0 ? 'Specials' : `Season ${s}`}</span>
 					<ol aria-label="Episodes in {s === 0 ? 'Specials' : `season ${s}`}">
-						{#each cells as c (c.n)}<li class={c.state} title={c.label} aria-label={c.label}>E{c.n}</li>{/each}
+						{#each cells as c (c.n)}<li class={c.state} title={c.label} aria-label={c.label}>
+								E{c.n}
+							</li>{/each}
 					</ol>
 					<span class="muted small">{gaps(cells)}</span>
 				</div>
@@ -149,9 +182,19 @@
 					ontap={(ev) => ontap(r.id, ev)}
 				>
 					{#snippet actions()}
-						<button type="button" class="btn btn-quiet btn-sm" onclick={() => onchange(r)}>{group.unplaced ? 'Say which episode' : 'Change episode'}</button>
-						{#if r.kind === 'check'}<button type="button" class="btn btn-quiet btn-sm" onclick={() => onfind([r])}>Different show</button>{/if}
-						<button type="button" class="btn btn-ghost btn-sm" onclick={() => onskip([r])}>Skip this file</button>
+						<button type="button" class="btn btn-quiet btn-sm" onclick={() => onchange(r)}>
+							{group.unplaced ? 'Say which episode' : 'Change episode'}
+						</button>
+						{#if r.kind === 'check'}<button
+								type="button"
+								class="btn btn-quiet btn-sm"
+								onclick={() => onfind([r])}
+							>
+								Different show
+							</button>{/if}
+						<button type="button" class="btn btn-ghost btn-sm" onclick={() => onskip([r])}>
+							Skip this file
+						</button>
 					{/snippet}
 				</FileRow>
 			{:else}
@@ -164,19 +207,35 @@
 					</p>
 					<div class="choices" role="group" aria-label="Which file to keep">
 						{#each e.rows as r (r.id)}
-							<button type="button" class="choice" onclick={() => onkeep(r, e.rows.filter((x) => x !== r))}>
-								<span class="q">{r.quality || 'Unknown quality'}{#if r === best}<span class="ok">Better picture</span>{/if}</span>
+							<button
+								type="button"
+								class="choice"
+								onclick={() =>
+									onkeep(
+										r,
+										e.rows.filter((x) => x !== r)
+									)}
+							>
+								<span class="q">
+									{r.quality || 'Unknown quality'}{#if r === best}<span class="ok">
+											Better picture
+										</span>{/if}
+								</span>
 								<span class="muted file">{r.item.file_name}</span>
 								<span class="keep">Keep this one</span>
 							</button>
 						{/each}
 					</div>
-					<p class="muted small">The other file stays in the folder and is skipped. Nothing is deleted.</p>
+					<p class="muted small">
+						The other file stays in the folder and is skipped. Nothing is deleted.
+					</p>
 				</div>
 			{/if}
 		{/each}
 		{#if visible.length < list.length}
-			<button type="button" class="btn btn-quiet showall" onclick={() => (expanded = true)}>Show all {plural(list.length, 'file')}</button>
+			<button type="button" class="btn btn-quiet showall" onclick={() => (expanded = true)}>
+				Show all {plural(list.length, 'file')}
+			</button>
 		{/if}
 	</div>
 </section>

@@ -11,11 +11,19 @@ export interface FoundVideo {
 	byTitle: boolean;
 }
 
-const ID_FOR: Record<string, string> = { tmdb: 'tmdb_id', omdb: 'imdb_id', tvdb: 'tvdb_id', tvmaze: 'tvmaze_id' };
+const ID_FOR: Record<string, string> = {
+	tmdb: 'tmdb_id',
+	omdb: 'imdb_id',
+	tvdb: 'tvdb_id',
+	tvmaze: 'tvmaze_id'
+};
 const present = (v: unknown) => v !== null && v !== undefined && v !== '';
 const str = (v: unknown) => (present(v) ? String(v) : '');
 
-export function providerIdFor(provider: string, identifiers: Record<string, unknown>): string | null {
+export function providerIdFor(
+	provider: string,
+	identifiers: Record<string, unknown>
+): string | null {
 	const v = identifiers[ID_FOR[provider] ?? `${provider}_id`];
 	return present(v) ? String(v) : null;
 }
@@ -48,12 +56,16 @@ export function videoImages(d: VideoTitleDetails): Record<ArtKey, string[]> {
 	add('poster', d.poster_url);
 	add('backdrop', d.backdrop_url);
 	add('logo', d.logo_url);
-	for (const img of d.images ?? []) if (img.image_type in out) add(img.image_type as ArtKey, img.url);
+	for (const img of d.images ?? [])
+		if (img.image_type in out) add(img.image_type as ArtKey, img.url);
 	return out;
 }
 
 /** The title's identifiers plus any a linked source adds, or null when nothing is new. */
-export function linkedIdentifiers(current: Record<string, unknown>, linked: Pick<VideoTitleDetails, 'provider' | 'provider_id' | 'identifiers'>[]): Record<string, unknown> | null {
+export function linkedIdentifiers(
+	current: Record<string, unknown>,
+	linked: Pick<VideoTitleDetails, 'provider' | 'provider_id' | 'identifiers'>[]
+): Record<string, unknown> | null {
 	const next = { ...current };
 	let added = false;
 	for (const d of linked) {
@@ -74,7 +86,11 @@ export function linkedIdentifiers(current: Record<string, unknown>, linked: Pick
 
 export interface VideoSourceApi {
 	get: (provider: string, id: string) => Promise<VideoTitleDetails>;
-	search: (provider: string, title: string, year: number | null) => Promise<{ external_id: string; year: number | null }[]>;
+	search: (
+		provider: string,
+		title: string,
+		year: number | null
+	) => Promise<{ external_id: string; year: number | null }[]>;
 }
 
 export async function findVideoSources(

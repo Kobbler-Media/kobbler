@@ -1,11 +1,14 @@
 <script lang="ts">
 	import Check from '@lucide/svelte/icons/check';
 
-	let { on, label, onclick }: { on: boolean; label: string; onclick: (e: MouseEvent) => void } = $props();
+	let { on, label, onclick }: { on: boolean; label: string; onclick: (e: MouseEvent) => void } =
+		$props();
 </script>
 
 <button type="button" class="tick" aria-pressed={on} aria-label={label} {onclick}>
-	<span class="mark" class:on>{#if on}<Check size={14} strokeWidth={3.2} aria-hidden="true" />{/if}</span>
+	<span class="mark" class:on>
+		{#if on}<Check size={14} strokeWidth={3.2} aria-hidden="true" />{/if}
+	</span>
 </button>
 
 <style>

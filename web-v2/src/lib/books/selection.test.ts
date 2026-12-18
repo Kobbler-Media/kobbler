@@ -10,7 +10,14 @@ describe('toggleSelection', () => {
 		['click removes', sel('b'), 'b', 'b', false, []],
 		['shift extends forward from a selected anchor', sel('b'), 'd', 'b', true, ['b', 'c', 'd']],
 		['shift extends backward', sel('d'), 'a', 'd', true, ['a', 'b', 'c', 'd']],
-		['shift from an unselected anchor clears the range', sel('a', 'c', 'd'), 'c', 'b', true, ['a', 'd']],
+		[
+			'shift from an unselected anchor clears the range',
+			sel('a', 'c', 'd'),
+			'c',
+			'b',
+			true,
+			['a', 'd']
+		],
 		['shift without an anchor acts like a click', sel(), 'c', null, true, ['c']],
 		['shift with a vanished anchor acts like a click', sel(), 'c', 'zz', true, ['c']]
 	])('%s', (_, s, id, anchor, shift, out) => {

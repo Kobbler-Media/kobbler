@@ -2,12 +2,17 @@ import { describe, expect, it } from 'vitest';
 import { bulkDone, deleteConfirm, selectionText, tally, wantFirst } from './episodeBulk.js';
 
 const GB = 1024 ** 3;
-const ep = (id: string, o: { disk?: boolean; want?: string; watched?: boolean; size?: number | null } = {}) => ({
+const ep = (
+	id: string,
+	o: { disk?: boolean; want?: string; watched?: boolean; size?: number | null } = {}
+) => ({
 	id,
 	is_in_library: !!o.disk,
 	want_status: o.want ?? 'none',
 	watched: o.watched ?? false,
-	file: o.disk ? { file_size: o.size ?? null, quality: null, release_title: null, file_name: id + '.mkv' } : null
+	file: o.disk
+		? { file_size: o.size ?? null, quality: null, release_title: null, file_name: id + '.mkv' }
+		: null
 });
 
 const eps = [
@@ -22,7 +27,14 @@ const eps = [
 
 describe('tally', () => {
 	it('counts what each action would touch', () => {
-		expect(tally(eps)).toEqual({ count: 7, onDisk: 2, bytes: 3.5 * GB, missing: 2, wanted: 3, watched: 1 });
+		expect(tally(eps)).toEqual({
+			count: 7,
+			onDisk: 2,
+			bytes: 3.5 * GB,
+			missing: 2,
+			wanted: 3,
+			watched: 1
+		});
 	});
 	it('treats a file with no size as zero bytes', () => {
 		expect(tally([ep('x', { disk: true, size: null })]).bytes).toBe(0);
@@ -53,19 +65,23 @@ describe('deleteConfirm', () => {
 	it('names the files and the space they free', () => {
 		expect(deleteConfirm('delete_files', tally(eps), 'Season 5', 'The Bear')).toEqual({
 			title: 'Delete 2 files from Season 5?',
-			message: 'This frees 3.5 GB. The episodes stay in the show as missing, so you can want them again later.',
+			message:
+				'This frees 3.5 GB. The episodes stay in the show as missing, so you can want them again later.',
 			confirmLabel: 'Delete 2 files'
 		});
 	});
 	it('says when removed episodes take files with them', () => {
 		expect(deleteConfirm('delete_episodes', tally(eps), 'Season 5', 'The Bear')).toEqual({
 			title: 'Remove 7 episodes from The Bear?',
-			message: "Use this for episodes that don't belong to this show. Their 2 files (3.5 GB) are deleted too. This can't be undone.",
+			message:
+				"Use this for episodes that don't belong to this show. Their 2 files (3.5 GB) are deleted too. This can't be undone.",
 			confirmLabel: 'Remove 7 episodes'
 		});
 	});
 	it('says when they have no files', () => {
-		expect(deleteConfirm('delete_episodes', tally(eps.slice(2, 3)), 'Season 5', 'The Bear').message).toBe(
+		expect(
+			deleteConfirm('delete_episodes', tally(eps.slice(2, 3)), 'Season 5', 'The Bear').message
+		).toBe(
 			"Use this for episodes that don't belong to this show. None of them have files. This can't be undone."
 		);
 	});
@@ -73,12 +89,36 @@ describe('deleteConfirm', () => {
 
 describe('bulkDone', () => {
 	it.each([
-		['mark_watched', { episodes_affected: 3, files_deleted: 0, auto_want_disabled: false }, 'Marked 3 episodes watched'],
-		['want', { episodes_affected: 1, files_deleted: 0, auto_want_disabled: false }, 'Wanted 1 episode. Searching now.'],
-		['unwant', { episodes_affected: 2, files_deleted: 0, auto_want_disabled: true }, 'Stopped looking for 2 episodes. Auto-want is now off so they stay unwanted.'],
-		['delete_files', { episodes_affected: 2, files_deleted: 2, auto_want_disabled: false }, 'Deleted 2 files'],
-		['delete_episodes', { episodes_affected: 4, files_deleted: 1, auto_want_disabled: false }, 'Removed 4 episodes and 1 file'],
-		['want', { episodes_affected: 0, files_deleted: 0, auto_want_disabled: false }, 'Nothing needed changing']
+		[
+			'mark_watched',
+			{ episodes_affected: 3, files_deleted: 0, auto_want_disabled: false },
+			'Marked 3 episodes watched'
+		],
+		[
+			'want',
+			{ episodes_affected: 1, files_deleted: 0, auto_want_disabled: false },
+			'Wanted 1 episode. Searching now.'
+		],
+		[
+			'unwant',
+			{ episodes_affected: 2, files_deleted: 0, auto_want_disabled: true },
+			'Stopped looking for 2 episodes. Auto-want is now off so they stay unwanted.'
+		],
+		[
+			'delete_files',
+			{ episodes_affected: 2, files_deleted: 2, auto_want_disabled: false },
+			'Deleted 2 files'
+		],
+		[
+			'delete_episodes',
+			{ episodes_affected: 4, files_deleted: 1, auto_want_disabled: false },
+			'Removed 4 episodes and 1 file'
+		],
+		[
+			'want',
+			{ episodes_affected: 0, files_deleted: 0, auto_want_disabled: false },
+			'Nothing needed changing'
+		]
 	] as const)('%s', (action, r, msg) => {
 		expect(bulkDone(action, r)).toBe(msg);
 	});

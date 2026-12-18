@@ -26,7 +26,10 @@
 
 	async function start() {
 		starting = true;
-		if (await act(() => startBookCastRender(bookId), 'Could not start rendering', 'Rendering started')) onChanged();
+		if (
+			await act(() => startBookCastRender(bookId), 'Could not start rendering', 'Rendering started')
+		)
+			onChanged();
 		starting = false;
 	}
 </script>
@@ -37,27 +40,46 @@
 		<span class="spacer"></span>
 		<span class="muted">{r.chapters.done}/{r.chapters.total} chapters up to date</span>
 		{#if !rendering}
-			<button type="button" class="btn btn-primary" disabled={starting || !ready || (todo === 0 && r.audiobook !== null)} onclick={start}>
+			<button
+				type="button"
+				class="btn btn-primary"
+				disabled={starting || !ready || (todo === 0 && r.audiobook !== null)}
+				onclick={start}
+			>
 				{renderLabel(r)}
 			</button>
 		{/if}
 	</div>
 
 	{#if rendering || r.chapters.done > 0}
-		<div class="bar" role="progressbar" aria-label="Rendered chapters" aria-valuemin={0} aria-valuemax={100} aria-valuenow={done}>
+		<div
+			class="bar"
+			role="progressbar"
+			aria-label="Rendered chapters"
+			aria-valuemin={0}
+			aria-valuemax={100}
+			aria-valuenow={done}
+		>
 			<span style:width="{done}%"></span>
 		</div>
 	{/if}
 
 	{#if todo > 0 && r.eta_seconds !== null}
-		<p class="muted">About {formatLeft(r.eta_seconds)} of rendering for {todo === 1 ? '1 chapter' : `${todo} chapters`}.</p>
+		<p class="muted">
+			About {formatLeft(r.eta_seconds)} of rendering for {todo === 1
+				? '1 chapter'
+				: `${todo} chapters`}.
+		</p>
 	{/if}
 	{#if r.chapters.stale > 0}
 		<p class="muted">{staleSummary(r)}</p>
 	{/if}
 
 	{#if r.audiobook}
-		<a class="btn btn-quiet btn-sm open" href={route('/audiobooks/[id]', { id: r.audiobook.book_id })}>
+		<a
+			class="btn btn-quiet btn-sm open"
+			href={route('/audiobooks/[id]', { id: r.audiobook.book_id })}
+		>
 			<Headphones size={16} /> Open the audiobook
 		</a>
 	{/if}
@@ -66,7 +88,11 @@
 		<div class="blocked">
 			<p>
 				<Lock size={18} />
-				<span>{r.unapproved.length === 1 ? '1 voice still needs' : `${r.unapproved.length} voices still need`} approving before the book can be rendered.</span>
+				<span>
+					{r.unapproved.length === 1
+						? '1 voice still needs'
+						: `${r.unapproved.length} voices still need`} approving before the book can be rendered.
+				</span>
 			</p>
 			<button type="button" class="btn btn-quiet btn-sm" onclick={onReview}>Review voices</button>
 		</div>

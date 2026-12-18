@@ -32,7 +32,11 @@ export function userOptions(users: UserSummary[]): { value: string; label: strin
 }
 
 /** Discord has no stable readable address, so its binding is the numeric user id. */
-export function addressHint(transport: string): { label: string; placeholder: string; help: string } {
+export function addressHint(transport: string): {
+	label: string;
+	placeholder: string;
+	help: string;
+} {
 	if (transport === 'discord') {
 		return {
 			label: 'Discord user ID',
@@ -40,10 +44,17 @@ export function addressHint(transport: string): { label: string; placeholder: st
 			help: 'With Developer Mode on in Discord, right-click their name and pick Copy User ID. Or have them message the bot and approve the code it gives them.'
 		};
 	}
-	return { label: 'Chat address', placeholder: 'her@example.com', help: 'The email address they use in Google Chat.' };
+	return {
+		label: 'Chat address',
+		placeholder: 'her@example.com',
+		help: 'The email address they use in Google Chat.'
+	};
 }
 
-export function transportName(id: string, transports: { id: string; display_name: string }[]): string {
+export function transportName(
+	id: string,
+	transports: { id: string; display_name: string }[]
+): string {
 	return transports.find((t) => t.id === id)?.display_name ?? id;
 }
 

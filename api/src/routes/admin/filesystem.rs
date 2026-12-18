@@ -49,9 +49,12 @@ pub struct DirectoryEntry {
 /// Browse server filesystem directories. Returns only subdirectories (no files).
 pub async fn browse_directories(
     State(_state): State<AppState>,
-    _auth: AuthUser,
+    auth: AuthUser,
     Query(query): Query<BrowseQuery>,
 ) -> impl IntoResponse {
+    if let Err(e) = auth.require_admin() {
+        return e.into_response();
+    }
     let path = PathBuf::from(&query.path);
     match tokio::task::spawn_blocking(move || list_directories(&path)).await {
         Ok(Ok(listing)) => Json(listing).into_response(),
@@ -254,9 +257,12 @@ fn sample_directory(root: &Path) -> ScanResult {
 /// Detect the media type of a directory by scanning files and running the interpreter.
 pub async fn detect_media_type(
     State(state): State<AppState>,
-    _auth: AuthUser,
+    auth: AuthUser,
     Query(query): Query<BrowseQuery>,
 ) -> impl IntoResponse {
+    if let Err(e) = auth.require_admin() {
+        return e.into_response();
+    }
     let path = PathBuf::from(&query.path);
     let scan = match tokio::task::spawn_blocking(move || {
         canonical_dir(&path).map(|dir| sample_directory(&dir))

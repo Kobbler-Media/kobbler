@@ -1,8 +1,17 @@
 import { describe, expect, it } from 'vitest';
-import { isLiveKind, isTunerChannel, openPlan, parsePlayRequest, resumeHref, startPosition, type PlayRequest } from './request.js';
+import {
+	isLiveKind,
+	isTunerChannel,
+	openPlan,
+	parsePlayRequest,
+	resumeHref,
+	startPosition,
+	type PlayRequest
+} from './request.js';
 
 const caps = { video_codecs: ['h264'], audio_codecs: ['aac'], containers: ['mp4'] };
-const req = (kind: string, id: string, qs = '') => parsePlayRequest(kind, id, new URLSearchParams(qs)) as PlayRequest;
+const req = (kind: string, id: string, qs = '') =>
+	parsePlayRequest(kind, id, new URLSearchParams(qs)) as PlayRequest;
 
 describe('parsePlayRequest', () => {
 	it('rejects unknown kinds', () => {
@@ -120,7 +129,11 @@ describe('openPlan', () => {
 
 	it.each([
 		['recording', '', { api: 'livetv-recording', recordingId: 'r1' }],
-		['recording', 'source=iptv', { api: 'playback', params: { media_type: 'recording', file_id: 'r1', capabilities: caps } }],
+		[
+			'recording',
+			'source=iptv',
+			{ api: 'playback', params: { media_type: 'recording', file_id: 'r1', capabilities: caps } }
+		],
 		['channel', 'source=iptv', { api: 'iptv', channelId: 'r1', sourceId: undefined }],
 		['channel', 'source=iptv&stream=s2', { api: 'iptv', channelId: 'r1', sourceId: 's2' }],
 		['channel', 'source=iptv&catchup=g7', { api: 'iptv-catchup', channelId: 'r1', epgId: 'g7' }]

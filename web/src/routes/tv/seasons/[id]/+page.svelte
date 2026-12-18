@@ -1,4 +1,6 @@
 <script lang="ts">
+  import { getAuthState } from '#lib/stores/auth.svelte.js';
+  const authState = getAuthState();
   import { onMount } from 'svelte';
   import { page } from '$app/state';
   import { goto } from '$app/navigation';
@@ -463,7 +465,7 @@
       {#snippet actions()}
         <HeroActions
           actions={[
-            {
+            authState.canManageContent && {
               label: 'Want Missing',
               icon: 'bookmark_add',
               tone: 'primary',
@@ -476,12 +478,13 @@
               pinned: true,
               onSelect: () => handleBulkSeasonWatch(!allWatched)
             },
-            anyWanted && {
-              label: 'Unwant All',
-              icon: 'playlist_remove',
-              title: 'Drop every outstanding want in this season',
-              onSelect: handleUnwantSeason
-            }
+            authState.canManageContent &&
+              anyWanted && {
+                label: 'Unwant All',
+                icon: 'playlist_remove',
+                title: 'Drop every outstanding want in this season',
+                onSelect: handleUnwantSeason
+              }
           ]}
         />
       {/snippet}
@@ -539,16 +542,18 @@
         <div class="card-section">
           <div class="label">Manage</div>
           <div class="manage-actions">
-            <div class="manage-row">
-              <span class="manage-label">Auto-want</span>
-              <div class="auto-want-wrapper">
-                <SearchSelect
-                  items={autoWantOptions}
-                  value={autoWantMode}
-                  onchange={handleAutoWantChange}
-                />
+            {#if authState.canManageContent}
+              <div class="manage-row">
+                <span class="manage-label">Auto-want</span>
+                <div class="auto-want-wrapper">
+                  <SearchSelect
+                    items={autoWantOptions}
+                    value={autoWantMode}
+                    onchange={handleAutoWantChange}
+                  />
+                </div>
               </div>
-            </div>
+            {/if}
             <button class="btn btn-outline full-width" type="button" onclick={handleAddEpisode}>
               <span class="material-icons-outlined">add</span>
               Add Episode

@@ -1,5 +1,5 @@
 <script lang="ts">
-	import { Modal, toasts } from '@koblibs/ui';
+	import { Modal, toasts, errorText } from '@koblibs/ui';
 	import Trash from '@lucide/svelte/icons/trash-2';
 	import * as api from '#lib/api/index.js';
 	import type { IptvProgrammeWatch } from '#lib/api/types.js';
@@ -17,7 +17,7 @@
 			watches = await api.getIptvWatches();
 			loadError = '';
 		} catch (e) {
-			loadError = e instanceof Error ? e.message : 'Could not load your alerts.';
+			loadError = errorText(e, 'Could not load your alerts.');
 		}
 	}
 	void load();
@@ -48,13 +48,24 @@
 		}
 	}
 
-	const modeLabel: Record<string, string> = { contains: 'Title contains', exact: 'Exact title', regex: 'Pattern' };
+	const modeLabel: Record<string, string> = {
+		contains: 'Title contains',
+		exact: 'Exact title',
+		regex: 'Pattern'
+	};
 </script>
 
 <Modal title="Programme alerts" {onClose} width="520px">
-	<p class="muted intro">When a programme matching an alert is on or coming up, it shows at the top of IPTV channels.</p>
+	<p class="muted intro">
+		When a programme matching an alert is on or coming up, it shows at the top of IPTV channels.
+	</p>
 	<form class="add" onsubmit={add}>
-		<input class="input" placeholder="Programme title" aria-label="Programme title" bind:value={pattern} />
+		<input
+			class="input"
+			placeholder="Programme title"
+			aria-label="Programme title"
+			bind:value={pattern}
+		/>
 		<select class="select" aria-label="Match" bind:value={mode}>
 			<option value="contains">Contains</option>
 			<option value="exact">Exact</option>
@@ -70,8 +81,17 @@
 		<ul>
 			{#each watches as w (w.id)}
 				<li>
-					<span><strong>{w.title_pattern}</strong> <span class="muted">{modeLabel[w.match_mode] ?? w.match_mode}</span></span>
-					<button class="icon-btn" aria-label="Remove alert for {w.title_pattern}" onclick={() => remove(w)}><Trash size={18} /></button>
+					<span>
+						<strong>{w.title_pattern}</strong>
+						<span class="muted">{modeLabel[w.match_mode] ?? w.match_mode}</span>
+					</span>
+					<button
+						class="icon-btn"
+						aria-label="Remove alert for {w.title_pattern}"
+						onclick={() => remove(w)}
+					>
+						<Trash size={18} />
+					</button>
 				</li>
 			{/each}
 		</ul>

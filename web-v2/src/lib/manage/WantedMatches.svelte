@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { errorText } from '@koblibs/ui';
 	import { onMount } from 'svelte';
 	import * as api from '#lib/api/index.js';
 	import type { WantedStatusResponse } from '#lib/api/types.js';
@@ -14,7 +15,7 @@
 		try {
 			status = await api.getWantedStatus(id);
 		} catch (e) {
-			error = e instanceof Error ? e.message : 'Could not ask Kobload.';
+			error = errorText(e, 'Could not ask Kobload.');
 		}
 	}
 	onMount(load);
@@ -26,7 +27,7 @@
 			onGrabbed();
 			await load();
 		} catch (e) {
-			error = e instanceof Error ? e.message : 'Could not grab it.';
+			error = errorText(e, 'Could not grab it.');
 		} finally {
 			busy = false;
 		}
@@ -49,12 +50,20 @@
 			{#each status.matches as m (m.id)}
 				<li class:dim={m.rejected}>
 					<span class="t">{m.release_title}</span>
-					<span class="muted">{m.held ? `Held${m.hold_until ? ` until ${stamp(m.hold_until)}` : ''}` : m.rejected ? 'Rejected' : m.action} · score {Math.round(m.match_score)}</span>
+					<span class="muted">
+						{m.held
+							? `Held${m.hold_until ? ` until ${stamp(m.hold_until)}` : ''}`
+							: m.rejected
+								? 'Rejected'
+								: m.action} · score {Math.round(m.match_score)}
+					</span>
 				</li>
 			{/each}
 		</ul>
 		{#if held.length}
-			<button class="btn btn-quiet btn-sm" disabled={busy} onclick={grab}>Grab the held release now</button>
+			<button class="btn btn-quiet btn-sm" disabled={busy} onclick={grab}>
+				Grab the held release now
+			</button>
 		{/if}
 	{/if}
 </div>

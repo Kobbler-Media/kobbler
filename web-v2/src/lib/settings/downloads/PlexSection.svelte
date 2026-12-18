@@ -19,12 +19,26 @@
 	{#if !status.server}
 		<PlexConnect />
 	{:else}
-		<SettingRow label="Server" help={advanced.on ? `${status.server.base_url}, machine ${status.server.machine_id}` : status.server.base_url} />
-		<ActionRow label="Sync now" help="Runs a full sync for everyone who is linked." button="Sync now" run={async () => {
-			await syncPlex();
-			return 'Sync started. Watch states update in the background.';
-		}} />
-		<SettingRow label="Instant updates" help="Add this webhook in Plex under Settings, Webhooks." stack>
+		<SettingRow
+			label="Server"
+			help={advanced.on
+				? `${status.server.base_url}, machine ${status.server.machine_id}`
+				: status.server.base_url}
+		/>
+		<ActionRow
+			label="Sync now"
+			help="Runs a full sync for everyone who is linked."
+			button="Sync now"
+			run={async () => {
+				await syncPlex();
+				return 'Sync started. Watch states update in the background.';
+			}}
+		/>
+		<SettingRow
+			label="Instant updates"
+			help="Add this webhook in Plex under Settings, Webhooks."
+			stack
+		>
 			<code class="hook">{webhook}</code>
 			<button class="btn btn-quiet btn-sm" onclick={copy}>Copy</button>
 		</SettingRow>
@@ -43,7 +57,11 @@
 			help="Stops syncing and removes every link."
 			button="Disconnect"
 			danger
-			confirm={{ title: 'Disconnect Plex?', message: 'Every person is unlinked from Plex. Watch history already synced stays.', confirmLabel: 'Disconnect' }}
+			confirm={{
+				title: 'Disconnect Plex?',
+				message: 'Every person is unlinked from Plex. Watch history already synced stays.',
+				confirmLabel: 'Disconnect'
+			}}
 			run={async () => {
 				await disconnectPlexServer();
 				await invalidateAll();

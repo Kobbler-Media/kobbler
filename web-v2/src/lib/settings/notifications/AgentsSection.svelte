@@ -8,7 +8,7 @@
 		type NotificationAgent,
 		type NotificationAgentType
 	} from '#lib/api/notifications.js';
-	import { SectionCard, SettingRow, Switch, toasts, Confirm } from '@koblibs/ui';
+	import { SectionCard, SettingRow, Switch, toasts, Confirm, errorText } from '@koblibs/ui';
 	import { triggerSummary } from './agents.js';
 	import AgentDialog from './AgentDialog.svelte';
 	import RowMenu from '#lib/manage/MoreMenu.svelte';
@@ -39,9 +39,18 @@
 		try {
 			await testNotificationAgent(a.id);
 			// The API only queues the send; delivery happens in a background job.
-			results = { ...results, [a.id]: { ok: true, text: `Test message queued for ${a.name}. It should arrive within a minute; if not, the failed send shows in Activity.` } };
+			results = {
+				...results,
+				[a.id]: {
+					ok: true,
+					text: `Test message queued for ${a.name}. It should arrive within a minute; if not, the failed send shows in Activity.`
+				}
+			};
 		} catch (e) {
-			results = { ...results, [a.id]: { ok: false, text: e instanceof Error ? e.message : 'The test could not be sent.' } };
+			results = {
+				...results,
+				[a.id]: { ok: false, text: errorText(e, 'The test could not be sent.') }
+			};
 			toasts.error(`Could not test ${a.name}`, e);
 		} finally {
 			busy = { ...busy, [a.id]: false };
@@ -67,7 +76,12 @@
 	{/snippet}
 	{#each agents as a (a.id)}
 		<SettingRow label={a.name} help="{a.display_name} · {triggerSummary(a)}">
-			<Switch checked={a.enabled} label="{a.name} on" disabled={busy[a.id]} onchange={(v) => setEnabled(a, v)} />
+			<Switch
+				checked={a.enabled}
+				label="{a.name} on"
+				disabled={busy[a.id]}
+				onchange={(v) => setEnabled(a, v)}
+			/>
 			<RowMenu label="More for {a.name}">
 				<button role="menuitem" onclick={() => (editing = a)}>Edit…</button>
 				<button role="menuitem" disabled={busy[a.id]} onclick={() => test(a)}>Send a test</button>
@@ -75,9 +89,13 @@
 				<button role="menuitem" class="danger" onclick={() => (deleting = a)}>Delete…</button>
 			</RowMenu>
 		</SettingRow>
-		{#if results[a.id]}<p class="result" class:bad={!results[a.id].ok} role="status">{results[a.id].text}</p>{/if}
+		{#if results[a.id]}<p class="result" class:bad={!results[a.id].ok} role="status">
+				{results[a.id].text}
+			</p>{/if}
 	{:else}
-		<p class="muted empty-row">No services yet. Add Pushover, Discord, Google Chat or Plex to hear about new downloads.</p>
+		<p class="muted empty-row">
+			No services yet. Add Pushover, Discord, Google Chat or Plex to hear about new downloads.
+		</p>
 	{/each}
 </SectionCard>
 

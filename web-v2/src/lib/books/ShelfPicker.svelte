@@ -1,10 +1,14 @@
 <script lang="ts">
 	import { onMount } from 'svelte';
-	import { Modal, toasts } from '@koblibs/ui';
+	import { Modal, toasts, errorText } from '@koblibs/ui';
 	import * as api from '#lib/api/index.js';
 	import type { ShelfSummary } from '#lib/api/types.js';
 
-	let { bookIds, onClose, onDone }: { bookIds: string[]; onClose: () => void; onDone?: () => void } = $props();
+	let {
+		bookIds,
+		onClose,
+		onDone
+	}: { bookIds: string[]; onClose: () => void; onDone?: () => void } = $props();
 
 	let shelves = $state<ShelfSummary[] | null>(null);
 	let loadError = $state('');
@@ -15,7 +19,7 @@
 		try {
 			shelves = (await api.getShelves(undefined, 200)).items;
 		} catch (e) {
-			loadError = e instanceof Error ? e.message : 'Could not load your shelves.';
+			loadError = errorText(e, 'Could not load your shelves.');
 		}
 	});
 
@@ -70,8 +74,16 @@
 		<p class="muted">You have no shelves yet.</p>
 	{/if}
 	<form onsubmit={create}>
-		<input class="input" bind:value={name} placeholder="New shelf name" aria-label="New shelf name" maxlength="120" />
-		<button class="btn btn-primary" type="submit" disabled={busy || !name.trim()}>Create and add</button>
+		<input
+			class="input"
+			bind:value={name}
+			placeholder="New shelf name"
+			aria-label="New shelf name"
+			maxlength="120"
+		/>
+		<button class="btn btn-primary" type="submit" disabled={busy || !name.trim()}>
+			Create and add
+		</button>
 	</form>
 </Modal>
 

@@ -9,7 +9,15 @@
 		meta,
 		progress = null,
 		tag
-	}: { href: string; name: string; logo: string | null; title?: string | null; meta?: string | null; progress?: number | null; tag?: string } = $props();
+	}: {
+		href: string;
+		name: string;
+		logo: string | null;
+		title?: string | null;
+		meta?: string | null;
+		progress?: number | null;
+		tag?: string;
+	} = $props();
 </script>
 
 <a class="card" {href} aria-label={[title, name, meta].filter(Boolean).join(', ')}>
@@ -19,7 +27,9 @@
 		<span class="t">{title || name}</span>
 		<span class="m">{meta ?? (title ? name : '')}</span>
 	</span>
-	{#if progress != null}<span class="bar"><span style:width="{Math.max(2, progress)}%"></span></span>{/if}
+	{#if progress != null}<span class="bar">
+			<span style:width="{Math.max(2, progress)}%"></span>
+		</span>{/if}
 </a>
 
 <style>
@@ -35,7 +45,9 @@
 		background: linear-gradient(160deg, var(--elev2), var(--elev1));
 		border: 1px solid var(--line-soft);
 		scroll-snap-align: start;
-		transition: transform 0.2s var(--ease), border-color 0.2s;
+		transition:
+			transform 0.2s var(--ease),
+			border-color 0.2s;
 	}
 	.card:hover,
 	.card:focus-visible {

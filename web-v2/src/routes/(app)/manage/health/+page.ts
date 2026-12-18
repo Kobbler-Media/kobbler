@@ -17,7 +17,8 @@ export async function load({ url }) {
 	await gate('admin');
 	const p = url.searchParams;
 	const tab = p.get('tab');
-	if (tab === 'playback') return { tab, reports: (await must(getPlaybackReports(200))).items } as const;
+	if (tab === 'playback')
+		return { tab, reports: (await must(getPlaybackReports(200))).items } as const;
 	if (tab === 'proxy') {
 		const filter = p.get('q') ?? '';
 		const alerts = p.get('alerts') === '1';

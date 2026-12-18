@@ -68,7 +68,12 @@
 		<ul class="pop" role="listbox" aria-label="People">
 			{#each hits as h (h.id)}
 				<li>
-					<button type="button" role="option" aria-selected="false" onclick={() => choose({ person_id: h.id, name: h.name, image: h.image_url })}>
+					<button
+						type="button"
+						role="option"
+						aria-selected="false"
+						onclick={() => choose({ person_id: h.id, name: h.name, image: h.image_url })}
+					>
 						<Avatar name={h.name} src={h.image_url} size={32} />
 						<span>{h.name}</span>
 					</button>
@@ -76,7 +81,13 @@
 			{/each}
 			{#if !exact}
 				<li>
-					<button type="button" role="option" aria-selected="false" disabled={creating} onclick={create}>
+					<button
+						type="button"
+						role="option"
+						aria-selected="false"
+						disabled={creating}
+						onclick={create}
+					>
 						<span class="plus"><Plus size={18} /></span>
 						<span>{creating ? 'Adding…' : `Add "${q.trim()}" as a new person`}</span>
 					</button>
