@@ -152,7 +152,7 @@
         <h3>Dev Environment</h3>
         <ul>
           <li>
-            <strong>Fixed credentials:</strong> Set <code>DEV_ADMIN_PASSWORD</code> in
+            <strong>Fixed credentials:</strong> Set <code>ADMIN_PASSWORD</code> in
             <code>.env.dev</code> to avoid extracting passwords from logs
           </li>
           <li>

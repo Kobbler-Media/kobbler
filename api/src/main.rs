@@ -1,7 +1,8 @@
 #![recursion_limit = "512"]
 
 use api::{
-    DbPool, RuntimeConfigManager, auth,
+    DbPool, RuntimeConfigManager,
+    admin_bootstrap::{self, Bootstrapped},
     blob_storage::BlobStorage,
     config::Config,
     create_app_state, create_router,
@@ -13,7 +14,6 @@ use api::{
     watcher::{WatcherConfig, WatcherService},
 };
 use kobo_proxy::{ProxyConfig, run_proxy};
-use rand::distr::{Alphanumeric, SampleString};
 use std::path::Path;
 use std::sync::Arc;
 use std::{env, net::SocketAddr};
@@ -132,9 +132,20 @@ async fn run(tracker: Arc<PollTracker>) {
         }
     }
 
-    if let Err(err) = bootstrap_admin(&pool, &config.admin_email).await {
-        error!("Admin bootstrap failed: {err}");
-        return;
+    let admin_password = env::var("ADMIN_PASSWORD").ok();
+    match admin_bootstrap::bootstrap_admin(&pool, &config.admin_email, admin_password.as_deref())
+        .await
+    {
+        Ok(Bootstrapped::CreatedWithGenerated(password)) => info!(
+            "Admin account created: email={} password={password}",
+            config.admin_email
+        ),
+        Ok(Bootstrapped::Created) => info!("Admin account created: email={}", config.admin_email),
+        Ok(Bootstrapped::AlreadySetUp) => {}
+        Err(err) => {
+            error!("Admin bootstrap failed: {err}");
+            return;
+        }
     }
 
     if let Err(err) = bootstrap_dev_ingest_token(&pool).await {
@@ -962,30 +973,6 @@ async fn run(tracker: Arc<PollTracker>) {
     }
 }
 
-async fn bootstrap_admin(pool: &DbPool, email: &str) -> Result<(), Box<dyn std::error::Error>> {
-    // Check if any users exist (all users are admins)
-    if repositories::users::any_exist(pool).await? {
-        return Ok(());
-    }
-
-    // Use DEV_ADMIN_PASSWORD if set, otherwise generate a random password
-    let password = env::var("DEV_ADMIN_PASSWORD")
-        .ok()
-        .filter(|s| !s.trim().is_empty())
-        .unwrap_or_else(generate_password);
-
-    let password_hash =
-        auth::hash_password(&password).map_err(|e| format!("password hashing failed: {e}"))?;
-
-    repositories::users::create(pool, email, &password_hash, "admin").await?;
-
-    info!(
-        "Admin account created: email={} password={}",
-        email, password
-    );
-    Ok(())
-}
-
 async fn bootstrap_dev_ingest_token(pool: &DbPool) -> Result<(), Box<dyn std::error::Error>> {
     // Only create if DEV_INGEST_TOKEN is set
     let token = match env::var("DEV_INGEST_TOKEN")
@@ -1005,8 +992,4 @@ async fn bootstrap_dev_ingest_token(pool: &DbPool) -> Result<(), Box<dyn std::er
 
     info!("Dev ingest token created: {}", token);
     Ok(())
-}
-
-fn generate_password() -> String {
-    Alphanumeric.sample_string(&mut rand::rng(), 24)
 }

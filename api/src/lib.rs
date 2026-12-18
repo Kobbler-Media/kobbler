@@ -2,6 +2,7 @@
 
 //! Kobbler API library - exposes modules for integration testing.
 
+pub mod admin_bootstrap;
 pub mod async_file;
 pub mod audio;
 pub mod auth;

@@ -5,6 +5,7 @@
 
 mod common;
 
+mod admin_bootstrap_test;
 mod admin_test;
 mod around_pagination_test;
 mod async_file_test;
