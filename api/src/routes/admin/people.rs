@@ -252,7 +252,6 @@ struct PersonResponse {
     created_at: time::OffsetDateTime,
     #[serde(with = "time::serde::rfc3339")]
     updated_at: time::OffsetDateTime,
-    is_monitored: bool,
     auto_want_mode: String,
     known_for_department: Option<String>,
     place_of_birth: Option<String>,
@@ -301,7 +300,6 @@ pub async fn get_person(
         identifiers: person.identifiers,
         created_at: person.created_at,
         updated_at: person.updated_at,
-        is_monitored: person.is_monitored,
         auto_want_mode: person.auto_want_mode,
         known_for_department,
         place_of_birth,
@@ -1320,59 +1318,48 @@ pub async fn undismiss_credit(
 }
 
 // =============================================================================
-// Person Monitoring
+// Person Auto-Want
 // =============================================================================
 
 #[derive(Deserialize)]
-pub struct UpdatePersonMonitoringRequest {
-    pub is_monitored: Option<bool>,
-    pub auto_want_mode: Option<String>,
+pub struct PersonAutoWantRequest {
+    pub auto_want_mode: String,
 }
 
-/// PUT /api/v1/admin/people/:id/monitoring
-pub async fn update_person_monitoring(
+/// PUT /api/v1/admin/people/:id/auto-want
+pub async fn set_person_auto_want(
     State(state): State<AppState>,
     auth: AuthUser,
     Path(id): Path<Uuid>,
-    Json(body): Json<UpdatePersonMonitoringRequest>,
+    Json(body): Json<PersonAutoWantRequest>,
 ) -> Result<impl IntoResponse, AppError> {
     auth.require_contributor()
         .map_err(|_| AppError::Forbidden("Forbidden".into()))?;
 
-    if let Some(ref mode) = body.auto_want_mode {
-        let valid_modes = ["none", "new_only", "all"];
-        if !valid_modes.contains(&mode.as_str()) {
-            return Err(AppError::BadRequest(format!(
-                "invalid auto_want_mode: must be one of {:?}",
-                valid_modes
-            )));
-        }
+    const VALID_MODES: [&str; 3] = ["none", "new_only", "all"];
+    if !VALID_MODES.contains(&body.auto_want_mode.as_str()) {
+        return Err(AppError::BadRequest(format!(
+            "invalid auto_want_mode: must be one of {VALID_MODES:?}"
+        )));
     }
 
-    if body.is_monitored.is_none() && body.auto_want_mode.is_none() {
-        return Ok(StatusCode::NO_CONTENT.into_response());
-    }
+    let person = people::get(&state.pool, id)
+        .await
+        .map_err(|e| AppError::Internal(format!("Failed to get person: {e}")))?
+        .ok_or_else(|| AppError::NotFound("Person not found".into()))?;
 
-    let updated = people::update_monitoring(
-        &state.pool,
-        id,
-        body.is_monitored,
-        body.auto_want_mode.as_deref(),
-    )
-    .await
-    .map_err(|e| AppError::Internal(format!("Failed to update monitoring: {e}")))?;
+    people::set_auto_want_mode(&state.pool, id, &body.auto_want_mode)
+        .await
+        .map_err(|e| AppError::Internal(format!("Failed to set auto-want: {e}")))?;
 
-    if !updated {
-        return Err(AppError::NotFound("Person not found".into()));
-    }
-
-    // When monitoring is turned on, trigger an immediate enrich
-    if body.is_monitored == Some(true) {
+    // Starting to want brings the person's credits up to date at once rather
+    // than at the next scheduled sync.
+    if person.auto_want_mode == "none" && body.auto_want_mode != "none" {
         let display = crate::jobs::fetch_job_display(&state.pool, "person", id).await;
         let context = nats_jobs::JobContext::for_entity(
             "person",
             id,
-            "Enriching person after monitoring enabled".to_string(),
+            "Enriching person after their films were wanted".to_string(),
         )
         .with_display_opt(display);
         if let Err(e) = crate::jobs::enqueue(
@@ -1384,7 +1371,7 @@ pub async fn update_person_monitoring(
         )
         .await
         {
-            tracing::warn!(error = %e, person_id = %id, "Failed to enqueue person_enrich on monitoring enable");
+            tracing::warn!(error = %e, person_id = %id, "Failed to enqueue person_enrich");
         }
     }
 

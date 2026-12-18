@@ -78,8 +78,8 @@ async fn create_show_with_options(
     let season_id = Uuid::now_v7();
     sqlx::query(
         r#"
-        INSERT INTO tv_seasons (id, show_id, season_identifier, season_sort_order, is_monitored, is_special)
-        VALUES ($1, $2, '1', 1, true, false)
+        INSERT INTO tv_seasons (id, show_id, season_identifier, season_sort_order, is_special)
+        VALUES ($1, $2, '1', 1, false)
         "#,
     )
     .bind(season_id)
@@ -198,6 +198,7 @@ fn build_tv_episode_media_want(
     };
 
     nats_jobs::MediaWant::TvEpisode {
+        absolute: None,
         show_name: show.title.clone(),
         season: season_identifier.to_string(),
         episode: episode_identifier.to_string(),
@@ -773,8 +774,8 @@ async fn create_show_with_air_dates(
     let season_id = Uuid::now_v7();
     sqlx::query(
         r#"
-        INSERT INTO tv_seasons (id, show_id, season_identifier, season_sort_order, is_monitored, is_special)
-        VALUES ($1, $2, '1', 1, true, false)
+        INSERT INTO tv_seasons (id, show_id, season_identifier, season_sort_order, is_special)
+        VALUES ($1, $2, '1', 1, false)
         "#,
     )
     .bind(season_id)

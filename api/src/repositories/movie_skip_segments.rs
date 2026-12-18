@@ -26,7 +26,7 @@ pub async fn upsert<'e, E>(
     source: &str,
     confidence: Option<f64>,
     config_tag: Option<&str>,
-) -> Result<Uuid>
+) -> Result<Option<Uuid>>
 where
     E: Executor<'e, Database = Postgres>,
 {
@@ -34,7 +34,11 @@ where
     let row = sqlx::query(
         r#"
         INSERT INTO movie_skip_segments (id, movie_file_id, segment_type, start_seconds, end_seconds, source, confidence, config_tag)
-        VALUES ($1, $2, $3, $4, $5, $6, $7, $8)
+        SELECT $1, $2, $3, $4, $5, $6, $7, $8
+        WHERE NOT EXISTS (
+            SELECT 1 FROM movie_skip_segments
+            WHERE movie_file_id = $2 AND segment_type = $3 AND source = 'manual'
+        )
         ON CONFLICT (movie_file_id, segment_type, start_seconds) DO UPDATE
             SET end_seconds = EXCLUDED.end_seconds,
                 source = EXCLUDED.source,
@@ -52,51 +56,9 @@ where
     .bind(source)
     .bind(confidence)
     .bind(config_tag)
-    .fetch_one(exec)
+    .fetch_optional(exec)
     .await?;
-    Ok(row.get("id"))
-}
-
-/// Like `upsert`, but always overwrites — even existing manual entries.
-/// Used by the manual override endpoint.
-#[allow(clippy::too_many_arguments)]
-pub async fn force_upsert<'e, E>(
-    exec: E,
-    movie_file_id: Uuid,
-    segment_type: &str,
-    start_seconds: f64,
-    end_seconds: f64,
-    source: &str,
-    confidence: Option<f64>,
-    config_tag: Option<&str>,
-) -> Result<Uuid>
-where
-    E: Executor<'e, Database = Postgres>,
-{
-    let id = Uuid::now_v7();
-    let row = sqlx::query(
-        r#"
-        INSERT INTO movie_skip_segments (id, movie_file_id, segment_type, start_seconds, end_seconds, source, confidence, config_tag)
-        VALUES ($1, $2, $3, $4, $5, $6, $7, $8)
-        ON CONFLICT (movie_file_id, segment_type, start_seconds) DO UPDATE
-            SET end_seconds = EXCLUDED.end_seconds,
-                source = EXCLUDED.source,
-                confidence = EXCLUDED.confidence,
-                config_tag = EXCLUDED.config_tag
-        RETURNING id
-        "#,
-    )
-    .bind(id)
-    .bind(movie_file_id)
-    .bind(segment_type)
-    .bind(start_seconds)
-    .bind(end_seconds)
-    .bind(source)
-    .bind(confidence)
-    .bind(config_tag)
-    .fetch_one(exec)
-    .await?;
-    Ok(row.get("id"))
+    Ok(row.map(|r| r.get("id")))
 }
 
 pub async fn list_by_movie_file<'e, E>(exec: E, file_id: Uuid) -> Result<Vec<MovieSkipSegmentRow>>
@@ -141,30 +103,35 @@ where
     Ok(result.rows_affected())
 }
 
-/// Suppress a segment type: delete all existing rows for this type and insert
-/// a (0,0) suppression marker. The marker prevents re-detection from re-creating
-/// the segment.
-pub async fn suppress<'e, E>(exec: E, movie_file_id: Uuid, segment_type: &str) -> Result<()>
-where
-    E: Executor<'e, Database = Postgres>,
-{
-    sqlx::query(
-        r#"
-        WITH deleted AS (
-            DELETE FROM movie_skip_segments
-            WHERE movie_file_id = $1 AND segment_type = $2
+/// Replace every row of one segment type with spans set by hand. No spans leaves a
+/// (0,0) manual marker: the type was checked and has nothing to skip, and `upsert`
+/// will not bring detection's guess back.
+pub async fn replace_by_hand(
+    conn: &mut sqlx::PgConnection,
+    movie_file_id: Uuid,
+    segment_type: &str,
+    spans: &[(f64, f64)],
+) -> Result<()> {
+    sqlx::query("DELETE FROM movie_skip_segments WHERE movie_file_id = $1 AND segment_type = $2")
+        .bind(movie_file_id)
+        .bind(segment_type)
+        .execute(&mut *conn)
+        .await?;
+    let marker = [(0.0, 0.0)];
+    let rows = if spans.is_empty() { &marker[..] } else { spans };
+    for &(start, end) in rows {
+        sqlx::query(
+            "INSERT INTO movie_skip_segments (id, movie_file_id, segment_type, start_seconds, end_seconds, source)
+             VALUES ($1, $2, $3, $4, $5, 'manual')",
         )
-        INSERT INTO movie_skip_segments (id, movie_file_id, segment_type, start_seconds, end_seconds, source, confidence, config_tag)
-        VALUES ($3, $1, $2, 0, 0, 'manual', NULL, NULL)
-        ON CONFLICT (movie_file_id, segment_type, start_seconds) DO UPDATE
-            SET end_seconds = 0, source = 'manual', confidence = NULL, config_tag = NULL
-        "#,
-    )
-    .bind(movie_file_id)
-    .bind(segment_type)
-    .bind(Uuid::now_v7())
-    .execute(exec)
-    .await?;
+        .bind(Uuid::now_v7())
+        .bind(movie_file_id)
+        .bind(segment_type)
+        .bind(start)
+        .bind(end)
+        .execute(&mut *conn)
+        .await?;
+    }
     Ok(())
 }
 

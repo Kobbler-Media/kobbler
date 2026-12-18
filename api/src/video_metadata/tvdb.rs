@@ -112,7 +112,7 @@ impl TvdbProvider {
 
         if resp.status() == reqwest::StatusCode::UNAUTHORIZED {
             return Err(VideoProviderError::Other(
-                "TVDB authentication failed — check API key".into(),
+                "TVDB authentication failed. Check API key".into(),
             ));
         }
 
@@ -210,6 +210,7 @@ impl VideoMetadataProvider for TvdbProvider {
                 let id = s.tvdb_id.or(s.id)?;
                 let title = s.name.or(s.translated_name)?;
                 Some(TvShowResult {
+                    runtime: None,
                     provider: "tvdb".into(),
                     provider_id: id.clone(),
                     title,

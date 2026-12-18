@@ -874,49 +874,6 @@ where
     Ok(result.rows_affected())
 }
 
-/// Delete orphaned episodes: no *available* files, not wanted, no *available*
-/// media root file pointing to them, not debrid-streamed, not of a show that was
-/// streamed, and not recently updated (grace period for in-progress jobs).
-///
-/// A show streamed into the library is kept whole: its episodes are the listing
-/// the next episode is picked from, not leftovers.
-/// Returns IDs of deleted episodes for cascading cleanup.
-pub async fn delete_orphaned_episodes<'e, E>(exec: E) -> Result<Vec<Uuid>>
-where
-    E: Executor<'e, Database = Postgres>,
-{
-    let ids = sqlx::query_scalar!(
-        r#"
-        DELETE FROM tv_episodes
-        WHERE want_status = 'none'
-          AND updated_at < NOW() - INTERVAL '30 minutes'
-          AND NOT EXISTS (
-              SELECT 1 FROM tv_episode_file_episodes tefe
-              JOIN tv_episode_files tef ON tef.id = tefe.episode_file_id AND tef.available = true
-              WHERE tefe.episode_id = tv_episodes.id
-          )
-          AND NOT EXISTS (
-              SELECT 1 FROM media_root_files mrf
-              WHERE mrf.entity_id = tv_episodes.id AND mrf.entity_type = 'tv_episode' AND mrf.available = true
-          )
-          AND NOT EXISTS (
-              SELECT 1 FROM debrid_stream_sessions dss
-              WHERE dss.media_id = tv_episodes.id AND dss.media_type = 'episode'
-          )
-          AND NOT EXISTS (
-              SELECT 1 FROM tv_seasons s
-              JOIN tv_shows sh ON sh.id = s.show_id
-              WHERE s.id = tv_episodes.season_id AND sh.streamed_at IS NOT NULL
-          )
-        RETURNING id
-        "#,
-    )
-    .fetch_all(exec)
-    .await?;
-
-    Ok(ids)
-}
-
 // =============================================================================
 // Rejected Releases
 // =============================================================================
@@ -1209,4 +1166,25 @@ pub async fn get_next_episode(pool: &PgPool, episode_id: Uuid) -> Result<Option<
     }
 
     Ok(None)
+}
+
+/// Each regular episode's position counted from the show's first, specials left
+/// out: how anime releases and XEM's scene numbering count.
+pub async fn absolute_numbers(
+    pool: &sqlx::PgPool,
+    show_id: Uuid,
+) -> Result<std::collections::HashMap<Uuid, u32>> {
+    let rows = sqlx::query!(
+        r#"
+        SELECT e.id,
+               ROW_NUMBER() OVER (ORDER BY s.season_sort_order, e.episode_sort_order) AS "n!"
+        FROM tv_episodes e
+        JOIN tv_seasons s ON s.id = e.season_id
+        WHERE s.show_id = $1 AND s.season_sort_order > 0 AND NOT s.is_special
+        "#,
+        show_id,
+    )
+    .fetch_all(pool)
+    .await?;
+    Ok(rows.into_iter().map(|r| (r.id, r.n as u32)).collect())
 }

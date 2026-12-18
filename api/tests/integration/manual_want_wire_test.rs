@@ -32,8 +32,8 @@ async fn create_show(server: &TestServer, title: &str) -> Uuid {
 async fn create_season(pool: &sqlx::PgPool, show_id: Uuid, number: i32) -> Uuid {
     let id = Uuid::now_v7();
     sqlx::query(
-        "INSERT INTO tv_seasons (id, show_id, season_identifier, season_sort_order, is_monitored, is_special)
-         VALUES ($1, $2, $3, $4, true, false)",
+        "INSERT INTO tv_seasons (id, show_id, season_identifier, season_sort_order, is_special)
+         VALUES ($1, $2, $3, $4, false)",
     )
     .bind(id)
     .bind(show_id)
@@ -162,6 +162,47 @@ async fn movie_want_carries_manual_out_to_kobload() {
     assert_eq!(
         request["metadata"]["additional_copy"],
         json!(true),
+        "{request}"
+    );
+}
+
+/// Anime releases and XEM's scene numbering count episodes from the show's first,
+/// so each wanted episode carries that position, specials left out.
+#[tokio::test]
+async fn tv_want_carries_each_episodes_absolute_number() {
+    let server = TestServer::start_api_only().await;
+    configure_kobload(&server).await;
+
+    let show = create_show(&server, "absoluteWantShow").await;
+    let specials = create_season(&server.pool, show, 0).await;
+    create_episode(&server.pool, specials, 1).await;
+    let first = create_season(&server.pool, show, 1).await;
+    for n in 1..=2 {
+        create_episode(&server.pool, first, n).await;
+    }
+    let second = create_season(&server.pool, show, 2).await;
+    let episode = create_episode(&server.pool, second, 1).await;
+
+    let tip = stream_tip(&server).await;
+    TvWantHandler::new(
+        server.pool.clone(),
+        server.runtime_config.clone(),
+        server.nats_publisher.clone(),
+        server.library_events.clone(),
+    )
+    .execute(
+        Uuid::now_v7(),
+        json!({ "show_id": show, "season_id": second, "episode_ids": [episode] }),
+        CancellationToken::new(),
+    )
+    .await
+    .unwrap();
+
+    let sent = want_requests_since(&server, tip, &second.to_string()).await;
+    let request = sent.last().expect("tv_want published nothing");
+    assert_eq!(
+        request["media_want"]["episodes_needed"][0]["absolute"],
+        json!(3),
         "{request}"
     );
 }

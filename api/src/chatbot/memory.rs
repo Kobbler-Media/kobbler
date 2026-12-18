@@ -49,9 +49,9 @@ const DIGEST_SYSTEM: &str = r#"You compress one finished conversation between a 
 Reply with JSON and nothing else:
 {"summary": "...", "facts": [{"kind": "prefers", "value": "..."}]}
 
-summary: at most 150 words, past tense. What was asked, what was actually done, and what was left unfinished. If something was started and never confirmed as finished, say so plainly — that is the most useful sentence in it.
+summary: at most 150 words, past tense. What was asked, what was actually done, and what was left unfinished. If something was started and never confirmed as finished, say so plainly, that is the most useful sentence in it.
 
-facts: durable things about this person that would still be true next month — how they like to watch, what they enjoy, what they will not sit through. kind is one of prefers, likes, avoids. At most three, and only ones the conversation states outright. A one-off request is not a preference. Return an empty list rather than guessing."#;
+facts: durable things about this person that would still be true next month: how they like to watch, what they enjoy, what they will not sit through. kind is one of prefers, likes, avoids. At most three, and only ones the conversation states outright. A one-off request is not a preference. Return an empty list rather than guessing."#;
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct NewFact {

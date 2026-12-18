@@ -75,7 +75,7 @@ impl IndexKind {
                 "title",
                 "year",
                 "genres",
-                "is_monitored",
+                "wanting",
                 "status",
                 "network",
                 "total_episodes",
@@ -94,7 +94,6 @@ impl IndexKind {
                 "season_identifier",
                 "season_code",
                 "episode_count",
-                "is_monitored",
                 "is_special",
             ],
             IndexKind::TvEpisodes => &[
@@ -114,8 +113,8 @@ impl IndexKind {
                 "runtime",
                 "description",
             ],
-            IndexKind::Authors => &["id", "name", "book_count", "is_monitored"],
-            IndexKind::Series => &["id", "name", "book_count", "is_monitored"],
+            IndexKind::Authors => &["id", "name", "book_count", "wanting"],
+            IndexKind::Series => &["id", "name", "book_count", "wanting"],
         }
     }
 

@@ -9,8 +9,8 @@ use super::types::{
     VideoConfigFieldType, VideoIdentifiers, VideoProviderInfo,
 };
 use super::{
-    MovieDetails, MovieQuery, SeasonDetails, TvQuery, TvShowDetails, VideoMetadataProvider,
-    VideoProviderError, VideoProviderFactory,
+    MovieDetails, MovieQuery, Revalidated, SeasonDetails, TvQuery, TvShowDetails,
+    VideoMetadataProvider, VideoProviderError, VideoProviderFactory,
 };
 
 // ============================================================================
@@ -53,7 +53,7 @@ static CAPABILITIES: &[VideoCapability] = &[
 pub static INFO: VideoProviderInfo = VideoProviderInfo {
     id: crate::http::provider_ids::TMDB,
     display_name: "TMDB",
-    description: "The Movie Database — comprehensive movie and TV metadata with images and credits.",
+    description: "The Movie Database: comprehensive movie and TV metadata with images and credits.",
     website: "https://www.themoviedb.org",
     capabilities: VideoCapabilitySet::new(CAPABILITIES),
     config_fields: CONFIG_FIELDS,
@@ -206,6 +206,31 @@ impl TmdbProvider {
     /// Build a GET request with auth.
     fn get(&self, url: &str, key: &str) -> reqwest::RequestBuilder {
         self.client.get(url).bearer_auth(key)
+    }
+
+    /// GET a JSON body unless it still matches `etag`, in which case TMDB answers
+    /// 304 and this returns `None`. The new ETag comes back with the body.
+    async fn get_json_if_changed<T: serde::de::DeserializeOwned>(
+        &self,
+        url: &str,
+        key: &str,
+        etag: Option<&str>,
+    ) -> Result<Option<(T, Option<String>)>, VideoProviderError> {
+        let mut request = self.get(url, key);
+        if let Some(etag) = etag {
+            request = request.header(reqwest::header::IF_NONE_MATCH, etag);
+        }
+        let resp = request.send().await?;
+        if resp.status() == reqwest::StatusCode::NOT_MODIFIED {
+            return Ok(None);
+        }
+        let resp = resp.error_for_status().map_err(VideoProviderError::Http)?;
+        let etag = resp
+            .headers()
+            .get(reqwest::header::ETAG)
+            .and_then(|v| v.to_str().ok())
+            .map(str::to_string);
+        Ok(Some((resp.json().await?, etag)))
     }
 
     /// Find a movie or TV show by an external ID (e.g., IMDB ID).
@@ -592,6 +617,7 @@ impl TmdbProvider {
             .into_iter()
             .take(20)
             .map(|m| MovieResult {
+                runtime: None,
                 provider: "tmdb".into(),
                 provider_id: m.id.to_string(),
                 title: m.title.unwrap_or_default(),
@@ -660,6 +686,7 @@ impl TmdbProvider {
             .into_iter()
             .take(20)
             .map(|s| TvShowResult {
+                runtime: None,
                 provider: "tmdb".into(),
                 provider_id: s.id.to_string(),
                 title: s.name.unwrap_or_default(),
@@ -1003,6 +1030,16 @@ impl VideoMetadataProvider for TmdbProvider {
     }
 
     async fn get_tv_show(&self, provider_id: &str) -> Result<TvShowDetails, VideoProviderError> {
+        self.get_tv_show_if_changed(provider_id, None)
+            .await?
+            .into_changed()
+    }
+
+    async fn get_tv_show_if_changed(
+        &self,
+        provider_id: &str,
+        etag: Option<&str>,
+    ) -> Result<Revalidated<TvShowDetails>, VideoProviderError> {
         let key = self.require_key()?;
         let base_url = &self.base_url;
 
@@ -1010,14 +1047,12 @@ impl VideoMetadataProvider for TmdbProvider {
             "{base_url}/tv/{provider_id}?append_to_response=aggregate_credits,images,content_ratings,external_ids&language=en-US&include_image_language=en,null"
         );
 
-        let s: TmdbTvDetail = self
-            .get(&url, key)
-            .send()
+        let Some((s, new_etag)) = self
+            .get_json_if_changed::<TmdbTvDetail>(&url, key, etag)
             .await?
-            .error_for_status()
-            .map_err(VideoProviderError::Http)?
-            .json()
-            .await?;
+        else {
+            return Ok(Revalidated::NotModified);
+        };
 
         let content_rating = s.content_ratings.as_ref().and_then(|cr| {
             cr.results
@@ -1157,46 +1192,49 @@ impl VideoMetadataProvider for TmdbProvider {
 
         let network = s.networks.first().map(|n| n.name.clone());
 
-        Ok(TvShowDetails {
-            provider: "tmdb".into(),
-            provider_id: s.id.to_string(),
-            title: s.name.unwrap_or_default(),
-            original_language: s.original_language.filter(|l| !l.is_empty()),
-            year: s
-                .first_air_date
-                .as_deref()
-                .and_then(|d| d.get(..4))
-                .and_then(|y| y.parse().ok()),
-            status: crate::repositories::normalize_show_status(s.status),
-            description: s.overview,
-            poster_url: en_poster_url,
-            backdrop_url: en_backdrop_url,
-            logo_url,
-            identifiers: VideoIdentifiers {
-                tmdb_id: Some(s.id.to_string()),
-                imdb_id: s
-                    .external_ids
-                    .as_ref()
-                    .and_then(|e| e.imdb_id.clone())
-                    .filter(|v| !v.is_empty()),
-                tvdb_id: s
-                    .external_ids
-                    .as_ref()
-                    .and_then(|e| e.tvdb_id)
-                    .map(|id| id.to_string()),
-                ..Default::default()
+        Ok(Revalidated::Changed {
+            value: TvShowDetails {
+                provider: "tmdb".into(),
+                provider_id: s.id.to_string(),
+                title: s.name.unwrap_or_default(),
+                original_language: s.original_language.filter(|l| !l.is_empty()),
+                year: s
+                    .first_air_date
+                    .as_deref()
+                    .and_then(|d| d.get(..4))
+                    .and_then(|y| y.parse().ok()),
+                status: crate::repositories::normalize_show_status(s.status),
+                description: s.overview,
+                poster_url: en_poster_url,
+                backdrop_url: en_backdrop_url,
+                logo_url,
+                identifiers: VideoIdentifiers {
+                    tmdb_id: Some(s.id.to_string()),
+                    imdb_id: s
+                        .external_ids
+                        .as_ref()
+                        .and_then(|e| e.imdb_id.clone())
+                        .filter(|v| !v.is_empty()),
+                    tvdb_id: s
+                        .external_ids
+                        .as_ref()
+                        .and_then(|e| e.tvdb_id)
+                        .map(|id| id.to_string()),
+                    ..Default::default()
+                },
+                genres: s.genres.iter().map(|g| g.name.clone()).collect(),
+                rating: s.vote_average,
+                rating_count: s.vote_count,
+                network,
+                content_rating,
+                first_aired: s.first_air_date.clone(),
+                runtime: s.episode_run_time.first().map(|r| *r as u32),
+                seasons,
+                cast,
+                crew,
+                images,
             },
-            genres: s.genres.iter().map(|g| g.name.clone()).collect(),
-            rating: s.vote_average,
-            rating_count: s.vote_count,
-            network,
-            content_rating,
-            first_aired: s.first_air_date.clone(),
-            runtime: s.episode_run_time.first().map(|r| *r as u32),
-            seasons,
-            cast,
-            crew,
-            images,
+            etag: new_etag,
         })
     }
 
@@ -1205,19 +1243,28 @@ impl VideoMetadataProvider for TmdbProvider {
         show_id: &str,
         season: u32,
     ) -> Result<SeasonDetails, VideoProviderError> {
+        self.get_season_if_changed(show_id, season, None)
+            .await?
+            .into_changed()
+    }
+
+    async fn get_season_if_changed(
+        &self,
+        show_id: &str,
+        season: u32,
+        etag: Option<&str>,
+    ) -> Result<Revalidated<SeasonDetails>, VideoProviderError> {
         let key = self.require_key()?;
         let base_url = &self.base_url;
 
         let url = format!("{base_url}/tv/{show_id}/season/{season}?language=en-US");
 
-        let s: TmdbSeasonDetail = self
-            .get(&url, key)
-            .send()
+        let Some((s, new_etag)) = self
+            .get_json_if_changed::<TmdbSeasonDetail>(&url, key, etag)
             .await?
-            .error_for_status()
-            .map_err(VideoProviderError::Http)?
-            .json()
-            .await?;
+        else {
+            return Ok(Revalidated::NotModified);
+        };
 
         let episodes = s
             .episodes
@@ -1237,15 +1284,18 @@ impl VideoMetadataProvider for TmdbProvider {
             })
             .collect();
 
-        Ok(SeasonDetails {
-            provider: "tmdb".into(),
-            show_id: show_id.into(),
-            season_number: s.season_number as u32,
-            title: s.name,
-            air_date: s.air_date,
-            description: s.overview,
-            poster_url: Self::poster_url(s.poster_path.as_deref()),
-            episodes,
+        Ok(Revalidated::Changed {
+            value: SeasonDetails {
+                provider: "tmdb".into(),
+                show_id: show_id.into(),
+                season_number: s.season_number as u32,
+                title: s.name,
+                air_date: s.air_date,
+                description: s.overview,
+                poster_url: Self::poster_url(s.poster_path.as_deref()),
+                episodes,
+            },
+            etag: new_etag,
         })
     }
 

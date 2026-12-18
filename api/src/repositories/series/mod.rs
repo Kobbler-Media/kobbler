@@ -11,7 +11,7 @@ mod queries;
 pub use crud::{
     SeriesRefreshInput, apply_metadata, bump_next_refresh, delete, delete_orphaned,
     get_or_create_by_name, get_or_create_with_author_overlap, merge_identifiers, refresh_metadata,
-    rename, set_book_series, update_monitoring, upsert,
+    rename, set_auto_want_mode, set_book_series, upsert,
 };
 
 // Re-export query operations
@@ -34,7 +34,6 @@ pub struct SeriesInput {
     pub images: Option<ImageMap>,
     pub description: Option<String>,
     pub total_book_count: Option<i32>,
-    pub is_monitored: Option<bool>,
     pub auto_want_mode: Option<String>,
 }
 

@@ -79,7 +79,6 @@ pub async fn get_author(
                     "/image",
                 ),
                 bio: row.bio,
-                is_monitored: row.is_monitored,
                 auto_want_mode: row.auto_want_mode.unwrap_or_else(|| "none".to_string()),
                 known_book_count: row.known_book_count,
                 top_series_names: row.top_series_names,
@@ -200,7 +199,7 @@ pub async fn list_authors(
                 // Use search backend for fuzzy search with attribute filters
                 use crate::search::AuthorSearchFilters;
                 let filters = AuthorSearchFilters {
-                    is_monitored: params.is_monitored,
+                    wanting: params.wanting,
                 };
                 match state
                     .search
@@ -265,7 +264,7 @@ pub async fn list_authors(
             direction: PaginationDirection::Backward,
             search: search.clone(),
             search_ids: search_ids.clone(),
-            is_monitored: params.is_monitored,
+            wanting: params.wanting,
             include_no_books: params.include_no_books,
             format: params.format.clone(),
             limit: half_limit + 1, // +1 to detect if there are more
@@ -294,7 +293,7 @@ pub async fn list_authors(
             direction: PaginationDirection::Forward,
             search,
             search_ids,
-            is_monitored: params.is_monitored,
+            wanting: params.wanting,
             include_no_books: params.include_no_books,
             format: params.format.clone(),
             limit: after_limit + 1, // +1 to detect if there are more
@@ -341,7 +340,6 @@ pub async fn list_authors(
                         "/image",
                     ),
                     bio: row.bio,
-                    is_monitored: row.is_monitored,
                     auto_want_mode: row.auto_want_mode.unwrap_or_else(|| "none".to_string()),
                     known_book_count: row.known_book_count,
                     top_series_names: row.top_series_names,
@@ -401,7 +399,7 @@ pub async fn list_authors(
         direction,
         search,
         search_ids,
-        is_monitored: params.is_monitored,
+        wanting: params.wanting,
         include_no_books: params.include_no_books,
         format: params.format.clone(),
         limit: limit + 1, // +1 to detect if there are more
@@ -468,7 +466,6 @@ pub async fn list_authors(
                     "/image",
                 ),
                 bio: row.bio,
-                is_monitored: row.is_monitored,
                 auto_want_mode: row.auto_want_mode.unwrap_or_else(|| "none".to_string()),
                 known_book_count: row.known_book_count,
                 top_series_names: row.top_series_names,
@@ -550,7 +547,10 @@ pub async fn create_author(
         .as_ref()
         .and_then(|v| v.get("hardcover"))
         .is_some();
-    let is_monitored = payload.is_monitored.unwrap_or(false);
+    let wanting = payload
+        .auto_want_mode
+        .as_deref()
+        .is_some_and(|mode| mode != "none");
 
     // Use repository function that handles all fields
     let images = payload.image_url.map(|url| {
@@ -569,7 +569,6 @@ pub async fn create_author(
         identifiers: payload.identifiers,
         images,
         bio: payload.bio,
-        is_monitored: payload.is_monitored,
         auto_want_mode: payload.auto_want_mode,
         known_book_count: None,
     };
@@ -590,8 +589,8 @@ pub async fn create_author(
                 .library_events
                 .send(LibraryEvent::AuthorUpdated { author_id });
 
-            // Enqueue enrichment if monitored or has a hardcover ID
-            if is_monitored || has_hardcover {
+            // Enqueue enrichment if it wants books or has a hardcover ID
+            if wanting || has_hardcover {
                 let _ = state
                     .nats
                     .publisher()
@@ -717,7 +716,6 @@ pub async fn update_author(
         identifiers: payload.identifiers,
         images,
         bio: payload.bio.or(current.bio),
-        is_monitored: payload.is_monitored.or(Some(current.is_monitored)),
         auto_want_mode: payload.auto_want_mode.or(current.auto_want_mode),
         known_book_count: current.known_book_count,
     };

@@ -4,10 +4,10 @@
   import { SearchSelect } from '@koblibs/ui';
   import { InfiniteScroll } from '@koblibs/ui';
   import EntityHero from '../shared/EntityHero.svelte';
+  import { LEAGUE_WANT_OPTIONS } from '#lib/utils/want-mode.js';
 
   interface Props {
     league: TvShow;
-    onMonitorToggle: (monitored: boolean, mode: string) => void;
     onAutoWantChange: (mode: string) => void;
     onWantAllMissing: () => void;
     onUnwantAll?: () => void;
@@ -17,7 +17,6 @@
 
   let {
     league,
-    onMonitorToggle,
     onAutoWantChange,
     onWantAllMissing,
     onUnwantAll,
@@ -72,13 +71,6 @@
   const hasMoreSeasons = $derived(seasons.length < totalSeasons);
   const descriptionNeedsExpand = $derived(!!league.description && league.description.length > 200);
   const autoWantMode = $derived(league.auto_want_mode || 'none');
-
-  const autoWantOptions = [
-    { value: 'none', label: 'None' },
-    { value: 'all', label: 'All Events' },
-    { value: 'new_only', label: 'New Only' },
-    { value: 'fill_gaps', label: 'Fill Gaps' }
-  ];
 </script>
 
 <div class="league-detail">
@@ -102,28 +94,18 @@
         {/if}
       </div>
     {/snippet}
-
-    {#snippet actions()}
-      <button
-        class="monitor-pill"
-        class:active={league.is_monitored}
-        type="button"
-        onclick={() => onMonitorToggle(!league.is_monitored, autoWantMode)}
-      >
-        <span class="material-icons-outlined">
-          {league.is_monitored ? 'star' : 'star_outline'}
-        </span>
-        {league.is_monitored ? 'Monitored' : 'Monitor'}
-      </button>
-    {/snippet}
   </EntityHero>
 
   <!-- Auto-want & Actions -->
   <div class="panel-section auto-want-section">
     <div class="auto-want-row">
       <div class="auto-want-select">
-        <h4 class="panel-section-title">Auto-want</h4>
-        <SearchSelect value={autoWantMode} items={autoWantOptions} onchange={onAutoWantChange} />
+        <h4 class="panel-section-title">Want this league</h4>
+        <SearchSelect
+          value={autoWantMode}
+          items={LEAGUE_WANT_OPTIONS}
+          onchange={onAutoWantChange}
+        />
       </div>
       <button
         class="icon-btn small"
@@ -226,37 +208,6 @@
     text-transform: capitalize;
     background: var(--bg-2);
     font-size: 10px;
-  }
-
-  .monitor-pill {
-    display: inline-flex;
-    align-items: center;
-    gap: 6px;
-    padding: 4px 10px;
-    border-radius: 100px;
-    border: 1px solid var(--ring);
-    background: transparent;
-    color: var(--muted);
-    font-size: 11px;
-    font-weight: 700;
-    cursor: pointer;
-    transition: all 0.15s;
-  }
-
-  .monitor-pill:hover {
-    background: rgba(139, 92, 246, 0.15);
-    border-color: var(--monitored);
-    color: var(--monitored);
-  }
-
-  .monitor-pill.active {
-    background: rgba(139, 92, 246, 0.15);
-    border-color: var(--monitored);
-    color: var(--monitored);
-  }
-
-  .monitor-pill :global(.material-icons-outlined) {
-    font-size: 14px;
   }
 
   .auto-want-section {

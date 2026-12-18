@@ -302,11 +302,11 @@ impl JobHandler for MediaIntegrityCheckHandler {
                         sample.join(", "),
                         tail,
                         if remediated > 0 {
-                            format!(" — {remediated} dropped and re-wanted.")
+                            format!(". {remediated} dropped and re-wanted.")
                         } else if !roots_ok {
-                            " — a media root is unreadable, so remediation was skipped.".to_string()
+                            ". A media root is unreadable, so remediation was skipped.".to_string()
                         } else {
-                            " — reported only; nothing was deleted.".to_string()
+                            ". Reported only; nothing was deleted.".to_string()
                         }
                     ),
                     entity_type: None,

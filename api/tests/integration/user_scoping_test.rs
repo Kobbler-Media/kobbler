@@ -257,7 +257,8 @@ async fn test_stream_session_endpoints_reject_non_owner() {
     let server = TestServer::start_api_only().await;
 
     let alice_id = create_user_with_role(&server, "alice-idor@test.com", "viewer").await;
-    let (_, bob_token) = user_with_token(&server, "bob-idor@test.com", "viewer").await;
+    // Contributor, so keep gets past its role check to the ownership check.
+    let (_, bob_token) = user_with_token(&server, "bob-idor@test.com", "contributor").await;
     let bob = client_for(&server, &bob_token);
 
     let session = insert_session(&server.pool, alice_id, "Alice.Session.2025").await;

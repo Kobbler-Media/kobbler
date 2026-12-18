@@ -1,0 +1,40 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT a, b FROM book_cast_not_same WHERE book_id = $1",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "a",
+        "type_info": "Uuid",
+        "origin": {
+          "Table": {
+            "table": "book_cast_not_same",
+            "name": "a"
+          }
+        }
+      },
+      {
+        "ordinal": 1,
+        "name": "b",
+        "type_info": "Uuid",
+        "origin": {
+          "Table": {
+            "table": "book_cast_not_same",
+            "name": "b"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Uuid"
+      ]
+    },
+    "nullable": [
+      false,
+      false
+    ]
+  },
+  "hash": "8e655a8e1e34d7d99cb6cf406fa2d6940f0e7d36bd49d316c182cb6fadd02cc4"
+}

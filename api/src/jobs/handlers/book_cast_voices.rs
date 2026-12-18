@@ -13,6 +13,7 @@ use tokio_util::sync::CancellationToken;
 use uuid::Uuid;
 
 use super::book_cast_stage::{self, Next, job_error, superseded};
+use super::progress::{JobEvents, Progress};
 use crate::book_cast::voices::{self, needs_design};
 use crate::book_cast::{LLM_RETRY, llm};
 use crate::book_cast_vetting::seed;
@@ -30,15 +31,22 @@ pub struct BookCastVoicesHandler {
     pool: PgPool,
     runtime_config: RuntimeConfigManager,
     storage_root: String,
+    job_events: JobEvents,
     retry: &'static [Duration],
 }
 
 impl BookCastVoicesHandler {
-    pub fn new(pool: PgPool, runtime_config: RuntimeConfigManager, storage_root: String) -> Self {
+    pub fn new(
+        pool: PgPool,
+        runtime_config: RuntimeConfigManager,
+        storage_root: String,
+        job_events: JobEvents,
+    ) -> Self {
         Self {
             pool,
             runtime_config,
             storage_root,
+            job_events,
             retry: LLM_RETRY,
         }
     }
@@ -52,6 +60,7 @@ impl BookCastVoicesHandler {
         &self,
         cast: &BookCast,
         run: &Run,
+        progress: Progress<'_>,
         cancel: &CancellationToken,
     ) -> JobResult<Value> {
         let book_id = cast.book_id;
@@ -70,7 +79,10 @@ impl BookCastVoicesHandler {
         let cfg = llm::config(&self.runtime_config.get().await).map_err(job_error)?;
 
         let mut designed = 0;
-        for (batch, prompt) in voices::batches(&todo, &chapters, &opening) {
+        let batches = voices::batches(&todo, &chapters, &opening);
+        // Seeding the designed voices is the last step.
+        let steps = batches.len() + 1;
+        for (n, (batch, prompt)) in batches.into_iter().enumerate() {
             nats_jobs::check_cancelled(cancel)?;
             let ask = llm::Ask {
                 system: voices::SYSTEM,
@@ -86,6 +98,7 @@ impl BookCastVoicesHandler {
                 book_casts::set_voice(&self.pool, c.id, &voices::design(v)).await?;
                 designed += 1;
             }
+            progress.report(n + 1, steps).await;
         }
         if designed < todo.len() {
             return Err(JobError::Retryable(format!(
@@ -105,6 +118,7 @@ impl BookCastVoicesHandler {
         if !seeded {
             return Ok(superseded());
         }
+        progress.report(steps, steps).await;
         Ok(json!({"designed": designed}))
     }
 }
@@ -121,10 +135,16 @@ impl JobHandler for BookCastVoicesHandler {
 
     async fn execute(
         &self,
-        _job_id: Uuid,
+        job_id: Uuid,
         payload: Value,
         cancel: CancellationToken,
     ) -> JobResult<Value> {
+        let progress = Progress {
+            pool: &self.pool,
+            events: &self.job_events,
+            job_id,
+            job_type: self.job_type(),
+        };
         let next = Next {
             state: CastState::Casting,
             job: None,
@@ -134,7 +154,7 @@ impl JobHandler for BookCastVoicesHandler {
             payload,
             CastState::Voices,
             next,
-            |cast, run| async move { self.run(&cast, &run, &cancel).await },
+            |cast, run| async move { self.run(&cast, &run, progress, &cancel).await },
         )
         .await
     }

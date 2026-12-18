@@ -243,14 +243,14 @@ async fn execute(
                 .find(|s| s.state == "failed")
                 .map(|s| s.detail.clone())
                 .unwrap_or_else(|| "a tool kept failing".to_string());
-            return Ok((format!("I could not finish that — {reason}."), steps));
+            return Ok((format!("I could not finish that: {reason}."), steps));
         }
     }
 
     Ok((
         match answer.is_empty() {
             true => {
-                "I ran out of steps on that one — say which part to pick up and I will.".to_string()
+                "I ran out of steps on that one. Say which part to pick up and I will.".to_string()
             }
             false => answer,
         },

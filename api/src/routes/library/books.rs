@@ -23,7 +23,7 @@ use crate::routes::AuthUser;
 use super::helpers::{
     Cursor, NameCursor, book_cover_url, decode_cursor, decode_name_cursor, encode_cursor,
     encode_name_cursor, extracted_cover_url, fetch_author_ids, normalize_optional_string,
-    parse_flexible_date, parse_search_query, record_event,
+    parse_flexible_date, parse_search_query, patch_text, record_event,
 };
 use super::list_page::{decode_offset_cursor, encode_offset_cursor};
 use super::types::{
@@ -600,6 +600,7 @@ pub async fn update_book(
     let existing_page_count = existing.page_count;
     let existing_rating = existing.rating;
     let existing_rating_count = existing.rating_count;
+    let existing_narrator = existing.narrator;
 
     let title = payload
         .title
@@ -612,9 +613,10 @@ pub async fn update_book(
             }
         })
         .unwrap_or(existing_title);
-    let description = normalize_optional_string(payload.description).or(existing_description);
-    let language = normalize_optional_string(payload.language).or(existing_language);
-    let publisher = normalize_optional_string(payload.publisher).or(existing_publisher);
+    let description = patch_text(payload.description, existing_description);
+    let language = patch_text(payload.language, existing_language);
+    let publisher = patch_text(payload.publisher, existing_publisher);
+    let narrator = patch_text(payload.narrator, existing_narrator);
 
     // Authors: ingest items use find_by_name (pending if not found),
     // library books use get_or_create (always creates)
@@ -778,7 +780,8 @@ pub async fn update_book(
     }
 
     let pubdate = match payload.pubdate {
-        Some(raw) => {
+        Some(None) => None,
+        Some(Some(raw)) => {
             let trimmed = raw.trim();
             if trimmed.is_empty() {
                 None
@@ -799,11 +802,18 @@ pub async fn update_book(
     };
 
     let identifiers = payload.identifiers.unwrap_or(existing_identifiers);
-    let page_count = payload.page_count.or(existing_page_count);
+    let page_count = payload.page_count.unwrap_or(existing_page_count);
     let rating = payload.rating.or(existing_rating);
     let rating_count = payload.rating_count.or(existing_rating_count);
 
-    // Build update using repository
+    let clears = books::BookClears {
+        description: description.is_none(),
+        language: language.is_none(),
+        publisher: publisher.is_none(),
+        pubdate: pubdate.is_none(),
+        page_count: page_count.is_none(),
+        narrator: narrator.is_none(),
+    };
     let update = books::BookUpdate {
         title: Some(title.clone()),
         description,
@@ -814,7 +824,7 @@ pub async fn update_book(
         page_count,
         rating,
         rating_count,
-        narrator: normalize_optional_string(payload.narrator),
+        narrator,
         is_abridged: payload.is_abridged,
         want_format: normalize_optional_string(payload.want_format),
         ..Default::default()
@@ -822,6 +832,10 @@ pub async fn update_book(
 
     if let Err(e) = books::update(&state.pool, book_id, update).await {
         tracing::error!(error = %e, book_id = %book_id, "failed to update book");
+        return (StatusCode::INTERNAL_SERVER_ERROR, "failed to update book").into_response();
+    }
+    if let Err(e) = books::clear_fields(&state.pool, book_id, &clears).await {
+        tracing::error!(error = %e, book_id = %book_id, "failed to clear book fields");
         return (StatusCode::INTERNAL_SERVER_ERROR, "failed to update book").into_response();
     }
 

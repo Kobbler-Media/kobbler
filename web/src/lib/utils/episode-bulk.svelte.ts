@@ -38,7 +38,7 @@ function plural(noun: string, n: number): string {
 
 /**
  * Confirmation text for the destructive actions. The episode-delete warning
- * names the recreation trap: a monitored show re-adds any episode its metadata
+ * names the recreation trap: a library show re-adds any episode its metadata
  * provider still lists, so deleting extras only sticks once the show is matched
  * to the right series.
  */
@@ -48,7 +48,7 @@ function confirmText(action: BulkEpisodeAction, count: number, noun: string): st
     case 'delete_files':
       return `Delete the media for ${n}? The files are removed from disk. The ${noun}s stay, so they can be downloaded again.`;
     case 'delete_episodes':
-      return `Delete ${n} entirely, along with their files on disk? If this is monitored, any ${noun} its metadata provider still lists will come back on the next refresh — fix the match first.`;
+      return `Delete ${n} entirely, along with their files on disk? Any ${noun} its metadata provider still lists will come back on the next refresh — fix the match first.`;
     default:
       return null;
   }

@@ -61,7 +61,7 @@ export function wantedPanelChip(status: string): ChipDef {
     case 'held':
       return { icon: 'back_hand', label: 'Held', color: 'var(--wanted)' };
     case 'searching':
-      return { icon: 'visibility', label: 'Monitoring', color: 'var(--monitored)' };
+      return { icon: 'search', label: 'Searching', color: 'var(--monitored)' };
     case 'downloading':
       return { icon: 'download', label: 'Downloading', color: 'var(--success)' };
     case 'upgrading':
@@ -77,8 +77,6 @@ export function wantedPanelChip(status: string): ChipDef {
 
 export function resultMetaChip(kind: string): ChipDef | null {
   switch (kind) {
-    case 'monitored':
-      return { icon: 'visibility', label: 'Monitored', color: 'var(--monitored)' };
     case 'in-library':
       return { icon: 'library_books', label: 'In Library', color: 'var(--success)' };
     case 'wanted':
@@ -127,8 +125,6 @@ export function movieStatusChip(statusClass: string): ChipDef {
       return { icon: 'hourglass_empty', label: 'Pending', color: 'var(--accent)' };
     case 'wanted':
       return { icon: 'bookmark_add', label: 'Wanted', color: 'var(--wanted)' };
-    case 'monitored':
-      return { icon: 'visibility', label: 'Monitored', color: 'var(--monitored)' };
     case 'ended':
       return { icon: 'event_available', label: 'Ended', color: 'var(--skipped)' };
     default:
@@ -138,8 +134,8 @@ export function movieStatusChip(statusClass: string): ChipDef {
 
 export function tvStatusChip(statusClass: string): ChipDef {
   switch (statusClass) {
-    case 'monitored':
-      return { icon: 'visibility', label: 'Monitored', color: 'var(--monitored)' };
+    case 'wanting':
+      return { icon: 'star', label: 'Wanting', color: 'var(--monitored)' };
     case 'ended':
       return { icon: 'event_available', label: 'Ended', color: 'var(--skipped)' };
     default:

@@ -34,8 +34,8 @@ async fn create_show(server: &TestServer, title: &str) -> String {
 async fn create_season(server: &TestServer, show_id: &str, season_num: i32) -> String {
     let id = Uuid::now_v7();
     sqlx::query(
-        "INSERT INTO tv_seasons (id, show_id, season_identifier, season_sort_order, is_monitored, is_special) \
-         VALUES ($1, $2::uuid, $3, $4, true, false)",
+        "INSERT INTO tv_seasons (id, show_id, season_identifier, season_sort_order, is_special) \
+         VALUES ($1, $2::uuid, $3, $4, false)",
     )
     .bind(id)
     .bind(Uuid::parse_str(show_id).unwrap())

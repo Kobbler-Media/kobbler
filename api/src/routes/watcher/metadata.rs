@@ -45,9 +45,12 @@ pub async fn get_ingest_queue_cover(
 /// Extract metadata from the source file using ebook-meta CLI.
 pub async fn extract_metadata(
     State(state): State<AppState>,
-    _auth: AuthUser,
+    auth: AuthUser,
     Path(id): Path<Uuid>,
 ) -> impl IntoResponse {
+    if let Err(e) = auth.require_contributor() {
+        return e.into_response();
+    }
     use crate::convert::EbookMeta;
     use std::path::Path as StdPath;
 

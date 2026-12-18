@@ -122,6 +122,32 @@ pub trait VideoMetadataProvider: Send + Sync {
         season: u32,
     ) -> Result<SeasonDetails, VideoProviderError>;
 
+    /// Show details unless they still match `etag`. A provider that sends no
+    /// validators always answers in full.
+    async fn get_tv_show_if_changed(
+        &self,
+        provider_id: &str,
+        _etag: Option<&str>,
+    ) -> Result<Revalidated<TvShowDetails>, VideoProviderError> {
+        Ok(Revalidated::Changed {
+            value: self.get_tv_show(provider_id).await?,
+            etag: None,
+        })
+    }
+
+    /// Season details unless they still match `etag`; see `get_tv_show_if_changed`.
+    async fn get_season_if_changed(
+        &self,
+        show_id: &str,
+        season: u32,
+        _etag: Option<&str>,
+    ) -> Result<Revalidated<SeasonDetails>, VideoProviderError> {
+        Ok(Revalidated::Changed {
+            value: self.get_season(show_id, season).await?,
+            etag: None,
+        })
+    }
+
     /// Fetch image bytes from a URL.
     async fn fetch_image(&self, url: &str) -> Result<Vec<u8>, VideoProviderError>;
 
@@ -149,6 +175,25 @@ pub trait VideoMetadataProvider: Send + Sync {
         _episode: u32,
     ) -> Result<EpisodeCredits, VideoProviderError> {
         Err(VideoProviderError::NotSupported)
+    }
+}
+
+/// A provider's answer to a conditional request.
+#[derive(Debug)]
+pub enum Revalidated<T> {
+    NotModified,
+    Changed { value: T, etag: Option<String> },
+}
+
+impl<T> Revalidated<T> {
+    /// The body of an answer to an unconditional request, which cannot be a 304.
+    pub fn into_changed(self) -> Result<T, VideoProviderError> {
+        match self {
+            Self::Changed { value, .. } => Ok(value),
+            Self::NotModified => Err(VideoProviderError::Other(
+                "provider answered 304 to an unconditional request".into(),
+            )),
+        }
     }
 }
 
@@ -460,38 +505,19 @@ impl VideoProviderRegistry {
         })?;
 
         let cache_key = format!("video_tv_detail:{}:{}", provider_type, provider_id);
-        if let Ok(Some(cached)) = self.cache_get(provider_type, &cache_key).await
-            && let Ok(details) = serde_json::from_value::<TvShowDetails>(cached)
-        {
-            return Ok(details);
-        }
-
-        self.cooldown.wait_if_needed(provider_type).await;
         let provider = factory.create(self.http_client.clone(), &stored.config);
-        let details = match provider.get_tv_show(provider_id).await {
-            Ok(d) => {
-                self.cooldown.reset(provider_type);
-                d
-            }
-            Err(VideoProviderError::RateLimited) => {
-                self.cooldown.set_cooldown(provider_type, 10);
-                return Err(VideoProviderError::RateLimited);
-            }
-            Err(e) => return Err(e),
-        };
-
-        if let Ok(json) = serde_json::to_value(&details) {
-            let _ = self
-                .cache_set_for(
-                    provider_type,
-                    &cache_key,
-                    &json,
-                    tv_show_detail_ttl(&details),
-                )
-                .await;
-        }
-
-        Ok(details)
+        let provider = &provider;
+        self.fetch_revalidating(
+            provider_type,
+            &cache_key,
+            tv_show_detail_ttl,
+            |etag| async move {
+                provider
+                    .get_tv_show_if_changed(provider_id, etag.as_deref())
+                    .await
+            },
+        )
+        .await
     }
 
     /// Get season details from a specific provider.
@@ -507,33 +533,14 @@ impl VideoProviderRegistry {
         })?;
 
         let cache_key = format!("video_season:{}:{}:s{}", provider_type, show_id, season);
-        if let Ok(Some(cached)) = self.cache_get(provider_type, &cache_key).await
-            && let Ok(details) = serde_json::from_value::<SeasonDetails>(cached)
-        {
-            return Ok(details);
-        }
-
-        self.cooldown.wait_if_needed(provider_type).await;
         let provider = factory.create(self.http_client.clone(), &stored.config);
-        let details = match provider.get_season(show_id, season).await {
-            Ok(d) => {
-                self.cooldown.reset(provider_type);
-                d
-            }
-            Err(VideoProviderError::RateLimited) => {
-                self.cooldown.set_cooldown(provider_type, 10);
-                return Err(VideoProviderError::RateLimited);
-            }
-            Err(e) => return Err(e),
-        };
-
-        if let Ok(json) = serde_json::to_value(&details) {
-            let _ = self
-                .cache_set_for(provider_type, &cache_key, &json, season_ttl(&details))
-                .await;
-        }
-
-        Ok(details)
+        let provider = &provider;
+        self.fetch_revalidating(provider_type, &cache_key, season_ttl, |etag| async move {
+            provider
+                .get_season_if_changed(show_id, season, etag.as_deref())
+                .await
+        })
+        .await
     }
 
     /// Get season details, supplemented with any air *times* a secondary
@@ -1066,6 +1073,72 @@ impl VideoProviderRegistry {
             .ok_or_else(|| {
                 VideoProviderError::Other(format!("Provider {provider_type} not enabled"))
             })
+    }
+
+    /// Read through the response cache. Once a cached response has expired it is
+    /// revalidated with its ETag where the provider gave one, so a title that has
+    /// not changed costs the provider a 304 instead of a full body.
+    async fn fetch_revalidating<T, F, Fut>(
+        &self,
+        provider_type: &str,
+        cache_key: &str,
+        ttl: fn(&T) -> time::Duration,
+        fetch: F,
+    ) -> Result<T, VideoProviderError>
+    where
+        T: serde::Serialize + serde::de::DeserializeOwned,
+        F: FnOnce(Option<String>) -> Fut,
+        Fut: std::future::Future<Output = Result<Revalidated<T>, VideoProviderError>>,
+    {
+        use crate::repositories::metadata_cache as cache_repo;
+
+        if let Ok(Some(cached)) = self.cache_get(provider_type, cache_key).await
+            && let Ok(value) = serde_json::from_value::<T>(cached)
+        {
+            return Ok(value);
+        }
+        let held = cache_repo::get_revalidatable(&self.pool, provider_type, cache_key)
+            .await
+            .ok()
+            .flatten()
+            .and_then(|(json, etag)| serde_json::from_value::<T>(json).ok().map(|v| (v, etag)));
+
+        self.cooldown.wait_if_needed(provider_type).await;
+        let answer = match fetch(held.as_ref().map(|(_, etag)| etag.clone())).await {
+            Ok(answer) => {
+                self.cooldown.reset(provider_type);
+                answer
+            }
+            Err(VideoProviderError::RateLimited) => {
+                self.cooldown.set_cooldown(provider_type, 10);
+                return Err(VideoProviderError::RateLimited);
+            }
+            Err(e) => return Err(e),
+        };
+
+        let now = time::OffsetDateTime::now_utc();
+        match (answer, held) {
+            (Revalidated::NotModified, Some((value, _))) => {
+                let _ = cache_repo::extend(&self.pool, provider_type, cache_key, now + ttl(&value))
+                    .await;
+                Ok(value)
+            }
+            (Revalidated::NotModified, None) => Revalidated::NotModified.into_changed(),
+            (Revalidated::Changed { value, etag }, _) => {
+                if let Ok(json) = serde_json::to_value(&value) {
+                    let _ = cache_repo::set_with_etag(
+                        &self.pool,
+                        provider_type,
+                        cache_key,
+                        &json,
+                        now + ttl(&value),
+                        etag.as_deref(),
+                    )
+                    .await;
+                }
+                Ok(value)
+            }
+        }
     }
 
     async fn cache_get(

@@ -68,6 +68,31 @@ async fn test_kindle_account_not_connected() {
     assert!(json["targets"].as_array().unwrap().is_empty());
 }
 
+/// Starting sign-in stores the PKCE verifier; the account is connected only once
+/// Amazon's redirect completes it.
+#[tokio::test]
+async fn test_kindle_not_connected_while_sign_in_is_pending() {
+    let server = TestServer::start_api_only().await;
+    let admin = server.admin_client();
+
+    let resp = admin.get("/api/v1/admin/kindle/oauth-url").await;
+    resp.assert_ok();
+    assert!(resp.json::<Value>()["url"].is_string());
+
+    let json: Value = admin.get("/api/v1/admin/kindle/account").await.json();
+    assert_eq!(json["connected"], false);
+    assert_eq!(json["account_id"], Value::Null);
+
+    admin
+        .post("/api/v1/admin/kindle/refresh-devices")
+        .await
+        .assert_status(StatusCode::NOT_FOUND);
+    admin
+        .delete("/api/v1/admin/kindle/account")
+        .await
+        .assert_status(StatusCode::NOT_FOUND);
+}
+
 #[tokio::test]
 async fn test_kindle_disconnect_not_found() {
     let server = TestServer::start_api_only().await;

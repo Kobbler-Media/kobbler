@@ -13,6 +13,7 @@ use tokio_util::sync::CancellationToken;
 use uuid::Uuid;
 
 use super::book_cast_stage::{self, Next, job_error, superseded};
+use super::progress::{JobEvents, Progress};
 use crate::book_cast::chapters::{self, Chapter, CharacterNote, NOT_SPEECH, is_nobody, same_name};
 use crate::book_cast::quotes::{self, QuoteStyle};
 use crate::book_cast::{LLM_RETRY, WINDOW_CHARS, llm};
@@ -27,6 +28,7 @@ pub struct BookCastChaptersHandler {
     pool: PgPool,
     runtime_config: RuntimeConfigManager,
     nats_publisher: Publisher,
+    job_events: JobEvents,
     retry: &'static [Duration],
 }
 
@@ -35,11 +37,13 @@ impl BookCastChaptersHandler {
         pool: PgPool,
         runtime_config: RuntimeConfigManager,
         nats_publisher: Publisher,
+        job_events: JobEvents,
     ) -> Self {
         Self {
             pool,
             runtime_config,
             nats_publisher,
+            job_events,
             retry: LLM_RETRY,
         }
     }
@@ -49,7 +53,13 @@ impl BookCastChaptersHandler {
         self
     }
 
-    async fn run(&self, run: &Run, file_id: Uuid, cancel: &CancellationToken) -> JobResult<Value> {
+    async fn run(
+        &self,
+        run: &Run,
+        file_id: Uuid,
+        progress: Progress<'_>,
+        cancel: &CancellationToken,
+    ) -> JobResult<Value> {
         let book_id = run.book_id;
         let segments = ebook_segments::get_for_file(&self.pool, file_id).await?;
         if segments.is_empty() {
@@ -75,7 +85,11 @@ impl BookCastChaptersHandler {
         let cfg = llm::config(&self.runtime_config.get().await).map_err(job_error)?;
 
         let mut attributed = 0;
-        for chapter in chapters.iter().filter(|c| !done.contains(&c.index)) {
+        let todo: Vec<&Chapter> = chapters
+            .iter()
+            .filter(|c| !done.contains(&c.index))
+            .collect();
+        for (n, chapter) in todo.iter().enumerate() {
             nats_jobs::check_cancelled(cancel)?;
             let (saved, lines, notes) =
                 self.attribute(&cfg, chapter, style, &known, cancel).await?;
@@ -84,6 +98,7 @@ impl BookCastChaptersHandler {
             }
             remember(&mut known, &notes);
             attributed += lines.len();
+            progress.report(n + 1, todo.len()).await;
         }
         Ok(json!({"chapters": chapters.len(), "resumed_after": done.len(), "lines": attributed}))
     }
@@ -168,10 +183,16 @@ impl JobHandler for BookCastChaptersHandler {
 
     async fn execute(
         &self,
-        _job_id: Uuid,
+        job_id: Uuid,
         payload: Value,
         cancel: CancellationToken,
     ) -> JobResult<Value> {
+        let progress = Progress {
+            pool: &self.pool,
+            events: &self.job_events,
+            job_id,
+            job_type: self.job_type(),
+        };
         let next = Next {
             state: CastState::Bible,
             job: Some((&self.nats_publisher, "book_cast_bible")),
@@ -181,7 +202,7 @@ impl JobHandler for BookCastChaptersHandler {
             payload,
             CastState::Chapters,
             next,
-            |cast, run| async move { self.run(&run, cast.book_file_id, &cancel).await },
+            |cast, run| async move { self.run(&run, cast.book_file_id, progress, &cancel).await },
         )
         .await
     }

@@ -28,7 +28,6 @@ export interface SearchResult {
   action?: string;
   coverUrl?: string;
   imageUrl?: string;
-  isMonitored?: boolean;
   isInLibrary?: boolean;
   wantStatus?: string;
   hasAudiobook?: boolean;

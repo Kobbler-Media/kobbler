@@ -25,10 +25,11 @@ use crate::kobload::CreateDownloadRequest as KobloadDownloadRequest;
 use crate::library_delete::{FileFate, Outcome, delete_title};
 use crate::repositories::storage_usage::{LibraryKind, StorageUsage};
 use crate::repositories::{
-    PaginationDirection, audio_tracks, debrid_new_episodes, episode_skip_segments,
-    external_subtitles, media_roots, storage_usage, subtitle_tracks, tv_episode_files, tv_episodes,
-    tv_seasons, tv_show_ratings, tv_shows, tv_watch_states, wanted_attempts,
+    PaginationDirection, audio_tracks, debrid_new_episodes, external_subtitles, media_roots,
+    storage_usage, subtitle_tracks, tv_episode_files, tv_episodes, tv_seasons, tv_show_ratings,
+    tv_shows, tv_watch_states, wanted_attempts,
 };
+use crate::routes::admin::file_copy::{EpisodeFileSummary, episode_file_summaries, release_title};
 use crate::routes::helpers::build_kobload_client;
 use crate::routes::library::helpers::{NameCursor, encode_name_cursor, paginated_window};
 use crate::routes::library::list_page::ListPage;
@@ -67,7 +68,7 @@ impl IntoResponse for AppError {
 
 #[derive(Debug, Deserialize)]
 pub struct ListShowsQuery {
-    pub monitored: Option<bool>,
+    pub wanting: Option<bool>,
     pub status: Option<String>,
     pub search: Option<String>,
     pub limit: Option<i64>,
@@ -91,7 +92,6 @@ struct ShowListResponse {
     identifiers: serde_json::Value,
     status: Option<String>,
     network: Option<String>,
-    is_monitored: bool,
     auto_want_mode: String,
     content_category: String,
     #[serde(with = "time::serde::rfc3339::option")]
@@ -127,11 +127,12 @@ struct ShowDetailResponse {
     kids_override: Option<bool>,
     kids_allowed: bool,
     network: Option<String>,
-    is_monitored: bool,
     auto_want_mode: String,
+    refresh_paused: bool,
     quality_profile_id: Option<Uuid>,
     preferred_languages: Option<Vec<String>>,
     media_root_id: Option<Uuid>,
+    alternate_titles: Vec<String>,
     content_category: String,
     sport_metadata: Option<serde_json::Value>,
     #[serde(with = "crate::serde_date::option_date")]
@@ -168,7 +169,6 @@ struct SeasonResponse {
     #[serde(with = "crate::serde_date::option_date")]
     air_date: Option<time::Date>,
     episode_count: Option<i32>,
-    is_monitored: bool,
     is_special: bool,
     auto_want_mode: String,
     #[serde(with = "time::serde::rfc3339")]
@@ -203,6 +203,8 @@ struct EpisodeResponse {
     watched: Option<bool>,
     #[serde(skip_serializing_if = "Option::is_none")]
     watch_position_seconds: Option<i32>,
+    /// Newest file on disk; null when there is none.
+    file: Option<EpisodeFileSummary>,
     #[serde(with = "time::serde::rfc3339")]
     created_at: OffsetDateTime,
     #[serde(with = "time::serde::rfc3339")]
@@ -291,12 +293,15 @@ pub struct UpdateShowRequest {
     pub quality_profile_id: Option<Option<Uuid>>,
     pub preferred_languages: Option<Option<Vec<String>>>,
     pub media_root_id: Option<Option<Uuid>>,
+    /// Stops the scheduled provider refresh for this title.
+    pub refresh_paused: Option<bool>,
+    /// Replaces the whole list; names it also goes by, sent along with download searches.
+    pub alternate_titles: Option<Vec<String>>,
 }
 
 #[derive(Debug, Deserialize)]
-pub struct MonitorRequest {
-    pub is_monitored: bool,
-    pub auto_want_mode: Option<String>,
+pub struct AutoWantRequest {
+    pub auto_want_mode: String,
 }
 
 // =============================================================================
@@ -333,6 +338,7 @@ struct EpisodeFileResponse {
     subtitles: Option<Vec<String>>,
     source_type: Option<String>,
     source_metadata: Option<serde_json::Value>,
+    release_title: Option<String>,
     available: bool,
     #[serde(with = "time::serde::rfc3339")]
     created_at: OffsetDateTime,
@@ -430,7 +436,7 @@ pub async fn list_shows(
         // One row past `before_count` doubles as the "is anything before this window"
         // probe, so around_before=0 still costs a single LIMIT 1 index lookup.
         let before_filters = tv_shows::TvShowListFilters {
-            monitored: params.monitored,
+            wanting: params.wanting,
             status: params.status.clone(),
             search: params.search.clone(),
             limit: before_count + 1,
@@ -466,7 +472,7 @@ pub async fn list_shows(
         };
 
         let after_filters = tv_shows::TvShowListFilters {
-            monitored: params.monitored,
+            wanting: params.wanting,
             status: params.status.clone(),
             search: params.search.clone(),
             limit: after_limit + 1,
@@ -530,7 +536,7 @@ pub async fn list_shows(
     );
 
     let filters = tv_shows::TvShowListFilters {
-        monitored: params.monitored,
+        wanting: params.wanting,
         status: params.status,
         search: params.search,
         limit: limit + 1,
@@ -627,7 +633,6 @@ async fn to_show_list_responses(
                 identifiers: r.identifiers,
                 status: r.status,
                 network: r.network,
-                is_monitored: r.is_monitored,
                 auto_want_mode: r.auto_want_mode,
                 content_category: r.content_category,
                 streamed_at: r.streamed_at,
@@ -804,6 +809,11 @@ pub async fn get_show(
     for episode in response.seasons.iter_mut().flat_map(|s| &mut s.episodes) {
         episode.copy_on_disk = on_disk.contains(&episode.id);
     }
+    attach_file_summaries(
+        &state.pool,
+        response.seasons.iter_mut().flat_map(|s| &mut s.episodes),
+    )
+    .await?;
     response.in_watchlist =
         crate::repositories::watchlist::contains(&state.pool, auth.user_id, "show", id)
             .await
@@ -881,10 +891,13 @@ pub async fn update_show(
         total_episode_count: body.total_episode_count,
         quality_profile_id: body.quality_profile_id,
         preferred_languages: body.preferred_languages,
-        alternate_titles: None,
+        alternate_titles: body
+            .alternate_titles
+            .map(crate::wanted::alternate_titles::cleaned),
         media_root_id: body.media_root_id,
         sport_metadata: None,
         streamed_at: None,
+        refresh_paused: body.refresh_paused,
     };
 
     let updated = tv_shows::update(&state.pool, id, input)
@@ -935,21 +948,20 @@ pub async fn delete_show(
 }
 
 // =============================================================================
-// Set Monitor
+// Set Auto-Want
 // =============================================================================
 
 const VALID_SHOW_AUTO_WANT_MODES: &[&str] = &["none", "new_only", "all", "fill_gaps"];
 const VALID_SEASON_AUTO_WANT_MODES: &[&str] = &["inherit", "none", "new_only", "all", "fill_gaps"];
 
-/// POST /api/v1/admin/tv/shows/:id/monitor
-pub async fn set_monitor(
+/// POST /api/v1/admin/tv/shows/:id/auto-want
+pub async fn set_auto_want(
     State(state): State<AppState>,
     _auth: AuthUser,
     Path(id): Path<Uuid>,
-    Json(body): Json<MonitorRequest>,
+    Json(body): Json<AutoWantRequest>,
 ) -> Result<impl IntoResponse, AppError> {
-    let mode = body.auto_want_mode.as_deref().unwrap_or("none");
-
+    let mode = body.auto_want_mode.as_str();
     if !VALID_SHOW_AUTO_WANT_MODES.contains(&mode) {
         return Err(AppError::BadRequest(format!(
             "Invalid auto_want_mode: {mode}. Must be one of: {}",
@@ -957,9 +969,9 @@ pub async fn set_monitor(
         )));
     }
 
-    let updated = tv_shows::set_monitored(&state.pool, id, body.is_monitored, mode)
+    let updated = tv_shows::set_auto_want_mode(&state.pool, id, mode)
         .await
-        .map_err(|e| AppError::Internal(format!("Failed to set monitor: {e}")))?;
+        .map_err(|e| AppError::Internal(format!("Failed to set auto-want: {e}")))?;
 
     if !updated {
         return Err(AppError::NotFound("Show not found".into()));
@@ -975,10 +987,10 @@ pub async fn set_monitor(
     .await
     {
         Ok(count) if count > 0 => {
-            info!(show_id = %id, episodes = count, "Auto-want applied immediately on monitor change");
+            info!(show_id = %id, episodes = count, "Auto-want applied immediately on change");
         }
         Err(e) => {
-            warn!(show_id = %id, error = %e, "Failed to apply auto-want on monitor change");
+            warn!(show_id = %id, error = %e, "Failed to apply auto-want on change");
         }
         _ => {}
     }
@@ -1264,7 +1276,6 @@ pub async fn get_season(
         ),
         air_date: season.air_date,
         episode_count: season.episode_count,
-        is_monitored: season.is_monitored,
         is_special: season.is_special,
         auto_want_mode: season.auto_want_mode,
         created_at: season.created_at,
@@ -1279,6 +1290,7 @@ pub async fn get_season(
             ep.watch_position_seconds = ws.position_seconds;
         }
     }
+    attach_file_summaries(&state.pool, response.episodes.iter_mut()).await?;
 
     Ok(Json(response))
 }
@@ -1492,7 +1504,9 @@ pub async fn get_episode(
         return Err(AppError::NotFound("Episode not found".into()));
     }
 
-    Ok(Json(episode_row_to_response(episode)))
+    let mut response = episode_row_to_response(episode);
+    attach_file_summaries(&state.pool, std::iter::once(&mut response)).await?;
+    Ok(Json(response))
 }
 
 // =============================================================================
@@ -1704,6 +1718,7 @@ pub async fn list_episode_files(
             languages: f.languages,
             subtitles: f.subtitles,
             source_type: f.source_type,
+            release_title: release_title(f.source_metadata.as_ref()),
             source_metadata: f.source_metadata,
             available: f.available,
             created_at: f.created_at,
@@ -2241,7 +2256,6 @@ pub async fn create_season(
         images: None,
         air_date: body.air_date,
         episode_count: body.episode_count,
-        is_monitored: true,
         is_special: body.is_special.unwrap_or(false),
         auto_want_mode: "inherit".to_string(),
     };
@@ -3414,9 +3428,25 @@ fn episode_row_to_response(ep: tv_episodes::EpisodeRow) -> EpisodeResponse {
         want_status: ep.want_status,
         watched: None,
         watch_position_seconds: None,
+        file: None,
         created_at: ep.created_at,
         updated_at: ep.updated_at,
     }
+}
+
+async fn attach_file_summaries<'a>(
+    pool: &sqlx::PgPool,
+    episodes: impl Iterator<Item = &'a mut EpisodeResponse>,
+) -> Result<(), AppError> {
+    let mut episodes: Vec<&mut EpisodeResponse> = episodes.collect();
+    let ids: Vec<Uuid> = episodes.iter().map(|e| e.id).collect();
+    let mut summaries = episode_file_summaries(pool, &ids)
+        .await
+        .map_err(|e| AppError::Internal(format!("Failed to summarise episode files: {e}")))?;
+    for episode in &mut episodes {
+        episode.file = summaries.remove(&episode.id);
+    }
+    Ok(())
 }
 
 /// Annotate episode responses with watch state data from a bulk query.
@@ -3525,7 +3555,12 @@ pub async fn search_episode_releases(
         };
 
         let season_premiere = tv_seasons::premiere(&state.pool, season.id).await;
+        let absolute = tv_episodes::absolute_numbers(&state.pool, show.id)
+            .await
+            .ok()
+            .and_then(|all| all.get(&episode.id).copied());
         nats_jobs::MediaWant::TvEpisode {
+            absolute,
             show_name: show.title.clone(),
             season: season.season_identifier.clone(),
             episode: episode.episode_identifier.clone(),
@@ -3804,11 +3839,12 @@ fn show_detail_to_response(detail: tv_shows::TvShowDetail) -> ShowDetailResponse
         kids_override: detail.kids_override,
         kids_allowed: detail.kids_allowed,
         network: detail.network,
-        is_monitored: detail.is_monitored,
         auto_want_mode: detail.auto_want_mode,
+        refresh_paused: detail.refresh_paused,
         quality_profile_id: detail.quality_profile_id,
         preferred_languages: detail.preferred_languages,
         media_root_id: detail.media_root_id,
+        alternate_titles: detail.alternate_titles,
         content_category: detail.content_category,
         sport_metadata: detail.sport_metadata,
         first_aired: detail.first_aired,
@@ -3840,7 +3876,6 @@ fn show_detail_to_response(detail: tv_shows::TvShowDetail) -> ShowDetailResponse
                     poster_url: season_poster,
                     air_date: s.air_date,
                     episode_count: s.episode_count,
-                    is_monitored: s.is_monitored,
                     is_special: s.is_special,
                     auto_want_mode: s.auto_want_mode,
                     created_at: s.created_at,
@@ -4002,18 +4037,6 @@ fn newest_unwatched_event<'a>(
     }
 }
 // =============================================================================
-// Skip Segment Manual Override
-// =============================================================================
-
-#[derive(Debug, Deserialize)]
-pub struct SkipSegmentOverride {
-    intro_start: Option<f64>,
-    intro_end: Option<f64>,
-    credits_start: Option<f64>,
-    credits_end: Option<f64>,
-}
-
-// =============================================================================
 // V2 Media Analyze + Media Cache Runs
 // =============================================================================
 
@@ -4152,62 +4175,6 @@ pub async fn run_media_analyze_season(
         Json(json!({ "enqueued": enqueued, "run_ids": run_ids })),
     )
         .into_response()
-}
-
-/// PUT /api/v1/admin/tv/episodes/files/{file_id}/skip-segments
-pub async fn set_skip_segments(
-    State(state): State<AppState>,
-    _auth: AuthUser,
-    Path(file_id): Path<Uuid>,
-    Json(body): Json<SkipSegmentOverride>,
-) -> impl IntoResponse {
-    if let (Some(start), Some(end)) = (body.intro_start, body.intro_end) {
-        let result = if start == 0.0 && end == 0.0 {
-            episode_skip_segments::suppress(&state.pool, file_id, "intro").await
-        } else {
-            episode_skip_segments::force_upsert(
-                &state.pool,
-                file_id,
-                "intro",
-                start,
-                end,
-                "manual",
-                None,
-                None,
-            )
-            .await
-            .map(|_| ())
-        };
-        if let Err(e) = result {
-            warn!(error = %e, "Failed to set intro skip segment");
-            return StatusCode::INTERNAL_SERVER_ERROR.into_response();
-        }
-    }
-
-    if let (Some(start), Some(end)) = (body.credits_start, body.credits_end) {
-        let result = if start == 0.0 && end == 0.0 {
-            episode_skip_segments::suppress(&state.pool, file_id, "credits").await
-        } else {
-            episode_skip_segments::force_upsert(
-                &state.pool,
-                file_id,
-                "credits",
-                start,
-                end,
-                "manual",
-                None,
-                None,
-            )
-            .await
-            .map(|_| ())
-        };
-        if let Err(e) = result {
-            warn!(error = %e, "Failed to set credits skip segment");
-            return StatusCode::INTERNAL_SERVER_ERROR.into_response();
-        }
-    }
-
-    StatusCode::NO_CONTENT.into_response()
 }
 
 #[derive(Debug, Serialize)]

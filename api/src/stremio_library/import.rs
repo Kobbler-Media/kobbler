@@ -100,7 +100,6 @@ async fn ensure_show(pool: &PgPool, p: &PendingImport) -> Result<Uuid, String> {
         title: p.title.clone(),
         year: p.year,
         images: poster(p),
-        is_monitored: Some(true),
         auto_want_mode: Some("none".to_string()),
         media_root_id: default_root(pool, "tv").await,
         ..Default::default()

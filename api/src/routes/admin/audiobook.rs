@@ -149,12 +149,14 @@ pub struct AudioFileResponse {
     pub file_size: i64,
     pub duration_seconds: Option<f64>,
     pub available: bool,
+    pub release_title: Option<String>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub intro_end_seconds: Option<f64>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub outro_start_seconds: Option<f64>,
     #[serde(flatten)]
     pub loudness: PlaybackLoudness,
+    pub order_manual: bool,
 }
 
 /// Return the list of audio files for a book.
@@ -186,12 +188,14 @@ pub async fn list_audio_files(
                         file_size: f.file_size,
                         duration_seconds: f.duration_seconds,
                         available: f.available,
+                        release_title: f.release_title,
                         intro_end_seconds: f.intro_end_seconds,
                         outro_start_seconds: f.outro_start_seconds,
                         loudness: PlaybackLoudness {
                             lufs: f.lufs,
                             downmix_peak_db: f.downmix_peak_db,
                         },
+                        order_manual: f.order_manual,
                     }
                 })
                 .collect();
@@ -590,10 +594,13 @@ pub struct ChapterInputRequest {
 /// Replace all chapters for a specific audio file.
 pub async fn replace_file_chapters(
     State(state): State<AppState>,
-    _auth: AuthUser,
+    auth: AuthUser,
     Path((book_id, file_id)): Path<(String, String)>,
     Json(payload): Json<Vec<ChapterInputRequest>>,
 ) -> impl IntoResponse {
+    if let Err(e) = auth.require_contributor() {
+        return e.into_response();
+    }
     let book_id = match Uuid::parse_str(&book_id) {
         Ok(id) => id,
         Err(_) => return (StatusCode::BAD_REQUEST, "invalid book id").into_response(),
@@ -644,10 +651,17 @@ pub struct UpdateChapterRequest {
 /// Update a single chapter's title and timestamps.
 pub async fn update_single_chapter(
     State(state): State<AppState>,
-    _auth: AuthUser,
-    Path((_book_id, chapter_id)): Path<(String, String)>,
+    auth: AuthUser,
+    Path((book_id, chapter_id)): Path<(String, String)>,
     Json(payload): Json<UpdateChapterRequest>,
 ) -> impl IntoResponse {
+    if let Err(e) = auth.require_contributor() {
+        return e.into_response();
+    }
+    let book_id = match Uuid::parse_str(&book_id) {
+        Ok(id) => id,
+        Err(_) => return (StatusCode::BAD_REQUEST, "invalid book id").into_response(),
+    };
     let chapter_id = match Uuid::parse_str(&chapter_id) {
         Ok(id) => id,
         Err(_) => return (StatusCode::BAD_REQUEST, "invalid chapter id").into_response(),
@@ -655,6 +669,7 @@ pub async fn update_single_chapter(
 
     match audiobook_chapters::update_chapter(
         &state.pool,
+        book_id,
         chapter_id,
         payload.title.as_deref(),
         payload.start_seconds,
@@ -662,7 +677,8 @@ pub async fn update_single_chapter(
     )
     .await
     {
-        Ok(_) => StatusCode::NO_CONTENT.into_response(),
+        Ok(true) => StatusCode::NO_CONTENT.into_response(),
+        Ok(false) => (StatusCode::NOT_FOUND, "chapter not found").into_response(),
         Err(e) => {
             error!(error = %e, "failed to update chapter");
             (StatusCode::INTERNAL_SERVER_ERROR, "database error").into_response()
@@ -673,15 +689,22 @@ pub async fn update_single_chapter(
 /// Delete a single chapter by ID.
 pub async fn delete_single_chapter(
     State(state): State<AppState>,
-    _auth: AuthUser,
-    Path((_book_id, chapter_id)): Path<(String, String)>,
+    auth: AuthUser,
+    Path((book_id, chapter_id)): Path<(String, String)>,
 ) -> impl IntoResponse {
+    if let Err(e) = auth.require_contributor() {
+        return e.into_response();
+    }
+    let book_id = match Uuid::parse_str(&book_id) {
+        Ok(id) => id,
+        Err(_) => return (StatusCode::BAD_REQUEST, "invalid book id").into_response(),
+    };
     let chapter_id = match Uuid::parse_str(&chapter_id) {
         Ok(id) => id,
         Err(_) => return (StatusCode::BAD_REQUEST, "invalid chapter id").into_response(),
     };
 
-    match audiobook_chapters::delete_chapter(&state.pool, chapter_id).await {
+    match audiobook_chapters::delete_chapter(&state.pool, book_id, chapter_id).await {
         Ok(true) => StatusCode::NO_CONTENT.into_response(),
         Ok(false) => (StatusCode::NOT_FOUND, "chapter not found").into_response(),
         Err(e) => {
@@ -709,10 +732,13 @@ pub struct GenerateChaptersResponse {
 /// Auto-generate one chapter per file for a multi-file audiobook.
 pub async fn generate_chapters(
     State(state): State<AppState>,
-    _auth: AuthUser,
+    auth: AuthUser,
     Path(book_id): Path<String>,
     Query(query): Query<GenerateChaptersQuery>,
 ) -> impl IntoResponse {
+    if let Err(e) = auth.require_contributor() {
+        return e.into_response();
+    }
     let book_id = match Uuid::parse_str(&book_id) {
         Ok(id) => id,
         Err(_) => return (StatusCode::BAD_REQUEST, "invalid book id").into_response(),
@@ -774,9 +800,12 @@ pub async fn generate_chapters(
 /// Enqueue a job to probe audio files for a book.
 pub async fn probe_audio_files(
     State(state): State<AppState>,
-    _auth: AuthUser,
+    auth: AuthUser,
     Path(book_id): Path<String>,
 ) -> impl IntoResponse {
+    if let Err(e) = auth.require_contributor() {
+        return e.into_response();
+    }
     let book_id = match Uuid::parse_str(&book_id) {
         Ok(id) => id,
         Err(_) => return (StatusCode::BAD_REQUEST, "invalid book id").into_response(),
@@ -815,10 +844,13 @@ pub struct FetchChaptersRequest {
 /// split chapters across files, and return the unified chapter list.
 pub async fn fetch_audnexus_chapters(
     State(state): State<AppState>,
-    _auth: AuthUser,
+    auth: AuthUser,
     Path(book_id): Path<String>,
     Json(payload): Json<FetchChaptersRequest>,
 ) -> impl IntoResponse {
+    if let Err(e) = auth.require_contributor() {
+        return e.into_response();
+    }
     let book_id = match Uuid::parse_str(&book_id) {
         Ok(id) => id,
         Err(_) => return (StatusCode::BAD_REQUEST, "invalid book id").into_response(),
@@ -1009,9 +1041,12 @@ pub async fn transcribe_audiobook(
 /// POST /api/v1/admin/books/{book_id}/extract-text
 pub async fn extract_ebook_text(
     State(state): State<AppState>,
-    _auth: AuthUser,
+    auth: AuthUser,
     Path(book_id): Path<String>,
 ) -> impl IntoResponse {
+    if let Err(e) = auth.require_contributor() {
+        return e.into_response();
+    }
     let book_id = match Uuid::parse_str(&book_id) {
         Ok(id) => id,
         Err(_) => return (StatusCode::BAD_REQUEST, "invalid book id").into_response(),
@@ -1040,7 +1075,10 @@ fn refresh_job_json(job: &jobs::JobStatusRow) -> serde_json::Value {
 /// Start re-transcribing every audiobook file without a transcript from the
 /// current STT config — outdated ones included — a day of audio at a time.
 /// POST /api/v1/admin/books/bulk-transcribe
-pub async fn bulk_transcribe(State(state): State<AppState>, _auth: AuthUser) -> impl IntoResponse {
+pub async fn bulk_transcribe(State(state): State<AppState>, auth: AuthUser) -> impl IntoResponse {
+    if let Err(e) = auth.require_admin() {
+        return e.into_response();
+    }
     let config = state.runtime_config.get().await;
     if config.transcript_mode == "off" {
         return (
@@ -1142,8 +1180,11 @@ pub async fn transcript_backlog(
 /// POST /api/v1/admin/books/bulk-chapter-detect
 pub async fn bulk_chapter_detect(
     State(state): State<AppState>,
-    _auth: AuthUser,
+    auth: AuthUser,
 ) -> impl IntoResponse {
+    if let Err(e) = auth.require_admin() {
+        return e.into_response();
+    }
     // Find all books with transcript segments
     let rows = sqlx::query!(
         r#"
@@ -1180,9 +1221,12 @@ pub async fn bulk_chapter_detect(
 /// POST /api/v1/admin/books/{book_id}/detect-chapters
 pub async fn detect_silence_chapters_endpoint(
     State(state): State<AppState>,
-    _auth: AuthUser,
+    auth: AuthUser,
     Path(book_id): Path<String>,
 ) -> impl IntoResponse {
+    if let Err(e) = auth.require_contributor() {
+        return e.into_response();
+    }
     let book_id = match Uuid::parse_str(&book_id) {
         Ok(id) => id,
         Err(_) => return (StatusCode::BAD_REQUEST, "invalid book id").into_response(),
@@ -1222,9 +1266,12 @@ pub async fn detect_silence_chapters_endpoint(
 /// POST /api/v1/admin/books/{book_id}/detect-text-chapters
 pub async fn detect_text_chapters_endpoint(
     State(state): State<AppState>,
-    _auth: AuthUser,
+    auth: AuthUser,
     Path(book_id): Path<String>,
 ) -> impl IntoResponse {
+    if let Err(e) = auth.require_contributor() {
+        return e.into_response();
+    }
     let book_id = match Uuid::parse_str(&book_id) {
         Ok(id) => id,
         Err(_) => return (StatusCode::BAD_REQUEST, "invalid book id").into_response(),
@@ -1245,8 +1292,11 @@ pub async fn detect_text_chapters_endpoint(
 /// POST /api/v1/admin/books/bulk-redetect-chapters
 pub async fn bulk_redetect_chapters(
     State(state): State<AppState>,
-    _auth: AuthUser,
+    auth: AuthUser,
 ) -> impl IntoResponse {
+    if let Err(e) = auth.require_admin() {
+        return e.into_response();
+    }
     let rows = sqlx::query!(
         r#"
         SELECT DISTINCT af.book_id, b.title
@@ -1284,8 +1334,11 @@ pub async fn bulk_redetect_chapters(
 /// POST /api/v1/admin/books/bulk-ebook-extract
 pub async fn bulk_ebook_extract(
     State(state): State<AppState>,
-    _auth: AuthUser,
+    auth: AuthUser,
 ) -> impl IntoResponse {
+    if let Err(e) = auth.require_admin() {
+        return e.into_response();
+    }
     let rows = sqlx::query!(
         r#"
         SELECT DISTINCT bf.book_id, b.title
@@ -1332,9 +1385,12 @@ pub struct RepairQuery {
 /// lists each damaged file and what was wrong with it.
 pub async fn repair_ebooks(
     State(state): State<AppState>,
-    _auth: AuthUser,
+    auth: AuthUser,
     Query(query): Query<RepairQuery>,
 ) -> impl IntoResponse {
+    if let Err(e) = auth.require_admin() {
+        return e.into_response();
+    }
     enqueue_repair_sweep(
         &state,
         "ebook_repair",
@@ -1352,9 +1408,12 @@ pub async fn repair_ebooks(
 /// rewrite the ones that come out different. POST /api/v1/admin/books/repair-audiobook-chapters?dry_run=true
 pub async fn repair_audiobook_chapters(
     State(state): State<AppState>,
-    _auth: AuthUser,
+    auth: AuthUser,
     Query(query): Query<RepairQuery>,
 ) -> impl IntoResponse {
+    if let Err(e) = auth.require_admin() {
+        return e.into_response();
+    }
     enqueue_repair_sweep(
         &state,
         "audiobook_chapter_repair",
@@ -1408,7 +1467,10 @@ async fn enqueue_repair_sweep(
 /// image comes back scaled to fill the screen instead of sitting at its own
 /// pixel size in the middle of the page, which is what makes maps and plates
 /// legible. The original EPUB is left exactly where it is; this only adds.
-pub async fn kepubify_synced(State(state): State<AppState>, _auth: AuthUser) -> impl IntoResponse {
+pub async fn kepubify_synced(State(state): State<AppState>, auth: AuthUser) -> impl IntoResponse {
+    if let Err(e) = auth.require_admin() {
+        return e.into_response();
+    }
     let outstanding = entitlements::list_synced_without_kepub(&state.pool)
         .await
         .map(|b| b.len())

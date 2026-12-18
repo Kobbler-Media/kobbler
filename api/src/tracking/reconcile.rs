@@ -438,7 +438,7 @@ async fn delete(
 }
 
 /// Fold a series or author into the local one carrying its canonical id, the way the
-/// manual merge does, keeping its monitoring if the survivor had none.
+/// manual merge does, keeping its want if the survivor had none.
 async fn merge(
     pool: &PgPool,
     nats: &nats_jobs::Publisher,
@@ -452,7 +452,7 @@ async fn merge(
         EntityKind::Series => {
             let members = books::get_ids_by_series(&mut *tx, from).await?;
             books::move_books_to_series(&mut *tx, from, to).await?;
-            repo::carry_monitoring(&mut *tx, kind, from, to).await?;
+            repo::carry_want(&mut *tx, kind, from, to).await?;
             series::delete(&mut *tx, from).await?;
             for &book_id in &members {
                 book_series::auto_select_primary(&mut *tx, book_id, false).await?;
@@ -463,7 +463,7 @@ async fn merge(
             authors::copy_book_links(&mut *tx, from, to).await?;
             authors::unlink_all_books(&mut *tx, from).await?;
             repo::move_discovered_books(&mut *tx, from, to).await?;
-            repo::carry_monitoring(&mut *tx, kind, from, to).await?;
+            repo::carry_want(&mut *tx, kind, from, to).await?;
             authors::delete(&mut *tx, from).await?;
             authors::get_book_ids(&mut *tx, to).await?
         }

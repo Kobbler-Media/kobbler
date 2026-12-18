@@ -221,12 +221,15 @@ pub async fn upsert(pool: &PgPool, input: AuthorInput) -> Result<Uuid> {
                 identifiers = identifiers || $4,
                 images = images || $5,
                 bio = COALESCE($6, bio),
-                is_monitored = COALESCE($7, is_monitored),
+                want_since = CASE
+                    WHEN $7::text IS NOT NULL AND $7::text != 'none' AND auto_want_mode = 'none' THEN NOW()
+                    ELSE want_since
+                END,
                 auto_want_mode = CASE
-                    WHEN $8::text IS NOT NULL AND $8::text != 'none' THEN $8::text
+                    WHEN $7::text IS NOT NULL AND $7::text != 'none' THEN $7::text
                     ELSE auto_want_mode
                 END,
-                known_book_count = COALESCE($9, known_book_count),
+                known_book_count = COALESCE($8, known_book_count),
                 updated_at = NOW()
             WHERE id = $1
             "#,
@@ -236,7 +239,6 @@ pub async fn upsert(pool: &PgPool, input: AuthorInput) -> Result<Uuid> {
             identifiers,
             images_json,
             input.bio.as_deref(),
-            input.is_monitored,
             input.auto_want_mode.as_deref(),
             input.known_book_count,
         )
@@ -250,8 +252,9 @@ pub async fn upsert(pool: &PgPool, input: AuthorInput) -> Result<Uuid> {
         sqlx::query!(
             r#"
             INSERT INTO authors (id, name, normalized_name, identifiers, images, bio,
-                                 is_monitored, auto_want_mode, known_book_count)
-            VALUES ($1, $2, $3, $4, $5, $6, COALESCE($7, FALSE), COALESCE($8, 'none'), $9)
+                                 auto_want_mode, want_since, known_book_count)
+            VALUES ($1, $2, $3, $4, $5, $6, COALESCE($7, 'none'),
+                    CASE WHEN COALESCE($7, 'none') <> 'none' THEN NOW() END, $8)
             "#,
             id,
             name,
@@ -259,7 +262,6 @@ pub async fn upsert(pool: &PgPool, input: AuthorInput) -> Result<Uuid> {
             identifiers,
             images_json,
             input.bio.as_deref(),
-            input.is_monitored,
             input.auto_want_mode.as_deref(),
             input.known_book_count,
         )
@@ -297,12 +299,15 @@ where
             identifiers = authors.identifiers || $4,
             images = authors.images || $5,
             bio = COALESCE($6, authors.bio),
-            is_monitored = COALESCE($7, authors.is_monitored),
+            want_since = CASE
+                WHEN $7::text IS NOT NULL AND $7::text != 'none' AND authors.auto_want_mode = 'none' THEN NOW()
+                ELSE authors.want_since
+            END,
             auto_want_mode = CASE
-                WHEN $8::text IS NOT NULL AND $8::text != 'none' THEN $8::text
+                WHEN $7::text IS NOT NULL AND $7::text != 'none' THEN $7::text
                 ELSE authors.auto_want_mode
             END,
-            known_book_count = COALESCE($9, authors.known_book_count),
+            known_book_count = COALESCE($8, authors.known_book_count),
             updated_at = NOW()
         WHERE id = $1
         "#,
@@ -312,7 +317,6 @@ where
         identifiers,
         images_json,
         input.bio.as_deref(),
-        input.is_monitored,
         input.auto_want_mode.as_deref(),
         input.known_book_count,
     )
@@ -322,7 +326,7 @@ where
     Ok(())
 }
 
-/// Delete orphaned authors (no book links, not monitored).
+/// Delete orphaned authors (no book links, wanting nothing).
 /// Returns IDs of deleted authors for search index cleanup.
 pub async fn delete_orphaned<'e, E>(exec: E) -> Result<Vec<Uuid>>
 where
@@ -331,7 +335,7 @@ where
     let ids = sqlx::query_scalar!(
         r#"
         DELETE FROM authors
-        WHERE is_monitored = false
+        WHERE auto_want_mode = 'none'
           AND NOT EXISTS (SELECT 1 FROM book_authors WHERE author_id = authors.id)
         RETURNING id
         "#,
@@ -442,57 +446,33 @@ where
     Ok(())
 }
 
-/// Update monitoring settings for an author.
+/// Set what an author's books want. `want_since` marks when the author started
+/// wanting, which is what "new" books are measured from: it is kept while the
+/// mode moves between wanting modes and cleared when the author stops wanting.
 ///
-/// Returns true if the author was found and updated.
-pub async fn update_monitoring<'e, E>(
-    exec: E,
-    id: Uuid,
-    is_monitored: Option<bool>,
-    auto_want_mode: Option<&str>,
-) -> Result<bool>
+/// Returns true if the author was found.
+pub async fn set_auto_want_mode<'e, E>(exec: E, id: Uuid, mode: &str) -> Result<bool>
 where
     E: Executor<'e, Database = Postgres>,
 {
-    // Build dynamic query
-    let mut updates = Vec::new();
-    let mut param_idx = 2;
+    let result = sqlx::query!(
+        r#"
+        UPDATE authors SET
+            want_since = CASE
+                WHEN $2 = 'none' THEN NULL
+                WHEN auto_want_mode = 'none' OR want_since IS NULL THEN NOW()
+                ELSE want_since
+            END,
+            auto_want_mode = $2,
+            updated_at = NOW()
+        WHERE id = $1
+        "#,
+        id,
+        mode,
+    )
+    .execute(exec)
+    .await?;
 
-    if is_monitored.is_some() {
-        updates.push(format!("is_monitored = ${}", param_idx));
-        param_idx += 1;
-    }
-    if auto_want_mode.is_some() {
-        updates.push(format!("auto_want_mode = ${}", param_idx));
-    }
-
-    if updates.is_empty() {
-        return Ok(true); // Nothing to update
-    }
-
-    // If enabling monitoring, set monitoring_started_at
-    let monitoring_started_update = if is_monitored == Some(true) {
-        ", monitoring_started_at = COALESCE(monitoring_started_at, NOW())"
-    } else {
-        ""
-    };
-
-    let query_str = format!(
-        "UPDATE authors SET {}, updated_at = NOW(){} WHERE id = $1",
-        updates.join(", "),
-        monitoring_started_update
-    );
-
-    let mut query = sqlx::query(sqlx::AssertSqlSafe(query_str.as_str())).bind(id);
-
-    if let Some(monitored) = is_monitored {
-        query = query.bind(monitored);
-    }
-    if let Some(mode) = auto_want_mode {
-        query = query.bind(mode);
-    }
-
-    let result = query.execute(exec).await?;
     Ok(result.rows_affected() > 0)
 }
 

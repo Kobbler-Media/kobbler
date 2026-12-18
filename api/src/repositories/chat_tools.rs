@@ -128,10 +128,6 @@ pub struct UpcomingEpisode {
 }
 
 /// The next episode of a show with an air date in the future.
-///
-/// Not filtered on `is_monitored`: the calendar endpoint filters that way
-/// because it is drawing a schedule of things being acquired, but "when's the
-/// next one" is a question about a show, monitored or not.
 pub async fn next_airing(pool: &PgPool, show_id: Uuid) -> Result<Option<UpcomingEpisode>> {
     let row = sqlx::query!(
         r#"

@@ -256,7 +256,7 @@ pub struct FileConfig {
 }
 
 // Default value functions for serde
-fn default_kobo_storeapi_base_url() -> String {
+pub(crate) fn default_kobo_storeapi_base_url() -> String {
     "https://storeapi.kobo.com".to_string()
 }
 fn default_kobo_mode() -> String {

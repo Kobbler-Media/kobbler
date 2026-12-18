@@ -337,6 +337,55 @@ where
     Ok(result.rows_affected() > 0)
 }
 
+/// Which editable columns an edit emptied. [`update`] keeps a column it is given
+/// `None` for, so a clear needs saying on its own.
+#[derive(Debug, Default)]
+pub struct BookClears {
+    pub description: bool,
+    pub language: bool,
+    pub publisher: bool,
+    pub pubdate: bool,
+    pub page_count: bool,
+    pub narrator: bool,
+}
+
+/// Sets the flagged columns to NULL, bumping `updated_at` only when one held a value.
+pub async fn clear_fields<'e, E>(exec: E, id: Uuid, clears: &BookClears) -> Result<bool>
+where
+    E: Executor<'e, Database = Postgres>,
+{
+    let result = sqlx::query!(
+        r#"
+        UPDATE books SET
+            description = CASE WHEN $2 THEN NULL ELSE description END,
+            language = CASE WHEN $3 THEN NULL ELSE language END,
+            publisher = CASE WHEN $4 THEN NULL ELSE publisher END,
+            pubdate = CASE WHEN $5 THEN NULL ELSE pubdate END,
+            page_count = CASE WHEN $6 THEN NULL ELSE page_count END,
+            narrator = CASE WHEN $7 THEN NULL ELSE narrator END,
+            updated_at = NOW()
+        WHERE id = $1 AND (
+            ($2 AND description IS NOT NULL)
+            OR ($3 AND language IS NOT NULL)
+            OR ($4 AND publisher IS NOT NULL)
+            OR ($5 AND pubdate IS NOT NULL)
+            OR ($6 AND page_count IS NOT NULL)
+            OR ($7 AND narrator IS NOT NULL)
+        )
+        "#,
+        id,
+        clears.description,
+        clears.language,
+        clears.publisher,
+        clears.pubdate,
+        clears.page_count,
+        clears.narrator,
+    )
+    .execute(exec)
+    .await?;
+    Ok(result.rows_affected() > 0)
+}
+
 /// Update a book's identifiers by merging with existing.
 pub async fn update_identifiers<'e, E>(exec: E, id: Uuid, identifiers: Value) -> Result<()>
 where

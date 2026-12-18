@@ -29,7 +29,6 @@ pub struct TvShowInput {
     pub rating_count: Option<i32>,
     pub content_rating: Option<String>,
     pub network: Option<String>,
-    pub is_monitored: Option<bool>,
     pub auto_want_mode: Option<String>,
     pub quality_profile_id: Option<Uuid>,
     pub preferred_languages: Option<Vec<String>>,
@@ -74,6 +73,7 @@ pub struct TvShowUpdate {
     /// Sport-specific metadata (league_id, session_types, etc.).
     pub sport_metadata: Option<Value>,
     pub streamed_at: Option<time::OffsetDateTime>,
+    pub refresh_paused: Option<bool>,
 }
 
 /// Lightweight TV show row for listings.
@@ -87,7 +87,6 @@ pub struct TvShowRow {
     pub identifiers: Value,
     pub status: Option<String>,
     pub network: Option<String>,
-    pub is_monitored: bool,
     pub auto_want_mode: String,
     pub quality_profile_id: Option<Uuid>,
     pub preferred_languages: Option<Vec<String>>,
@@ -123,11 +122,12 @@ pub struct TvShowDetail {
     pub kids_override: Option<bool>,
     pub kids_allowed: bool,
     pub network: Option<String>,
-    pub is_monitored: bool,
     pub auto_want_mode: String,
+    pub refresh_paused: bool,
     pub quality_profile_id: Option<Uuid>,
     pub preferred_languages: Option<Vec<String>>,
     pub media_root_id: Option<Uuid>,
+    pub alternate_titles: Vec<String>,
     pub first_aired: Option<time::Date>,
     pub last_aired: Option<time::Date>,
     pub next_airing: Option<time::Date>,
@@ -154,7 +154,6 @@ pub struct SeasonWithEpisodes {
     pub images: ImageMap,
     pub air_date: Option<time::Date>,
     pub episode_count: Option<i32>,
-    pub is_monitored: bool,
     pub is_special: bool,
     pub auto_want_mode: String,
     pub created_at: OffsetDateTime,
@@ -165,7 +164,7 @@ pub struct SeasonWithEpisodes {
 #[derive(Debug, Default)]
 pub struct TvShowListFilters {
     pub status: Option<String>,
-    pub monitored: Option<bool>,
+    pub wanting: Option<bool>,
     pub search: Option<String>,
     pub limit: i64,
     pub cursor_title: Option<String>,
@@ -185,9 +184,9 @@ pub struct TvShowListFilters {
     pub kids_only: bool,
 }
 
-/// Lightweight struct for monitor job.
+/// What the refresh jobs need to know about a library show.
 #[derive(Debug)]
-pub struct MonitoredShow {
+pub struct LibraryShow {
     pub id: Uuid,
     pub title: String,
     pub identifiers: Value,
@@ -244,7 +243,6 @@ fn row_to_tv_show(r: sqlx::postgres::PgRow) -> TvShowRow {
         identifiers: r.get("identifiers"),
         status: r.get("status"),
         network: r.get("network"),
-        is_monitored: r.get("is_monitored"),
         auto_want_mode: r.get("auto_want_mode"),
         quality_profile_id: r.get("quality_profile_id"),
         preferred_languages: r.get("preferred_languages"),
@@ -271,7 +269,6 @@ where
 {
     let id = Uuid::now_v7();
     let identifiers = input.identifiers.unwrap_or_else(|| serde_json::json!({}));
-    let is_monitored = input.is_monitored.unwrap_or(false);
     let auto_want_mode = input.auto_want_mode.as_deref().unwrap_or("none");
     let images = serde_json::to_value(input.images.unwrap_or_default()).unwrap_or_default();
     let rating = input.rating.map(normalize_video_rating);
@@ -285,12 +282,12 @@ where
         INSERT INTO tv_shows (id, title, sort_title, original_title, year, status,
                               description, images, identifiers,
                               genres, rating, rating_count, content_rating, network,
-                              is_monitored, auto_want_mode, quality_profile_id, preferred_languages,
+                              auto_want_mode, quality_profile_id, preferred_languages,
                               media_root_id,
                               first_aired, last_aired, next_airing, runtime, total_episode_count,
                               content_category, sport_metadata, streamed_at)
         VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14,
-                $15, $16, $17, $18, $19, $20, $21, $22, $23, $24, $25, $26, $27)
+                $15, $16, $17, $18, $19, $20, $21, $22, $23, $24, $25, $26)
         RETURNING id
         "#,
         id,
@@ -307,7 +304,6 @@ where
         input.rating_count,
         input.content_rating.as_deref(),
         input.network.as_deref(),
-        is_monitored,
         auto_want_mode,
         input.quality_profile_id,
         input.preferred_languages.as_deref(),
@@ -340,7 +336,7 @@ where
         r#"
         SELECT tv_shows.id, tv_shows.title, tv_shows.sort_title, tv_shows.year,
                tv_shows.images, tv_shows.identifiers,
-               tv_shows.status, tv_shows.network, tv_shows.is_monitored, tv_shows.auto_want_mode,
+               tv_shows.status, tv_shows.network, tv_shows.auto_want_mode,
                tv_shows.quality_profile_id, tv_shows.preferred_languages, tv_shows.alternate_titles,
                tv_shows.media_root_id,
                tv_shows.content_category, tv_shows.sport_metadata,
@@ -375,7 +371,8 @@ pub async fn get_with_details(pool: &sqlx::PgPool, id: Uuid) -> Result<Option<Tv
                description, images, identifiers,
                genres, rating, rating_count, content_rating, network,
                kids_override, kids_allowed(kids_override, content_rating) AS "kids_allowed!",
-               is_monitored, auto_want_mode, quality_profile_id, preferred_languages, media_root_id,
+               auto_want_mode, refresh_paused, quality_profile_id, preferred_languages, media_root_id,
+               alternate_titles,
                first_aired, last_aired, next_airing, runtime, total_episode_count,
                content_category, sport_metadata, streamed_at,
                created_at, updated_at
@@ -395,7 +392,7 @@ pub async fn get_with_details(pool: &sqlx::PgPool, id: Uuid) -> Result<Option<Tv
         r#"
         SELECT id, show_id, season_identifier, season_sort_order,
                title, description, images, air_date,
-               episode_count, is_monitored, is_special, auto_want_mode, created_at
+               episode_count, is_special, auto_want_mode, created_at
         FROM tv_seasons
         WHERE show_id = $1
         ORDER BY season_sort_order ASC
@@ -460,7 +457,6 @@ pub async fn get_with_details(pool: &sqlx::PgPool, id: Uuid) -> Result<Option<Tv
             images: season_images,
             air_date: sr.air_date,
             episode_count: sr.episode_count,
-            is_monitored: sr.is_monitored,
             is_special: sr.is_special,
             auto_want_mode: sr.auto_want_mode,
             created_at: sr.created_at,
@@ -489,11 +485,12 @@ pub async fn get_with_details(pool: &sqlx::PgPool, id: Uuid) -> Result<Option<Tv
         kids_override: r.kids_override,
         kids_allowed: r.kids_allowed,
         network: r.network,
-        is_monitored: r.is_monitored,
         auto_want_mode: r.auto_want_mode,
+        refresh_paused: r.refresh_paused,
         quality_profile_id: r.quality_profile_id,
         preferred_languages: r.preferred_languages,
         media_root_id: r.media_root_id,
+        alternate_titles: r.alternate_titles,
         first_aired: r.first_aired,
         last_aired: r.last_aired,
         next_airing: r.next_airing,
@@ -564,7 +561,8 @@ pub async fn get_metadata(pool: &sqlx::PgPool, id: Uuid) -> Result<Option<TvShow
                description, images, identifiers,
                genres, rating, rating_count, content_rating, network,
                kids_override, kids_allowed(kids_override, content_rating) AS "kids_allowed!",
-               is_monitored, auto_want_mode, quality_profile_id, preferred_languages, media_root_id,
+               auto_want_mode, refresh_paused, quality_profile_id, preferred_languages, media_root_id,
+               alternate_titles,
                first_aired, last_aired, next_airing, runtime, total_episode_count,
                content_category, sport_metadata, streamed_at,
                created_at, updated_at
@@ -598,11 +596,12 @@ pub async fn get_metadata(pool: &sqlx::PgPool, id: Uuid) -> Result<Option<TvShow
         kids_override: r.kids_override,
         kids_allowed: r.kids_allowed,
         network: r.network,
-        is_monitored: r.is_monitored,
         auto_want_mode: r.auto_want_mode,
+        refresh_paused: r.refresh_paused,
         quality_profile_id: r.quality_profile_id,
         preferred_languages: r.preferred_languages,
         media_root_id: r.media_root_id,
+        alternate_titles: r.alternate_titles,
         first_aired: r.first_aired,
         last_aired: r.last_aired,
         next_airing: r.next_airing,
@@ -631,8 +630,12 @@ fn push_list_filters(sql: &mut String, params: &mut Vec<String>, filters: &TvSho
         sql.push_str(&format!(" AND status = ${}", params.len()));
     }
 
-    if let Some(monitored) = filters.monitored {
-        sql.push_str(&format!(" AND is_monitored = {monitored}"));
+    if let Some(wanting) = filters.wanting {
+        sql.push_str(if wanting {
+            " AND auto_want_mode <> 'none'"
+        } else {
+            " AND auto_want_mode = 'none'"
+        });
     }
 
     if let Some(ref q) = filters.search {
@@ -709,7 +712,7 @@ where
         r#"
         SELECT tv_shows.id, tv_shows.title, tv_shows.sort_title, tv_shows.year,
                tv_shows.images, tv_shows.identifiers,
-               tv_shows.status, tv_shows.network, tv_shows.is_monitored, tv_shows.auto_want_mode,
+               tv_shows.status, tv_shows.network, tv_shows.auto_want_mode,
                tv_shows.quality_profile_id, tv_shows.preferred_languages, tv_shows.alternate_titles,
                tv_shows.media_root_id,
                tv_shows.content_category, tv_shows.sport_metadata,
@@ -773,8 +776,10 @@ where
     Ok(row.get("count"))
 }
 
-/// List all monitored shows (for monitor job).
-pub async fn list_monitored<'e, E>(exec: E) -> Result<Vec<MonitoredShow>>
+/// Library shows whose provider metadata is due a refresh. How often depends on
+/// whether the show can still change: an ended show is checked monthly, a sport
+/// league someone wants hourly (its fixtures move), anything else daily.
+pub async fn list_due_for_refresh<'e, E>(exec: E) -> Result<Vec<LibraryShow>>
 where
     E: Executor<'e, Database = Postgres>,
 {
@@ -782,7 +787,15 @@ where
         r#"
         SELECT id, title, identifiers, auto_want_mode, content_category, sport_metadata
         FROM tv_shows
-        WHERE is_monitored = TRUE
+        WHERE NOT refresh_paused
+          AND (metadata_refreshed_at IS NULL OR metadata_refreshed_at < NOW() - CASE
+                WHEN status IN ('ended', 'canceled') THEN INTERVAL '30 days'
+                -- Under the hourly schedule, so a run that started a little early
+                -- does not push the league to the one after.
+                WHEN content_category = 'sport' AND auto_want_mode <> 'none' THEN INTERVAL '50 minutes'
+                ELSE INTERVAL '1 day'
+              END)
+        ORDER BY metadata_refreshed_at ASC NULLS FIRST
         "#,
     )
     .fetch_all(exec)
@@ -790,15 +803,47 @@ where
 
     Ok(rows
         .into_iter()
-        .map(|r| MonitoredShow {
+        .map(|r| LibraryShow {
             id: r.id,
             title: r.title,
-            identifiers: r.identifiers.clone(),
+            identifiers: r.identifiers,
             auto_want_mode: r.auto_want_mode,
             content_category: r.content_category,
             sport_metadata: r.sport_metadata,
         })
         .collect())
+}
+
+/// Shows that want something, whose standing want is re-applied every hour
+/// whether or not their metadata was refreshed.
+pub async fn list_wanting_ids<'e, E>(exec: E, content_category: &str) -> Result<Vec<Uuid>>
+where
+    E: Executor<'e, Database = Postgres>,
+{
+    let ids = sqlx::query_scalar!(
+        "SELECT id FROM tv_shows WHERE auto_want_mode <> 'none' AND content_category = $1",
+        content_category,
+    )
+    .fetch_all(exec)
+    .await?;
+    Ok(ids)
+}
+
+/// Record a completed provider refresh, taking the provider's current status so
+/// the next one is scheduled by it.
+pub async fn mark_refreshed<'e, E>(exec: E, id: Uuid, status: Option<String>) -> Result<()>
+where
+    E: Executor<'e, Database = Postgres>,
+{
+    let status = normalize_show_status(status);
+    sqlx::query!(
+        "UPDATE tv_shows SET metadata_refreshed_at = NOW(), status = COALESCE($2, status) WHERE id = $1",
+        id,
+        status.as_deref(),
+    )
+    .execute(exec)
+    .await?;
+    Ok(())
 }
 
 // =============================================================================
@@ -847,6 +892,7 @@ where
             media_root_id = CASE WHEN $25 THEN $26 ELSE media_root_id END,
             alternate_titles = COALESCE($27, alternate_titles),
             streamed_at = COALESCE($28, streamed_at),
+            refresh_paused = COALESCE($29, refresh_paused),
             updated_at = NOW()
         WHERE id = $1
         "#,
@@ -878,6 +924,7 @@ where
         mr_update.flatten(),
         input.alternate_titles.as_deref(),
         input.streamed_at,
+        input.refresh_paused,
     )
     .execute(exec)
     .await?;
@@ -912,8 +959,13 @@ where
     Ok(ids)
 }
 
-/// Delete orphaned shows: not monitored or auto_want_mode='none', not
-/// debrid-streamed, no seasons remain.
+/// Delete shows nobody has any use for: no available file for any episode, no
+/// want at any level, on nobody's watchlist and never streamed. Their seasons
+/// and episodes go with them. Within a kept show the episodes stay whole — they
+/// are the listing the refresh keeps current, not leftovers.
+///
+/// The 30-minute grace covers a show whose files or want are still being
+/// attached by the job that created it.
 /// Returns IDs of deleted shows for search index cleanup.
 pub async fn delete_orphaned<'e, E>(exec: E) -> Result<Vec<Uuid>>
 where
@@ -921,11 +973,40 @@ where
 {
     let ids = sqlx::query_scalar!(
         r#"
-        DELETE FROM tv_shows
-        WHERE (is_monitored = false OR auto_want_mode = 'none')
-          AND streamed_at IS NULL
-          AND NOT EXISTS (SELECT 1 FROM tv_seasons WHERE show_id = tv_shows.id)
-        RETURNING id
+        DELETE FROM tv_shows sh
+        WHERE sh.auto_want_mode = 'none'
+          AND sh.streamed_at IS NULL
+          AND sh.created_at < NOW() - INTERVAL '30 minutes'
+          AND NOT EXISTS (
+              SELECT 1 FROM watchlist_items w WHERE w.media_type = 'show' AND w.media_id = sh.id
+          )
+          AND NOT EXISTS (
+              SELECT 1 FROM tv_seasons s
+              WHERE s.show_id = sh.id AND s.auto_want_mode NOT IN ('inherit', 'none')
+          )
+          AND NOT EXISTS (
+              SELECT 1 FROM tv_episodes e
+              JOIN tv_seasons s ON s.id = e.season_id
+              WHERE s.show_id = sh.id
+                AND (
+                    e.want_status <> 'none'
+                    OR e.updated_at > NOW() - INTERVAL '30 minutes'
+                    OR EXISTS (
+                        SELECT 1 FROM tv_episode_file_episodes tefe
+                        JOIN tv_episode_files tef ON tef.id = tefe.episode_file_id AND tef.available
+                        WHERE tefe.episode_id = e.id
+                    )
+                    OR EXISTS (
+                        SELECT 1 FROM media_root_files mrf
+                        WHERE mrf.entity_id = e.id AND mrf.entity_type = 'tv_episode' AND mrf.available
+                    )
+                    OR EXISTS (
+                        SELECT 1 FROM debrid_stream_sessions dss
+                        WHERE dss.media_id = e.id AND dss.media_type = 'episode'
+                    )
+                )
+          )
+        RETURNING sh.id
         "#,
     )
     .fetch_all(exec)
@@ -943,7 +1024,7 @@ where
         r#"
         SELECT tv_shows.id, tv_shows.title, tv_shows.sort_title, tv_shows.year,
                tv_shows.images, tv_shows.identifiers,
-               tv_shows.status, tv_shows.network, tv_shows.is_monitored, tv_shows.auto_want_mode,
+               tv_shows.status, tv_shows.network, tv_shows.auto_want_mode,
                tv_shows.quality_profile_id, tv_shows.preferred_languages, tv_shows.alternate_titles,
                tv_shows.media_root_id,
                tv_shows.content_category, tv_shows.sport_metadata,
@@ -971,7 +1052,7 @@ where
     Ok(row.map(row_to_tv_show))
 }
 
-/// Set the auto_want_mode for a show without touching its monitored flag.
+/// Set the auto_want_mode for a show.
 pub async fn set_auto_want_mode(pool: &PgPool, id: Uuid, mode: &str) -> Result<bool> {
     let result = sqlx::query!(
         "UPDATE tv_shows SET auto_want_mode = $2, updated_at = NOW() WHERE id = $1",
@@ -984,37 +1065,7 @@ pub async fn set_auto_want_mode(pool: &PgPool, id: Uuid, mode: &str) -> Result<b
     Ok(result.rows_affected() > 0)
 }
 
-/// Set a show's monitored status and auto_want_mode, cascading is_monitored
-/// to all of the show's seasons.
-pub async fn set_monitored(
-    pool: &PgPool,
-    id: Uuid,
-    monitored: bool,
-    auto_want_mode: &str,
-) -> Result<bool> {
-    let result = sqlx::query!(
-        "UPDATE tv_shows SET is_monitored = $2, auto_want_mode = $3, updated_at = NOW() WHERE id = $1",
-        id,
-        monitored,
-        auto_want_mode,
-    )
-    .execute(pool)
-    .await?;
-
-    sqlx::query!(
-        "UPDATE tv_seasons SET is_monitored = $1 WHERE show_id = $2",
-        monitored,
-        id,
-    )
-    .execute(pool)
-    .await?;
-
-    Ok(result.rows_affected() > 0)
-}
-
 /// Bulk-update shows. Only provided fields are changed; others keep existing values.
-/// When `auto_want_mode` is set to anything other than "none", `is_monitored` is
-/// automatically set to true.
 pub async fn bulk_update(
     pool: &PgPool,
     ids: &[Uuid],
@@ -1028,9 +1079,6 @@ pub async fn bulk_update(
             ", auto_want_mode = '{}'",
             mode.replace('\'', "''")
         ));
-        if mode != "none" {
-            sql.push_str(", is_monitored = TRUE");
-        }
     }
 
     match quality_profile_id {
@@ -1068,7 +1116,6 @@ pub async fn upsert_by_provider(
     if let Some(obj) = identifiers.as_object_mut() {
         obj.insert(id_key.clone(), Value::String(provider_id.to_string()));
     }
-    let is_monitored = input.is_monitored.unwrap_or(false);
     let auto_want_mode = input.auto_want_mode.as_deref().unwrap_or("none");
     let images = serde_json::to_value(input.images.unwrap_or_default()).unwrap_or_default();
     let rating = input.rating.map(normalize_video_rating);
@@ -1083,12 +1130,12 @@ pub async fn upsert_by_provider(
         INSERT INTO tv_shows (id, title, sort_title, original_title, year, status,
                               description, images, identifiers,
                               genres, rating, rating_count, content_rating, network,
-                              is_monitored, auto_want_mode, quality_profile_id, preferred_languages,
+                              auto_want_mode, quality_profile_id, preferred_languages,
                               media_root_id,
                               first_aired, last_aired, next_airing, runtime, total_episode_count,
                               content_category, sport_metadata)
         VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14,
-                $15, $16, $17, $18, $19, $20, $21, $22, $23, $24, $25, $26)
+                $15, $16, $17, $18, $19, $20, $21, $22, $23, $24, $25)
         ON CONFLICT ((identifiers->>'{id_key}'))
         DO UPDATE SET
             title = EXCLUDED.title,
@@ -1137,7 +1184,6 @@ pub async fn upsert_by_provider(
         .bind(input.rating_count)
         .bind(input.content_rating.as_deref())
         .bind(input.network.as_deref())
-        .bind(is_monitored)
         .bind(auto_want_mode)
         .bind(input.quality_profile_id)
         .bind(input.preferred_languages.as_deref())
@@ -1235,12 +1281,12 @@ pub async fn upsert_by_provider(
             INSERT INTO tv_shows (id, title, sort_title, original_title, year, status,
                                   description, images, identifiers,
                                   genres, rating, rating_count, content_rating, network,
-                                  is_monitored, auto_want_mode, quality_profile_id, preferred_languages,
+                                  auto_want_mode, quality_profile_id, preferred_languages,
                                   media_root_id,
                                   first_aired, last_aired, next_airing, runtime, total_episode_count,
                                   content_category, sport_metadata)
             VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14,
-                    $15, $16, $17, $18, $19, $20, $21, $22, $23, $24, $25, $26)
+                    $15, $16, $17, $18, $19, $20, $21, $22, $23, $24, $25)
             "#,
         )
         .bind(new_id)
@@ -1257,7 +1303,6 @@ pub async fn upsert_by_provider(
         .bind(input.rating_count)
         .bind(input.content_rating.as_deref())
         .bind(input.network.as_deref())
-        .bind(is_monitored)
         .bind(auto_want_mode)
         .bind(input.quality_profile_id)
         .bind(input.preferred_languages.as_deref())

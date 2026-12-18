@@ -1,0 +1,15 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "\n        UPDATE people SET\n            want_since = CASE\n                WHEN $2 = 'none' THEN NULL\n                WHEN auto_want_mode = 'none' OR want_since IS NULL THEN NOW()\n                ELSE want_since\n            END,\n            auto_want_mode = $2,\n            updated_at = NOW()\n        WHERE id = $1\n        ",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Text"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "0c7d16c0a262e7868a8151e894647188d2e6cd148b431fc6c2eb51151b9ea1fb"
+}

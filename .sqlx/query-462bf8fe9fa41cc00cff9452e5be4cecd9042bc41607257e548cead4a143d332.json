@@ -1,0 +1,17 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "UPDATE book_cast_characters SET\n               generic = COALESCE($3, generic),\n               edits = edits\n                   || CASE WHEN $3::boolean IS NULL THEN '{}'::jsonb\n                           ELSE jsonb_build_object('generic', $3) END\n                   || CASE WHEN $4::boolean IS NULL THEN '{}'::jsonb\n                           ELSE jsonb_build_object('pooled', $4) END\n           WHERE book_id = $1 AND id = ANY($2)",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "UuidArray",
+        "Bool",
+        "Bool"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "462bf8fe9fa41cc00cff9452e5be4cecd9042bc41607257e548cead4a143d332"
+}

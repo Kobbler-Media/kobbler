@@ -146,7 +146,7 @@
       {:else if pat.status === 'searching'}
         {@const chip = wantedPanelChip('searching')}
         <IconChip icon={chip.icon} label={chip.label} color={chip.color} />
-        <span class="status-text">Monitoring for new releases</span>
+        <span class="status-text">Searching for releases</span>
       {:else if pat.status === 'downloading'}
         {@const chip = wantedPanelChip('downloading')}
         <IconChip icon={chip.icon} label={chip.label} color={chip.color} />
@@ -162,7 +162,7 @@
       {:else if pat.status === 'paused'}
         {@const chip = wantedPanelChip('paused')}
         <IconChip icon={chip.icon} label={chip.label} color={chip.color} />
-        <span class="status-text">Monitoring paused</span>
+        <span class="status-text">Search paused</span>
       {/if}
     </div>
 

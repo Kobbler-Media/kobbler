@@ -86,5 +86,3 @@ ENV PATH=$VIRTUAL_ENV/bin:$PATH
 RUN pip install --no-cache-dir faster-whisper \
     && python3 -c "from faster_whisper import WhisperModel; WhisperModel('base.en', device='cpu', compute_type='int8')"
 
-# cargo-watch for dev hot-reload
-RUN cargo install cargo-watch

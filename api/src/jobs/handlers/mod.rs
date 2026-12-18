@@ -81,6 +81,7 @@ pub mod person_enrich;
 mod person_sync;
 mod playback_session_expiry;
 mod plex_sync;
+mod progress;
 mod proxy_log_cleanup;
 mod reader_pack;
 mod search_index;

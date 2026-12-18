@@ -7,9 +7,11 @@
 //! Download attempts are tracked in wanted_attempts with book_id.
 
 mod actions;
+mod bulk;
 mod crud;
 mod files;
 mod kobload;
+mod listing;
 mod search;
 
 // Re-export all handlers used in the router
@@ -25,6 +27,10 @@ pub use files::{get_wanted_files, ingest_selected_files, skip_wanted_review};
 
 // Kobload operations
 pub use kobload::{list_quality_profiles, test_kobload_connection, watch_callback};
+
+// Listing and bulk actions across every kind of want
+pub use bulk::bulk_wanted;
+pub use listing::list_wanted_items;
 
 // Action operations
 pub use actions::{get_wanted_status, grab_wanted_held, reject_wanted_download, search_wanted_now};

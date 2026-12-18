@@ -221,7 +221,7 @@ impl JobHandler for MediaProbeHandler {
                         trigger: crate::notifications::NotificationTrigger::OnMediaCorrupt,
                         title: "Incomplete file detected".to_string(),
                         message: format!(
-                            "{name} looks incomplete at import — {zero_blocks} of 12 sampled \
+                            "{name} looks incomplete at import, {zero_blocks} of 12 sampled \
                              blocks are empty, which is what an unfinished download leaves \
                              behind. It has not been analyzed. Path: {}",
                             full_path.display()

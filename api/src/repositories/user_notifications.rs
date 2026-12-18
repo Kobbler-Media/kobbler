@@ -195,3 +195,36 @@ where
 
     Ok(result.rows_affected())
 }
+
+// =============================================================================
+// Delete Functions
+// =============================================================================
+
+/// Delete one of a user's notifications. Returns true if it was theirs and existed.
+pub async fn delete<'e, E>(exec: E, id: Uuid, user_id: Uuid) -> Result<bool>
+where
+    E: Executor<'e, Database = Postgres>,
+{
+    let result = sqlx::query!(
+        "DELETE FROM user_notifications WHERE id = $1 AND user_id = $2",
+        id,
+        user_id,
+    )
+    .execute(exec)
+    .await?;
+    Ok(result.rows_affected() > 0)
+}
+
+/// Delete every notification a user has already read. Returns how many went.
+pub async fn delete_read<'e, E>(exec: E, user_id: Uuid) -> Result<u64>
+where
+    E: Executor<'e, Database = Postgres>,
+{
+    let result = sqlx::query!(
+        "DELETE FROM user_notifications WHERE user_id = $1 AND read = true",
+        user_id,
+    )
+    .execute(exec)
+    .await?;
+    Ok(result.rows_affected())
+}

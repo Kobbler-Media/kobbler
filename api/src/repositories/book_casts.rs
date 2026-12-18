@@ -411,6 +411,7 @@ pub async fn replace_characters(
     }
     let old = book_cast_vetting::characters(&mut *tx, book_id).await?;
     let old_voices = book_cast_vetting::voices(&mut *tx, book_id).await?;
+    let off = super::book_cast_pool::pool_off(&mut *tx, book_id).await?;
     let known: Vec<carry::Known> = old
         .iter()
         .map(|c| carry::Known {
@@ -430,7 +431,7 @@ pub async fn replace_characters(
     )
     .execute(&mut *tx)
     .await?;
-    for (character_id, from_chapter) in seed::untouched(&old, &old_voices) {
+    for (character_id, from_chapter) in seed::untouched(&old, &old_voices, &off) {
         book_cast_vetting::delete_voice(&mut *tx, character_id, from_chapter).await?;
     }
     for r in reattributed {

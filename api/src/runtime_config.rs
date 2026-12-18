@@ -230,7 +230,7 @@ impl Default for RuntimeConfig {
         Self {
             public_url: None,
             public_proxy_url: String::new(),
-            kobo_storeapi_base_url: "https://storeapi.kobo.com".to_string(),
+            kobo_storeapi_base_url: crate::file_config::default_kobo_storeapi_base_url(),
             kobo_mode: KoboMode::Merge,
             proxy_logging_enabled: true,
             proxy_log_retention_days: 7,
@@ -321,7 +321,9 @@ impl Default for RuntimeConfig {
 pub struct RuntimeConfigUpdate {
     pub public_url: Option<String>,
     pub public_proxy_url: Option<String>,
-    pub kobo_storeapi_base_url: Option<String>,
+    /// null or blank goes back to Kobo's own store.
+    #[serde(default, deserialize_with = "crate::serde_patch::double_option")]
+    pub kobo_storeapi_base_url: Option<Option<String>>,
     pub kobo_mode: Option<String>,
     pub proxy_logging_enabled: Option<bool>,
     pub proxy_log_retention_days: Option<i32>,
@@ -368,7 +370,8 @@ pub struct RuntimeConfigUpdate {
     pub cache_dir: Option<String>,
     pub transcript_mode: Option<String>,
     pub stt_service_url: Option<String>,
-    pub job_concurrency: Option<HashMap<String, u32>>,
+    /// Merged per job type; a null value drops that type's override. An empty map drops all.
+    pub job_concurrency: Option<HashMap<String, Option<u32>>>,
     pub tts_enabled: Option<bool>,
     pub tts_service_url: Option<String>,
     pub tts_service_type: Option<String>,
@@ -759,7 +762,10 @@ impl RuntimeConfigManager {
             config.public_proxy_url = v;
         }
         if let Some(v) = updates.kobo_storeapi_base_url {
-            config.kobo_storeapi_base_url = v;
+            config.kobo_storeapi_base_url = v
+                .map(|u| u.trim().to_string())
+                .filter(|u| !u.is_empty())
+                .unwrap_or_else(crate::file_config::default_kobo_storeapi_base_url);
         }
         if let Some(v) = updates.kobo_mode {
             config.kobo_mode = KoboMode::from_str(&v).unwrap_or_default();
@@ -1005,9 +1011,10 @@ impl RuntimeConfigManager {
             if map.is_empty() {
                 config.job_concurrency = None;
             } else {
-                // Validate all values are 1–32
                 for (key, val) in &map {
-                    if *val < 1 || *val > 32 {
+                    if let Some(val) = val
+                        && !(1..=32).contains(val)
+                    {
                         return Err(RuntimeConfigError::Validation(format!(
                             "job_concurrency[{key}] must be between 1 and 32, got {val}"
                         )));
@@ -1015,7 +1022,13 @@ impl RuntimeConfigManager {
                 }
                 let merged = config.job_concurrency.get_or_insert_with(HashMap::new);
                 for (key, val) in map {
-                    merged.insert(key, val);
+                    match val {
+                        Some(v) => merged.insert(key, v),
+                        None => merged.remove(&key),
+                    };
+                }
+                if merged.is_empty() {
+                    config.job_concurrency = None;
                 }
             }
         }

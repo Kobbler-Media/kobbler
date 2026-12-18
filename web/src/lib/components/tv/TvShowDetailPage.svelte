@@ -26,6 +26,7 @@
   import { getAuthState } from '#lib/stores/auth.svelte.js';
   import { formatShowStatus, formatDuration } from '#lib/utils/format.js';
   import { hasOutstandingWants } from '#lib/utils/want-status.js';
+  import { SHOW_WANT_OPTIONS, wantingLabel } from '#lib/utils/want-mode.js';
   import VideoPlayer from '#lib/components/VideoPlayer/VideoPlayer.svelte';
   import { usePlayback } from '#lib/composables/usePlayback.svelte.js';
   import { useStreamPlayback } from '#lib/composables/useStreamPlayback.svelte.js';
@@ -36,7 +37,7 @@
   interface Props {
     show: TvShow;
     syncing?: boolean;
-    onMonitorToggle: (monitored: boolean, mode: string) => void;
+    onAutoWantChange: (mode: string) => void;
     onWantAllMissing: () => void;
     onUnwantAll: () => void;
     onRefresh: () => void;
@@ -65,7 +66,7 @@
   let {
     show,
     syncing = false,
-    onMonitorToggle,
+    onAutoWantChange,
     onWantAllMissing,
     onUnwantAll,
     onRefresh,
@@ -324,24 +325,11 @@
     expandedSeasons = next;
   };
 
-  const handleMonitorChange = () => {
-    onMonitorToggle(!show.is_monitored, autoWantMode);
-  };
-
   const handleWatchlistChange = () => {
     onWatchlistToggle?.(!show.in_watchlist);
   };
 
-  const autoWantOptions = [
-    { value: 'none', label: 'None' },
-    { value: 'all', label: 'All Episodes' },
-    { value: 'new_only', label: 'New Only' },
-    { value: 'fill_gaps', label: 'Fill Gaps' }
-  ];
-
-  const handleAutoWantChange = (value: string) => {
-    onMonitorToggle(show.is_monitored, value);
-  };
+  const wanting = $derived(wantingLabel(SHOW_WANT_OPTIONS, autoWantMode));
 </script>
 
 <ContentPageView
@@ -420,11 +408,12 @@
             onSelect: handleWatchlistChange
           },
           {
-            label: show.is_monitored ? 'Monitored' : 'Monitor',
-            icon: show.is_monitored ? 'star' : 'star_outline',
-            active: show.is_monitored,
+            label: wanting ? `Wanting: ${wanting}` : 'Want this show',
+            icon: wanting ? 'star' : 'star_outline',
+            title: wanting ? 'Want nothing more' : 'Want all episodes',
+            active: !!wanting,
             pinned: true,
-            onSelect: handleMonitorChange
+            onSelect: () => onAutoWantChange(wanting ? 'none' : 'all')
           },
           { label: 'Want Missing', icon: 'library_add', onSelect: onWantAllMissing },
           anyWanted && {
@@ -446,11 +435,11 @@
             },
           onAddSeason && { label: 'Add Season', icon: 'add', onSelect: onAddSeason }
         ]}
-        menuItems={autoWantOptions.map((o) => ({
-          section: 'Auto-want',
+        menuItems={SHOW_WANT_OPTIONS.map((o) => ({
+          section: 'Want this show',
           label: o.label,
           checked: autoWantMode === o.value,
-          onSelect: () => handleAutoWantChange(o.value)
+          onSelect: () => onAutoWantChange(o.value)
         }))}
       >
         {#snippet primary()}

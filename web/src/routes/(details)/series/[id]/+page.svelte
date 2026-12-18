@@ -88,7 +88,6 @@
         image_url: data.image_url,
         description: data.description,
         total_book_count: data.total_book_count,
-        is_monitored: data.is_monitored,
         auto_want_mode: data.auto_want_mode
       });
       showMessage('Series updated');
@@ -128,36 +127,6 @@
       showMessage(e instanceof Error ? e.message : 'Failed to delete series');
     } finally {
       deleting = false;
-    }
-  };
-
-  const handleTrack = async () => {
-    if (!series) return;
-
-    saving = true;
-    try {
-      await api.updateSeriesMonitoring(series.id, { is_monitored: true });
-      showMessage('Series tracking enabled');
-      series = await api.getSeriesById(seriesId);
-    } catch {
-      showMessage('Failed to enable tracking');
-    } finally {
-      saving = false;
-    }
-  };
-
-  const handleUntrack = async () => {
-    if (!series) return;
-
-    saving = true;
-    try {
-      await api.updateSeriesMonitoring(series.id, { is_monitored: false });
-      showMessage('Series tracking disabled');
-      series = await api.getSeriesById(seriesId);
-    } catch {
-      showMessage('Failed to disable tracking');
-    } finally {
-      saving = false;
     }
   };
 
@@ -315,8 +284,6 @@
       onBack={handleBack}
       onClose={handleClose}
       onEdit={handleEdit}
-      onTrack={handleTrack}
-      onUntrack={handleUntrack}
       onRefresh={handleRefresh}
       onBookClick={handleBookClick}
       onAuthorClick={handleAuthorClick}

@@ -1,0 +1,2031 @@
+{
+	"groups": [
+		{
+			"id": "library",
+			"label": "Library",
+			"help": "Media folders, where details and artwork come from, subtitles and Discover.",
+			"path": "/settings/library",
+			"admin_only": true,
+			"aliases": [
+				"Media"
+			],
+			"sections": [
+				{
+					"id": "roots",
+					"title": "Media folders",
+					"help": "The folders kobbler scans for movies, shows, books and audiobooks.",
+					"aliases": [
+						"Media roots",
+						"Libraries",
+						"Folders",
+						"Scan",
+						"Add a folder",
+						"Naming template",
+						"Reorganise"
+					]
+				},
+				{
+					"id": "watching",
+					"title": "Watching for new files",
+					"help": "Pick up files added to your media folders without a manual scan.",
+					"aliases": [
+						"File watcher",
+						"Auto scan",
+						"Inotify"
+					],
+					"fields": [
+						{
+							"key": "watcher_enabled",
+							"label": "Watch folders for changes",
+							"help": "New and removed files show up within moments.",
+							"kind": "toggle",
+							"aliases": [
+								"watcher",
+								"file watch",
+								"inotify",
+								"auto scan"
+							]
+						},
+						{
+							"key": "watcher_scan_interval_seconds",
+							"label": "Network share check interval",
+							"help": "For network shares that cannot report changes.",
+							"kind": "number",
+							"unit": "seconds",
+							"min": 10,
+							"max": 3600,
+							"advanced": true,
+							"show_if": {
+								"key": "watcher_enabled",
+								"is": true
+							},
+							"aliases": [
+								"scan interval",
+								"watcher interval",
+								"poll interval"
+							]
+						},
+						{
+							"key": "media_root_scan_interval_seconds",
+							"label": "Full rescan interval",
+							"help": "A safety net for missed changes. Each folder can override it.",
+							"kind": "number",
+							"unit": "seconds",
+							"min": 60,
+							"max": 86400,
+							"advanced": true
+						}
+					]
+				},
+				{
+					"id": "metadata",
+					"title": "Details and artwork",
+					"help": "Online services that supply titles, covers and descriptions. Higher in a list is asked first.",
+					"aliases": [
+						"Metadata",
+						"Metadata providers",
+						"TMDB",
+						"TVDB",
+						"Hardcover",
+						"Open Library",
+						"Google Books",
+						"Covers",
+						"Posters"
+					],
+					"fields": [
+						{
+							"key": "metadata_providers_enabled",
+							"label": "Look up details automatically",
+							"help": "Fills in titles, covers and descriptions when new books arrive.",
+							"kind": "toggle",
+							"aliases": [
+								"metadata enabled",
+								"provider toggle",
+								"auto metadata"
+							]
+						},
+						{
+							"key": "book_title_suggestions_enabled",
+							"label": "Suggest popular book titles",
+							"help": "Downloads the most-read books list weekly. Needs a Hardcover key.",
+							"kind": "toggle",
+							"aliases": [
+								"autocomplete",
+								"search suggestions",
+								"hardcover titles"
+							]
+						},
+						{
+							"key": "metadata_cache_days",
+							"label": "Keep lookups for",
+							"help": "How long provider answers are reused before asking again.",
+							"kind": "number",
+							"unit": "days",
+							"min": 0,
+							"advanced": true,
+							"aliases": [
+								"metadata cache",
+								"cache days",
+								"cache duration"
+							]
+						}
+					]
+				},
+				{
+					"id": "analysis",
+					"title": "Media analysis",
+					"help": "Seek-bar previews, volume levelling, and finding intros and credits so you can skip them.",
+					"aliases": [
+						"Processing",
+						"Skip intro",
+						"Skip credits",
+						"Intro detection",
+						"Thumbnails",
+						"Loudness",
+						"Enrichment"
+					],
+					"fields": [
+						{
+							"key": "enrichment_enabled",
+							"label": "Analyse new videos and audio",
+							"help": "Makes seek-bar previews and evens out volume. Runs in the background.",
+							"kind": "toggle",
+							"aliases": [
+								"enrichment",
+								"thumbnails",
+								"lufs"
+							]
+						},
+						{
+							"key": "skip_detect_mode",
+							"label": "Find intros and credits",
+							"help": "Adds Skip intro and Skip credits buttons. Audio and video is more accurate and needs the image analysis service.",
+							"kind": "select",
+							"options": [
+								{
+									"value": "off",
+									"label": "Off"
+								},
+								{
+									"value": "audio",
+									"label": "Audio only"
+								},
+								{
+									"value": "full",
+									"label": "Audio and video"
+								}
+							],
+							"aliases": [
+								"skip detection",
+								"intro skip",
+								"credits skip",
+								"recap"
+							]
+						},
+						{
+							"key": "vision_service_url",
+							"label": "Image analysis service",
+							"help": "Used to find intros and credits by picture, and by semantic search.",
+							"kind": "text",
+							"placeholder": "http://embed-vision:8080",
+							"advanced": true,
+							"aliases": [
+								"vision service",
+								"visual analysis",
+								"embeddings",
+								"embeddinggemma"
+							]
+						},
+						{
+							"key": "text_embedding_service_url",
+							"label": "Text analysis service",
+							"help": "Optional. Speeds up semantic search. Uses the same model as the image analysis service.",
+							"kind": "text",
+							"placeholder": "http://embed-text:8080",
+							"advanced": true,
+							"aliases": [
+								"text embeddings",
+								"embed-text",
+								"semantic search"
+							]
+						}
+					]
+				},
+				{
+					"id": "subtitles",
+					"title": "Subtitles",
+					"help": "Where subtitles are found, and how forced subtitles in foreign-language films are spotted.",
+					"aliases": [
+						"Subtitle providers",
+						"OpenSubtitles",
+						"Captions",
+						"Subtitle"
+					]
+				},
+				{
+					"id": "discover",
+					"title": "Discover country",
+					"help": "Streaming availability differs by country.",
+					"aliases": [
+						"Region",
+						"Country",
+						"Discover"
+					],
+					"fields": [
+						{
+							"key": "discover_region",
+							"label": "Country",
+							"help": "Two-letter code such as US, GB or DE.",
+							"kind": "text",
+							"placeholder": "US",
+							"aliases": [
+								"region",
+								"locale"
+							]
+						}
+					]
+				},
+				{
+					"id": "discoverServices",
+					"title": "Streaming services",
+					"help": "Discover shows what is trending on the services you pick. Pick none for general trends.",
+					"aliases": [
+						"Watch providers",
+						"Netflix",
+						"Disney",
+						"Trending",
+						"Services"
+					]
+				},
+				{
+					"id": "maintenance",
+					"title": "Metadata clean-up",
+					"help": "One-off fixes after changing providers or settings.",
+					"aliases": [
+						"Cache",
+						"Cleanup",
+						"Sidecars",
+						"Clear cache",
+						"Rewrite NFO"
+					],
+					"advanced": true
+				}
+			]
+		},
+		{
+			"id": "people",
+			"label": "People and access",
+			"help": "Who can sign in, what they can do, and the apps signed in to kobbler.",
+			"path": "/settings/people",
+			"sections": [
+				{
+					"id": "users",
+					"title": "People",
+					"help": "Everyone who can sign in. Each person has their own progress, lists and devices.",
+					"aliases": [
+						"Users",
+						"Accounts",
+						"Kids",
+						"Profiles",
+						"Roles",
+						"Invite",
+						"Manager",
+						"Admin"
+					]
+				},
+				{
+					"id": "sessions",
+					"title": "Signed-in sessions",
+					"help": "Every app, TV and browser signed in to kobbler.",
+					"aliases": [
+						"Sessions",
+						"Sign out",
+						"Log out",
+						"Devices signed in"
+					]
+				},
+				{
+					"id": "tokens",
+					"title": "Upload tokens",
+					"help": "Let Kobload, Calibre and scripts send books and videos to kobbler.",
+					"aliases": [
+						"Tokens",
+						"Ingest tokens",
+						"API tokens",
+						"API keys",
+						"Calibre plugin"
+					]
+				}
+			],
+			"admin_only": true
+		},
+		{
+			"id": "playback",
+			"label": "Playback",
+			"help": "Languages, converting video, casting, Stremio and the streaming cache.",
+			"path": "/settings/playback",
+			"admin_only": true,
+			"aliases": [
+				"Playback and streaming",
+				"Streaming"
+			],
+			"sections": [
+				{
+					"id": "playback",
+					"title": "Audio and subtitle languages",
+					"help": "Which audio and subtitle tracks start automatically.",
+					"aliases": [
+						"Languages",
+						"Default language",
+						"Dubbed",
+						"Original language"
+					],
+					"fields": [
+						{
+							"key": "preferred_audio_language",
+							"label": "Audio language",
+							"help": "Matches codes like en or eng and names like english.",
+							"kind": "text",
+							"placeholder": "en",
+							"aliases": [
+								"playback language"
+							]
+						},
+						{
+							"key": "preferred_subtitle_language",
+							"label": "Subtitle language",
+							"help": "Turned on when no audio track matches.",
+							"kind": "text",
+							"placeholder": "en",
+							"aliases": [
+								"subtitles default"
+							]
+						}
+					]
+				},
+				{
+					"id": "transcoding",
+					"title": "Converting video",
+					"help": "When a device cannot play a file as it is, kobbler converts it while it plays.",
+					"aliases": [
+						"Transcode",
+						"Transcoding",
+						"Quality",
+						"Playback quality",
+						"Hardware acceleration",
+						"GPU",
+						"Bitrate",
+						"Direct play"
+					],
+					"fields": [
+						{
+							"key": "mkv_cue_trim_enabled",
+							"label": "Start large MKV files faster",
+							"help": "Helps files with dozens of subtitle tracks. Files are not changed.",
+							"kind": "toggle",
+							"advanced": true
+						},
+						{
+							"key": "hw_encoder",
+							"label": "Hardware encoder",
+							"help": "Used when a video has to be converted while it plays. Needs a server restart.",
+							"kind": "select",
+							"advanced": false,
+							"options": [
+								{
+									"value": "auto",
+									"label": "Detect automatically"
+								},
+								{
+									"value": "vaapi",
+									"label": "VAAPI (Intel, AMD)"
+								},
+								{
+									"value": "nvenc",
+									"label": "NVENC (Nvidia)"
+								},
+								{
+									"value": "none",
+									"label": "Software only"
+								}
+							],
+							"aliases": [
+								"transcode",
+								"transcoding",
+								"vaapi",
+								"nvenc",
+								"gpu encoder"
+							]
+						}
+					]
+				},
+				{
+					"id": "cast",
+					"title": "Casting",
+					"help": "Your registered Google Cast receiver, for Chromecast and Google TV.",
+					"aliases": [
+						"Cast",
+						"Chromecast",
+						"Google Cast",
+						"Google TV",
+						"Cast receiver"
+					],
+					"fields": [
+						{
+							"key": "cast_receiver_app_id",
+							"label": "Receiver app ID",
+							"help": "From the Google Cast SDK console. Register it for both video and audio devices.",
+							"kind": "text",
+							"placeholder": "ABCD1234",
+							"aliases": [
+								"chromecast",
+								"cast app",
+								"receiver id",
+								"google cast"
+							]
+						}
+					]
+				},
+				{
+					"id": "stremio",
+					"title": "Stremio",
+					"help": "Use kobbler as a Stremio addon, and show Stremio's Continue Watching at home.",
+					"aliases": [
+						"Stremio API keys",
+						"Addon",
+						"Debrid",
+						"Real-Debrid"
+					]
+				},
+				{
+					"id": "debrid",
+					"title": "Streaming cache",
+					"help": "Space used to cache streamed and debrid files on the server.",
+					"aliases": [
+						"Debrid cache",
+						"Stream cache"
+					],
+					"fields": [
+						{
+							"key": "debrid_cache_dir",
+							"label": "Cache folder",
+							"help": "Absolute path on the server. Empty uses the default.",
+							"kind": "text",
+							"advanced": true,
+							"aliases": [
+								"debrid cache",
+								"cache directory"
+							]
+						},
+						{
+							"key": "debrid_cache_max_bytes",
+							"label": "Largest cache size",
+							"help": "Oldest files are removed past this size.",
+							"kind": "number",
+							"unit": "GB",
+							"scale": 1073741824,
+							"min": 1,
+							"advanced": true,
+							"aliases": [
+								"cache size",
+								"max cache"
+							]
+						},
+						{
+							"key": "debrid_cache_ttl_secs",
+							"label": "Keep cached files for",
+							"help": "Older files can be cleaned up.",
+							"kind": "number",
+							"unit": "days",
+							"scale": 86400,
+							"min": 1,
+							"advanced": true,
+							"aliases": [
+								"cache ttl",
+								"cache expiry"
+							]
+						}
+					]
+				}
+			]
+		},
+		{
+			"id": "devices",
+			"label": "E-readers and Kobo",
+			"help": "Reading devices, Kindle delivery and Kobo sync.",
+			"path": "/settings/devices",
+			"admin_only": true,
+			"aliases": [
+				"Devices and Kobo",
+				"Devices"
+			],
+			"sections": [
+				{
+					"id": "devices",
+					"title": "E-readers",
+					"help": "Kobo, Kindle and other e-readers that get books from kobbler. Open one to see its books and activity.",
+					"aliases": [
+						"Devices",
+						"Kindle",
+						"Kobo",
+						"Readers",
+						"Send to device",
+						"Send to Kindle"
+					]
+				},
+				{
+					"id": "kobo",
+					"title": "Kobo sync",
+					"help": "How Kobo e-readers sync with kobbler.",
+					"aliases": [
+						"Kobo",
+						"Kobo proxy",
+						"Kobo store",
+						"Sync"
+					],
+					"fields": [
+						{
+							"key": "public_proxy_url",
+							"label": "Sync address for devices",
+							"help": "Full address Kobo devices use, including the /kobo path.",
+							"kind": "text",
+							"placeholder": "https://kobbler.example.com/kobo",
+							"aliases": [
+								"proxy url",
+								"kobo url",
+								"sync url",
+								"device url"
+							]
+						},
+						{
+							"key": "kobo_mode",
+							"label": "Kobo store",
+							"help": "Merge shows your library alongside Kobo store purchases.",
+							"kind": "select",
+							"options": [
+								{
+									"value": "merge",
+									"label": "Your library and the Kobo store"
+								},
+								{
+									"value": "passthrough",
+									"label": "Kobo store only"
+								},
+								{
+									"value": "local",
+									"label": "Your library only"
+								}
+							],
+							"aliases": [
+								"mode",
+								"merge",
+								"passthrough",
+								"local",
+								"proxy mode"
+							]
+						},
+						{
+							"key": "default_entitlement_mode",
+							"label": "New books go to",
+							"help": "Which devices get a book when it is added.",
+							"kind": "select",
+							"options": [
+								{
+									"value": "all_devices",
+									"label": "Every device"
+								},
+								{
+									"value": "none",
+									"label": "No device until chosen"
+								}
+							],
+							"aliases": [
+								"entitlement",
+								"device access",
+								"ebook access"
+							]
+						},
+						{
+							"key": "kobo_storeapi_base_url",
+							"label": "Kobo store API",
+							"help": "Upstream Kobo API. Devices can override it.",
+							"kind": "text",
+							"advanced": true,
+							"aliases": [
+								"store api",
+								"kobo api",
+								"upstream"
+							]
+						},
+						{
+							"key": "kobo_sync_batch_size",
+							"label": "Books per sync reply",
+							"help": "Lower it if older devices time out.",
+							"kind": "number",
+							"min": 10,
+							"max": 1000,
+							"advanced": true,
+							"aliases": [
+								"batch size",
+								"sync batch"
+							]
+						},
+						{
+							"key": "rewrite_kobo_urls",
+							"label": "Route all Kobo traffic through kobbler",
+							"help": "For debugging device requests.",
+							"kind": "toggle",
+							"advanced": true,
+							"aliases": [
+								"rewrite urls",
+								"url rewrite"
+							]
+						}
+					]
+				},
+				{
+					"id": "koboLogging",
+					"title": "Kobo request logging",
+					"help": "Record what Kobo devices send, for troubleshooting. The log is under Manage, Health.",
+					"aliases": [
+						"Proxy logs",
+						"Request log",
+						"Debug"
+					],
+					"fields": [
+						{
+							"key": "proxy_logging_enabled",
+							"label": "Log device requests",
+							"help": "The log is under Manage, Health, Kobo log.",
+							"kind": "toggle",
+							"advanced": true,
+							"aliases": [
+								"proxy logging",
+								"request logging"
+							]
+						},
+						{
+							"key": "proxy_log_retention_days",
+							"label": "Keep logs for",
+							"help": "Older entries are deleted.",
+							"kind": "number",
+							"unit": "days",
+							"min": 1,
+							"max": 365,
+							"advanced": true,
+							"aliases": [
+								"log retention",
+								"proxy logs",
+								"retention days"
+							]
+						},
+						{
+							"key": "blob_capture_enabled",
+							"label": "Keep full request bodies",
+							"help": "Uses a lot of disk. Turn on only while debugging.",
+							"kind": "toggle",
+							"advanced": true,
+							"aliases": [
+								"blob capture",
+								"debug capture"
+							]
+						}
+					]
+				}
+			]
+		},
+		{
+			"id": "downloads",
+			"label": "Downloads and import",
+			"help": "Kobload, wanted books, importing from Sonarr and Radarr, and Plex.",
+			"path": "/settings/downloads",
+			"sections": [
+				{
+					"id": "kobload",
+					"title": "Kobload connection",
+					"help": "Kobload searches indexers and runs your download clients.",
+					"aliases": [
+						"Obtain",
+						"Kobload",
+						"Indexers",
+						"Download client",
+						"Usenet",
+						"Torrents"
+					],
+					"fields": [
+						{
+							"key": "kobload_base_url",
+							"label": "Kobload address",
+							"help": "Where the Kobload API answers.",
+							"kind": "text",
+							"placeholder": "http://localhost:7080",
+							"aliases": [
+								"kobload url",
+								"download service"
+							]
+						},
+						{
+							"key": "kobload_api_key",
+							"label": "API key",
+							"help": "Create one in Kobload under Settings, API keys.",
+							"kind": "secret",
+							"aliases": [
+								"kobload key"
+							]
+						},
+						{
+							"key": "kobload_communication_mode",
+							"label": "Connection type",
+							"help": "How kobbler sends requests to Kobload.",
+							"kind": "select",
+							"advanced": true,
+							"options": [
+								{
+									"value": "nats",
+									"label": "Message bus (NATS)"
+								},
+								{
+									"value": "http",
+									"label": "HTTP"
+								}
+							],
+							"aliases": [
+								"communication mode",
+								"nats",
+								"http mode"
+							]
+						},
+						{
+							"key": "kobload_ingest_url",
+							"label": "Ingest address",
+							"help": "Where Kobload sends finished downloads.",
+							"kind": "text",
+							"placeholder": "http://kobbler:6766/api/v1/ingest/<token>",
+							"advanced": true,
+							"aliases": [
+								"ingest url",
+								"callback url"
+							]
+						}
+					]
+				},
+				{
+					"id": "wanted",
+					"title": "Wanted books",
+					"help": "How wanted books are matched to search results.",
+					"aliases": [
+						"Wanted",
+						"Book search",
+						"Match score"
+					],
+					"fields": [
+						{
+							"key": "wanted_default_provider",
+							"label": "Metadata provider",
+							"help": "Where book details come from when searching for wanted books.",
+							"kind": "select",
+							"advanced": true,
+							"options": [
+								{
+									"value": "",
+									"label": "No default"
+								},
+								{
+									"value": "hardcover",
+									"label": "Hardcover"
+								},
+								{
+									"value": "googlebooks",
+									"label": "Google Books"
+								},
+								{
+									"value": "openlibrary",
+									"label": "Open Library"
+								}
+							],
+							"aliases": [
+								"wanted provider",
+								"default provider",
+								"search provider"
+							]
+						},
+						{
+							"key": "wanted_min_score",
+							"label": "Minimum match score",
+							"help": "From 0 to 1. Higher is stricter. Empty uses the default of 0.65.",
+							"kind": "number",
+							"min": 0,
+							"max": 1,
+							"step": 0.05,
+							"advanced": true,
+							"clear_as": 0,
+							"aliases": [
+								"match score",
+								"fuzzy match",
+								"min score"
+							]
+						}
+					]
+				},
+				{
+					"id": "migration",
+					"title": "Import from Sonarr and Radarr",
+					"help": "Bring your shows and movies over, with their folders and what is still missing.",
+					"aliases": [
+						"Migration",
+						"Sonarr",
+						"Radarr",
+						"Import"
+					],
+					"fields": [
+						{
+							"key": "sonarr_url",
+							"label": "Sonarr address",
+							"help": "For example http://sonarr:8989.",
+							"kind": "text",
+							"aliases": [
+								"sonarr",
+								"sonarr url"
+							]
+						},
+						{
+							"key": "sonarr_api_key",
+							"label": "Sonarr API key",
+							"help": "Sonarr, Settings, General.",
+							"kind": "secret",
+							"aliases": [
+								"sonarr key"
+							]
+						},
+						{
+							"key": "radarr_url",
+							"label": "Radarr address",
+							"help": "For example http://radarr:7878.",
+							"kind": "text",
+							"aliases": [
+								"radarr",
+								"radarr url"
+							]
+						},
+						{
+							"key": "radarr_api_key",
+							"label": "Radarr API key",
+							"help": "Radarr, Settings, General.",
+							"kind": "secret",
+							"aliases": [
+								"radarr key"
+							]
+						}
+					]
+				},
+				{
+					"id": "plex",
+					"title": "Plex",
+					"help": "Keeps watched status and resume points in step with Plex, both ways, for each linked person.",
+					"aliases": [
+						"Plex sync",
+						"Integrations",
+						"Watched status"
+					]
+				}
+			],
+			"admin_only": true
+		},
+		{
+			"id": "livetv",
+			"label": "Live TV",
+			"help": "Tuners, the guide, pausing and recording, and IPTV sources.",
+			"path": "/settings/livetv",
+			"sections": [
+				{
+					"id": "tuners",
+					"title": "Tuners",
+					"help": "HDHomeRun tuners that bring in broadcast TV.",
+					"aliases": [
+						"HDHomeRun",
+						"Antenna",
+						"Broadcast",
+						"Channel scan",
+						"Find tuners"
+					]
+				},
+				{
+					"id": "livetvGuide",
+					"title": "Guide",
+					"help": "Where programme data and artwork come from.",
+					"aliases": [
+						"EPG",
+						"Programme guide",
+						"TV guide",
+						"SiliconDust",
+						"XMLTV"
+					],
+					"fields": [
+						{
+							"key": "livetv_guide_source",
+							"label": "Guide source",
+							"help": "The tuner feed is free and covers 48 hours.",
+							"kind": "select",
+							"options": [
+								{
+									"value": "tuner",
+									"label": "Tuner guide feed (free, 48 hours)"
+								},
+								{
+									"value": "silicondust",
+									"label": "SiliconDust DVR subscription (about $35 a year, 14 days)"
+								},
+								{
+									"value": "xmltv",
+									"label": "XMLTV grabber"
+								}
+							],
+							"aliases": [
+								"epg source",
+								"listings"
+							]
+						}
+					]
+				},
+				{
+					"id": "livetvBuffer",
+					"title": "Pause, rewind and recordings",
+					"help": "The tuner has no buffer of its own, so kobbler keeps one.",
+					"aliases": [
+						"Recording",
+						"Recordings",
+						"Buffer",
+						"Timeshift",
+						"Rewind",
+						"DVR"
+					],
+					"fields": [
+						{
+							"key": "livetv_buffer_policy",
+							"label": "Rewind buffer keeps",
+							"help": "How far back you can rewind live TV.",
+							"kind": "select",
+							"options": [
+								{
+									"value": "tune_in",
+									"label": "Everything since you tuned in"
+								},
+								{
+									"value": "rolling",
+									"label": "A rolling window"
+								},
+								{
+									"value": "programme",
+									"label": "This programme and the one before"
+								}
+							],
+							"aliases": [
+								"timeshift",
+								"pause buffer",
+								"rewind"
+							]
+						},
+						{
+							"key": "livetv_buffer_cap_hours",
+							"label": "Buffer limit",
+							"help": "Oldest buffered video is dropped past this.",
+							"kind": "select",
+							"options": [
+								{
+									"value": "1",
+									"label": "1 hour"
+								},
+								{
+									"value": "2",
+									"label": "2 hours"
+								},
+								{
+									"value": "3",
+									"label": "3 hours"
+								},
+								{
+									"value": "4",
+									"label": "4 hours"
+								},
+								{
+									"value": "6",
+									"label": "6 hours"
+								},
+								{
+									"value": "8",
+									"label": "8 hours"
+								},
+								{
+									"value": "12",
+									"label": "12 hours"
+								}
+							],
+							"aliases": [
+								"buffer size",
+								"retention"
+							]
+						},
+						{
+							"key": "livetv_buffer_thumbnails",
+							"label": "Seek-bar previews while rewinding",
+							"help": "Makes thumbnails of the buffer as it records.",
+							"kind": "toggle",
+							"advanced": true
+						},
+						{
+							"key": "livetv_clash_policy",
+							"label": "When a recording needs your tuner",
+							"help": "Recordings always win. This decides what happens to whoever is watching.",
+							"kind": "select",
+							"options": [
+								{
+									"value": "keep_playing",
+									"label": "Keep playing the buffer"
+								},
+								{
+									"value": "stop",
+									"label": "Stop playback"
+								},
+								{
+									"value": "ask",
+									"label": "Ask first"
+								}
+							],
+							"aliases": [
+								"tuner clash",
+								"conflict"
+							]
+						},
+						{
+							"key": "livetv_recording_path",
+							"label": "Recordings folder",
+							"help": "Empty follows the IPTV recordings folder.",
+							"kind": "text",
+							"placeholder": "/media/livetv",
+							"advanced": true,
+							"aliases": [
+								"dvr path",
+								"recording directory"
+							]
+						}
+					]
+				},
+				{
+					"id": "livetvAds",
+					"title": "Ad breaks",
+					"help": "Breaks are always marked on the seek bar. Choose what else happens.",
+					"aliases": [
+						"Ad detection",
+						"Commercials",
+						"Adverts",
+						"Skip ads"
+					],
+					"fields": [
+						{
+							"key": "livetv_ad_posture",
+							"label": "During a break",
+							"help": "Applies to recordings and the rewind buffer.",
+							"kind": "select",
+							"options": [
+								{
+									"value": "shade",
+									"label": "Only shade it on the seek bar"
+								},
+								{
+									"value": "button",
+									"label": "Offer a Skip button"
+								},
+								{
+									"value": "auto",
+									"label": "Skip automatically"
+								}
+							],
+							"aliases": [
+								"ads",
+								"commercials",
+								"ad skip"
+							]
+						},
+						{
+							"key": "livetv_ad_disable_genres",
+							"label": "Genres without detection",
+							"help": "Comma separated. Detection is unreliable on news and live sport.",
+							"kind": "list",
+							"placeholder": "News, Sports",
+							"advanced": true,
+							"aliases": [
+								"ad genres",
+								"news",
+								"sports"
+							]
+						},
+						{
+							"key": "livetv_ad_train_from_corrections",
+							"label": "Learn from my corrections",
+							"help": "One fix improves every future airing of that ad.",
+							"kind": "toggle",
+							"aliases": [
+								"ad training",
+								"fingerprints"
+							]
+						}
+					]
+				},
+				{
+					"id": "livetvWeb",
+					"title": "Live TV in the browser",
+					"help": "Broadcast video often needs converting before a browser can play it.",
+					"aliases": [
+						"Transcode",
+						"Deinterlace",
+						"Browser playback"
+					],
+					"fields": [
+						{
+							"key": "livetv_deinterlace_web",
+							"label": "Convert for browsers",
+							"help": "Fixes interlaced 1080i video and AC3 sound, which browsers cannot play.",
+							"kind": "toggle",
+							"aliases": [
+								"deinterlace",
+								"interlaced",
+								"combing"
+							]
+						},
+						{
+							"key": "livetv_transcode_height",
+							"label": "Converted resolution",
+							"help": "Higher looks sharper and uses more CPU.",
+							"kind": "select",
+							"advanced": true,
+							"options": [
+								{
+									"value": "480",
+									"label": "480p"
+								},
+								{
+									"value": "576",
+									"label": "576p"
+								},
+								{
+									"value": "720",
+									"label": "720p"
+								},
+								{
+									"value": "1080",
+									"label": "1080p"
+								}
+							],
+							"aliases": [
+								"resolution",
+								"transcode height"
+							]
+						}
+					]
+				},
+				{
+					"id": "iptvSources",
+					"title": "IPTV sources",
+					"help": "Services that send live channels over the internet.",
+					"aliases": [
+						"IPTV",
+						"IPTV providers",
+						"M3U",
+						"Xtream",
+						"Playlist"
+					]
+				},
+				{
+					"id": "iptv",
+					"title": "IPTV options",
+					"help": "How streams from your IPTV sources become channels.",
+					"aliases": [
+						"IPTV settings",
+						"Channel matching"
+					],
+					"fields": [
+						{
+							"key": "iptv_auto_create_channels",
+							"label": "Make channels from unmatched streams",
+							"help": "Otherwise they wait for review.",
+							"kind": "toggle",
+							"aliases": [
+								"auto create",
+								"channel creation"
+							]
+						},
+						{
+							"key": "iptv_health_check_enabled",
+							"label": "Check sources regularly",
+							"help": "Marks streams that stop working.",
+							"kind": "toggle",
+							"aliases": [
+								"health check",
+								"source monitoring"
+							]
+						},
+						{
+							"key": "iptv_language_filter",
+							"label": "Languages to import",
+							"help": "Comma separated codes such as en, fr. Empty imports all.",
+							"kind": "list",
+							"placeholder": "en, fr",
+							"advanced": true,
+							"aliases": [
+								"iptv language",
+								"channel language",
+								"language filter"
+							]
+						}
+					]
+				},
+				{
+					"id": "iptvReview",
+					"title": "Unmatched streams and hidden channels",
+					"help": "Streams that did not match a channel, and channels you hid. Managers can review these too.",
+					"aliases": [
+						"Unmatched",
+						"Hidden channels",
+						"Review streams"
+					]
+				}
+			],
+			"admin_only": true
+		},
+		{
+			"id": "search",
+			"label": "Search and assistant",
+			"help": "The search engine, the assistant, and local AI.",
+			"path": "/settings/search",
+			"admin_only": true,
+			"aliases": [
+				"Analysis and search",
+				"AI"
+			],
+			"sections": [
+				{
+					"id": "search",
+					"title": "Search engine",
+					"help": "Meilisearch powers library search and the command palette.",
+					"aliases": [
+						"Search",
+						"Meilisearch",
+						"Semantic",
+						"Reindex",
+						"Search and AI"
+					],
+					"fields": [
+						{
+							"key": "semantic_search_enabled",
+							"label": "Semantic search",
+							"help": "Match by what a title is about, not only its words. Needs the image analysis service.",
+							"kind": "toggle",
+							"aliases": [
+								"vector search",
+								"hybrid search",
+								"embeddings",
+								"summary search",
+								"poster search"
+							]
+						},
+						{
+							"key": "semantic_search_ratio",
+							"label": "Semantic weight",
+							"help": "0 is keywords only, 1 is meaning only.",
+							"kind": "number",
+							"min": 0,
+							"max": 1,
+							"step": 0.1,
+							"advanced": true,
+							"aliases": [
+								"hybrid ratio"
+							]
+						},
+						{
+							"key": "meili_url",
+							"label": "Meilisearch address",
+							"help": "Where the search server answers.",
+							"kind": "text",
+							"placeholder": "http://localhost:7700",
+							"advanced": true,
+							"aliases": [
+								"meilisearch",
+								"search url",
+								"meili"
+							]
+						},
+						{
+							"key": "meili_master_key",
+							"label": "Meilisearch master key",
+							"help": "Saving a new address or key reconnects search.",
+							"kind": "secret",
+							"advanced": true,
+							"aliases": [
+								"meili key",
+								"search key"
+							]
+						}
+					]
+				},
+				{
+					"id": "assistant",
+					"title": "Assistant",
+					"help": "Ask questions about your library in plain language.",
+					"aliases": [
+						"Chat",
+						"LLM",
+						"AI",
+						"Ask",
+						"Mistral",
+						"OpenAI",
+						"Gemini"
+					],
+					"fields": [
+						{
+							"key": "chat_enabled",
+							"label": "Turn on the assistant",
+							"help": "Adds Ask to the search palette and chat integrations.",
+							"kind": "toggle",
+							"aliases": [
+								"chat",
+								"ai chat",
+								"conversational search"
+							]
+						},
+						{
+							"key": "chat_llm_provider",
+							"label": "Language model provider",
+							"help": "Ignored while a local Koblem service is set.",
+							"kind": "select",
+							"options": [
+								{
+									"value": "",
+									"label": "None"
+								},
+								{
+									"value": "mistral",
+									"label": "Mistral"
+								},
+								{
+									"value": "gemini",
+									"label": "Gemini"
+								},
+								{
+									"value": "openai",
+									"label": "OpenAI"
+								},
+								{
+									"value": "custom",
+									"label": "Other (OpenAI compatible)"
+								}
+							],
+							"aliases": [
+								"llm provider",
+								"gemini",
+								"openai"
+							]
+						},
+						{
+							"key": "chat_llm_api_key",
+							"label": "Provider API key",
+							"help": "From your provider account.",
+							"kind": "secret",
+							"aliases": [
+								"llm key",
+								"chat key"
+							]
+						},
+						{
+							"key": "chat_llm_model",
+							"label": "Model",
+							"help": "Model name your provider expects. Empty uses its default model.",
+							"kind": "text",
+							"aliases": [
+								"llm model",
+								"chat model"
+							]
+						},
+						{
+							"key": "chat_llm_base_url",
+							"label": "Provider address",
+							"help": "Needed for Other. Empty uses the known address of the chosen provider.",
+							"kind": "text",
+							"placeholder": "https://api.example.com/v1/",
+							"advanced": true,
+							"aliases": [
+								"llm url",
+								"chat url"
+							]
+						},
+						{
+							"key": "chat_llm_thinking",
+							"label": "Thinking level",
+							"help": "Applies to the local Koblem model.",
+							"kind": "select",
+							"advanced": true,
+							"options": [
+								{
+									"value": "",
+									"label": "Automatic"
+								},
+								{
+									"value": "off",
+									"label": "Off"
+								},
+								{
+									"value": "low",
+									"label": "Low"
+								},
+								{
+									"value": "medium",
+									"label": "Medium"
+								},
+								{
+									"value": "high",
+									"label": "High"
+								}
+							]
+						}
+					]
+				},
+				{
+					"id": "koblem",
+					"title": "Local AI (Koblem)",
+					"help": "A local GPU service for the assistant, speech and analysis.",
+					"aliases": [
+						"Koblem",
+						"GPU",
+						"Local model"
+					],
+					"fields": [
+						{
+							"key": "koblem_service_url",
+							"label": "Koblem address",
+							"help": "When set, the assistant uses Koblem instead of the provider above.",
+							"kind": "text",
+							"placeholder": "http://koblem:8090",
+							"advanced": true,
+							"aliases": [
+								"koblem",
+								"local llm",
+								"llm service"
+							]
+						},
+						{
+							"key": "koblem_api_key",
+							"label": "Koblem API key",
+							"help": "Matches KOBLEM_API_KEY. Needed for streamed read-aloud.",
+							"kind": "secret",
+							"advanced": true
+						},
+						{
+							"key": "route_gpu_via_koblem",
+							"label": "Share the GPU through Koblem",
+							"help": "Vision, speech and transcription wait their turn on one shared lock.",
+							"kind": "toggle",
+							"advanced": true
+						},
+						{
+							"key": "gpu_preempt_tts",
+							"label": "Read-aloud pauses transcription",
+							"help": "Frees GPU memory for read-aloud. Turn off with plenty of VRAM.",
+							"kind": "toggle",
+							"advanced": true,
+							"aliases": [
+								"gpu preempt",
+								"gpu sharing",
+								"tts priority"
+							]
+						}
+					]
+				}
+			]
+		},
+		{
+			"id": "audio",
+			"label": "Read aloud and transcripts",
+			"help": "Text to speech for ebooks, transcripts for audio, and book tools.",
+			"path": "/settings/audio",
+			"admin_only": true,
+			"aliases": [
+				"Audio and speech",
+				"Audio",
+				"Speech"
+			],
+			"sections": [
+				{
+					"id": "tts",
+					"title": "Read aloud",
+					"help": "Text-to-speech for ebooks.",
+					"aliases": [
+						"TTS",
+						"Text to speech",
+						"Voice",
+						"Listen"
+					],
+					"fields": [
+						{
+							"key": "tts_enabled",
+							"label": "Turn on read aloud",
+							"help": "Adds a Listen button to ebooks.",
+							"kind": "toggle",
+							"aliases": [
+								"tts",
+								"text to speech",
+								"read along"
+							]
+						},
+						{
+							"key": "tts_default_voice",
+							"label": "Default voice",
+							"help": "Voice name, or several joined with + to blend them.",
+							"kind": "text",
+							"placeholder": "af_heart",
+							"aliases": [
+								"tts voice",
+								"voice id"
+							]
+						},
+						{
+							"key": "tts_default_temperature",
+							"label": "Variation",
+							"help": "From 0 to 1.5. Higher sounds livelier. Empty uses the engine default.",
+							"kind": "number",
+							"min": 0,
+							"max": 1.5,
+							"step": 0.05,
+							"clear_as": -1,
+							"aliases": [
+								"tts temperature",
+								"voice variation"
+							]
+						},
+						{
+							"key": "tts_service_url",
+							"label": "Speech service",
+							"help": "Used when not routing through Koblem. Empty uses http://tts:8880.",
+							"kind": "text",
+							"placeholder": "http://tts:8880",
+							"advanced": true,
+							"aliases": [
+								"tts url",
+								"kokoro url"
+							]
+						},
+						{
+							"key": "tts_service_type",
+							"label": "Speech engine",
+							"help": "BreezeTTS 2 is the only engine with word highlighting.",
+							"kind": "select",
+							"advanced": true,
+							"options": [
+								{
+									"value": "auto",
+									"label": "Detect automatically"
+								},
+								{
+									"value": "kokoro",
+									"label": "Kokoro"
+								},
+								{
+									"value": "chatterbox",
+									"label": "Chatterbox"
+								},
+								{
+									"value": "breeze",
+									"label": "BreezeTTS 2"
+								},
+								{
+									"value": "openai",
+									"label": "OpenAI compatible"
+								}
+							],
+							"aliases": [
+								"tts type",
+								"kokoro",
+								"chatterbox"
+							]
+						}
+					]
+				},
+				{
+					"id": "transcripts",
+					"title": "Transcripts",
+					"help": "Speech-to-text for audiobooks and videos, used by search and read-along.",
+					"aliases": [
+						"Transcription",
+						"Speech to text",
+						"STT",
+						"Whisper",
+						"Read along"
+					],
+					"fields": [
+						{
+							"key": "transcript_mode",
+							"label": "Transcribe",
+							"help": "Automatically runs when new audio arrives. Only when asked waits for you.",
+							"kind": "select",
+							"options": [
+								{
+									"value": "off",
+									"label": "Never"
+								},
+								{
+									"value": "auto",
+									"label": "Automatically"
+								},
+								{
+									"value": "manual",
+									"label": "Only when asked"
+								}
+							],
+							"aliases": [
+								"transcription",
+								"whisper",
+								"stt mode"
+							]
+						},
+						{
+							"key": "stt_service_url",
+							"label": "Speech-to-text service",
+							"help": "OpenAI-compatible transcription server.",
+							"kind": "text",
+							"placeholder": "http://stt-speaches:8000",
+							"advanced": true,
+							"aliases": [
+								"stt",
+								"speech to text",
+								"whisper url"
+							]
+						}
+					]
+				},
+				{
+					"id": "tools",
+					"title": "Book and audiobook tools",
+					"help": "Library-wide jobs. Each runs in the background.",
+					"aliases": [
+						"Chapters",
+						"Kepubify",
+						"Repair",
+						"Chapter detection",
+						"Extract ebooks"
+					]
+				}
+			]
+		},
+		{
+			"id": "notifications",
+			"label": "Notifications and chat",
+			"help": "Where news about downloads and problems is sent, and chat accounts for the assistant.",
+			"path": "/settings/notifications",
+			"sections": [
+				{
+					"id": "agents",
+					"title": "Notification services",
+					"help": "Where kobbler sends news about downloads, imports and problems.",
+					"aliases": [
+						"Notifications",
+						"Push",
+						"Alerts",
+						"Pushover",
+						"ntfy",
+						"Gotify",
+						"Email",
+						"Webhook",
+						"Notification"
+					]
+				},
+				{
+					"id": "identities",
+					"title": "Chat accounts",
+					"help": "Discord and Google Chat accounts that can talk to the assistant.",
+					"aliases": [
+						"Chat identities",
+						"Discord",
+						"Google Chat",
+						"Bot"
+					]
+				}
+			],
+			"admin_only": true
+		},
+		{
+			"id": "server",
+			"label": "Server",
+			"help": "Server address, backups, background jobs and storage.",
+			"path": "/settings/server",
+			"admin_only": true,
+			"aliases": [
+				"General",
+				"System"
+			],
+			"sections": [
+				{
+					"id": "server",
+					"title": "Server address",
+					"help": "How people and other services reach this server.",
+					"aliases": [
+						"General",
+						"Hostname",
+						"Domain",
+						"URL"
+					],
+					"fields": [
+						{
+							"key": "public_url",
+							"label": "Public address",
+							"help": "Used for links opened outside the app, such as chat citations. Include https://.",
+							"kind": "text",
+							"placeholder": "https://kobbler.example.com",
+							"aliases": [
+								"public url",
+								"base url",
+								"external url",
+								"hostname",
+								"link base"
+							]
+						}
+					]
+				},
+				{
+					"id": "backup",
+					"title": "Backup and restore",
+					"help": "A backup holds the library database, people, settings and stored covers. Media files are not included.",
+					"aliases": [
+						"Backup",
+						"Restore",
+						"Export"
+					]
+				},
+				{
+					"id": "jobs",
+					"title": "Background jobs",
+					"help": "How many of each kind of job run at the same time.",
+					"aliases": [
+						"Jobs",
+						"Job concurrency",
+						"Workers",
+						"Parallel",
+						"Queue"
+					],
+					"advanced": true
+				},
+				{
+					"id": "lists",
+					"title": "Lists",
+					"help": "How many items lists and activity feeds load at once.",
+					"aliases": [
+						"Pagination",
+						"Page size"
+					],
+					"fields": [
+						{
+							"key": "activity_limit",
+							"label": "Activity items shown",
+							"help": "Most recent events kept in activity feeds.",
+							"kind": "number",
+							"min": 10,
+							"max": 1000,
+							"advanced": true,
+							"aliases": [
+								"activity",
+								"log limit"
+							]
+						},
+						{
+							"key": "default_page_size",
+							"label": "Default page size",
+							"help": "Items per page when a client does not ask.",
+							"kind": "number",
+							"min": 10,
+							"max": 500,
+							"advanced": true,
+							"aliases": [
+								"page size",
+								"pagination",
+								"items per page"
+							]
+						},
+						{
+							"key": "max_page_size",
+							"label": "Largest page size",
+							"help": "Upper limit a client may ask for.",
+							"kind": "number",
+							"min": 50,
+							"max": 1000,
+							"advanced": true,
+							"aliases": [
+								"max page",
+								"pagination limit"
+							]
+						}
+					]
+				},
+				{
+					"id": "storage",
+					"title": "Storage and tools",
+					"help": "Folder overrides and external converters. Leave empty for the defaults.",
+					"aliases": [
+						"Storage paths",
+						"Conversion tools",
+						"Calibre",
+						"Cache folder",
+						"Disk"
+					],
+					"fields": [
+						{
+							"key": "video_storage_root",
+							"label": "Video storage folder",
+							"help": "Where imported video lands when no folder is chosen.",
+							"kind": "text",
+							"placeholder": "storage_root/video",
+							"advanced": true,
+							"aliases": [
+								"video root",
+								"video directory",
+								"video path"
+							]
+						},
+						{
+							"key": "transcode_cache_dir",
+							"label": "Transcode cache folder",
+							"help": "Temporary segments for transcoded playback.",
+							"kind": "text",
+							"placeholder": "storage_root/cache/transcode",
+							"advanced": true,
+							"aliases": [
+								"transcode cache",
+								"hls cache",
+								"segment cache"
+							]
+						},
+						{
+							"key": "cache_dir",
+							"label": "Cache folder",
+							"help": "Artwork, thumbnails and other derived files.",
+							"kind": "text",
+							"placeholder": "storage_root/cache",
+							"advanced": true,
+							"aliases": [
+								"cache",
+								"cache path",
+								"cache directory"
+							]
+						},
+						{
+							"key": "ebook_convert_path",
+							"label": "Calibre ebook-convert",
+							"help": "Only used for PDF, FB2, RTF, TXT, HTML and DOCX. Empty searches PATH.",
+							"kind": "text",
+							"placeholder": "ebook-convert",
+							"advanced": true,
+							"aliases": [
+								"ebook-convert",
+								"calibre",
+								"conversion tool"
+							]
+						},
+						{
+							"key": "ebook_meta_path",
+							"label": "Calibre ebook-meta",
+							"help": "Reads metadata from formats kobbler cannot parse itself.",
+							"kind": "text",
+							"placeholder": "ebook-meta",
+							"advanced": true,
+							"aliases": [
+								"ebook-meta",
+								"calibre meta"
+							]
+						}
+					]
+				}
+			]
+		},
+		{
+			"id": "profile",
+			"label": "Your profile",
+			"help": "Your own account, look, notifications and devices.",
+			"path": "/profile",
+			"admin_only": false,
+			"sections": [
+				{
+					"id": "you",
+					"title": "You",
+					"help": "Your name, email and picture.",
+					"aliases": [
+						"Account",
+						"Name",
+						"Email",
+						"Avatar",
+						"Picture"
+					]
+				},
+				{
+					"id": "look",
+					"title": "Look",
+					"help": "Switch between the new look and the classic one.",
+					"aliases": [
+						"Theme",
+						"Classic",
+						"New look",
+						"Appearance"
+					]
+				},
+				{
+					"id": "security",
+					"title": "Password and PIN",
+					"help": "Change your password, or set a PIN for quick profile switching.",
+					"aliases": [
+						"Password",
+						"PIN",
+						"Security"
+					]
+				},
+				{
+					"id": "alerts",
+					"title": "Notifications",
+					"help": "Which alerts you get, and push notifications on this device.",
+					"aliases": [
+						"Push",
+						"Alerts",
+						"Web push"
+					]
+				},
+				{
+					"id": "history",
+					"title": "Watch history",
+					"help": "What For you learns from, and importing what you watched on Stremio.",
+					"aliases": [
+						"Watched",
+						"History",
+						"Stremio history",
+						"For you"
+					]
+				},
+				{
+					"id": "readers",
+					"title": "Your e-readers",
+					"help": "Your own Kobo and Kindle, and sending books to them.",
+					"aliases": [
+						"Kobo",
+						"Kindle",
+						"Devices",
+						"Send to device"
+					]
+				},
+				{
+					"id": "trackers",
+					"title": "Reading trackers",
+					"help": "Sync what you read with Hardcover.",
+					"aliases": [
+						"Hardcover",
+						"Goodreads",
+						"Reading progress"
+					]
+				},
+				{
+					"id": "voices",
+					"title": "Voice presets",
+					"help": "Your own read-aloud voices.",
+					"aliases": [
+						"Voice",
+						"Read aloud",
+						"TTS"
+					]
+				},
+				{
+					"id": "memory",
+					"title": "Assistant memory",
+					"help": "What the assistant remembers about you.",
+					"aliases": [
+						"Memory",
+						"Chat memory",
+						"Facts"
+					]
+				},
+				{
+					"id": "link",
+					"title": "Link an app",
+					"help": "Sign in a TV or phone app with a code.",
+					"aliases": [
+						"Pair",
+						"TV code",
+						"Sign in app",
+						"Android TV"
+					]
+				},
+				{
+					"id": "signedin",
+					"title": "Signed-in devices",
+					"help": "Apps and browsers signed in as you.",
+					"aliases": [
+						"Sessions",
+						"Sign out",
+						"Log out"
+					]
+				}
+			]
+		}
+	]
+}

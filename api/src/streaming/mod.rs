@@ -12,6 +12,7 @@ pub mod decision;
 pub mod dlna;
 pub mod download_lane;
 pub mod download_meter;
+pub mod failure_reason;
 pub mod feed;
 pub mod language;
 pub mod loudness;

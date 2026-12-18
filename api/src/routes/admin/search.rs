@@ -74,6 +74,47 @@ pub async fn search(
 }
 
 #[derive(Debug, Deserialize)]
+pub struct SettingsSearchQuery {
+    pub q: String,
+    #[serde(default = "default_settings_limit")]
+    pub limit: usize,
+}
+
+fn default_settings_limit() -> usize {
+    20
+}
+
+/// GET /api/v1/admin/settings/search?q=...&limit=20
+///
+/// Settings, sections and groups from the settings catalogue, typo tolerant
+/// through Meilisearch. Only admins get admin-only entries; everyone gets their
+/// own profile's.
+pub async fn search_settings(
+    State(state): State<AppState>,
+    auth: AuthUser,
+    Query(query): Query<SettingsSearchQuery>,
+) -> impl IntoResponse {
+    let q = query.q.trim();
+    if q.is_empty() {
+        return (
+            StatusCode::BAD_REQUEST,
+            Json(serde_json::json!({ "error": "Search query cannot be empty" })),
+        )
+            .into_response();
+    }
+    let admin = auth.require_admin().is_ok();
+    let limit = query.limit.clamp(1, 50);
+    let hits = match state.search.search_settings(q, admin, limit).await {
+        Ok(hits) => hits,
+        Err(e) => {
+            tracing::debug!(error = %e, "Settings search fell back to the catalogue");
+            crate::settings_catalog::fallback_search(q, admin, limit)
+        }
+    };
+    Json(serde_json::json!({ "hits": hits })).into_response()
+}
+
+#[derive(Debug, Deserialize)]
 pub struct SuggestionsQuery {
     #[serde(default)]
     pub q: String,
@@ -122,7 +163,10 @@ pub async fn suggestions(
 
 /// Get search backend status.
 /// GET /api/v1/admin/search/status
-pub async fn search_status(State(state): State<AppState>, _auth: AuthUser) -> impl IntoResponse {
+pub async fn search_status(State(state): State<AppState>, auth: AuthUser) -> impl IntoResponse {
+    if let Err(e) = auth.require_admin() {
+        return e.into_response();
+    }
     let status = state.search.status().await;
     Json(status).into_response()
 }

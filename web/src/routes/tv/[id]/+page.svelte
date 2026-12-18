@@ -83,14 +83,13 @@
     lastWatchVersion = v;
   });
 
-  const handleMonitorToggle = async (monitored: boolean, mode: string) => {
+  const handleAutoWantChange = async (mode: string) => {
     if (!show) return;
     try {
-      await api.setTvShowMonitored(show.id, monitored, mode);
-      showMessage(monitored ? 'Show monitored' : 'Show unmonitored');
+      await api.setTvShowAutoWant(show.id, mode);
       await loadShow(show.id);
     } catch (e) {
-      showMessage(e instanceof Error ? e.message : 'Failed to update monitoring');
+      showMessage(e instanceof Error ? e.message : 'Failed to update what you want');
     }
   };
 
@@ -531,7 +530,7 @@
   <TvShowDetailPage
     {show}
     {syncing}
-    onMonitorToggle={handleMonitorToggle}
+    onAutoWantChange={handleAutoWantChange}
     onWatchlistToggle={handleWatchlistToggle}
     onWantAllMissing={handleWantAllMissing}
     onUnwantAll={handleUnwantAll}

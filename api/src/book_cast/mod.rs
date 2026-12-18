@@ -5,13 +5,16 @@
 pub mod bible;
 pub mod carry;
 pub mod chapters;
+pub mod duplicates;
 pub mod eta;
 pub mod llm;
 pub mod page;
 pub mod quotes;
+pub mod rank;
 pub mod resolve;
 pub mod suggest;
 pub mod voices;
+pub mod words;
 
 use std::time::Duration;
 

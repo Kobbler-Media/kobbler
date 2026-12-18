@@ -1139,14 +1139,10 @@ pub async fn update_progress(
     // Update database
     job_status::update_progress(pool, job_id, progress, result.as_ref()).await?;
 
-    // Use the job's real scheduled flag so routine jobs don't flash as active in the UI.
-    let scheduled = job_status::get_by_id(pool, job_id)
-        .await
-        .ok()
-        .flatten()
-        .is_some_and(|row| row.scheduled);
+    // The row's scheduled flag keeps routine jobs from flashing as active in the UI, and its
+    // entity lets an item's page pick out its own job.
+    let row = job_status::get_by_id(pool, job_id).await.ok().flatten();
 
-    // Broadcast progress event
     let _ = job_events.send(JobEvent {
         job_id,
         job_type: job_type.to_string(),
@@ -1155,11 +1151,11 @@ pub async fn update_progress(
         error: None,
         result: None,
         description: None,
-        entity_type: None,
-        entity_id: None,
+        entity_type: row.as_ref().and_then(|r| r.entity_type.clone()),
+        entity_id: row.as_ref().and_then(|r| r.entity_id),
         display: None,
         created_at: time::OffsetDateTime::now_utc(),
-        scheduled,
+        scheduled: row.is_some_and(|r| r.scheduled),
     });
 
     Ok(())

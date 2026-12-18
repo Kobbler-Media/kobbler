@@ -54,7 +54,7 @@ if [[ -z "${api_id}" ]]; then
   exit 1
 fi
 
-# After a volume reset, cargo watch must recompile the entire project from
+# After a volume reset, cargo run must recompile the entire project from
 # scratch (~3-5 min for a debug build). Give it plenty of time.
 max_wait=300
 echo "Waiting for API health (up to ${max_wait}s — first build after reset is slow)..."

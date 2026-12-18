@@ -226,21 +226,6 @@ pub struct UploadResponse {
 // Internal Helpers
 // ============================================================================
 
-/// Compute group key from file path (directory + base filename without extension)
-fn compute_group_key(file_path: &str) -> String {
-    use std::path::Path;
-    let path = Path::new(file_path);
-    let dir = path
-        .parent()
-        .map(|p| p.to_string_lossy())
-        .unwrap_or_default();
-    let stem = path
-        .file_stem()
-        .map(|s| s.to_string_lossy())
-        .unwrap_or_default();
-    format!("{}|{}", dir, stem)
-}
-
 /// Get format priority for sorting (lower = preferred).
 /// KEPUB is preferred since Kobo devices use it natively and it avoids conversion.
 fn format_priority(format: &str) -> u8 {
@@ -318,7 +303,7 @@ pub async fn list_ingest_queue(
                 std::collections::HashMap::new();
 
             for item in response_items {
-                let group_key = compute_group_key(&item.ingest_info.file_path);
+                let group_key = ingest_queue::group_key(&item.ingest_info.file_path);
                 groups_map.entry(group_key).or_default().push(item);
             }
 
@@ -326,8 +311,13 @@ pub async fn list_ingest_queue(
             let mut groups: Vec<IngestQueueGroupResponse> = groups_map
                 .into_iter()
                 .map(|(group_key, mut items)| {
-                    // Sort items by format priority (EPUB first)
-                    items.sort_by_key(|i| format_priority(&i.ingest_info.source_format));
+                    // A failed copy of a file can't be approved, so it never leads its row.
+                    items.sort_by_key(|i| {
+                        (
+                            format_priority(&i.ingest_info.source_format),
+                            i.ingest_status.as_deref() != Some("pending"),
+                        )
+                    });
 
                     let formats: Vec<String> = items
                         .iter()

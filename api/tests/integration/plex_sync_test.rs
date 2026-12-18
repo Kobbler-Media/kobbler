@@ -146,10 +146,10 @@ async fn linking_fetches_each_persons_own_server_token() {
     link(&server, owner, OWNER, None).await.assert_ok();
     link(&server, kid, PROTECTED, Some("0000"))
         .await
-        .assert_status(StatusCode::UNAUTHORIZED);
+        .assert_status(StatusCode::BAD_REQUEST);
     link(&server, kid, PROTECTED, None)
         .await
-        .assert_status(StatusCode::UNAUTHORIZED);
+        .assert_status(StatusCode::BAD_REQUEST);
     link(&server, kid, PROTECTED, Some(PROTECTED_PIN))
         .await
         .assert_ok();
@@ -206,7 +206,7 @@ async fn linking_fetches_each_persons_own_server_token() {
             &json!({ "base_url": mock.uri(), "token": "not-the-token" }),
         )
         .await
-        .assert_status(StatusCode::UNAUTHORIZED);
+        .assert_status(StatusCode::BAD_REQUEST);
 }
 
 #[tokio::test]

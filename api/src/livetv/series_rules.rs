@@ -278,7 +278,7 @@ pub fn evaluate(rule: &RuleSpec, airings: &[Airing], claimed: &HashSet<String>) 
             .episode_number
             .clone()
             .or_else(|| group[0].episode_title.clone())
-            .map(|s| format!("{} — {s}", group[0].title))
+            .map(|s| format!("{}: {s}", group[0].title))
             .unwrap_or_else(|| group[0].title.clone());
         let start_time = group[0].start_time;
         let key = group[0].episode_key.clone().unwrap_or_default();

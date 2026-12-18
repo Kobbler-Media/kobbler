@@ -45,8 +45,8 @@ async fn create_season(server: &TestServer, show_id: &str, season_num: i32) -> S
     let id = uuid::Uuid::now_v7();
     sqlx::query(
         r#"
-        INSERT INTO tv_seasons (id, show_id, season_identifier, season_sort_order, is_monitored, is_special)
-        VALUES ($1, $2::uuid, $3, $4, true, false)
+        INSERT INTO tv_seasons (id, show_id, season_identifier, season_sort_order, is_special)
+        VALUES ($1, $2::uuid, $3, $4, false)
         "#,
     )
     .bind(id)
@@ -363,7 +363,7 @@ async fn test_create_and_get_show() {
     resp.assert_ok();
     let json: Value = resp.json();
     assert_eq!(json["title"], "Breaking Bad");
-    assert_eq!(json["is_monitored"], false);
+    assert_eq!(json["auto_want_mode"], "none");
     assert!(json["seasons"].as_array().unwrap().is_empty());
 }
 
@@ -428,52 +428,6 @@ async fn test_delete_show() {
         .get(&format!("/api/v1/admin/tv/shows/{}", id))
         .await
         .assert_status(StatusCode::NOT_FOUND);
-}
-
-// =============================================================================
-// TV Monitor / Unmonitor
-// =============================================================================
-
-#[tokio::test]
-async fn test_monitor_and_unmonitor_show() {
-    let server = TestServer::start_api_only().await;
-    let id = create_show(&server, "Monitor Me").await;
-
-    // Monitor with auto_want
-    server
-        .admin_client()
-        .post_json(
-            &format!("/api/v1/admin/tv/shows/{}/monitor", id),
-            &json!({ "is_monitored": true, "auto_want_mode": "new_only" }),
-        )
-        .await
-        .assert_status(StatusCode::NO_CONTENT);
-
-    let resp = server
-        .admin_client()
-        .get(&format!("/api/v1/admin/tv/shows/{}", id))
-        .await;
-    resp.assert_ok();
-    let json: Value = resp.json();
-    assert_eq!(json["is_monitored"], true);
-    assert_eq!(json["auto_want_mode"], "new_only");
-
-    // Unmonitor
-    server
-        .admin_client()
-        .post_json(
-            &format!("/api/v1/admin/tv/shows/{}/monitor", id),
-            &json!({ "is_monitored": false }),
-        )
-        .await
-        .assert_status(StatusCode::NO_CONTENT);
-
-    let resp = server
-        .admin_client()
-        .get(&format!("/api/v1/admin/tv/shows/{}", id))
-        .await;
-    resp.assert_ok();
-    assert_eq!(resp.json::<Value>()["is_monitored"], false);
 }
 
 // =============================================================================

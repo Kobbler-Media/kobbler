@@ -444,7 +444,7 @@ fn passage_line(
             send(json!({
                 "type": "error",
                 "paragraph_index": ctx.index,
-                "message": "TTS stopped early — the passage was truncated mid-sentence",
+                "message": "TTS stopped early, the passage was truncated mid-sentence",
             }))
         }
         // Every error ends the read, not just the passage it landed on. A
@@ -459,7 +459,7 @@ fn passage_line(
                     status: 401 | 403, ..
                 } => {
                     error!("koblem rejected the TTS stream auth — check koblem_api_key");
-                    "koblem rejected the request — verify koblem_api_key in Search settings"
+                    "koblem rejected the request. Verify koblem_api_key in Search settings"
                         .to_string()
                 }
                 _ => {

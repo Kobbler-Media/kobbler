@@ -67,8 +67,7 @@ function convertHit(hit: SearchHit): SearchResult | null {
         id: hit.id,
         label: hit.name,
         description: `${hit.book_count} book${hit.book_count !== 1 ? 's' : ''}`,
-        imageUrl: hit.image_url ?? undefined,
-        isMonitored: hit.is_monitored
+        imageUrl: hit.image_url ?? undefined
       };
 
     case 'series':
@@ -76,8 +75,7 @@ function convertHit(hit: SearchHit): SearchResult | null {
         type: 'series',
         id: hit.id,
         label: hit.name,
-        description: `${hit.book_count} book${hit.book_count !== 1 ? 's' : ''}`,
-        isMonitored: hit.is_monitored
+        description: `${hit.book_count} book${hit.book_count !== 1 ? 's' : ''}`
       };
 
     case 'movie': {
@@ -104,8 +102,7 @@ function convertHit(hit: SearchHit): SearchResult | null {
         description: [hit.network, hit.year ? `(${hit.year})` : '', hit.status]
           .filter(Boolean)
           .join(' \u00B7 '),
-        coverUrl: hit.poster_url ?? undefined,
-        isMonitored: hit.is_monitored
+        coverUrl: hit.poster_url ?? undefined
       };
     }
 
@@ -115,8 +112,7 @@ function convertHit(hit: SearchHit): SearchResult | null {
         id: hit.id,
         label: hit.display_title,
         description: `${hit.episode_count} episode${hit.episode_count !== 1 ? 's' : ''}`,
-        coverUrl: hit.poster_url ?? undefined,
-        isMonitored: hit.is_monitored
+        coverUrl: hit.poster_url ?? undefined
       };
     }
 

@@ -8,6 +8,7 @@
   import { SearchSelect } from '@koblibs/ui';
   import SourceField from './SourceField.svelte';
   import CoverSelector from './CoverSelector.svelte';
+  import { SERIES_WANT_OPTIONS } from '#lib/utils/want-mode.js';
   import { getProviderCode, getProviderName } from '#lib/utils/format.js';
 
   type SourceValue = {
@@ -26,7 +27,6 @@
       description: string | null;
       identifiers: Record<string, string>;
       total_book_count: number | null;
-      is_monitored: boolean;
       auto_want_mode: string;
     }>;
     /** Metadata search result (for source attribution) */
@@ -74,7 +74,6 @@
   let imageUrl = $state('');
   let description = $state('');
   let totalBookCount = $state<number | null>(null);
-  let isMonitored = $state(true);
   let autoWantMode = $state('inherit');
   let identifiers = $state<IdentifierEntry[]>([]);
   let coverFile = $state<File | undefined>(undefined);
@@ -88,7 +87,6 @@
       imageUrl = selectedCoverUrl || '';
       description = series.description || '';
       totalBookCount = series.total_book_count ?? null;
-      isMonitored = series.is_monitored ?? true;
       autoWantMode = series.auto_want_mode || 'inherit';
 
       const ids = series.identifiers || {};
@@ -97,7 +95,6 @@
       name = initialData?.name || searchResult?.name || '';
       description = initialData?.description || searchResult?.description || '';
       totalBookCount = initialData?.total_book_count ?? searchResult?.book_count ?? null;
-      isMonitored = initialData?.is_monitored ?? true;
       autoWantMode = initialData?.auto_want_mode || 'inherit';
       selectedCoverUrl = initialData?.image_url || searchResult?.image_url || null;
       imageUrl = selectedCoverUrl || '';
@@ -218,15 +215,6 @@
     selectedMergeTarget = null;
   };
 
-  // Auto-want mode options (series has different options including 'inherit')
-  const autoWantOptions = [
-    { value: 'inherit', label: 'Inherit', description: "Use author's auto-want mode" },
-    { value: 'none', label: 'None', description: 'Do not auto-want any books' },
-    { value: 'new_only', label: 'New Only', description: 'Auto-want new releases only' },
-    { value: 'all', label: 'All', description: 'Auto-want all books in series' },
-    { value: 'fill_gaps', label: 'Fill Gaps', description: 'Auto-want missing books only' }
-  ];
-
   const addIdentifier = () => {
     const key = newIdKey.trim().toLowerCase();
     const value = newIdValue.trim();
@@ -256,7 +244,6 @@
       image_url: imageUrl.trim() || null,
       description: description.trim() || null,
       total_book_count: totalBookCount,
-      is_monitored: isMonitored,
       auto_want_mode: autoWantMode,
       coverFile
     });
@@ -457,30 +444,14 @@
             </div>
           {/if}
 
-          <!-- Monitoring Section -->
           <div class="field-group">
-            <span class="field-label">Monitoring</span>
-            <label class="toggle-switch">
-              <input type="checkbox" bind:checked={isMonitored} />
-              <span class="toggle-slider"></span>
-              <span class="toggle-text">Monitor for new books</span>
-            </label>
+            <label class="field-label" for="auto-want-select">Want this series</label>
+            <SearchSelect
+              id="auto-want-select"
+              items={SERIES_WANT_OPTIONS}
+              bind:value={autoWantMode}
+            />
           </div>
-
-          {#if isMonitored}
-            <div class="field-group">
-              <label class="field-label" for="auto-want-select">Auto-Want Mode</label>
-              <SearchSelect
-                id="auto-want-select"
-                placeholder="Select auto-want mode..."
-                items={autoWantOptions.map((opt) => ({
-                  value: opt.value,
-                  label: `${opt.label} - ${opt.description}`
-                }))}
-                bind:value={autoWantMode}
-              />
-            </div>
-          {/if}
         </div>
       </div>
     </div>
@@ -743,55 +714,6 @@
     font-size: 12px;
     color: var(--muted);
     font-style: italic;
-  }
-
-  .toggle-switch {
-    display: flex;
-    align-items: center;
-    gap: 10px;
-    cursor: pointer;
-    font-size: 14px;
-  }
-
-  .toggle-switch input {
-    position: absolute;
-    opacity: 0;
-    width: 0;
-    height: 0;
-  }
-
-  .toggle-slider {
-    position: relative;
-    width: 40px;
-    height: 22px;
-    background: var(--ring);
-    border-radius: 11px;
-    transition: background 0.2s;
-    flex-shrink: 0;
-  }
-
-  .toggle-slider::after {
-    content: '';
-    position: absolute;
-    width: 18px;
-    height: 18px;
-    left: 2px;
-    top: 2px;
-    background: var(--bg);
-    border-radius: 50%;
-    transition: transform 0.2s;
-  }
-
-  .toggle-switch input:checked + .toggle-slider {
-    background: var(--accent);
-  }
-
-  .toggle-switch input:checked + .toggle-slider::after {
-    transform: translateX(18px);
-  }
-
-  .toggle-text {
-    color: var(--ink);
   }
 
   .form-footer {

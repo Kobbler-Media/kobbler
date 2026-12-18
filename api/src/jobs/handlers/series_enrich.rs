@@ -203,13 +203,13 @@ impl JobHandler for SeriesEnrichHandler {
         )
         .await;
 
-        let monitoring = authors::get_series_monitoring(&self.pool, payload.series_id)
+        let inherited = authors::get_series_want(&self.pool, payload.series_id)
             .await
             .ok()
             .flatten();
 
         let effective_mode = if auto_want_mode == "inherit" {
-            monitoring
+            inherited
                 .as_ref()
                 .map(|m| m.auto_want_mode.clone())
                 .unwrap_or_else(|| "none".to_string())
@@ -217,7 +217,7 @@ impl JobHandler for SeriesEnrichHandler {
             auto_want_mode
         };
 
-        let monitoring_started_at = monitoring.and_then(|m| m.monitoring_started_at);
+        let want_since = inherited.and_then(|m| m.want_since);
 
         let mut created_count = 0;
         let mut updated_count = 0;
@@ -320,7 +320,7 @@ impl JobHandler for SeriesEnrichHandler {
                         let should_want = match effective_mode.as_str() {
                             "all" => true,
                             "fill_gaps" => true,
-                            "new_only" => match (book.release_date, monitoring_started_at) {
+                            "new_only" => match (book.release_date, want_since) {
                                 (Some(d), Some(started_at)) => {
                                     let release_dt = d.midnight().assume_utc();
                                     release_dt > started_at

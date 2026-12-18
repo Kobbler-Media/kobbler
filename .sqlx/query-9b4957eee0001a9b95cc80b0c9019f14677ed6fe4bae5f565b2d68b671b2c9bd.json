@@ -1,0 +1,15 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "UPDATE audiobook_files af SET file_index = o.ord - 1\n           FROM UNNEST($2::uuid[]) WITH ORDINALITY AS o(id, ord)\n           WHERE af.id = o.id AND af.book_id = $1",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "UuidArray"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "9b4957eee0001a9b95cc80b0c9019f14677ed6fe4bae5f565b2d68b671b2c9bd"
+}

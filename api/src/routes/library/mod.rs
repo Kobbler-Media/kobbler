@@ -13,12 +13,12 @@ mod genres;
 pub mod helpers;
 mod images;
 pub mod list_page;
-mod monitoring;
 pub mod search_download;
 mod series;
 mod shelves;
 mod stats;
 pub mod types;
+mod want_metadata;
 mod wanted;
 
 // Re-export all handlers used in the router
@@ -60,11 +60,10 @@ pub use genres::{list_genre_books, list_genres};
 // Images
 pub use images::{get_author_image, get_series_image};
 
-// Monitoring
-pub use monitoring::{
+// Want mode and metadata
+pub use want_metadata::{
     apply_author_metadata, apply_series_metadata, list_provider_link_issues,
-    refresh_author_metadata, refresh_series_metadata, update_author_monitoring,
-    update_series_monitoring,
+    refresh_author_metadata, refresh_series_metadata, set_author_auto_want, set_series_auto_want,
 };
 
 // Search & Download

@@ -126,7 +126,7 @@ fn type_response(info: &'static NotificationAgentInfo) -> NotificationTypeRespon
     }
 }
 
-/// Redact secret fields in an agent config, replacing non-empty values with "••••••".
+/// Redact secret fields in an agent config, replacing non-empty values with the mask.
 fn redact_config(config: &serde_json::Value, info: &NotificationAgentInfo) -> serde_json::Value {
     let Some(obj) = config.as_object() else {
         return config.clone();
@@ -145,7 +145,7 @@ fn redact_config(config: &serde_json::Value, info: &NotificationAgentInfo) -> se
             && let Some(s) = value.as_str()
             && !s.is_empty()
         {
-            *value = json!("••••••");
+            *value = json!(crate::secret_mask::MASK);
         }
     }
 

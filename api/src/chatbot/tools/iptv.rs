@@ -397,7 +397,7 @@ pub async fn whats_on(ctx: &Ctx<'_>, args: &Value) -> ToolOutcome {
             "truncated": total > showing,
             "channels_checked": channels.len(),
             "programmes": programmes,
-            "note": "Times are local. Use a programme_id from this list if they ask to record one — \
+            "note": "Times are local. Use a programme_id from this list if they ask to record one, \
                      never make one up.",
         }),
         match named {
@@ -459,7 +459,7 @@ async fn empty_guide(
             "none",
             format!(
                 "There is no guide data for {which} at all, so I cannot tell what is on. Say that \
-                 it is the listings that are missing — do not say nothing is on."
+                 it is the listings that are missing. Do not say nothing is on."
             ),
         ),
         _ => (
@@ -577,14 +577,14 @@ async fn subject(
     if let Some(raw) = arg_str(args, "programme_id") {
         let Ok(id) = raw.parse::<Uuid>() else {
             return Err(ToolOutcome::failed(
-                "that is not a programme_id from a whats_on result — call whats_on and use the \
+                "that is not a programme_id from a whats_on result. Call whats_on and use the \
                  programme_id it gives you",
             ));
         };
         return match programme_by_id(ctx.state, id).await {
             Err(e) => Err(ToolOutcome::failed(e)),
             Ok(None) => Err(ToolOutcome::failed(
-                "that programme is no longer in the guide — call whats_on again and use a fresh \
+                "that programme is no longer in the guide. Call whats_on again and use a fresh \
                  programme_id",
             )),
             Ok(Some(p)) => Ok(p),
@@ -682,7 +682,7 @@ pub async fn record_this(ctx: &Ctx<'_>, args: &Value) -> ToolOutcome {
                 "title": programme.title,
                 "channel": programme.channel,
                 "note": format!(
-                    "'{}' finished at {}. Live TV cannot be recorded after the fact — say so, and \
+                    "'{}' finished at {}. Live TV cannot be recorded after the fact. Say so, and \
                      offer to record the next showing if they want.",
                     programme.title,
                     spoken(programme.stop_time, now, offset)
@@ -722,7 +722,7 @@ pub async fn record_this(ctx: &Ctx<'_>, args: &Value) -> ToolOutcome {
                     "channel": programme.channel,
                     "starts": spoken(programme.start_time, now, offset),
                     "say": format!(
-                        "That one's already set to record — {} on {} at {}.",
+                        "That one's already set to record: {} on {} at {}.",
                         programme.title,
                         programme.channel,
                         spoken(programme.start_time, now, offset)
@@ -761,11 +761,11 @@ pub async fn record_this(ctx: &Ctx<'_>, args: &Value) -> ToolOutcome {
     // branch, not a decoration on it.
     let say = match on_now {
         true => format!(
-            "Recording {} on {} now — it runs until {ends}.",
+            "Recording {} on {} now. It runs until {ends}.",
             row.title, programme.channel
         ),
         false => format!(
-            "That's set — I'll record {} on {} from {starts} to {ends}.",
+            "That's set. I'll record {} on {} from {starts} to {ends}.",
             row.title, programme.channel
         ),
     };

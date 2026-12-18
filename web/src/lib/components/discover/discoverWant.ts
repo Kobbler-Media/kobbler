@@ -3,7 +3,7 @@ import {
   createBook,
   createMovie,
   createTvShow,
-  setTvShowMonitored,
+  setTvShowAutoWant,
   wantDiscoverEpisode,
   wantMovie
 } from '#lib/api/client.js';
@@ -39,7 +39,7 @@ export async function wantDiscoverItem(mediaType: string, item: DiscoverItem): P
         genres: item.genres,
         network: item.network
       });
-      await setTvShowMonitored(id, true, 'all');
+      await setTvShowAutoWant(id, 'all');
       return `/tv/${id}`;
     }
     default: {

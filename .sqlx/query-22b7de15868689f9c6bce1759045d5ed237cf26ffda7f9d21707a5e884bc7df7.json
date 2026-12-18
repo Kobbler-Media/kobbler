@@ -1,0 +1,71 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "\n        SELECT id, identifiers->>'hardcover' as hardcover_id, name, auto_want_mode, want_since\n        FROM authors\n        WHERE identifiers->>'hardcover' IS NOT NULL\n          AND (next_metadata_refresh_at IS NULL OR next_metadata_refresh_at <= NOW())\n        ORDER BY last_metadata_refresh_at ASC NULLS FIRST\n        LIMIT $1\n        ",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "id",
+        "type_info": "Uuid",
+        "origin": {
+          "Table": {
+            "table": "authors",
+            "name": "id"
+          }
+        }
+      },
+      {
+        "ordinal": 1,
+        "name": "hardcover_id",
+        "type_info": "Text",
+        "origin": "Expression"
+      },
+      {
+        "ordinal": 2,
+        "name": "name",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "authors",
+            "name": "name"
+          }
+        }
+      },
+      {
+        "ordinal": 3,
+        "name": "auto_want_mode",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "authors",
+            "name": "auto_want_mode"
+          }
+        }
+      },
+      {
+        "ordinal": 4,
+        "name": "want_since",
+        "type_info": "Timestamptz",
+        "origin": {
+          "Table": {
+            "table": "authors",
+            "name": "want_since"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Int8"
+      ]
+    },
+    "nullable": [
+      false,
+      null,
+      false,
+      false,
+      true
+    ]
+  },
+  "hash": "22b7de15868689f9c6bce1759045d5ed237cf26ffda7f9d21707a5e884bc7df7"
+}

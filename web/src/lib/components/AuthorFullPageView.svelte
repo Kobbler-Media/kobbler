@@ -11,6 +11,7 @@
   import ContentPageView from './ContentPageView.svelte';
   import MetaLine from './shared/MetaLine.svelte';
   import IdentifierLinks from './IdentifierLinks.svelte';
+  import { AUTHOR_WANT_OPTIONS } from '#lib/utils/want-mode.js';
 
   interface Props {
     author: AuthorSummary;
@@ -20,8 +21,6 @@
     onBack?: () => void;
     onClose: () => void;
     onEdit: () => void;
-    onTrack?: () => void;
-    onUntrack?: () => void;
     onRefresh?: () => void;
     onBookClick?: (book: Book) => void;
     onSeriesClick?: (seriesId: string) => void;
@@ -39,8 +38,6 @@
     onBack,
     onClose,
     onEdit,
-    onTrack,
-    onUntrack,
     onRefresh,
     onBookClick,
     onSeriesClick,
@@ -75,13 +72,6 @@
     status === 'ingesting' ||
     status === 'watching';
 
-  // Auto-want state (interactive segmented toggle)
-  const autoWantModes = [
-    { value: 'none', label: 'None' },
-    { value: 'new_only', label: 'New' },
-    { value: 'all', label: 'All' }
-  ] as const;
-
   let localAutoWantMode = $state<string | undefined>(undefined);
   let updatingAutoWant = $state(false);
   const effectiveAutoWantMode = $derived(localAutoWantMode ?? author.auto_want_mode ?? 'none');
@@ -89,34 +79,15 @@
   const handleAutoWantModeChange = async (value: string) => {
     if (value === effectiveAutoWantMode) return;
 
-    if (value !== 'none' && !author.is_monitored) {
-      // Auto-enable monitoring when setting a non-none mode
-      updatingAutoWant = true;
-      try {
-        await api.updateAuthorMonitoring(author.id, {
-          is_monitored: true,
-          auto_want_mode: value
-        });
-        localAutoWantMode = value;
-        onRefresh?.();
-      } catch (e) {
-        console.error('Failed to enable monitoring:', e);
-      } finally {
-        updatingAutoWant = false;
-      }
-    } else {
-      localAutoWantMode = value;
-      updatingAutoWant = true;
-      try {
-        await api.updateAuthorMonitoring(author.id, {
-          auto_want_mode: value
-        });
-      } catch (e) {
-        console.error('Failed to update auto-want mode:', e);
-        localAutoWantMode = undefined;
-      } finally {
-        updatingAutoWant = false;
-      }
+    localAutoWantMode = value;
+    updatingAutoWant = true;
+    try {
+      await api.updateAuthorAutoWant(author.id, value);
+    } catch (e) {
+      console.error('Failed to update auto-want mode:', e);
+      localAutoWantMode = undefined;
+    } finally {
+      updatingAutoWant = false;
     }
   };
 
@@ -230,19 +201,6 @@
         />
       </div>
     {/snippet}
-
-    {#snippet actions()}
-      <button
-        type="button"
-        class="monitored-pill"
-        class:inactive={!author.is_monitored}
-        onclick={author.is_monitored ? onUntrack : onTrack}
-      >
-        <span class="material-icons-outlined">{author.is_monitored ? 'star' : 'star_outline'}</span>
-        {author.is_monitored ? 'Monitored' : 'Monitor'}
-      </button>
-    {/snippet}
-
     {#snippet extraContent()}
       <div class="hero-identifiers">
         <div class="id-cloud">
@@ -450,9 +408,9 @@
         </div>
 
         <div class="auto-want-row">
-          <span class="auto-want-label">Auto-want</span>
+          <span class="auto-want-label">Want this author's books</span>
           <div class="segmented-toggle" class:disabled={updatingAutoWant}>
-            {#each autoWantModes as mode (mode.value)}
+            {#each AUTHOR_WANT_OPTIONS as mode (mode.value)}
               <button
                 type="button"
                 class="segment"
@@ -481,32 +439,6 @@
   .card-section.accent-border {
     border-color: var(--accent);
     background: linear-gradient(to bottom right, var(--card), var(--bg-2));
-  }
-
-  .monitored-pill {
-    display: inline-flex;
-    align-items: center;
-    gap: 6px;
-    background: rgba(139, 92, 246, 0.15);
-    border: 1px solid var(--monitored);
-    color: var(--monitored);
-    padding: 6px 14px;
-    border-radius: 100px;
-    font-size: 12px;
-    font-weight: 700;
-    cursor: pointer;
-    transition: all 0.2s;
-  }
-
-  .monitored-pill:hover {
-    background: rgba(139, 92, 246, 0.25);
-    transform: translateY(-1px);
-  }
-
-  .monitored-pill.inactive {
-    background: var(--bg-2);
-    border-color: var(--ring);
-    color: var(--muted);
   }
 
   .section {
@@ -577,6 +509,7 @@
   /* Auto-want row */
   .auto-want-row {
     display: flex;
+    flex-wrap: wrap;
     align-items: center;
     justify-content: space-between;
     gap: 12px;

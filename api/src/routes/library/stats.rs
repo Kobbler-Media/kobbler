@@ -9,7 +9,11 @@ use serde::{Deserialize, Serialize};
 use sqlx::PgPool;
 use uuid::Uuid;
 
-use crate::{AppState, routes::AuthUser};
+use crate::{
+    AppState,
+    repositories::{RepositoryError, ingest_queue},
+    routes::AuthUser,
+};
 
 /// Stats response for nav sidebar counts.
 #[derive(Serialize)]
@@ -21,6 +25,7 @@ pub struct StatsResponse {
     pub shelves_count: i64,
     pub downloads_active: i64,
     pub ingest_pending: i64,
+    pub files_to_sort: i64,
     pub movies_count: i64,
     pub tv_shows_count: i64,
     pub sports_count: i64,
@@ -36,7 +41,7 @@ struct DbStats {
     authors_count: i64,
     shelves_count: i64,
     downloads_active: i64,
-    ingest_pending: i64,
+    files_to_sort: i64,
     movies_count: i64,
     tv_shows_count: i64,
     sports_count: i64,
@@ -56,8 +61,16 @@ pub async fn get_stats(
     Query(params): Query<StatsQuery>,
 ) -> Response {
     let format = params.format.as_deref();
-    match fetch_stats(&state.pool, format, auth.user_id).await {
-        Ok(db) => {
+    let counts = tokio::try_join!(
+        async {
+            fetch_stats(&state.pool, format, auth.user_id)
+                .await
+                .map_err(RepositoryError::from)
+        },
+        ingest_queue::count_waiting_groups(&state.pool),
+    );
+    match counts {
+        Ok((db, ingest_pending)) => {
             let runtime = state.runtime_config.get().await;
             let kobload_configured = runtime
                 .kobload_base_url
@@ -74,7 +87,8 @@ pub async fn get_stats(
                 authors_count: db.authors_count,
                 shelves_count: db.shelves_count,
                 downloads_active: db.downloads_active,
-                ingest_pending: db.ingest_pending,
+                ingest_pending,
+                files_to_sort: db.files_to_sort,
                 movies_count: db.movies_count,
                 tv_shows_count: db.tv_shows_count,
                 sports_count: db.sports_count,
@@ -145,12 +159,15 @@ async fn fetch_stats(
             ) AS "authors_count!",
             (SELECT COUNT(*) FROM shelves WHERE user_id = $2) AS "shelves_count!",
             0::bigint AS "downloads_active!",
-            (SELECT COUNT(*) FROM books WHERE ingest_status = 'pending') AS "ingest_pending!",
+            -- media_root_inbox::WAITING over files still on disk, as the folder stats count them.
+            (SELECT COUNT(*) FROM media_root_files
+             WHERE available AND match_status IN ('pending', 'identified', 'unmatched', 'ambiguous', 'review')
+            ) AS "files_to_sort!",
             (SELECT COUNT(*) FROM movies WHERE EXISTS (SELECT 1 FROM movie_files mf WHERE mf.movie_id = movies.id)) AS "movies_count!",
             (SELECT COUNT(*) FROM tv_shows WHERE content_category = 'tv') AS "tv_shows_count!",
             (SELECT COUNT(*) FROM tv_shows WHERE content_category = 'sport') AS "sports_count!",
             (SELECT COUNT(*) FROM people p
-             WHERE p.is_monitored = true
+             WHERE p.auto_want_mode <> 'none'
                 OR EXISTS (SELECT 1 FROM movie_cast mc WHERE mc.person_id = p.id)
                 OR EXISTS (SELECT 1 FROM movie_crew mcr WHERE mcr.person_id = p.id)
                 OR EXISTS (SELECT 1 FROM tv_cast tc WHERE tc.person_id = p.id)

@@ -1240,6 +1240,7 @@ impl VideoMetadataProvider for TheSportsDbProvider {
                     .and_then(|y| y.parse::<u16>().ok());
 
                 TvShowResult {
+                    runtime: None,
                     provider: "thesportsdb".to_string(),
                     provider_id: l.id_league.clone(),
                     title: l.str_league.unwrap_or_default(),

@@ -14,8 +14,8 @@ async fn episode(rig: &Rig) -> Uuid {
         .await
         .unwrap();
     sqlx::query(
-        "INSERT INTO tv_seasons (id, show_id, season_identifier, season_sort_order, is_monitored, is_special)
-         VALUES ($1, $2, '1', 1, TRUE, FALSE)",
+        "INSERT INTO tv_seasons (id, show_id, season_identifier, season_sort_order, is_special)
+         VALUES ($1, $2, '1', 1, FALSE)",
     )
     .bind(season)
     .bind(show)

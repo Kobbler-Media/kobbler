@@ -319,6 +319,14 @@ pub fn normalize_optional_string(value: Option<String>) -> Option<String> {
     })
 }
 
+/// A clearable text field from a PATCH body: absent keeps `existing`, null or blank clears.
+pub fn patch_text(value: Option<Option<String>>, existing: Option<String>) -> Option<String> {
+    match value {
+        None => existing,
+        Some(v) => normalize_optional_string(v),
+    }
+}
+
 pub async fn fetch_author_ids(state: &AppState, book_id: Uuid) -> Vec<Uuid> {
     authors::get_book_author_ids(&state.pool, book_id)
         .await

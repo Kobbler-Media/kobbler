@@ -177,7 +177,7 @@ impl Ingest<'_> {
             }
         }
 
-        let placement = self.placement().await;
+        let placement = self.placement(kind).await;
         fs::create_dir_all(&placement.output_dir).await?;
         match kind {
             MediaKind::Ebook => self.store_ebook(&placement).await,
@@ -291,7 +291,11 @@ impl Ingest<'_> {
         }
     }
 
-    async fn media_root(&self) -> Option<media_roots::EnabledMediaRoot> {
+    async fn media_root(&self, kind: MediaKind) -> Option<media_roots::EnabledMediaRoot> {
+        let media_type = match kind {
+            MediaKind::Ebook => "book",
+            MediaKind::Audiobook => "audiobook",
+        };
         let assigned: Option<Uuid> = sqlx::query_scalar!(
             "SELECT media_root_id FROM books WHERE id = $1",
             self.book_id
@@ -301,13 +305,15 @@ impl Ingest<'_> {
         .ok()
         .flatten()
         .flatten();
-        if let Some(root_id) = assigned {
-            return media_roots::get_enabled_by_id(self.pool, root_id)
-                .await
-                .ok()
-                .flatten();
+        // A book can hold both an ebook and its recording: a root of the other
+        // kind is not where this file goes.
+        if let Some(root_id) = assigned
+            && let Ok(Some(root)) = media_roots::get_enabled_by_id(self.pool, root_id).await
+            && root.media_type == media_type
+        {
+            return Some(root);
         }
-        let default = media_roots::get_default_for_type(self.pool, "book")
+        let default = media_roots::get_default_for_type(self.pool, media_type)
             .await
             .ok()
             .flatten()?;
@@ -315,8 +321,8 @@ impl Ingest<'_> {
         Some(default)
     }
 
-    async fn placement(&self) -> Placement {
-        let Some(root) = self.media_root().await else {
+    async fn placement(&self, kind: MediaKind) -> Placement {
+        let Some(root) = self.media_root(kind).await else {
             return Placement {
                 output_dir: PathBuf::from(self.storage_root)
                     .join("books")
@@ -403,7 +409,7 @@ impl Ingest<'_> {
         };
 
         if let Some(name) = &placement.kepub_name {
-            let target = output_dir.join(name);
+            let target = self.unclaimed(output_dir.join(name)).await;
             if kepub_path != target {
                 match fs::rename(&kepub_path, &target).await {
                     Ok(()) => kepub_path = target,
@@ -431,7 +437,7 @@ impl Ingest<'_> {
                     .and_then(|n| n.strip_suffix(".kepub.epub"))
                     .map(|stem| format!("{stem}.{}", item.source_format.to_lowercase()))
                     .unwrap_or_else(source_name);
-                let dest = output_dir.join(name);
+                let dest = self.unclaimed(output_dir.join(name)).await;
                 if dest != kepub_path
                     && let Err(e) = fs::copy(source_path, &dest).await
                 {
@@ -477,9 +483,13 @@ impl Ingest<'_> {
         let dest_path = if self.file_mode == FileMode::Link {
             source_path.to_path_buf()
         } else {
-            let dest = placement
-                .output_dir
-                .join(source_path.file_name().unwrap_or_default());
+            let dest = self
+                .unclaimed(
+                    placement
+                        .output_dir
+                        .join(source_path.file_name().unwrap_or_default()),
+                )
+                .await;
             fs::copy(source_path, &dest)
                 .await
                 .map_err(|e| format!("Failed to copy audiobook file: {e}"))?;
@@ -534,6 +544,31 @@ impl Ingest<'_> {
             }
         }
         Ok(())
+    }
+
+    /// `target`, or a numbered sibling when another title's file already holds
+    /// that name. This book's own file may be replaced: that is an update.
+    async fn unclaimed(&self, target: PathBuf) -> PathBuf {
+        for n in 1.. {
+            let candidate = numbered(&target, n);
+            if !fs::try_exists(&candidate).await.unwrap_or(true) {
+                return candidate;
+            }
+            let path = candidate.to_string_lossy().to_string();
+            let owned: bool = sqlx::query_scalar(
+                "SELECT EXISTS (SELECT 1 FROM book_files WHERE book_id = $1 AND file_path = $2)
+                     OR EXISTS (SELECT 1 FROM audiobook_files WHERE book_id = $1 AND file_path = $2)",
+            )
+            .bind(self.book_id)
+            .bind(&path)
+            .fetch_one(self.pool)
+            .await
+            .unwrap_or(false);
+            if owned {
+                return candidate;
+            }
+        }
+        unreachable!("an unbounded range always yields")
     }
 
     async fn register_in_media_root(&self, placement: &Placement, path: &Path) {
@@ -635,4 +670,40 @@ impl Ingest<'_> {
 
 async fn file_size(path: &Path) -> Option<i64> {
     fs::metadata(path).await.ok().map(|m| m.len() as i64)
+}
+
+/// `Title.m4b`, then `Title (2).m4b`, `Title (3).m4b`; a double extension
+/// such as `.kepub.epub` stays whole.
+fn numbered(path: &Path, n: u32) -> PathBuf {
+    if n <= 1 {
+        return path.to_path_buf();
+    }
+    let name = path.file_name().unwrap_or_default().to_string_lossy();
+    let (stem, ext) = match name.strip_suffix(".kepub.epub") {
+        Some(stem) => (stem.to_string(), ".kepub.epub".to_string()),
+        None => match name.rfind('.') {
+            Some(i) if i > 0 => (name[..i].to_string(), name[i..].to_string()),
+            _ => (name.to_string(), String::new()),
+        },
+    };
+    path.with_file_name(format!("{stem} ({n}){ext}"))
+}
+
+#[cfg(test)]
+mod numbered_tests {
+    use super::numbered;
+    use std::path::Path;
+
+    #[test]
+    fn numbers_before_the_extension() {
+        for (path, n, want) in [
+            ("/a/Title.m4b", 1, "/a/Title.m4b"),
+            ("/a/Title.m4b", 2, "/a/Title (2).m4b"),
+            ("/a/Title.kepub.epub", 3, "/a/Title (3).kepub.epub"),
+            ("/a/README", 2, "/a/README (2)"),
+            ("/a/.hidden", 2, "/a/.hidden (2)"),
+        ] {
+            assert_eq!(numbered(Path::new(path), n), Path::new(want), "{path} {n}");
+        }
+    }
 }

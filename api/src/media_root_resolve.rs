@@ -5,6 +5,7 @@
 
 use crate::jobs::JobContext;
 use crate::media_interpreter::InterpretResult;
+use crate::media_root_identity::{candidate_identifiers, upsert_key};
 use crate::repositories::{
     audiobook_files, authors, book_files, books, media_root_files, movie_files, movies,
     tv_episode_files, tv_episodes, tv_seasons, tv_shows,
@@ -64,7 +65,8 @@ pub async fn resolve_tv(
         .or_else(|| candidate["provider_id"].as_u64().map(|n| n.to_string()))
         .unwrap_or_default();
     let year = candidate["year"].as_i64().map(|y| y as i32);
-    let id_key = format!("{}_id", provider);
+    let ids = candidate_identifiers(candidate, &provider, &provider_id);
+    let (key_provider, key_id) = upsert_key(&provider, &provider_id, &ids);
 
     // Parse the file's interpretation to get season/episode numbers
     let interp: InterpretResult = file
@@ -84,11 +86,11 @@ pub async fn resolve_tv(
     let show_input = tv_shows::TvShowInput {
         title: title.clone(),
         year,
-        identifiers: Some(json!({&id_key: provider_id})),
+        identifiers: Some(serde_json::Value::Object(ids.clone())),
         ..Default::default()
     };
 
-    let show_id = tv_shows::upsert_by_provider(ctx.pool, &provider, &provider_id, show_input)
+    let show_id = tv_shows::upsert_by_provider(ctx.pool, key_provider, key_id, show_input)
         .await
         .map_err(|e| e.to_string())?;
 
@@ -109,7 +111,6 @@ pub async fn resolve_tv(
         images: None,
         air_date: None,
         episode_count: None,
-        is_monitored: false,
         is_special: season_num == 0,
         auto_want_mode: "inherit".to_string(),
     };
@@ -345,7 +346,6 @@ pub async fn resolve_sport(
         images: None,
         air_date: None,
         episode_count: None,
-        is_monitored: false,
         is_special: false,
         auto_want_mode: "inherit".to_string(),
     };
@@ -507,17 +507,18 @@ pub async fn resolve_movie(
         .or_else(|| candidate["provider_id"].as_u64().map(|n| n.to_string()))
         .unwrap_or_default();
     let year = candidate["year"].as_i64().map(|y| y as i32);
-    let id_key = format!("{}_id", provider);
+    let ids = candidate_identifiers(candidate, &provider, &provider_id);
+    let (key_provider, key_id) = upsert_key(&provider, &provider_id, &ids);
 
     // Create or find the movie via provider upsert
     let movie_input = movies::MovieInput {
         title: title.clone(),
         year,
-        identifiers: Some(json!({&id_key: provider_id})),
+        identifiers: Some(serde_json::Value::Object(ids.clone())),
         ..Default::default()
     };
 
-    let movie_id = movies::upsert_by_provider(ctx.pool, &provider, &provider_id, movie_input)
+    let movie_id = movies::upsert_by_provider(ctx.pool, key_provider, key_id, movie_input)
         .await
         .map_err(|e| e.to_string())?;
 
@@ -632,12 +633,9 @@ pub async fn resolve_book(
     let provider_id = candidate["provider_id"].as_str().unwrap_or("");
 
     // Build identifiers from candidate
-    let mut identifiers = serde_json::Map::new();
+    let mut identifiers = candidate_identifiers(candidate, provider, provider_id);
     if let Some(isbn) = candidate["isbn"].as_str() {
         identifiers.insert("isbn".to_string(), json!(isbn));
-    }
-    if !provider.is_empty() && !provider_id.is_empty() {
-        identifiers.insert(format!("{provider}_id"), json!(provider_id));
     }
 
     // Build cover image from candidate
@@ -823,17 +821,18 @@ pub async fn resolve_tv_group(
         .or_else(|| first["provider_id"].as_u64().map(|n| n.to_string()))
         .unwrap_or_default();
     let year = first["year"].as_i64().map(|y| y as i32);
-    let id_key = format!("{}_id", provider);
+    let ids = candidate_identifiers(first, &provider, &provider_id);
+    let (key_provider, key_id) = upsert_key(&provider, &provider_id, &ids);
 
     // 1. Create/upsert the show ONCE
     let show_input = tv_shows::TvShowInput {
         title: title.clone(),
         year,
-        identifiers: Some(json!({&id_key: provider_id})),
+        identifiers: Some(serde_json::Value::Object(ids.clone())),
         ..Default::default()
     };
     let show_id =
-        match tv_shows::upsert_by_provider(ctx.pool, &provider, &provider_id, show_input).await {
+        match tv_shows::upsert_by_provider(ctx.pool, key_provider, key_id, show_input).await {
             Ok(id) => id,
             Err(e) => {
                 let err = e.to_string();
@@ -939,7 +938,6 @@ async fn resolve_tv_file_in_group(
             images: None,
             air_date: None,
             episode_count: None,
-            is_monitored: false,
             is_special: season_num == 0,
             auto_want_mode: "inherit".to_string(),
         };
@@ -1202,7 +1200,6 @@ async fn resolve_sport_file_in_group(
             images: None,
             air_date: None,
             episode_count: None,
-            is_monitored: false,
             is_special: false,
             auto_want_mode: "inherit".to_string(),
         };
@@ -1339,17 +1336,18 @@ pub async fn resolve_movie_group(
         .or_else(|| first["provider_id"].as_u64().map(|n| n.to_string()))
         .unwrap_or_default();
     let year = first["year"].as_i64().map(|y| y as i32);
-    let id_key = format!("{}_id", provider);
+    let ids = candidate_identifiers(first, &provider, &provider_id);
+    let (key_provider, key_id) = upsert_key(&provider, &provider_id, &ids);
 
     // 1. Create/upsert the movie ONCE
     let movie_input = movies::MovieInput {
         title: title.clone(),
         year,
-        identifiers: Some(json!({&id_key: provider_id})),
+        identifiers: Some(serde_json::Value::Object(ids.clone())),
         ..Default::default()
     };
     let movie_id =
-        match movies::upsert_by_provider(ctx.pool, &provider, &provider_id, movie_input).await {
+        match movies::upsert_by_provider(ctx.pool, key_provider, key_id, movie_input).await {
             Ok(id) => id,
             Err(e) => {
                 let err = e.to_string();
@@ -1490,12 +1488,9 @@ pub async fn resolve_book_group(
     let provider_id = first["provider_id"].as_str().unwrap_or("");
 
     // Build identifiers
-    let mut identifiers = serde_json::Map::new();
+    let mut identifiers = candidate_identifiers(first, provider, provider_id);
     if let Some(isbn) = first["isbn"].as_str() {
         identifiers.insert("isbn".to_string(), json!(isbn));
-    }
-    if !provider.is_empty() && !provider_id.is_empty() {
-        identifiers.insert(format!("{provider}_id"), json!(provider_id));
     }
 
     let images = first["cover_url"].as_str().map(|url| {

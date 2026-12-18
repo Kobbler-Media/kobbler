@@ -227,7 +227,7 @@ async fn test_tv_episode_ingest_no_video_files_returns_error() {
         .unwrap();
 
     let season_id = Uuid::now_v7();
-    sqlx::query("INSERT INTO tv_seasons (id, show_id, season_identifier, season_sort_order, is_monitored, is_special) VALUES ($1, $2, '1', 1, true, false)")
+    sqlx::query("INSERT INTO tv_seasons (id, show_id, season_identifier, season_sort_order, is_special) VALUES ($1, $2, '1', 1, false)")
         .bind(season_id)
         .bind(show_id)
         .execute(&server.pool)
@@ -292,7 +292,7 @@ async fn test_tv_season_ingest_no_video_files_returns_error() {
         .unwrap();
 
     let season_id = Uuid::now_v7();
-    sqlx::query("INSERT INTO tv_seasons (id, show_id, season_identifier, season_sort_order, is_monitored, is_special) VALUES ($1, $2, '1', 1, true, false)")
+    sqlx::query("INSERT INTO tv_seasons (id, show_id, season_identifier, season_sort_order, is_special) VALUES ($1, $2, '1', 1, false)")
         .bind(season_id)
         .bind(show_id)
         .execute(&server.pool)
@@ -371,7 +371,7 @@ async fn only_a_movie_ingest_takes_a_disc_image() {
         .await
         .unwrap();
     let season_id = Uuid::now_v7();
-    sqlx::query("INSERT INTO tv_seasons (id, show_id, season_identifier, season_sort_order, is_monitored, is_special) VALUES ($1, $2, '1', 1, true, false)")
+    sqlx::query("INSERT INTO tv_seasons (id, show_id, season_identifier, season_sort_order, is_special) VALUES ($1, $2, '1', 1, false)")
         .bind(season_id)
         .bind(show_id)
         .execute(&server.pool)

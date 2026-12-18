@@ -122,12 +122,13 @@ async fn discover_request(
             return Err((
                 StatusCode::BAD_REQUEST,
                 Json(json!({
-                    "error": "tv stream search requires both 'season' and 'episode' — show-level searches are not playable"
+                    "error": "tv stream search requires both 'season' and 'episode', show-level searches are not playable"
                 })),
             )
                 .into_response());
         };
         nats_jobs::MediaWant::TvEpisode {
+            absolute: None,
             show_name: title,
             season: season.to_string(),
             episode: episode.to_string(),
@@ -336,7 +337,12 @@ async fn episode_request(
         };
 
         let season_premiere = tv_seasons::premiere(&state.pool, season.id).await;
+        let absolute = tv_episodes::absolute_numbers(&state.pool, show.id)
+            .await
+            .ok()
+            .and_then(|all| all.get(&episode.id).copied());
         nats_jobs::MediaWant::TvEpisode {
+            absolute,
             show_name: show.title.clone(),
             season: season.season_identifier,
             episode: episode.episode_identifier,

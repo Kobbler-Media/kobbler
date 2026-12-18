@@ -41,7 +41,7 @@ static CONFIG_FIELDS: &[ChatConfigField] = &[
         field_type: ConfigFieldType::Secret,
         required: true,
         description: Some(
-            "Needed for anything posted after the webhook response — progress edits and completion messages",
+            "Needed for anything posted after the webhook response, progress edits and completion messages",
         ),
         help_url: None,
     },
@@ -477,7 +477,7 @@ mod tests {
     #[test]
     fn buttons_under_a_question_already_asked_carry_no_header() {
         let body = render(&OutMessage::with_choices(
-            "I'm about to get S24E01 — say go ahead, or stop if that's wrong.",
+            "I'm about to get S24E01. Say go ahead, or stop if that's wrong.",
             Choices {
                 prompt: String::new(),
                 choices: vec![Choice {

@@ -20,8 +20,8 @@ async fn create_show(server: &TestServer, title: &str) -> Uuid {
 async fn create_season(pool: &sqlx::PgPool, show_id: Uuid, season_num: i32) -> Uuid {
     let id = Uuid::now_v7();
     sqlx::query(
-        "INSERT INTO tv_seasons (id, show_id, season_identifier, season_sort_order, is_monitored, is_special)
-         VALUES ($1, $2, $3, $4, true, false)",
+        "INSERT INTO tv_seasons (id, show_id, season_identifier, season_sort_order, is_special)
+         VALUES ($1, $2, $3, $4, false)",
     )
     .bind(id)
     .bind(show_id)
@@ -74,13 +74,11 @@ async fn test_calendar_sport_link_uses_events_route() {
     let pool = &server.pool;
 
     let show_id = create_show(&server, "F1 2024").await;
-    sqlx::query(
-        "UPDATE tv_shows SET content_category = 'sport', is_monitored = TRUE WHERE id = $1",
-    )
-    .bind(show_id)
-    .execute(pool)
-    .await
-    .unwrap();
+    sqlx::query("UPDATE tv_shows SET content_category = 'sport' WHERE id = $1")
+        .bind(show_id)
+        .execute(pool)
+        .await
+        .unwrap();
 
     let season_id = create_season(pool, show_id, 1).await;
     let air = date!(2024 - 06 - 15);
@@ -106,18 +104,16 @@ async fn test_calendar_sport_subtitle_omits_tv_episode_format() {
     let pool = &server.pool;
 
     let show_id = create_show(&server, "SBK").await;
-    sqlx::query(
-        "UPDATE tv_shows SET content_category = 'sport', is_monitored = TRUE WHERE id = $1",
-    )
-    .bind(show_id)
-    .execute(pool)
-    .await
-    .unwrap();
+    sqlx::query("UPDATE tv_shows SET content_category = 'sport' WHERE id = $1")
+        .bind(show_id)
+        .execute(pool)
+        .await
+        .unwrap();
 
     let season_id = Uuid::now_v7();
     sqlx::query(
-        "INSERT INTO tv_seasons (id, show_id, season_identifier, season_sort_order, is_monitored, is_special)
-         VALUES ($1, $2, '2026', 1, true, false)",
+        "INSERT INTO tv_seasons (id, show_id, season_identifier, season_sort_order, is_special)
+         VALUES ($1, $2, '2026', 1, false)",
     )
     .bind(season_id)
     .bind(show_id)
@@ -164,18 +160,16 @@ async fn test_calendar_sport_subtitle_falls_back_to_season_when_no_title() {
     let pool = &server.pool;
 
     let show_id = create_show(&server, "F1").await;
-    sqlx::query(
-        "UPDATE tv_shows SET content_category = 'sport', is_monitored = TRUE WHERE id = $1",
-    )
-    .bind(show_id)
-    .execute(pool)
-    .await
-    .unwrap();
+    sqlx::query("UPDATE tv_shows SET content_category = 'sport' WHERE id = $1")
+        .bind(show_id)
+        .execute(pool)
+        .await
+        .unwrap();
 
     let season_id = Uuid::now_v7();
     sqlx::query(
-        "INSERT INTO tv_seasons (id, show_id, season_identifier, season_sort_order, is_monitored, is_special)
-         VALUES ($1, $2, '2026', 1, true, false)",
+        "INSERT INTO tv_seasons (id, show_id, season_identifier, season_sort_order, is_special)
+         VALUES ($1, $2, '2026', 1, false)",
     )
     .bind(season_id)
     .bind(show_id)
@@ -210,12 +204,8 @@ async fn test_calendar_tv_link_uses_episodes_route() {
     let server = TestServer::start_api_only().await;
     let pool = &server.pool;
 
+    // Wants nothing: every library show is on the calendar.
     let show_id = create_show(&server, "Breaking Bad").await;
-    sqlx::query("UPDATE tv_shows SET is_monitored = TRUE WHERE id = $1")
-        .bind(show_id)
-        .execute(pool)
-        .await
-        .unwrap();
 
     let season_id = create_season(pool, show_id, 1).await;
     let air = date!(2024 - 06 - 15);
@@ -257,4 +247,58 @@ async fn test_calendar_book_link_uses_books_route() {
 
     assert_eq!(book["media_type"], "book");
     assert_eq!(book["link"], format!("/library/books/{book_id}"));
+}
+
+#[tokio::test]
+async fn a_watchlisted_movie_is_on_the_calendar_without_being_wanted() {
+    let server = TestServer::start_api_only().await;
+    let pool = &server.pool;
+
+    let resp = server
+        .admin_client()
+        .post_json(
+            "/api/v1/admin/movies",
+            &json!({ "title": "Dune Part Three", "year": 2026 }),
+        )
+        .await;
+    resp.assert_status(StatusCode::CREATED);
+    let movie: Uuid = resp.json::<Value>()["id"]
+        .as_str()
+        .unwrap()
+        .parse()
+        .unwrap();
+    sqlx::query("UPDATE movies SET release_date = $1, want_status = 'none' WHERE id = $2")
+        .bind(date!(2026 - 12 - 18))
+        .bind(movie)
+        .execute(pool)
+        .await
+        .unwrap();
+
+    let on_calendar = |json: &Value| {
+        json["items"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .any(|i| i["id"] == movie.to_string())
+    };
+    assert!(
+        !on_calendar(&get_calendar(&server, "2026-12-01", "2027-01-01").await),
+        "an unwanted movie with no file and on no watchlist stays off"
+    );
+
+    let user: Uuid = sqlx::query_scalar("SELECT id FROM users LIMIT 1")
+        .fetch_one(pool)
+        .await
+        .unwrap();
+    sqlx::query(
+        "INSERT INTO watchlist_items (user_id, media_type, media_id) VALUES ($1, 'movie', $2)",
+    )
+    .bind(user)
+    .bind(movie)
+    .execute(pool)
+    .await
+    .unwrap();
+    assert!(on_calendar(
+        &get_calendar(&server, "2026-12-01", "2027-01-01").await
+    ));
 }

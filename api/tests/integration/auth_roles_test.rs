@@ -391,7 +391,6 @@ const OPEN_BROWSE_ROUTES: &[&str] = &[
     "/api/v1/admin/discover",
     "/api/v1/admin/discover/watch-providers",
     "/api/v1/admin/search?q=test",
-    "/api/v1/admin/search/status",
     "/api/v1/admin/video-metadata/providers",
     "/api/v1/admin/video-metadata/search/movies?q=matrix",
     "/api/v1/admin/video-metadata/search/tv?q=friends",
@@ -404,6 +403,7 @@ const OPEN_BROWSE_ROUTES: &[&str] = &[
 /// Endpoints that expose provider credentials or mutate server settings.
 const ADMIN_ONLY_ROUTES: &[&str] = &[
     "/api/v1/admin/config",
+    "/api/v1/admin/search/status",
     "/api/v1/admin/ingest-tokens",
     "/api/v1/admin/subtitle-providers",
     "/api/v1/admin/iptv/providers",

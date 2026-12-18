@@ -85,6 +85,7 @@ fn transcriber(server: &TestServer) -> AudiobookTranscribeHandler {
         server.nats_publisher.clone(),
         server.search_backend_arc(),
         GpuLock::new(),
+        server.app_state.job_events.clone(),
     )
 }
 
@@ -253,6 +254,67 @@ async fn rerun_skips_current_files_unless_manually_requested() {
     let manual = transcribe(&server, book_id, true).await;
     assert_eq!(manual["transcribed"], 1, "{manual}");
     assert_eq!(transcription_requests(&stt).await, 2);
+}
+
+/// The book page shows a running transcription by its progress events, which
+/// name the book so the page can pick out its own job.
+#[tokio::test]
+async fn transcribing_publishes_progress_for_its_book() {
+    let stt = stub_stt(&[(0.0, 4.8, "words")]).await;
+    let server = TestServer::start_api_only().await;
+    configure_stt(&server, &stt.uri(), None).await;
+    let (book_id, _) = seed_audiobook(
+        &server,
+        "Two Parts",
+        &[
+            file("one.m4b", 5.0, Audio::Tone(5.0)),
+            file("two.m4b", 5.0, Audio::Tone(5.0)),
+        ],
+    )
+    .await;
+    server
+        .admin_client()
+        .post_json(
+            &format!("/api/v1/admin/books/{book_id}/transcribe"),
+            &json!({}),
+        )
+        .await
+        .assert_status(StatusCode::ACCEPTED);
+    let job_id: Uuid = sqlx::query_scalar(
+        "SELECT id FROM job_status WHERE job_type = 'audiobook_transcribe' AND entity_id = $1",
+    )
+    .bind(book_id)
+    .fetch_one(&server.pool)
+    .await
+    .unwrap();
+
+    let mut events = server.app_state.job_events.subscribe();
+    transcriber(&server)
+        .execute(
+            job_id,
+            json!({"book_id": book_id, "manual": true}),
+            CancellationToken::new(),
+        )
+        .await
+        .unwrap();
+
+    let mut seen = Vec::new();
+    while let Ok(e) = events.try_recv() {
+        if e.job_id == job_id
+            && let Some(p) = e.progress
+        {
+            seen.push((p, e.entity_type, e.entity_id));
+        }
+    }
+    let book = Some("book".to_string());
+    assert_eq!(
+        seen,
+        vec![
+            (0, book.clone(), Some(book_id)),
+            (50, book.clone(), Some(book_id)),
+            (100, book, Some(book_id)),
+        ]
+    );
 }
 
 async fn transcribe_all(server: &TestServer) -> TestResponse {

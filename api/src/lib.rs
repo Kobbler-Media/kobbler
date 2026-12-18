@@ -34,6 +34,7 @@ pub mod gpu;
 pub mod gpu_defaults;
 pub mod hardcover_titles;
 pub mod http;
+pub mod identify;
 pub mod images;
 pub mod iptv;
 pub mod jobs;
@@ -47,6 +48,7 @@ pub mod library_edits;
 pub mod livetv;
 pub mod media_cache;
 pub mod media_interpreter;
+pub mod media_root_identity;
 pub mod media_root_naming;
 pub mod media_root_resolve;
 pub mod metadata;
@@ -61,9 +63,11 @@ pub mod repositories;
 pub mod routes;
 pub mod runtime_config;
 pub mod search;
+pub mod secret_mask;
 pub mod serde_date;
 pub mod serde_patch;
 pub mod serde_pg;
+pub mod settings_catalog;
 pub mod sidecar;
 pub mod skip_detect;
 pub mod source_cache;
@@ -77,6 +81,7 @@ pub mod sync_providers;
 pub mod tmdb_titles;
 pub mod tracking;
 pub mod tts;
+pub mod tv_numbering;
 pub mod types;
 pub mod video_metadata;
 pub mod wanted;
@@ -408,7 +413,7 @@ pub fn create_router(state: AppState) -> Router {
         )
         .route(
             "/api/v1/admin/ingest-tokens/{token_id}",
-            patch(admin::update_ingest_token),
+            patch(admin::update_ingest_token).delete(admin::delete_ingest_token),
         )
         .route(
             "/api/v1/admin/ingest-tokens/{token_id}/revoke",
@@ -534,6 +539,30 @@ pub fn create_router(state: AppState) -> Router {
             put(admin::book_cast_edits::reassign_line),
         )
         .route(
+            "/api/v1/admin/books/{book_id}/cast/lines/{segment_index}/{span_start}/suggestions",
+            get(admin::book_cast_triage::suggestions),
+        )
+        .route(
+            "/api/v1/admin/books/{book_id}/cast/lines/assign",
+            post(admin::book_cast_triage::assign),
+        )
+        .route(
+            "/api/v1/admin/books/{book_id}/cast/characters",
+            patch(admin::book_cast_triage::update_characters),
+        )
+        .route(
+            "/api/v1/admin/books/{book_id}/cast/duplicates",
+            get(admin::book_cast_duplicates::list),
+        )
+        .route(
+            "/api/v1/admin/books/{book_id}/cast/duplicates/dismiss",
+            post(admin::book_cast_duplicates::dismiss),
+        )
+        .route(
+            "/api/v1/admin/books/{book_id}/cast/pool",
+            get(admin::book_cast_pool::get).put(admin::book_cast_pool::put),
+        )
+        .route(
             "/api/v1/admin/books/{book_id}/reader-progress",
             get(admin::get_reader_progress).post(admin::save_reader_progress),
         )
@@ -541,6 +570,10 @@ pub fn create_router(state: AppState) -> Router {
         .route(
             "/api/v1/admin/books/{book_id}/audio-files",
             get(audiobook_routes::list_audio_files),
+        )
+        .route(
+            "/api/v1/admin/books/{book_id}/audio-files/order",
+            put(routes::admin::audiobook_order::set_order),
         )
         // Audiobook streaming
         .route(
@@ -772,6 +805,7 @@ pub fn create_router(state: AppState) -> Router {
         .route("/api/v1/admin/search", get(admin::search))
         .route("/api/v1/admin/search/suggestions", get(admin::suggestions))
         .route("/api/v1/admin/search/status", get(admin::search_status))
+        .route("/api/v1/admin/settings/search", get(admin::search_settings))
         .route("/api/v1/admin/search/test", post(admin::test_connection))
         .route("/api/v1/admin/search/reindex", post(admin::trigger_reindex))
         .route("/api/v1/admin/search/sync-static", post(admin::sync_static))
@@ -972,6 +1006,18 @@ pub fn create_router(state: AppState) -> Router {
             "/api/v1/admin/media-roots/files/bulk-link",
             post(media_root_routes::bulk_link_to_entity),
         )
+        .route(
+            "/api/v1/admin/media-roots/{id}/inbox",
+            get(routes::admin::media_root_sorting::inbox),
+        )
+        .route(
+            "/api/v1/admin/media-roots/files/place-episodes",
+            post(routes::admin::media_root_sorting::place_episodes),
+        )
+        .route(
+            "/api/v1/admin/identify/search",
+            get(routes::admin::identify::search),
+        )
         // Unified event stream (SSE)
         .route("/api/v1/admin/events", get(routes::events::events_stream))
         // Ingest queue
@@ -1011,6 +1057,14 @@ pub fn create_router(state: AppState) -> Router {
         .route(
             "/api/v1/admin/wanted",
             get(wanted_routes::list_wanted).post(wanted_routes::create_wanted),
+        )
+        .route(
+            "/api/v1/admin/wanted/items",
+            get(wanted_routes::list_wanted_items),
+        )
+        .route(
+            "/api/v1/admin/wanted/bulk",
+            post(wanted_routes::bulk_wanted),
         )
         .route(
             "/api/v1/admin/wanted/{id}",
@@ -1163,6 +1217,14 @@ pub fn create_router(state: AppState) -> Router {
             get(inbox_routes::unread_count),
         )
         .route(
+            "/api/v1/admin/notifications/inbox/read",
+            delete(inbox_routes::delete_read),
+        )
+        .route(
+            "/api/v1/admin/notifications/inbox/{id}",
+            delete(inbox_routes::delete_notification),
+        )
+        .route(
             "/api/v1/admin/notifications/inbox/{id}/read",
             patch(inbox_routes::mark_read),
         )
@@ -1247,6 +1309,10 @@ pub fn create_router(state: AppState) -> Router {
             put(movie_routes::replace_movie_crew),
         )
         .route(
+            "/api/v1/admin/movies/{id}/credits/import",
+            post(routes::admin::credits_import::import_movie_credits),
+        )
+        .route(
             "/api/v1/admin/movies/first-by-letter",
             get(movie_routes::first_by_letter),
         )
@@ -1274,7 +1340,7 @@ pub fn create_router(state: AppState) -> Router {
         )
         .route(
             "/api/v1/admin/movies/files/{file_id}/skip-segments",
-            put(movie_routes::set_movie_skip_segments),
+            put(routes::admin::skip_segment_edit::set_movie_file_segments),
         )
         .route(
             "/api/v1/admin/movies/{id}/media-analyze",
@@ -1296,8 +1362,8 @@ pub fn create_router(state: AppState) -> Router {
                 .delete(tv_routes::delete_show),
         )
         .route(
-            "/api/v1/admin/tv/shows/{id}/monitor",
-            post(tv_routes::set_monitor),
+            "/api/v1/admin/tv/shows/{id}/auto-want",
+            post(tv_routes::set_auto_want),
         )
         .route(
             "/api/v1/admin/tv/shows/{id}/refresh-metadata",
@@ -1334,6 +1400,10 @@ pub fn create_router(state: AppState) -> Router {
         .route(
             "/api/v1/admin/tv/shows/{id}/crew",
             put(tv_routes::replace_show_crew),
+        )
+        .route(
+            "/api/v1/admin/tv/shows/{id}/credits/import",
+            post(routes::admin::credits_import::import_show_credits),
         )
         .route(
             "/api/v1/admin/tv/shows/{id}/rating",
@@ -1447,7 +1517,7 @@ pub fn create_router(state: AppState) -> Router {
         )
         .route(
             "/api/v1/admin/tv/episodes/files/{file_id}/skip-segments",
-            put(tv_routes::set_skip_segments),
+            put(routes::admin::skip_segment_edit::set_episode_file_segments),
         )
         .route(
             "/api/v1/admin/tv/episodes/{id}/releases",
@@ -1469,8 +1539,8 @@ pub fn create_router(state: AppState) -> Router {
                 .delete(sport_routes::delete_league),
         )
         .route(
-            "/api/v1/admin/sports/leagues/{id}/monitor",
-            post(sport_routes::set_monitor),
+            "/api/v1/admin/sports/leagues/{id}/auto-want",
+            post(sport_routes::set_auto_want),
         )
         .route(
             "/api/v1/admin/sports/leagues/{id}/refresh",
@@ -1904,8 +1974,8 @@ pub fn create_router(state: AppState) -> Router {
             post(people_routes::dismiss_credit).delete(people_routes::undismiss_credit),
         )
         .route(
-            "/api/v1/admin/people/{id}/monitoring",
-            put(people_routes::update_person_monitoring),
+            "/api/v1/admin/people/{id}/auto-want",
+            put(people_routes::set_person_auto_want),
         )
         .route(
             "/api/v1/admin/people/{id}/refresh",
@@ -2236,8 +2306,8 @@ pub fn create_router(state: AppState) -> Router {
             get(library::list_series_books),
         )
         .route(
-            "/api/v1/library/series/{series_id}/monitoring",
-            put(library::update_series_monitoring),
+            "/api/v1/library/series/{series_id}/auto-want",
+            put(library::set_series_auto_want),
         )
         .route(
             "/api/v1/library/series/{series_id}/refresh",
@@ -2285,8 +2355,8 @@ pub fn create_router(state: AppState) -> Router {
             post(library::merge_authors),
         )
         .route(
-            "/api/v1/library/authors/{author_id}/monitoring",
-            put(library::update_author_monitoring),
+            "/api/v1/library/authors/{author_id}/auto-want",
+            put(library::set_author_auto_want),
         )
         .route(
             "/api/v1/library/authors/{author_id}/refresh",

@@ -460,7 +460,6 @@ export interface SeriesUpdatePayload {
   image_url?: string | null;
   description?: string | null;
   total_book_count?: number | null;
-  is_monitored?: boolean;
   auto_want_mode?: string;
 }
 
@@ -490,7 +489,7 @@ export interface GetAuthorsOptions {
   cursor?: string;
   limit?: number;
   search?: string;
-  is_monitored?: boolean;
+  wanting?: boolean;
   include_no_books?: boolean;
   around?: string;
   direction?: 'forward' | 'backward';
@@ -537,7 +536,6 @@ export interface AuthorUpdatePayload {
   identifiers?: Record<string, string>;
   image_url?: string | null;
   bio?: string | null;
-  is_monitored?: boolean;
   auto_want_mode?: string;
 }
 
@@ -554,13 +552,10 @@ export async function getAuthorBooks(authorId: string, includeNotOwned = false):
   );
 }
 
-export async function updateAuthorMonitoring(
-  authorId: string,
-  payload: { is_monitored?: boolean; auto_want_mode?: string }
-): Promise<void> {
-  return request(`/api/v1/library/authors/${authorId}/monitoring`, {
+export async function updateAuthorAutoWant(authorId: string, autoWantMode: string): Promise<void> {
+  return request(`/api/v1/library/authors/${authorId}/auto-want`, {
     method: 'PUT',
-    body: JSON.stringify(payload)
+    body: JSON.stringify({ auto_want_mode: autoWantMode })
   });
 }
 
@@ -646,7 +641,7 @@ export async function updateSeriesAutoWant(
   seriesId: string,
   autoWantMode: 'inherit' | 'none' | 'new_only' | 'all' | 'fill_gaps'
 ): Promise<void> {
-  return request(`/api/v1/library/series/${seriesId}/monitoring`, {
+  return request(`/api/v1/library/series/${seriesId}/auto-want`, {
     method: 'PUT',
     body: JSON.stringify({ auto_want_mode: autoWantMode })
   });
@@ -1927,24 +1922,8 @@ export async function deleteDevSnapshot(): Promise<{ success: boolean; message: 
   });
 }
 
-// Author Monitoring (uses library endpoints - authors with is_monitored=true)
-
-export interface ListMonitoredAuthorsResponse {
-  authors: AuthorSummary[];
-}
-
 export interface SearchAuthorsResponse {
   results: AuthorSearchResult[];
-}
-
-export interface CreateMonitoredAuthorPayload {
-  provider: string;
-  provider_id: string;
-  name: string;
-  image_url?: string | null;
-  bio?: string | null;
-  auto_want_mode?: string;
-  is_monitored?: boolean;
 }
 
 export interface AuthorCreatePayload {
@@ -1952,36 +1931,7 @@ export interface AuthorCreatePayload {
   identifiers?: Record<string, string>;
   image_url?: string | null;
   bio?: string | null;
-  is_monitored?: boolean;
   auto_want_mode?: string;
-}
-
-export interface MonitoredAuthorWithBooks {
-  author: AuthorSummary;
-  books: Book[];
-}
-
-/**
- * List monitored authors (authors with is_monitored=true)
- */
-export async function listMonitoredAuthors(): Promise<ListMonitoredAuthorsResponse> {
-  const data = await getAuthors({ is_monitored: true, include_no_books: true });
-  return { authors: data.items };
-}
-
-/**
- * Get a monitored author with their books (including non-library books)
- */
-export async function getMonitoredAuthor(id: string): Promise<MonitoredAuthorWithBooks> {
-  const [authorsData, books] = await Promise.all([
-    getAuthors({ is_monitored: true, include_no_books: true }),
-    getAuthorBooks(id, true) // include_not_owned=true
-  ]);
-  const author = authorsData.items.find((a) => a.id === id);
-  if (!author) {
-    throw new Error('Author not found');
-  }
-  return { author, books };
 }
 
 /**
@@ -1992,52 +1942,6 @@ export async function createAuthor(payload: AuthorCreatePayload): Promise<{ id: 
     method: 'POST',
     body: JSON.stringify(payload)
   });
-}
-
-/**
- * Create and monitor a new author from metadata provider
- */
-export async function createMonitoredAuthor(
-  payload: CreateMonitoredAuthorPayload
-): Promise<{ id: string }> {
-  // Create author with all fields in one request
-  return request('/api/v1/library/authors', {
-    method: 'POST',
-    body: JSON.stringify({
-      name: payload.name,
-      identifiers: payload.provider_id ? { [payload.provider]: payload.provider_id } : undefined,
-      image_url: payload.image_url,
-      bio: payload.bio,
-      is_monitored: payload.is_monitored ?? true,
-      auto_want_mode: payload.auto_want_mode || 'none'
-    })
-  });
-}
-
-/**
- * Update monitoring settings for an author
- */
-export async function updateMonitoredAuthor(
-  id: string,
-  payload: { auto_want_mode?: string; is_monitored?: boolean }
-): Promise<void> {
-  return updateAuthorMonitoring(id, payload);
-}
-
-/**
- * Stop monitoring an author (sets is_monitored=false)
- */
-export async function deleteMonitoredAuthor(id: string): Promise<void> {
-  return updateAuthorMonitoring(id, { is_monitored: false });
-}
-
-/**
- * Refresh metadata for a monitored author
- */
-export async function refreshMonitoredAuthor(id: string): Promise<{
-  message: string;
-}> {
-  return refreshAuthorMetadata(id);
 }
 
 /**
@@ -2112,20 +2016,6 @@ export async function mergeMetadata(results: MetadataResult[]): Promise<MergeMet
 }
 
 /**
- * Want a book (add to wanted list)
- */
-export async function wantMonitoredBook(bookId: string): Promise<void> {
-  return wantBook(bookId);
-}
-
-/**
- * Skip a book
- */
-export async function skipMonitoredBook(bookId: string): Promise<void> {
-  return skipBook(bookId);
-}
-
-/**
  * Want all pending books for an author (bulk operation)
  */
 export async function wantAllPendingForAuthor(authorId: string): Promise<{ wanted_count: number }> {
@@ -2161,13 +2051,11 @@ export async function unwantAllForSeries(seriesId: string): Promise<{ unwanted_c
   });
 }
 
-// Series Monitoring (uses library endpoints - series with is_monitored=true)
-
 export interface GetSeriesOptions {
   cursor?: string;
   limit?: number;
   search?: string;
-  is_monitored?: boolean;
+  wanting?: boolean;
   include_no_books?: boolean;
   around?: string;
   direction?: 'forward' | 'backward';
@@ -2175,10 +2063,6 @@ export interface GetSeriesOptions {
   search_offset?: number;
   /** Filter by media format: "ebook" or "audiobook" */
   format?: string;
-}
-
-export interface ListMonitoredSeriesResponse {
-  series: SeriesSummary[];
 }
 
 /**
@@ -2192,45 +2076,12 @@ export async function listSeries(
   );
 }
 
-/**
- * List monitored series (series with is_monitored=true)
- */
-export async function listMonitoredSeries(): Promise<ListMonitoredSeriesResponse> {
-  const data = await listSeries({ is_monitored: true, include_no_books: true });
-  return { series: data.items };
-}
-
-/**
- * Update monitoring settings for a series
- */
-export async function updateSeriesMonitoring(
-  seriesId: string,
-  payload: { is_monitored?: boolean; auto_want_mode?: string }
-): Promise<void> {
-  return request(`/api/v1/library/series/${seriesId}/monitoring`, {
-    method: 'PUT',
-    body: JSON.stringify(payload)
-  });
-}
-
-export interface CreateMonitoredSeriesPayload {
-  provider: string;
-  provider_id: string;
-  name: string;
-  image_url?: string | null;
-  description?: string | null;
-  total_book_count?: number | null;
-  auto_want_mode?: string;
-  is_monitored?: boolean;
-}
-
 export interface SeriesCreatePayload {
   name: string;
   identifiers?: Record<string, string>;
   image_url?: string | null;
   description?: string | null;
   total_book_count?: number | null;
-  is_monitored?: boolean;
   auto_want_mode?: string;
 }
 
@@ -2241,27 +2092,6 @@ export async function createSeries(payload: SeriesCreatePayload): Promise<{ id: 
   return request('/api/v1/library/series', {
     method: 'POST',
     body: JSON.stringify(payload)
-  });
-}
-
-/**
- * Create and monitor a new series from metadata provider
- */
-export async function createMonitoredSeries(
-  payload: CreateMonitoredSeriesPayload
-): Promise<{ id: string }> {
-  // Create series with all fields in one request
-  return request('/api/v1/library/series', {
-    method: 'POST',
-    body: JSON.stringify({
-      name: payload.name,
-      identifiers: payload.provider_id ? { [payload.provider]: payload.provider_id } : undefined,
-      image_url: payload.image_url,
-      description: payload.description,
-      total_book_count: payload.total_book_count,
-      is_monitored: payload.is_monitored ?? true,
-      auto_want_mode: payload.auto_want_mode || 'none'
-    })
   });
 }
 
@@ -2287,14 +2117,12 @@ export interface SearchAuthorDocument {
   name: string;
   image_url: string | null;
   book_count: number;
-  is_monitored: boolean;
 }
 
 export interface SearchSeriesDocument {
   id: string;
   name: string;
   book_count: number;
-  is_monitored: boolean;
 }
 
 export interface SearchGenreDocument {
@@ -2337,7 +2165,6 @@ export interface SearchTvShowDocument {
   year: number | null;
   genres: string[];
   poster_url: string | null;
-  is_monitored: boolean;
   status: string | null;
   network: string | null;
   first_letter: string;
@@ -2353,7 +2180,6 @@ export interface SearchTvSeasonDocument {
   season_code: string;
   poster_url: string | null;
   episode_count: number;
-  is_monitored: boolean;
   is_special: boolean;
 }
 
@@ -3410,13 +3236,10 @@ export async function undismissPersonCredit(
   });
 }
 
-export async function updatePersonMonitoring(
-  personId: string,
-  data: { is_monitored?: boolean; auto_want_mode?: string }
-): Promise<void> {
-  await request(`/api/v1/admin/people/${personId}/monitoring`, {
+export async function updatePersonAutoWant(personId: string, autoWantMode: string): Promise<void> {
+  await request(`/api/v1/admin/people/${personId}/auto-want`, {
     method: 'PUT',
-    body: JSON.stringify(data)
+    body: JSON.stringify({ auto_want_mode: autoWantMode })
   });
 }
 
@@ -3430,7 +3253,7 @@ export async function refreshPersonMetadata(personId: string): Promise<void> {
 
 export async function getTvShows(options?: {
   search?: string;
-  is_monitored?: boolean;
+  wanting?: boolean;
   status?: string;
   cursor?: string;
   direction?: string;
@@ -3474,14 +3297,10 @@ export async function deleteTvShow(id: string): Promise<void> {
   return request(`/api/v1/admin/tv/shows/${id}`, { method: 'DELETE' });
 }
 
-export async function setTvShowMonitored(
-  id: string,
-  monitored: boolean,
-  autoWantMode: string
-): Promise<void> {
-  return request(`/api/v1/admin/tv/shows/${id}/monitor`, {
+export async function setTvShowAutoWant(id: string, autoWantMode: string): Promise<void> {
+  return request(`/api/v1/admin/tv/shows/${id}/auto-want`, {
     method: 'POST',
-    body: JSON.stringify({ is_monitored: monitored, auto_want_mode: autoWantMode })
+    body: JSON.stringify({ auto_want_mode: autoWantMode })
   });
 }
 
@@ -4495,7 +4314,7 @@ export async function downloadSubtitleToSession(
 
 export async function getSportsLeagues(options?: {
   search?: string;
-  is_monitored?: boolean;
+  wanting?: boolean;
   status?: string;
   cursor?: string;
   direction?: string;
@@ -4539,14 +4358,10 @@ export async function deleteSportsLeague(id: string): Promise<void> {
   return request(`/api/v1/admin/sports/leagues/${id}`, { method: 'DELETE' });
 }
 
-export async function setSportsLeagueMonitored(
-  id: string,
-  monitored: boolean,
-  autoWantMode?: string
-): Promise<void> {
-  return request(`/api/v1/admin/sports/leagues/${id}/monitor`, {
+export async function setSportsLeagueAutoWant(id: string, autoWantMode: string): Promise<void> {
+  return request(`/api/v1/admin/sports/leagues/${id}/auto-want`, {
     method: 'POST',
-    body: JSON.stringify({ is_monitored: monitored, auto_want_mode: autoWantMode ?? 'none' })
+    body: JSON.stringify({ auto_want_mode: autoWantMode })
   });
 }
 

@@ -157,6 +157,7 @@ impl VideoMetadataProvider for TvMazeProvider {
             .map(|w| {
                 let s = w.show;
                 TvShowResult {
+                    runtime: None,
                     provider: "tvmaze".into(),
                     provider_id: s.id.to_string(),
                     title: s.name.unwrap_or_default(),

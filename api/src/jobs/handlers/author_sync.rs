@@ -1,8 +1,8 @@
 //! Author sync check job handler.
 //!
 //! Syncs metadata for all authors that have a tracking provider ID.
-//! - Syncs ALL authors with provider IDs (not just tracked ones)
-//! - Tracking (is_monitored=TRUE) only controls auto-want behavior for discovered books
+//! - Syncs ALL authors with provider IDs
+//! - The author's (or series') auto_want_mode decides whether discovered books are wanted
 //! - Uses consolidated schema from migration 0019:
 //!   - Authors with identifiers->>'{provider}' for sync eligibility
 //!   - Books with is_in_library=FALSE for discovered books not yet owned
@@ -174,7 +174,7 @@ impl AuthorSyncCheckHandler {
         }
     }
 
-    /// Check a single tracked author and update their books.
+    /// Check a single author and update their books.
     /// Returns (new_books, wanted_created, api_called).
     async fn check_single_author(
         &self,
@@ -342,7 +342,7 @@ impl AuthorSyncCheckHandler {
                     };
 
                     // Get effective auto_want_mode (series explicit override > author)
-                    // Always use author.monitoring_started_at for date checks
+                    // "New" is always measured from when the author started wanting
                     let effective_mode = if let Some(sid) = series_id {
                         // Check if series has explicit override (not 'inherit')
                         let series_mode = series::get_auto_want_mode(&self.pool, sid)
@@ -359,14 +359,10 @@ impl AuthorSyncCheckHandler {
                     };
 
                     // Determine want_status based on effective auto_want_mode
-                    // Auto-want only applies when author is tracked
-                    let want_status = if author.is_monitored
-                        && book.is_released
-                        && effective_mode != "none"
-                    {
+                    let want_status = if book.is_released && effective_mode != "none" {
                         let should_want = match effective_mode.as_str() {
                             "all" => true,
-                            "new_only" => match (book.release_date, author.monitoring_started_at) {
+                            "new_only" => match (book.release_date, author.want_since) {
                                 (Some(d), Some(started_at)) => {
                                     let release_dt = d.midnight().assume_utc();
                                     release_dt > started_at
@@ -501,7 +497,7 @@ impl JobHandler for AuthorSyncCheckHandler {
         cancel: CancellationToken,
     ) -> JobResult<Value> {
         // Get up to 3 authors due for checking
-        // Sync ALL authors with provider IDs (not just tracked ones)
+        // Sync ALL authors with provider IDs
         // Tracking only controls auto-want behavior, not metadata sync
         let author_list = authors::list_due_for_sync(&self.pool, 3).await?;
 
@@ -519,7 +515,7 @@ impl JobHandler for AuthorSyncCheckHandler {
             nats_jobs::check_cancelled(&cancel)?;
             let _ = authors::bump_next_refresh(&self.pool, author_data.id).await;
 
-            info!(author_id = %author_data.id, name = %author_data.name, tracked = %author_data.is_monitored, "Syncing author metadata");
+            info!(author_id = %author_data.id, name = %author_data.name, "Syncing author metadata");
 
             let api_called = match self.check_single_author(&provider, &author_data).await {
                 Ok((new_books, wanted_created, api_called)) => {
@@ -599,8 +595,7 @@ impl AuthorEnrichHandler {
         author_id: Uuid,
         external_id: &str,
         auto_want_mode: &str,
-        monitoring_started_at: Option<OffsetDateTime>,
-        is_monitored: bool,
+        want_since: Option<OffsetDateTime>,
     ) -> Result<(i32, i32), JobError> {
         let pid = provider.provider_id();
         let slug_key = format!("{}_slug", pid);
@@ -769,21 +764,20 @@ impl AuthorEnrichHandler {
                         auto_want_mode.to_string()
                     };
 
-                    let want_status =
-                        if is_monitored && book.is_released && effective_mode != "none" {
-                            let should_want = match effective_mode.as_str() {
-                                "all" => true,
-                                "new_only" => match (book.release_date, monitoring_started_at) {
-                                    (Some(d), Some(started_at)) => d >= started_at.date(),
-                                    _ => true,
-                                },
-                                "fill_gaps" => true,
-                                _ => false,
-                            };
-                            if should_want { "wanted" } else { "pending" }
-                        } else {
-                            "pending"
+                    let want_status = if book.is_released && effective_mode != "none" {
+                        let should_want = match effective_mode.as_str() {
+                            "all" => true,
+                            "new_only" => match (book.release_date, want_since) {
+                                (Some(d), Some(started_at)) => d >= started_at.date(),
+                                _ => true,
+                            },
+                            "fill_gaps" => true,
+                            _ => false,
                         };
+                        if should_want { "wanted" } else { "pending" }
+                    } else {
+                        "pending"
+                    };
 
                     let identifiers = build_identifiers(pid, &book.id, book.slug.as_deref());
                     let input = DiscoveredBookInput {
@@ -925,8 +919,7 @@ impl JobHandler for AuthorEnrichHandler {
                 author_id,
                 &external_id,
                 &author_info.auto_want_mode,
-                author_info.monitoring_started_at,
-                author_info.is_monitored,
+                author_info.want_since,
             )
             .await;
         let (new_books, wanted_created) = match synced {

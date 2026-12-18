@@ -183,7 +183,6 @@ async fn fetch_tv_episodes(
         JOIN tv_seasons ts ON ts.id = te.season_id
         JOIN tv_shows tshow ON tshow.id = ts.show_id
         WHERE te.air_date >= $1 AND te.air_date < $2
-          AND tshow.is_monitored = TRUE
           AND tshow.content_category = $3
           AND ts.is_special = FALSE
         ORDER BY te.air_date ASC, tshow.title ASC
@@ -263,7 +262,9 @@ async fn fetch_movies(
         FROM movies m
         WHERE m.release_date >= $1 AND m.release_date < $2
           AND (m.want_status != 'none'
-               OR EXISTS (SELECT 1 FROM movie_files mf WHERE mf.movie_id = m.id))
+               OR EXISTS (SELECT 1 FROM movie_files mf WHERE mf.movie_id = m.id)
+               OR EXISTS (SELECT 1 FROM watchlist_items w
+                          WHERE w.media_type = 'movie' AND w.media_id = m.id))
         ORDER BY m.release_date ASC, m.title ASC
         "#,
     )

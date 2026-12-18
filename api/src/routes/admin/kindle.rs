@@ -103,30 +103,17 @@ pub async fn complete_oauth(
         }
     };
 
-    // Create or update kindle account
-    let existing = kindle::get_account_by_user(&state.pool, user_id).await;
-
-    let account_id = match existing {
-        Ok(Some((id, _))) => {
-            // Update credentials
-            let _ = kindle::update_credentials(&state.pool, id, &credentials).await;
-            id
+    let account_id = match kindle::save_credentials(&state.pool, user_id, &credentials).await {
+        Ok(id) => id,
+        Err(e) => {
+            error!(error = %e, "Failed to save kindle account");
+            return (
+                StatusCode::INTERNAL_SERVER_ERROR,
+                Json(json!({ "error": "Failed to save account" })),
+            )
+                .into_response();
         }
-        _ => match kindle::create_account(&state.pool, user_id, &credentials).await {
-            Ok(id) => id,
-            Err(e) => {
-                error!(error = %e, "Failed to create kindle account");
-                return (
-                    StatusCode::INTERNAL_SERVER_ERROR,
-                    Json(json!({ "error": "Failed to save account" })),
-                )
-                    .into_response();
-            }
-        },
     };
-
-    // Clear the pending verifier
-    let _ = kindle::clear_pending_verifier(&state.pool, user_id).await;
 
     // Upsert discovered devices as targets, linking to the Kobbler device if provided
     for d in &devices {

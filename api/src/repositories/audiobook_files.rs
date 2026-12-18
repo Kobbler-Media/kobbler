@@ -28,6 +28,7 @@ pub struct AudiobookFileInput {
 }
 
 /// Create a new audiobook file with auto-assigned file_index (MAX+1 within book).
+/// The first file of a book drops any hand-saved order: it belonged to the files that went.
 pub async fn create<'e, E>(exec: E, input: AudiobookFileInput) -> Result<Uuid>
 where
     E: Executor<'e, Database = Postgres>,
@@ -35,6 +36,10 @@ where
     let id = Uuid::now_v7();
     sqlx::query_scalar!(
         r#"
+        WITH fresh_set AS (
+            UPDATE books SET audio_order_manual = FALSE
+            WHERE id = $2 AND NOT EXISTS (SELECT 1 FROM audiobook_files WHERE book_id = $2)
+        )
         INSERT INTO audiobook_files (
             id, book_id, file_index, format, file_path, file_size, file_hash,
             duration_seconds, bitrate, codec, channels, sample_rate,
@@ -79,6 +84,10 @@ pub async fn upsert_by_path(pool: &sqlx::PgPool, input: AudiobookFileInput) -> R
     let id = Uuid::now_v7();
     let row_id: Uuid = sqlx::query_scalar!(
         r#"
+        WITH fresh_set AS (
+            UPDATE books SET audio_order_manual = FALSE
+            WHERE id = $2 AND NOT EXISTS (SELECT 1 FROM audiobook_files WHERE book_id = $2)
+        )
         INSERT INTO audiobook_files (
             id, book_id, file_index, format, file_path, file_size, file_hash,
             duration_seconds, bitrate, codec, channels, sample_rate,
@@ -147,6 +156,9 @@ pub struct AudiobookFileInfo {
     pub outro_start_seconds: Option<f64>,
     pub lufs: Option<f64>,
     pub downmix_peak_db: Option<f64>,
+    pub release_title: Option<String>,
+    /// The book's play order was saved by hand (same on every file of the book).
+    pub order_manual: bool,
 }
 
 /// List all audio files for a book, ordered by file_index then file_path.
@@ -159,11 +171,14 @@ where
     let rows = sqlx::query_as!(
         AudiobookFileInfo,
         r#"
-        SELECT id, file_index, format, file_path, file_size, duration_seconds, available,
-               intro_end_seconds, outro_start_seconds, lufs, downmix_peak_db
-        FROM audiobook_files
-        WHERE book_id = $1
-        ORDER BY file_index, file_path
+        SELECT af.id, af.file_index, af.format, af.file_path, af.file_size, af.duration_seconds,
+               af.available, af.intro_end_seconds, af.outro_start_seconds, af.lufs,
+               af.downmix_peak_db, af.source_metadata->>'release_title' AS release_title,
+               b.audio_order_manual AS order_manual
+        FROM audiobook_files af
+        JOIN books b ON b.id = af.book_id
+        WHERE af.book_id = $1
+        ORDER BY af.file_index, af.file_path
         "#,
         book_id,
     )
@@ -393,7 +408,8 @@ where
     Ok(())
 }
 
-/// Recompute file_index for all files of a book using natural sort order.
+/// Recompute file_index for all files of a book using natural sort order, or
+/// keep a hand-saved order (files added since go last).
 ///
 /// Sort priority: disc_number, track_number, last numeric sequence in
 /// filename stem (compared as integer), file_path lexicographic fallback.
@@ -408,9 +424,11 @@ pub async fn reindex_file_order(pool: &sqlx::PgPool, book_id: Uuid) -> Result<()
     sqlx::query(
         r#"
         WITH numbered AS (
-            SELECT id,
+            SELECT af.id,
                    ROW_NUMBER() OVER (
-                       ORDER BY disc_number ASC NULLS LAST,
+                       -- file_index is -(old + 1) here, so -file_index keeps the old order.
+                       ORDER BY CASE WHEN b.audio_order_manual THEN -af.file_index END ASC NULLS LAST,
+                              disc_number ASC NULLS LAST,
                               track_number ASC NULLS LAST,
                               NULLIF(
                                   (regexp_match(
@@ -424,8 +442,9 @@ pub async fn reindex_file_order(pool: &sqlx::PgPool, book_id: Uuid) -> Result<()
                               )::int ASC NULLS LAST,
                               file_path ASC
                    ) - 1 AS new_index
-            FROM audiobook_files
-            WHERE book_id = $1
+            FROM audiobook_files af
+            JOIN books b ON b.id = af.book_id
+            WHERE af.book_id = $1
         )
         UPDATE audiobook_files af
         SET file_index = n.new_index
@@ -437,6 +456,55 @@ pub async fn reindex_file_order(pool: &sqlx::PgPool, book_id: Uuid) -> Result<()
     .execute(pool)
     .await?;
     Ok(())
+}
+
+pub enum Reorder {
+    Saved,
+    NoFiles,
+    NotEveryFile,
+}
+
+/// Play a book's files in the order given, which must list each of them once.
+pub async fn set_order(pool: &sqlx::PgPool, book_id: Uuid, file_ids: &[Uuid]) -> Result<Reorder> {
+    let mut tx = pool.begin().await?;
+    let mut current = sqlx::query_scalar!(
+        "SELECT id FROM audiobook_files WHERE book_id = $1 FOR UPDATE",
+        book_id
+    )
+    .fetch_all(&mut *tx)
+    .await?;
+    if current.is_empty() {
+        return Ok(Reorder::NoFiles);
+    }
+    let mut wanted = file_ids.to_vec();
+    current.sort_unstable();
+    wanted.sort_unstable();
+    if current != wanted {
+        return Ok(Reorder::NotEveryFile);
+    }
+    sqlx::query!(
+        "UPDATE audiobook_files SET file_index = -(file_index + 1) WHERE book_id = $1",
+        book_id
+    )
+    .execute(&mut *tx)
+    .await?;
+    sqlx::query!(
+        r#"UPDATE audiobook_files af SET file_index = o.ord - 1
+           FROM UNNEST($2::uuid[]) WITH ORDINALITY AS o(id, ord)
+           WHERE af.id = o.id AND af.book_id = $1"#,
+        book_id,
+        file_ids,
+    )
+    .execute(&mut *tx)
+    .await?;
+    sqlx::query!(
+        "UPDATE books SET audio_order_manual = TRUE WHERE id = $1",
+        book_id
+    )
+    .execute(&mut *tx)
+    .await?;
+    tx.commit().await?;
+    Ok(Reorder::Saved)
 }
 
 /// Bump `media_cache_version` + `media_cache_generated_at` after a successful

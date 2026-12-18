@@ -294,7 +294,7 @@ async fn enqueue_loudness_fill(
         publisher,
         LOUDNESS_JOB,
         serde_json::to_value(&payload).unwrap_or_default(),
-        crate::jobs::JobContext::new("Backfill — loudness"),
+        crate::jobs::JobContext::new("Backfill: loudness"),
     )
     .await
     {
@@ -331,9 +331,9 @@ pub(super) async fn enqueue_media_analyze(
         gaps_only,
     };
     let context = crate::jobs::JobContext::new(if gaps_only {
-        "Backfill — media analyze (missing checks)"
+        "Backfill: media analyze (missing checks)"
     } else {
-        "Backfill — media analyze"
+        "Backfill: media analyze"
     });
     if crate::jobs::enqueue_routine(
         pool,

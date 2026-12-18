@@ -1,6 +1,6 @@
 # Kobbler — local development stack.
 #
-# Hot-reloading API (cargo-watch) and web (vite) containers, plus the infra they
+# API (rebuilt on restart: `make dev-api`) and web (vite) containers, plus the infra they
 # need. Not for production — see docker-compose.yml for that.
 #
 #   cp env.dev.template .env.dev
@@ -65,6 +65,9 @@ services:
         # Sibling checkout of the koblibs crates — see README.md.
         koblibs: ${KOBLIBS_DIR:-../koblibs}
     container_name: kobbler-api
+    # Builds once per start; `make dev-api` restarts it to pick up edits. No
+    # file watcher: it rebuilt alongside every other cargo build on the machine.
+    command: ["cargo", "run"]
     env_file:
       - path: .env.dev
         required: false
@@ -95,6 +98,7 @@ services:
       # Note: Cargo.lock intentionally NOT mounted - use image's lock file
       # to avoid stale git dependency issues. Rebuild image for dep changes.
       - ./api:/app/api
+      - ./.sqlx:/app/.sqlx:ro
       - ./kobo-proxy:/app/kobo-proxy
       - ${KOBLIBS_DIR:-../koblibs}:/koblibs
       - kobbler_api_target:/target

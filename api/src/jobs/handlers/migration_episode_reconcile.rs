@@ -9,6 +9,7 @@ use crate::jobs::handlers::auto_want;
 use crate::jobs::worker::JobHandler;
 use crate::jobs::{JobError, JobResult};
 use crate::repositories::{tv_seasons, tv_shows};
+use crate::tv_numbering::{Numbered, match_episodes};
 use async_trait::async_trait;
 use nats_jobs::Publisher;
 use serde::{Deserialize, Serialize};
@@ -34,6 +35,8 @@ pub struct MigrationEpisodeReconcilePayload {
 struct SonarrEpisode {
     episode_number: i32,
     season_number: i32,
+    #[serde(default, with = "crate::serde_date::option_date")]
+    air_date: Option<time::Date>,
     has_file: bool,
     monitored: bool,
 }
@@ -93,10 +96,9 @@ impl JobHandler for MigrationEpisodeReconcileHandler {
             .await
             .map_err(|e| JobError::retryable(format!("Failed to parse Sonarr episodes: {e}")))?;
 
-        // Get all Kobbler episodes for this show with season/episode sort orders
         let kobbler_episodes: Vec<KobblerEpisodeRow> = sqlx::query_as(
             r#"
-            SELECT e.id, e.episode_sort_order, s.season_sort_order
+            SELECT e.id, e.episode_sort_order, e.air_date, s.id AS season_id, s.season_sort_order
             FROM tv_episodes e
             JOIN tv_seasons s ON s.id = e.season_id
             WHERE s.show_id = $1
@@ -110,28 +112,39 @@ impl JobHandler for MigrationEpisodeReconcileHandler {
         // If enrichment hasn't created episodes yet, retry later
         if kobbler_episodes.is_empty() && !sonarr_episodes.is_empty() {
             return Err(JobError::retryable(format!(
-                "Show {} has {} Sonarr episodes but 0 Kobbler episodes — enrichment likely still running",
+                "Show {} has {} Sonarr episodes but 0 Kobbler episodes, enrichment likely still running",
                 payload.show_id,
                 sonarr_episodes.len()
             )));
         }
 
-        // Build a map: (season_number, episode_number) -> episode_id
-        let mut kobbler_map: std::collections::HashMap<(i32, i32), Uuid> =
-            std::collections::HashMap::new();
-        for ep in &kobbler_episodes {
-            kobbler_map.insert((ep.season_sort_order, ep.episode_sort_order), ep.id);
-        }
-
-        // Collect episode IDs that Sonarr says have files
-        let in_library_ids: HashSet<Uuid> = sonarr_episodes
+        // Sonarr numbers by TVDB, Kobbler by TMDB.
+        let canonical: Vec<Numbered> = kobbler_episodes
             .iter()
-            .filter(|ep| ep.has_file)
-            .filter_map(|ep| {
-                kobbler_map
-                    .get(&(ep.season_number, ep.episode_number))
-                    .copied()
+            .map(|e| Numbered {
+                season: e.season_sort_order,
+                episode: e.episode_sort_order,
+                aired: e.air_date,
             })
+            .collect();
+        let foreign: Vec<Numbered> = sonarr_episodes
+            .iter()
+            .map(|e| Numbered {
+                season: e.season_number,
+                episode: e.episode_number,
+                aired: e.air_date,
+            })
+            .collect();
+        let matched: Vec<(&SonarrEpisode, &KobblerEpisodeRow)> = sonarr_episodes
+            .iter()
+            .zip(match_episodes(&foreign, &canonical))
+            .filter_map(|(s, found)| Some((s, &kobbler_episodes[found?])))
+            .collect();
+
+        let in_library_ids: HashSet<Uuid> = matched
+            .iter()
+            .filter(|(s, _)| s.has_file)
+            .map(|(_, k)| k.id)
             .collect();
 
         let episode_ids_to_mark: Vec<Uuid> = in_library_ids.iter().copied().collect();
@@ -153,17 +166,14 @@ impl JobHandler for MigrationEpisodeReconcileHandler {
         // Want missing episodes: monitored in Sonarr, no file, matching Kobbler episode exists
         let mut wanted_count = 0usize;
         if payload.want_missing != Some(false) {
-            let want_ids: Vec<Uuid> = sonarr_episodes
+            let mut wanted_by_season: HashMap<Uuid, Vec<Uuid>> = HashMap::new();
+            for (_, k) in matched
                 .iter()
-                .filter(|ep| ep.monitored && !ep.has_file)
-                .filter_map(|ep| {
-                    kobbler_map
-                        .get(&(ep.season_number, ep.episode_number))
-                        .copied()
-                })
-                .filter(|id| !in_library_ids.contains(id))
-                .collect();
-
+                .filter(|(s, k)| s.monitored && !s.has_file && !in_library_ids.contains(&k.id))
+            {
+                wanted_by_season.entry(k.season_id).or_default().push(k.id);
+            }
+            let want_ids: Vec<Uuid> = wanted_by_season.values().flatten().copied().collect();
             wanted_count = want_ids.len();
 
             if !want_ids.is_empty() {
@@ -177,66 +187,25 @@ impl JobHandler for MigrationEpisodeReconcileHandler {
                     warn!(error = %e, "Failed to batch-update episode want status");
                 }
 
-                // Build season_number -> season_id map from Kobbler
-                let season_rows: Vec<SeasonIdRow> = sqlx::query_as(
-                    "SELECT id, season_sort_order FROM tv_seasons WHERE show_id = $1",
-                )
-                .bind(payload.show_id)
-                .fetch_all(&self.pool)
-                .await
-                .unwrap_or_default();
-
-                let season_map: HashMap<i32, Uuid> = season_rows
-                    .into_iter()
-                    .map(|r| (r.season_sort_order, r.id))
-                    .collect();
-
-                // Collect unique season numbers that have missing wanted episodes
-                let want_season_numbers: HashSet<i32> = sonarr_episodes
-                    .iter()
-                    .filter(|ep| ep.monitored && !ep.has_file)
-                    .filter_map(|ep| {
-                        kobbler_map
-                            .get(&(ep.season_number, ep.episode_number))
-                            .map(|_| ep.season_number)
-                    })
-                    .collect();
-
-                // Enqueue tv_want jobs per season
-                for season_number in &want_season_numbers {
-                    if let Some(&season_id) = season_map.get(season_number) {
-                        // Collect wanted episode IDs for this season
-                        let season_episode_ids: Vec<Uuid> = sonarr_episodes
-                            .iter()
-                            .filter(|ep| {
-                                ep.season_number == *season_number && ep.monitored && !ep.has_file
-                            })
-                            .filter_map(|ep| {
-                                kobbler_map
-                                    .get(&(ep.season_number, ep.episode_number))
-                                    .copied()
-                            })
-                            .collect();
-
-                        if let Err(e) = self
-                            .publisher
-                            .enqueue_job(
-                                "kobbler",
-                                "tv_want",
-                                json!({
-                                    "show_id": payload.show_id,
-                                    "season_id": season_id,
-                                    "episode_ids": season_episode_ids,
-                                }),
-                            )
-                            .await
-                        {
-                            warn!(
-                                error = %e,
-                                season_number,
-                                "Failed to enqueue tv_want job for season"
-                            );
-                        }
+                for (season_id, season_episode_ids) in &wanted_by_season {
+                    if let Err(e) = self
+                        .publisher
+                        .enqueue_job(
+                            "kobbler",
+                            "tv_want",
+                            json!({
+                                "show_id": payload.show_id,
+                                "season_id": season_id,
+                                "episode_ids": season_episode_ids,
+                            }),
+                        )
+                        .await
+                    {
+                        warn!(
+                            error = %e,
+                            %season_id,
+                            "Failed to enqueue tv_want job for season"
+                        );
                     }
                 }
             }
@@ -297,11 +266,7 @@ impl JobHandler for MigrationEpisodeReconcileHandler {
 struct KobblerEpisodeRow {
     id: Uuid,
     episode_sort_order: i32,
-    season_sort_order: i32,
-}
-
-#[derive(Debug, sqlx::FromRow)]
-struct SeasonIdRow {
-    id: Uuid,
+    air_date: Option<time::Date>,
+    season_id: Uuid,
     season_sort_order: i32,
 }

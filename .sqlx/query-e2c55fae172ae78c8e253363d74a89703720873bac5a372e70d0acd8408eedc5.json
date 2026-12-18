@@ -1,0 +1,15 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "\n        UPDATE series SET\n            want_since = CASE\n                WHEN $2 IN ('none', 'inherit') THEN NULL\n                WHEN auto_want_mode IN ('none', 'inherit') OR want_since IS NULL THEN NOW()\n                ELSE want_since\n            END,\n            auto_want_mode = $2,\n            updated_at = NOW()\n        WHERE id = $1\n        ",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Text"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "e2c55fae172ae78c8e253363d74a89703720873bac5a372e70d0acd8408eedc5"
+}

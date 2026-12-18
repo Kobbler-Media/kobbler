@@ -105,9 +105,10 @@ where
     Ok(result.rows_affected())
 }
 
-/// Update a single chapter's title, start, and end.
+/// Update a single chapter's title, start, and end; false when the book has no such chapter.
 pub async fn update_chapter<'e, E>(
     exec: E,
+    book_id: Uuid,
     chapter_id: Uuid,
     title: Option<&str>,
     start_seconds: f64,
@@ -118,11 +119,13 @@ where
 {
     let result = sqlx::query!(
         r#"
-        UPDATE audiobook_chapters
-        SET title = $2, start_seconds = $3, end_seconds = $4
-        WHERE id = $1
+        UPDATE audiobook_chapters c
+        SET title = $3, start_seconds = $4, end_seconds = $5
+        FROM audiobook_files f
+        WHERE c.id = $1 AND f.id = c.audiobook_file_id AND f.book_id = $2
         "#,
         chapter_id,
+        book_id,
         title,
         start_seconds,
         end_seconds,
@@ -132,14 +135,22 @@ where
     Ok(result.rows_affected() > 0)
 }
 
-/// Delete a single chapter by ID.
-pub async fn delete_chapter<'e, E>(exec: E, chapter_id: Uuid) -> Result<bool>
+/// Delete a single chapter; false when the book has no such chapter.
+pub async fn delete_chapter<'e, E>(exec: E, book_id: Uuid, chapter_id: Uuid) -> Result<bool>
 where
     E: Executor<'e, Database = Postgres>,
 {
-    let result = sqlx::query!("DELETE FROM audiobook_chapters WHERE id = $1", chapter_id)
-        .execute(exec)
-        .await?;
+    let result = sqlx::query!(
+        r#"
+        DELETE FROM audiobook_chapters c
+        USING audiobook_files f
+        WHERE c.id = $1 AND f.id = c.audiobook_file_id AND f.book_id = $2
+        "#,
+        chapter_id,
+        book_id,
+    )
+    .execute(exec)
+    .await?;
     Ok(result.rows_affected() > 0)
 }
 

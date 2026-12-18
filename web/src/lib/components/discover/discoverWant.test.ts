@@ -6,13 +6,13 @@ const client = vi.hoisted(() => ({
   createMovie: vi.fn(),
   createTvShow: vi.fn(),
   createBook: vi.fn(),
-  setTvShowMonitored: vi.fn(),
+  setTvShowAutoWant: vi.fn(),
   wantDiscoverEpisode: vi.fn(),
   wantMovie: vi.fn()
 }));
 vi.mock('#lib/api/client.js', () => client);
 
-const { watchlistDiscoverItem } = await import('./discoverWant');
+const { wantDiscoverItem, watchlistDiscoverItem } = await import('./discoverWant');
 
 const item: DiscoverItem = {
   title: 'Some Day',
@@ -60,7 +60,19 @@ describe('watchlistDiscoverItem', () => {
         identifiers: { tmdb_id: '77' }
       })
     );
-    expect(client.setTvShowMonitored).not.toHaveBeenCalled();
+    expect(client.setTvShowAutoWant).not.toHaveBeenCalled();
     expect(client.wantMovie).not.toHaveBeenCalled();
+  });
+});
+
+describe('wantDiscoverItem', () => {
+  beforeEach(() => vi.clearAllMocks());
+
+  it('adds a show wanting all episodes', async () => {
+    client.createTvShow.mockResolvedValue({ id: 'lib-2' });
+
+    await expect(wantDiscoverItem('tv', item)).resolves.toBe('/tv/lib-2');
+
+    expect(client.setTvShowAutoWant).toHaveBeenCalledWith('lib-2', 'all');
   });
 });

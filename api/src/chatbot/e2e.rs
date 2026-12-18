@@ -84,7 +84,7 @@ impl Fixture {
                     "target": "all seasons of Unexpected (2017)",
                     "entity_id": "019cd7ec-70b9-7950-ad61-b8ff93cd3e4c",
                     "watching": false,
-                    "say": "Right, all seasons of Unexpected (2017) is on the way — I'll tell you when it lands.",
+                    "say": "Right, all seasons of Unexpected (2017) is on the way. I'll tell you when it lands.",
                 }),
                 None => json!({
                     "ok": true,
@@ -93,7 +93,7 @@ impl Fixture {
                     "confirmed": false,
                     "action": "get",
                     "target": "all seasons of Unexpected (2017)",
-                    "say": "I'm about to get all seasons of Unexpected (2017) — say go ahead, or stop if that's wrong.",
+                    "say": "I'm about to get all seasons of Unexpected (2017). Say go ahead, or stop if that's wrong.",
                     "expires_in_seconds": 300,
                     "asked_with": args,
                     "note": "nothing has been done yet. Say this sentence to the user and wait for their reply. \

@@ -144,8 +144,8 @@ async fn a_failed_enrichment_still_tells_search_what_it_wrote() {
 /// A show added from Discover is asked for before it has any episodes: creation enqueues
 /// enrichment and returns an id, and the want lands on a show with no seasons at all. The
 /// want is persisted, but nothing re-read it when the episodes turned up minutes later —
-/// the hourly monitor sweep was the first thing to notice, so a show asked for at midnight
-/// collected nothing until one, and an unmonitored one never collected anything.
+/// the hourly sweep was the first thing to notice, so a show asked for at midnight
+/// collected nothing until one.
 #[tokio::test]
 async fn a_want_set_before_the_episodes_exist_is_applied_when_they_arrive() {
     let server = TestServer::start_api_only().await;
@@ -155,8 +155,8 @@ async fn a_want_set_before_the_episodes_exist_is_applied_when_they_arrive() {
     server
         .admin_client()
         .post_json(
-            &format!("/api/v1/admin/tv/shows/{show_id}/monitor"),
-            &json!({ "is_monitored": true, "auto_want_mode": "all" }),
+            &format!("/api/v1/admin/tv/shows/{show_id}/auto-want"),
+            &json!({ "auto_want_mode": "all" }),
         )
         .await
         .assert_success();
@@ -214,8 +214,8 @@ async fn create_season(server: &TestServer, show_id: &str, season_num: i32) -> S
     let id = Uuid::now_v7();
     sqlx::query(
         r#"
-        INSERT INTO tv_seasons (id, show_id, season_identifier, season_sort_order, is_monitored, is_special)
-        VALUES ($1, $2::uuid, $3, $4, true, false)
+        INSERT INTO tv_seasons (id, show_id, season_identifier, season_sort_order, is_special)
+        VALUES ($1, $2::uuid, $3, $4, false)
         "#,
     )
     .bind(id)

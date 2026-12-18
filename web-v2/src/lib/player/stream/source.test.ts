@@ -1,0 +1,169 @@
+import { describe, expect, it, vi } from 'vitest';
+import { ApiError } from '#lib/api/client.js';
+import type { StreamOption, StreamResolveParams } from '#lib/api/stream.js';
+import { OpenRefused } from '../engine.svelte.js';
+import { session } from '../testing/fakes.js';
+import type { Prewarm } from './prewarm.js';
+import { StreamSource, type StreamApi, type StreamTarget } from './source.svelte.js';
+
+function option(hash: string, extra: Partial<StreamOption> = {}): StreamOption {
+	return {
+		id: hash,
+		release_title: `Release ${hash}`,
+		size: 1,
+		indexer: 'x',
+		release_key: hash,
+		total_score: 1,
+		match_score: 1,
+		quality_score: 1,
+		debrid_provider: 'RD',
+		debrid_provider_id: 'rd',
+		cached: true,
+		source_type: 'torrent',
+		files: [{ id: 1, path: 'a.mkv', size: 1 }],
+		...extra
+	};
+}
+
+type Answer = 'ready' | 'caching' | Error;
+
+function harness(opts: { answers?: Record<string, Answer>; options?: StreamOption[]; errors?: string[]; local?: StreamOption | null; target?: Partial<StreamTarget>; warm?: Awaited<ReturnType<Prewarm['claim']>> } = {}) {
+	const answers = opts.answers ?? {};
+	const resolves: StreamResolveParams[] = [];
+	const api = {
+		streamSearch: vi.fn(async () => ({ options: opts.options ?? [option('a'), option('b'), option('c')], errors: opts.errors ?? [] })),
+		streamResolve: vi.fn(async (p: StreamResolveParams) => {
+			resolves.push(p);
+			const a = answers[p.release_key!] ?? 'ready';
+			if (a === 'caching') return { session_id: null, status: 'caching' as const, debrid_provider_id: 'rd', torrent_id: 't' };
+			if (a instanceof Error) throw a;
+			return session({ session_id: `s-${p.release_key}`, media_id: 'm-new' });
+		}),
+		streamLocal: vi.fn(async () => opts.local ?? null),
+		streamPause: vi.fn(async () => null),
+		streamResolveStatus: vi.fn(async () => ({ status: 'ready' as const })),
+		reportStreamOutcome: vi.fn(async () => {}),
+		deleteStreamSession: vi.fn(async () => {}),
+		reportBadRelease: vi.fn(async () => {})
+	} satisfies StreamApi;
+	const warm = { start: vi.fn(), claim: vi.fn(async () => opts.warm ?? null), release: vi.fn(), linger: vi.fn() } as unknown as Prewarm;
+	const target: StreamTarget = { mediaType: 'movie', mediaId: 'm1', search: { movie_id: 'm1' }, ...opts.target };
+	const source = new StreamSource(target, { api, capabilities: () => ({}) as never, warm });
+	return { api, warm, source, resolves, tried: () => resolves.map((r) => r.release_key) };
+}
+
+const refused = (reason: string) => new ApiError(502, reason, reason);
+
+describe('StreamSource.open', () => {
+	it('plays the first release that resolves, in rank order', async () => {
+		const h = harness({ answers: { a: refused('timeout') } });
+		await expect(h.source.open({ start: 0 })).resolves.toMatchObject({ session_id: 's-b' });
+		expect(h.tried()).toEqual(['a', 'b']);
+		expect(h.source.option?.release_key).toBe('b');
+		expect(h.source.phase).toBe('playing');
+	});
+
+	it('takes a warmed release before searching', async () => {
+		const h = harness({ warm: { option: option('w'), session: session({ session_id: 's-w' }) } });
+		await expect(h.source.open({ start: 0 })).resolves.toMatchObject({ session_id: 's-w' });
+		expect(h.api.streamSearch).not.toHaveBeenCalled();
+	});
+
+	it('plays the release already on disk before searching', async () => {
+		const h = harness({ local: option('disk') });
+		await expect(h.source.open({ start: 0 })).resolves.toMatchObject({ session_id: 's-disk' });
+		expect(h.api.streamSearch).not.toHaveBeenCalled();
+	});
+
+	it('says why when the search finds nothing, in plain words', async () => {
+		const h = harness({ options: [], errors: ['torrentio: connect ECONNREFUSED'] });
+		await expect(h.source.open({ start: 0 })).rejects.toEqual(
+			new OpenRefused("We couldn't find a stream for this title. Some stream sources didn't answer, so trying again later may help.")
+		);
+	});
+
+	it('searches again on retry after the search itself failed', async () => {
+		const h = harness();
+		h.api.streamSearch.mockRejectedValueOnce(new ApiError(502, 'error sending request for url (http://kobload:8080)'));
+		await expect(h.source.open({ start: 0 })).rejects.toEqual(
+			new OpenRefused("The stream search service isn't answering. Try again in a moment.")
+		);
+		await expect(h.source.open({ start: 0 })).resolves.toMatchObject({ session_id: 's-a' });
+		expect(h.api.streamSearch).toHaveBeenCalledTimes(2);
+	});
+
+	it('refuses with a summary once every release failed', async () => {
+		const h = harness({ options: [option('a'), option('b')], answers: { a: refused('not_cached'), b: refused('not_cached') } });
+		await expect(h.source.open({ start: 0 })).rejects.toEqual(
+			new OpenRefused("None of the 2 streams we tried would play. The release isn't available on your debrid service.")
+		);
+	});
+
+	it('waits for a release the service is still fetching', async () => {
+		vi.useFakeTimers();
+		const h = harness({ options: [option('a')], answers: { a: 'caching' } });
+		const opened = h.source.open({ start: 0 });
+		await vi.advanceTimersByTimeAsync(0);
+		expect(h.source.phase).toBe('caching');
+		h.api.streamResolve.mockImplementation(async (p: StreamResolveParams) => session({ session_id: `s-${p.release_key}` }));
+		await vi.advanceTimersByTimeAsync(3_000);
+		await expect(opened).resolves.toMatchObject({ session_id: 's-a' });
+		vi.useRealTimers();
+	});
+});
+
+describe('StreamSource fallback when the engine reopens', () => {
+	it('moves to the next release when a stream never started', async () => {
+		const h = harness();
+		await h.source.open({ start: 0 });
+		await expect(h.source.open({ start: 0 })).resolves.toMatchObject({ session_id: 's-b' });
+		expect(h.api.deleteStreamSession).toHaveBeenCalledWith('s-a');
+		expect(h.api.reportStreamOutcome).not.toHaveBeenCalled();
+	});
+
+	it('reconnects a stream that played once, then gives up on it and rewinds a little', async () => {
+		const h = harness();
+		await h.source.open({ start: 0 });
+		h.source.started('s-a');
+		expect(h.api.reportStreamOutcome).toHaveBeenCalledWith('s-a', { ok: true });
+		await expect(h.source.open({ start: 600 })).resolves.toMatchObject({ session_id: 's-a' });
+		h.source.started('s-a');
+		await expect(h.source.open({ start: 900 })).resolves.toMatchObject({ session_id: 's-b' });
+		expect(h.resolves.at(-1)?.start_time).toBe(895);
+		expect(h.api.reportStreamOutcome).toHaveBeenCalledWith('s-a', { ok: false, reason: 'wont_play' });
+	});
+
+	it('never goes back to a copy the viewer reported as bad', async () => {
+		const h = harness();
+		await h.source.open({ start: 0 });
+		h.source.started('s-a');
+		await h.source.reportBad();
+		expect(h.api.reportBadRelease).toHaveBeenCalledWith(expect.objectContaining({ release_key: 'a' }), true);
+		expect(h.api.deleteStreamSession).toHaveBeenCalledWith('s-a');
+		await expect(h.source.open({ start: 120 })).resolves.toMatchObject({ session_id: 's-b' });
+		expect(h.tried()).toEqual(['a', 'b']);
+	});
+
+	it('starts over with a fresh search when asked again after everything failed', async () => {
+		const h = harness({ options: [option('a')], answers: { a: refused('timeout') } });
+		await expect(h.source.open({ start: 0 })).rejects.toBeInstanceOf(OpenRefused);
+		h.api.streamResolve.mockImplementation(async (p: StreamResolveParams) => session({ session_id: `s-${p.release_key}` }));
+		await expect(h.source.open({ start: 0 })).resolves.toMatchObject({ session_id: 's-a' });
+		expect(h.api.streamSearch).toHaveBeenCalledTimes(2);
+	});
+});
+
+describe('a Discover title', () => {
+	it('is created by its first resolve, and later resolves use the new library id', async () => {
+		const autoCreate = { title: 'Dune', identifiers: { tmdb_id: '438631' } };
+		const h = harness({ target: { mediaId: null, search: { title: 'Dune', tmdb_id: 438631, media_type: 'movie' }, autoCreate } });
+		await h.source.open({ start: 0 });
+		expect(h.resolves[0]).toMatchObject({ auto_create: autoCreate });
+		expect(h.resolves[0].media_id).toBeUndefined();
+		expect(h.api.streamLocal).not.toHaveBeenCalled();
+		expect(h.source.mediaId).toBe('m-new');
+		await h.source.open({ start: 0 });
+		expect(h.resolves[1]).toMatchObject({ media_id: 'm-new' });
+		expect(h.resolves[1].auto_create).toBeUndefined();
+	});
+});

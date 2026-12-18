@@ -16,6 +16,16 @@ pub enum Article {
     DropOnly,
 }
 
+/// Titles typed by hand: trimmed, blanks dropped, each name once whatever its case.
+pub fn cleaned(titles: Vec<String>) -> Vec<String> {
+    let mut seen = HashSet::new();
+    titles
+        .into_iter()
+        .map(|t| t.trim().to_string())
+        .filter(|t| !t.is_empty() && seen.insert(t.to_lowercase()))
+        .collect()
+}
+
 /// Release groups drop the article freely ("Office.S01E01").
 pub fn alternate_titles<S: AsRef<str>>(
     primary: &str,
@@ -62,6 +72,17 @@ pub fn titles_besides<S: AsRef<str>>(
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn cleaned_trims_and_drops_repeats() {
+        let typed = vec![
+            " L'Ours ".to_string(),
+            String::new(),
+            "l'ours".to_string(),
+            "Der Bär".to_string(),
+        ];
+        assert_eq!(cleaned(typed), vec!["L'Ours", "Der Bär"]);
+    }
 
     #[test]
     fn known_alternates_come_first_then_article_variants() {

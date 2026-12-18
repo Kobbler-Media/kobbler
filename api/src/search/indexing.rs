@@ -159,7 +159,7 @@ pub async fn index_author(
                  WHERE ba.author_id = a.id AND (EXISTS (SELECT 1 FROM book_files bf2 WHERE bf2.book_id = b.id) OR EXISTS (SELECT 1 FROM audiobook_files af2 WHERE af2.book_id = b.id))),
                 0
             ) as "book_count!",
-            a.is_monitored
+            a.auto_want_mode <> 'none' AS "wanting!"
         FROM authors a
         WHERE a.id = $1
         "#,
@@ -179,7 +179,7 @@ pub async fn index_author(
         name: row.name,
         image_url: row.image_url,
         book_count: row.book_count,
-        is_monitored: row.is_monitored,
+        wanting: row.wanting,
     };
 
     search.index_author(doc).await?;
@@ -192,7 +192,7 @@ struct AuthorRow {
     name: String,
     image_url: Option<String>,
     book_count: i64,
-    is_monitored: bool,
+    wanting: bool,
 }
 
 /// Index a single series by ID.
@@ -213,7 +213,7 @@ pub async fn index_series(
                 (SELECT COUNT(*) FROM book_series bs JOIN books b ON b.id = bs.book_id WHERE bs.series_id = s.id AND (EXISTS (SELECT 1 FROM book_files bf2 WHERE bf2.book_id = b.id) OR EXISTS (SELECT 1 FROM audiobook_files af2 WHERE af2.book_id = b.id))),
                 0
             ) as "book_count!",
-            s.is_monitored
+            s.auto_want_mode NOT IN ('none', 'inherit') AS "wanting!"
         FROM series s
         WHERE s.id = $1
         "#,
@@ -232,7 +232,7 @@ pub async fn index_series(
         id: row.id.to_string(),
         name: row.name,
         book_count: row.book_count,
-        is_monitored: row.is_monitored,
+        wanting: row.wanting,
     };
 
     search.index_series(doc).await?;
@@ -244,7 +244,7 @@ struct SeriesRow {
     id: Uuid,
     name: String,
     book_count: i64,
-    is_monitored: bool,
+    wanting: bool,
 }
 
 /// Fetch all book documents from the database for reindexing.
@@ -361,7 +361,7 @@ pub async fn fetch_all_author_docs(
                  WHERE ba.author_id = a.id AND (EXISTS (SELECT 1 FROM book_files bf2 WHERE bf2.book_id = b.id) OR EXISTS (SELECT 1 FROM audiobook_files af2 WHERE af2.book_id = b.id))),
                 0
             ) as "book_count!",
-            a.is_monitored
+            a.auto_want_mode <> 'none' AS "wanting!"
         FROM authors a
         "#,
     )
@@ -375,7 +375,7 @@ pub async fn fetch_all_author_docs(
             name: row.name,
             image_url: row.image_url,
             book_count: row.book_count,
-            is_monitored: row.is_monitored,
+            wanting: row.wanting,
         })
         .collect();
 
@@ -396,7 +396,7 @@ pub async fn fetch_all_series_docs(
                 (SELECT COUNT(*) FROM book_series bs JOIN books b ON b.id = bs.book_id WHERE bs.series_id = s.id AND (EXISTS (SELECT 1 FROM book_files bf2 WHERE bf2.book_id = b.id) OR EXISTS (SELECT 1 FROM audiobook_files af2 WHERE af2.book_id = b.id))),
                 0
             ) as "book_count!",
-            s.is_monitored
+            s.auto_want_mode NOT IN ('none', 'inherit') AS "wanting!"
         FROM series s
         "#,
     )
@@ -409,7 +409,7 @@ pub async fn fetch_all_series_docs(
             id: row.id.to_string(),
             name: row.name,
             book_count: row.book_count,
-            is_monitored: row.is_monitored,
+            wanting: row.wanting,
         })
         .collect();
 
@@ -576,7 +576,7 @@ pub async fn index_tv_show(
                  THEN '/api/v1/admin/tv/shows/' || s.id || '/poster'
                  ELSE NULL
             END as poster_url,
-            s.is_monitored,
+            s.auto_want_mode <> 'none' AS "wanting!",
             s.status,
             s.network,
             COALESCE(s.sort_title, s.title) as "sort_title!",
@@ -627,7 +627,7 @@ struct TvShowRow {
     title: String,
     year: Option<i32>,
     poster_url: Option<String>,
-    is_monitored: bool,
+    wanting: bool,
     status: Option<String>,
     network: Option<String>,
     sort_title: String,
@@ -649,7 +649,7 @@ fn tv_show_row_to_doc(row: TvShowRow) -> TvShowDocument {
         year: row.year,
         genres: row.genres,
         poster_url: row.poster_url,
-        is_monitored: row.is_monitored,
+        wanting: row.wanting,
         status: row.status,
         network: row.network,
         total_episodes: row.total_episodes,
@@ -741,7 +741,7 @@ pub async fn fetch_all_tv_show_docs(
                  THEN '/api/v1/admin/tv/shows/' || s.id || '/poster'
                  ELSE NULL
             END as poster_url,
-            s.is_monitored,
+            s.auto_want_mode <> 'none' AS "wanting!",
             s.status,
             s.network,
             COALESCE(s.sort_title, s.title) as "sort_title!",
@@ -802,7 +802,6 @@ pub async fn index_tv_season(
             s.title AS show_title,
             ts.season_identifier,
             ts.title AS season_title,
-            ts.is_monitored,
             ts.is_special,
             CASE WHEN (ts.images->'poster'->>'source_url' IS NOT NULL OR ts.images->'poster'->>'cached_at' IS NOT NULL)
                  THEN '/api/v1/admin/tv/seasons/' || ts.id || '/poster'
@@ -850,7 +849,6 @@ fn tv_season_row_to_doc(row: TvSeasonRow) -> TvSeasonDocument {
         season_code: code,
         poster_url: row.poster_url,
         episode_count: row.episode_count,
-        is_monitored: row.is_monitored,
         is_special: row.is_special,
     }
 }
@@ -861,7 +859,6 @@ struct TvSeasonRow {
     show_title: String,
     season_identifier: String,
     season_title: Option<String>,
-    is_monitored: bool,
     is_special: bool,
     poster_url: Option<String>,
     episode_count: i32,
@@ -880,7 +877,6 @@ pub async fn fetch_all_tv_season_docs(
             s.title AS show_title,
             ts.season_identifier,
             ts.title AS season_title,
-            ts.is_monitored,
             ts.is_special,
             CASE WHEN (ts.images->'poster'->>'source_url' IS NOT NULL OR ts.images->'poster'->>'cached_at' IS NOT NULL)
                  THEN '/api/v1/admin/tv/seasons/' || ts.id || '/poster'
@@ -1050,7 +1046,6 @@ pub async fn index_tv_show_children(
             s.title AS show_title,
             ts.season_identifier,
             ts.title AS season_title,
-            ts.is_monitored,
             ts.is_special,
             CASE WHEN (ts.images->'poster'->>'source_url' IS NOT NULL OR ts.images->'poster'->>'cached_at' IS NOT NULL)
                  THEN '/api/v1/admin/tv/seasons/' || ts.id || '/poster'

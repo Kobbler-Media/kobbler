@@ -66,13 +66,12 @@ pub struct CreatePreset {
 
 /// Input for updating an existing voice preset.
 ///
-/// `name`, `voice`, `clip_filename`, `speed` use COALESCE (None = keep
+/// `name`, `clip_filename`, `speed` use COALESCE (None = keep
 /// existing). All nullable fields are passed through `ResolvedNullable` —
 /// the route layer resolves `SetOrClear` against the existing row before
 /// calling, so the SQL is one-shot.
 pub struct UpdatePreset {
     pub name: Option<String>,
-    pub voice: Option<String>,
     pub clip_filename: Option<String>,
     pub speed: Option<f64>,
 }
@@ -82,6 +81,7 @@ pub struct UpdatePreset {
 /// — keeps the SQL one-shot and avoids round-trips inside the repository.
 #[derive(Default)]
 pub struct ResolvedNullable {
+    pub voice: Option<String>,
     pub temperature: Option<f64>,
     pub ref_text: Option<String>,
     pub instructions: Option<String>,
@@ -99,6 +99,7 @@ impl ResolvedNullable {
     /// only touch one column (e.g. clip-only updates) so the rest stay put.
     pub fn from_preset(p: &UserVoicePreset) -> Self {
         Self {
+            voice: p.voice.clone(),
             temperature: p.temperature,
             ref_text: p.ref_text.clone(),
             instructions: p.instructions.clone(),
@@ -263,7 +264,7 @@ where
 
 /// Update an existing voice preset.
 ///
-/// COALESCE is used for name/voice/clip_filename/speed (None = keep existing).
+/// COALESCE is used for name/clip_filename/speed (None = keep existing).
 /// Nullable fields are written directly from `resolved` so the caller's
 /// `SetOrClear` semantics survive: pass `Some(v)` to set, `None` to clear.
 pub async fn update_preset<'e, E>(
@@ -280,7 +281,7 @@ where
         r#"
         UPDATE user_voice_presets SET
             name = COALESCE($3, name),
-            voice = COALESCE($4, voice),
+            voice = $4,
             clip_filename = COALESCE($5, clip_filename),
             speed = COALESCE($6, speed),
             temperature = $7,
@@ -301,7 +302,7 @@ where
         .bind(preset_id)
         .bind(user_id)
         .bind(&input.name)
-        .bind(&input.voice)
+        .bind(&resolved.voice)
         .bind(&input.clip_filename)
         .bind(input.speed)
         .bind(resolved.temperature)

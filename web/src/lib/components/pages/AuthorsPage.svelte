@@ -7,6 +7,7 @@
   import type { AuthorSummary, LoadState } from '#lib/types.js';
   import BidirectionalScroll from '#lib/components/BidirectionalScroll.svelte';
   import MetaLine from '#lib/components/shared/MetaLine.svelte';
+  import { AUTHOR_WANT_OPTIONS, wantingLabel } from '#lib/utils/want-mode.js';
 
   interface Props {
     authors: AuthorSummary[];
@@ -125,8 +126,11 @@
               data-author-id={author.id}
               onclick={() => onSelectAuthor(author)}
             >
-              {#if author.is_monitored}
-                <span class="monitored-indicator">
+              {#if wantingLabel(AUTHOR_WANT_OPTIONS, author.auto_want_mode)}
+                <span
+                  class="wanting-indicator"
+                  title="Wanting: {wantingLabel(AUTHOR_WANT_OPTIONS, author.auto_want_mode)}"
+                >
                   <span class="material-icons-outlined">star</span>
                 </span>
               {/if}
@@ -354,14 +358,14 @@
     --meta-line-justify: center;
   }
 
-  .monitored-indicator {
+  .wanting-indicator {
     position: absolute;
     top: 12px;
     right: 12px;
     color: var(--monitored);
   }
 
-  .monitored-indicator .material-icons-outlined {
+  .wanting-indicator .material-icons-outlined {
     font-size: 18px;
   }
 

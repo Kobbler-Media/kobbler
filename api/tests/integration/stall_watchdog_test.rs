@@ -173,3 +173,69 @@ async fn test_quiet_session_does_not_spuriously_error() {
         "no X-Stream-Error header should be present on a healthy session"
     );
 }
+
+fn reason(resp: &TestResponse) -> String {
+    resp.headers
+        .get("x-kobbler-error")
+        .expect("X-Kobbler-Error header missing")
+        .to_str()
+        .unwrap()
+        .to_string()
+}
+
+/// hls.js never hands the player an error body, only the response, so the reason
+/// travels in a header. It is written for the viewer: no ids, paths or ffmpeg text.
+#[tokio::test]
+async fn playback_errors_carry_a_plain_reason_header() {
+    let server = TestServer::start_api_only().await;
+    let client = server.admin_client();
+
+    let failed = Uuid::new_v4();
+    let mut session = PlaybackSession::test_direct_play(failed, Uuid::new_v4(), "/dev/null".into());
+    session.error = Some(SessionError::new(
+        "transcode_stalled",
+        "Stalled waiting for segment 42 of /media/movies/secret.mkv for 31.0s",
+    ));
+    server.app_state.playback_sessions.insert(failed, session);
+
+    let pending = Uuid::new_v4();
+    server.app_state.playback_sessions.insert(
+        pending,
+        PlaybackSession::test_direct_play(pending, Uuid::new_v4(), std::path::PathBuf::new()),
+    );
+
+    let base = "/api/v1/admin/playback/sessions";
+    let cases = [
+        (
+            format!("{base}/{failed}/stream.m3u8"),
+            StatusCode::INTERNAL_SERVER_ERROR,
+            "Playback stalled. Try again, or check the file for damage.",
+        ),
+        (
+            format!("{base}/{failed}/segments/gen_0/seg_00005.m4s"),
+            StatusCode::INTERNAL_SERVER_ERROR,
+            "Playback stalled. Try again, or check the file for damage.",
+        ),
+        (
+            format!("{base}/{pending}/stream.m3u8"),
+            StatusCode::SERVICE_UNAVAILABLE,
+            "The stream is still getting ready.",
+        ),
+        (
+            format!("{base}/{}/master.m3u8", Uuid::new_v4()),
+            StatusCode::NOT_FOUND,
+            "This playback has ended. Start it again.",
+        ),
+    ];
+    for (url, status, want) in cases {
+        let resp = client.get(&url).await;
+        assert_eq!(resp.status, status, "{url}");
+        let got = reason(&resp);
+        assert_eq!(got, want, "{url}");
+        assert!(!got.contains("42") && !got.contains('/'), "{got}");
+        assert!(
+            resp.headers.get("x-stream-error-message").is_none(),
+            "the raw message header leaked: {url}"
+        );
+    }
+}

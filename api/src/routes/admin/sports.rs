@@ -63,7 +63,7 @@ impl IntoResponse for AppError {
 
 #[derive(Debug, Deserialize)]
 pub struct ListLeaguesQuery {
-    pub monitored: Option<bool>,
+    pub wanting: Option<bool>,
     pub search: Option<String>,
     pub limit: Option<i64>,
     pub cursor: Option<String>,
@@ -85,7 +85,6 @@ struct LeagueListResponse {
     identifiers: serde_json::Value,
     status: Option<String>,
     network: Option<String>,
-    is_monitored: bool,
     auto_want_mode: String,
     content_category: String,
     #[serde(with = "time::serde::rfc3339")]
@@ -115,8 +114,8 @@ struct LeagueDetailResponse {
     rating_count: Option<i32>,
     content_rating: Option<String>,
     network: Option<String>,
-    is_monitored: bool,
     auto_want_mode: String,
+    refresh_paused: bool,
     quality_profile_id: Option<Uuid>,
     media_root_id: Option<Uuid>,
     content_category: String,
@@ -153,7 +152,6 @@ struct SeasonResponse {
     #[serde(with = "crate::serde_date::option_date")]
     air_date: Option<time::Date>,
     episode_count: Option<i32>,
-    is_monitored: bool,
     is_special: bool,
     auto_want_mode: String,
     #[serde(with = "time::serde::rfc3339")]
@@ -240,9 +238,8 @@ pub struct UpdateLeagueRequest {
 }
 
 #[derive(Debug, Deserialize)]
-pub struct MonitorRequest {
-    pub is_monitored: bool,
-    pub auto_want_mode: Option<String>,
+pub struct AutoWantRequest {
+    pub auto_want_mode: String,
 }
 
 // =============================================================================
@@ -361,7 +358,7 @@ pub async fn list_leagues(
         // One row past `before_count` doubles as the "is anything before this window"
         // probe, so around_before=0 still costs a single LIMIT 1 index lookup.
         let before_filters = tv_shows::TvShowListFilters {
-            monitored: params.monitored,
+            wanting: params.wanting,
             search: params.search.clone(),
             limit: before_count + 1,
             cursor_title: Some(target_sort.clone()),
@@ -395,7 +392,7 @@ pub async fn list_leagues(
         };
 
         let after_filters = tv_shows::TvShowListFilters {
-            monitored: params.monitored,
+            wanting: params.wanting,
             search: params.search.clone(),
             limit: after_limit + 1,
             cursor_title: Some(cursor_title),
@@ -457,7 +454,7 @@ pub async fn list_leagues(
     );
 
     let filters = tv_shows::TvShowListFilters {
-        monitored: params.monitored,
+        wanting: params.wanting,
         search: params.search,
         limit: limit + 1,
         cursor_title: page.cursor_title.clone(),
@@ -540,7 +537,6 @@ async fn to_league_list_responses(
                 identifiers: r.identifiers,
                 status: r.status,
                 network: r.network,
-                is_monitored: r.is_monitored,
                 auto_want_mode: r.auto_want_mode,
                 content_category: r.content_category,
                 created_at: r.created_at,
@@ -742,6 +738,7 @@ pub async fn update_league(
         media_root_id: body.media_root_id,
         sport_metadata: body.sport_metadata,
         streamed_at: None,
+        refresh_paused: None,
     };
 
     let updated = tv_shows::update(&state.pool, id, input)
@@ -780,17 +777,17 @@ pub async fn delete_league(
 }
 
 // =============================================================================
-// Set Monitor
+// Set Auto-Want
 // =============================================================================
 
-/// POST /api/v1/admin/sports/leagues/:id/monitor
-pub async fn set_monitor(
+/// POST /api/v1/admin/sports/leagues/:id/auto-want
+pub async fn set_auto_want(
     State(state): State<AppState>,
     _auth: AuthUser,
     Path(id): Path<Uuid>,
-    Json(body): Json<MonitorRequest>,
+    Json(body): Json<AutoWantRequest>,
 ) -> Result<impl IntoResponse, AppError> {
-    let mode = body.auto_want_mode.as_deref().unwrap_or("none");
+    let mode = body.auto_want_mode.as_str();
 
     if !VALID_SHOW_AUTO_WANT_MODES.contains(&mode) {
         return Err(AppError::BadRequest(format!(
@@ -799,9 +796,9 @@ pub async fn set_monitor(
         )));
     }
 
-    let updated = tv_shows::set_monitored(&state.pool, id, body.is_monitored, mode)
+    let updated = tv_shows::set_auto_want_mode(&state.pool, id, mode)
         .await
-        .map_err(|e| AppError::Internal(format!("Failed to set monitor: {e}")))?;
+        .map_err(|e| AppError::Internal(format!("Failed to set auto-want: {e}")))?;
 
     if !updated {
         return Err(AppError::NotFound("League not found".into()));
@@ -1238,7 +1235,6 @@ struct SeasonListResponse {
     wanted_event_count: i64,
     in_library_event_count: i64,
     watched_event_count: i64,
-    is_monitored: bool,
     is_special: bool,
     auto_want_mode: String,
     #[serde(with = "time::serde::rfc3339")]
@@ -1285,7 +1281,6 @@ pub async fn list_league_seasons(
                 wanted_event_count: ps.wanted_episode_count,
                 in_library_event_count: ps.in_library_episode_count,
                 watched_event_count: ps.watched_episode_count,
-                is_monitored: ps.season.is_monitored,
                 is_special: ps.season.is_special,
                 auto_want_mode: ps.season.auto_want_mode,
                 created_at: ps.season.created_at,
@@ -1336,7 +1331,6 @@ pub async fn get_season(
         ),
         air_date: season.air_date,
         episode_count: season.episode_count,
-        is_monitored: season.is_monitored,
         is_special: season.is_special,
         auto_want_mode: season.auto_want_mode,
         created_at: season.created_at,
@@ -1385,7 +1379,6 @@ pub async fn create_season(
         images: None,
         air_date: body.air_date,
         episode_count: body.episode_count,
-        is_monitored: true,
         is_special: body.is_special.unwrap_or(false),
         auto_want_mode: "inherit".to_string(),
     };
@@ -2277,8 +2270,8 @@ fn league_detail_to_response(
         rating_count: detail.rating_count,
         content_rating: detail.content_rating,
         network: detail.network,
-        is_monitored: detail.is_monitored,
         auto_want_mode: detail.auto_want_mode,
+        refresh_paused: detail.refresh_paused,
         quality_profile_id: detail.quality_profile_id,
         media_root_id: detail.media_root_id,
         content_category: detail.content_category,
@@ -2310,7 +2303,6 @@ fn league_detail_to_response(
                     poster_url: season_poster,
                     air_date: s.air_date,
                     episode_count: s.episode_count,
-                    is_monitored: s.is_monitored,
                     is_special: s.is_special,
                     auto_want_mode: s.auto_want_mode,
                     created_at: s.created_at,

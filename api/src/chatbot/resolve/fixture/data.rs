@@ -125,7 +125,7 @@ fn show(
         year: Some(year),
         genres: genres.iter().map(|g| (*g).to_string()).collect(),
         poster_url: None,
-        is_monitored: true,
+        wanting: true,
         status: Some("continuing".to_string()),
         network: Some(network.to_string()),
         first_letter: crate::search::compute_first_letter(title),
@@ -157,7 +157,6 @@ fn season(
         season_code: format!("S{number:02}"),
         poster_url: None,
         episode_count: episodes,
-        is_monitored: true,
         is_special: false,
     }
 }
@@ -525,14 +524,14 @@ pub fn corpus() -> IndexHits {
             name: "Brandon Sanderson".to_string(),
             image_url: None,
             book_count: 2,
-            is_monitored: true,
+            wanting: true,
         },
         AuthorDocument {
             id: AUTHOR_HERBERT.to_string(),
             name: "Frank Herbert".to_string(),
             image_url: None,
             book_count: 1,
-            is_monitored: false,
+            wanting: false,
         },
     ];
 
@@ -540,7 +539,7 @@ pub fn corpus() -> IndexHits {
         id: SERIES_STORMLIGHT.to_string(),
         name: "The Stormlight Archive".to_string(),
         book_count: 2,
-        is_monitored: true,
+        wanting: true,
     }];
 
     IndexHits {

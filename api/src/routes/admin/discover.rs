@@ -477,11 +477,9 @@ fn internal(msg: String) -> (StatusCode, Json<Value>) {
 }
 
 /// The library row for a discover show and whether this call created it.
-/// `monitored` only applies to a new row: an existing show keeps its settings.
 pub(super) async fn ensure_discover_show(
     pool: &sqlx::PgPool,
     spec: &DiscoverShowSpec,
-    monitored: bool,
 ) -> crate::repositories::Result<(Uuid, bool)> {
     let identifier_key = format!("{}_id", spec.provider);
     if let Some(show) =
@@ -508,7 +506,6 @@ pub(super) async fn ensure_discover_show(
         rating_count: spec.rating_count,
         network: spec.network.clone(),
         runtime: spec.runtime,
-        is_monitored: Some(monitored),
         auto_want_mode: Some("none".to_string()),
         media_root_id,
         ..Default::default()
@@ -550,7 +547,7 @@ async fn resolve_discover_season(
     season_number: u32,
 ) -> Result<ResolvedSeason, (StatusCode, Json<Value>)> {
     let pool = &state.pool;
-    let (show_id, _) = ensure_discover_show(pool, &spec, true)
+    let (show_id, _) = ensure_discover_show(pool, &spec)
         .await
         .map_err(|e| internal(format!("Failed to resolve show: {e}")))?;
 
@@ -573,7 +570,6 @@ async fn resolve_discover_season(
                     images: None,
                     air_date: None,
                     episode_count: None,
-                    is_monitored: true,
                     is_special: false,
                     auto_want_mode: "none".to_string(),
                 },
@@ -823,7 +819,7 @@ pub async fn want_discover_season(
             StatusCode::NOT_FOUND,
             Json(json!({
                 "error": format!(
-                    "No episodes found for season {} — the provider returned none",
+                    "No episodes found for season {}, the provider returned none",
                     resolved.season_number
                 )
             })),

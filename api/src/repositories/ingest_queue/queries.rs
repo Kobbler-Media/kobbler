@@ -3,6 +3,7 @@
 //! Now queries books + book_ingest_source instead of the old ingest_queue table.
 
 use super::Result;
+use super::waiting::statuses;
 use sqlx::{Executor, Postgres};
 use uuid::Uuid;
 
@@ -133,7 +134,7 @@ where
 
     match (has_status, has_search) {
         (true, true) => {
-            let status = filters.status.unwrap();
+            let status = statuses(&filters.status.unwrap());
             let search_pattern = format!("%{}%", filters.search.unwrap());
             let query = format!(
                 r#"SELECT {SELECT_COLS}
@@ -141,7 +142,7 @@ where
                    JOIN book_ingest_source bis ON bis.book_id = b.id
                    LEFT JOIN book_series bs ON bs.book_id = b.id AND bs.is_primary = TRUE
                    LEFT JOIN series s ON s.id = bs.series_id
-                   WHERE b.ingest_status = $1
+                   WHERE b.ingest_status = ANY($1)
                    AND (bis.file_name ILIKE $2 OR bis.file_path ILIKE $2 OR b.title ILIKE $2)
                    ORDER BY b.created_at DESC"#
             );
@@ -156,14 +157,14 @@ where
             )
         }
         (true, false) => {
-            let status = filters.status.unwrap();
+            let status = statuses(&filters.status.unwrap());
             let query = format!(
                 r#"SELECT {SELECT_COLS}
                    FROM books b
                    JOIN book_ingest_source bis ON bis.book_id = b.id
                    LEFT JOIN book_series bs ON bs.book_id = b.id AND bs.is_primary = TRUE
                    LEFT JOIN series s ON s.id = bs.series_id
-                   WHERE b.ingest_status = $1
+                   WHERE b.ingest_status = ANY($1)
                    ORDER BY b.created_at DESC"#
             );
             Ok(

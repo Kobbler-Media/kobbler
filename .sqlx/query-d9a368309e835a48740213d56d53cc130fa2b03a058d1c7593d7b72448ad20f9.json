@@ -1,0 +1,41 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "\n        SELECT response, etag AS \"etag!\"\n        FROM metadata_cache\n        WHERE provider_type = $1 AND query_key = $2 AND etag IS NOT NULL\n        ",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "response",
+        "type_info": "Jsonb",
+        "origin": {
+          "Table": {
+            "table": "metadata_cache",
+            "name": "response"
+          }
+        }
+      },
+      {
+        "ordinal": 1,
+        "name": "etag!",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "metadata_cache",
+            "name": "etag"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Text",
+        "Text"
+      ]
+    },
+    "nullable": [
+      false,
+      true
+    ]
+  },
+  "hash": "d9a368309e835a48740213d56d53cc130fa2b03a058d1c7593d7b72448ad20f9"
+}

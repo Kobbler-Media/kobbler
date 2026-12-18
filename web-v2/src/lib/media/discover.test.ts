@@ -1,0 +1,66 @@
+import { describe, expect, it, vi } from 'vitest';
+
+vi.mock('$app/paths', () => ({
+	resolve: (id: string, params: Record<string, string> = {}) =>
+		id.replace(/\[(\w+)\]/g, (_, k) => params[k])
+}));
+
+const { discoverHref, homeRows, recentTiles } = await import('./discover.js');
+import type { RecentItem } from '#lib/api/types.js';
+
+const recent = (link: string, added_at: string, item_type: RecentItem['item_type'] = 'episode'): RecentItem => ({
+	item_type,
+	id: link + added_at,
+	title: 'Show',
+	subtitle: 'S1 E1 · Pilot',
+	image_url: null,
+	backdrop_url: null,
+	link,
+	added_at,
+	watched: false
+});
+
+describe('discoverHref', () => {
+	it('links library items to the library page', () => {
+		expect(discoverHref({ media_type: 'movie', provider: 'tmdb', provider_id: '9', library_id: 'm1' })).toBe('/movies/m1');
+		expect(discoverHref({ media_type: 'tv', provider: 'tmdb', provider_id: '9', library_id: 't1' })).toBe('/tv/t1');
+	});
+	it('links everything else to the discover detail', () => {
+		expect(discoverHref({ media_type: 'tv', provider: 'tmdb', provider_id: '9', library_id: null })).toBe('/discover/tv/tmdb/9');
+	});
+});
+
+describe('recentTiles', () => {
+	it('groups episodes of the same show and counts them', () => {
+		const now = new Date(2026, 11, 17, 12);
+		const tiles = recentTiles(
+			[
+				recent('/tv/s1', new Date(2026, 11, 16, 9).toISOString()),
+				recent('/tv/s1', new Date(2026, 11, 16, 8).toISOString()),
+				recent('/movies/m1', new Date(2026, 11, 8).toISOString(), 'movie')
+			],
+			now
+		);
+		expect(tiles.map((t) => [t.href, t.meta, t.tag])).toEqual([
+			['/tv/s1', '2 new episodes', 'Yesterday'],
+			['/movies/m1', 'S1 E1 · Pilot', '8 Dec']
+		]);
+	});
+});
+
+describe('homeRows', () => {
+	it('orders up next, recent, for you, then sections by sort_order and drops empty rows', () => {
+		const rows = homeRows({
+			watch_next: [],
+			stremio_continue: [],
+			recently_added: [recent('/tv/s1', new Date().toISOString())],
+			for_you: [],
+			sections: [
+				{ title: 'B', section_key: 'b', sort_order: 2, items: [{ provider: 'tmdb', provider_id: '1', media_type: 'movie', title: 'x' }] },
+				{ title: 'A', section_key: 'a', sort_order: 1, items: [{ provider: 'tmdb', provider_id: '2', media_type: 'tv', title: 'y' }] },
+				{ title: 'Books', section_key: 'bk', sort_order: 0, items: [{ provider: 'hc', provider_id: '3', media_type: 'book', title: 'z' }] }
+			]
+		});
+		expect(rows.map((r) => r.key)).toEqual(['recent', 'a', 'b']);
+	});
+});

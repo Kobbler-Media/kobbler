@@ -1,0 +1,30 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "\n        INSERT INTO kindle_accounts (id, user_id, credentials_json)\n        VALUES ($1, $2, $3)\n        ON CONFLICT (user_id)\n        DO UPDATE SET credentials_json = EXCLUDED.credentials_json, pending_verifier = NULL\n        RETURNING id\n        ",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "id",
+        "type_info": "Uuid",
+        "origin": {
+          "Table": {
+            "table": "kindle_accounts",
+            "name": "id"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Uuid",
+        "Text"
+      ]
+    },
+    "nullable": [
+      false
+    ]
+  },
+  "hash": "9dbb37a6eb929687a87cb7477ddbc0e6e00e9187cbf3d6c98b21d0de635b4c8b"
+}

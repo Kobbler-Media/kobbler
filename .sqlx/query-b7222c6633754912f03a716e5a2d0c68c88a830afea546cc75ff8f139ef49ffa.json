@@ -1,0 +1,16 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "UPDATE metadata_cache SET expires_at = $3 WHERE provider_type = $1 AND query_key = $2",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Text",
+        "Text",
+        "Timestamptz"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "b7222c6633754912f03a716e5a2d0c68c88a830afea546cc75ff8f139ef49ffa"
+}

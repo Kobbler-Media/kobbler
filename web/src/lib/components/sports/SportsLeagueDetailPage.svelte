@@ -15,6 +15,7 @@
   import EpisodeBatchActions from '../tv/EpisodeBatchActions.svelte';
   import BulkSelectToggle from '../shared/BulkSelectToggle.svelte';
   import SeasonActions from '../shared/SeasonActions.svelte';
+  import { LEAGUE_WANT_OPTIONS, wantingLabel } from '#lib/utils/want-mode.js';
 
   interface Props {
     league: TvShow;
@@ -26,7 +27,7 @@
     onLoadAllSeasons: () => Promise<void>;
     onBulkWatchToggle: (watched: boolean) => void;
     onSeasonWatchToggle: (seasonId: string, watched: boolean) => void;
-    onMonitorToggle: (monitored: boolean, mode: string) => void;
+    onAutoWantChange: (mode: string) => void;
     onWantAllMissing: () => void;
     onUnwantAll: () => void;
     onRefresh: () => void;
@@ -52,7 +53,7 @@
     onLoadAllSeasons,
     onBulkWatchToggle,
     onSeasonWatchToggle,
-    onMonitorToggle,
+    onAutoWantChange,
     onWantAllMissing,
     onUnwantAll,
     onRefresh,
@@ -127,12 +128,7 @@
 
   const autoWantMode = $derived(league.auto_want_mode || 'none');
 
-  const autoWantOptions = [
-    { value: 'none', label: 'None' },
-    { value: 'all', label: 'All Events' },
-    { value: 'new_only', label: 'New Only' },
-    { value: 'fill_gaps', label: 'Fill Gaps' }
-  ];
+  const wanting = $derived(wantingLabel(LEAGUE_WANT_OPTIONS, autoWantMode));
 
   const seasonAutoWantOptions = [
     { value: 'inherit', label: 'Inherit' },
@@ -141,14 +137,6 @@
     { value: 'new_only', label: 'New Only' },
     { value: 'fill_gaps', label: 'Fill Gaps' }
   ];
-
-  const handleMonitorChange = () => {
-    onMonitorToggle(!league.is_monitored, autoWantMode);
-  };
-
-  const handleAutoWantChange = (value: string) => {
-    onMonitorToggle(league.is_monitored, value);
-  };
 </script>
 
 <ContentPageView
@@ -184,11 +172,12 @@
       <HeroActions
         actions={[
           {
-            label: league.is_monitored ? 'Monitored' : 'Monitor',
-            icon: league.is_monitored ? 'star' : 'star_outline',
-            active: league.is_monitored,
+            label: wanting ? `Wanting: ${wanting}` : 'Want this league',
+            icon: wanting ? 'star' : 'star_outline',
+            title: wanting ? 'Want nothing more' : 'Want all events',
+            active: !!wanting,
             pinned: true,
-            onSelect: handleMonitorChange
+            onSelect: () => onAutoWantChange(wanting ? 'none' : 'all')
           },
           { label: 'Want Missing', icon: 'library_add', onSelect: onWantAllMissing },
           anyWanted && {
@@ -204,11 +193,11 @@
           },
           onAddSeason && { label: 'Add Season', icon: 'add', onSelect: onAddSeason }
         ]}
-        menuItems={autoWantOptions.map((o) => ({
-          section: 'Auto-want',
+        menuItems={LEAGUE_WANT_OPTIONS.map((o) => ({
+          section: 'Want this league',
           label: o.label,
           checked: autoWantMode === o.value,
-          onSelect: () => handleAutoWantChange(o.value)
+          onSelect: () => onAutoWantChange(o.value)
         }))}
       />
     {/snippet}

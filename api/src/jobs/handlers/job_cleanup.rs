@@ -204,7 +204,7 @@ async fn reconcile_ghost_jobs(pool: &PgPool, nats: &NatsClient) -> u64 {
             r#"
             UPDATE job_status
             SET status = 'failed',
-                error = 'Ghost job — no matching NATS message',
+                error = 'Ghost job, no matching NATS message',
                 completed_at = NOW()
             WHERE id = ANY($1)
               AND status IN ('pending', 'running', 'retrying')

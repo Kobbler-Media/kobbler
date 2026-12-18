@@ -37,6 +37,7 @@ use crate::streaming::decision::{
     self, AudioTrackMeta, ClientCapabilities, FileMeta, PlaybackMethod, SubtitleTrackMeta,
     ViewerPrefs,
 };
+use crate::streaming::failure_reason;
 use crate::streaming::feed::FeedStatus;
 use crate::streaming::loudness::{PlaybackLoudness, TrackLoudness};
 use crate::streaming::persist::Progress;
@@ -83,7 +84,7 @@ pub(crate) fn error_response(code: &'static str, message: &str) -> Response<Body
         .header(header::CONTENT_TYPE, "application/json")
         .header(header::CACHE_CONTROL, "no-store")
         .header("X-Stream-Error", code)
-        .header("X-Stream-Error-Message", message)
+        .header(failure_reason::HEADER, failure_reason::for_code(code))
         .body(Body::from(body))
         .unwrap()
 }
@@ -96,7 +97,8 @@ pub(crate) fn session_pending_response() -> Response<Body> {
         .status(StatusCode::SERVICE_UNAVAILABLE)
         .header(header::RETRY_AFTER, "2")
         .header(header::CACHE_CONTROL, "no-store")
-        .body(Body::from("session not ready — probe still in progress"))
+        .header(failure_reason::HEADER, failure_reason::PENDING)
+        .body(Body::from("session not ready, probe still in progress"))
         .unwrap()
 }
 
@@ -1495,12 +1497,11 @@ pub(crate) async fn wait_out_restart(state: &AppState, session_id: Uuid) {
 }
 
 pub(crate) fn session_missing(state: &AppState, session_id: Uuid) -> axum::response::Response {
-    let status = if state.session_gates.is_held(session_id) {
-        StatusCode::SERVICE_UNAVAILABLE
+    if state.session_gates.is_held(session_id) {
+        failure_reason::failure(StatusCode::SERVICE_UNAVAILABLE, failure_reason::RESTARTING)
     } else {
-        StatusCode::NOT_FOUND
-    };
-    (status, "session not found").into_response()
+        failure_reason::failure(StatusCode::NOT_FOUND, failure_reason::ENDED)
+    }
 }
 
 pub async fn master_playlist(
@@ -1755,15 +1756,17 @@ pub async fn stream_playlist(
 
                 // If FFmpeg is already dead and no playlist exists, don't wait
                 if ffmpeg_dead {
-                    return (
+                    return failure_reason::failure(
                         StatusCode::SERVICE_UNAVAILABLE,
-                        "stream source disconnected",
-                    )
-                        .into_response();
+                        failure_reason::for_code("source_disconnected"),
+                    );
                 }
                 tokio::time::sleep(std::time::Duration::from_millis(200)).await;
             }
-            return (StatusCode::SERVICE_UNAVAILABLE, "playlist not ready").into_response();
+            return failure_reason::failure(
+                StatusCode::SERVICE_UNAVAILABLE,
+                failure_reason::LIVE_NOT_READY,
+            );
         }
     }
 
@@ -2356,7 +2359,7 @@ pub async fn serve_segment(
     }
 
     if !tokio::fs::try_exists(&segment_path).await.unwrap_or(false) {
-        return (StatusCode::NOT_FOUND, "segment not found").into_response();
+        return failure_reason::failure(StatusCode::NOT_FOUND, failure_reason::SEGMENT_MISSING);
     }
 
     // The requested segment was served — clear any pending stall tracker.
@@ -2389,7 +2392,10 @@ pub async fn serve_segment(
         }
         Err(e) => {
             error!(error = %e, path = %segment_path.display(), "Failed to open segment");
-            (StatusCode::INTERNAL_SERVER_ERROR, "failed to read segment").into_response()
+            failure_reason::failure(
+                StatusCode::INTERNAL_SERVER_ERROR,
+                failure_reason::SEGMENT_UNREADABLE,
+            )
         }
     }
 }
@@ -2425,7 +2431,7 @@ async fn serve_live_segment(
     };
 
     if !tokio::fs::try_exists(&segment_path).await.unwrap_or(false) {
-        return (StatusCode::NOT_FOUND, "segment not found").into_response();
+        return failure_reason::failure(StatusCode::NOT_FOUND, failure_reason::SEGMENT_MISSING);
     }
 
     let content_type = if filename == "init.mp4" {
@@ -2447,7 +2453,10 @@ async fn serve_live_segment(
         }
         Err(e) => {
             error!(error = %e, path = %segment_path.display(), "Failed to open live segment");
-            (StatusCode::INTERNAL_SERVER_ERROR, "failed to read segment").into_response()
+            failure_reason::failure(
+                StatusCode::INTERNAL_SERVER_ERROR,
+                failure_reason::SEGMENT_UNREADABLE,
+            )
         }
     }
 }
@@ -2879,7 +2888,7 @@ pub async fn decode_error(
         state.playback_sessions.insert(session_id, session);
         return (
             StatusCode::CONFLICT,
-            "session is already transcoding — corruption is downstream of the encoder",
+            "session is already transcoding, corruption is downstream of the encoder",
         )
             .into_response();
     }
@@ -3704,7 +3713,7 @@ async fn start_ffmpeg_for_session(
 ) -> Result<transcode::TranscodeProcess, transcode::TranscodeError> {
     if session.file_path.as_os_str().is_empty() {
         return Err(transcode::TranscodeError::StartFailed(
-            "file_path is empty — probe still in progress".to_string(),
+            "file_path is empty, probe still in progress".to_string(),
         ));
     }
 
@@ -4895,7 +4904,7 @@ pub async fn trigger_enrichment_backfill(
         media_type,
     } = body.map(|Json(b)| b).unwrap_or_default();
     let scope = media_type.map(|m| m.as_str()).unwrap_or("all media");
-    let context = crate::jobs::JobContext::new(format!("Manual media-cache backfill — {scope}"));
+    let context = crate::jobs::JobContext::new(format!("Manual media-cache backfill: {scope}"));
     match crate::jobs::enqueue(
         &state.pool,
         state.nats.publisher(),
@@ -5068,9 +5077,9 @@ pub async fn rerun_skip_detect(
         _ => "library",
     };
     let label = if force {
-        format!("Re-run skip detection — {scope_label} (forced)")
+        format!("Re-run skip detection: {scope_label} (forced)")
     } else {
-        format!("Re-run skip detection — {scope_label} (out of date only)")
+        format!("Re-run skip detection: {scope_label} (out of date only)")
     };
 
     let mut queued = 0usize;

@@ -30,6 +30,12 @@
 
   const webPush = createWebPushController();
 
+  // web/nginx.conf serves the redesign to browsers carrying this cookie.
+  function tryNewLook() {
+    document.cookie = 'kobbler_ui=v2; path=/; max-age=31536000; samesite=lax';
+    location.assign('/');
+  }
+
   // Every zone the browser knows, so nothing here has to be kept in step with
   // the tz database by hand.
   const zoneNames: string[] =
@@ -388,6 +394,16 @@
   <h1 class="page-title">Profile</h1>
 
   <div class="profile-grid">
+    <section class="card">
+      <h2 class="card-title">New look</h2>
+      <div class="profile-pin-actions">
+        <p class="notify-hint">
+          Try the redesigned kobbler. You can switch back from its profile page.
+        </p>
+        <button class="btn-primary" onclick={tryNewLook}>Try the new look</button>
+      </div>
+    </section>
+
     <section class="card avatar-section">
       <h2 class="card-title">Avatar</h2>
       <div class="avatar-content">

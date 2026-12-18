@@ -748,8 +748,7 @@ async fn create_show(server: &TestServer, title: &str) -> Uuid {
         .unwrap()
         .parse()
         .unwrap();
-    // The calendar only answers for monitored shows, and a new one is not.
-    sqlx::query("UPDATE tv_shows SET is_monitored = TRUE, content_category = 'tv' WHERE id = $1")
+    sqlx::query("UPDATE tv_shows SET content_category = 'tv' WHERE id = $1")
         .bind(id)
         .execute(&server.pool)
         .await
@@ -760,8 +759,8 @@ async fn create_show(server: &TestServer, title: &str) -> Uuid {
 async fn create_season(pool: &sqlx::PgPool, show_id: Uuid, number: i32) -> Uuid {
     let id = Uuid::now_v7();
     sqlx::query(
-        "INSERT INTO tv_seasons (id, show_id, season_identifier, season_sort_order, is_monitored, is_special)
-         VALUES ($1, $2, $3, $4, true, false)",
+        "INSERT INTO tv_seasons (id, show_id, season_identifier, season_sort_order, is_special)
+         VALUES ($1, $2, $3, $4, false)",
     )
     .bind(id)
     .bind(show_id)

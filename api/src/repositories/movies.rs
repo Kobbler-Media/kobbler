@@ -109,6 +109,7 @@ pub struct MovieDetail {
     pub quality_profile_id: Option<Uuid>,
     pub preferred_languages: Option<Vec<String>>,
     pub media_root_id: Option<Uuid>,
+    pub alternate_titles: Vec<String>,
     pub is_in_library: bool,
     pub want_status: String,
     pub streamed_at: Option<OffsetDateTime>,
@@ -286,7 +287,7 @@ pub async fn get_with_details(pool: &sqlx::PgPool, id: Uuid) -> Result<Option<Mo
                genres, rating, rating_count, content_rating,
                kids_override, kids_allowed(kids_override, content_rating) AS "kids_allowed!",
                release_date, release_dates, is_released, quality_profile_id, preferred_languages,
-               media_root_id,
+               media_root_id, alternate_titles,
                EXISTS (SELECT 1 FROM movie_files mf WHERE mf.movie_id = movies.id) AS "is_in_library!",
                want_status, streamed_at, created_at, updated_at
         FROM movies
@@ -329,6 +330,7 @@ pub async fn get_with_details(pool: &sqlx::PgPool, id: Uuid) -> Result<Option<Mo
         quality_profile_id: r.quality_profile_id,
         preferred_languages: r.preferred_languages,
         media_root_id: r.media_root_id,
+        alternate_titles: r.alternate_titles,
         is_in_library: r.is_in_library,
         want_status: r.want_status,
         streamed_at: r.streamed_at,

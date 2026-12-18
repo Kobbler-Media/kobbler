@@ -102,14 +102,13 @@
     }
   };
 
-  const handleMonitorToggle = async (monitored: boolean, mode: string) => {
+  const handleAutoWantChange = async (mode: string) => {
     if (!league) return;
     try {
-      await api.setSportsLeagueMonitored(league.id, monitored, mode);
-      showMessage(monitored ? 'League monitored' : 'League unmonitored');
+      await api.setSportsLeagueAutoWant(league.id, mode);
       await loadLeague(league.id);
     } catch (e) {
-      showMessage(e instanceof Error ? e.message : 'Failed to update monitoring');
+      showMessage(e instanceof Error ? e.message : 'Failed to update what you want');
     }
   };
 
@@ -426,7 +425,7 @@
     onLoadAllSeasons={loadAllSeasons}
     onBulkWatchToggle={handleBulkWatchToggle}
     onSeasonWatchToggle={handleSeasonWatchToggle}
-    onMonitorToggle={handleMonitorToggle}
+    onAutoWantChange={handleAutoWantChange}
     onWantAllMissing={handleWantAllMissing}
     onUnwantAll={handleUnwantAll}
     onRefresh={handleRefresh}

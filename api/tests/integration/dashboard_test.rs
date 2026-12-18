@@ -37,8 +37,8 @@ pub(crate) async fn create_show(server: &TestServer, title: &str) -> Uuid {
 pub(crate) async fn create_season(pool: &sqlx::PgPool, show_id: Uuid, season_num: i32) -> Uuid {
     let id = Uuid::now_v7();
     sqlx::query(
-        "INSERT INTO tv_seasons (id, show_id, season_identifier, season_sort_order, is_monitored, is_special)
-         VALUES ($1, $2, $3, $4, true, false)",
+        "INSERT INTO tv_seasons (id, show_id, season_identifier, season_sort_order, is_special)
+         VALUES ($1, $2, $3, $4, false)",
     )
     .bind(id)
     .bind(show_id)

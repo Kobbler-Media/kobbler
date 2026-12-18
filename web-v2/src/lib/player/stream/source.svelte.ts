@@ -1,0 +1,280 @@
+import * as streamApi from '#lib/api/stream.js';
+import type { StreamOption, StreamPrewarmParams, StreamResolveParams, StreamSearchResponse } from '#lib/api/stream.js';
+import type { ClientCapabilities } from '#lib/api/capabilities.js';
+import type { PlaybackSessionResponse } from '#lib/api/types.js';
+import { OpenRefused, type OpenOptions } from '../engine.svelte.js';
+import { StreamAbortedError, waitForCache, type CachingState } from './cacheWait.js';
+import { PLAYER_FAILURE_REASON, summarizeFailures, summarizeNoStreams } from './failure.js';
+import { watchPause } from './pauseWatch.js';
+import type { Prewarm } from './prewarm.js';
+import { newWalkState, optionKey, rankOptions, refillBudget, toFailure, untriedOptions, walkStreams, type WalkState } from './walk.js';
+
+export interface StreamTarget {
+	mediaType: 'movie' | 'episode';
+	/** The library title; null for a Discover title until its first resolve creates it. */
+	mediaId: string | null;
+	search: Parameters<typeof streamApi.streamSearch>[0];
+	autoCreate?: StreamResolveParams['auto_create'];
+	estimatedDuration?: number;
+}
+
+export type StreamApi = Pick<
+	typeof streamApi,
+	'streamSearch' | 'streamResolve' | 'streamLocal' | 'streamPause' | 'streamResolveStatus' | 'reportStreamOutcome' | 'deleteStreamSession' | 'reportBadRelease'
+>;
+
+export interface StreamDeps {
+	api: StreamApi;
+	capabilities: () => ClientCapabilities;
+	warm: Prewarm;
+}
+
+interface Current {
+	option: StreamOption;
+	sessionId: string;
+	retried: boolean;
+	started: boolean;
+	bad: boolean;
+}
+
+// Another release is another encode with its own cuts: pick up a little early.
+const SWITCH_REWIND_SEC = 5;
+
+/**
+ * The open path for a title played from a debrid service instead of a file:
+ * search, then resolve releases in rank order until one plays. The engine runs
+ * it again whenever its session is lost, which is where the fallback lives: a
+ * stream that played gets one reconnect, anything else moves to the next release.
+ */
+export class StreamSource {
+	phase = $state<'finding' | 'caching' | 'playing'>('finding');
+	note = $state<string | null>(null);
+	caching = $state<CachingState | null>(null);
+	option = $state<StreamOption | null>(null);
+	sessionId = $state<string | null>(null);
+	mediaId = $state<string | null>(null);
+
+	private target: StreamTarget;
+	private deps: StreamDeps;
+	private run: WalkState | null = null;
+	private search: StreamSearchResponse | null = null;
+	private options: StreamOption[] = [];
+	private current: Current | null = null;
+	private controller = new AbortController();
+
+	constructor(target: StreamTarget, deps: StreamDeps) {
+		this.target = target;
+		this.deps = deps;
+		this.mediaId = target.mediaId;
+	}
+
+	async open(o: OpenOptions): Promise<PlaybackSessionResponse> {
+		this.controller.abort();
+		this.controller = new AbortController();
+		const signal = this.controller.signal;
+		const caps = o.capabilities ?? this.deps.capabilities();
+		const prev = this.current;
+		this.current = null;
+		this.phase = 'finding';
+		this.caching = null;
+		let start = o.start;
+
+		if (prev) {
+			this.dropFailed(prev);
+			if (prev.started && !prev.retried && !prev.bad) {
+				const again = await this.tryOne(prev.option, start, caps, signal);
+				if (again) return this.deliver(prev.option, again, true);
+			}
+			if (prev.started) start = Math.max(0, start - SWITCH_REWIND_SEC);
+			this.note = prev.bad ? 'Trying another copy' : "That stream stopped. Trying another.";
+		} else if (!this.run) {
+			this.run = newWalkState();
+			const warm = await this.claimWarm(caps);
+			if (signal.aborted) throw new StreamAbortedError();
+			if (warm) return this.deliver(warm.option, warm.session, false);
+			const local = await this.onDisk();
+			if (local) {
+				const again = await this.tryOne(local, start, caps, signal);
+				if (again) return this.deliver(local, again, false);
+			}
+		} else {
+			// Asked again after every release failed: start over with a fresh search.
+			refillBudget(this.run);
+			if (untriedOptions(this.options, this.run).length === 0) {
+				this.run = newWalkState();
+				this.search = null;
+			}
+		}
+		return this.walk(start, caps, signal);
+	}
+
+	/** The engine saw the first frame of this session. */
+	started(sessionId: string) {
+		const c = this.current;
+		if (!c || c.sessionId !== sessionId || c.started) return;
+		c.started = true;
+		this.deps.api.reportStreamOutcome(sessionId, { ok: true }).catch(() => {});
+	}
+
+	/** This session never started: drop it so the next open moves on. */
+	async abandon(sessionId: string): Promise<boolean> {
+		const c = this.current;
+		if (!c || c.sessionId !== sessionId || c.started) return false;
+		await this.deps.api.deleteStreamSession(sessionId).catch(() => {});
+		return true;
+	}
+
+	/** The viewer says this copy is bad: never pick it again and drop its session. */
+	async reportBad(): Promise<boolean> {
+		const c = this.current;
+		if (!c) return false;
+		await this.deps.api.reportBadRelease(c.option, true);
+		c.bad = true;
+		await this.deps.api.deleteStreamSession(c.sessionId).catch(() => {});
+		return true;
+	}
+
+	prewarmNext(episodeId: string) {
+		this.deps.warm.start({ media_type: 'episode', media_id: episodeId, capabilities: this.deps.capabilities() }, 0);
+	}
+
+	dispose() {
+		this.controller.abort();
+		this.deps.warm.linger(15_000);
+	}
+
+	private warmParams(caps: ClientCapabilities): StreamPrewarmParams | null {
+		if (!this.target.mediaId) return null;
+		return { media_type: this.target.mediaType, media_id: this.target.mediaId, capabilities: caps };
+	}
+
+	private async claimWarm(caps: ClientCapabilities) {
+		const params = this.warmParams(caps);
+		if (!params) return null;
+		const claimed = await this.deps.warm.claim(params);
+		if (claimed) this.run?.tried.add(optionKey(claimed.option));
+		return claimed;
+	}
+
+	// Only a title already in the library can have a release on disk.
+	private async onDisk(): Promise<StreamOption | null> {
+		if (!this.target.mediaId) return null;
+		return this.deps.api.streamLocal(this.target.mediaType, this.target.mediaId).catch(() => null);
+	}
+
+	private dropFailed(prev: Current) {
+		const run = (this.run ??= newWalkState());
+		run.tried.add(optionKey(prev.option));
+		// A stream that played and then dropped is more likely an expired link than
+		// a bad file, so only a second loss counts against the release.
+		if (prev.started && prev.retried && !prev.bad) {
+			void this.deps.api
+				.reportStreamOutcome(prev.sessionId, { ok: false, reason: PLAYER_FAILURE_REASON })
+				.catch(() => {})
+				.finally(() => this.deps.api.deleteStreamSession(prev.sessionId).catch(() => {}));
+		} else if (!prev.bad) {
+			void this.deps.api.deleteStreamSession(prev.sessionId).catch(() => {});
+		}
+		if (!prev.started || prev.retried) {
+			run.failures.push({ message: "The player couldn't play that stream.", reason: PLAYER_FAILURE_REASON, release: prev.option.release_title });
+			run.attempts++;
+		}
+	}
+
+	private params(option: StreamOption, start: number, caps: ClientCapabilities): StreamResolveParams {
+		const p: StreamResolveParams = {
+			debrid_provider_id: option.debrid_provider_id,
+			release_key: option.release_key,
+			nzb_ref: option.nzb_ref,
+			file_id: option.files[0]?.id,
+			media_type: this.target.mediaType,
+			release_title: option.release_title,
+			debrid_provider: option.debrid_provider,
+			quality: option.quality,
+			start_time: start > 5 ? start : undefined,
+			capabilities: caps,
+			estimated_duration: this.target.estimatedDuration
+		};
+		// A Discover title is created by its first resolve; later ones reuse it.
+		if (this.mediaId) p.media_id = this.mediaId;
+		else if (this.target.autoCreate) p.auto_create = this.target.autoCreate;
+		return p;
+	}
+
+	private resolve(option: StreamOption, start: number, caps: ClientCapabilities, signal: AbortSignal) {
+		return watchPause(
+			this.deps.api.streamResolve(this.params(option, start, caps)),
+			() => this.deps.api.streamPause(option.debrid_provider_id),
+			(note) => (this.note = note),
+			signal
+		);
+	}
+
+	private async tryOne(option: StreamOption, start: number, caps: ClientCapabilities, signal: AbortSignal) {
+		try {
+			const r = await this.resolve(option, start, caps, signal);
+			if (signal.aborted) throw new StreamAbortedError();
+			return streamApi.isStreamCaching(r) ? null : r;
+		} catch (e) {
+			if (signal.aborted) throw new StreamAbortedError();
+			this.run?.failures.push(toFailure(e, option));
+			return null;
+		}
+	}
+
+	private async walk(start: number, caps: ClientCapabilities, signal: AbortSignal): Promise<PlaybackSessionResponse> {
+		const run = (this.run ??= newWalkState());
+		if (!this.search) {
+			let found: StreamSearchResponse;
+			try {
+				found = await this.deps.api.streamSearch(this.target.search);
+			} catch (e) {
+				if (signal.aborted) throw new StreamAbortedError();
+				throw new OpenRefused(summarizeNoStreams({ failed: e }));
+			}
+			this.search = found;
+			this.options = rankOptions(found);
+		}
+		if (signal.aborted) throw new StreamAbortedError();
+		if (this.options.length === 0) throw new OpenRefused(summarizeNoStreams(this.search));
+
+		const result = await walkStreams(this.options, run, {
+			resolve: (option) => this.resolve(option, start, caps, signal),
+			isAborted: () => signal.aborted,
+			onAttemptFailed: () => (this.note = "That stream wouldn't play. Trying another.")
+		});
+		if (result.kind === 'aborted') throw new StreamAbortedError();
+		if (result.kind === 'ready') return this.deliver(result.option, result.session, false);
+		if (result.kind === 'caching') {
+			this.phase = 'caching';
+			this.note = null;
+			try {
+				const session = await waitForCache(result.response, {
+					status: this.deps.api.streamResolveStatus,
+					resolveReady: () => this.resolve(result.option, start, caps, signal),
+					onProgress: (s) => (this.caching = s),
+					signal,
+					provider: result.option.debrid_provider
+				});
+				return this.deliver(result.option, session, false);
+			} catch (e) {
+				if (signal.aborted) throw new StreamAbortedError();
+				run.failures.push(toFailure(e, result.option));
+				throw new OpenRefused(summarizeFailures(run.failures, run.tried.size));
+			}
+		}
+		const failures = result.stopped ? run.failures.slice(-1) : run.failures;
+		throw new OpenRefused(summarizeFailures(failures, run.tried.size));
+	}
+
+	private deliver(option: StreamOption, session: PlaybackSessionResponse, retried: boolean): PlaybackSessionResponse {
+		this.current = { option, sessionId: session.session_id, retried, started: false, bad: false };
+		this.option = option;
+		this.sessionId = session.session_id;
+		if (session.media_id) this.mediaId = session.media_id;
+		this.phase = 'playing';
+		this.note = null;
+		this.caching = null;
+		return session;
+	}
+}

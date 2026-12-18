@@ -1,0 +1,15 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "\n        DELETE FROM audiobook_chapters c\n        USING audiobook_files f\n        WHERE c.id = $1 AND f.id = c.audiobook_file_id AND f.book_id = $2\n        ",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Uuid"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "dbc4c56ba5b44b83f6c959dccdd2d4f793ffc9a6a8abd285c50b817fdeb3bffa"
+}

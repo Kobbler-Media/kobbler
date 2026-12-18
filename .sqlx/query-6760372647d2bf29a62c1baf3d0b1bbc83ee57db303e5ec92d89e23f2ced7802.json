@@ -1,0 +1,26 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "\n        DELETE FROM series\n        WHERE auto_want_mode IN ('none', 'inherit')\n          AND NOT EXISTS (SELECT 1 FROM book_series WHERE series_id = series.id)\n        RETURNING id\n        ",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "id",
+        "type_info": "Uuid",
+        "origin": {
+          "Table": {
+            "table": "series",
+            "name": "id"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Left": []
+    },
+    "nullable": [
+      false
+    ]
+  },
+  "hash": "6760372647d2bf29a62c1baf3d0b1bbc83ee57db303e5ec92d89e23f2ced7802"
+}

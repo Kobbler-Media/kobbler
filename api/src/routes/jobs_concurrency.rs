@@ -49,7 +49,7 @@ fn job_registry() -> Vec<(&'static str, JobMeta)> {
                 name: "Skip Detection V2 (cache-driven)",
                 description: "Runs intro/credits/post-credits detection from cached sidecars produced by media_analyze",
                 default_concurrency: 2,
-                resource_notes: "Cache-only — no decode, no NAS I/O. Mostly DB writes + a small vision call for the credit-text scan. Safe to increase if you have many seasons queued at once.",
+                resource_notes: "Cache-only: no decode, no NAS I/O. Mostly DB writes + a small vision call for the credit-text scan. Safe to increase if you have many seasons queued at once.",
                 resource_group: "DB + (optional) GPU",
             },
         ),
@@ -210,7 +210,7 @@ fn classify_vision_health(
     let (status, note) = if !configured {
         (
             "disabled",
-            Some("Vision is not configured — skip detection runs audio-only.".to_string()),
+            Some("Vision is not configured, so skip detection runs audio-only.".to_string()),
         )
     } else if attempted == 0 {
         ("idle", None)
@@ -353,7 +353,9 @@ pub async fn get_job_concurrency(
 #[derive(Deserialize)]
 pub struct UpdateJobConcurrency {
     pub job_type: String,
-    pub concurrency: u32,
+    /// null goes back to the job's default.
+    #[serde(default, deserialize_with = "crate::serde_patch::double_option")]
+    pub concurrency: Option<Option<u32>>,
 }
 
 /// PUT /api/v1/admin/jobs/concurrency
@@ -376,7 +378,14 @@ pub async fn update_job_concurrency(
             .into_response();
     }
 
-    if payload.concurrency < 1 || payload.concurrency > 32 {
+    let Some(concurrency) = payload.concurrency else {
+        return (
+            StatusCode::BAD_REQUEST,
+            Json(serde_json::json!({"error": "concurrency is required (null resets it)"})),
+        )
+            .into_response();
+    };
+    if concurrency.is_some_and(|c| !(1..=32).contains(&c)) {
         return (
             StatusCode::BAD_REQUEST,
             Json(serde_json::json!({"error": "Concurrency must be between 1 and 32"})),
@@ -386,7 +395,7 @@ pub async fn update_job_concurrency(
 
     // Build a partial update with just this one key
     let mut map = HashMap::new();
-    map.insert(payload.job_type, payload.concurrency);
+    map.insert(payload.job_type, concurrency);
 
     let update = crate::runtime_config::RuntimeConfigUpdate {
         job_concurrency: Some(map),

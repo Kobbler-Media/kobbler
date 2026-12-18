@@ -141,3 +141,35 @@ pub async fn mark_all_read(State(state): State<AppState>, auth: AuthUser) -> imp
         }
     }
 }
+
+/// DELETE /api/v1/admin/notifications/inbox/{id}
+pub async fn delete_notification(
+    State(state): State<AppState>,
+    auth: AuthUser,
+    Path(id): Path<Uuid>,
+) -> impl IntoResponse {
+    match user_notifications::delete(&state.pool, id, auth.user_id).await {
+        Ok(true) => StatusCode::NO_CONTENT.into_response(),
+        Ok(false) => StatusCode::NOT_FOUND.into_response(),
+        Err(e) => {
+            tracing::error!(error = %e, "Failed to delete notification");
+            StatusCode::INTERNAL_SERVER_ERROR.into_response()
+        }
+    }
+}
+
+#[derive(Serialize)]
+struct DeletedResponse {
+    deleted: u64,
+}
+
+/// DELETE /api/v1/admin/notifications/inbox/read
+pub async fn delete_read(State(state): State<AppState>, auth: AuthUser) -> impl IntoResponse {
+    match user_notifications::delete_read(&state.pool, auth.user_id).await {
+        Ok(deleted) => Json(DeletedResponse { deleted }).into_response(),
+        Err(e) => {
+            tracing::error!(error = %e, "Failed to delete read notifications");
+            StatusCode::INTERNAL_SERVER_ERROR.into_response()
+        }
+    }
+}

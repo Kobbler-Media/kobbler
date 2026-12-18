@@ -19,9 +19,9 @@ use crate::chatbot::transport::{
 use crate::chatbot::{events, store};
 
 const UNMAPPED_REPLY: &str =
-    "You're not set up to use this yet — ask whoever runs the library to add your chat address.";
+    "You're not set up to use this yet. Ask whoever runs the library to add your chat address.";
 const DISABLED_REPLY: &str = "Your access to this has been switched off.";
-const OPEN_FAILED: &str = "I couldn't get to the library just then — try me again in a minute.";
+const OPEN_FAILED: &str = "I couldn't get to the library just then. Try me again in a minute.";
 
 /// What the caller should do about the event it just handed over.
 ///

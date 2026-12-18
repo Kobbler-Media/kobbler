@@ -184,15 +184,15 @@ impl Tool {
                         "media_type": {
                             "type": "string",
                             "enum": ["book", "audiobook", "movie", "show", "season", "episode", "author", "series", "sports"],
-                            "description": "Only when the user made the kind explicit. Leave it out when they did not — a wrong hint is worse than none.",
+                            "description": "Only when the user made the kind explicit. Leave it out when they did not: a wrong hint is worse than none.",
                         },
                         "season": {
                             "type": "integer",
-                            "description": "Season number, whenever the user named one — 'season 24', 'series 3', 'S24E07' all mean fill this in.",
+                            "description": "Season number, whenever the user named one: 'season 24', 'series 3', 'S24E07' all mean fill this in.",
                         },
                         "episode": {
                             "type": "integer",
-                            "description": "Episode number, whenever the user named one — 'episode 7' or 'S24E07' mean fill this in.",
+                            "description": "Episode number, whenever the user named one: 'episode 7' or 'S24E07' mean fill this in.",
                         },
                         "author": {
                             "type": "string",
@@ -211,7 +211,7 @@ impl Tool {
                     "properties": {
                         "query": {
                             "type": "string",
-                            "description": "The title or name to search for, in the user's own words. Do not put season or episode numbers in here — they have their own arguments.",
+                            "description": "The title or name to search for, in the user's own words. Do not put season or episode numbers in here: they have their own arguments.",
                         },
                         "media_type": {
                             "type": "string",
@@ -220,11 +220,11 @@ impl Tool {
                         },
                         "season": {
                             "type": "integer",
-                            "description": "Season number, whenever the user named one — 'season 24', 'series 3', 'S24E07' all mean fill this in. Leave it out if they did not.",
+                            "description": "Season number, whenever the user named one: 'season 24', 'series 3', 'S24E07' all mean fill this in. Leave it out if they did not.",
                         },
                         "episode": {
                             "type": "integer",
-                            "description": "Episode number, whenever the user named one — 'episode 7' or 'S24E07' mean fill this in. Leave it out if they did not.",
+                            "description": "Episode number, whenever the user named one: 'episode 7' or 'S24E07' mean fill this in. Leave it out if they did not.",
                         },
                         "limit": {
                             "type": "integer",
@@ -297,7 +297,7 @@ impl Tool {
             Tool::NextAiring => (
                 "When the next episode of a TV show or the next fixture of a sport airs. \
                  Use it for 'when's the new one out' and 'is there another season'. The \
-                 result carries a caveat about how reliable the date is — repeat it.",
+                 result carries a caveat about how reliable the date is. Repeat it.",
                 json!({
                     "type": "object",
                     "properties": {
@@ -313,18 +313,18 @@ impl Tool {
                 "How many episodes one season of a TV show has, how many have aired, how many \
                  you actually have, and which aired ones are missing. Use it for 'how many \
                  episodes does this season have', 'have I got all of season 3' and 'what am I \
-                 missing' — it counts properly, where search_library only returns a page of \
+                 missing', it counts properly, where search_library only returns a page of \
                  episodes. Episodes it lists as still to come have not aired and are not gaps.",
                 json!({
                     "type": "object",
                     "properties": {
                         "show": {
                             "type": "string",
-                            "description": "The name of the show, in the user's own words. Do not put a season number in here — that has its own argument.",
+                            "description": "The name of the show, in the user's own words. Do not put a season number in here: that has its own argument.",
                         },
                         "season": {
                             "type": "integer",
-                            "description": "Season number, only when the user named one — 'season 3', 'series 3', 'S03'. Leave it out for 'the current season', 'this season' or when they did not say: the newest season that has started airing is used.",
+                            "description": "Season number, only when the user named one: 'season 3', 'series 3', 'S03'. Leave it out for 'the current season', 'this season' or when they did not say: the newest season that has started airing is used.",
                         },
                     },
                     "required": ["show"],
@@ -333,7 +333,7 @@ impl Tool {
             Tool::WantIt => (
                 "Get something: download a book, film, episode, a season or all the seasons of a show, \
                  or start following an author or series so their new things arrive on their own. \
-                 the same whatever kind of thing it is, and whether or not it is out yet — \
+                 the same whatever kind of thing it is, and whether or not it is out yet, \
                  something with no copy to be had waits and arrives on its own once there is \
                  one. It acts immediately - only call it for an explicit request.",
                 json!({
@@ -361,12 +361,12 @@ impl Tool {
                 }),
             ),
             Tool::ListReleases => (
-                "Every copy of one thing that is out there right now, best first — the raw \
+                "Every copy of one thing that is out there right now, best first, the raw \
                  search, not what the library's quality settings would allow. Use it only \
                  when they want to choose one themselves or have named a resolution. When \
                  they just want a different copy, regrab does it without a list and stays \
                  inside those settings. Only a few rows come back, so resolutions_available \
-                 is the only thing that says what exists — never tell them a resolution is \
+                 is the only thing that says what exists. Never tell them a resolution is \
                  unavailable off the rows alone. Reading the list changes nothing.",
                 json!({
                     "type": "object",
@@ -378,7 +378,7 @@ impl Tool {
                         "resolution": {
                             "type": "string",
                             "enum": ["any", "2160p", "1080p", "720p", "480p"],
-                            "description": "Only when they said what they wanted — 'we want 1080p'. It filters the whole search, not the rows you were shown.",
+                            "description": "Only when they said what they wanted: 'we want 1080p'. It filters the whole search, not the rows you were shown.",
                         },
                     },
                     "required": ["ref"],
@@ -388,7 +388,7 @@ impl Tool {
                 "Download one specific copy from a list_releases result. Only use it after \
                  showing them the list, because it takes exactly what they named and ignores \
                  the library's quality settings. For 'get me another copy, this one is \
-                 broken' use regrab instead — it leaves the choosing to the downloader.",
+                 broken' use regrab instead, it leaves the choosing to the downloader.",
                 json!({
                     "type": "object",
                     "properties": {
@@ -405,7 +405,7 @@ impl Tool {
                 }),
             ),
             Tool::Regrab => (
-                "Get a different copy of something already in the library — 'another copy', \
+                "Get a different copy of something already in the library: 'another copy', \
                  'a new copy', 'this one is broken', 'the sound is out of sync', 'it has audio \
                  descriptions'. It rules out the copy they have and hands the search back to \
                  the downloader, which picks under the quality settings the library is set up \
@@ -424,7 +424,7 @@ impl Tool {
                 }),
             ),
             Tool::CancelDownload => (
-                "Stop a download that is running — 'stop that', 'cancel it', 'don't bother'. \
+                "Stop a download that is running: 'stop that', 'cancel it', 'don't bother'. \
                  It only stops the download; nothing already on disk is touched.",
                 json!({
                     "type": "object",
@@ -460,7 +460,7 @@ impl Tool {
                 crate::notifications::prefs::tool_parameters(),
             ),
             Tool::Recommend => (
-                "Suggest something to watch or read from a mood, a vibe or a comparison — \
+                "Suggest something to watch or read from a mood, a vibe or a comparison: \
                  'a horror film like Carrie', 'something light for a weeknight'. Turn the \
                  mood into the filters below, then pick three from the shortlist it returns \
                  and give one sentence each on why. Things the caller has already seen are \
@@ -475,7 +475,7 @@ impl Tool {
                         },
                         "genre": {
                             "type": "string",
-                            "description": "The genre the mood maps onto — 'like Carrie' means genre='Horror'. One genre, in its normal English name.",
+                            "description": "The genre the mood maps onto: 'like Carrie' means genre='Horror'. One genre, in its normal English name.",
                         },
                         "years": {
                             "type": "string",
@@ -483,7 +483,7 @@ impl Tool {
                         },
                         "also_for": {
                             "type": "string",
-                            "description": "Another person in the household when the user says 'we' or names someone — their watch history is subtracted too, so nobody gets a repeat.",
+                            "description": "Another person in the household when the user says 'we' or names someone, their watch history is subtracted too, so nobody gets a repeat.",
                         },
                         "include_watched": {
                             "type": "boolean",
@@ -501,7 +501,7 @@ impl Tool {
                     "properties": {
                         "channel": {
                             "type": "string",
-                            "description": "The channel they named, in their own words — 'BBC One', 'Sky Sports'. Leave it out when they did not name one and you get their own channels instead.",
+                            "description": "The channel they named, in their own words: 'BBC One', 'Sky Sports'. Leave it out when they did not name one and you get their own channels instead.",
                         },
                         "when": {
                             "type": "string",
@@ -540,14 +540,14 @@ impl Tool {
             Tool::PersonCredits => (
                 "What the library holds with one particular actor, director or writer in it. \
                  Use it for 'what Ashton Kutcher films do I have', 'what else has she been in' \
-                 and 'anything with him in it' — search_library finds the person but never the \
+                 and 'anything with him in it', search_library finds the person but never the \
                  titles crediting them.",
                 json!({
                     "type": "object",
                     "properties": {
                         "person": {
                             "type": "string",
-                            "description": "The person's name in the user's own words — 'Ashton Kutcher', 'Tilda Swinton'. Pass it through as they said it.",
+                            "description": "The person's name in the user's own words: 'Ashton Kutcher', 'Tilda Swinton'. Pass it through as they said it.",
                         },
                         "media_type": {
                             "type": "string",
@@ -576,7 +576,7 @@ impl Tool {
                         "media_type": {
                             "type": "string",
                             "enum": ["any", "movie", "show"],
-                            "description": "Only when the user made the kind explicit — 'the film', 'the series'. Use 'any' when they did not: a wrong hint is worse than none.",
+                            "description": "Only when the user made the kind explicit: 'the film', 'the series'. Use 'any' when they did not: a wrong hint is worse than none.",
                         },
                         "limit": {
                             "type": "integer",
@@ -589,7 +589,7 @@ impl Tool {
             Tool::WhatsNew => (
                 "What arrived or is about to arrive across TV, sport, films and books. \
                  Use it for 'what came out this week' and 'anything on this week'. The \
-                 result carries a caveat about how reliable the dates are — repeat it.",
+                 result carries a caveat about how reliable the dates are. Repeat it.",
                 json!({
                     "type": "object",
                     "properties": {
@@ -612,20 +612,20 @@ impl Tool {
                     "properties": {
                         "title": {
                             "type": "string",
-                            "description": "The name of the programme in the user's own words, kept loose — just the words that name it, not the rest of the sentence. Do not add a season, an episode number or a channel to this string; they have their own arguments or belong in the follow-up question.",
+                            "description": "The name of the programme in the user's own words, kept loose: just the words that name it, not the rest of the sentence. Do not add a season, an episode number or a channel to this string; they have their own arguments or belong in the follow-up question.",
                         },
                         "genre": {
                             "type": "string",
-                            "description": "Only when the user asked by kind rather than by name — 'anything on the footy', 'a film tonight'. Words like drama, news, sport, movie. Leave it out when they named a programme.",
+                            "description": "Only when the user asked by kind rather than by name: 'anything on the footy', 'a film tonight'. Words like drama, news, sport, movie. Leave it out when they named a programme.",
                         },
                         "channel": {
                             "type": "string",
-                            "description": "Only when the user named a channel — 'on Nine', 'ABC'. Leave it out otherwise: narrowing to a channel hides the other channels carrying the same series, which is the thing you are meant to ask about.",
+                            "description": "Only when the user named a channel: 'on Nine', 'ABC'. Leave it out otherwise: narrowing to a channel hides the other channels carrying the same series, which is the thing you are meant to ask about.",
                         },
                         "when": {
                             "type": "string",
                             "enum": ["next_few_hours", "tonight", "tomorrow", "next_48_hours"],
-                            "description": "Which slice of the guide the user meant. Use next_48_hours, the default, whenever they did not say a time — never work out dates yourself.",
+                            "description": "Which slice of the guide the user meant. Use next_48_hours, the default, whenever they did not say a time. Never work out dates yourself.",
                         },
                         "limit": {
                             "type": "integer",
@@ -680,7 +680,7 @@ impl Tool {
             Tool::LivetvListRecordings => (
                 "What broadcast TV is recording right now, what is queued, and what has finished, \
                  plus the standing series rules. Use it for 'is that recording', 'what have you \
-                 got queued' and before cancelling anything — the ids it returns are the only ones \
+                 got queued' and before cancelling anything, the ids it returns are the only ones \
                  livetv_cancel accepts.",
                 json!({
                     "type": "object",

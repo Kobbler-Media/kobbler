@@ -96,10 +96,6 @@
   </div>
 
   <div class="result-meta">
-    {#if result.isMonitored}
-      {@const chip = resultMetaChip('monitored')}
-      {#if chip}<IconChip icon={chip.icon} label={chip.label} color={chip.color} />{/if}
-    {/if}
     {#if result.isInLibrary}
       {@const chip = resultMetaChip('in-library')}
       {#if chip}<IconChip icon={chip.icon} label={chip.label} color={chip.color} />{/if}

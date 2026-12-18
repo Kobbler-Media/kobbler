@@ -71,7 +71,7 @@ pub async fn batch_tv_status(
     }
 
     let rows = sqlx::query(
-        "SELECT id, identifiers->>'tmdb_id' AS tmdb_id, is_monitored
+        "SELECT id, identifiers->>'tmdb_id' AS tmdb_id, auto_want_mode
          FROM tv_shows WHERE identifiers->>'tmdb_id' = ANY($1)",
     )
     .bind(tmdb_ids)
@@ -85,12 +85,8 @@ pub async fn batch_tv_status(
                 .filter_map(|r| {
                     let tmdb_id: Option<String> = r.get("tmdb_id");
                     let tmdb_id = tmdb_id?;
-                    let is_monitored: Option<bool> = r.get("is_monitored");
-                    let want = if is_monitored.unwrap_or(false) {
-                        Some("monitored".to_string())
-                    } else {
-                        None
-                    };
+                    let mode: String = r.get("auto_want_mode");
+                    let want = (mode != "none").then(|| "wanted".to_string());
                     Some((
                         tmdb_id,
                         LibraryStatus {

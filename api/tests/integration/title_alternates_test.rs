@@ -134,8 +134,8 @@ async fn library_show(pool: &sqlx::PgPool, imdb_id: &str) -> (Uuid, Uuid, Uuid) 
     .unwrap();
     let season = Uuid::now_v7();
     sqlx::query(
-        "INSERT INTO tv_seasons (id, show_id, season_identifier, season_sort_order, is_monitored, is_special)
-         VALUES ($1, $2, '1', 1, true, false)",
+        "INSERT INTO tv_seasons (id, show_id, season_identifier, season_sort_order, is_special)
+         VALUES ($1, $2, '1', 1, false)",
     )
     .bind(season)
     .bind(show)

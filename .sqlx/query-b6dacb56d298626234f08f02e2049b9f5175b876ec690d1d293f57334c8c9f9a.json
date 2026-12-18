@@ -1,0 +1,28 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT pool_off FROM book_casts WHERE book_id = $1",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "pool_off",
+        "type_info": "TextArray",
+        "origin": {
+          "Table": {
+            "table": "book_casts",
+            "name": "pool_off"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Uuid"
+      ]
+    },
+    "nullable": [
+      false
+    ]
+  },
+  "hash": "b6dacb56d298626234f08f02e2049b9f5175b876ec690d1d293f57334c8c9f9a"
+}

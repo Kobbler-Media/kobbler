@@ -93,7 +93,10 @@ use sqlx::PgPool;
 /// - 43: EmbeddingGemma-2 replaces SigLIP2: `_vectors` is now `{description, poster}`
 ///   (768-d, summary first), and the Text Embedding Service URL setting document.
 /// - 44: TV show `kind` ("tv" or "sport"), filterable, so sports leagues are told apart.
-pub const SEARCH_SCHEMA_VERSION: i32 = 44;
+/// - 45: `is_monitored` replaced by `wanting` on authors, series and shows; dropped from seasons.
+/// - 46: Settings documents come from the web app's settings catalogue, carry
+///   `admin_only` (filterable) and left unified search for their own endpoint.
+pub const SEARCH_SCHEMA_VERSION: i32 = 46;
 
 /// Result of checking if search reindex is needed on startup.
 #[derive(Debug)]
@@ -333,7 +336,8 @@ pub struct AuthorDocument {
     pub name: String,
     pub image_url: Option<String>,
     pub book_count: i64,
-    pub is_monitored: bool,
+    /// Wants something of its own: books for an author, an explicit mode for a series.
+    pub wanting: bool,
 }
 
 /// Series document for search indexing.
@@ -342,7 +346,8 @@ pub struct SeriesDocument {
     pub id: String,
     pub name: String,
     pub book_count: i64,
-    pub is_monitored: bool,
+    /// Wants something of its own: books for an author, an explicit mode for a series.
+    pub wanting: bool,
 }
 
 /// Genre document for search indexing.
@@ -373,15 +378,24 @@ pub struct CommandDocument {
     pub icon: String,
 }
 
-/// Setting document for search indexing (individual config fields).
+/// A settings group, section or field from `settings_catalog`, searched on its
+/// own (never in unified search) so admin-only entries can be filtered by role.
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct SettingDocument {
     pub id: String,
-    pub field_name: String,
+    /// "group", "section" or "field".
+    pub kind: String,
+    /// Config key, for fields.
+    pub key: Option<String>,
     pub label: String,
-    pub description: String,
-    pub page_path: String,
-    pub page_label: String,
+    pub help: String,
+    pub group_label: String,
+    pub section_title: Option<String>,
+    /// Web path that opens and highlights it.
+    pub path: String,
+    pub admin_only: bool,
+    /// Only shown in the Advanced view.
+    pub advanced: bool,
     pub aliases: Vec<String>,
 }
 
@@ -416,7 +430,7 @@ pub struct TvShowDocument {
     pub year: Option<i32>,
     pub genres: Vec<String>,
     pub poster_url: Option<String>,
-    pub is_monitored: bool,
+    pub wanting: bool,
     pub status: Option<String>,
     pub network: Option<String>,
     pub first_letter: String,
@@ -449,7 +463,6 @@ pub struct TvSeasonDocument {
     pub season_code: String,
     pub poster_url: Option<String>,
     pub episode_count: i32,
-    pub is_monitored: bool,
     pub is_special: bool,
 }
 
@@ -633,8 +646,6 @@ pub enum SearchHit {
     LivetvChannel(LivetvChannelDocument),
     #[serde(rename = "livetv_guide")]
     LivetvGuide(LivetvGuideDocument),
-    #[serde(rename = "setting")]
-    Setting(SettingDocument),
 }
 
 impl SearchHit {
@@ -666,7 +677,6 @@ impl SearchHit {
             SearchHit::IptvEpg(_) => "iptv_epg",
             SearchHit::LivetvChannel(_) => "livetv_channel",
             SearchHit::LivetvGuide(_) => "livetv_guide",
-            SearchHit::Setting(_) => "setting",
         }
     }
 }

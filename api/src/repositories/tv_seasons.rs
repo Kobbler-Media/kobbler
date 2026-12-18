@@ -22,7 +22,6 @@ pub struct SeasonInput {
     pub images: Option<ImageMap>,
     pub air_date: Option<time::Date>,
     pub episode_count: Option<i32>,
-    pub is_monitored: bool,
     pub is_special: bool,
     pub auto_want_mode: String,
 }
@@ -39,7 +38,6 @@ pub struct SeasonRow {
     pub images: ImageMap,
     pub air_date: Option<time::Date>,
     pub episode_count: Option<i32>,
-    pub is_monitored: bool,
     pub is_special: bool,
     pub auto_want_mode: String,
     pub created_at: OffsetDateTime,
@@ -56,7 +54,6 @@ fn row_to_season(
     images_json: Value,
     air_date: Option<time::Date>,
     episode_count: Option<i32>,
-    is_monitored: bool,
     is_special: bool,
     auto_want_mode: String,
     created_at: OffsetDateTime,
@@ -72,7 +69,6 @@ fn row_to_season(
         images,
         air_date,
         episode_count,
-        is_monitored,
         is_special,
         auto_want_mode,
         created_at,
@@ -95,8 +91,8 @@ where
         r#"
         INSERT INTO tv_seasons (id, show_id, season_identifier, season_sort_order,
                                 title, description, images, air_date,
-                                episode_count, is_monitored, is_special, auto_want_mode)
-        VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12)
+                                episode_count, is_special, auto_want_mode)
+        VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11)
         RETURNING id
         "#,
         id,
@@ -108,7 +104,6 @@ where
         images,
         input.air_date,
         input.episode_count,
-        input.is_monitored,
         input.is_special,
         input.auto_want_mode,
     )
@@ -152,7 +147,7 @@ where
         r#"
         SELECT id, show_id, season_identifier, season_sort_order,
                title, description, images, air_date,
-               episode_count, is_monitored, is_special, auto_want_mode, created_at
+               episode_count, is_special, auto_want_mode, created_at
         FROM tv_seasons
         WHERE id = $1
         "#,
@@ -172,7 +167,6 @@ where
             r.images,
             r.air_date,
             r.episode_count,
-            r.is_monitored,
             r.is_special,
             r.auto_want_mode,
             r.created_at,
@@ -189,7 +183,7 @@ where
         r#"
         SELECT id, show_id, season_identifier, season_sort_order,
                title, description, images, air_date,
-               episode_count, is_monitored, is_special, auto_want_mode, created_at
+               episode_count, is_special, auto_want_mode, created_at
         FROM tv_seasons
         WHERE show_id = $1
         ORDER BY season_sort_order ASC
@@ -212,7 +206,6 @@ where
                 r.images,
                 r.air_date,
                 r.episode_count,
-                r.is_monitored,
                 r.is_special,
                 r.auto_want_mode,
                 r.created_at,
@@ -250,7 +243,7 @@ pub async fn list_by_show_paginated(
         r#"
         SELECT s.id, s.show_id, s.season_identifier, s.season_sort_order,
                s.title, s.description, s.images, s.air_date,
-               s.episode_count, s.is_monitored, s.is_special, s.auto_want_mode, s.created_at,
+               s.episode_count, s.is_special, s.auto_want_mode, s.created_at,
                COUNT(e.id) AS actual_episode_count,
                COUNT(e.id) FILTER (
                    WHERE e.want_status <> 'none'
@@ -295,7 +288,6 @@ pub async fn list_by_show_paginated(
                     images_json,
                     r.get("air_date"),
                     r.get("episode_count"),
-                    r.get("is_monitored"),
                     r.get("is_special"),
                     r.get("auto_want_mode"),
                     r.get("created_at"),
@@ -335,8 +327,8 @@ where
         r#"
         INSERT INTO tv_seasons (id, show_id, season_identifier, season_sort_order,
                                 title, description, images, air_date,
-                                episode_count, is_monitored, is_special, auto_want_mode)
-        VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12)
+                                episode_count, is_special, auto_want_mode)
+        VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11)
         ON CONFLICT (show_id, season_identifier)
         DO UPDATE SET
             season_sort_order = EXCLUDED.season_sort_order,
@@ -345,8 +337,7 @@ where
             images = tv_seasons.images || EXCLUDED.images,
             air_date = COALESCE(EXCLUDED.air_date, tv_seasons.air_date),
             episode_count = COALESCE(EXCLUDED.episode_count, tv_seasons.episode_count),
-            is_special = EXCLUDED.is_special,
-            is_monitored = EXCLUDED.is_monitored
+            is_special = EXCLUDED.is_special
         RETURNING id
         "#,
         id,
@@ -358,7 +349,6 @@ where
         images,
         input.air_date,
         input.episode_count,
-        input.is_monitored,
         input.is_special,
         input.auto_want_mode,
     )
@@ -417,22 +407,6 @@ where
     Ok(result.rows_affected() > 0)
 }
 
-/// Set the is_monitored flag for a season.
-pub async fn set_monitored<'e, E>(exec: E, id: Uuid, monitored: bool) -> Result<bool>
-where
-    E: Executor<'e, Database = Postgres>,
-{
-    let result = sqlx::query!(
-        "UPDATE tv_seasons SET is_monitored = $2 WHERE id = $1",
-        id,
-        monitored,
-    )
-    .execute(exec)
-    .await?;
-
-    Ok(result.rows_affected() > 0)
-}
-
 /// Set the auto_want_mode for a season.
 pub async fn set_auto_want_mode<'e, E>(exec: E, id: Uuid, mode: &str) -> Result<bool>
 where
@@ -481,35 +455,4 @@ where
         .await?;
 
     Ok(result.rows_affected() > 0)
-}
-
-/// Delete orphaned seasons: not monitored or auto_want_mode resolves to 'none',
-/// no episodes remain, and the show was never streamed.
-/// Returns IDs of deleted seasons for cascading cleanup.
-pub async fn delete_orphaned<'e, E>(exec: E) -> Result<Vec<Uuid>>
-where
-    E: Executor<'e, Database = Postgres>,
-{
-    let ids = sqlx::query_scalar!(
-        r#"
-        DELETE FROM tv_seasons
-        WHERE (
-            is_monitored = false
-            OR auto_want_mode = 'none'
-            OR (auto_want_mode = 'inherit' AND EXISTS (
-                SELECT 1 FROM tv_shows WHERE tv_shows.id = tv_seasons.show_id AND tv_shows.auto_want_mode = 'none'
-            ))
-        )
-          AND NOT EXISTS (SELECT 1 FROM tv_episodes WHERE season_id = tv_seasons.id)
-          AND NOT EXISTS (
-              SELECT 1 FROM tv_shows
-              WHERE tv_shows.id = tv_seasons.show_id AND tv_shows.streamed_at IS NOT NULL
-          )
-        RETURNING id
-        "#,
-    )
-    .fetch_all(exec)
-    .await?;
-
-    Ok(ids)
 }

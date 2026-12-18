@@ -254,7 +254,7 @@ pub async fn create_chat_fact(
         .map_err(internal("Profile fact query failed"))?;
     if count >= MAX_FACTS_PER_USER {
         return Err(ChatMemoryError::Conflict(format!(
-            "you already have {MAX_FACTS_PER_USER} facts — remove one first"
+            "you already have {MAX_FACTS_PER_USER} facts. Remove one first"
         )));
     }
 

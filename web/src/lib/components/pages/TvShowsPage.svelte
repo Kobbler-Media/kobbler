@@ -11,7 +11,7 @@
   import { RowSelection } from '#lib/utils/row-selection.svelte.js';
   import { isStorageSort, totalBytes, type StorageSortValue } from '#lib/utils/storage-sort.js';
 
-  export type FilterValue = 'all' | 'monitored' | 'returning' | 'ended';
+  export type FilterValue = 'all' | 'wanting' | 'returning' | 'ended';
   export type SortValue = 'title' | 'next_airing' | 'created_at' | StorageSortValue;
 
   interface Props {
@@ -70,8 +70,8 @@
 
   const sectionTitle = $derived.by(() => {
     switch (filter) {
-      case 'monitored':
-        return 'Monitored Shows';
+      case 'wanting':
+        return 'Wanted Shows';
       case 'returning':
         return 'Returning Shows';
       case 'ended':
@@ -128,11 +128,11 @@
         </button>
         <button
           class="view-tab"
-          class:active={filter === 'monitored'}
+          class:active={filter === 'wanting'}
           type="button"
-          onclick={() => onFilterChange('monitored')}
+          onclick={() => onFilterChange('wanting')}
         >
-          Monitored
+          Wanting
         </button>
         <button
           class="view-tab"

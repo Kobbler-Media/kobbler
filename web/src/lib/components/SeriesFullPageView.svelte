@@ -11,6 +11,7 @@
   import ContentPageView from './ContentPageView.svelte';
   import MetaLine from './shared/MetaLine.svelte';
   import IdentifierLinks from './IdentifierLinks.svelte';
+  import { SERIES_WANT_OPTIONS } from '#lib/utils/want-mode.js';
 
   interface Props {
     series: SeriesSummary;
@@ -19,8 +20,6 @@
     onBack?: () => void; // Go back in history
     onClose: () => void; // Close/exit to parent list
     onEdit: () => void;
-    onTrack?: () => void;
-    onUntrack?: () => void;
     onRefresh?: () => void;
     onBookClick?: (book: Book) => void;
     onAuthorClick?: (name: string, id: string) => void;
@@ -37,8 +36,6 @@
     onBack,
     onClose,
     onEdit,
-    onTrack,
-    onUntrack,
     onRefresh,
     onBookClick,
     onAuthorClick,
@@ -73,20 +70,9 @@
     status === 'ingesting' ||
     status === 'watching';
 
-  const autoWantLabel = $derived(() => {
-    switch (series.auto_want_mode) {
-      case 'none':
-        return 'None';
-      case 'new_only':
-        return 'New Only';
-      case 'all':
-        return 'All';
-      case 'fill_gaps':
-        return 'Fill Gaps';
-      default:
-        return 'Inherit';
-    }
-  });
+  const autoWantLabel = $derived(
+    SERIES_WANT_OPTIONS.find((o) => o.value === series.auto_want_mode)?.label ?? 'Same as author'
+  );
 
   let wantingBookId = $state<string | null>(null);
 
@@ -152,18 +138,6 @@
           {/each}
         </div>
       {/if}
-    {/snippet}
-
-    {#snippet actions()}
-      <button
-        type="button"
-        class="monitored-pill"
-        class:inactive={!series.is_monitored}
-        onclick={series.is_monitored ? onUntrack : onTrack}
-      >
-        <span class="material-icons-outlined">{series.is_monitored ? 'star' : 'star_outline'}</span>
-        {series.is_monitored ? 'Monitored' : 'Monitor'}
-      </button>
     {/snippet}
   </EntityHero>
 
@@ -298,12 +272,11 @@
           {ownedCount} of {totalCount} books owned ({progressPercent}%)
         </div>
 
-        <!-- Auto-want Mode -->
         <div class="auto-want-row">
-          <span class="auto-want-label">Auto-want</span>
+          <span class="auto-want-label">Want</span>
           <div class="auto-want-badge">
             <span class="material-icons-outlined">settings_suggest</span>
-            {autoWantLabel()}
+            {autoWantLabel}
           </div>
         </div>
       </div>
@@ -360,32 +333,6 @@
 
   .author-link:hover {
     text-decoration: underline;
-  }
-
-  .monitored-pill {
-    display: inline-flex;
-    align-items: center;
-    gap: 6px;
-    background: rgba(139, 92, 246, 0.15);
-    border: 1px solid var(--monitored);
-    color: var(--monitored);
-    padding: 6px 14px;
-    border-radius: 100px;
-    font-size: 12px;
-    font-weight: 700;
-    cursor: pointer;
-    transition: all 0.2s;
-  }
-
-  .monitored-pill:hover {
-    background: rgba(139, 92, 246, 0.25);
-    transform: translateY(-1px);
-  }
-
-  .monitored-pill.inactive {
-    background: var(--bg-2);
-    border-color: var(--ring);
-    color: var(--muted);
   }
 
   .section {

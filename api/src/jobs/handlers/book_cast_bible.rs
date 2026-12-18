@@ -14,6 +14,7 @@ use tokio_util::sync::CancellationToken;
 use uuid::Uuid;
 
 use super::book_cast_stage::{self, Next, job_error, superseded};
+use super::progress::{JobEvents, Progress};
 use crate::book_cast::chapters::{self, CharacterNote, is_nobody, same_name};
 use crate::book_cast::resolve::Speaker;
 use crate::book_cast::{LLM_RETRY, POOL_BELOW, bible, llm, resolve};
@@ -27,6 +28,7 @@ pub struct BookCastBibleHandler {
     pool: PgPool,
     runtime_config: RuntimeConfigManager,
     nats_publisher: Publisher,
+    job_events: JobEvents,
     retry: &'static [Duration],
 }
 
@@ -35,11 +37,13 @@ impl BookCastBibleHandler {
         pool: PgPool,
         runtime_config: RuntimeConfigManager,
         nats_publisher: Publisher,
+        job_events: JobEvents,
     ) -> Self {
         Self {
             pool,
             runtime_config,
             nats_publisher,
+            job_events,
             retry: LLM_RETRY,
         }
     }
@@ -49,7 +53,13 @@ impl BookCastBibleHandler {
         self
     }
 
-    async fn run(&self, run: &Run, file_id: Uuid, cancel: &CancellationToken) -> JobResult<Value> {
+    async fn run(
+        &self,
+        run: &Run,
+        file_id: Uuid,
+        progress: Progress<'_>,
+        cancel: &CancellationToken,
+    ) -> JobResult<Value> {
         let book_id = run.book_id;
         let chapters = book_casts::chapters(&self.pool, book_id).await?;
         let lines = book_casts::lines(&self.pool, book_id, None).await?;
@@ -102,7 +112,11 @@ impl BookCastBibleHandler {
         let cast: Vec<String> = characters.iter().map(|c| c.name.clone()).collect();
         let mut reattributed: Vec<Reattribution> = Vec::new();
         let mut rechecked = 0;
-        for (prompt, ids) in bible::recheck_batches(&lines, &paragraphs, &cast) {
+        let batches = bible::recheck_batches(&lines, &paragraphs, &cast);
+        // The grouping call is one step, each recheck batch another.
+        let steps = batches.len() + 1;
+        progress.report(1, steps).await;
+        for (n, (prompt, ids)) in batches.into_iter().enumerate() {
             let ask = llm::Ask {
                 system: bible::RECHECK_SYSTEM,
                 user: &prompt,
@@ -114,6 +128,7 @@ impl BookCastBibleHandler {
                 .await
                 .map_err(job_error)?;
             rechecked += ids.len();
+            progress.report(n + 2, steps).await;
             reattributed.extend(
                 reply
                     .lines
@@ -157,10 +172,16 @@ impl JobHandler for BookCastBibleHandler {
 
     async fn execute(
         &self,
-        _job_id: Uuid,
+        job_id: Uuid,
         payload: Value,
         cancel: CancellationToken,
     ) -> JobResult<Value> {
+        let progress = Progress {
+            pool: &self.pool,
+            events: &self.job_events,
+            job_id,
+            job_type: self.job_type(),
+        };
         let next = Next {
             state: CastState::Voices,
             job: Some((&self.nats_publisher, "book_cast_voices")),
@@ -170,7 +191,7 @@ impl JobHandler for BookCastBibleHandler {
             payload,
             CastState::Bible,
             next,
-            |cast, run| async move { self.run(&run, cast.book_file_id, &cancel).await },
+            |cast, run| async move { self.run(&run, cast.book_file_id, progress, &cancel).await },
         )
         .await
     }

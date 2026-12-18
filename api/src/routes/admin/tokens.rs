@@ -151,3 +151,25 @@ pub async fn revoke_ingest_token(
 
     StatusCode::NO_CONTENT.into_response()
 }
+
+pub async fn delete_ingest_token(
+    State(state): State<AppState>,
+    auth: AuthUser,
+    Path(token_id): Path<Uuid>,
+) -> impl IntoResponse {
+    if let Err(e) = auth.require_admin() {
+        return e.into_response();
+    }
+    use repositories::ingest_tokens::DeleteRevoked;
+    match repositories::ingest_tokens::delete_revoked(&state.pool, token_id).await {
+        Ok(DeleteRevoked::Deleted) => StatusCode::NO_CONTENT.into_response(),
+        Ok(DeleteRevoked::StillLive) => {
+            (StatusCode::CONFLICT, "revoke the token before deleting it").into_response()
+        }
+        Ok(DeleteRevoked::NotFound) => (StatusCode::NOT_FOUND, "token not found").into_response(),
+        Err(e) => {
+            tracing::error!(error = %e, "failed to delete ingest token");
+            (StatusCode::INTERNAL_SERVER_ERROR, "failed to delete").into_response()
+        }
+    }
+}

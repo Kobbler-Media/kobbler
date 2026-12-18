@@ -1,7 +1,7 @@
 //! Tests for database cleanup orphan deletion queries.
 
 use crate::common::*;
-use api::repositories::{movies, tv_episodes, tv_seasons, tv_shows};
+use api::repositories::{movies, tv_shows};
 use serde_json::{Value, json};
 use uuid::Uuid;
 
@@ -42,9 +42,8 @@ async fn create_unwanted_movie(server: &TestServer, title: &str) -> Uuid {
     id
 }
 
-/// Create a TV show/season/episode chain. Sets show auto_want_mode='none',
-/// season auto_want_mode='none', episode want_status='none', backdates
-/// episode updated_at, and sets season is_monitored=false / show is_monitored=false.
+/// Create a TV show/season/episode chain that wants nothing at any level, with
+/// the show and episode backdated past the cleanup's grace period.
 /// Returns (show_id, season_id, episode_id).
 async fn create_unwanted_tv_chain(server: &TestServer, title: &str) -> (Uuid, Uuid, Uuid) {
     let resp = server
@@ -68,8 +67,8 @@ async fn create_unwanted_tv_chain(server: &TestServer, title: &str) -> (Uuid, Uu
     let season_id = Uuid::now_v7();
     sqlx::query(
         r#"
-        INSERT INTO tv_seasons (id, show_id, season_identifier, season_sort_order, is_monitored, is_special, auto_want_mode)
-        VALUES ($1, $2, '1', 1, false, false, 'none')
+        INSERT INTO tv_seasons (id, show_id, season_identifier, season_sort_order, is_special, auto_want_mode)
+        VALUES ($1, $2, '1', 1, false, 'none')
         "#,
     )
     .bind(season_id)
@@ -91,8 +90,9 @@ async fn create_unwanted_tv_chain(server: &TestServer, title: &str) -> (Uuid, Uu
     .await
     .unwrap();
 
-    // Set show to unwanted and unmonitored
-    sqlx::query("UPDATE tv_shows SET auto_want_mode = 'none', is_monitored = false WHERE id = $1")
+    sqlx::query(
+        "UPDATE tv_shows SET auto_want_mode = 'none', created_at = NOW() - INTERVAL '1 hour' WHERE id = $1",
+    )
         .bind(show_id)
         .execute(&server.pool)
         .await
@@ -180,15 +180,14 @@ async fn test_movie_available_files_kept() {
     assert!(movie_exists(&server.pool, movie_id).await);
 }
 
-/// TV show/season/episode chain with unavailable files and unwanted status
-/// should cascade-delete: episodes first, then seasons, then shows.
+/// A show with only unavailable files, no want and no watchlist entry is deleted
+/// whole: its seasons and episodes go with it.
 #[tokio::test]
 async fn test_tv_cascade_cleanup_unavailable_files() {
     let server = TestServer::start_api_only().await;
     let (show_id, season_id, episode_id) =
         create_unwanted_tv_chain(&server, "Unavailable Show").await;
 
-    // Create an episode file and mark it unavailable
     let file_id = create_stub_episode_file(&server.pool, episode_id).await;
     sqlx::query("UPDATE tv_episode_files SET available = false WHERE id = $1")
         .bind(file_id)
@@ -196,31 +195,78 @@ async fn test_tv_cascade_cleanup_unavailable_files() {
         .await
         .unwrap();
 
-    // Phase 1: delete orphaned episodes
-    let deleted_eps = tv_episodes::delete_orphaned_episodes(&server.pool)
+    let deleted_shows = tv_shows::delete_orphaned(&server.pool).await.unwrap();
+    assert!(deleted_shows.contains(&show_id));
+    assert!(!show_exists(&server.pool, show_id).await);
+    assert!(!season_exists(&server.pool, season_id).await);
+    assert!(!episode_exists(&server.pool, episode_id).await);
+}
+
+/// What keeps a show that otherwise has no use. Its file-less episodes stay with
+/// it: they are the listing the refresh keeps current.
+#[tokio::test]
+async fn test_tv_show_kept_while_anything_holds_it() {
+    let server = TestServer::start_api_only().await;
+    let user_id = create_user(&server, "watchlist@test.com").await;
+
+    let cases: [(&str, &str); 5] = [
+        ("an available file", "file"),
+        (
+            "a want on the show",
+            "UPDATE tv_shows SET auto_want_mode = 'new_only' WHERE id = $1",
+        ),
+        (
+            "a want on a season",
+            "UPDATE tv_seasons SET auto_want_mode = 'all' WHERE show_id = $1",
+        ),
+        (
+            "a wanted episode",
+            "UPDATE tv_episodes SET want_status = 'wanted' WHERE season_id IN (SELECT id FROM tv_seasons WHERE show_id = $1)",
+        ),
+        ("a watchlist entry", "watchlist"),
+    ];
+
+    for (why, hold) in cases {
+        let (show_id, season_id, episode_id) = create_unwanted_tv_chain(&server, why).await;
+        let bare_episode = Uuid::now_v7();
+        sqlx::query(
+            "INSERT INTO tv_episodes (id, season_id, episode_identifier, episode_sort_order, title, want_status, updated_at)
+             VALUES ($1, $2, '2', 2, 'Episode 2', 'none', NOW() - INTERVAL '1 hour')",
+        )
+        .bind(bare_episode)
+        .bind(season_id)
+        .execute(&server.pool)
         .await
         .unwrap();
-    assert!(
-        deleted_eps.contains(&episode_id),
-        "Episode with only unavailable files should be deleted"
-    );
-    assert!(!episode_exists(&server.pool, episode_id).await);
 
-    // Phase 2: delete orphaned seasons (no episodes remain)
-    let deleted_seasons = tv_seasons::delete_orphaned(&server.pool).await.unwrap();
-    assert!(
-        deleted_seasons.contains(&season_id),
-        "Season with no episodes and auto_want_mode='none' should be deleted"
-    );
-    assert!(!season_exists(&server.pool, season_id).await);
+        match hold {
+            "file" => {
+                create_stub_episode_file(&server.pool, episode_id).await;
+            }
+            "watchlist" => {
+                sqlx::query(
+                    "INSERT INTO watchlist_items (user_id, media_type, media_id) VALUES ($1, 'show', $2)",
+                )
+                .bind(user_id)
+                .bind(show_id)
+                .execute(&server.pool)
+                .await
+                .unwrap();
+            }
+            sql => {
+                sqlx::query(sqlx::AssertSqlSafe(sql))
+                    .bind(show_id)
+                    .execute(&server.pool)
+                    .await
+                    .unwrap();
+            }
+        }
 
-    // Phase 3: delete orphaned shows (no seasons remain)
-    let deleted_shows = tv_shows::delete_orphaned(&server.pool).await.unwrap();
-    assert!(
-        deleted_shows.contains(&show_id),
-        "Show with no seasons and auto_want_mode='none' should be deleted"
-    );
-    assert!(!show_exists(&server.pool, show_id).await);
+        let deleted = tv_shows::delete_orphaned(&server.pool).await.unwrap();
+        assert!(!deleted.contains(&show_id), "{why}");
+        assert!(season_exists(&server.pool, season_id).await, "{why}");
+        assert!(episode_exists(&server.pool, bare_episode).await, "{why}");
+    }
 }
 
 /// Movie with streamed_at set should NOT be deleted even with no files.
@@ -267,14 +313,11 @@ async fn test_debrid_episode_stream_session_protected() {
     .await
     .unwrap();
 
-    let deleted = tv_episodes::delete_orphaned_episodes(&server.pool)
-        .await
-        .unwrap();
+    tv_shows::delete_orphaned(&server.pool).await.unwrap();
     assert!(
-        !deleted.contains(&episode_id),
+        episode_exists(&server.pool, episode_id).await,
         "Episode with debrid stream session should NOT be deleted"
     );
-    assert!(episode_exists(&server.pool, episode_id).await);
 }
 
 /// Show with streamed_at set should NOT be deleted even with no seasons.
@@ -299,9 +342,9 @@ async fn test_debrid_show_streamed_at_protected() {
         .parse()
         .unwrap();
 
-    // Set to unwanted/unmonitored but with streamed_at
     sqlx::query(
-        "UPDATE tv_shows SET auto_want_mode = 'none', is_monitored = false, streamed_at = NOW() WHERE id = $1",
+        "UPDATE tv_shows SET auto_want_mode = 'none', streamed_at = NOW(),
+                             created_at = NOW() - INTERVAL '1 hour' WHERE id = $1",
     )
     .bind(show_id)
     .execute(&server.pool)
@@ -338,25 +381,11 @@ async fn test_streamed_show_keeps_unstreamed_episodes_and_seasons() {
         .await
         .unwrap();
 
-    let deleted_eps = tv_episodes::delete_orphaned_episodes(&server.pool)
-        .await
-        .unwrap();
+    tv_shows::delete_orphaned(&server.pool).await.unwrap();
+    assert!(show_exists(&server.pool, show_id).await);
+    assert!(season_exists(&server.pool, season_id).await);
     assert!(
-        !deleted_eps.contains(&episode_id),
+        episode_exists(&server.pool, episode_id).await,
         "Episode of a streamed show should NOT be deleted"
     );
-    assert!(episode_exists(&server.pool, episode_id).await);
-
-    // Even once empty, a streamed show's season is part of the show's listing.
-    sqlx::query("DELETE FROM tv_episodes WHERE id = $1")
-        .bind(episode_id)
-        .execute(&server.pool)
-        .await
-        .unwrap();
-    let deleted_seasons = tv_seasons::delete_orphaned(&server.pool).await.unwrap();
-    assert!(
-        !deleted_seasons.contains(&season_id),
-        "Season of a streamed show should NOT be deleted"
-    );
-    assert!(season_exists(&server.pool, season_id).await);
 }

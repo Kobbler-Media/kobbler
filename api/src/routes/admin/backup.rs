@@ -173,6 +173,12 @@ pub async fn restore_backup(
             })
             .into_response()
         }
+        Err(
+            e @ (backup::BackupError::Invalid(_) | backup::BackupError::VersionMismatch { .. }),
+        ) => {
+            tracing::warn!(error = %e, "Refused a backup archive");
+            (StatusCode::BAD_REQUEST, e.to_string()).into_response()
+        }
         Err(e) => {
             tracing::error!(error = %e, "Failed to restore backup");
             (

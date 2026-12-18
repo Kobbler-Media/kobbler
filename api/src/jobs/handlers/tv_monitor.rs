@@ -1,8 +1,10 @@
-//! TV monitor job handler - checks monitored shows for new episodes.
+//! TV monitor job: keeps every library show's seasons and episodes fresh and
+//! applies each show's standing want.
 //!
-//! This scheduled job runs hourly to refresh season/episode data from TMDB
-//! for monitored shows, and enqueues tv_want jobs based on each show's
-//! auto_want_mode setting.
+//! Runs hourly. A show is fetched from its provider only when its refresh is due
+//! (see `tv_shows::list_due_for_refresh`); every show that wants something has
+//! its want re-applied each run from the air dates already stored, so "new
+//! episodes" are picked up as they air without refetching anything.
 
 use crate::LibraryEvent;
 use crate::images::ImageEntry;
@@ -25,7 +27,7 @@ use tokio_util::sync::CancellationToken;
 use tracing::{info, warn};
 use uuid::Uuid;
 
-/// Handler for monitoring TV shows and syncing new episodes from TMDB.
+/// Handler for refreshing library TV shows and applying their wants.
 pub struct TvMonitorHandler {
     pool: PgPool,
     runtime_config: RuntimeConfigManager,
@@ -65,26 +67,22 @@ impl JobHandler for TvMonitorHandler {
         _payload: Value,
         cancel: CancellationToken,
     ) -> JobResult<Value> {
-        let monitored: Vec<_> = tv_shows::list_monitored(&self.pool)
+        let due: Vec<_> = tv_shows::list_due_for_refresh(&self.pool)
             .await
-            .map_err(|e| {
-                JobError::ExecutionFailed(format!("Failed to list monitored shows: {}", e))
-            })?
+            .map_err(|e| JobError::ExecutionFailed(format!("Failed to list due shows: {e}")))?
             .into_iter()
             .filter(|s| s.content_category != "sport")
             .collect();
-
-        if monitored.is_empty() {
-            info!("No monitored TV shows, nothing to do");
-            return Ok(json!({ "shows_checked": 0, "episodes_wanted": 0 }));
-        }
+        let wanting = tv_shows::list_wanting_ids(&self.pool, "tv")
+            .await
+            .map_err(|e| JobError::ExecutionFailed(format!("Failed to list wanting shows: {e}")))?;
 
         let registry = VideoProviderRegistry::new(self.pool.clone());
         let mut total_shows_checked = 0u32;
         let mut total_episodes_wanted = 0u32;
         let mut errors = Vec::new();
 
-        for show in &monitored {
+        for show in &due {
             nats_jobs::check_cancelled(&cancel)?;
             match self.process_show(show, &registry).await {
                 Ok(wanted_count) => {
@@ -99,9 +97,24 @@ impl JobHandler for TvMonitorHandler {
                     )));
                 }
                 Err(e) => {
-                    warn!(show_id = %show.id, show_title = %show.title, error = %e, "Failed to process monitored show");
+                    warn!(show_id = %show.id, show_title = %show.title, error = %e, "Failed to refresh show");
                     errors.push(format!("{}: {}", show.title, e));
+                    // Backs off to the show's normal interval instead of failing
+                    // again on every run.
+                    let _ = tv_shows::mark_refreshed(&self.pool, show.id, None).await;
                 }
+            }
+        }
+
+        // A refreshed show had its want applied as its seasons were stored.
+        for &show_id in wanting
+            .iter()
+            .filter(|id| !due.iter().any(|s| s.id == **id))
+        {
+            nats_jobs::check_cancelled(&cancel)?;
+            match auto_want::apply_show_auto_want(&self.pool, &self.nats_publisher, show_id).await {
+                Ok(wanted) => total_episodes_wanted += wanted,
+                Err(e) => warn!(show_id = %show_id, error = %e, "Failed to apply show want"),
             }
         }
 
@@ -110,7 +123,7 @@ impl JobHandler for TvMonitorHandler {
         let (stale_reset, drift_refreshed) = self.reconcile_with_kobload().await;
 
         // Notify per-show so the frontend TV page picks it up via tv_show_updated
-        if let Some(first) = monitored.first() {
+        if let Some(first) = due.first() {
             let _ = self
                 .library_events
                 .send(LibraryEvent::tv_show_updated(first.id));
@@ -176,7 +189,7 @@ fn library_state_drifted(
 impl TvMonitorHandler {
     async fn process_show(
         &self,
-        show: &tv_shows::MonitoredShow,
+        show: &tv_shows::LibraryShow,
         registry: &VideoProviderRegistry,
     ) -> Result<u32, String> {
         // Resolve provider from show identifiers
@@ -220,7 +233,6 @@ impl TvMonitorHandler {
                     }),
                     air_date,
                     episode_count: season_summary.episode_count.map(|c| c as i32),
-                    is_monitored: true,
                     is_special: season_number == 0,
                     auto_want_mode: "inherit".to_string(),
                 },
@@ -320,6 +332,10 @@ impl TvMonitorHandler {
 
             episodes_wanted += wanted;
         }
+
+        tv_shows::mark_refreshed(&self.pool, show.id, show_details.status.clone())
+            .await
+            .map_err(|e| format!("Failed to record refresh: {e}"))?;
 
         Ok(episodes_wanted)
     }
@@ -525,6 +541,7 @@ mod library_drift_tests {
             episodes_needed: Some(
                 all.iter()
                     .map(|ep| nats_jobs::EpisodeRef {
+                        absolute: None,
                         season: "1".to_string(),
                         episode: ep.to_string(),
                         sort_order: ep.parse().ok(),

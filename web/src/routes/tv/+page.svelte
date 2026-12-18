@@ -50,7 +50,7 @@
   let shows = $state<TvShow[]>([]);
   let loading = $state(true);
   let error = $state('');
-  const VALID_FILTERS: FilterValue[] = ['all', 'monitored', 'returning', 'ended'];
+  const VALID_FILTERS: FilterValue[] = ['all', 'wanting', 'returning', 'ended'];
   const VALID_SORTS: SortValue[] = ['title', 'next_airing', 'created_at'];
 
   const filter = $derived(
@@ -126,7 +126,7 @@
     try {
       const params: Record<string, string | number | boolean | undefined> = {};
       if (searchQuery.trim()) params.search = searchQuery.trim();
-      if (filter === 'monitored') params.is_monitored = true;
+      if (filter === 'wanting') params.wanting = true;
       else if (filter === 'returning') params.status = 'continuing';
       else if (filter === 'ended') params.status = 'ended';
       if (sort !== 'title') params.sort = sort;
@@ -536,32 +536,11 @@
     }
   }
 
-  async function handleMonitorToggle(monitored: boolean, mode?: string) {
-    const entity = nav.current;
-    if (entity?.type !== 'tv_show' || !entity.data) return;
-    const show = entity.data as TvShow;
-    try {
-      await api.setTvShowMonitored(entity.id, monitored, mode ?? show.auto_want_mode ?? 'none');
-      showMessage(monitored ? 'Show monitored' : 'Show unmonitored');
-      const updated = await api.getTvShow(entity.id);
-      updateCurrentEntityData(updated);
-      await reloadInPlace();
-    } catch (e) {
-      showMessage(e instanceof Error ? e.message : 'Failed to update monitor');
-    }
-  }
-
   async function handleAutoWantChange(mode: string) {
     const entity = nav.current;
     if (entity?.type !== 'tv_show' || !entity.data) return;
-    const show = entity.data as TvShow;
     try {
-      // Auto-enable monitoring if switching to non-'none' while unmonitored
-      const monitored = mode !== 'none' ? true : show.is_monitored;
-      await api.setTvShowMonitored(entity.id, monitored, mode);
-      if (mode !== 'none' && !show.is_monitored) {
-        showMessage('Show monitored with auto-want');
-      }
+      await api.setTvShowAutoWant(entity.id, mode);
       const updated = await api.getTvShow(entity.id);
       updateCurrentEntityData(updated);
       await reloadInPlace();
@@ -956,7 +935,6 @@
     {:else}
       <TvShowDetailsPanel
         show={nav.current.data as TvShow}
-        onMonitorToggle={handleMonitorToggle}
         onAutoWantChange={handleAutoWantChange}
         onWantAllMissing={handleWantAllMissing}
         onUnwantAll={handleUnwantAll}

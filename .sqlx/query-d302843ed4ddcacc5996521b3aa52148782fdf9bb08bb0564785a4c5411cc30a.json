@@ -1,0 +1,23 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "\n        WITH target AS (SELECT revoked FROM ingest_tokens WHERE id = $1),\n        gone AS (DELETE FROM ingest_tokens WHERE id = $1 AND revoked RETURNING id)\n        SELECT (SELECT revoked FROM target) AS \"revoked?\"\n        ",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "revoked?",
+        "type_info": "Bool",
+        "origin": "Expression"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Uuid"
+      ]
+    },
+    "nullable": [
+      null
+    ]
+  },
+  "hash": "d302843ed4ddcacc5996521b3aa52148782fdf9bb08bb0564785a4c5411cc30a"
+}

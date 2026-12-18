@@ -14,6 +14,7 @@
   import * as api from '#lib/api/client.js';
   import type { PersonDetail, PersonFilmographyCredit } from '#lib/types.js';
   import { mediaTypeChip } from '#lib/utils/chip-mappings.js';
+  import { PERSON_WANT_OPTIONS } from '#lib/utils/want-mode.js';
   import IconChip from '#lib/components/shared/IconChip.svelte';
 
   let person = $state<PersonDetail | null>(null);
@@ -34,7 +35,6 @@
   let mediaTypeFilter = $state<'all' | 'movie' | 'tv'>('all');
   let showDismissed = $state(false);
 
-  // Monitoring state
   let localAutoWantMode = $state<string | undefined>(undefined);
   let updatingAutoWant = $state(false);
 
@@ -44,12 +44,6 @@
   let dismissingCredits = $state<Set<string>>(new Set());
   const personId = $derived(page.params.id);
   const effectiveAutoWantMode = $derived(localAutoWantMode ?? person?.auto_want_mode ?? 'none');
-
-  const autoWantModes = [
-    { value: 'none', label: 'None' },
-    { value: 'new_only', label: 'New' },
-    { value: 'all', label: 'All' }
-  ] as const;
 
   const groupedFilmography = $derived(groupCredits(filmography));
 
@@ -231,38 +225,14 @@
 
     updatingAutoWant = true;
     try {
-      if (value !== 'none' && !person.is_monitored) {
-        await api.updatePersonMonitoring(person.id, {
-          is_monitored: true,
-          auto_want_mode: value
-        });
-      } else {
-        await api.updatePersonMonitoring(person.id, {
-          auto_want_mode: value
-        });
-      }
+      await api.updatePersonAutoWant(person.id, value);
       localAutoWantMode = value;
       await loadPerson(person.id);
     } catch (e) {
-      showMessage(e instanceof Error ? e.message : 'Failed to update monitoring');
+      showMessage(e instanceof Error ? e.message : 'Failed to update what you want');
       localAutoWantMode = undefined;
     } finally {
       updatingAutoWant = false;
-    }
-  }
-
-  async function handleMonitoringToggle() {
-    if (!person) return;
-    const newMonitored = !person.is_monitored;
-    try {
-      await api.updatePersonMonitoring(person.id, {
-        is_monitored: newMonitored,
-        auto_want_mode: newMonitored ? person.auto_want_mode : 'none'
-      });
-      await loadPerson(person.id);
-      localAutoWantMode = undefined;
-    } catch (e) {
-      showMessage(e instanceof Error ? e.message : 'Failed to toggle monitoring');
     }
   }
 
@@ -447,20 +417,6 @@
         </span>
       {/snippet}
 
-      {#snippet actions()}
-        <button
-          type="button"
-          class="monitored-pill"
-          class:inactive={!person?.is_monitored}
-          onclick={handleMonitoringToggle}
-        >
-          <span class="material-icons-outlined"
-            >{person?.is_monitored ? 'star' : 'star_outline'}</span
-          >
-          {person?.is_monitored ? 'Monitored' : 'Monitor'}
-        </button>
-      {/snippet}
-
       {#snippet extraContent()}
         {#if person?.identifiers && Object.keys(person.identifiers).length > 0}
           <div class="hero-identifiers">
@@ -628,11 +584,11 @@
         </div>
       </div>
 
-      <!-- Right column: Monitoring sidebar -->
+      <!-- Right column: want sidebar -->
       <div class="sidebar-column side-first">
         <div class="section card-section accent-border">
           <div class="collection-header">
-            <div class="label">Monitoring</div>
+            <div class="label">Want their films</div>
             <div class="section-actions">
               <button
                 type="button"
@@ -654,9 +610,8 @@
           </div>
 
           <div class="auto-want-row">
-            <span class="auto-want-label">Auto-want</span>
             <div class="segmented-toggle" class:disabled={updatingAutoWant}>
-              {#each autoWantModes as mode (mode.value)}
+              {#each PERSON_WANT_OPTIONS as mode (mode.value)}
                 <button
                   type="button"
                   class="segment"
@@ -670,13 +625,13 @@
             </div>
           </div>
 
-          <div class="monitoring-note">
+          <div class="want-note">
             {#if effectiveAutoWantMode === 'none'}
-              Auto-want is off. New credits won't be automatically wanted.
+              New credits won't be wanted automatically.
             {:else if effectiveAutoWantMode === 'new_only'}
-              New acting credits released after monitoring started will be auto-wanted.
+              New acting credits released from now on will be wanted.
             {:else if effectiveAutoWantMode === 'all'}
-              All acting credits not in library will be auto-wanted.
+              All acting credits not in the library will be wanted.
             {/if}
           </div>
         </div>
@@ -724,36 +679,6 @@
 
   .hero-identifiers {
     margin-top: 4px;
-  }
-
-  .monitored-pill {
-    display: inline-flex;
-    align-items: center;
-    gap: 6px;
-    background: rgba(139, 92, 246, 0.15);
-    border: 1px solid var(--monitored);
-    color: var(--monitored);
-    padding: 6px 14px;
-    border-radius: 100px;
-    font-size: 12px;
-    font-weight: 700;
-    cursor: pointer;
-    transition: all 0.2s;
-  }
-
-  .monitored-pill:hover {
-    background: rgba(139, 92, 246, 0.25);
-    transform: translateY(-1px);
-  }
-
-  .monitored-pill.inactive {
-    background: var(--bg-2);
-    border-color: var(--ring);
-    color: var(--muted);
-  }
-
-  .monitored-pill :global(.material-icons-outlined) {
-    font-size: 16px;
   }
 
   /* ── Main grid ── */
@@ -1122,15 +1047,6 @@
     border-top: 1px solid var(--ring);
   }
 
-  .auto-want-label {
-    font-size: 12px;
-    font-weight: 700;
-    color: var(--muted);
-    text-transform: uppercase;
-    letter-spacing: 0.05em;
-    white-space: nowrap;
-  }
-
   .segmented-toggle {
     display: flex;
     background: var(--bg-2);
@@ -1170,7 +1086,7 @@
     color: #1d130c;
   }
 
-  .monitoring-note {
+  .want-note {
     font-size: 12px;
     color: var(--muted);
     line-height: 1.5;

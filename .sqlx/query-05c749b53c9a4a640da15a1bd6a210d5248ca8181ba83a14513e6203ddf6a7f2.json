@@ -1,0 +1,20 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "\n        UPDATE books SET\n            description = CASE WHEN $2 THEN NULL ELSE description END,\n            language = CASE WHEN $3 THEN NULL ELSE language END,\n            publisher = CASE WHEN $4 THEN NULL ELSE publisher END,\n            pubdate = CASE WHEN $5 THEN NULL ELSE pubdate END,\n            page_count = CASE WHEN $6 THEN NULL ELSE page_count END,\n            narrator = CASE WHEN $7 THEN NULL ELSE narrator END,\n            updated_at = NOW()\n        WHERE id = $1 AND (\n            ($2 AND description IS NOT NULL)\n            OR ($3 AND language IS NOT NULL)\n            OR ($4 AND publisher IS NOT NULL)\n            OR ($5 AND pubdate IS NOT NULL)\n            OR ($6 AND page_count IS NOT NULL)\n            OR ($7 AND narrator IS NOT NULL)\n        )\n        ",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Bool",
+        "Bool",
+        "Bool",
+        "Bool",
+        "Bool",
+        "Bool"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "05c749b53c9a4a640da15a1bd6a210d5248ca8181ba83a14513e6203ddf6a7f2"
+}

@@ -12,6 +12,8 @@ use crate::jobs::worker::JobHandler;
 use crate::repositories::audiobook_transcripts::{TranscriptSegmentInput, TranscriptState};
 use crate::repositories::{audiobook_files, audiobook_transcripts, ebook_segments};
 use crate::search::SearchBackend;
+
+use super::progress::{JobEvents, Progress};
 use async_trait::async_trait;
 use nats_jobs::Publisher;
 use serde::{Deserialize, Serialize};
@@ -43,6 +45,7 @@ pub struct AudiobookTranscribeHandler {
     nats_publisher: Publisher,
     search: Arc<dyn SearchBackend>,
     gpu_lock: GpuLock,
+    job_events: JobEvents,
 }
 
 impl AudiobookTranscribeHandler {
@@ -53,6 +56,7 @@ impl AudiobookTranscribeHandler {
         nats_publisher: Publisher,
         search: Arc<dyn SearchBackend>,
         gpu_lock: GpuLock,
+        job_events: JobEvents,
     ) -> Self {
         Self {
             pool,
@@ -61,6 +65,7 @@ impl AudiobookTranscribeHandler {
             nats_publisher,
             search,
             gpu_lock,
+            job_events,
         }
     }
 }
@@ -86,7 +91,7 @@ impl JobHandler for AudiobookTranscribeHandler {
 
     async fn execute(
         &self,
-        _job_id: Uuid,
+        job_id: Uuid,
         payload: Value,
         cancel: CancellationToken,
     ) -> JobResult<Value> {
@@ -122,6 +127,12 @@ impl JobHandler for AudiobookTranscribeHandler {
         let config_tag = stt_config_tag(&rt_config);
 
         let total = files.len();
+        let progress = Progress {
+            pool: &self.pool,
+            events: &self.job_events,
+            job_id,
+            job_type: "audiobook_transcribe",
+        };
         let mut transcribed = 0u64;
         let mut up_to_date = 0u64;
         let mut outdated_kept = 0u64;
@@ -132,6 +143,7 @@ impl JobHandler for AudiobookTranscribeHandler {
 
         for (i, file) in files.iter().enumerate() {
             nats_jobs::check_cancelled(&cancel)?;
+            progress.report(i, total).await;
 
             if !payload.manual {
                 match audiobook_transcripts::transcript_state(&self.pool, file.id, &config_tag)
@@ -244,6 +256,7 @@ impl JobHandler for AudiobookTranscribeHandler {
 
             drop(_gpu_guard);
         }
+        progress.report(total, total).await;
 
         info!(
             book_id = %book_id,

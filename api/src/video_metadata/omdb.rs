@@ -33,7 +33,7 @@ static CAPABILITIES: &[VideoCapability] = &[
 pub static INFO: VideoProviderInfo = VideoProviderInfo {
     id: crate::http::provider_ids::OMDB,
     display_name: "OMDb",
-    description: "Open Movie Database — ratings enrichment from IMDB, Rotten Tomatoes, Metacritic.",
+    description: "Open Movie Database: ratings enrichment from IMDB, Rotten Tomatoes, Metacritic.",
     website: "https://www.omdbapi.com",
     capabilities: VideoCapabilitySet::new(CAPABILITIES),
     config_fields: CONFIG_FIELDS,
@@ -124,6 +124,7 @@ impl VideoMetadataProvider for OmdbProvider {
             .and_then(|v| v.parse::<i32>().ok());
 
         Ok(vec![MovieResult {
+            runtime: None,
             provider: "omdb".into(),
             provider_id: resp.imdb_id.clone().unwrap_or_default(),
             title: resp.title.unwrap_or_default(),

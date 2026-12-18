@@ -169,7 +169,6 @@ pub async fn enrich_league(
             images: None,
             air_date: None,
             episode_count: season_summary.episode_count.map(|n| n as i32),
-            is_monitored: true,
             is_special: false,
             auto_want_mode: "inherit".to_string(),
         };

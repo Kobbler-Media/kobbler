@@ -64,25 +64,23 @@ async fn insert_author(
     server: &TestServer,
     name: &str,
     created_days_ago: i32,
-    monitored: Option<(&str, i32)>,
+    want: Option<(&str, i32)>,
 ) -> Uuid {
     let id = Uuid::new_v4();
-    let (is_monitored, mode, started_days_ago) = match monitored {
-        Some((mode, started)) => (true, mode.to_string(), Some(started)),
-        None => (false, "none".to_string(), None),
+    let (mode, started_days_ago) = match want {
+        Some((mode, started)) => (mode.to_string(), Some(started)),
+        None => ("none".to_string(), None),
     };
     sqlx::query(
         r#"
-        INSERT INTO authors (id, name, normalized_name, created_at, is_monitored, auto_want_mode,
-                             monitoring_started_at)
-        VALUES ($1, $2, LOWER($2), NOW() - make_interval(days => $3), $4, $5,
-                CASE WHEN $6::int IS NULL THEN NULL ELSE NOW() - make_interval(days => $6::int) END)
+        INSERT INTO authors (id, name, normalized_name, created_at, auto_want_mode, want_since)
+        VALUES ($1, $2, LOWER($2), NOW() - make_interval(days => $3), $4,
+                CASE WHEN $5::int IS NULL THEN NULL ELSE NOW() - make_interval(days => $5::int) END)
         "#,
     )
     .bind(id)
     .bind(name)
     .bind(created_days_ago)
-    .bind(is_monitored)
     .bind(mode)
     .bind(started_days_ago)
     .execute(&server.pool)
@@ -483,11 +481,11 @@ async fn test_series_match_falls_back_to_the_oldest_library_book() {
 }
 
 // =============================================================================
-// #9 — "primary monitored author" where no primary flag exists
+// #9 — "primary author" want where no primary flag exists
 // =============================================================================
 
 #[tokio::test]
-async fn test_series_monitoring_prefers_the_most_permissive_author() {
+async fn test_series_want_prefers_the_most_permissive_author() {
     let server = TestServer::start_api_only().await;
 
     let series = insert_series(&server, "The Expanse", 10).await;
@@ -513,21 +511,21 @@ async fn test_series_monitoring_prefers_the_most_permissive_author() {
         .unwrap();
     add_to_series(&server, book, series, Some(1.0)).await;
 
-    let monitoring = api::repositories::authors::get_series_monitoring(&server.pool, series)
+    let inherited = api::repositories::authors::get_series_want(&server.pool, series)
         .await
         .expect("query should succeed")
-        .expect("a monitored author exists for this series");
+        .expect("an author of this series wants something");
 
     assert_eq!(
-        monitoring.auto_want_mode, "all",
+        inherited.auto_want_mode, "all",
         "an author asking for everything outranks one left at the 'none' default"
     );
 
-    let started = monitoring
-        .monitoring_started_at
-        .expect("the winning author has a monitoring_started_at");
+    let started = inherited
+        .want_since
+        .expect("the winning author has a want_since");
     let expected: OffsetDateTime =
-        sqlx::query_scalar("SELECT monitoring_started_at FROM authors WHERE id = $1")
+        sqlx::query_scalar("SELECT want_since FROM authors WHERE id = $1")
             .bind(eager)
             .fetch_one(&server.pool)
             .await
@@ -539,7 +537,7 @@ async fn test_series_monitoring_prefers_the_most_permissive_author() {
 }
 
 #[tokio::test]
-async fn test_series_monitoring_breaks_mode_ties_on_earliest_monitored() {
+async fn test_series_want_breaks_mode_ties_on_earliest_start() {
     let server = TestServer::start_api_only().await;
 
     let series = insert_series(&server, "Wayfarers", 10).await;
@@ -563,21 +561,21 @@ async fn test_series_monitoring_breaks_mode_ties_on_earliest_monitored() {
         .unwrap();
     add_to_series(&server, book, series, Some(2.0)).await;
 
-    let monitoring = api::repositories::authors::get_series_monitoring(&server.pool, series)
+    let inherited = api::repositories::authors::get_series_want(&server.pool, series)
         .await
         .unwrap()
-        .expect("a monitored author exists");
+        .expect("an author of this series wants something");
 
     let expected: OffsetDateTime =
-        sqlx::query_scalar("SELECT monitoring_started_at FROM authors WHERE id = $1")
+        sqlx::query_scalar("SELECT want_since FROM authors WHERE id = $1")
             .bind(early)
             .fetch_one(&server.pool)
             .await
             .unwrap();
     assert_eq!(
-        monitoring.monitoring_started_at,
+        inherited.want_since,
         Some(expected),
-        "equal modes tie-break on the earliest monitoring_started_at (wants more books)"
+        "equal modes tie-break on the earliest want_since (wants more books)"
     );
 }
 

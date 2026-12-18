@@ -273,7 +273,6 @@ async fn seed_episode(pool: &DbPool, show_id: Uuid, season: i32, episode: i32) -
             images: None,
             air_date: None,
             episode_count: None,
-            is_monitored: false,
             is_special: false,
             auto_want_mode: "inherit".to_string(),
         },

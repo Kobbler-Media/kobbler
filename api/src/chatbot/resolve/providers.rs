@@ -194,7 +194,7 @@ impl MetadataLookup for RegistryLookup<'_> {
             let Some(head) = g.first().cloned() else {
                 continue;
             };
-            let Some(merged) = video_merge::merge_movie_results(&g) else {
+            let Some(merged) = video_merge::merge_movie_results(&g, &Default::default()) else {
                 continue;
             };
             hits.push(ProviderHit {
@@ -241,7 +241,7 @@ impl MetadataLookup for RegistryLookup<'_> {
             let Some(head) = g.first().cloned() else {
                 continue;
             };
-            let Some(merged) = video_merge::merge_tv_results(&g) else {
+            let Some(merged) = video_merge::merge_tv_results(&g, &Default::default()) else {
                 continue;
             };
             hits.push(ProviderHit {

@@ -1,0 +1,52 @@
+import { describe, expect, it } from 'vitest';
+import { byDate, monthGrid, shiftDate, shiftMonth, viewRange, weekOf } from './calendar.js';
+
+describe('monthGrid', () => {
+	it('December 2026 starts on Tuesday, pads Monday 30 Nov, ends Sunday 3 Jan', () => {
+		const g = monthGrid(2026, 11, '2026-12-17');
+		expect(g[0][0]).toMatchObject({ date: '2026-11-30', inMonth: false });
+		expect(g[0][1]).toMatchObject({ date: '2026-12-01', inMonth: true });
+		expect(g.at(-1)!.at(-1)!.date).toBe('2027-01-03');
+		expect(g.flat().filter((d) => d.today).map((d) => d.date)).toEqual(['2026-12-17']);
+		expect(g.every((w) => w.length === 7)).toBe(true);
+	});
+	it('February 2027 fits four weeks', () => {
+		expect(monthGrid(2027, 1).length).toBe(4);
+	});
+});
+
+describe('weekOf', () => {
+	it.each([
+		['2026-12-17', '2026-12-14', '2026-12-20'],
+		['2026-12-14', '2026-12-14', '2026-12-20'],
+		['2026-12-20', '2026-12-14', '2026-12-20'],
+		['2027-01-01', '2026-12-28', '2027-01-03']
+	])('%s', (d, first, last) => {
+		const w = weekOf(d);
+		expect([w[0].date, w[6].date]).toEqual([first, last]);
+	});
+});
+
+describe('viewRange', () => {
+	it.each([
+		['month', '2026-12-17', { from: '2026-11-30', to: '2027-01-03' }],
+		['week', '2026-12-17', { from: '2026-12-14', to: '2026-12-20' }]
+	] as const)('%s %s', (v, d, out) => expect(viewRange(v, d)).toEqual(out));
+});
+
+describe('shift', () => {
+	it.each([
+		[shiftDate('2026-12-30', 7), '2027-01-06'],
+		[shiftMonth('2026-12-17', 1), '2027-01-01'],
+		[shiftMonth('2026-01-31', -1), '2025-12-01']
+	])('%s', (a, b) => expect(a).toBe(b));
+});
+
+describe('byDate', () => {
+	const it1 = { id: '1', media_type: 'tv', date: '2026-12-17', title: 'a', subtitle: null, image_url: null, link: '/' } as const;
+	const it2 = { ...it1, id: '2', media_type: 'movie', date: '2026-12-17T20:00:00Z' } as const;
+	it('groups by day and filters kinds', () => {
+		expect(byDate([it1, it2], new Set()).get('2026-12-17')?.length).toBe(2);
+		expect(byDate([it1, it2], new Set(['movie'])).get('2026-12-17')?.map((x) => x.id)).toEqual(['2']);
+	});
+});

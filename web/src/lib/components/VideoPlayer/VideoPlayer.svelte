@@ -1118,14 +1118,20 @@
         ? `/api/v1/admin/movies/files/${fileId}/skip-segments`
         : `/api/v1/admin/tv/episodes/files/${fileId}/skip-segments`;
 
-      const body: Record<string, number> = {};
-      if (editSegment.segment_type === 'intro') {
-        body.intro_start = editStart;
-        body.intro_end = editEnd;
-      } else if (editSegment.segment_type === 'credits') {
-        body.credits_start = editStart;
-        body.credits_end = editEnd;
-      }
+      // The server replaces every span of the type, so the type's other spans travel too.
+      const type = editSegment.segment_type;
+      const edited = editStart === 0 && editEnd === 0 ? [] : [{ start: editStart, end: editEnd }];
+      const others = (session.skip_segments ?? [])
+        .filter((s) => s !== editSegment && s.segment_type === type)
+        .map((s) => ({ start: s.start_seconds, end: s.end_seconds }));
+      const body = {
+        types: [type],
+        segments: [...others, ...edited].map((s) => ({
+          segment_type: type,
+          start_seconds: s.start,
+          end_seconds: s.end
+        }))
+      };
 
       await fetch(url, {
         method: 'PUT',

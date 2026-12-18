@@ -129,7 +129,7 @@ fn say_line(show: &str, season: &Season, counts: SeasonCounts, missing: &[Value]
                 },
                 match names.is_empty() {
                     true => String::new(),
-                    false => format!(" — {names}"),
+                    false => format!(": {names}"),
                 }
             ));
         }
@@ -137,7 +137,7 @@ fn say_line(show: &str, season: &Season, counts: SeasonCounts, missing: &[Value]
 
     if counts.to_come > 0 {
         say.push_str(&format!(
-            " The other {} not aired yet, so {} not missing — do not count {} as gaps.",
+            " The other {} not aired yet, so {} not missing. Do not count {} as gaps.",
             match counts.to_come {
                 1 => "one has".to_string(),
                 n => format!("{n} have"),
@@ -292,7 +292,7 @@ pub async fn season_status(state: &AppState, args: &Value) -> ToolOutcome {
         url: source_url("tv_season", &season.id.to_string()),
         item_type: "tv_season".to_string(),
         id: season.id.to_string(),
-        title: format!("{} — {}", show.title, season_label(&season)),
+        title: format!("{}: {}", show.title, season_label(&season)),
         cover_url: None,
         year: show.year.map(i64::from),
         description: None,

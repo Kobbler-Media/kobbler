@@ -12,7 +12,7 @@
   import { formatCalendarDate, formatSize } from '#lib/utils/format.js';
   import SelectDevicesModal from './SelectDevicesModal.svelte';
 
-  type Context = 'library' | 'monitored' | 'ingest';
+  type Context = 'library' | 'ingest';
 
   interface Props {
     book: Book | null;
@@ -28,11 +28,10 @@
     onAddToShelf?: () => void;
     onSearchReleases?: () => void;
     onLinkSource?: () => void;
-    // Monitored actions
+    // Want actions
     onWant?: () => Promise<void>;
     onSkip?: () => Promise<void>;
     onViewInLibrary?: () => void;
-    onViewInMonitored?: () => void;
     // Ingest actions
     onApprove?: () => void;
     onReject?: () => void;
@@ -68,7 +67,6 @@
     onWant,
     onSkip,
     onViewInLibrary,
-    onViewInMonitored: _onViewInMonitored,
     onApprove,
     onReject,
     onRestore,
@@ -290,22 +288,6 @@
   const statusBadge = $derived.by(() => {
     if (context === 'library' && book) {
       return getBookStatusBadge(book);
-    }
-    if (context === 'monitored') {
-      if (normalizedData?.isInLibrary) return { label: 'OWNED', class: 'synced' };
-      if (normalizedData?.wantStatus === 'wanted') return { label: 'WANTED', class: 'wanted' };
-      if (normalizedData?.wantStatus === 'searching')
-        return { label: 'SEARCHING', class: 'searching' };
-      if (normalizedData?.wantStatus === 'downloading')
-        return { label: 'DOWNLOADING', class: 'downloading' };
-      if (normalizedData?.wantStatus === 'ingesting')
-        return { label: 'INGESTING', class: 'downloading' };
-      if (normalizedData?.wantStatus === 'watching')
-        return { label: 'WATCHING', class: 'watching' };
-      if (normalizedData?.wantStatus === 'search_failed')
-        return { label: 'FAILED', class: 'failed' };
-      if (normalizedData?.wantStatus === 'skipped') return { label: 'SKIPPED', class: 'skipped' };
-      return null;
     }
     if (context === 'ingest' && book?.ingest_status) {
       if (book.ingest_status === 'pending') return { label: 'REVIEW', class: 'pending' };
@@ -863,10 +845,10 @@
       {/if}
 
       <!-- Actions (only when not embedded - embedded uses ExpandableSidebar footer) -->
-      <!-- Show for monitored/ingest contexts, OR for library context with non-owned books -->
-      {#if !embedded && (context === 'monitored' || context === 'ingest' || (context === 'library' && !normalizedData.isInLibrary))}
+      <!-- Show for ingest context, OR for library context with non-owned books -->
+      {#if !embedded && (context === 'ingest' || (context === 'library' && !normalizedData.isInLibrary))}
         <div class="actions-section">
-          {#if context === 'monitored' || (context === 'library' && !normalizedData.isInLibrary)}
+          {#if context === 'library' && !normalizedData.isInLibrary}
             {#if normalizedData.isInLibrary}
               {#if onViewInLibrary}
                 <button

@@ -13,7 +13,7 @@ pub use kob_ffmpeg::probe::{
 /// Errors from ffprobe operations.
 #[derive(Debug, thiserror::Error)]
 pub enum ProbeError {
-    #[error("ffprobe not found at '{0}' — is ffmpeg installed?")]
+    #[error("ffprobe not found at '{0}'. Is ffmpeg installed?")]
     NotFound(String),
     #[error("ffprobe failed with exit code {0}: {1}")]
     ExitError(i32, String),

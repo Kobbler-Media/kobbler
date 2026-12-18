@@ -28,6 +28,9 @@ pub async fn keep(
     auth: AuthUser,
     Path(session_id): Path<Uuid>,
 ) -> Response {
+    if let Err(e) = auth.require_contributor() {
+        return e.into_response();
+    }
     let media_type = match sqlx::query_scalar!(
         "SELECT media_type FROM debrid_stream_sessions
          WHERE id = $1 AND ($2::uuid IS NULL OR user_id = $2)",

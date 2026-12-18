@@ -2,6 +2,7 @@
 
 use crate::AppState;
 use crate::jobs::JobContext;
+use crate::media_root_identity::CandidateExtras;
 use crate::media_root_resolve::{self, ResolveContext};
 use crate::repositories::{deferred_ingests, job_status, media_root_files, media_roots};
 use crate::routes::AuthUser;
@@ -15,7 +16,7 @@ use axum::{
 use serde::{Deserialize, Deserializer, Serialize};
 
 /// Deserialize a year field that may arrive as a number or a string.
-fn deserialize_year_flexible<'de, D>(deserializer: D) -> Result<Option<i32>, D::Error>
+pub(super) fn deserialize_year_flexible<'de, D>(deserializer: D) -> Result<Option<i32>, D::Error>
 where
     D: Deserializer<'de>,
 {
@@ -77,6 +78,7 @@ pub struct UpdateMediaRootRequest {
     pub name: Option<String>,
     pub enabled: Option<bool>,
     pub auto_add: Option<bool>,
+    #[serde(default, deserialize_with = "crate::serde_patch::double_option")]
     pub naming_template: Option<Option<String>>,
     pub default_entitlement_scope: Option<String>,
     pub write_sidecars: Option<bool>,
@@ -273,6 +275,8 @@ pub struct MatchResolveRequest {
     pub title: String,
     #[serde(default, deserialize_with = "deserialize_year_flexible")]
     pub year: Option<i32>,
+    #[serde(flatten)]
+    pub extras: CandidateExtras,
 }
 
 #[derive(Deserialize)]
@@ -288,6 +292,8 @@ pub struct BulkManualResolveRequest {
     pub title: String,
     #[serde(default, deserialize_with = "deserialize_year_flexible")]
     pub year: Option<i32>,
+    #[serde(flatten)]
+    pub extras: CandidateExtras,
 }
 
 #[derive(Deserialize)]
@@ -315,8 +321,8 @@ pub struct DirectoryActionRequest {
 
 /// List all media roots.
 pub async fn list_media_roots(State(state): State<AppState>, auth: AuthUser) -> impl IntoResponse {
-    // Contributors need this for the destination-root picker when adding or
-    // moving titles; per-root detail and file browsing stay admin-only.
+    // Contributors need this for the destination-root picker and the To sort
+    // folder list; per-root setup and file browsing stay admin-only.
     if let Err(e) = auth.require_contributor() {
         return e.into_response();
     }
@@ -919,7 +925,7 @@ pub async fn resolve_match(
     Path(file_id): Path<Uuid>,
     Json(body): Json<MatchResolveRequest>,
 ) -> impl IntoResponse {
-    if let Err(e) = auth.require_admin() {
+    if let Err(e) = auth.require_contributor() {
         return e.into_response();
     }
     let file = match media_root_files::get_by_id(&state.pool, file_id).await {
@@ -934,8 +940,12 @@ pub async fn resolve_match(
         Err(e) => return (StatusCode::INTERNAL_SERVER_ERROR, e.to_string()).into_response(),
     };
 
+    if let Err(e) = body.extras.validate() {
+        return (StatusCode::BAD_REQUEST, e).into_response();
+    }
+
     // Find the matching candidate from stored match_candidates
-    let candidate = find_candidate(&file, &body).unwrap_or_else(|| {
+    let mut candidate = find_candidate(&file, &body).unwrap_or_else(|| {
         // Fall back to building a candidate from the request body
         json!({
             "provider": body.provider,
@@ -944,6 +954,7 @@ pub async fn resolve_match(
             "year": body.year,
         })
     });
+    body.extras.apply(&mut candidate);
 
     let should_add =
         (file.match_status == "unmatched" || file.match_status == "ambiguous") && root.auto_add;
@@ -981,7 +992,7 @@ pub async fn add_to_library(
     auth: AuthUser,
     Path(file_id): Path<Uuid>,
 ) -> impl IntoResponse {
-    if let Err(e) = auth.require_admin() {
+    if let Err(e) = auth.require_contributor() {
         return e.into_response();
     }
     let file = match media_root_files::get_by_id(&state.pool, file_id).await {
@@ -1058,7 +1069,7 @@ pub async fn bulk_resolve(
     auth: AuthUser,
     Json(body): Json<BulkResolveRequest>,
 ) -> impl IntoResponse {
-    if let Err(e) = auth.require_admin() {
+    if let Err(e) = auth.require_contributor() {
         return e.into_response();
     }
     if body.file_ids.is_empty() {
@@ -1231,20 +1242,24 @@ pub async fn bulk_manual_resolve(
     auth: AuthUser,
     Json(body): Json<BulkManualResolveRequest>,
 ) -> impl IntoResponse {
-    if let Err(e) = auth.require_admin() {
+    if let Err(e) = auth.require_contributor() {
         return e.into_response();
     }
     if body.file_ids.is_empty() {
         return (StatusCode::BAD_REQUEST, "No file IDs provided").into_response();
     }
+    if let Err(e) = body.extras.validate() {
+        return (StatusCode::BAD_REQUEST, e).into_response();
+    }
 
     let count = body.file_ids.len();
-    let candidate = json!({
+    let mut candidate = json!({
         "provider": body.provider,
         "provider_id": body.provider_id,
         "title": body.title,
         "year": body.year,
     });
+    body.extras.apply(&mut candidate);
     let payload = json!({
         "file_ids": body.file_ids,
         "candidate": candidate,
@@ -1284,7 +1299,7 @@ pub async fn bulk_ignore(
     auth: AuthUser,
     Json(body): Json<BulkResolveRequest>,
 ) -> impl IntoResponse {
-    if let Err(e) = auth.require_admin() {
+    if let Err(e) = auth.require_contributor() {
         return e.into_response();
     }
     if body.file_ids.is_empty() {
@@ -1305,7 +1320,7 @@ pub async fn bulk_rematch(
     auth: AuthUser,
     Json(body): Json<BulkResolveRequest>,
 ) -> impl IntoResponse {
-    if let Err(e) = auth.require_admin() {
+    if let Err(e) = auth.require_contributor() {
         return e.into_response();
     }
     for file_id in &body.file_ids {
@@ -1522,7 +1537,7 @@ pub async fn ignore_file(
     auth: AuthUser,
     Path(file_id): Path<Uuid>,
 ) -> impl IntoResponse {
-    if let Err(e) = auth.require_admin() {
+    if let Err(e) = auth.require_contributor() {
         return e.into_response();
     }
     match media_root_files::set_ignored(&state.pool, file_id).await {
@@ -1541,7 +1556,7 @@ pub async fn rematch_file(
     auth: AuthUser,
     Path(file_id): Path<Uuid>,
 ) -> impl IntoResponse {
-    if let Err(e) = auth.require_admin() {
+    if let Err(e) = auth.require_contributor() {
         return e.into_response();
     }
     match media_root_files::reset_for_rematch(&state.pool, file_id).await {
@@ -1576,7 +1591,7 @@ pub async fn link_to_entity(
     Path(file_id): Path<Uuid>,
     Json(body): Json<LinkToEntityRequest>,
 ) -> impl IntoResponse {
-    if let Err(e) = auth.require_admin() {
+    if let Err(e) = auth.require_contributor() {
         return e.into_response();
     }
 
@@ -1628,7 +1643,7 @@ pub async fn bulk_link_to_entity(
     auth: AuthUser,
     Json(body): Json<BulkLinkToEntityRequest>,
 ) -> impl IntoResponse {
-    if let Err(e) = auth.require_admin() {
+    if let Err(e) = auth.require_contributor() {
         return e.into_response();
     }
 

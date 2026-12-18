@@ -1,0 +1,26 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "\n        DELETE FROM tv_shows sh\n        WHERE sh.auto_want_mode = 'none'\n          AND sh.streamed_at IS NULL\n          AND sh.created_at < NOW() - INTERVAL '30 minutes'\n          AND NOT EXISTS (\n              SELECT 1 FROM watchlist_items w WHERE w.media_type = 'show' AND w.media_id = sh.id\n          )\n          AND NOT EXISTS (\n              SELECT 1 FROM tv_seasons s\n              WHERE s.show_id = sh.id AND s.auto_want_mode NOT IN ('inherit', 'none')\n          )\n          AND NOT EXISTS (\n              SELECT 1 FROM tv_episodes e\n              JOIN tv_seasons s ON s.id = e.season_id\n              WHERE s.show_id = sh.id\n                AND (\n                    e.want_status <> 'none'\n                    OR e.updated_at > NOW() - INTERVAL '30 minutes'\n                    OR EXISTS (\n                        SELECT 1 FROM tv_episode_file_episodes tefe\n                        JOIN tv_episode_files tef ON tef.id = tefe.episode_file_id AND tef.available\n                        WHERE tefe.episode_id = e.id\n                    )\n                    OR EXISTS (\n                        SELECT 1 FROM media_root_files mrf\n                        WHERE mrf.entity_id = e.id AND mrf.entity_type = 'tv_episode' AND mrf.available\n                    )\n                    OR EXISTS (\n                        SELECT 1 FROM debrid_stream_sessions dss\n                        WHERE dss.media_id = e.id AND dss.media_type = 'episode'\n                    )\n                )\n          )\n        RETURNING sh.id\n        ",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "id",
+        "type_info": "Uuid",
+        "origin": {
+          "Table": {
+            "table": "tv_shows",
+            "name": "id"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Left": []
+    },
+    "nullable": [
+      false
+    ]
+  },
+  "hash": "61a9b9932315f84cb1ecac2c734ed2192701bcc310aa856e1809efea0be8fc0e"
+}

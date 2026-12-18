@@ -355,6 +355,7 @@ async fn match_tv_files(
                 match registry.get_tv_show("tmdb", tmdb_id).await {
                     Ok(details) => (
                         vec![TvShowResult {
+                            runtime: None,
                             provider: "tmdb".into(),
                             provider_id: tmdb_id.clone(),
                             title: details.title,
@@ -1018,6 +1019,7 @@ async fn match_movie_files(
                 match registry.get_movie("tmdb", tmdb_id).await {
                     Ok(details) => (
                         vec![MovieResult {
+                            runtime: None,
                             provider: "tmdb".into(),
                             provider_id: tmdb_id.clone(),
                             title: details.title,
@@ -2119,7 +2121,6 @@ async fn find_or_create_season(
         images: None,
         air_date: None,
         episode_count: None,
-        is_monitored: false,
         is_special: season_num == 0,
         auto_want_mode: "inherit".to_string(),
     };

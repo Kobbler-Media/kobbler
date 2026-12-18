@@ -231,7 +231,7 @@ impl JobHandler for AudiobookProbeHandler {
                     "file_id": file.id,
                     "book_id": book_id,
                 });
-                let context = crate::jobs::JobContext::new("Audio enrichment — peaks & LUFS");
+                let context = crate::jobs::JobContext::new("Audio enrichment: peaks & LUFS");
                 if let Err(e) = crate::jobs::enqueue_routine(
                     &self.pool,
                     &self.nats_publisher,

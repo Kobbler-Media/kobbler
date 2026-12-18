@@ -38,8 +38,8 @@ async fn sport_league(server: &TestServer) -> League {
     for (season, days_ago) in [(1, [400, 380]), (2, [30, 10])] {
         let season_id = Uuid::now_v7();
         sqlx::query(
-            "INSERT INTO tv_seasons (id, show_id, season_identifier, season_sort_order, is_monitored, is_special)
-             VALUES ($1, $2, $3, $4, true, false)",
+            "INSERT INTO tv_seasons (id, show_id, season_identifier, season_sort_order, is_special)
+             VALUES ($1, $2, $3, $4, false)",
         )
         .bind(season_id)
         .bind(show_id)

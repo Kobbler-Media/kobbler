@@ -189,7 +189,9 @@
   <div class="empty-state">
     <span class="material-icons-outlined empty-icon">event_busy</span>
     <p>No upcoming releases.</p>
-    <p class="empty-hint">Monitor TV shows and want movies/books to see them here.</p>
+    <p class="empty-hint">
+      Add TV shows to your library or My List, or want movies/books, to see them here.
+    </p>
   </div>
 {:else}
   <BidirectionalScroll

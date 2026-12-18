@@ -47,7 +47,7 @@ const PER_INDEX_FETCH: usize = 40;
 /// How many the model is asked to pick.
 const PICK: usize = 3;
 
-const WHATS_NEW_CAVEAT: &str = "Air dates come from TMDB and are unreliable for streaming drops — a whole season can land at once, or a date can move. Say what the provider claims rather than promising it. Only episodes with an air_time have a known time; for the rest name the day, never an hour.";
+const WHATS_NEW_CAVEAT: &str = "Air dates come from TMDB and are unreliable for streaming drops: a whole season can land at once, or a date can move. Say what the provider claims rather than promising it. Only episodes with an air_time have a known time; for the rest name the day, never an hour.";
 
 // =============================================================================
 // recommend
@@ -140,7 +140,7 @@ pub async fn recommend(
                 "count": 0,
                 "filters": describe_filters(&media_type, &genre, years),
                 "candidates": [],
-                "note": "nothing in the library matches those filters — say so and offer to loosen one",
+                "note": "nothing in the library matches those filters. Say so and offer to loosen one",
             }),
             "nothing matched",
         );
@@ -176,7 +176,7 @@ pub async fn recommend(
                 "matched_before_filtering": total_found,
                 "filters": describe_filters(&media_type, &genre, years),
                 "candidates": [],
-                "note": "every match has already been watched — say so plainly, and offer either a rewatch or a different vibe",
+                "note": "every match has already been watched. Say so plainly, and offer either a rewatch or a different vibe",
             }),
             format!("all {total_found} matches already watched"),
         );

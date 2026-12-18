@@ -1,0 +1,20 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "UPDATE book_cast_lines\n               SET character_id = $4, speaker = $5, not_speech = $6, source = $7\n               WHERE book_id = $1 AND segment_index = $2 AND span_start = $3",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Int4",
+        "Int4",
+        "Uuid",
+        "Text",
+        "Bool",
+        "Text"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "b08ad91afa26263b4fa7f8968efb085df353b7d9918bdc6264d0a5d9cfbeaf74"
+}

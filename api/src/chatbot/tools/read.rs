@@ -150,7 +150,7 @@ fn attributes_for(index: &str) -> Vec<&'static str> {
             "status",
             "content_rating",
             "rating",
-            "is_monitored",
+            "wanting",
             "available_episode_count",
             "total_episodes",
             "description",
@@ -169,8 +169,8 @@ fn attributes_for(index: &str) -> Vec<&'static str> {
             "season_id",
         ],
         indexes::PEOPLE => vec!["id", "name", "movie_count", "tv_show_count"],
-        indexes::AUTHORS => vec!["id", "name", "book_count", "is_monitored"],
-        indexes::SERIES => vec!["id", "name", "book_count", "is_monitored"],
+        indexes::AUTHORS => vec!["id", "name", "book_count", "wanting"],
+        indexes::SERIES => vec!["id", "name", "book_count", "wanting"],
         indexes::GENRES => vec!["id", "name", "book_count"],
         _ => vec!["id", "title", "name"],
     }
@@ -501,7 +501,7 @@ pub async fn library_stats(state: &AppState) -> ToolOutcome {
                     "movies": s.movies_wanted,
                     "episodes": s.episodes_wanted,
                 },
-                "note": "Counts are for the whole library. Nothing here is per-person — reading and watch progress are not counted.",
+                "note": "Counts are for the whole library. Nothing here is per-person: reading and watch progress are not counted.",
             }),
             format!(
                 "{} books, {} movies, {} shows",
@@ -564,7 +564,7 @@ pub async fn whats_downloading(state: &AppState, args: &Value) -> ToolOutcome {
         config.kobload_api_key.as_deref().filter(|s| !s.is_empty()),
     ) else {
         return ToolOutcome::failed(
-            "downloads are not available — kobload is not configured on this server",
+            "downloads are not available: kobload is not configured on this server",
         );
     };
 

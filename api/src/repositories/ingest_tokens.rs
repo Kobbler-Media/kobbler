@@ -32,6 +32,36 @@ where
     Ok(result.rows_affected() > 0)
 }
 
+/// Delete a token once it has been revoked: a live one must be revoked first, so a
+/// stray delete never cuts off an uploader without the revoke step's warning.
+pub async fn delete_revoked<'e, E>(exec: E, id: Uuid) -> Result<DeleteRevoked>
+where
+    E: Executor<'e, Database = Postgres>,
+{
+    let revoked = sqlx::query_scalar!(
+        r#"
+        WITH target AS (SELECT revoked FROM ingest_tokens WHERE id = $1),
+        gone AS (DELETE FROM ingest_tokens WHERE id = $1 AND revoked RETURNING id)
+        SELECT (SELECT revoked FROM target) AS "revoked?"
+        "#,
+        id,
+    )
+    .fetch_one(exec)
+    .await?;
+    Ok(match revoked {
+        None => DeleteRevoked::NotFound,
+        Some(false) => DeleteRevoked::StillLive,
+        Some(true) => DeleteRevoked::Deleted,
+    })
+}
+
+#[derive(Debug, PartialEq, Eq)]
+pub enum DeleteRevoked {
+    Deleted,
+    StillLive,
+    NotFound,
+}
+
 /// Update the name of an ingest token.
 pub async fn update_name<'e, E>(exec: E, id: Uuid, name: &str) -> Result<bool>
 where

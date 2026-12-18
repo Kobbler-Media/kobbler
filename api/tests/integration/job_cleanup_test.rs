@@ -376,7 +376,7 @@ async fn test_startup_reset_running_to_failed() {
         WITH updated AS (
             UPDATE job_status
             SET status = 'failed',
-                error = 'Orphaned on startup — worker restarted',
+                error = 'Orphaned on startup, worker restarted',
                 completed_at = NOW()
             WHERE status = 'running'
             RETURNING 1
@@ -400,7 +400,7 @@ async fn test_startup_reset_running_to_failed() {
     assert_eq!(row.0, "failed");
     assert_eq!(
         row.1.as_deref(),
-        Some("Orphaned on startup — worker restarted")
+        Some("Orphaned on startup, worker restarted")
     );
 
     // Verify pending job is still pending
@@ -627,7 +627,7 @@ async fn test_restart_then_cleanup_preserves_backlog() {
 
     // Step 1: Startup reset (running → failed)
     sqlx::query(
-        "UPDATE job_status SET status = 'failed', error = 'Orphaned on startup — worker restarted', completed_at = NOW() WHERE status = 'running'",
+        "UPDATE job_status SET status = 'failed', error = 'Orphaned on startup, worker restarted', completed_at = NOW() WHERE status = 'running'",
     )
     .execute(&server.pool)
     .await

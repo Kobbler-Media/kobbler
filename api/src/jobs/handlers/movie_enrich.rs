@@ -13,7 +13,6 @@ use nats_jobs::Publisher;
 use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
 use sqlx::PgPool;
-use std::collections::HashMap;
 use time::Date;
 use time::macros::format_description;
 use tokio_util::sync::CancellationToken;
@@ -244,25 +243,12 @@ pub async fn enrich_movie(
             Some(eid) => eid.clone(),
             None => continue,
         };
-        let person_id = people::upsert_by_provider(
+        let person_id = people::upsert_credited(
             pool,
             &provider_type,
             &ext_id,
-            people::PersonInput {
-                name: member.name.clone(),
-                images: member.profile_url.as_ref().map(|url| {
-                    let mut m = HashMap::new();
-                    m.insert(
-                        "profile".to_string(),
-                        ImageEntry {
-                            source_url: Some(url.clone()),
-                            cached_at: None,
-                        },
-                    );
-                    m
-                }),
-                ..Default::default()
-            },
+            &member.name,
+            member.profile_url.as_deref(),
         )
         .await
         .map_err(|e| JobError::ExecutionFailed(format!("Failed to upsert person: {e}")))?;
@@ -284,25 +270,12 @@ pub async fn enrich_movie(
             Some(eid) => eid.clone(),
             None => continue,
         };
-        let person_id = people::upsert_by_provider(
+        let person_id = people::upsert_credited(
             pool,
             &provider_type,
             &ext_id,
-            people::PersonInput {
-                name: member.name.clone(),
-                images: member.profile_url.as_ref().map(|url| {
-                    let mut m = HashMap::new();
-                    m.insert(
-                        "profile".to_string(),
-                        ImageEntry {
-                            source_url: Some(url.clone()),
-                            cached_at: None,
-                        },
-                    );
-                    m
-                }),
-                ..Default::default()
-            },
+            &member.name,
+            member.profile_url.as_deref(),
         )
         .await
         .map_err(|e| JobError::ExecutionFailed(format!("Failed to upsert person: {e}")))?;

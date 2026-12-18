@@ -163,6 +163,8 @@ services:
       context: ./web
       additional_contexts:
         koblibs: ${KOBLIBS_DIR:-../koblibs}
+        web-v2: ./web-v2
+        settings-catalog: ./api/settings
       target: prod
     restart: unless-stopped
     ports:

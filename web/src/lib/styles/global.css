@@ -275,42 +275,6 @@
 }
 
 /* -----------------------------------------------------------------------------
-   Monitored Pill
-   ----------------------------------------------------------------------------- */
-.monitored-pill {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  background: rgba(139, 92, 246, 0.15);
-  border: 1px solid var(--monitored);
-  color: var(--monitored);
-  padding: 4px 10px;
-  border-radius: 100px;
-  font-size: 11px;
-  font-weight: 700;
-  cursor: pointer;
-}
-
-.monitored-pill:hover {
-  background: rgba(139, 92, 246, 0.25);
-}
-
-.monitored-pill.inactive {
-  background: transparent;
-  border-color: var(--ring);
-  color: var(--muted);
-}
-
-.monitored-pill .material-icons-outlined {
-  font-size: 14px;
-}
-
-.monitored-pill:disabled {
-  opacity: 0.6;
-  cursor: not-allowed;
-}
-
-/* -----------------------------------------------------------------------------
    Tag Clouds & Chips
    ----------------------------------------------------------------------------- */
 .tag-cloud {

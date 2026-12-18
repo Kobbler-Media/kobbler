@@ -23,11 +23,12 @@
   }: Props = $props();
 
   const statusBadge = $derived.by(() => {
-    if (show.is_monitored && show.status === 'ended') {
+    const wanting = show.auto_want_mode && show.auto_want_mode !== 'none';
+    if (wanting && show.status === 'ended') {
       return { label: 'Ended', class: 'ended' };
     }
-    if (show.is_monitored) {
-      return { label: 'Monitored', class: 'monitored' };
+    if (wanting) {
+      return { label: 'Wanting', class: 'wanting' };
     }
     return null;
   });

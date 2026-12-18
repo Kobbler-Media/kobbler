@@ -9,6 +9,7 @@
   import BookListItem from './shared/BookListItem.svelte';
   import CompletionBar from './shared/CompletionBar.svelte';
   import { hasOutstandingBookWants } from '#lib/utils/want-status.js';
+  import { AUTHOR_WANT_OPTIONS } from '#lib/utils/want-mode.js';
 
   // Want/skip state
   let wantingBookId = $state<string | null>(null);
@@ -65,10 +66,7 @@
     onRefresh
   }: Props = $props();
 
-  // Tracking state
-  let updatingTracking = $state(false);
-  let optimisticTracked = $state<boolean | null>(null);
-  const isTracked = $derived(optimisticTracked ?? author.is_monitored ?? false);
+  let updatingAutoWant = $state(false);
 
   // Bio expand/collapse
   let bioExpanded = $state(false);
@@ -138,60 +136,20 @@
     return groups;
   });
 
-  // Auto-want mode options
-  const autoWantModes: { value: string; label: string }[] = [
-    { value: 'none', label: 'None' },
-    { value: 'new_only', label: 'New Releases Only' },
-    { value: 'all', label: 'All Books' }
-  ];
-
   // Local state for auto-want
   let localAutoWantMode = $state<string | undefined>(undefined);
   const effectiveAutoWantMode = $derived(localAutoWantMode ?? author.auto_want_mode ?? 'none');
 
-  const handleToggleTracking = async () => {
-    optimisticTracked = !isTracked;
-    updatingTracking = true;
-    try {
-      await api.updateAuthorMonitoring(author.id, {
-        is_monitored: !isTracked
-      });
-      onRefresh?.();
-    } catch (e) {
-      console.error('Failed to update monitoring:', e);
-      optimisticTracked = null;
-    } finally {
-      updatingTracking = false;
-    }
-  };
-
   const handleAutoWantModeChange = async (value: string) => {
-    if (value !== 'none' && !isTracked) {
-      optimisticTracked = true;
-      updatingTracking = true;
-      try {
-        await api.updateAuthorMonitoring(author.id, {
-          is_monitored: true,
-          auto_want_mode: value
-        });
-        localAutoWantMode = value;
-        onRefresh?.();
-      } catch (e) {
-        console.error('Failed to enable monitoring:', e);
-        optimisticTracked = null;
-      } finally {
-        updatingTracking = false;
-      }
-    } else {
-      localAutoWantMode = value;
-      try {
-        await api.updateAuthorMonitoring(author.id, {
-          auto_want_mode: value
-        });
-      } catch (e) {
-        console.error('Failed to update auto-want mode:', e);
-        localAutoWantMode = undefined;
-      }
+    localAutoWantMode = value;
+    updatingAutoWant = true;
+    try {
+      await api.updateAuthorAutoWant(author.id, value);
+    } catch (e) {
+      console.error('Failed to update auto-want mode:', e);
+      localAutoWantMode = undefined;
+    } finally {
+      updatingAutoWant = false;
     }
   };
 
@@ -229,21 +187,8 @@
         ]}
       />
     </div>
-  {/snippet}
-
-  {#snippet actions()}
-    <button
-      type="button"
-      class="monitored-pill"
-      class:inactive={!isTracked}
-      disabled={updatingTracking}
-      onclick={handleToggleTracking}
-    >
-      <span class="material-icons-outlined">{isTracked ? 'star' : 'star_outline'}</span>
-      {isTracked ? 'Monitored' : 'Monitor'}
-    </button>
-  {/snippet}
-</EntityHero>
+  {/snippet}</EntityHero
+>
 
 <!-- Identifiers Section -->
 <div class="section">
@@ -287,13 +232,12 @@
   onSearch={onSearchInLibrary}
 />
 
-<!-- Auto-want Section -->
 <div class="section">
-  <h4 class="section-title">Auto-want</h4>
+  <h4 class="section-title">Want this author's books</h4>
   <SearchSelect
     value={effectiveAutoWantMode}
-    items={autoWantModes}
-    disabled={updatingTracking}
+    items={AUTHOR_WANT_OPTIONS}
+    disabled={updatingAutoWant}
     onchange={handleAutoWantModeChange}
   />
 </div>

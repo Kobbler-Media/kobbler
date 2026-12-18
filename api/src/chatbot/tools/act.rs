@@ -99,7 +99,7 @@ fn arg_u32(args: &Value, key: &str) -> Option<u32> {
 fn media_ref(args: &Value) -> Result<MediaRef, ToolOutcome> {
     let Some(raw) = arg_str(args, "ref") else {
         return Err(ToolOutcome::failed(
-            "that needs a ref from resolve_media first — resolve what they meant, then act on it",
+            "that needs a ref from resolve_media first. Resolve what they meant, then act on it",
         ));
     };
     MediaRef::from_str(raw).map_err(|e| {
@@ -366,7 +366,7 @@ fn failed_call(what: &str, status: u16, body: &Value) -> ToolOutcome {
             Value::String(s) if !s.is_empty() => s.clone(),
             _ => format!("status {status}"),
         });
-    ToolOutcome::failed(format!("{what} did not work — {detail}"))
+    ToolOutcome::failed(format!("{what} did not work: {detail}"))
 }
 
 // =============================================================================
@@ -506,7 +506,7 @@ pub async fn want_it(ctx: &Ctx<'_>, args: &Value) -> ToolOutcome {
     // "get someShow" and "get the new episode" are one sentence apart and three
     // hundred gigabytes apart, so the echo carries the size before she agrees.
     let announced = match scale_of(ctx, &subject.media_ref).await {
-        Some(n) if n > 1 => format!("{} — {n} episodes you don't have yet", subject.label),
+        Some(n) if n > 1 => format!("{}: {n} episodes you don't have yet", subject.label),
         _ => subject.label.clone(),
     };
     let args = gate(ctx, "get", &announced, args);
@@ -568,8 +568,8 @@ async fn perform_want(
             }
             MediaKind::Season => want_local_season(ctx, *id, &subject.label).await,
             MediaKind::Show => want_whole_show(ctx, *id, &subject.label).await,
-            MediaKind::Author => monitor(ctx, "author", *id, &subject.label).await,
-            MediaKind::Series => monitor(ctx, "series", *id, &subject.label).await,
+            MediaKind::Author => want_new_books(ctx, "author", *id, &subject.label).await,
+            MediaKind::Series => want_new_books(ctx, "series", *id, &subject.label).await,
         },
         MediaRef::Provider(_) => want_from_provider(ctx, subject, args).await,
     }
@@ -583,7 +583,7 @@ fn done_one(label: &str, entity_id: Uuid, watched: bool) -> ToolOutcome {
             "target": label,
             "entity_id": entity_id,
             "watching": watched,
-            "say": format!("Right, {label} is on the way — I'll tell you when it lands."),
+            "say": format!("Right, {label} is on the way. I'll tell you when it lands."),
         }),
         format!("wanted {label}"),
     )
@@ -710,10 +710,10 @@ async fn want_local_season(ctx: &Ctx<'_>, season_id: Uuid, label: &str) -> ToolO
 
 fn already_wanted_sentence(label: &str, already_have: usize, already_wanted: usize) -> String {
     match (already_have, already_wanted) {
-        (0, n) => format!("You've already asked for all {n} of {label} — nothing new to do."),
-        (n, 0) => format!("You've already got all {n} of {label} — nothing to grab."),
+        (0, n) => format!("You've already asked for all {n} of {label}. Nothing new to do."),
+        (n, 0) => format!("You've already got all {n} of {label}. Nothing to grab."),
         (h, w) => format!(
-            "You've already got {h} of {label} and asked for the other {w} — nothing new to do."
+            "You've already got {h} of {label} and asked for the other {w}. Nothing new to do."
         ),
     }
 }
@@ -729,7 +729,7 @@ fn season_outcome(
     let say = match already_have {
         0 => format!("Grabbing all {} of {label}.", queued.len()),
         n => format!(
-            "You've already got {n} of those — grabbing the other {}.",
+            "You've already got {n} of those. Grabbing the other {}.",
             queued.len()
         ),
     };
@@ -818,16 +818,16 @@ async fn want_whole_show(ctx: &Ctx<'_>, show_id: Uuid, label: &str) -> ToolOutco
     )
 }
 
-/// "Get everything new by this" — the books analogue of monitoring a show, and
-/// the same tool with a different ref rather than a tool of its own.
-async fn monitor(ctx: &Ctx<'_>, what: &str, id: Uuid, label: &str) -> ToolOutcome {
-    let body = json!({"is_monitored": true, "auto_want_mode": "new_only"});
+/// "Get everything new by this" — the books analogue of wanting a show's new
+/// episodes, and the same tool with a different ref rather than a tool of its own.
+async fn want_new_books(ctx: &Ctx<'_>, what: &str, id: Uuid, label: &str) -> ToolOutcome {
+    let body = json!({"auto_want_mode": "new_only"});
     let payload = match serde_json::from_value(body) {
         Ok(p) => p,
-        Err(e) => return ToolOutcome::failed(format!("could not set up monitoring: {e}")),
+        Err(e) => return ToolOutcome::failed(format!("could not set that up: {e}")),
     };
     let response = match what {
-        "author" => crate::routes::library::update_author_monitoring(
+        "author" => crate::routes::library::set_author_auto_want(
             State(ctx.state.clone()),
             ctx.auth.clone(),
             Path(id),
@@ -835,7 +835,7 @@ async fn monitor(ctx: &Ctx<'_>, what: &str, id: Uuid, label: &str) -> ToolOutcom
         )
         .await
         .into_response(),
-        _ => crate::routes::library::update_series_monitoring(
+        _ => crate::routes::library::set_series_auto_want(
             State(ctx.state.clone()),
             ctx.auth.clone(),
             Path(id),
@@ -852,12 +852,12 @@ async fn monitor(ctx: &Ctx<'_>, what: &str, id: Uuid, label: &str) -> ToolOutcom
         json!({
             "ok": true,
             "done": true,
-            "monitoring": what,
+            "wanting_new": what,
             "target": label,
             "entity_id": id,
-            "say": format!("Done — anything new by {label} will come in on its own from now on."),
+            "say": format!("Done. Anything new by {label} will come in on its own from now on."),
         }),
-        format!("monitoring {label}"),
+        format!("wanting new books by {label}"),
     )
 }
 
@@ -897,7 +897,7 @@ async fn want_from_provider(ctx: &Ctx<'_>, subject: &Subject, args: &Value) -> T
 
     let Some(title) = title.map(str::to_string) else {
         return ToolOutcome::failed(
-            "I have lost track of what that ref was — run resolve_media again and use the ref it returns",
+            "I have lost track of what that ref was. Run resolve_media again and use the ref it returns",
         );
     };
 
@@ -1268,7 +1268,7 @@ pub async fn list_releases(ctx: &Ctx<'_>, args: &Value) -> ToolOutcome {
                     "releases": shown,
                     "note": "release_index is the number to pass to grab_release. \
                              Grabbing one costs disk, so confirm before you do. \
-                             Only resolutions_available says what exists — the rows \
+                             Only resolutions_available says what exists, the rows \
                              are the best few of total_found, so a resolution missing \
                              from them is not missing from the search.",
                 }),
@@ -1284,7 +1284,7 @@ pub async fn list_releases(ctx: &Ctx<'_>, args: &Value) -> ToolOutcome {
 async fn releases_for(ctx: &Ctx<'_>, media_ref: &MediaRef) -> Result<Vec<Value>, ToolOutcome> {
     let Some(id) = media_ref.local_id() else {
         return Err(ToolOutcome::failed(
-            "we do not have that yet, so there is nothing to list releases for — want_it adds it first",
+            "we do not have that yet, so there is nothing to list releases for, want_it adds it first",
         ));
     };
     let state = ctx.state.clone();
@@ -1326,7 +1326,7 @@ async fn releases_for(ctx: &Ctx<'_>, media_ref: &MediaRef) -> Result<Vec<Value>,
         },
         kind => {
             return Err(ToolOutcome::failed(format!(
-                "there is no release list for a {} — pick the episode or the film itself",
+                "there is no release list for a {}. Pick the episode or the film itself",
                 kind.as_str()
             )));
         }
@@ -1427,7 +1427,7 @@ pub async fn grab_release(ctx: &Ctx<'_>, args: &Value) -> ToolOutcome {
     };
     let Some(release) = found.get(index) else {
         return ToolOutcome::failed(format!(
-            "there is no release {index} for {} any more — list them again",
+            "there is no release {index} for {} any more. List them again",
             subject.label
         ));
     };
@@ -1448,7 +1448,7 @@ pub async fn regrab(ctx: &Ctx<'_>, args: &Value) -> ToolOutcome {
     };
     let Some(entity_id) = subject.media_ref.local_id() else {
         return ToolOutcome::failed(
-            "we do not have that yet, so there is no copy to replace — want_it gets it in the first place",
+            "we do not have that yet, so there is no copy to replace, want_it gets it in the first place",
         );
     };
     let kind = subject.media_ref.kind();
@@ -1457,7 +1457,7 @@ pub async fn regrab(ctx: &Ctx<'_>, args: &Value) -> ToolOutcome {
         MediaKind::Movie | MediaKind::Episode | MediaKind::SportsEvent | MediaKind::Book
     ) {
         return ToolOutcome::failed(format!(
-            "a {} is not one thing I can replace — pick the episode, the film or the book itself",
+            "a {} is not one thing I can replace. Pick the episode, the film or the book itself",
             kind.as_str()
         ));
     }
@@ -1486,13 +1486,13 @@ pub async fn regrab(ctx: &Ctx<'_>, args: &Value) -> ToolOutcome {
             "say".to_string(),
             json!(match additive {
                 true => format!(
-                    "Looking for another copy of {} — I've ruled out the one you have so it \
+                    "Looking for another copy of {}. I've ruled out the one you have so it \
                      can't come back, and it picks from what the quality settings allow. The \
                      copy you have stays where it is; tidy it up in the web UI when you're happy.",
                     subject.label
                 ),
                 false => format!(
-                    "Looking for another copy of {} — I've ruled out the one you have so it \
+                    "Looking for another copy of {}. I've ruled out the one you have so it \
                      can't come back, and it picks from what the quality settings allow. It \
                      replaces the copy you have when it lands.",
                     subject.label
@@ -1668,7 +1668,7 @@ async fn queue(ctx: &Ctx<'_>, subject: &Subject, release: &Value, source: &str) 
             "entity_id": id,
             "release": name,
             "watching": watched,
-            "say": format!("Downloading {name} for {} — I'll say when it's here.", subject.label),
+            "say": format!("Downloading {name} for {}. I'll say when it's here.", subject.label),
         }),
         format!("grabbed {name}"),
     )
@@ -1758,7 +1758,7 @@ pub async fn add_to_watchlist(ctx: &Ctx<'_>, args: &Value) -> ToolOutcome {
     let (media_type, id) = match (&subject.media_ref, subject.media_ref.local_id()) {
         (_, None) => {
             return ToolOutcome::failed(
-                "we do not have that yet, so it cannot go on the list — offer to get it instead",
+                "we do not have that yet, so it cannot go on the list. Offer to get it instead",
             );
         }
         (r, Some(id)) => match r.kind() {
@@ -1770,7 +1770,7 @@ pub async fn add_to_watchlist(ctx: &Ctx<'_>, args: &Value) -> ToolOutcome {
             },
             kind => {
                 return ToolOutcome::failed(format!(
-                    "the watch list is for films and shows — a {} does not go on it",
+                    "the watch list is for films and shows, a {} does not go on it",
                     kind.as_str()
                 ));
             }
@@ -1793,7 +1793,7 @@ pub async fn add_to_watchlist(ctx: &Ctx<'_>, args: &Value) -> ToolOutcome {
             "done": true,
             "target": subject.label,
             "entity_id": id,
-            "say": format!("Added {} to your list — it'll show up in Up Next.", subject.label),
+            "say": format!("Added {} to your list. It'll show up in Up Next.", subject.label),
         }),
         format!("watchlisted {}", subject.label),
     )
@@ -1833,7 +1833,7 @@ pub async fn set_notification_prefs(ctx: &Ctx<'_>, args: &Value) -> ToolOutcome 
         Ok(r) => r,
         Err(e) => {
             return ToolOutcome::failed(format!(
-                "I did not follow that — {e}. It is mute, resume, enable_trigger, disable_trigger, set_quiet_hours, clear_quiet_hours or status."
+                "I did not follow that: {e}. It is mute, resume, enable_trigger, disable_trigger, set_quiet_hours, clear_quiet_hours or status."
             ));
         }
     };

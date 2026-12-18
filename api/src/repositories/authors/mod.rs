@@ -11,16 +11,15 @@ mod queries;
 pub use crud::{
     AuthorRefreshInput, apply_metadata, bump_next_refresh, clear_book_authors, copy_book_links,
     delete, delete_orphaned, get_or_create, get_or_create_by_name, link_book, merge_identifiers,
-    refresh_metadata, rename, unlink_all_books, update_metadata, update_monitoring, upsert,
+    refresh_metadata, rename, set_auto_want_mode, unlink_all_books, update_metadata, upsert,
 };
 
 // Re-export query operations
 pub use queries::{
-    AuthorEnrichInfo, AuthorListFilter, AuthorSummaryRow, AuthorSyncInfo, SeriesMonitoring,
-    TrackedAuthorSyncInfo, count_with_filters, find_by_name, get_book_author_ids,
-    get_book_author_names, get_book_ids, get_by_id, get_first_for_book, get_for_enrich,
-    get_image_url, get_name, get_series_monitoring, list_due_for_sync,
-    list_monitored_due_for_refresh, list_with_filters,
+    AuthorEnrichInfo, AuthorListFilter, AuthorSummaryRow, AuthorSyncInfo, SeriesWant,
+    count_with_filters, find_by_name, get_book_author_ids, get_book_author_names, get_book_ids,
+    get_by_id, get_first_for_book, get_for_enrich, get_image_url, get_name, get_series_want,
+    list_due_for_sync, list_with_filters,
 };
 
 use super::{RepositoryError, Result};
@@ -34,7 +33,6 @@ pub struct AuthorInput {
     pub identifiers: Option<Value>,
     pub images: Option<ImageMap>,
     pub bio: Option<String>,
-    pub is_monitored: Option<bool>,
     pub auto_want_mode: Option<String>,
     pub known_book_count: Option<i32>,
 }

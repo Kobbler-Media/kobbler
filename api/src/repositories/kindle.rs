@@ -8,54 +8,42 @@ use uuid::Uuid;
 // Kindle Accounts
 // =============================================================================
 
-/// Create a kindle account for a user.
-pub async fn create_account<'e, E>(exec: E, user_id: Uuid, credentials_json: &str) -> Result<Uuid>
+/// Stores the credentials a finished sign-in produced, connecting the account. The row
+/// may already exist holding only the verifier of a sign-in in progress.
+pub async fn save_credentials<'e, E>(exec: E, user_id: Uuid, credentials_json: &str) -> Result<Uuid>
 where
     E: Executor<'e, Database = Postgres>,
 {
-    let id = Uuid::now_v7();
-    sqlx::query!(
-        "INSERT INTO kindle_accounts (id, user_id, credentials_json) VALUES ($1, $2, $3)",
-        id,
+    let id = sqlx::query_scalar!(
+        r#"
+        INSERT INTO kindle_accounts (id, user_id, credentials_json)
+        VALUES ($1, $2, $3)
+        ON CONFLICT (user_id)
+        DO UPDATE SET credentials_json = EXCLUDED.credentials_json, pending_verifier = NULL
+        RETURNING id
+        "#,
+        Uuid::now_v7(),
         user_id,
         credentials_json
     )
-    .execute(exec)
+    .fetch_one(exec)
     .await?;
     Ok(id)
 }
 
-/// Get kindle account for a user.
+/// A user's connected Kindle account. A row with no credentials yet is a sign-in still
+/// in progress, not an account.
 pub async fn get_account_by_user<'e, E>(exec: E, user_id: Uuid) -> Result<Option<(Uuid, String)>>
 where
     E: Executor<'e, Database = Postgres>,
 {
     let row = sqlx::query!(
-        "SELECT id, credentials_json FROM kindle_accounts WHERE user_id = $1",
+        "SELECT id, credentials_json FROM kindle_accounts WHERE user_id = $1 AND credentials_json <> ''",
         user_id
     )
     .fetch_optional(exec)
     .await?;
     Ok(row.map(|r| (r.id, r.credentials_json)))
-}
-
-/// Update credentials for a kindle account.
-pub async fn update_credentials<'e, E>(
-    exec: E,
-    account_id: Uuid,
-    credentials_json: &str,
-) -> Result<bool>
-where
-    E: Executor<'e, Database = Postgres>,
-{
-    let result = sqlx::query!(
-        "UPDATE kindle_accounts SET credentials_json = $2 WHERE id = $1",
-        account_id,
-        credentials_json
-    )
-    .execute(exec)
-    .await?;
-    Ok(result.rows_affected() > 0)
 }
 
 /// Delete a kindle account (cascades to targets and deliveries).
@@ -364,20 +352,6 @@ where
     .fetch_optional(exec)
     .await?;
     Ok(row.flatten())
-}
-
-/// Clear the pending verifier after OAuth completion.
-pub async fn clear_pending_verifier<'e, E>(exec: E, user_id: Uuid) -> Result<()>
-where
-    E: Executor<'e, Database = Postgres>,
-{
-    sqlx::query!(
-        "UPDATE kindle_accounts SET pending_verifier = NULL WHERE user_id = $1",
-        user_id
-    )
-    .execute(exec)
-    .await?;
-    Ok(())
 }
 
 // =============================================================================

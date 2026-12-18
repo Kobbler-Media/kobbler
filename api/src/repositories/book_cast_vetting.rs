@@ -552,7 +552,7 @@ pub async fn split(
     Ok(Some(id))
 }
 
-async fn insert_character(
+pub(super) async fn insert_character(
     tx: &mut sqlx::PgConnection,
     book_id: Uuid,
     name: &str,

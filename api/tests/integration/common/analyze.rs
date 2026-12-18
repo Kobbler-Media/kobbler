@@ -77,8 +77,8 @@ pub async fn seed_analyzable_episode_from(
         .await
         .unwrap();
     sqlx::query(
-        "INSERT INTO tv_seasons (id, show_id, season_identifier, season_sort_order, is_monitored, is_special) \
-         VALUES ($1, $2, '1', 1, true, false)",
+        "INSERT INTO tv_seasons (id, show_id, season_identifier, season_sort_order, is_special) \
+         VALUES ($1, $2, '1', 1, false)",
     )
     .bind(season_id)
     .bind(show_id)

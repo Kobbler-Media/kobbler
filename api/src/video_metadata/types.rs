@@ -161,6 +161,10 @@ pub struct MovieResult {
     #[serde(default)]
     pub genres: Vec<String>,
     pub network: Option<String>,
+    // Search hits never carry a runtime; only results built from details do, so
+    // the search wire shape kobapp decodes stays unchanged.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub runtime: Option<u32>,
 }
 
 /// Result from a TV show search.
@@ -183,6 +187,10 @@ pub struct TvShowResult {
     pub identifiers: VideoIdentifiers,
     #[serde(default)]
     pub genres: Vec<String>,
+    // Search hits never carry a runtime; only results built from details do, so
+    // the search wire shape kobapp decodes stays unchanged.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub runtime: Option<u32>,
 }
 
 // ============================================================================

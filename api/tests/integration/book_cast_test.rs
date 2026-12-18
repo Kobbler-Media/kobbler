@@ -255,6 +255,7 @@ impl Rig {
                     self.server.pool.clone(),
                     self.server.runtime_config.clone(),
                     self.server.nats_publisher.clone(),
+                    self.server.app_state.job_events.clone(),
                 )
                 .with_retry(NO_WAIT),
             )
@@ -268,6 +269,7 @@ impl Rig {
                     self.server.pool.clone(),
                     self.server.runtime_config.clone(),
                     self.server.nats_publisher.clone(),
+                    self.server.app_state.job_events.clone(),
                 )
                 .with_retry(NO_WAIT),
             )
@@ -281,6 +283,7 @@ impl Rig {
                     self.server.pool.clone(),
                     self.server.runtime_config.clone(),
                     self.server.storage_root(),
+                    self.server.app_state.job_events.clone(),
                 )
                 .with_retry(NO_WAIT),
             )
@@ -365,6 +368,43 @@ fn never_failing() -> Resident {
         fail_on: "Lizzy",
         failures: Arc::default(),
         slow_on: None,
+    }
+}
+
+/// The jobs page shows a running pass by its progress events, the way it shows a render.
+#[tokio::test]
+async fn each_analysis_pass_publishes_its_progress() {
+    let rig = rig(never_failing()).await;
+    let mut events = rig.server.app_state.job_events.subscribe();
+    rig.start(json!({}))
+        .await
+        .assert_status(StatusCode::ACCEPTED);
+    rig.run_chapters().await;
+    rig.run_bible().await;
+    rig.run_voices().await;
+
+    let mut seen: Vec<(String, i32)> = Vec::new();
+    while let Ok(e) = events.try_recv() {
+        if let Some(p) = e.progress {
+            seen.push((e.job_type, p));
+        }
+    }
+    for pass in ["book_cast_chapters", "book_cast_bible", "book_cast_voices"] {
+        let progress: Vec<i32> = seen
+            .iter()
+            .filter(|(t, _)| t == pass)
+            .map(|(_, p)| *p)
+            .collect();
+        assert!(
+            !progress.is_empty(),
+            "{pass} published no progress: {seen:?}"
+        );
+        assert!(progress.is_sorted(), "{pass} went backwards: {progress:?}");
+        assert_eq!(
+            progress.last(),
+            Some(&100),
+            "{pass} never finished: {progress:?}"
+        );
     }
 }
 
@@ -1035,6 +1075,7 @@ async fn cancelling_a_pass_stops_it_waiting_out_a_retry() {
         rig.server.pool.clone(),
         rig.server.runtime_config.clone(),
         rig.server.nats_publisher.clone(),
+        rig.server.app_state.job_events.clone(),
     )
     .with_retry(LONG);
     let cancel = tokio_util::sync::CancellationToken::new();

@@ -149,7 +149,7 @@ where
     let row = sqlx::query!(
         r#"
         SELECT s.id, s.name, s.updated_at, s.identifiers, s.images, s.description,
-               s.auto_want_mode, s.total_book_count, s.is_monitored, s.monitoring_started_at, s.metadata,
+               s.auto_want_mode, s.total_book_count, s.metadata,
                COUNT(DISTINCT CASE WHEN (EXISTS (SELECT 1 FROM book_files bf WHERE bf.book_id = b.id) OR EXISTS (SELECT 1 FROM audiobook_files af WHERE af.book_id = b.id)) THEN b.id END) AS "book_count!",
                COUNT(DISTINCT CASE WHEN b.want_status = 'wanted' THEN b.id END) AS "wanted_count!",
                (
@@ -197,8 +197,6 @@ where
             description: row.description,
             auto_want_mode: Some(row.auto_want_mode),
             total_book_count: row.total_book_count,
-            is_monitored: row.is_monitored,
-            monitoring_started_at: row.monitoring_started_at,
             book_count: row.book_count,
             wanted_count: row.wanted_count,
             sample_book_ids: row.sample_book_ids,
@@ -226,8 +224,8 @@ pub struct SeriesListFilter {
     /// Pre-filtered IDs from search backend (takes precedence over search).
     /// When provided, the query filters by these IDs instead of using ILIKE.
     pub search_ids: Option<Vec<Uuid>>,
-    /// Filter by is_monitored.
-    pub is_monitored: Option<bool>,
+    /// Only series that want something of their own (true) or not (false).
+    pub wanting: Option<bool>,
     /// Include series with no library books (default false).
     pub include_no_books: bool,
     /// Filter by media format: "ebook" or "audiobook" (series with at least one matching book).
@@ -249,8 +247,6 @@ pub struct SeriesSummaryRow {
     pub description: Option<String>,
     pub auto_want_mode: Option<String>,
     pub total_book_count: Option<i32>,
-    pub is_monitored: bool,
-    pub monitoring_started_at: Option<time::OffsetDateTime>,
     pub book_count: i64,
     pub wanted_count: i64,
     pub sample_book_ids: Vec<Uuid>,
@@ -289,7 +285,6 @@ where
     };
     if search_pattern.is_some() {
         conditions.push(format!("s.name ILIKE ${}", param_idx));
-        param_idx += 1;
     }
 
     // include_no_books filter (default: only show series with library books)
@@ -300,9 +295,15 @@ where
         );
     }
 
-    // is_monitored filter
-    if filter.is_monitored.is_some() {
-        conditions.push(format!("s.is_monitored = ${}", param_idx));
+    if let Some(wanting) = filter.wanting {
+        conditions.push(
+            if wanting {
+                "s.auto_want_mode NOT IN ('none', 'inherit')"
+            } else {
+                "s.auto_want_mode IN ('none', 'inherit')"
+            }
+            .to_string(),
+        );
     }
 
     // format filter — series with at least one book matching the format
@@ -343,9 +344,6 @@ where
     }
     if let Some(ref pattern) = search_pattern {
         query = query.bind(pattern);
-    }
-    if let Some(monitored) = filter.is_monitored {
-        query = query.bind(monitored);
     }
 
     let count: i64 = query.fetch_one(exec).await?;
@@ -422,10 +420,15 @@ where
         );
     }
 
-    // is_monitored filter
-    if filter.is_monitored.is_some() {
-        conditions.push(format!("s.is_monitored = ${}", param_idx));
-        param_idx += 1;
+    if let Some(wanting) = filter.wanting {
+        conditions.push(
+            if wanting {
+                "s.auto_want_mode NOT IN ('none', 'inherit')"
+            } else {
+                "s.auto_want_mode IN ('none', 'inherit')"
+            }
+            .to_string(),
+        );
     }
 
     // format filter — series with at least one book matching the format
@@ -468,7 +471,7 @@ where
     let query_str = format!(
         r#"
         SELECT s.id, s.name, s.updated_at, s.identifiers, s.images, s.description,
-               s.auto_want_mode, s.total_book_count, s.is_monitored, s.monitoring_started_at, s.metadata,
+               s.auto_want_mode, s.total_book_count, s.metadata,
                COUNT(DISTINCT CASE WHEN (EXISTS (SELECT 1 FROM book_files bf WHERE bf.book_id = b.id) OR EXISTS (SELECT 1 FROM audiobook_files af WHERE af.book_id = b.id)) THEN b.id END) AS book_count,
                COUNT(DISTINCT CASE WHEN b.want_status = 'wanted' THEN b.id END) AS wanted_count,
                (
@@ -515,9 +518,6 @@ where
     if let Some(ref pattern) = search_pattern {
         query = query.bind(pattern);
     }
-    if let Some(monitored) = filter.is_monitored {
-        query = query.bind(monitored);
-    }
     query = query.bind(filter.limit + 1);
 
     let rows = query.fetch_all(exec).await?;
@@ -538,8 +538,6 @@ where
                 description: row.get("description"),
                 auto_want_mode: row.get("auto_want_mode"),
                 total_book_count: row.get("total_book_count"),
-                is_monitored: row.get("is_monitored"),
-                monitoring_started_at: row.get("monitoring_started_at"),
                 book_count: row.get("book_count"),
                 wanted_count: row.get("wanted_count"),
                 sample_book_ids: row.get("sample_book_ids"),

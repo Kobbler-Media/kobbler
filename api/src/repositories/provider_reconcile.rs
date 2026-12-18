@@ -373,9 +373,9 @@ where
     .await?)
 }
 
-/// Carry monitoring from a series or author being merged away onto its survivor,
+/// Carry the want of a series or author being merged away onto its survivor,
 /// without overriding a choice already made on the survivor.
-pub async fn carry_monitoring<'e, E>(exec: E, kind: EntityKind, from: Uuid, to: Uuid) -> Result<()>
+pub async fn carry_want<'e, E>(exec: E, kind: EntityKind, from: Uuid, to: Uuid) -> Result<()>
 where
     E: Executor<'e, Database = Postgres>,
 {
@@ -384,12 +384,11 @@ where
         EntityKind::Series => {
             r#"
             UPDATE series t SET
-                is_monitored = t.is_monitored OR s.is_monitored,
                 auto_want_mode = CASE
                     WHEN t.auto_want_mode IN ('none', 'inherit')
                      AND s.auto_want_mode NOT IN ('none', 'inherit')
                     THEN s.auto_want_mode ELSE t.auto_want_mode END,
-                monitoring_started_at = COALESCE(t.monitoring_started_at, s.monitoring_started_at),
+                want_since = COALESCE(t.want_since, s.want_since),
                 next_metadata_refresh_at = NOW(),
                 updated_at = NOW()
             FROM series s WHERE t.id = $2 AND s.id = $1
@@ -398,11 +397,10 @@ where
         EntityKind::Author => {
             r#"
             UPDATE authors t SET
-                is_monitored = t.is_monitored OR s.is_monitored,
                 auto_want_mode = CASE
                     WHEN t.auto_want_mode = 'none' AND s.auto_want_mode <> 'none'
                     THEN s.auto_want_mode ELSE t.auto_want_mode END,
-                monitoring_started_at = COALESCE(t.monitoring_started_at, s.monitoring_started_at),
+                want_since = COALESCE(t.want_since, s.want_since),
                 next_metadata_refresh_at = NOW(),
                 updated_at = NOW()
             FROM authors s WHERE t.id = $2 AND s.id = $1

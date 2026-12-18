@@ -362,7 +362,7 @@ pub async fn on_now(
         (
             "usual",
             "Your usual",
-            "On around now — you usually watch these at this time",
+            "On around now. You usually watch these at this time",
             usual_items,
         ),
         (

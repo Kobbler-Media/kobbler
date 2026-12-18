@@ -304,7 +304,6 @@ pub async fn enrich_tv_show(
             images: season_images,
             air_date: season_air_date,
             episode_count: season_summary.episode_count.map(|c| c as i32),
-            is_monitored: !is_special,
             is_special,
             auto_want_mode: "inherit".to_string(),
         };
@@ -380,25 +379,12 @@ pub async fn enrich_tv_show(
             Some(eid) => eid.clone(),
             None => continue,
         };
-        let person_id = people::upsert_by_provider(
+        let person_id = people::upsert_credited(
             pool,
             &provider_type,
             &ext_id,
-            people::PersonInput {
-                name: member.name.clone(),
-                images: member.profile_url.as_ref().map(|url| {
-                    let mut m = HashMap::new();
-                    m.insert(
-                        "profile".to_string(),
-                        ImageEntry {
-                            source_url: Some(url.clone()),
-                            cached_at: None,
-                        },
-                    );
-                    m
-                }),
-                ..Default::default()
-            },
+            &member.name,
+            member.profile_url.as_deref(),
         )
         .await
         .map_err(|e| JobError::ExecutionFailed(format!("Failed to upsert person: {e}")))?;
@@ -420,25 +406,12 @@ pub async fn enrich_tv_show(
             Some(eid) => eid.clone(),
             None => continue,
         };
-        let person_id = people::upsert_by_provider(
+        let person_id = people::upsert_credited(
             pool,
             &provider_type,
             &ext_id,
-            people::PersonInput {
-                name: member.name.clone(),
-                images: member.profile_url.as_ref().map(|url| {
-                    let mut m = HashMap::new();
-                    m.insert(
-                        "profile".to_string(),
-                        ImageEntry {
-                            source_url: Some(url.clone()),
-                            cached_at: None,
-                        },
-                    );
-                    m
-                }),
-                ..Default::default()
-            },
+            &member.name,
+            member.profile_url.as_deref(),
         )
         .await
         .map_err(|e| JobError::ExecutionFailed(format!("Failed to upsert person: {e}")))?;

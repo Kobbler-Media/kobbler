@@ -1351,9 +1351,10 @@ pub async fn delete_group(
 
 pub async fn list_unmatched(
     State(state): State<AppState>,
-    _user: AuthUser,
+    user: AuthUser,
     Query(params): Query<UnmatchedListParams>,
 ) -> Result<impl IntoResponse, AppError> {
+    require_contributor(&user)?;
     let limit = params.limit.unwrap_or(100);
     let offset = params.offset.unwrap_or(0);
 
@@ -2475,8 +2476,9 @@ pub async fn get_watch_matches(
 /// Returns defaults if no config row exists yet.
 pub async fn get_settings(
     State(state): State<AppState>,
-    _user: AuthUser,
+    user: AuthUser,
 ) -> Result<impl IntoResponse, AppError> {
+    require_admin(&user)?;
     let row = sqlx::query!(
         r#"
         SELECT default_format, recording_path, epg_update_interval_secs,

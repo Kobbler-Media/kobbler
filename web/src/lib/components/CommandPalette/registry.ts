@@ -12,7 +12,7 @@ export const icons = {
   series: 'M3 7h18v2H3V7zm2 4h14v2H5v-2zm-2 4h18v2H3v-2z',
   authors: 'M12 4a3 3 0 1 1 0 6 3 3 0 0 1 0-6zm-6 14a6 6 0 0 1 12 0H6z',
   shelves: 'M4 4h16v2H4V4zm0 4h16v3H4V8zm0 5h16v3H4v-3zm0 5h16v2H4v-2z',
-  monitored:
+  wanted:
     'M12 4.5C7 4.5 2.73 7.61 1 12c1.73 4.39 6 7.5 11 7.5s9.27-3.11 11-7.5c-1.73-4.39-6-7.5-11-7.5zM12 17c-2.76 0-5-2.24-5-5s2.24-5 5-5 5 2.24 5 5-2.24 5-5 5zm0-8c-1.66 0-3 1.34-3 3s1.34 3 3 3 3-1.34 3-3-1.34-3-3-3z',
   ingest: 'M4 6h16v2H4V6zm0 5h16v2H4v-2zm0 5h16v2H4v-2z',
   logs: 'M4 4h16v2H4V4zm0 6h10v2H4v-2zm0 6h16v2H4v-2z',
@@ -255,7 +255,7 @@ export const pages: PageItem[] = [
     label: 'Wanted Books',
     path: '/library?ownership=wanted',
     aliases: ['track', 'tracking', 'follow', 'wanted', 'queue', 'download'],
-    icon: icons.monitored
+    icon: icons.wanted
   },
   {
     id: 'ingest',

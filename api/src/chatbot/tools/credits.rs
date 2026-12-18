@@ -80,7 +80,7 @@ pub async fn person_credits(state: &AppState, args: &Value) -> ToolOutcome {
                 "ok": true,
                 "found": false,
                 "person": name,
-                "note": format!("Nobody in the library is called '{name}'. Say so plainly — do not guess a filmography from memory."),
+                "note": format!("Nobody in the library is called '{name}'. Say so plainly. Do not guess a filmography from memory."),
             }),
             format!("no one called {name}"),
         );
@@ -222,7 +222,7 @@ pub async fn person_credits(state: &AppState, args: &Value) -> ToolOutcome {
             "shows": show_items,
             "truncated": shown < held_total,
             "credited_but_not_held": {"movies": not_held_movies, "shows": not_held_shows},
-            "note": "Everything under movies/shows is actually held. credited_but_not_held is only a count — never read those out as things they have.",
+            "note": "Everything under movies/shows is actually held. credited_but_not_held is only a count. Never read those out as things they have.",
             "say": say,
         }),
         detail,

@@ -174,9 +174,12 @@ fn row_to_proxy_log_entry(row: &sqlx::postgres::PgRow) -> ProxyLogEntry {
 
 pub async fn list_proxy_logs(
     State(state): State<AppState>,
-    _auth: AuthUser,
+    auth: AuthUser,
     axum::extract::Query(query): axum::extract::Query<ProxyLogsQuery>,
 ) -> impl IntoResponse {
+    if let Err(e) = auth.require_admin() {
+        return e.into_response();
+    }
     let limit = query.limit.unwrap_or(100).min(1000);
     let offset = query.offset.unwrap_or(0);
     let path_terms = query
@@ -262,7 +265,10 @@ pub async fn list_proxy_logs(
     Json(ProxyLogsResponse { logs, total }).into_response()
 }
 
-pub async fn clear_proxy_logs(State(state): State<AppState>, _auth: AuthUser) -> impl IntoResponse {
+pub async fn clear_proxy_logs(State(state): State<AppState>, auth: AuthUser) -> impl IntoResponse {
+    if let Err(e) = auth.require_admin() {
+        return e.into_response();
+    }
     // Get all log IDs to delete blob files
     let log_ids = match repositories::proxy_logs::get_all_ids(&state.pool).await {
         Ok(ids) => ids,
@@ -290,9 +296,12 @@ pub async fn clear_proxy_logs(State(state): State<AppState>, _auth: AuthUser) ->
 /// Export proxy logs as a ZIP file.
 pub async fn export_proxy_logs(
     State(state): State<AppState>,
-    _auth: AuthUser,
+    auth: AuthUser,
     axum::extract::Query(query): axum::extract::Query<ExportLogsQuery>,
 ) -> impl IntoResponse {
+    if let Err(e) = auth.require_admin() {
+        return e.into_response();
+    }
     let include_blobs = query.include_blobs.unwrap_or(true);
 
     // Build query using QueryBuilder
@@ -424,10 +433,13 @@ fn build_export_zip(
 
 pub async fn download_proxy_log_blob(
     State(state): State<AppState>,
-    _auth: AuthUser,
+    auth: AuthUser,
     Path(log_id): Path<Uuid>,
     axum::extract::Query(query): axum::extract::Query<BlobQuery>,
 ) -> impl IntoResponse {
+    if let Err(e) = auth.require_admin() {
+        return e.into_response();
+    }
     // Get the log entry to check blob path and original headers
     let paths = match repositories::proxy_logs::get_blob_paths(&state.pool, log_id).await {
         Ok(Some(paths)) => paths,
@@ -559,9 +571,12 @@ pub struct ResolveUuidsQuery {
 
 pub async fn resolve_uuids(
     State(state): State<AppState>,
-    _auth: AuthUser,
+    auth: AuthUser,
     axum::extract::Query(query): axum::extract::Query<ResolveUuidsQuery>,
 ) -> impl IntoResponse {
+    if let Err(e) = auth.require_admin() {
+        return e.into_response();
+    }
     let uuids: Vec<Uuid> = query
         .ids
         .split(',')

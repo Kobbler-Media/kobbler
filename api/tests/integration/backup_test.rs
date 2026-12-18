@@ -98,7 +98,37 @@ async fn test_restore_rejects_invalid_archive() {
             "application/gzip",
         )
         .await;
-    assert_eq!(resp.status, StatusCode::INTERNAL_SERVER_ERROR);
+    assert_eq!(resp.status, StatusCode::BAD_REQUEST);
+    assert!(
+        resp.text().contains("not a Kobbler backup"),
+        "says what is wrong: {}",
+        resp.text()
+    );
+}
+
+#[tokio::test]
+async fn test_restore_rejects_archive_without_manifest() {
+    let server = TestServer::start_api_only().await;
+
+    let mut archive = tar::Builder::new(flate2::write::GzEncoder::new(
+        Vec::new(),
+        flate2::Compression::default(),
+    ));
+    let body = b"hello";
+    let mut header = tar::Header::new_gnu();
+    header.set_size(body.len() as u64);
+    header.set_cksum();
+    archive
+        .append_data(&mut header, "notes.txt", &body[..])
+        .unwrap();
+    let gz = archive.into_inner().unwrap().finish().unwrap();
+
+    let resp = server
+        .admin_client()
+        .post_bytes("/api/v1/admin/restore", gz, "application/gzip")
+        .await;
+    assert_eq!(resp.status, StatusCode::BAD_REQUEST);
+    assert!(resp.text().contains("manifest"), "{}", resp.text());
 }
 
 #[tokio::test]

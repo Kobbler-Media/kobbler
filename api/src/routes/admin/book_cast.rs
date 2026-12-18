@@ -375,6 +375,7 @@ pub async fn get(
             let mut v = serde_json::to_value(&c).unwrap_or_default();
             v["names"] = json!(names);
             v["samples"] = json!(samples);
+            v["first_chapter"] = json!(own.iter().map(|l| l.chapter_index).min());
             v["voices"] = json!(
                 voices
                     .iter()
@@ -392,6 +393,7 @@ pub async fn get(
         "chapters": {"total": total, "done": times.len()},
         "lines": lines.iter().filter(|l| l.spoken()).count(),
         "unresolved": lines.iter().filter(|l| l.needs_speaker()).count(),
+        "answered": lines.iter().filter(|l| l.source == "user").count(),
         "characters": characters,
         "unattached": unattached,
         "presets": presets,
@@ -559,13 +561,15 @@ const TEXT_MAX: i32 = 200;
 
 #[derive(Debug, Deserialize)]
 pub struct TextQuery {
-    pub from: i32,
-    pub to: i32,
+    pub from: Option<i32>,
+    pub to: Option<i32>,
+    pub chapter: Option<i32>,
 }
 
 /// GET /api/v1/admin/books/{book_id}/cast/text?from=&to= — the book's
 /// paragraphs `from..=to` with every quote in them and who has it, to read a
 /// line in its scene. `first` and `last` bound the whole book.
+/// `?chapter=` instead reads one whole chapter, however long.
 pub async fn text(
     State(state): State<AppState>,
     auth: AuthUser,
@@ -576,9 +580,21 @@ pub async fn text(
         Ok(c) => c,
         Err(r) => return r,
     };
-    if q.to < q.from || q.to - q.from >= TEXT_MAX {
-        return fail(StatusCode::BAD_REQUEST, "ask for 1 to 200 paragraphs");
-    }
+    let range = match (q.from, q.to, q.chapter) {
+        (Some(from), Some(to), None) => {
+            if to < from || to - from >= TEXT_MAX {
+                return fail(StatusCode::BAD_REQUEST, "ask for 1 to 200 paragraphs");
+            }
+            Some(from..=to)
+        }
+        (None, None, Some(_)) => None,
+        _ => {
+            return fail(
+                StatusCode::BAD_REQUEST,
+                "ask for a chapter, or for paragraphs from and to",
+            );
+        }
+    };
     let (segments, lines, cast_chapters) = match tokio::try_join!(
         ebook_segments::get_for_file(&state.pool, cast.book_file_id),
         book_casts::lines(&state.pool, book_id, None),
@@ -587,7 +603,16 @@ pub async fn text(
         Ok(v) => v,
         Err(e) => return internal(e),
     };
-    let wanted = q.from..=q.to;
+    let (wanted, chapter) = match (range, q.chapter) {
+        (Some(r), _) => (r, Value::Null),
+        (None, n) => match cast_chapters.iter().find(|c| Some(c.chapter_index) == n) {
+            Some(c) => (
+                c.first_segment..=c.last_segment,
+                json!({"index": c.chapter_index, "title": c.title}),
+            ),
+            None => return fail(StatusCode::NOT_FOUND, "no such chapter"),
+        },
+    };
     let chapter_of = |index: i32| {
         cast_chapters
             .iter()
@@ -614,6 +639,7 @@ pub async fn text(
         "last": segments.last().map(|s| s.segment_index),
         "paragraphs": paragraphs,
         "lines": lines,
+        "chapter": chapter,
     }))
     .into_response()
 }

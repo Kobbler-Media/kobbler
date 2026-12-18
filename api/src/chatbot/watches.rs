@@ -181,14 +181,14 @@ impl Update {
                 stage: Stage::Grabbing,
                 detail,
             } => match detail {
-                Some(release) => format!("Grabbing {label} — {release}"),
+                Some(release) => format!("Grabbing {label}: {release}"),
                 None => format!("Found something for {label}, grabbing it now."),
             },
             Self::Progress {
                 stage: Stage::Downloading,
                 detail,
             } => match detail {
-                Some(pct) => format!("Downloading {label} — {pct}"),
+                Some(pct) => format!("Downloading {label}: {pct}"),
                 None => format!("Downloading {label}…"),
             },
             Self::Progress {
@@ -198,20 +198,20 @@ impl Update {
             Self::Terminal(Terminal::Done) => format!("Done, {label} is in the library."),
             Self::Terminal(Terminal::Failed) => {
                 format!(
-                    "That didn't work — I couldn't get {label}, and nothing's downloading for it now."
+                    "That didn't work. I couldn't get {label}, and nothing's downloading for it now."
                 )
             }
             Self::Terminal(Terminal::NeedsReview) => {
                 format!(
-                    "{label} downloaded, but the files need a look before it lands — it's waiting in Downloads."
+                    "{label} downloaded, but the files need a look before it lands. It's waiting in Downloads."
                 )
             }
             Self::Terminal(Terminal::Cancelled) => {
-                format!("Stopped — I'm not getting {label} any more.")
+                format!("Stopped. I'm not getting {label} any more.")
             }
             Self::Terminal(Terminal::Expired) => {
                 format!(
-                    "I've stopped watching {label} — no news for a long while, so I won't keep you hanging. Downloads will say more if it's still going."
+                    "I've stopped watching {label}. There's been no news for a long while, so I won't keep you hanging. Downloads will say more if it's still going."
                 )
             }
         }
@@ -707,7 +707,7 @@ mod tests {
         assert_eq!(update.state_key(), "downloading");
         assert_eq!(
             update.render("someShow S24E07"),
-            "Downloading someShow S24E07 — 34%"
+            "Downloading someShow S24E07: 34%"
         );
     }
 
@@ -721,7 +721,7 @@ mod tests {
         .expect("mapped");
         assert_eq!(
             update.render("someShow S24E07"),
-            "Grabbing someShow S24E07 — someShow.S24E07.1080p.WEB-DL"
+            "Grabbing someShow S24E07: someShow.S24E07.1080p.WEB-DL"
         );
     }
 

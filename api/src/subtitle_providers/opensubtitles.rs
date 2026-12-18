@@ -55,7 +55,7 @@ static CAPABILITIES: &[SubtitleCapability] = &[
 pub static INFO: SubtitleProviderInfo = SubtitleProviderInfo {
     id: "opensubtitles",
     display_name: "OpenSubtitles",
-    description: "OpenSubtitles.com — large community-driven subtitle database with REST API.",
+    description: "OpenSubtitles.com: large community-driven subtitle database with REST API.",
     website: "https://www.opensubtitles.com",
     capabilities: SubtitleCapabilitySet::new(CAPABILITIES),
     config_fields: CONFIG_FIELDS,

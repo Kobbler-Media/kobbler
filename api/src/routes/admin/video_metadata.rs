@@ -12,6 +12,7 @@ use uuid::Uuid;
 use crate::AppState;
 use crate::routes::AuthUser;
 use crate::routes::admin::library_status::{LibraryStatus, batch_movie_status, batch_tv_status};
+use crate::secret_mask;
 use crate::video_metadata::merge;
 use crate::video_metadata::types::{
     UpdateVideoProviderRequest, VideoCapability, VideoConfigFieldType, VideoIdentifiers,
@@ -78,7 +79,11 @@ pub async fn list_providers(State(state): State<AppState>, auth: AuthUser) -> im
                         description: field.description.map(String::from),
                         help_url: field.help_url.map(String::from),
                         default: field.default.map(String::from),
-                        current_value: stored.config.get(field.key).cloned(),
+                        current_value: if field.field_type == VideoConfigFieldType::Secret {
+                            secret_mask::masked(stored.config.get(field.key))
+                        } else {
+                            stored.config.get(field.key).cloned()
+                        },
                     })
                     .collect()
             } else {
@@ -112,10 +117,13 @@ pub async fn update_provider(
     State(state): State<AppState>,
     auth: AuthUser,
     Path(provider_id): Path<Uuid>,
-    Json(update): Json<UpdateVideoProviderRequest>,
+    Json(mut update): Json<UpdateVideoProviderRequest>,
 ) -> impl IntoResponse {
     if let Err(e) = auth.require_admin() {
         return e.into_response();
+    }
+    if let Some(config) = update.config.as_mut() {
+        secret_mask::drop_echoed(config);
     }
     let registry = VideoProviderRegistry::new(state.pool.clone());
     match registry.update_provider(provider_id, &update).await {
@@ -274,6 +282,15 @@ pub async fn search_tv(
 // Movie Details
 // ============================================================================
 
+/// Provider details plus the other names the title goes by, which the title editor offers
+/// to combine with the ones already stored.
+#[derive(Serialize)]
+struct WithAlternates<T: Serialize> {
+    #[serde(flatten)]
+    details: T,
+    alternate_titles: Vec<String>,
+}
+
 /// Get full movie details from a specific provider.
 /// GET /api/v1/admin/video-metadata/movies/:provider_id?provider=tmdb
 pub async fn get_movie_details(
@@ -290,7 +307,21 @@ pub async fn get_movie_details(
     let provider_type = params.provider.as_deref().unwrap_or(&default_provider);
 
     match registry.get_movie(provider_type, &provider_id).await {
-        Ok(details) => Json(details).into_response(),
+        Ok(details) => {
+            let alternate_titles = if provider_type == "tmdb" {
+                registry
+                    .get_movie_alternate_titles(&provider_id, &details.title)
+                    .await
+                    .unwrap_or_default()
+            } else {
+                Vec::new()
+            };
+            Json(WithAlternates {
+                details,
+                alternate_titles,
+            })
+            .into_response()
+        }
         Err(e) => {
             tracing::warn!("Failed to get movie details: {}", e);
             (
@@ -322,7 +353,21 @@ pub async fn get_tv_details(
     let provider_type = params.provider.as_deref().unwrap_or(&default_provider);
 
     match registry.get_tv_show(provider_type, &provider_id).await {
-        Ok(details) => Json(details).into_response(),
+        Ok(details) => {
+            let alternate_titles = if provider_type == "tmdb" {
+                registry
+                    .get_tv_alternate_titles(&provider_id, &details.title)
+                    .await
+                    .unwrap_or_default()
+            } else {
+                Vec::new()
+            };
+            Json(WithAlternates {
+                details,
+                alternate_titles,
+            })
+            .into_response()
+        }
         Err(e) => {
             tracing::warn!("Failed to get TV show details: {}", e);
             (
@@ -402,9 +447,17 @@ fn error_status(e: &crate::video_metadata::VideoProviderError) -> u16 {
 #[serde(tag = "type")]
 pub enum MergeRequest {
     #[serde(rename = "movie")]
-    Movie { results: Vec<MovieResult> },
+    Movie {
+        results: Vec<MovieResult>,
+        #[serde(default)]
+        picks: merge::FieldPicks,
+    },
     #[serde(rename = "tv")]
-    Tv { results: Vec<TvShowResult> },
+    Tv {
+        results: Vec<TvShowResult>,
+        #[serde(default)]
+        picks: merge::FieldPicks,
+    },
 }
 
 #[derive(Debug, Serialize)]
@@ -414,32 +467,35 @@ pub enum MergeResponse {
     Tv(TvShowResult),
 }
 
-/// Merge multiple search results into one using priority-based field selection.
+/// Merge results from several providers into one: each picked field comes from
+/// its named provider, the rest by priority order.
 /// POST /api/v1/admin/video-metadata/merge
 pub async fn merge_results(auth: AuthUser, Json(request): Json<MergeRequest>) -> impl IntoResponse {
-    // Pure merge over results the caller already has; reached from the add
-    // movie/show flow on /movies and /tv.
+    // Pure merge over results the caller already has; reached from "Compare
+    // sources" on a movie or show's edit sheet.
     if let Err(e) = auth.require_contributor() {
         return e.into_response();
     }
-    match request {
-        MergeRequest::Movie { results } => match merge::merge_movie_results(&results) {
-            Some(merged) => Json(MergeResponse::Movie(merged)).into_response(),
-            None => (
-                StatusCode::BAD_REQUEST,
-                Json(serde_json::json!({ "error": "No results to merge" })),
-            )
-                .into_response(),
-        },
-        MergeRequest::Tv { results } => match merge::merge_tv_results(&results) {
-            Some(merged) => Json(MergeResponse::Tv(merged)).into_response(),
-            None => (
-                StatusCode::BAD_REQUEST,
-                Json(serde_json::json!({ "error": "No results to merge" })),
-            )
-                .into_response(),
-        },
-    }
+    let merged = match request {
+        MergeRequest::Movie { results, picks } => {
+            merge::check_picks(&picks, merge::MOVIE_FIELDS, &results)
+                .map(|()| merge::merge_movie_results(&results, &picks).map(MergeResponse::Movie))
+        }
+        MergeRequest::Tv { results, picks } => {
+            merge::check_picks(&picks, merge::TV_FIELDS, &results)
+                .map(|()| merge::merge_tv_results(&results, &picks).map(MergeResponse::Tv))
+        }
+    };
+    let error = match merged {
+        Ok(Some(merged)) => return Json(merged).into_response(),
+        Ok(None) => "No results to merge".to_string(),
+        Err(e) => e,
+    };
+    (
+        StatusCode::BAD_REQUEST,
+        Json(serde_json::json!({ "error": error })),
+    )
+        .into_response()
 }
 
 #[cfg(test)]
@@ -449,6 +505,7 @@ mod tests {
 
     fn movie() -> MovieResult {
         MovieResult {
+            runtime: None,
             provider: "tmdb".into(),
             provider_id: "603".into(),
             title: "The Matrix".into(),

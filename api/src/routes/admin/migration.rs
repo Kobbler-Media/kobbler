@@ -46,17 +46,6 @@ struct SonarrSeriesStatistics {
     episode_count: Option<i64>,
 }
 
-/// Episode data from Sonarr. Used by the `migration_episode_reconcile` job handler
-/// via [`fetch_arr`].
-#[derive(Debug, Deserialize)]
-#[serde(rename_all = "camelCase")]
-pub struct SonarrEpisode {
-    pub episode_number: i32,
-    pub season_number: i32,
-    pub has_file: bool,
-    pub monitored: bool,
-}
-
 #[derive(Debug, Deserialize)]
 #[serde(rename_all = "camelCase")]
 #[allow(dead_code)]
@@ -875,7 +864,6 @@ async fn import_sonarr(
             rating_count: None,
             content_rating: None,
             network: None,
-            is_monitored: Some(show.monitored),
             auto_want_mode,
             quality_profile_id: None,
             preferred_languages: None,

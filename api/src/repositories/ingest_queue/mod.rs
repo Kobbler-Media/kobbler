@@ -3,9 +3,11 @@
 //! This module is split into submodules for maintainability:
 //! - `crud`: Create, update, delete operations
 //! - `queries`: List and query operations
+//! - `waiting`: what still needs a decision, and how it is grouped and counted
 
 mod crud;
 mod queries;
+mod waiting;
 
 // Re-export all CRUD operations
 pub use crud::{
@@ -19,6 +21,7 @@ pub use queries::{
     ExtractionItem, ListFilters, StatusCounts, get_by_id_full, get_status_counts, list_extracting,
     list_with_filters,
 };
+pub use waiting::{count_waiting_groups, group_key};
 
 use super::Result;
 use serde_json::Value;

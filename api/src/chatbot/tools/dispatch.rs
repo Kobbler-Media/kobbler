@@ -92,7 +92,7 @@ fn permitted(auth: &AuthUser, tool: Tool) -> Result<(), String> {
     match allowed {
         true => Ok(()),
         false => Err(format!(
-            "you do not have permission to {} — tell the user, do not retry",
+            "you do not have permission to {}. Tell the user, do not retry",
             tool.name()
         )),
     }

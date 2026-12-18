@@ -10,10 +10,10 @@
   import EntityHero from '../shared/EntityHero.svelte';
   import { formatShowStatus } from '#lib/utils/format.js';
   import { hasOutstandingWants } from '#lib/utils/want-status.js';
+  import { SHOW_WANT_OPTIONS } from '#lib/utils/want-mode.js';
 
   interface Props {
     show: TvShow;
-    onMonitorToggle: (monitored: boolean, mode: string) => void;
     onAutoWantChange: (mode: string) => void;
     onWantAllMissing: () => void;
     onUnwantAll?: () => void;
@@ -26,7 +26,6 @@
 
   let {
     show,
-    onMonitorToggle,
     onAutoWantChange,
     onBulkWatchToggle,
     onWantAllMissing,
@@ -87,13 +86,6 @@
   const descriptionNeedsExpand = $derived(!!show.description && show.description.length > 200);
 
   const autoWantMode = $derived(show.auto_want_mode || 'none');
-
-  const autoWantOptions = [
-    { value: 'none', label: 'None' },
-    { value: 'all', label: 'All Episodes' },
-    { value: 'new_only', label: 'New Only' },
-    { value: 'fill_gaps', label: 'Fill Gaps' }
-  ];
 </script>
 
 <div class="show-detail">
@@ -138,28 +130,14 @@
         </div>
       {/if}
     {/snippet}
-
-    {#snippet actions()}
-      <button
-        class="monitor-pill"
-        class:active={show.is_monitored}
-        type="button"
-        onclick={() => onMonitorToggle(!show.is_monitored, autoWantMode)}
-      >
-        <span class="material-icons-outlined">
-          {show.is_monitored ? 'star' : 'star_outline'}
-        </span>
-        {show.is_monitored ? 'Monitored' : 'Monitor'}
-      </button>
-    {/snippet}
   </EntityHero>
 
   <!-- Auto-want & Want Missing -->
   <div class="panel-section auto-want-section">
     <div class="auto-want-row">
       <div class="auto-want-select">
-        <h4 class="panel-section-title">Auto-want</h4>
-        <SearchSelect value={autoWantMode} items={autoWantOptions} onchange={onAutoWantChange} />
+        <h4 class="panel-section-title">Want this show</h4>
+        <SearchSelect value={autoWantMode} items={SHOW_WANT_OPTIONS} onchange={onAutoWantChange} />
       </div>
       {#if onBulkWatchToggle}
         <button
@@ -297,37 +275,6 @@
     border-radius: 3px;
     font-weight: 600;
     font-size: 10px;
-  }
-
-  .monitor-pill {
-    display: inline-flex;
-    align-items: center;
-    gap: 6px;
-    padding: 4px 10px;
-    border-radius: 100px;
-    border: 1px solid var(--ring);
-    background: transparent;
-    color: var(--muted);
-    font-size: 11px;
-    font-weight: 700;
-    cursor: pointer;
-    transition: all 0.15s;
-  }
-
-  .monitor-pill:hover {
-    background: rgba(139, 92, 246, 0.15);
-    border-color: var(--monitored);
-    color: var(--monitored);
-  }
-
-  .monitor-pill.active {
-    background: rgba(139, 92, 246, 0.15);
-    border-color: var(--monitored);
-    color: var(--monitored);
-  }
-
-  .monitor-pill :global(.material-icons-outlined) {
-    font-size: 14px;
   }
 
   .auto-want-section {

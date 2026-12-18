@@ -1,4 +1,4 @@
-//! Person sync check job — auto-wants credits for monitored people.
+//! Person sync check job — auto-wants credits for people whose new films are wanted.
 
 use nats_jobs::Publisher;
 use sqlx::PgPool;
@@ -137,11 +137,11 @@ impl JobHandler for PersonSyncCheckHandler {
                     }
 
                     // Check auto_want_mode
-                    let monitoring_started_date: Option<String> =
-                        person.monitoring_started_at.map(|t| t.date().to_string());
+                    let want_since_date: Option<String> =
+                        person.want_since.map(|t| t.date().to_string());
                     let should_want = match person.auto_want_mode.as_str() {
                         "all" => true,
-                        "new_only" => match (&credit.release_date, &monitoring_started_date) {
+                        "new_only" => match (&credit.release_date, &want_since_date) {
                             (Some(release), Some(started)) => release.as_str() > started.as_str(),
                             _ => false,
                         },

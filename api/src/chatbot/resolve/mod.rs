@@ -944,7 +944,7 @@ async fn descend_episode_context(
             match descend::next_after(ctx.index, show_id, episode_id).await? {
                 Some(doc) => Ok(single_doc(sctx, &doc)),
                 None => Ok(Candidates::not_found(
-                    "that was the last one — nothing after it yet",
+                    "that was the last one, nothing after it yet",
                 )),
             }
         }
@@ -1033,7 +1033,7 @@ async fn provider_single(
             .collect::<Vec<_>>()
             .join(", ");
         return Candidates::not_found(format!(
-            "no season {n} in {} — it has season {have}",
+            "no season {n} in {}: it has season {have}",
             candidate.title
         ));
     }
@@ -1224,7 +1224,7 @@ fn which_question(candidates: &[Candidate]) -> String {
             None => c.title.clone(),
         })
         .collect();
-    format!("Which one — {}?", options.join(", or "))
+    format!("Which one: {}?", options.join(", or "))
 }
 
 /// Sports label a show's episodes without a special case beyond the label.
@@ -1336,7 +1336,7 @@ mod tests {
                     name: "x".to_string(),
                     image_url: None,
                     book_count: 0,
-                    is_monitored: false,
+                    wanting: false,
                 },
             )
             .unwrap();

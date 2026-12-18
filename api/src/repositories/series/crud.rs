@@ -216,9 +216,8 @@ pub async fn upsert(pool: &PgPool, input: SeriesInput) -> Result<Uuid> {
                 images = images || $5,
                 description = COALESCE($6, description),
                 total_book_count = COALESCE($7, total_book_count),
-                is_monitored = COALESCE($8, is_monitored),
                 auto_want_mode = CASE
-                    WHEN $9::text IS NOT NULL AND $9::text != 'none' THEN $9::text
+                    WHEN $8::text IS NOT NULL AND $8::text != 'none' THEN $8::text
                     ELSE auto_want_mode
                 END,
                 updated_at = NOW()
@@ -231,7 +230,6 @@ pub async fn upsert(pool: &PgPool, input: SeriesInput) -> Result<Uuid> {
             images_json,
             input.description.as_deref(),
             input.total_book_count,
-            input.is_monitored,
             input.auto_want_mode.as_deref(),
         )
         .execute(pool)
@@ -244,8 +242,8 @@ pub async fn upsert(pool: &PgPool, input: SeriesInput) -> Result<Uuid> {
         sqlx::query!(
             r#"
             INSERT INTO series (id, name, sort_key, identifiers, images, description,
-                                total_book_count, is_monitored, auto_want_mode)
-            VALUES ($1, $2, $3, $4, $5, $6, $7, COALESCE($8, FALSE), COALESCE($9, 'none'))
+                                total_book_count, auto_want_mode)
+            VALUES ($1, $2, $3, $4, $5, $6, $7, COALESCE($8, 'none'))
             "#,
             id,
             name,
@@ -254,7 +252,6 @@ pub async fn upsert(pool: &PgPool, input: SeriesInput) -> Result<Uuid> {
             images_json,
             input.description.as_deref(),
             input.total_book_count,
-            input.is_monitored,
             input.auto_want_mode.as_deref(),
         )
         .execute(pool)
@@ -289,7 +286,7 @@ where
     let ids = sqlx::query_scalar!(
         r#"
         DELETE FROM series
-        WHERE is_monitored = false
+        WHERE auto_want_mode IN ('none', 'inherit')
           AND NOT EXISTS (SELECT 1 FROM book_series WHERE series_id = series.id)
         RETURNING id
         "#,
@@ -357,57 +354,34 @@ where
     Ok(())
 }
 
-/// Update monitoring settings for a series.
+/// Set what a series wants. `want_since` marks when it started wanting, which is
+/// what "new" books are measured from: it is kept while the mode moves between
+/// wanting modes and cleared when the series stops wanting or defers to its
+/// authors.
 ///
-/// Returns true if the series was found and updated.
-pub async fn update_monitoring<'e, E>(
-    exec: E,
-    id: Uuid,
-    is_monitored: Option<bool>,
-    auto_want_mode: Option<&str>,
-) -> Result<bool>
+/// Returns true if the series was found.
+pub async fn set_auto_want_mode<'e, E>(exec: E, id: Uuid, mode: &str) -> Result<bool>
 where
     E: Executor<'e, Database = Postgres>,
 {
-    // Build dynamic query
-    let mut updates = Vec::new();
-    let mut param_idx = 2;
+    let result = sqlx::query!(
+        r#"
+        UPDATE series SET
+            want_since = CASE
+                WHEN $2 IN ('none', 'inherit') THEN NULL
+                WHEN auto_want_mode IN ('none', 'inherit') OR want_since IS NULL THEN NOW()
+                ELSE want_since
+            END,
+            auto_want_mode = $2,
+            updated_at = NOW()
+        WHERE id = $1
+        "#,
+        id,
+        mode,
+    )
+    .execute(exec)
+    .await?;
 
-    if is_monitored.is_some() {
-        updates.push(format!("is_monitored = ${}", param_idx));
-        param_idx += 1;
-    }
-    if auto_want_mode.is_some() {
-        updates.push(format!("auto_want_mode = ${}", param_idx));
-    }
-
-    if updates.is_empty() {
-        return Ok(true); // Nothing to update
-    }
-
-    // If enabling monitoring, set monitoring_started_at
-    let monitoring_started_update = if is_monitored == Some(true) {
-        ", monitoring_started_at = COALESCE(monitoring_started_at, NOW())"
-    } else {
-        ""
-    };
-
-    let query_str = format!(
-        "UPDATE series SET {}, updated_at = NOW(){} WHERE id = $1",
-        updates.join(", "),
-        monitoring_started_update
-    );
-
-    let mut query = sqlx::query(sqlx::AssertSqlSafe(query_str.as_str())).bind(id);
-
-    if let Some(monitored) = is_monitored {
-        query = query.bind(monitored);
-    }
-    if let Some(mode) = auto_want_mode {
-        query = query.bind(mode);
-    }
-
-    let result = query.execute(exec).await?;
     Ok(result.rows_affected() > 0)
 }
 

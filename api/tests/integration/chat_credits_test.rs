@@ -378,7 +378,7 @@ async fn an_unknown_person_comes_back_found_false_and_not_as_an_error() {
     assert_eq!(outcome.observation["found"], false);
     assert!(outcome.observation["movies"].is_null());
     let note = outcome.observation["note"].as_str().unwrap();
-    assert!(note.contains("do not guess"), "{note}");
+    assert!(note.contains("Do not guess"), "{note}");
 }
 
 /// A dismissed credit is the household saying "that is not really them". It has

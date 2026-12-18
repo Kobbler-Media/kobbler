@@ -60,9 +60,14 @@
       }),
       forceDevices ? loadDevices() : ensureDevices(),
       loadActivity(),
-      getProxyLogs({ limit: 5 }).then((res) => {
-        recentProxyLogs = res.logs;
-      })
+      // Admin-only; anyone else gets a 403 and an empty panel.
+      getProxyLogs({ limit: 5 })
+        .then((res) => {
+          recentProxyLogs = res.logs;
+        })
+        .catch(() => {
+          recentProxyLogs = [];
+        })
     ]);
   }
 

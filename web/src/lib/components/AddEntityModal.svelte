@@ -232,7 +232,6 @@
         identifiers: data.identifiers,
         image_url: data.image_url,
         bio: data.bio,
-        is_monitored: data.is_monitored,
         auto_want_mode: data.auto_want_mode
       });
 
@@ -256,7 +255,6 @@
         image_url: data.image_url,
         description: data.description,
         total_book_count: data.total_book_count,
-        is_monitored: data.is_monitored,
         auto_want_mode: data.auto_want_mode
       });
 
@@ -341,7 +339,6 @@
                     authorData.external_id && authorData.provider
                       ? { [authorData.provider]: authorData.external_id }
                       : undefined,
-                  is_monitored: true,
                   auto_want_mode: 'none'
                 }
               : undefined}
@@ -362,7 +359,6 @@
                     seriesData.external_id && seriesData.provider
                       ? { [seriesData.provider]: seriesData.external_id }
                       : undefined,
-                  is_monitored: true,
                   auto_want_mode: 'inherit'
                 }
               : undefined}

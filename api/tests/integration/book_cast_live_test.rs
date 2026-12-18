@@ -105,6 +105,7 @@ async fn live_cast_of_a_real_book() {
         pool.clone(),
         server.runtime_config.clone(),
         server.nats_publisher.clone(),
+        server.app_state.job_events.clone(),
     )
     .execute(Uuid::now_v7(), payload.clone(), CancellationToken::new())
     .await;
@@ -127,6 +128,7 @@ async fn live_cast_of_a_real_book() {
         pool.clone(),
         server.runtime_config.clone(),
         server.nats_publisher.clone(),
+        server.app_state.job_events.clone(),
     )
     .execute(Uuid::now_v7(), payload.clone(), CancellationToken::new())
     .await;
@@ -137,6 +139,7 @@ async fn live_cast_of_a_real_book() {
         pool.clone(),
         server.runtime_config.clone(),
         server.storage_root(),
+        server.app_state.job_events.clone(),
     )
     .execute(Uuid::now_v7(), payload, CancellationToken::new())
     .await;

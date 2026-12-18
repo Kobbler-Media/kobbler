@@ -215,10 +215,12 @@ pub async fn enqueue_sync(state: &AppState, payload: serde_json::Value) {
     }
 }
 
+// Plex turning a token or PIN down is bad input, not our session ending: a 401 here would
+// sign the admin out of kobbler.
 fn plex_error(e: PlexError, refused: &str) -> Response {
     match e {
         PlexError::Refused(s) if s == StatusCode::UNAUTHORIZED || s == StatusCode::FORBIDDEN => {
-            error(StatusCode::UNAUTHORIZED, refused)
+            error(StatusCode::BAD_REQUEST, refused)
         }
         e => error(StatusCode::BAD_GATEWAY, &e.to_string()),
     }

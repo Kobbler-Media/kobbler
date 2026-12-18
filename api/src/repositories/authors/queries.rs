@@ -74,14 +74,14 @@ where
     Ok(name)
 }
 
-/// The monitoring settings a series inherits from its authors.
+/// The want a series inherits from its authors.
 #[derive(Debug)]
-pub struct SeriesMonitoring {
+pub struct SeriesWant {
     pub auto_want_mode: String,
-    pub monitoring_started_at: Option<time::OffsetDateTime>,
+    pub want_since: Option<time::OffsetDateTime>,
 }
 
-/// Resolve the monitoring settings a series inherits from its monitored authors.
+/// Resolve the want a series inherits from its authors that want something.
 ///
 /// A series has no primary author, so a co-authored series can offer several
 /// conflicting settings. The most permissive one wins: `none` is the column
@@ -89,20 +89,17 @@ pub struct SeriesMonitoring {
 /// than opted out, and an unwanted acquisition is reversible where a silently
 /// skipped book is invisible. Both values come from the same author, so a
 /// `new_only` mode can never be paired with a different author's start date.
-pub async fn get_series_monitoring<'e, E>(
-    exec: E,
-    series_id: Uuid,
-) -> Result<Option<SeriesMonitoring>>
+pub async fn get_series_want<'e, E>(exec: E, series_id: Uuid) -> Result<Option<SeriesWant>>
 where
     E: Executor<'e, Database = Postgres>,
 {
     let row = sqlx::query!(
         r#"
-        SELECT a.auto_want_mode, a.monitoring_started_at
+        SELECT a.auto_want_mode, a.want_since
         FROM authors a
         JOIN book_authors ba ON ba.author_id = a.id
         JOIN book_series bks ON bks.book_id = ba.book_id AND bks.series_id = $1
-        WHERE a.is_monitored = TRUE
+        WHERE a.auto_want_mode <> 'none'
         -- An earlier start date wants more books, so it is the permissive
         -- tie-break; NULL is the most permissive of all ('new_only' falls
         -- through to wanting everything). Trailing id makes the order total.
@@ -112,7 +109,7 @@ where
                      WHEN 'new_only' THEN 2
                      ELSE 3
                  END,
-                 a.monitoring_started_at ASC NULLS FIRST,
+                 a.want_since ASC NULLS FIRST,
                  a.id ASC
         LIMIT 1
         "#,
@@ -121,9 +118,9 @@ where
     .fetch_optional(exec)
     .await?;
 
-    Ok(row.map(|r| SeriesMonitoring {
+    Ok(row.map(|r| SeriesWant {
         auto_want_mode: r.auto_want_mode,
-        monitoring_started_at: r.monitoring_started_at,
+        want_since: r.want_since,
     }))
 }
 
@@ -134,8 +131,7 @@ pub struct AuthorSyncInfo {
     pub name: String,
     pub hardcover_id: String,
     pub auto_want_mode: String,
-    pub monitoring_started_at: Option<time::OffsetDateTime>,
-    pub is_monitored: bool,
+    pub want_since: Option<time::OffsetDateTime>,
 }
 
 /// List authors due for sync (have hardcover ID and next_refresh is due).
@@ -145,7 +141,7 @@ where
 {
     let rows = sqlx::query!(
         r#"
-        SELECT id, identifiers->>'hardcover' as hardcover_id, name, auto_want_mode, monitoring_started_at, is_monitored
+        SELECT id, identifiers->>'hardcover' as hardcover_id, name, auto_want_mode, want_since
         FROM authors
         WHERE identifiers->>'hardcover' IS NOT NULL
           AND (next_metadata_refresh_at IS NULL OR next_metadata_refresh_at <= NOW())
@@ -167,8 +163,7 @@ where
                     name: r.name,
                     hardcover_id: hc_id,
                     auto_want_mode: r.auto_want_mode,
-                    monitoring_started_at: r.monitoring_started_at,
-                    is_monitored: r.is_monitored,
+                    want_since: r.want_since,
                 })
         })
         .collect())
@@ -181,8 +176,7 @@ pub struct AuthorEnrichInfo {
     pub name: String,
     pub hardcover_id: Option<String>,
     pub auto_want_mode: String,
-    pub monitoring_started_at: Option<time::OffsetDateTime>,
-    pub is_monitored: bool,
+    pub want_since: Option<time::OffsetDateTime>,
 }
 
 /// Get author info needed for enrichment.
@@ -192,7 +186,7 @@ where
 {
     let row = sqlx::query!(
         r#"
-        SELECT id, identifiers->>'hardcover' as hardcover_id, name, auto_want_mode, monitoring_started_at, is_monitored
+        SELECT id, identifiers->>'hardcover' as hardcover_id, name, auto_want_mode, want_since
         FROM authors
         WHERE id = $1
         "#,
@@ -206,8 +200,7 @@ where
         name: r.name,
         hardcover_id: r.hardcover_id,
         auto_want_mode: r.auto_want_mode,
-        monitoring_started_at: r.monitoring_started_at,
-        is_monitored: r.is_monitored,
+        want_since: r.want_since,
     }))
 }
 
@@ -233,51 +226,6 @@ where
     Ok(row.map(|r| (r.id, r.identifiers)))
 }
 
-/// Author data for tracked author sync.
-#[derive(Debug)]
-pub struct TrackedAuthorSyncInfo {
-    pub id: Uuid,
-    pub name: String,
-    pub identifiers: serde_json::Value,
-    pub auto_want_mode: String,
-    pub monitoring_started_at: Option<time::OffsetDateTime>,
-}
-
-/// List monitored authors due for refresh (have hardcover ID and are monitored).
-pub async fn list_monitored_due_for_refresh<'e, E>(
-    exec: E,
-    limit: i32,
-) -> Result<Vec<TrackedAuthorSyncInfo>>
-where
-    E: Executor<'e, Database = Postgres>,
-{
-    let rows = sqlx::query!(
-        r#"
-        SELECT id, name, identifiers, auto_want_mode, monitoring_started_at
-        FROM authors
-        WHERE is_monitored = TRUE
-          AND identifiers->>'hardcover' IS NOT NULL
-          AND (next_metadata_refresh_at IS NULL OR next_metadata_refresh_at <= NOW())
-        ORDER BY last_metadata_refresh_at ASC NULLS FIRST
-        LIMIT $1
-        "#,
-        limit as i64,
-    )
-    .fetch_all(exec)
-    .await?;
-
-    Ok(rows
-        .into_iter()
-        .map(|r| TrackedAuthorSyncInfo {
-            id: r.id,
-            name: r.name,
-            identifiers: r.identifiers,
-            auto_want_mode: r.auto_want_mode,
-            monitoring_started_at: r.monitoring_started_at,
-        })
-        .collect())
-}
-
 /// Get author name by ID.
 pub async fn get_name<'e, E>(exec: E, id: Uuid) -> Result<Option<String>>
 where
@@ -297,7 +245,7 @@ where
     let row = sqlx::query!(
         r#"
         SELECT a.id, a.name, a.identifiers, a.images, a.bio,
-               a.is_monitored, a.auto_want_mode, a.known_book_count, a.metadata,
+               a.auto_want_mode, a.known_book_count, a.metadata,
                COUNT(DISTINCT CASE WHEN (EXISTS (SELECT 1 FROM book_files bf WHERE bf.book_id = b.id) OR EXISTS (SELECT 1 FROM audiobook_files af WHERE af.book_id = b.id)) THEN ba.book_id END) AS "book_count!",
                COUNT(DISTINCT CASE WHEN (EXISTS (SELECT 1 FROM book_files bf WHERE bf.book_id = b.id) OR EXISTS (SELECT 1 FROM audiobook_files af WHERE af.book_id = b.id)) THEN bks.series_id END) AS "series_count!",
                COUNT(DISTINCT ba.book_id) AS "total_book_count!",
@@ -344,7 +292,6 @@ where
             identifiers: row.identifiers,
             images,
             bio: row.bio,
-            is_monitored: row.is_monitored,
             auto_want_mode: Some(row.auto_want_mode),
             known_book_count: row.known_book_count,
             book_count: row.book_count,
@@ -392,8 +339,8 @@ pub struct AuthorListFilter {
     /// Pre-filtered IDs from search backend (takes precedence over search).
     /// When provided, the query filters by these IDs instead of using ILIKE.
     pub search_ids: Option<Vec<Uuid>>,
-    /// Filter by is_monitored.
-    pub is_monitored: Option<bool>,
+    /// Only authors that want something (true) or not (false).
+    pub wanting: Option<bool>,
     /// Include authors with no library books (default false).
     pub include_no_books: bool,
     /// Filter by media format: "ebook" or "audiobook" (authors with at least one matching book).
@@ -410,7 +357,6 @@ pub struct AuthorSummaryRow {
     pub identifiers: serde_json::Value,
     pub images: ImageMap,
     pub bio: Option<String>,
-    pub is_monitored: bool,
     pub auto_want_mode: Option<String>,
     pub known_book_count: Option<i32>,
     pub book_count: i64,
@@ -458,18 +404,23 @@ where
     };
     if search_pattern.is_some() {
         conditions.push(format!("a.name ILIKE ${}", param_idx));
-        param_idx += 1;
     }
 
-    // is_monitored filter
-    if filter.is_monitored.is_some() {
-        conditions.push(format!("a.is_monitored = ${}", param_idx));
+    if let Some(wanting) = filter.wanting {
+        conditions.push(
+            if wanting {
+                "a.auto_want_mode <> 'none'"
+            } else {
+                "a.auto_want_mode = 'none'"
+            }
+            .to_string(),
+        );
     }
 
-    // include_no_books filter: show authors with library books, monitored authors,
+    // include_no_books filter: show authors with library books, authors that want something,
     // or authors with no book links at all (manually added, not from ingest)
     if !filter.include_no_books {
-        conditions.push("(EXISTS (SELECT 1 FROM book_authors ba2 JOIN books b ON b.id = ba2.book_id WHERE ba2.author_id = a.id AND (EXISTS (SELECT 1 FROM book_files bf WHERE bf.book_id = b.id) OR EXISTS (SELECT 1 FROM audiobook_files af WHERE af.book_id = b.id))) OR a.is_monitored = TRUE OR NOT EXISTS (SELECT 1 FROM book_authors ba3 WHERE ba3.author_id = a.id))".to_string());
+        conditions.push("(EXISTS (SELECT 1 FROM book_authors ba2 JOIN books b ON b.id = ba2.book_id WHERE ba2.author_id = a.id AND (EXISTS (SELECT 1 FROM book_files bf WHERE bf.book_id = b.id) OR EXISTS (SELECT 1 FROM audiobook_files af WHERE af.book_id = b.id))) OR a.auto_want_mode <> 'none' OR NOT EXISTS (SELECT 1 FROM book_authors ba3 WHERE ba3.author_id = a.id))".to_string());
     }
 
     // format filter — authors with at least one book matching the format
@@ -510,9 +461,6 @@ where
     }
     if let Some(ref pattern) = search_pattern {
         query = query.bind(pattern);
-    }
-    if let Some(monitored) = filter.is_monitored {
-        query = query.bind(monitored);
     }
 
     let count: i64 = query.fetch_one(exec).await?;
@@ -581,16 +529,21 @@ where
         param_idx += 1;
     }
 
-    // is_monitored filter
-    if filter.is_monitored.is_some() {
-        conditions.push(format!("a.is_monitored = ${}", param_idx));
-        param_idx += 1;
+    if let Some(wanting) = filter.wanting {
+        conditions.push(
+            if wanting {
+                "a.auto_want_mode <> 'none'"
+            } else {
+                "a.auto_want_mode = 'none'"
+            }
+            .to_string(),
+        );
     }
 
-    // include_no_books filter: show authors with library books, monitored authors,
+    // include_no_books filter: show authors with library books, authors that want something,
     // or authors with no book links at all (manually added, not from ingest)
     if !filter.include_no_books {
-        conditions.push("(EXISTS (SELECT 1 FROM book_authors ba2 JOIN books b ON b.id = ba2.book_id WHERE ba2.author_id = a.id AND (EXISTS (SELECT 1 FROM book_files bf WHERE bf.book_id = b.id) OR EXISTS (SELECT 1 FROM audiobook_files af WHERE af.book_id = b.id))) OR a.is_monitored = TRUE OR NOT EXISTS (SELECT 1 FROM book_authors ba3 WHERE ba3.author_id = a.id))".to_string());
+        conditions.push("(EXISTS (SELECT 1 FROM book_authors ba2 JOIN books b ON b.id = ba2.book_id WHERE ba2.author_id = a.id AND (EXISTS (SELECT 1 FROM book_files bf WHERE bf.book_id = b.id) OR EXISTS (SELECT 1 FROM audiobook_files af WHERE af.book_id = b.id))) OR a.auto_want_mode <> 'none' OR NOT EXISTS (SELECT 1 FROM book_authors ba3 WHERE ba3.author_id = a.id))".to_string());
     }
 
     // format filter — authors with at least one book matching the format
@@ -633,7 +586,7 @@ where
     let query_str = format!(
         r#"
         SELECT a.id, a.name, a.identifiers, a.images, a.bio,
-               a.is_monitored, a.auto_want_mode, a.known_book_count, a.metadata,
+               a.auto_want_mode, a.known_book_count, a.metadata,
                COUNT(DISTINCT CASE WHEN (EXISTS (SELECT 1 FROM book_files bf WHERE bf.book_id = b.id) OR EXISTS (SELECT 1 FROM audiobook_files af WHERE af.book_id = b.id)) THEN ba.book_id END) AS book_count,
                COUNT(DISTINCT CASE WHEN (EXISTS (SELECT 1 FROM book_files bf WHERE bf.book_id = b.id) OR EXISTS (SELECT 1 FROM audiobook_files af WHERE af.book_id = b.id)) THEN bks.series_id END) AS series_count,
                COUNT(DISTINCT ba.book_id) AS total_book_count,
@@ -684,9 +637,6 @@ where
     if let Some(ref pattern) = search_pattern {
         query = query.bind(pattern);
     }
-    if let Some(monitored) = filter.is_monitored {
-        query = query.bind(monitored);
-    }
     query = query.bind(filter.limit + 1);
 
     let rows = query.fetch_all(exec).await?;
@@ -702,7 +652,6 @@ where
                 identifiers: row.get("identifiers"),
                 images,
                 bio: row.get("bio"),
-                is_monitored: row.get("is_monitored"),
                 auto_want_mode: row.get("auto_want_mode"),
                 known_book_count: row.get("known_book_count"),
                 book_count: row.get("book_count"),

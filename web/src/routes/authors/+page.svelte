@@ -389,7 +389,6 @@
         identifiers: data.identifiers,
         image_url: data.image_url,
         bio: data.bio,
-        is_monitored: data.is_monitored,
         auto_want_mode: data.auto_want_mode
       });
       showMessage('Author updated');
@@ -484,7 +483,6 @@
         name: data.name,
         description: data.description ?? undefined,
         identifiers: data.identifiers,
-        is_monitored: data.is_monitored,
         auto_want_mode: data.auto_want_mode,
         image_url: data.image_url ?? undefined
       });

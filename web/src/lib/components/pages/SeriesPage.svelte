@@ -6,6 +6,7 @@
   import { untrack } from 'svelte';
   import type { SeriesSummary, LoadState } from '#lib/types.js';
   import BidirectionalScroll from '#lib/components/BidirectionalScroll.svelte';
+  import { SERIES_WANT_OPTIONS, wantingLabel } from '#lib/utils/want-mode.js';
 
   interface Props {
     seriesList: SeriesSummary[];
@@ -131,8 +132,11 @@
               data-series-id={group.id}
               onclick={() => onSelectSeries(group)}
             >
-              {#if group.is_monitored}
-                <span class="monitored-indicator">
+              {#if wantingLabel(SERIES_WANT_OPTIONS, group.auto_want_mode)}
+                <span
+                  class="wanting-indicator"
+                  title="Wanting: {wantingLabel(SERIES_WANT_OPTIONS, group.auto_want_mode)}"
+                >
                   <span class="material-icons-outlined">star</span>
                 </span>
               {/if}
@@ -357,14 +361,14 @@
     border-radius: 3px;
   }
 
-  .monitored-indicator {
+  .wanting-indicator {
     position: absolute;
     top: 12px;
     right: 12px;
     color: var(--monitored);
   }
 
-  .monitored-indicator .material-icons-outlined {
+  .wanting-indicator .material-icons-outlined {
     font-size: 18px;
   }
 

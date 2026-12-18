@@ -147,8 +147,8 @@ async fn create_show(server: &TestServer, title: &str) -> Uuid {
 async fn create_season(pool: &sqlx::PgPool, show_id: Uuid, number: i32) -> Uuid {
     let id = Uuid::now_v7();
     sqlx::query(
-        "INSERT INTO tv_seasons (id, show_id, season_identifier, season_sort_order, is_monitored, is_special)
-         VALUES ($1, $2, $3, $4, true, false)",
+        "INSERT INTO tv_seasons (id, show_id, season_identifier, season_sort_order, is_special)
+         VALUES ($1, $2, $3, $4, false)",
     )
     .bind(id)
     .bind(show_id)
@@ -657,10 +657,10 @@ async fn want_it_routes_each_local_ref_shape_to_the_right_place() {
 /// An `author:` or `series:` ref means "everything new by this" — the same tool,
 /// a different ref, against machinery that already exists.
 #[tokio::test]
-async fn an_author_or_series_ref_turns_on_monitoring_rather_than_downloading() {
+async fn an_author_or_series_ref_wants_new_books_rather_than_downloading() {
     let server = TestServer::start_api_only().await;
     let state = &server.app_state;
-    let user = create_user_with_role(&server, "monitor@example.com", "contributor").await;
+    let user = create_user_with_role(&server, "new-books@example.com", "contributor").await;
     let who = auth(user, "contributor");
     let session = web_session(state, user).await;
 
@@ -680,14 +680,12 @@ async fn an_author_or_series_ref_turns_on_monitoring_rather_than_downloading() {
     )
     .await;
     assert!(out.ok, "{}", out.detail);
-    assert_eq!(out.observation["monitoring"], json!("author"));
-    let (monitored, mode): (bool, String) =
-        sqlx::query_as("SELECT is_monitored, auto_want_mode FROM authors WHERE id = $1")
-            .bind(author)
-            .fetch_one(&state.pool)
-            .await
-            .unwrap();
-    assert!(monitored);
+    assert_eq!(out.observation["wanting_new"], json!("author"));
+    let mode: String = sqlx::query_scalar("SELECT auto_want_mode FROM authors WHERE id = $1")
+        .bind(author)
+        .fetch_one(&state.pool)
+        .await
+        .unwrap();
     assert_eq!(mode, "new_only");
 
     let series = api::repositories::series::get_or_create_with_author_overlap(
@@ -708,12 +706,12 @@ async fn an_author_or_series_ref_turns_on_monitoring_rather_than_downloading() {
     )
     .await;
     assert!(out.ok, "{}", out.detail);
-    let monitored: bool = sqlx::query_scalar("SELECT is_monitored FROM series WHERE id = $1")
+    let mode: String = sqlx::query_scalar("SELECT auto_want_mode FROM series WHERE id = $1")
         .bind(series)
         .fetch_one(&state.pool)
         .await
         .unwrap();
-    assert!(monitored);
+    assert_eq!(mode, "new_only");
 }
 
 /// A book nobody has yet is created and wanted through `/admin/wanted`, which

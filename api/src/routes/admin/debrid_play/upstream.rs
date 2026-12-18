@@ -139,7 +139,7 @@ async fn re_resolve(
         warn!(session_id = %session.id, "re-resolve returned empty URL (torrent not yet cached on provider)");
         return Err((
             StatusCode::SERVICE_UNAVAILABLE,
-            "stream not ready — torrent is being fetched by debrid provider",
+            "stream not ready, torrent is being fetched by debrid provider",
         )
             .into_response());
     }

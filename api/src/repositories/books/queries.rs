@@ -758,6 +758,7 @@ pub struct BookEditData {
     pub rating: Option<f64>,
     pub rating_count: Option<i32>,
     pub ingest_status: Option<String>,
+    pub narrator: Option<String>,
 }
 
 /// Get book data for editing.
@@ -770,7 +771,7 @@ where
         SELECT b.title, b.description, b.language, b.publisher, b.pubdate,
                bs.series_id AS "series_id?", bs.series_index AS "series_index?",
                b.identifiers,
-               b.page_count, b.rating, b.rating_count, b.ingest_status
+               b.page_count, b.rating, b.rating_count, b.ingest_status, b.narrator
         FROM books b
         LEFT JOIN book_series bs ON bs.book_id = b.id AND bs.is_primary = TRUE
         WHERE b.id = $1
@@ -793,6 +794,7 @@ where
         rating: r.rating,
         rating_count: r.rating_count,
         ingest_status: r.ingest_status,
+        narrator: r.narrator,
     }))
 }
 

@@ -8,6 +8,7 @@
   import BookListItem from './shared/BookListItem.svelte';
   import CompletionBar from './shared/CompletionBar.svelte';
   import { hasOutstandingBookWants } from '#lib/utils/want-status.js';
+  import { SERIES_WANT_OPTIONS } from '#lib/utils/want-mode.js';
 
   interface Props {
     series: SeriesSummary;
@@ -21,21 +22,6 @@
 
   let { series, books, loadState, onAuthorClick, onBookClick, onSearchMetadata, onRefresh }: Props =
     $props();
-
-  // Monitoring toggle state
-  let updatingMonitoring = $state(false);
-
-  const handleToggleMonitoring = async () => {
-    updatingMonitoring = true;
-    try {
-      await api.updateSeriesMonitoring(series.id, { is_monitored: !series.is_monitored });
-      onRefresh?.();
-    } catch (e) {
-      console.error('Failed to update series monitoring:', e);
-    } finally {
-      updatingMonitoring = false;
-    }
-  };
 
   // Want/skip state
   let wantingBookId = $state<string | null>(null);
@@ -157,21 +143,8 @@
         {series.authors[0].name}
       </button>
     {/if}
-  {/snippet}
-
-  {#snippet actions()}
-    <button
-      type="button"
-      class="monitored-pill"
-      class:inactive={!series.is_monitored}
-      disabled={updatingMonitoring}
-      onclick={handleToggleMonitoring}
-    >
-      <span class="material-icons-outlined">{series.is_monitored ? 'star' : 'star_outline'}</span>
-      {series.is_monitored ? 'Monitored' : 'Monitor'}
-    </button>
-  {/snippet}
-</EntityHero>
+  {/snippet}</EntityHero
+>
 
 <!-- Identifiers Section -->
 <div class="section">
@@ -218,18 +191,11 @@
   onUnwantAll={anyWanted ? handleUnwantAll : undefined}
 />
 
-<!-- Auto-want Section -->
 <div class="section">
-  <h4 class="section-title">Auto-want</h4>
+  <h4 class="section-title">Want this series</h4>
   <SearchSelect
     value={effectiveAutoWantMode}
-    items={[
-      { value: 'inherit', label: 'Inherit (from author)' },
-      { value: 'none', label: 'None' },
-      { value: 'new_only', label: 'New Only' },
-      { value: 'all', label: 'All' },
-      { value: 'fill_gaps', label: 'Fill Gaps' }
-    ]}
+    items={SERIES_WANT_OPTIONS}
     placeholder="Select mode..."
     onchange={async (mode) => {
       const validMode = mode as 'inherit' | 'none' | 'new_only' | 'all' | 'fill_gaps';

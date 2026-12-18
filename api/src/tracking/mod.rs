@@ -1,4 +1,4 @@
-//! Author tracking module for monitoring authors and auto-wanting their books.
+//! Author tracking: keeps authors in sync with their provider and auto-wants their books.
 
 pub mod cached;
 pub mod hardcover;

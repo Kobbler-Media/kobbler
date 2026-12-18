@@ -61,8 +61,8 @@ async fn sbk_superpole_race(pool: &sqlx::PgPool) -> SportEvent {
     .unwrap();
     let season = Uuid::now_v7();
     sqlx::query(
-        "INSERT INTO tv_seasons (id, show_id, season_identifier, season_sort_order, is_monitored, is_special)
-         VALUES ($1, $2, '2026', 2026, true, false)",
+        "INSERT INTO tv_seasons (id, show_id, season_identifier, season_sort_order, is_special)
+         VALUES ($1, $2, '2026', 2026, false)",
     )
     .bind(season)
     .bind(show)
@@ -273,8 +273,8 @@ pub(crate) async fn league(
     .unwrap();
     let season = Uuid::now_v7();
     sqlx::query(
-        "INSERT INTO tv_seasons (id, show_id, season_identifier, season_sort_order, is_monitored, is_special)
-         VALUES ($1, $2, '2026', 2026, true, false)",
+        "INSERT INTO tv_seasons (id, show_id, season_identifier, season_sort_order, is_special)
+         VALUES ($1, $2, '2026', 2026, false)",
     )
     .bind(season)
     .bind(show)

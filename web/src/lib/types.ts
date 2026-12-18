@@ -327,10 +327,6 @@ export type SeriesSummary = {
   /** Auto-want mode: 'inherit' (default) | 'none' | 'new_only' | 'all' | 'fill_gaps' */
   auto_want_mode?: string;
   total_book_count?: number | null;
-  /** Whether series is monitored for auto-want */
-  is_monitored?: boolean;
-  /** When monitoring started */
-  monitoring_started_at?: string | null;
   /** Metadata sources for source attribution during editing */
   sources?: Array<{
     provider: string;
@@ -366,8 +362,6 @@ export type Author = {
   image_url?: string | null;
   /** Author bio */
   bio?: string | null;
-  /** Whether author is monitored for auto-want */
-  is_monitored?: boolean;
   /** Auto-want mode: 'none' | 'new_only' | 'all' */
   auto_want_mode?: string;
   /** Total known books from provider */
@@ -663,7 +657,6 @@ export type PageKey =
   | 'series'
   | 'authors'
   | 'shelves'
-  | 'monitored'
   | 'wanted'
   | 'queue'
   | 'devices'
@@ -689,23 +682,6 @@ export type LoadKey =
 export type LoadState = { status: LoadStatus; error: string };
 
 // Callback types for component props
-// Tracked Author types
-export type TrackedAuthor = {
-  id: string;
-  provider: string;
-  provider_id: string;
-  name: string;
-  image_url: string | null;
-  is_implicit: boolean;
-  enabled: boolean;
-  monitoring_enabled: boolean;
-  auto_want_mode: string;
-  known_book_count: number;
-  last_checked_at: string | null;
-  tracking_started_at: string | null;
-  created_at: string;
-};
-
 export type AuthorSearchResult = {
   provider: string;
   external_id: string;
@@ -1245,7 +1221,6 @@ export type PersonDetail = {
   identifiers: Record<string, string>;
   created_at: string;
   updated_at: string;
-  is_monitored: boolean;
   auto_want_mode: string;
   known_for_department?: string;
   place_of_birth?: string;
@@ -1417,7 +1392,6 @@ export type TvSeason = {
   poster_url: string | null;
   air_date: string | null;
   episode_count: number | null;
-  is_monitored: boolean;
   is_special: boolean;
   auto_want_mode: string;
   actual_episode_count?: number;
@@ -1448,8 +1422,9 @@ export type TvShow = {
   kids_override?: boolean | null;
   kids_allowed?: boolean;
   network: string | null;
-  is_monitored: boolean;
   auto_want_mode: string;
+  /** Detail responses only. */
+  refresh_paused?: boolean;
   quality_profile_id: string | null;
   preferred_languages: string[] | null;
   media_root_id: string | null;
@@ -1711,7 +1686,6 @@ export interface AuthorFormData {
   identifiers?: Record<string, string>;
   image_url?: string | null;
   bio?: string | null;
-  is_monitored?: boolean;
   auto_want_mode?: string;
   coverFile?: File;
 }
@@ -1722,7 +1696,6 @@ export interface SeriesFormData {
   image_url?: string | null;
   description?: string | null;
   total_book_count?: number | null;
-  is_monitored?: boolean;
   auto_want_mode?: string;
   coverFile?: File;
 }

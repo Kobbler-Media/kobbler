@@ -27,6 +27,7 @@ use crate::repositories::{
     PaginationDirection, audio_tracks, external_subtitles, media_roots, movie_files,
     movie_watch_states, movies, storage_usage, subtitle_tracks, wanted_attempts,
 };
+use crate::routes::admin::file_copy::{flatten_quality, release_title};
 use crate::routes::helpers::build_kobload_client;
 use crate::routes::library::helpers::{NameCursor, encode_name_cursor, paginated_window};
 use crate::routes::library::list_page::ListPage;
@@ -147,6 +148,7 @@ struct MovieDetailResponse {
     quality_profile_id: Option<Uuid>,
     preferred_languages: Option<Vec<String>>,
     media_root_id: Option<Uuid>,
+    alternate_titles: Vec<String>,
     is_in_library: bool,
     want_status: String,
     #[serde(skip_serializing_if = "Option::is_none")]
@@ -215,6 +217,8 @@ pub struct UpdateMovieRequest {
     pub quality_profile_id: Option<Option<Uuid>>,
     pub preferred_languages: Option<Option<Vec<String>>>,
     pub media_root_id: Option<Option<Uuid>>,
+    /// Replaces the whole list; names it also goes by, sent along with download searches.
+    pub alternate_titles: Option<Vec<String>>,
 }
 
 #[derive(Debug, Serialize)]
@@ -229,6 +233,7 @@ struct MovieFileResponse {
     subtitles: Option<Vec<String>>,
     source_type: Option<String>,
     source_metadata: Option<serde_json::Value>,
+    release_title: Option<String>,
     available: bool,
     #[serde(with = "time::serde::rfc3339")]
     created_at: OffsetDateTime,
@@ -760,7 +765,9 @@ pub async fn update_movie(
         release_dates: None,
         is_released: body.is_released,
         quality_profile_id: body.quality_profile_id,
-        alternate_titles: None,
+        alternate_titles: body
+            .alternate_titles
+            .map(crate::wanted::alternate_titles::cleaned),
         preferred_languages: body.preferred_languages,
         media_root_id: body.media_root_id,
         streamed_at: None,
@@ -907,6 +914,7 @@ pub async fn list_movie_files(
             file_size: f.file_size,
             format: f.format,
             quality: flatten_quality(f.quality.as_ref()),
+            release_title: release_title(f.source_metadata.as_ref()),
             languages: f.languages,
             subtitles: f.subtitles,
             source_type: f.source_type,
@@ -1722,6 +1730,7 @@ fn movie_detail_response(detail: movies::MovieDetail, region: &str) -> MovieDeta
         quality_profile_id: detail.quality_profile_id,
         preferred_languages: detail.preferred_languages,
         media_root_id: detail.media_root_id,
+        alternate_titles: detail.alternate_titles,
         is_in_library: detail.is_in_library,
         want_status: detail.want_status,
         watched: None,
@@ -1752,28 +1761,6 @@ fn movie_detail_response(detail: movies::MovieDetail, region: &str) -> MovieDeta
                 job: c.job,
             })
             .collect(),
-    }
-}
-
-/// Flatten a JSONB quality value to a human-readable string.
-/// If it's already a string, return it directly.
-/// If it's an object, build a label from known keys (resolution, codec, source).
-fn flatten_quality(value: Option<&serde_json::Value>) -> Option<String> {
-    let v = value?;
-    match v {
-        serde_json::Value::String(s) => Some(s.clone()),
-        serde_json::Value::Object(obj) => {
-            let parts: Vec<&str> = ["resolution", "source", "codec"]
-                .iter()
-                .filter_map(|key| obj.get(*key).and_then(|v| v.as_str()))
-                .collect();
-            if parts.is_empty() {
-                None
-            } else {
-                Some(parts.join(" "))
-            }
-        }
-        _ => Some(v.to_string()),
     }
 }
 
@@ -2040,76 +2027,6 @@ pub async fn queue_movie_release(
             Json(json!({ "message": error_msg })),
         )
             .into_response();
-    }
-
-    StatusCode::NO_CONTENT.into_response()
-}
-
-// =============================================================================
-// Skip Segment Manual Override
-// =============================================================================
-
-#[derive(Debug, Deserialize)]
-pub struct MovieSkipSegmentOverride {
-    credits_start: Option<f64>,
-    credits_end: Option<f64>,
-    post_credits_start: Option<f64>,
-    post_credits_end: Option<f64>,
-}
-
-/// PUT /api/v1/admin/movies/files/{file_id}/skip-segments
-pub async fn set_movie_skip_segments(
-    State(state): State<AppState>,
-    _auth: AuthUser,
-    Path(file_id): Path<Uuid>,
-    Json(body): Json<MovieSkipSegmentOverride>,
-) -> impl IntoResponse {
-    use crate::repositories::movie_skip_segments;
-
-    if let (Some(start), Some(end)) = (body.credits_start, body.credits_end) {
-        let result = if start == 0.0 && end == 0.0 {
-            movie_skip_segments::suppress(&state.pool, file_id, "credits").await
-        } else {
-            movie_skip_segments::force_upsert(
-                &state.pool,
-                file_id,
-                "credits",
-                start,
-                end,
-                "manual",
-                None,
-                None,
-            )
-            .await
-            .map(|_| ())
-        };
-        if let Err(e) = result {
-            warn!(error = %e, "Failed to set movie credits skip segment");
-            return StatusCode::INTERNAL_SERVER_ERROR.into_response();
-        }
-    }
-
-    if let (Some(start), Some(end)) = (body.post_credits_start, body.post_credits_end) {
-        let result = if start == 0.0 && end == 0.0 {
-            movie_skip_segments::suppress(&state.pool, file_id, "post_credits_scene").await
-        } else {
-            movie_skip_segments::force_upsert(
-                &state.pool,
-                file_id,
-                "post_credits_scene",
-                start,
-                end,
-                "manual",
-                None,
-                None,
-            )
-            .await
-            .map(|_| ())
-        };
-        if let Err(e) = result {
-            warn!(error = %e, "Failed to set movie post-credits skip segment");
-            return StatusCode::INTERNAL_SERVER_ERROR.into_response();
-        }
     }
 
     StatusCode::NO_CONTENT.into_response()

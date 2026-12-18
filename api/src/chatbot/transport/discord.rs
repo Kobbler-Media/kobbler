@@ -59,7 +59,7 @@ static CONFIG_FIELDS: &[ChatConfigField] = &[ChatConfigField {
     field_type: ConfigFieldType::Secret,
     required: true,
     description: Some(
-        "From the Discord developer portal, Bot → Token. This is the whole credential — the assistant needs no privileged intents and no public URL",
+        "From the Discord developer portal, Bot → Token. This is the whole credential, the assistant needs no privileged intents and no public URL",
     ),
     help_url: Some("https://discord.com/developers/applications"),
 }];

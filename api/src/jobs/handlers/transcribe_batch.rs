@@ -52,7 +52,7 @@ pub async fn enqueue_batch(
         }
 
         let display = crate::jobs::fetch_job_display(pool, "book", book.id).await;
-        let context = JobContext::for_entity("book", book.id, format!("{label} — {}", book.title))
+        let context = JobContext::for_entity("book", book.id, format!("{label}: {}", book.title))
             .with_display_opt(display);
         match crate::jobs::enqueue_routine(
             pool,

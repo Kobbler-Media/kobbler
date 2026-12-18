@@ -20,7 +20,6 @@ RUN cargo fetch
 ENV CARGO_TARGET_DIR=/target
 ENV RUSTFLAGS="--cfg tokio_unstable"
 WORKDIR /app/api
-CMD ["cargo", "watch", "-x", "run"]
 
 FROM base AS builder
 ENV SQLX_OFFLINE=true

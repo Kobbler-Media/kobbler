@@ -189,3 +189,61 @@ async fn a_two_episode_file_leaves_the_second_episodes_own_file_alone() {
     assert_eq!(season.files_of(0).await.len(), 1);
     assert_eq!(season.files_of(1).await, own);
 }
+
+#[tokio::test]
+async fn an_anime_file_numbered_from_the_first_episode_lands_in_its_season() {
+    let season = season().await;
+    let second = created(
+        &season.server,
+        &format!("/api/v1/admin/tv/shows/{}/seasons", season.show_id),
+        json!({ "season_identifier": "2", "season_sort_order": 2 }),
+    )
+    .await;
+    let mut episodes = Vec::new();
+    for n in 1..=2 {
+        episodes.push(
+            created(
+                &season.server,
+                &format!("/api/v1/admin/tv/seasons/{second}/episodes"),
+                json!({ "episode_identifier": n.to_string(), "episode_sort_order": n }),
+            )
+            .await,
+        );
+    }
+
+    let event = json!({
+        "download_id": Uuid::now_v7(),
+        "status": "completed",
+        "name": "[Group] Pair Show - 04 [1080p]",
+        "metadata": {
+            "source_type": "tv_season",
+            "show_id": season.show_id,
+            "season_id": second,
+            "episode_map": { "1": episodes[0], "2": episodes[1] },
+        },
+        "files": [{
+            "path": "[Group] Pair Show - 04 [1080p].mkv",
+            "size": 2048,
+            "extension": "mkv",
+            "classification": {
+                "role": "main_content",
+                "confidence": 0.9,
+                "parsed": { "type": "tv", "show_name": "Pair Show", "absolute_episode": 4 },
+            },
+        }],
+    });
+    season
+        .server
+        .api_client()
+        .post_json(
+            &format!("/api/v1/ingest/{}", season.server.ingest_token),
+            &event,
+        )
+        .await
+        .assert_success();
+    season.server.process_pending_ingest_jobs().await;
+
+    let files = |id| tv_episode_files::list_by_episode(&season.server.pool, id);
+    assert!(files(episodes[0]).await.unwrap().is_empty());
+    assert_eq!(files(episodes[1]).await.unwrap().len(), 1);
+}

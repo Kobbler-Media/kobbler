@@ -225,7 +225,14 @@ async fn test_update_provider_config() {
         .iter()
         .find(|f| f["key"] == "api_key")
         .unwrap();
-    assert_eq!(api_key_field["current_value"], "test-api-key-12345");
+    assert_eq!(api_key_field["current_value"], "••••••");
+    let stored: Option<String> =
+        sqlx::query_scalar("SELECT config->>'api_key' FROM metadata_providers WHERE id = $1")
+            .bind(Uuid::parse_str(provider_id).unwrap())
+            .fetch_one(&server.pool)
+            .await
+            .unwrap();
+    assert_eq!(stored.as_deref(), Some("test-api-key-12345"));
 }
 
 #[tokio::test]
@@ -275,7 +282,14 @@ async fn test_update_provider_config_strips_bearer_prefix() {
         .iter()
         .find(|f| f["key"] == "api_key")
         .unwrap();
-    assert_eq!(api_key_field["current_value"], "my-actual-api-key");
+    assert_eq!(api_key_field["current_value"], "••••••");
+    let stored: Option<String> =
+        sqlx::query_scalar("SELECT config->>'api_key' FROM metadata_providers WHERE id = $1")
+            .bind(Uuid::parse_str(provider_id).unwrap())
+            .fetch_one(&server.pool)
+            .await
+            .unwrap();
+    assert_eq!(stored.as_deref(), Some("my-actual-api-key"));
 }
 
 #[tokio::test]

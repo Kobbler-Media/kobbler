@@ -1,0 +1,40 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "\n        SELECT a.auto_want_mode, a.want_since\n        FROM authors a\n        JOIN book_authors ba ON ba.author_id = a.id\n        JOIN book_series bks ON bks.book_id = ba.book_id AND bks.series_id = $1\n        WHERE a.auto_want_mode <> 'none'\n        -- An earlier start date wants more books, so it is the permissive\n        -- tie-break; NULL is the most permissive of all ('new_only' falls\n        -- through to wanting everything). Trailing id makes the order total.\n        ORDER BY CASE a.auto_want_mode\n                     WHEN 'all' THEN 0\n                     WHEN 'fill_gaps' THEN 1\n                     WHEN 'new_only' THEN 2\n                     ELSE 3\n                 END,\n                 a.want_since ASC NULLS FIRST,\n                 a.id ASC\n        LIMIT 1\n        ",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "auto_want_mode",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "authors",
+            "name": "auto_want_mode"
+          }
+        }
+      },
+      {
+        "ordinal": 1,
+        "name": "want_since",
+        "type_info": "Timestamptz",
+        "origin": {
+          "Table": {
+            "table": "authors",
+            "name": "want_since"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Uuid"
+      ]
+    },
+    "nullable": [
+      false,
+      true
+    ]
+  },
+  "hash": "c692e53be46ed83989967e29d74fedd99594e54831a6d6db3bebc096c21be595"
+}

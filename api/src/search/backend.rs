@@ -88,15 +88,15 @@ pub struct BookSearchFilters {
 /// Filter options for author searches.
 #[derive(Debug, Default, Clone)]
 pub struct AuthorSearchFilters {
-    /// Filter by monitored status.
-    pub is_monitored: Option<bool>,
+    /// Only titles that want something (true) or not (false).
+    pub wanting: Option<bool>,
 }
 
 /// Filter options for series searches.
 #[derive(Debug, Default, Clone)]
 pub struct SeriesSearchFilters {
-    /// Filter by monitored status.
-    pub is_monitored: Option<bool>,
+    /// Only titles that want something (true) or not (false).
+    pub wanting: Option<bool>,
 }
 
 /// Filter options for movie searches.
@@ -111,8 +111,8 @@ pub struct MovieSearchFilters {
 /// Filter options for TV show searches.
 #[derive(Debug, Default, Clone)]
 pub struct TvShowSearchFilters {
-    /// Filter by monitored status.
-    pub is_monitored: Option<bool>,
+    /// Only titles that want something (true) or not (false).
+    pub wanting: Option<bool>,
     /// Filter by show status (e.g., "continuing", "ended").
     pub status: Option<String>,
 }
@@ -543,6 +543,14 @@ pub trait SearchBackend: Send + Sync {
 
     /// Reindex all settings (clears and rebuilds).
     async fn reindex_all_settings(&self, docs: Vec<SettingDocument>) -> Result<usize, SearchError>;
+
+    /// Settings matching a query; members only get the ones that aren't admin-only.
+    async fn search_settings(
+        &self,
+        query: &str,
+        include_admin: bool,
+        limit: usize,
+    ) -> Result<Vec<SettingDocument>, SearchError>;
 
     /// Reindex all IPTV channels (clears and rebuilds).
     async fn reindex_all_iptv_channels(
@@ -985,6 +993,17 @@ impl SearchBackend for SqlFallbackBackend {
 
     async fn reindex_all_settings(&self, docs: Vec<SettingDocument>) -> Result<usize, SearchError> {
         Ok(docs.len())
+    }
+
+    async fn search_settings(
+        &self,
+        _query: &str,
+        _include_admin: bool,
+        _limit: usize,
+    ) -> Result<Vec<SettingDocument>, SearchError> {
+        Err(SearchError::Backend(
+            "Meilisearch not configured: falling back to the catalogue".to_string(),
+        ))
     }
 
     async fn reindex_all_iptv_channels(

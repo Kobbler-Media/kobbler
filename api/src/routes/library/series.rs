@@ -81,8 +81,6 @@ pub async fn get_series(
                 description: row.description,
                 auto_want_mode: row.auto_want_mode.unwrap_or_else(|| "none".to_string()),
                 total_book_count: row.total_book_count,
-                is_monitored: row.is_monitored,
-                monitoring_started_at: row.monitoring_started_at,
                 metadata,
             })
             .into_response()
@@ -123,7 +121,7 @@ pub async fn list_series(
                 // Use search backend for fuzzy search with attribute filters
                 use crate::search::SeriesSearchFilters;
                 let filters = SeriesSearchFilters {
-                    is_monitored: params.is_monitored,
+                    wanting: params.wanting,
                 };
                 match state
                     .search
@@ -188,7 +186,7 @@ pub async fn list_series(
             direction: PaginationDirection::Backward,
             search: search.clone(),
             search_ids: search_ids.clone(),
-            is_monitored: params.is_monitored,
+            wanting: params.wanting,
             include_no_books: params.include_no_books,
             format: params.format.clone(),
             limit: half_limit + 1, // +1 to detect if there are more
@@ -217,7 +215,7 @@ pub async fn list_series(
             direction: PaginationDirection::Forward,
             search,
             search_ids,
-            is_monitored: params.is_monitored,
+            wanting: params.wanting,
             include_no_books: params.include_no_books,
             format: params.format.clone(),
             limit: after_limit + 1, // +1 to detect if there are more
@@ -265,8 +263,6 @@ pub async fn list_series(
                     description: row.description,
                     auto_want_mode: row.auto_want_mode.unwrap_or_else(|| "none".to_string()),
                     total_book_count: row.total_book_count,
-                    is_monitored: row.is_monitored,
-                    monitoring_started_at: row.monitoring_started_at,
                     metadata: None,
                 }
             })
@@ -323,7 +319,7 @@ pub async fn list_series(
         direction,
         search,
         search_ids,
-        is_monitored: params.is_monitored,
+        wanting: params.wanting,
         include_no_books: params.include_no_books,
         format: params.format.clone(),
         limit: limit + 1, // +1 to detect if there are more
@@ -389,8 +385,6 @@ pub async fn list_series(
                 description: row.description,
                 auto_want_mode: row.auto_want_mode.unwrap_or_else(|| "none".to_string()),
                 total_book_count: row.total_book_count,
-                is_monitored: row.is_monitored,
-                monitoring_started_at: row.monitoring_started_at,
                 metadata: None,
             }
         })
@@ -481,8 +475,7 @@ pub async fn create_series(
         images,
         description: payload.description,
         total_book_count: payload.total_book_count,
-        is_monitored: payload.is_monitored,
-        auto_want_mode: payload.auto_want_mode,
+        auto_want_mode: payload.auto_want_mode.clone(),
     };
 
     match series_repo::upsert(&state.pool, input).await {
@@ -501,8 +494,12 @@ pub async fn create_series(
                 .library_events
                 .send(LibraryEvent::SeriesUpdated { series_id });
 
-            // If monitored, enqueue enrichment job to discover books
-            if payload.is_monitored.unwrap_or(false) {
+            // A series that wants books has them looked up now
+            if payload
+                .auto_want_mode
+                .as_deref()
+                .is_some_and(|mode| !matches!(mode, "none" | "inherit"))
+            {
                 let _ = state
                     .nats
                     .publisher()
@@ -637,17 +634,10 @@ pub async fn update_series(
         return (StatusCode::INTERNAL_SERVER_ERROR, "failed to update series").into_response();
     }
 
-    // Update monitoring settings
-    if (payload.is_monitored.is_some() || payload.auto_want_mode.is_some())
-        && let Err(e) = series_repo::update_monitoring(
-            &state.pool,
-            series_id,
-            payload.is_monitored,
-            payload.auto_want_mode.as_deref(),
-        )
-        .await
+    if let Some(mode) = payload.auto_want_mode.as_deref()
+        && let Err(e) = series_repo::set_auto_want_mode(&state.pool, series_id, mode).await
     {
-        tracing::error!(error = %e, "failed to update series monitoring");
+        tracing::error!(error = %e, "failed to update series want");
         return (StatusCode::INTERNAL_SERVER_ERROR, "failed to update series").into_response();
     }
 

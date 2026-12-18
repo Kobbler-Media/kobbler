@@ -3,11 +3,15 @@
 //! This module contains all route handlers for the admin API endpoints.
 
 pub mod audiobook;
+pub mod audiobook_order;
 mod auth;
 mod backup;
 pub mod book_cast;
+pub mod book_cast_duplicates;
 pub mod book_cast_edits;
+pub mod book_cast_pool;
 pub mod book_cast_render;
+pub mod book_cast_triage;
 pub mod book_cast_voices;
 pub mod book_moves;
 pub mod calendar;
@@ -17,6 +21,7 @@ pub mod chat_identities;
 pub mod chat_logs;
 pub mod chat_memory;
 mod config;
+pub mod credits_import;
 pub mod dashboard;
 pub mod debrid_errors;
 pub mod debrid_open;
@@ -30,8 +35,10 @@ mod discover_book;
 pub mod discover_watchlist;
 pub(crate) mod downloads;
 pub mod episode_cast;
+pub mod file_copy;
 mod filesystem;
 pub mod for_you;
+pub mod identify;
 pub mod inbox;
 pub mod iptv;
 mod kindle;
@@ -42,6 +49,7 @@ pub mod livetv_play;
 pub mod livetv_recordings;
 pub mod livetv_series_rules;
 pub mod livetv_watch;
+pub mod media_root_sorting;
 pub mod media_roots;
 pub mod migration;
 pub mod movie_extras;
@@ -63,6 +71,7 @@ mod replace_audiobook;
 mod search;
 pub mod session_restore;
 pub mod sessions;
+pub mod skip_segment_edit;
 pub mod sports;
 pub mod stream_keep;
 pub mod stream_local;
@@ -130,12 +139,14 @@ pub use recents::{clear_recents, list_recents, record_recent};
 
 // Search
 pub use search::{
-    search, search_status, suggestions, sync_static, test_connection, trigger_reindex,
+    search, search_settings, search_status, suggestions, sync_static, test_connection,
+    trigger_reindex,
 };
 
 // Tokens
 pub use tokens::{
-    create_ingest_token, list_ingest_tokens, revoke_ingest_token, update_ingest_token,
+    create_ingest_token, delete_ingest_token, list_ingest_tokens, revoke_ingest_token,
+    update_ingest_token,
 };
 
 // Users

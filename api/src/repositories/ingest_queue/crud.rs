@@ -292,15 +292,16 @@ where
     Ok(result.rows_affected() > 0)
 }
 
-/// Batch reject multiple items (only if pending).
+/// Batch reject items still waiting for a decision, including ones that failed to read.
 pub async fn batch_reject<'e, E>(exec: E, ids: &[Uuid]) -> Result<u64>
 where
     E: Executor<'e, Database = Postgres>,
 {
     let result = sqlx::query(
-        "UPDATE books SET ingest_status = 'rejected', updated_at = NOW() WHERE id = ANY($1) AND ingest_status = 'pending'",
+        "UPDATE books SET ingest_status = 'rejected', updated_at = NOW() WHERE id = ANY($1) AND ingest_status = ANY($2)",
     )
     .bind(ids)
+    .bind(super::waiting::WAITING)
     .execute(exec)
     .await?;
     Ok(result.rows_affected())

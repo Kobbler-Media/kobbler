@@ -460,7 +460,7 @@ async fn rapid_progress_events_produce_one_edit_per_window() {
         calls[0],
         Call::Edit {
             message_id: "messages/original".to_string(),
-            text: "Downloading someShow S24E07 — 4%".to_string(),
+            text: "Downloading someShow S24E07: 4%".to_string(),
         }
     );
 }
@@ -490,9 +490,9 @@ async fn the_window_reopens() {
     assert_eq!(
         h.recorder.texts(),
         vec![
-            "Downloading someShow S24E07 — 10%",
-            "Downloading someShow S24E07 — 20%",
-            "Downloading someShow S24E07 — 30%",
+            "Downloading someShow S24E07: 10%",
+            "Downloading someShow S24E07: 20%",
+            "Downloading someShow S24E07: 30%",
         ]
     );
 }
@@ -540,8 +540,8 @@ async fn coalescing_is_per_request_not_global() {
     assert_eq!(
         h.recorder.texts(),
         vec![
-            "Downloading someShow S24E07 — 10%",
-            "Downloading someOtherShow S01E01 — 70%",
+            "Downloading someShow S24E07: 10%",
+            "Downloading someOtherShow S01E01: 70%",
         ],
         "one request's edit must not close another request's window"
     );
@@ -902,7 +902,7 @@ async fn without_edit_it_posts_on_transitions_only() {
         h.recorder.texts(),
         vec![
             "Searching for someShow S24E07…",
-            "Downloading someShow S24E07 — 10%",
+            "Downloading someShow S24E07: 10%",
             "Done, someShow S24E07 is in the library.",
         ],
         "percentages after the first must not become messages"
@@ -1233,7 +1233,7 @@ async fn default_prefs_deliver_the_whole_progression() {
         h.recorder.texts(),
         vec![
             "Searching for someShow S24E07…",
-            "Downloading someShow S24E07 — 40%",
+            "Downloading someShow S24E07: 40%",
             "Done, someShow S24E07 is in the library.",
         ],
         "the running commentary is the answer to her question, not opt-in noise"
@@ -1272,7 +1272,7 @@ async fn turning_off_the_download_trigger_does_not_silence_a_reply() {
         h.recorder.texts(),
         vec![
             "Searching for someShow S24E07…",
-            "That didn't work — I couldn't get someShow S24E07, and nothing's downloading for it now.",
+            "That didn't work. I couldn't get someShow S24E07, and nothing's downloading for it now.",
         ],
         "a failure is still a terminal message, whatever the trigger list says"
     );

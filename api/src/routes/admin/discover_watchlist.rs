@@ -21,7 +21,7 @@ pub struct DiscoverWatchlistRequest {
 ///
 /// Puts a title that is not in the library yet on the caller's watchlist. The
 /// watchlist is keyed on a library row, so one is created — but nothing is
-/// wanted or monitored: the point is to stream it later, not to collect it.
+/// wanted: the point is to stream it later, not to collect it.
 pub async fn add_discover_to_watchlist(
     State(state): State<AppState>,
     auth: AuthUser,
@@ -32,7 +32,7 @@ pub async fn add_discover_to_watchlist(
     }
 
     let resolved = match body.media_type.as_str() {
-        "tv" => ensure_discover_show(&state.pool, &body.spec, false)
+        "tv" => ensure_discover_show(&state.pool, &body.spec)
             .await
             .map(|(id, created)| (watchlist::SHOW, id, created)),
         "movie" => ensure_discover_movie(&state.pool, &body.spec)

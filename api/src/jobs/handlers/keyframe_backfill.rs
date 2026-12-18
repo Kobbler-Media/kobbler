@@ -175,7 +175,7 @@ async fn enqueue_probe(
         file_id,
         media_type: media_type.to_string(),
     };
-    let context = crate::jobs::JobContext::new("Media backfill — probe");
+    let context = crate::jobs::JobContext::new("Media backfill: probe");
     match crate::jobs::enqueue_routine(
         pool,
         publisher,
@@ -216,7 +216,7 @@ async fn enqueue_extract(
         file_id,
         media_type: media_type.to_string(),
     };
-    let context = crate::jobs::JobContext::new("Media backfill — extract");
+    let context = crate::jobs::JobContext::new("Media backfill: extract");
     match crate::jobs::enqueue_routine(
         pool,
         publisher,

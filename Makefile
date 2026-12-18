@@ -1,4 +1,4 @@
-.PHONY: all quick web up deps deps-web deps-plugin fmt fmt-api fmt-web fmt-plugin lint lint-api lint-web lint-plugin check check-web check-plugin sqlx-check sqlx-prepare sqlx-migrate build build-api build-web test test-api test-web test-db-up test-db-down docker-push player tools
+.PHONY: all quick web up deps deps-web deps-web-v2 deps-plugin fmt fmt-api fmt-web fmt-plugin lint lint-api lint-web lint-plugin check check-web check-web-v2 check-plugin sqlx-check sqlx-prepare sqlx-migrate build build-api build-web build-web-v2 test test-api test-web test-web-v2 test-db-up test-db-down docker-push player tools dev-api
 
 # Prerequisites for a fresh clone:
 #   - Rust stable + `cargo install sqlx-cli` (for the sqlx-check / sqlx-prepare targets)
@@ -12,10 +12,13 @@ all: fmt lint check build test
 quick: fmt lint check build
 
 # One-time setup for a fresh clone.
-deps: deps-web deps-plugin
+deps: deps-web deps-web-v2 deps-plugin
 
 deps-web:
 	npm --prefix web install
+
+deps-web-v2:
+	npm --prefix web-v2 install
 
 deps-plugin:
 	python3 -m venv .venv
@@ -26,8 +29,8 @@ web: fmt-web lint-web check-web build-web
 
 fmt: fmt-api fmt-web fmt-plugin
 lint: lint-api lint-web lint-plugin
-check: check-web check-plugin sqlx-check
-build: build-api build-web
+check: check-web check-web-v2 check-plugin sqlx-check
+build: build-api build-web build-web-v2
 
 fmt-api:
 	cargo fmt --manifest-path api/Cargo.toml
@@ -68,8 +71,14 @@ lint-web:
 check-web:
 	npm --prefix web run check
 
+check-web-v2:
+	npm --prefix web-v2 run check
+
 build-web:
 	npm --prefix web run build
+
+build-web-v2:
+	npm --prefix web-v2 run build
 
 # Uses the local .venv created by `make deps-plugin`; falls back to a ruff on PATH.
 RUFF := $(shell test -x .venv/bin/ruff && echo .venv/bin/ruff || command -v ruff)
@@ -84,10 +93,13 @@ lint-plugin:
 
 check-plugin: lint-plugin
 
-test: test-api test-web
+test: test-api test-web test-web-v2
 
 test-web:
 	npm --prefix web test
+
+test-web-v2:
+	npm --prefix web-v2 test
 
 test-db-up:
 	docker compose -f docker-compose.test.yml up -d --wait
@@ -141,6 +153,12 @@ tools:
 # docker-push) fails
 # with a "pull access denied" error that reads like a registry auth problem.
 # This target builds it first if missing, then starts the stack.
+# Rebuilds and restarts the dev API container (docker-compose.dev.yml) after
+# Rust or .sqlx changes. Waits until it answers /health.
+dev-api:
+	docker restart kobbler-api
+	@for i in $$(seq 900); do curl -fsS http://localhost:$${KOBBLER_API_PORT:-6766}/health >/dev/null 2>&1 && { echo "dev API up"; exit 0; }; sleep 2; done; echo "dev API not up after 30 min: docker logs kobbler-api" >&2; exit 1
+
 up:
 	@docker image inspect kobbler-tools:latest >/dev/null 2>&1 || $(MAKE) tools
 	docker compose up -d --build

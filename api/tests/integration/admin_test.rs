@@ -179,6 +179,51 @@ async fn test_update_user_duplicate_email() {
 }
 
 #[tokio::test]
+async fn test_create_user_duplicate_email_conflicts() {
+    let server = TestServer::start().await;
+    create_user(&server, "taken@test.com").await;
+
+    let resp = server
+        .admin_client()
+        .post_json(
+            "/api/v1/admin/users",
+            &serde_json::json!({"email": "taken@test.com", "password": "testpass123"}),
+        )
+        .await;
+    assert_eq!(resp.status, StatusCode::CONFLICT);
+    assert!(resp.text().contains("already"), "{}", resp.text());
+}
+
+/// A refused field leaves the whole update unapplied, not just the fields after it.
+#[tokio::test]
+async fn test_update_user_is_all_or_nothing() {
+    let server = TestServer::start().await;
+    let user_id = create_user(&server, "whole@test.com").await;
+    let admin = server.admin_client();
+    let url = format!("/api/v1/admin/users/{user_id}");
+
+    let resp = admin
+        .patch_json(
+            &url,
+            &serde_json::json!({
+                "email": "changed@test.com",
+                "display_name": "Changed",
+                "password": "short"
+            }),
+        )
+        .await;
+    assert_eq!(resp.status, StatusCode::BAD_REQUEST);
+
+    let users: Vec<Value> = admin.get("/api/v1/admin/users").await.json();
+    let user = users
+        .iter()
+        .find(|u| u["id"] == user_id.to_string())
+        .unwrap();
+    assert_eq!(user["email"], "whole@test.com");
+    assert_eq!(user["display_name"], Value::Null);
+}
+
+#[tokio::test]
 async fn test_update_user_not_found() {
     let server = TestServer::start().await;
 
@@ -477,6 +522,47 @@ async fn test_revoke_ingest_token() {
         )
         .await;
     resp.assert_status(StatusCode::UNAUTHORIZED);
+}
+
+#[tokio::test]
+async fn test_delete_ingest_token_only_once_revoked() {
+    let server = TestServer::start().await;
+    let admin = server.admin_client();
+    admin
+        .post_json(
+            "/api/v1/admin/ingest-tokens",
+            &serde_json::json!({"name": "old laptop"}),
+        )
+        .await
+        .assert_ok();
+    let tokens: Vec<Value> = admin.get("/api/v1/admin/ingest-tokens").await.json();
+    let id = tokens.iter().find(|t| t["name"] == "old laptop").unwrap()["id"]
+        .as_str()
+        .unwrap()
+        .to_string();
+    let url = format!("/api/v1/admin/ingest-tokens/{id}");
+
+    admin.delete(&url).await.assert_status(StatusCode::CONFLICT);
+    admin
+        .post_json(&format!("{url}/revoke"), &serde_json::json!({}))
+        .await
+        .assert_status(StatusCode::NO_CONTENT);
+    let viewer = create_user_client(&server, "viewer-tokens@test.com", "viewer").await;
+    viewer
+        .delete(&url)
+        .await
+        .assert_status(StatusCode::FORBIDDEN);
+
+    admin
+        .delete(&url)
+        .await
+        .assert_status(StatusCode::NO_CONTENT);
+    let tokens: Vec<Value> = admin.get("/api/v1/admin/ingest-tokens").await.json();
+    assert!(tokens.iter().all(|t| t["id"] != id.as_str()));
+    admin
+        .delete(&url)
+        .await
+        .assert_status(StatusCode::NOT_FOUND);
 }
 
 #[tokio::test]

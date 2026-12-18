@@ -41,7 +41,7 @@ const MAX_BUTTONS: usize = 5;
 const MAX_CHOICE_ID: usize = 100;
 const MAX_CITATIONS: usize = 5;
 
-const LOST: &str = "Something went wrong on my end and I lost that one — ask me again?";
+const LOST: &str = "Something went wrong on my end and I lost that one. Ask me again?";
 
 /// A tap has to mean the same thing as the sentence she would have typed, or a
 /// button is a second confirmation mechanism with its own bugs. These prefixes are
@@ -533,7 +533,7 @@ fn with_citations(
         .map(|s| {
             let title = linked_title(s, public_url, style);
             match (&s.description, s.year) {
-                (Some(d), _) if !d.is_empty() => format!("• {title} — {d}"),
+                (Some(d), _) if !d.is_empty() => format!("• {title}: {d}"),
                 (_, Some(y)) => format!("• {title} ({y})"),
                 _ => format!("• {title}"),
             }
@@ -606,7 +606,7 @@ mod tests {
         let choices = choices_from(&json!({
             "pending_confirmation": true,
             "confirm_token": "tok-1",
-            "say": "I'm about to get S24E01 — say go ahead, or stop if that's wrong.",
+            "say": "I'm about to get S24E01. Say go ahead, or stop if that's wrong.",
         }))
         .expect("a pending write is a question");
         assert_eq!(choices.choices.len(), 2);
@@ -733,7 +733,7 @@ mod tests {
         assert!(
             still_asking(
                 &choices,
-                "Which one did you mean — Last Seen (2026), or Seen (2021), or Seen (2018)?",
+                "Which one did you mean: Last Seen (2026), or Seen (2021), or Seen (2018)?",
             ),
             "an answer that lists them all is the question the card is for",
         );
@@ -761,7 +761,7 @@ mod tests {
         .expect("a pending write is a question");
         assert!(still_asking(
             &choices,
-            "I'm about to get season 2 of Law & Order — say go ahead.",
+            "I'm about to get season 2 of Law & Order. Say go ahead.",
         ));
     }
 
@@ -836,7 +836,7 @@ mod tests {
         let sources = two_sources();
         let body = with_citations("The Stand is here.", &sources, None, LinkStyle::AnglePipe);
         assert!(body.contains("The Stand is here."));
-        assert!(body.contains("• The Stand — Stephen King"), "{body}");
+        assert!(body.contains("• The Stand: Stephen King"), "{body}");
         assert!(
             !body.contains("Carrie"),
             "only what the answer named is cited: {body}"
@@ -863,7 +863,7 @@ mod tests {
         let sources = two_sources();
         assert_eq!(
             with_citations("The Stand is here.", &sources, None, LinkStyle::AnglePipe),
-            "The Stand is here.\n\n• The Stand — Stephen King"
+            "The Stand is here.\n\n• The Stand: Stephen King"
         );
         assert_eq!(
             with_citations(
@@ -872,7 +872,7 @@ mod tests {
                 None,
                 LinkStyle::AnglePipe
             ),
-            "A couple of King novels.\n\n• The Stand — Stephen King\n• Carrie (1974)"
+            "A couple of King novels.\n\n• The Stand: Stephen King\n• Carrie (1974)"
         );
         assert_eq!(
             with_citations("Nothing cited.", &[], None, LinkStyle::AnglePipe),
@@ -881,7 +881,7 @@ mod tests {
         );
         assert_eq!(
             with_citations("", &sources, None, LinkStyle::AnglePipe),
-            "• The Stand — Stephen King\n• Carrie (1974)"
+            "• The Stand: Stephen King\n• Carrie (1974)"
         );
     }
 
@@ -895,7 +895,7 @@ mod tests {
                 Some("https://kobbler.example.com"),
                 LinkStyle::AnglePipe
             ),
-            "A couple of King novels.\n\n• <https://kobbler.example.com/library/books/1|The Stand> — Stephen King\n• <https://kobbler.example.com/library/books/2|Carrie> (1974)"
+            "A couple of King novels.\n\n• <https://kobbler.example.com/library/books/1|The Stand>: Stephen King\n• <https://kobbler.example.com/library/books/2|Carrie> (1974)"
         );
     }
 
@@ -912,7 +912,7 @@ mod tests {
                 Some("https://kobbler.example.com"),
                 LinkStyle::Markdown
             ),
-            "A couple of King novels.\n\n• [The Stand](https://kobbler.example.com/library/books/1) — Stephen King\n• [Carrie](https://kobbler.example.com/library/books/2) (1974)"
+            "A couple of King novels.\n\n• [The Stand](https://kobbler.example.com/library/books/1): Stephen King\n• [Carrie](https://kobbler.example.com/library/books/2) (1974)"
         );
     }
 

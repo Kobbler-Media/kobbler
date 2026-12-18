@@ -1025,6 +1025,7 @@ async fn build_series_search(
         };
 
         let media_want = nats_jobs::MediaWant::TvEpisode {
+            absolute: None,
             show_name: s.title.clone(),
             season: season_identifier,
             episode: episode_identifier,
@@ -1234,6 +1235,7 @@ async fn resolve_imdb_tv_episode(
         };
 
         let media_want = nats_jobs::MediaWant::TvEpisode {
+            absolute: None,
             show_name: show.title,
             season: season_str,
             episode: episode_str,
@@ -1270,6 +1272,7 @@ async fn resolve_imdb_tv_episode(
         };
 
         let media_want = nats_jobs::MediaWant::TvEpisode {
+            absolute: None,
             alternate_titles: crate::wanted::alternate_titles::alternate_titles(
                 &result.title,
                 Vec::<String>::new(),
@@ -1308,6 +1311,7 @@ async fn resolve_imdb_tv_episode(
         };
 
         let media_want = nats_jobs::MediaWant::TvEpisode {
+            absolute: None,
             alternate_titles: crate::wanted::alternate_titles::alternate_titles(
                 &result.title,
                 Vec::<String>::new(),
@@ -1348,6 +1352,7 @@ async fn resolve_imdb_tv_episode(
     };
 
     let media_want = nats_jobs::MediaWant::TvEpisode {
+        absolute: None,
         show_name: imdb_id.to_string(),
         season: season_str,
         episode: episode_str,

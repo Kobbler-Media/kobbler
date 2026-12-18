@@ -345,6 +345,7 @@ pub async fn start_nats_worker(
         nats_publisher.clone(),
         search.clone(),
         gpu_lock.clone(),
+        job_events.clone(),
     )));
 
     // Transcript-based chapter detection handler
@@ -372,18 +373,21 @@ pub async fn start_nats_worker(
         pool.clone(),
         runtime_config.clone(),
         nats_publisher.clone(),
+        job_events.clone(),
     )));
 
     worker.register_handler(HandlerAdapter::new(BookCastBibleHandler::new(
         pool.clone(),
         runtime_config.clone(),
         nats_publisher.clone(),
+        job_events.clone(),
     )));
 
     worker.register_handler(HandlerAdapter::new(BookCastVoicesHandler::new(
         pool.clone(),
         runtime_config.clone(),
         storage_root.clone(),
+        job_events.clone(),
     )));
 
     worker.register_handler(HandlerAdapter::new(BookCastRenderHandler::new(
@@ -925,7 +929,7 @@ pub async fn start_nats_worker(
         WITH updated AS (
             UPDATE job_status
             SET status = 'failed',
-                error = 'Orphaned on startup — worker restarted',
+                error = 'Orphaned on startup, worker restarted',
                 completed_at = NOW()
             WHERE status = 'running'
             RETURNING 1
@@ -1220,7 +1224,7 @@ pub async fn start_scheduler(nats: NatsClient, shutdown_rx: watch::Receiver<bool
         std::time::Duration::from_secs(24 * 3600), // daily
     ));
 
-    // Person sync check - auto-wants credits for monitored people
+    // Person sync check - auto-wants credits for people whose new films are wanted
     scheduler.register(
         ScheduledJob::new(
             "person-sync-check",
@@ -1311,7 +1315,7 @@ pub async fn start_scheduler(nats: NatsClient, shutdown_rx: watch::Receiver<bool
         .run_immediately(),
     );
 
-    // TV monitor - checks monitored shows for new episodes
+    // TV monitor - refreshes library shows that are due and applies their wants
     scheduler.register(ScheduledJob::new(
         "tv-monitor",
         "kobbler",
@@ -1319,7 +1323,7 @@ pub async fn start_scheduler(nats: NatsClient, shutdown_rx: watch::Receiver<bool
         std::time::Duration::from_secs(3600), // hourly
     ));
 
-    // Sports monitor - checks monitored leagues for new events
+    // Sports monitor - refreshes library leagues that are due and applies their wants
     scheduler.register(ScheduledJob::new(
         "sports-monitor",
         "kobbler",

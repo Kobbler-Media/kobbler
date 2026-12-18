@@ -26,8 +26,8 @@ async fn create_sport_show(pool: &sqlx::PgPool) -> (Uuid, Uuid) {
 
     let season_id = Uuid::now_v7();
     sqlx::query(
-        r#"INSERT INTO tv_seasons (id, show_id, season_identifier, season_sort_order, is_monitored, is_special, auto_want_mode)
-           VALUES ($1, $2, '2026', 1, false, false, 'none')"#,
+        r#"INSERT INTO tv_seasons (id, show_id, season_identifier, season_sort_order, is_special, auto_want_mode)
+           VALUES ($1, $2, '2026', 1, false, 'none')"#,
     )
     .bind(season_id)
     .bind(show_id)

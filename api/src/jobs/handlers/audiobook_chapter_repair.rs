@@ -88,7 +88,7 @@ impl AudiobookChapterRepairHandler {
             let context = JobContext::for_entity(
                 "book",
                 book.book_id,
-                format!("Repairing chapters — {}", book.title),
+                format!("Repairing chapters: {}", book.title),
             )
             .with_display_opt(
                 crate::jobs::fetch_job_display(&self.pool, "book", book.book_id).await,

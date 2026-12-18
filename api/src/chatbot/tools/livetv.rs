@@ -441,7 +441,7 @@ pub async fn search_guide(ctx: &Ctx<'_>, args: &Value) -> ToolOutcome {
 
     if title.is_none() && genre.is_none() && arg_str(args, "channel").is_none() {
         return ToolOutcome::failed(
-            "livetv_search_guide needs at least a title, a genre or a channel — the whole \
+            "livetv_search_guide needs at least a title, a genre or a channel, the whole \
              48 hour guide is thousands of programmes",
         );
     }
@@ -574,7 +574,7 @@ pub async fn search_guide(ctx: &Ctx<'_>, args: &Value) -> ToolOutcome {
                      schedule and `duplicate_airings_suppressed` counts the airings of that same \
                      episode that would be wasted. Never schedule more than one airing of an \
                      episode. Ask the user about everything in `ask_about` and wait for an answer \
-                     before calling livetv_schedule_recording or livetv_create_series_rule — a \
+                     before calling livetv_schedule_recording or livetv_create_series_rule, a \
                      series on two channels, several showings, and 'this one or every week' are \
                      different requests. Use a guide_id from this result; never invent one.",
         }),
@@ -682,7 +682,7 @@ async fn empty(
         .unwrap_or_else(|| "that".to_string());
     let note = match total {
         0 => "There is no guide data at all yet, so I cannot tell what is on. Say the listings \
-              are missing — do not say nothing is on."
+              are missing. Do not say nothing is on."
             .to_string(),
         _ => format!(
             "The guide has listings but nothing matching '{what}' in the {} window. The guide only \
@@ -732,7 +732,7 @@ impl Plan {
 async fn plan(ctx: &Ctx<'_>, args: &Value, now: OffsetDateTime) -> Result<Plan, ToolOutcome> {
     let Some(guide_id) = arg_uuid(args, "guide_id") else {
         return Err(ToolOutcome::failed(
-            "livetv_schedule_recording needs a guide_id from a livetv_search_guide result — call \
+            "livetv_schedule_recording needs a guide_id from a livetv_search_guide result. Call \
              that first and use the guide_id it gives you",
         ));
     };
@@ -744,7 +744,7 @@ async fn plan(ctx: &Ctx<'_>, args: &Value, now: OffsetDateTime) -> Result<Plan, 
         }
         Ok(None) => {
             return Err(ToolOutcome::failed(
-                "that programme is no longer in the guide — search again and use a fresh guide_id",
+                "that programme is no longer in the guide. Search again and use a fresh guide_id",
             ));
         }
         Ok(Some(entry)) => entry,
@@ -755,7 +755,7 @@ async fn plan(ctx: &Ctx<'_>, args: &Value, now: OffsetDateTime) -> Result<Plan, 
         .map_err(ToolOutcome::failed)?;
     let Some(airing) = airings.iter().find(|a| a.guide_id == entry.id).cloned() else {
         return Err(ToolOutcome::failed(
-            "that programme has already dropped out of the guide window — search again",
+            "that programme has already dropped out of the guide window. Search again",
         ));
     };
 
@@ -826,7 +826,7 @@ fn clash_outcome(p: &Plan, now: OffsetDateTime, offset: UtcOffset) -> ToolOutcom
     let note = match alternative {
         Some(alt) => format!(
             "All {} tuners are already committed for that slot, so nothing has been scheduled. \
-             The same episode airs again on {} at {} and that slot is free — offer that instead, \
+             The same episode airs again on {} at {} and that slot is free. Offer that instead, \
              and call this again with its guide_id if they agree.",
             p.capacity,
             alt.channel_name,
@@ -868,7 +868,7 @@ pub async fn schedule_recording(ctx: &Ctx<'_>, args: &Value) -> ToolOutcome {
                 "scheduled": false,
                 "already_over": true,
                 "note": format!(
-                    "'{}' finished at {}. Broadcast TV cannot be recorded after the fact — say so, \
+                    "'{}' finished at {}. Broadcast TV cannot be recorded after the fact. Say so, \
                      and offer the next showing if the guide has one.",
                     proposed.airing.title,
                     spoken(proposed.airing.end_time, now, offset)
@@ -903,7 +903,7 @@ pub async fn schedule_recording(ctx: &Ctx<'_>, args: &Value) -> ToolOutcome {
                 "already_scheduled": true,
                 "recording_id": id,
                 "say": format!(
-                    "That one's already set to record — {} on {} at {}.",
+                    "That one's already set to record: {} on {} at {}.",
                     plan.airing.title,
                     plan.airing.channel_name,
                     spoken(plan.airing.start_time, now, offset)
@@ -980,7 +980,7 @@ pub async fn schedule_recording(ctx: &Ctx<'_>, args: &Value) -> ToolOutcome {
         n => format!(" I've skipped the other {n} airings of the same episode."),
     };
     let say = format!(
-        "That's set — {} on {} at {}.{dropped}",
+        "That's set: {} on {} at {}.{dropped}",
         row.title, plan.airing.channel_name, starts
     );
     ToolOutcome::ok(
@@ -1076,7 +1076,7 @@ pub async fn create_series_rule(ctx: &Ctx<'_>, args: &Value) -> ToolOutcome {
 
     let Some(guide_id) = arg_uuid(args, "guide_id") else {
         return ToolOutcome::failed(
-            "livetv_create_series_rule needs a guide_id from a livetv_search_guide result — one \
+            "livetv_create_series_rule needs a guide_id from a livetv_search_guide result, one \
              airing of the series the rule is about",
         );
     };
@@ -1084,7 +1084,7 @@ pub async fn create_series_rule(ctx: &Ctx<'_>, args: &Value) -> ToolOutcome {
         Err(e) => return ToolOutcome::failed(format!("could not read the guide: {e}")),
         Ok(None) => {
             return ToolOutcome::failed(
-                "that programme is no longer in the guide — search again and use a fresh guide_id",
+                "that programme is no longer in the guide. Search again and use a fresh guide_id",
             );
         }
         Ok(Some(entry)) => entry,
@@ -1111,7 +1111,7 @@ pub async fn create_series_rule(ctx: &Ctx<'_>, args: &Value) -> ToolOutcome {
     };
     let Some(airing) = airings.iter().find(|a| a.guide_id == entry.id).cloned() else {
         return ToolOutcome::failed(
-            "that airing has dropped out of the guide window — search again and use a fresh guide_id",
+            "that airing has dropped out of the guide window. Search again and use a fresh guide_id",
         );
     };
 
@@ -1175,7 +1175,7 @@ pub async fn create_series_rule(ctx: &Ctx<'_>, args: &Value) -> ToolOutcome {
         .count();
 
     let target = format!(
-        "{} {} — {} in the next 48 hours, skipping {suppressed} duplicate airing(s)",
+        "{} {}: {} in the next 48 hours, skipping {suppressed} duplicate airing(s)",
         match new_only {
             true => format!("every new episode of {}", entry.title),
             false => format!("every episode of {}", entry.title),
@@ -1248,7 +1248,7 @@ pub async fn create_series_rule(ctx: &Ctx<'_>, args: &Value) -> ToolOutcome {
             "queued_now": queued,
             "duplicate_airings_suppressed": suppressed,
             "say": format!(
-                "Done — I'll record {} {}, and I've queued {queued} of them from the next 48 hours.",
+                "Done. I'll record {} {}, and I've queued {queued} of them from the next 48 hours.",
                 match new_only {
                     true => format!("every new episode of {}", rule.title),
                     false => format!("every episode of {}", rule.title),
@@ -1380,7 +1380,7 @@ pub async fn cancel(ctx: &Ctx<'_>, args: &Value) -> ToolOutcome {
         return disable_rule(ctx, id).await;
     }
     ToolOutcome::failed(
-        "livetv_cancel needs a recording_id or a rule_id from a livetv_list_recordings result — \
+        "livetv_cancel needs a recording_id or a rule_id from a livetv_list_recordings result, \
          call that first and use an id it gives you",
     )
 }
@@ -1390,7 +1390,7 @@ async fn cancel_recording(ctx: &Ctx<'_>, id: Uuid) -> ToolOutcome {
         Err(e) => return ToolOutcome::failed(format!("could not read that recording: {e}")),
         Ok(None) => {
             return ToolOutcome::failed(
-                "there is no recording with that id — call livetv_list_recordings and use an id \
+                "there is no recording with that id. Call livetv_list_recordings and use an id \
                  from it",
             );
         }
@@ -1405,7 +1405,7 @@ async fn cancel_recording(ctx: &Ctx<'_>, id: Uuid) -> ToolOutcome {
                 "cancelled": false,
                 "status": row.status,
                 "say": format!(
-                    "'{}' is already {} — there's nothing queued to cancel. Deleting a finished \
+                    "'{}' is already {}, so there's nothing queued to cancel. Deleting a finished \
                      recording isn't something I do from here.",
                     row.title, row.status
                 ),
@@ -1448,7 +1448,7 @@ async fn cancel_recording(ctx: &Ctx<'_>, id: Uuid) -> ToolOutcome {
             "title": row.title,
             "was_in_progress": was_recording,
             "say": match was_recording {
-                true => format!("Stopped recording {} — what it captured so far is kept.", row.title),
+                true => format!("Stopped recording {}. What it captured so far is kept.", row.title),
                 false => format!("Dropped the recording of {}.", row.title),
             },
         }),
@@ -1470,7 +1470,7 @@ async fn disable_rule(ctx: &Ctx<'_>, id: Uuid) -> ToolOutcome {
         Err(e) => return ToolOutcome::failed(format!("that rule could not be turned off: {e}")),
         Ok(None) => {
             return ToolOutcome::failed(
-                "there is no series rule with that id — call livetv_list_recordings and use a \
+                "there is no series rule with that id. Call livetv_list_recordings and use a \
                  rule_id from it",
             );
         }
@@ -1494,12 +1494,12 @@ async fn disable_rule(ctx: &Ctx<'_>, id: Uuid) -> ToolOutcome {
             "say": match queued {
                 0 => format!("Turned off the series recording for {}.", rule.title),
                 1 => format!(
-                    "Turned off the series recording for {} — one episode is still queued from \
+                    "Turned off the series recording for {}. One episode is still queued from \
                      before, say the word and I'll drop that too.",
                     rule.title
                 ),
                 n => format!(
-                    "Turned off the series recording for {} — {n} episodes are still queued from \
+                    "Turned off the series recording for {}. {n} episodes are still queued from \
                      before, say the word and I'll drop those too.",
                     rule.title
                 ),

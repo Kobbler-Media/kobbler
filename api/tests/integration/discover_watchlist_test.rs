@@ -51,17 +51,15 @@ async fn a_discover_show_lands_on_the_watchlist_without_wanting_anything() {
     assert_eq!(media_type, "show");
     assert_eq!(watchlist_ids(&server).await, vec![show_id.to_string()]);
 
-    let (monitored, mode): (bool, String) =
-        sqlx::query_as("SELECT is_monitored, auto_want_mode FROM tv_shows WHERE id = $1")
-            .bind(show_id)
-            .fetch_one(&server.pool)
-            .await
-            .unwrap();
-    assert!(
-        !monitored,
-        "a show kept to stream later must not be monitored"
+    let mode: String = sqlx::query_scalar("SELECT auto_want_mode FROM tv_shows WHERE id = $1")
+        .bind(show_id)
+        .fetch_one(&server.pool)
+        .await
+        .unwrap();
+    assert_eq!(
+        mode, "none",
+        "a show kept to stream later must not want anything"
     );
-    assert_eq!(mode, "none");
 
     let wanted: i64 = sqlx::query_scalar(
         "SELECT COUNT(*) FROM tv_episodes te JOIN tv_seasons ts ON ts.id = te.season_id
@@ -96,23 +94,19 @@ async fn adding_twice_reuses_the_library_row_and_leaves_its_settings_alone() {
     let client = server.admin_client();
 
     let (_, first) = add(&client, &show_body()).await;
-    sqlx::query(
-        "UPDATE tv_shows SET is_monitored = TRUE, auto_want_mode = 'new_only' WHERE id = $1",
-    )
-    .bind(first)
-    .execute(&server.pool)
-    .await
-    .unwrap();
+    sqlx::query("UPDATE tv_shows SET auto_want_mode = 'new_only' WHERE id = $1")
+        .bind(first)
+        .execute(&server.pool)
+        .await
+        .unwrap();
     let (_, second) = add(&client, &show_body()).await;
     assert_eq!(first, second);
 
-    let (monitored, mode): (bool, String) =
-        sqlx::query_as("SELECT is_monitored, auto_want_mode FROM tv_shows WHERE id = $1")
-            .bind(first)
-            .fetch_one(&server.pool)
-            .await
-            .unwrap();
-    assert!(monitored);
+    let mode: String = sqlx::query_scalar("SELECT auto_want_mode FROM tv_shows WHERE id = $1")
+        .bind(first)
+        .fetch_one(&server.pool)
+        .await
+        .unwrap();
     assert_eq!(mode, "new_only");
     assert_eq!(watchlist_ids(&server).await, vec![first.to_string()]);
 }

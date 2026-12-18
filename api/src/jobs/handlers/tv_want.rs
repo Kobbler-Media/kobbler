@@ -235,6 +235,9 @@ impl JobHandler for TvWantHandler {
 
             let mut episodes_needed = Vec::new();
             let mut episode_map: HashMap<String, Uuid> = HashMap::new();
+            let absolutes = tv_episodes::absolute_numbers(&self.pool, payload.show_id)
+                .await
+                .unwrap_or_default();
 
             // Kobload handles air_date filtering (with its air_date - 1 logic),
             // so we send all episodes and let kobload decide when to search.
@@ -259,6 +262,7 @@ impl JobHandler for TvWantHandler {
                     (Some(false), None)
                 };
                 episodes_needed.push(nats_jobs::EpisodeRef {
+                    absolute: absolutes.get(&ep.id).copied(),
                     season: season.season_identifier.clone(),
                     episode: ep.episode_identifier.clone(),
                     sort_order: Some(ep.episode_sort_order),
@@ -392,6 +396,9 @@ impl JobHandler for TvWantHandler {
 
             let mut episodes_needed = Vec::new();
             let mut episode_map: HashMap<String, Uuid> = HashMap::new();
+            let absolutes = tv_episodes::absolute_numbers(&self.pool, payload.show_id)
+                .await
+                .unwrap_or_default();
 
             // Kobload handles air_date filtering (with its air_date - 1 logic),
             // so we send all episodes and let kobload decide when to search.
@@ -416,6 +423,7 @@ impl JobHandler for TvWantHandler {
                     (Some(false), None)
                 };
                 episodes_needed.push(nats_jobs::EpisodeRef {
+                    absolute: absolutes.get(&ep.id).copied(),
                     season: season.season_identifier.clone(),
                     episode: ep.episode_identifier.clone(),
                     sort_order: Some(ep.episode_sort_order),

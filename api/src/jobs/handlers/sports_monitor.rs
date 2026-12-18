@@ -1,7 +1,9 @@
-//! Sports monitor job handler - checks monitored leagues for new events.
+//! Sports monitor job: keeps library leagues' events fresh from TheSportsDB and
+//! applies each league's want.
 //!
-//! Scheduled job that fetches latest season data from TheSportsDB for
-//! monitored sport leagues, upserts new events, and applies auto_want_mode.
+//! Runs hourly; which leagues are fetched on a run is decided by
+//! `tv_shows::list_due_for_refresh` (a league that wants something is due every
+//! run, since its fixtures move).
 
 use crate::LibraryEvent;
 use crate::jobs::worker::JobHandler;
@@ -17,7 +19,7 @@ use tokio_util::sync::CancellationToken;
 use tracing::{info, warn};
 use uuid::Uuid;
 
-/// Handler for monitoring sport leagues and syncing new events from TheSportsDB.
+/// Handler for refreshing sport leagues and syncing new events from TheSportsDB.
 pub struct SportsMonitorHandler {
     pool: PgPool,
     nats_publisher: Publisher,
@@ -56,18 +58,16 @@ impl JobHandler for SportsMonitorHandler {
     ) -> JobResult<Value> {
         info!(job_id = %job_id, "Running sports monitor job");
 
-        let monitored = tv_shows::list_monitored(&self.pool).await.map_err(|e| {
-            JobError::ExecutionFailed(format!("Failed to list monitored shows: {}", e))
-        })?;
+        let due = tv_shows::list_due_for_refresh(&self.pool)
+            .await
+            .map_err(|e| JobError::ExecutionFailed(format!("Failed to list due leagues: {e}")))?;
 
-        // Only process sport leagues
-        let sport_leagues: Vec<_> = monitored
+        let sport_leagues: Vec<_> = due
             .into_iter()
-            .filter(|s| s.content_category == "sport")
+            .filter(|s| s.content_category == "sport" && s.identifiers.get("thesportsdb").is_some())
             .collect();
 
         if sport_leagues.is_empty() {
-            info!("No monitored sport leagues, nothing to do");
             return Ok(json!({ "leagues_checked": 0, "events_wanted": 0 }));
         }
 
@@ -93,9 +93,12 @@ impl JobHandler for SportsMonitorHandler {
                         league_id = %league.id,
                         league_title = %league.title,
                         error = %e,
-                        "Failed to process monitored league"
+                        "Failed to refresh league"
                     );
                     errors.push(format!("{}: {}", league.title, e));
+                    // Backs off to the league's normal interval instead of
+                    // failing again on every run.
+                    let _ = tv_shows::mark_refreshed(&self.pool, league.id, None).await;
                 }
             }
         }
@@ -124,7 +127,7 @@ impl JobHandler for SportsMonitorHandler {
 impl SportsMonitorHandler {
     async fn process_league(
         &self,
-        league: &tv_shows::MonitoredShow,
+        league: &tv_shows::LibraryShow,
         registry: &VideoProviderRegistry,
     ) -> Result<u32, String> {
         let provider_id = league
@@ -162,7 +165,6 @@ impl SportsMonitorHandler {
                     images: None,
                     air_date: None,
                     episode_count: season_summary.episode_count.map(|c| c as i32),
-                    is_monitored: true,
                     is_special: false,
                     auto_want_mode: "inherit".to_string(),
                 },
@@ -178,7 +180,7 @@ impl SportsMonitorHandler {
                 Ok(d) => d,
                 Err(crate::video_metadata::VideoProviderError::RateLimited) => {
                     // Abort — continuing will just hit more 429s. Return error
-                    // so the monitor can move on to the next league or retry.
+                    // so the job can move on to the next league or retry.
                     return Err(format!(
                         "Rate limited while fetching season {season_id_str} events"
                     ));
@@ -253,12 +255,16 @@ impl SportsMonitorHandler {
             events_wanted += wanted;
         }
 
+        tv_shows::mark_refreshed(&self.pool, league.id, show_details.status.clone())
+            .await
+            .map_err(|e| format!("Failed to record refresh: {e}"))?;
+
         Ok(events_wanted)
     }
 
     async fn apply_auto_want(
         &self,
-        league: &tv_shows::MonitoredShow,
+        league: &tv_shows::LibraryShow,
         season_id: Uuid,
         effective_mode: &str,
     ) -> Result<u32, String> {
@@ -280,7 +286,7 @@ impl SportsMonitorHandler {
 
     async fn want_newly_aired(
         &self,
-        league: &tv_shows::MonitoredShow,
+        league: &tv_shows::LibraryShow,
         season_id: Uuid,
     ) -> Result<u32, String> {
         let now = time::OffsetDateTime::now_utc().date();
@@ -343,7 +349,7 @@ impl SportsMonitorHandler {
 
     async fn want_all_missing(
         &self,
-        league: &tv_shows::MonitoredShow,
+        league: &tv_shows::LibraryShow,
         season_id: Uuid,
     ) -> Result<u32, String> {
         let missing = tv_episodes::list_missing(&self.pool, season_id)
@@ -379,7 +385,7 @@ impl SportsMonitorHandler {
 
     async fn want_fill_gaps(
         &self,
-        league: &tv_shows::MonitoredShow,
+        league: &tv_shows::LibraryShow,
         season_id: Uuid,
     ) -> Result<u32, String> {
         let all_episodes = tv_episodes::list_by_season(&self.pool, season_id)

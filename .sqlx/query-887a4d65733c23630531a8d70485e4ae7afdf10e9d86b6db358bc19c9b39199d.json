@@ -1,0 +1,12 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "DELETE FROM metadata_cache\n         WHERE expires_at < NOW() - CASE WHEN etag IS NULL THEN INTERVAL '0' ELSE INTERVAL '90 days' END",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": []
+    },
+    "nullable": []
+  },
+  "hash": "887a4d65733c23630531a8d70485e4ae7afdf10e9d86b6db358bc19c9b39199d"
+}

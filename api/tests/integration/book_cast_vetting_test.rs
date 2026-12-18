@@ -45,6 +45,7 @@ pub(crate) struct Rig {
     pub(crate) book_id: Uuid,
     pub(crate) admin_id: Uuid,
     pub(crate) lines: HashMap<String, (i32, i32)>,
+    chapters: i32,
 }
 
 fn quotes(text: &str) -> Vec<(i32, i32, String, String)> {
@@ -69,6 +70,11 @@ fn quotes(text: &str) -> Vec<(i32, i32, String, String)> {
 }
 
 pub(crate) async fn rig() -> Rig {
+    rig_with(CHAPTERS).await
+}
+
+/// The same cast over another book: every quote needs a "said <speaker>" after it.
+pub(crate) async fn rig_with(chapters: &[(&str, &[&str])]) -> Rig {
     let server = TestServer::start_api_only().await;
     let tts = MockServer::start().await;
     Mock::given(method("POST"))
@@ -106,7 +112,7 @@ pub(crate) async fn rig() -> Rig {
         &server,
         book_id,
         epub_with(
-            &CHAPTERS
+            &chapters
                 .iter()
                 .map(|(title, paragraphs)| chapter_xhtml(title, paragraphs))
                 .collect::<Vec<_>>(),
@@ -143,7 +149,7 @@ pub(crate) async fn rig() -> Rig {
         .await
         .unwrap();
     let mut lines = HashMap::new();
-    for (chapter_index, (title, _)) in CHAPTERS.iter().enumerate() {
+    for (chapter_index, (title, _)) in chapters.iter().enumerate() {
         let own: Vec<_> = segments
             .iter()
             .filter(|s| s.chapter_title.as_deref() == Some(*title))
@@ -248,6 +254,7 @@ pub(crate) async fn rig() -> Rig {
         book_id,
         admin_id,
         lines,
+        chapters: chapters.len() as i32,
     }
 }
 
@@ -303,7 +310,7 @@ impl Rig {
 
     pub(crate) async fn line(&self, text: &str) -> Value {
         let (segment_index, span_start) = self.lines[text];
-        for n in 0..CHAPTERS.len() as i32 {
+        for n in 0..self.chapters {
             if let Some(l) = self
                 .chapter(n)
                 .await

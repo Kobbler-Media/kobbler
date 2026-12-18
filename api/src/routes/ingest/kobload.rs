@@ -1364,7 +1364,13 @@ async fn ingest_single_book(
                     .map(sanitize_filename)
                     .unwrap_or_else(|| format!("kobload-{}", download_id))
             });
-        let file_name = format!("{}.{}", base_name, ebook.extension);
+        // Parts of a multi-file audiobook would all get the title's name and
+        // overwrite one another, so each keeps its own.
+        let file_name = if ebook.is_audiobook() && ebooks.len() > 1 {
+            sanitize_filename(ebook.filename())
+        } else {
+            format!("{}.{}", base_name, ebook.extension)
+        };
         let file_path = target_dir.join(format!("{}-{}", download_id, file_name));
 
         // Download the file
@@ -1715,6 +1721,8 @@ async fn ingest_single_book(
         let runtime_config = state.runtime_config.clone();
         let ingest_ids = all_ingest_ids.clone();
         let extra_audio = std::mem::take(&mut extra_audio_paths);
+        let extra_audio_provenance =
+            build_source_provenance(download_id, release_info, download_url);
         tokio::spawn(async move {
             // Process first file — creates the book
             let first_id = ingest_ids[0];
@@ -1786,6 +1794,7 @@ async fn ingest_single_book(
                                 file_path: dest_path.to_string_lossy().to_string(),
                                 file_size,
                                 source_type: Some("kobload".to_string()),
+                                source_metadata: Some(extra_audio_provenance.clone()),
                                 ..Default::default()
                             },
                         )
@@ -3099,6 +3108,12 @@ async fn ingest_tv_season(
         .or_else(|| resolved.show_title().map(String::from))
         .unwrap_or_else(|| "Unknown Show".to_string());
     let show_year = show_row.as_ref().and_then(|s| s.year).map(|y| y as u32);
+    let absolutes = match show_id {
+        Some(id) => tv_episodes::absolute_numbers(&state.pool, id)
+            .await
+            .unwrap_or_default(),
+        None => HashMap::new(),
+    };
 
     let season_identifier = tv_seasons::get(&state.pool, season_id)
         .await
@@ -3457,6 +3472,25 @@ async fn ingest_tv_season(
                 "Using release_info.matched_target (scene episode) for episode identification"
             );
             vec![tvdb_episode]
+        } else if let Some(abs) = file
+            .classification
+            .as_ref()
+            .and_then(|c| c.parsed.as_ref())
+            .and_then(|parsed| parsed.as_tv())
+            .filter(|tv| tv.episodes.is_empty())
+            .and_then(|tv| tv.absolute_episode)
+            && let Some(ep_num) = episode_map
+                .iter()
+                .find(|(_, id)| absolutes.get(id) == Some(&abs))
+                .and_then(|(identifier, _)| identifier.parse::<u32>().ok())
+        {
+            tracing::info!(
+                filename = %file.filename(),
+                absolute = abs,
+                episode = ep_num,
+                "Absolute episode number mapped onto the season"
+            );
+            vec![ep_num]
         } else {
             tracing::error!(
                 filename = %file.filename(),
@@ -3465,7 +3499,7 @@ async fn ingest_tv_season(
                 has_release_info = payload.release_info.is_some(),
                 video_file_count = video_file_count,
                 episode_map_len = episode_map.len(),
-                "No structured episode data from Kobload — cannot determine which episode this file belongs to"
+                "No structured episode data from Kobload, cannot determine which episode this file belongs to"
             );
             note_failure(
                 &mut last_failure,

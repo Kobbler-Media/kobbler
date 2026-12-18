@@ -14,7 +14,9 @@ use async_trait::async_trait;
 use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
 use sqlx::{PgPool, Row};
-use std::path::Path;
+use std::collections::HashSet;
+use std::os::unix::fs::MetadataExt;
+use std::path::{Path, PathBuf};
 use std::sync::Arc;
 use tokio::sync::Semaphore;
 use tokio_util::sync::CancellationToken;
@@ -73,7 +75,43 @@ struct BookMeta {
 enum RenameOutcome {
     Renamed,
     AlreadyCorrect,
+    /// Another file already holds, or earlier in this run took, the target name.
+    Collision,
     Error,
+}
+
+/// What one run has decided so far, and what it reports back.
+#[derive(Default)]
+struct Plan {
+    claimed: HashSet<PathBuf>,
+    changes: Vec<Value>,
+    collided: Vec<Value>,
+}
+
+const MAX_REPORTED: usize = 200;
+
+impl Plan {
+    fn record(list: &mut Vec<Value>, from: &str, to: &str, unconfirmed: bool) {
+        if list.len() < MAX_REPORTED {
+            let mut entry = json!({"from": from, "to": to});
+            if unconfirmed {
+                entry["unconfirmed"] = json!(true);
+            }
+            list.push(entry);
+        }
+    }
+}
+
+/// Whether `target` already holds a file other than `source`. A case-only rename on a
+/// case-insensitive filesystem finds the source itself there.
+async fn occupied(target: &Path, source: &str) -> bool {
+    let Ok(there) = tokio::fs::symlink_metadata(target).await else {
+        return false;
+    };
+    match tokio::fs::symlink_metadata(source).await {
+        Ok(src) => (src.dev(), src.ino()) != (there.dev(), there.ino()),
+        Err(_) => true,
+    }
 }
 
 /// Process a single file: compute target path, optionally rename on disk, update DB.
@@ -86,25 +124,30 @@ async fn process_rename(
     ctx: NamingContext,
     dry_run: bool,
     unconfirmed: bool,
-    changes: &mut Vec<Value>,
-    max_changes: usize,
+    plan: &mut Plan,
 ) -> RenameOutcome {
     let target = media_root_naming::compute_target_path(root_path, template, &ctx);
     let target_str = target.to_string_lossy().to_string();
+    let first_claim = plan.claimed.insert(target.clone());
 
     if target_str == file.file_path {
         return RenameOutcome::AlreadyCorrect;
     }
 
+    if !first_claim || occupied(&target, &file.file_path).await {
+        warn!(from = %file.file_path, to = %target_str, "Target name taken, leaving file in place");
+        Plan::record(
+            &mut plan.collided,
+            &file.file_path,
+            &target_str,
+            unconfirmed,
+        );
+        return RenameOutcome::Collision;
+    }
+
     if dry_run {
         info!(from = %file.file_path, to = %target_str, "Would rename (dry run)");
-        if changes.len() < max_changes {
-            let mut entry = json!({"from": &file.file_path, "to": &target_str});
-            if unconfirmed {
-                entry["unconfirmed"] = json!(true);
-            }
-            changes.push(entry);
-        }
+        Plan::record(&mut plan.changes, &file.file_path, &target_str, unconfirmed);
         return RenameOutcome::Renamed;
     }
 
@@ -191,9 +234,8 @@ impl JobHandler for MediaRootReorganizeHandler {
         let mut renamed = 0u64;
         let mut already_correct = 0u64;
         let mut errors = 0u64;
-
-        const MAX_CHANGES: usize = 200;
-        let mut changes: Vec<Value> = Vec::new();
+        let mut collisions = 0u64;
+        let mut plan = Plan::default();
 
         // Process confirmed (added) files
         let mut offset = 0i64;
@@ -258,13 +300,13 @@ impl JobHandler for MediaRootReorganizeHandler {
                     ctx,
                     payload.dry_run,
                     false,
-                    &mut changes,
-                    MAX_CHANGES,
+                    &mut plan,
                 )
                 .await
                 {
                     RenameOutcome::Renamed => renamed += 1,
                     RenameOutcome::AlreadyCorrect => already_correct += 1,
+                    RenameOutcome::Collision => collisions += 1,
                     RenameOutcome::Error => errors += 1,
                 }
             }
@@ -342,13 +384,13 @@ impl JobHandler for MediaRootReorganizeHandler {
                             ctx,
                             payload.dry_run,
                             true,
-                            &mut changes,
-                            MAX_CHANGES,
+                            &mut plan,
                         )
                         .await
                         {
                             RenameOutcome::Renamed => renamed_unconfirmed += 1,
                             RenameOutcome::AlreadyCorrect => already_correct_unconfirmed += 1,
+                            RenameOutcome::Collision => collisions += 1,
                             RenameOutcome::Error => errors_unconfirmed += 1,
                         }
                     }
@@ -361,6 +403,7 @@ impl JobHandler for MediaRootReorganizeHandler {
         let total = renamed
             + already_correct
             + errors
+            + collisions
             + renamed_unconfirmed
             + already_correct_unconfirmed
             + errors_unconfirmed;
@@ -371,6 +414,7 @@ impl JobHandler for MediaRootReorganizeHandler {
             renamed_unconfirmed = renamed_unconfirmed,
             already_correct = already_correct + already_correct_unconfirmed,
             errors = errors + errors_unconfirmed,
+            collisions = collisions,
             total = total,
             dry_run = payload.dry_run,
             include_unconfirmed = payload.include_unconfirmed,
@@ -382,6 +426,8 @@ impl JobHandler for MediaRootReorganizeHandler {
             "renamed_unconfirmed": renamed_unconfirmed,
             "already_correct": already_correct + already_correct_unconfirmed,
             "errors": errors + errors_unconfirmed,
+            "collisions": collisions,
+            "collided": plan.collided,
             "total": total,
             "dry_run": payload.dry_run,
             "include_unconfirmed": payload.include_unconfirmed,
@@ -389,8 +435,8 @@ impl JobHandler for MediaRootReorganizeHandler {
 
         if payload.dry_run {
             let total_renamed = renamed + renamed_unconfirmed;
-            let truncated = total_renamed as usize > changes.len();
-            result["changes"] = json!(changes);
+            let truncated = total_renamed as usize > plan.changes.len();
+            result["changes"] = json!(plan.changes);
             result["truncated"] = json!(truncated);
         }
 

@@ -1,0 +1,14 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "UPDATE audiobook_files SET file_index = -(file_index + 1) WHERE book_id = $1",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Uuid"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "4b043c98afa60188b3452a5c95e439224d044423df58890c1033db52f9cf40ec"
+}

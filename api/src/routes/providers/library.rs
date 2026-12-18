@@ -367,6 +367,7 @@ async fn build_media_want(
             (Some(false), None)
         };
         episodes_needed.push(nats_jobs::EpisodeRef {
+            absolute: None,
             season: season.season_identifier.clone(),
             episode: ep.episode_identifier.clone(),
             sort_order: Some(ep.episode_sort_order),

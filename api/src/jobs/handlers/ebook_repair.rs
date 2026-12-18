@@ -244,7 +244,7 @@ impl EbookRepairHandler {
                 let context = JobContext::for_entity(
                     "book",
                     *book_id,
-                    format!("Re-converting ebook — {title}"),
+                    format!("Re-converting ebook: {title}"),
                 );
                 if let Err(e) = crate::jobs::enqueue(
                     &self.pool,

@@ -195,7 +195,7 @@ impl MeiliState {
         let livetv_channels_index = client.index(indexes::LIVETV_CHANNELS);
         // IPTV_EPG and LIVETV_GUIDE are intentionally excluded from unified search —
         // scheduled programmes create too much noise. Still searchable in the guides.
-        let settings_index = client.index(indexes::SETTINGS);
+        // Settings have their own role-filtered search (search_settings).
 
         for index in [
             &authors_index,
@@ -203,7 +203,6 @@ impl MeiliState {
             &genres_index,
             &pages_index,
             &commands_index,
-            &settings_index,
             &people_index,
             &iptv_channels_index,
             &livetv_channels_index,
@@ -325,9 +324,6 @@ impl MeiliState {
                         .ok()
                         .map(SearchHit::LivetvGuide)
                 }
-                indexes::SETTINGS => serde_json::from_value::<SettingDocument>(hit.result.clone())
-                    .ok()
-                    .map(SearchHit::Setting),
                 _ => None,
             };
 
@@ -402,8 +398,8 @@ impl MeiliState {
     ) -> Option<String> {
         let mut parts = vec![];
 
-        if let Some(val) = filters.is_monitored {
-            parts.push(format!("is_monitored = {}", val));
+        if let Some(val) = filters.wanting {
+            parts.push(format!("wanting = {}", val));
         }
 
         if let Some(uuid) = uuid_filter {
@@ -424,8 +420,8 @@ impl MeiliState {
     ) -> Option<String> {
         let mut parts = vec![];
 
-        if let Some(val) = filters.is_monitored {
-            parts.push(format!("is_monitored = {}", val));
+        if let Some(val) = filters.wanting {
+            parts.push(format!("wanting = {}", val));
         }
 
         if let Some(uuid) = uuid_filter {
@@ -472,8 +468,8 @@ impl MeiliState {
     ) -> Option<String> {
         let mut parts = vec![];
 
-        if let Some(val) = filters.is_monitored {
-            parts.push(format!("is_monitored = {}", val));
+        if let Some(val) = filters.wanting {
+            parts.push(format!("wanting = {}", val));
         }
 
         if let Some(ref status) = filters.status {
@@ -1031,6 +1027,23 @@ impl SearchBackend for MeiliState {
             .collect();
 
         Ok(ids)
+    }
+
+    async fn search_settings(
+        &self,
+        query: &str,
+        include_admin: bool,
+        limit: usize,
+    ) -> Result<Vec<SettingDocument>, SearchError> {
+        let (client, _url) = self.get_client().await;
+        let index = client.index(indexes::SETTINGS);
+        let mut search = index.search();
+        search.with_query(query).with_limit(limit);
+        if !include_admin {
+            search.with_filter("admin_only = false");
+        }
+        let result = search.execute::<SettingDocument>().await?;
+        Ok(result.hits.into_iter().map(|h| h.result).collect())
     }
 
     async fn get_available_book_letters(
@@ -1990,7 +2003,7 @@ impl SearchBackend for MeiliState {
             .set_settings(
                 &meilisearch_sdk::settings::Settings::new()
                     .with_searchable_attributes(["name"])
-                    .with_filterable_attributes(["is_monitored", "id"])
+                    .with_filterable_attributes(["wanting", "id"])
                     .with_sortable_attributes(["name", "book_count"])
                     .with_synonyms(synonyms.clone())
                     .with_non_separation_tokens(["&"]),
@@ -2007,7 +2020,7 @@ impl SearchBackend for MeiliState {
             .set_settings(
                 &meilisearch_sdk::settings::Settings::new()
                     .with_searchable_attributes(["name"])
-                    .with_filterable_attributes(["is_monitored", "id"])
+                    .with_filterable_attributes(["wanting", "id"])
                     .with_sortable_attributes(["name", "book_count"])
                     .with_synonyms(synonyms.clone())
                     .with_non_separation_tokens(["&"]),
@@ -2068,18 +2081,24 @@ impl SearchBackend for MeiliState {
                 &meilisearch_sdk::settings::Settings::new()
                     .with_searchable_attributes([
                         "label",
-                        "description",
                         "aliases",
-                        "page_label",
-                        "field_name",
+                        "section_title",
+                        "group_label",
+                        "help",
+                        "key",
                     ])
-                    .with_sortable_attributes(["label"]),
+                    .with_filterable_attributes(["admin_only"]),
             )
             .await?;
         info!(
             task_uid = settings_task.task_uid,
             "Settings index settings updated"
         );
+        // The catalogue is compiled in, so every start (and every reconnect) brings
+        // the index up to date. Upsert only: a full reindex clears removed entries.
+        settings_index
+            .add_or_replace(crate::settings_catalog::documents(), Some("id"))
+            .await?;
 
         // Configure movies index
         let movies_index = client.index(indexes::MOVIES);
@@ -2115,7 +2134,7 @@ impl SearchBackend for MeiliState {
                 &meilisearch_sdk::settings::Settings::new()
                     .with_searchable_attributes(["title", "genres", "network"])
                     .with_filterable_attributes([
-                        "is_monitored",
+                        "wanting",
                         "status",
                         "first_letter",
                         "id",
@@ -2147,7 +2166,7 @@ impl SearchBackend for MeiliState {
                         "season_title",
                         "season_code",
                     ])
-                    .with_filterable_attributes(["show_id", "is_monitored", "is_special", "id"])
+                    .with_filterable_attributes(["show_id", "is_special", "id"])
                     .with_sortable_attributes(["display_title"])
                     .with_synonyms(synonyms.clone())
                     .with_non_separation_tokens(["&"]),

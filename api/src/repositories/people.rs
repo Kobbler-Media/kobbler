@@ -1,7 +1,7 @@
 //! People repository operations (actors, directors, crew).
 
 use super::Result;
-use crate::images::ImageMap;
+use crate::images::{ImageEntry, ImageMap};
 use serde_json::Value;
 use sqlx::{Executor, PgPool, Postgres};
 use time::OffsetDateTime;
@@ -36,9 +36,8 @@ pub struct PersonRow {
     pub death_date: Option<time::Date>,
     pub created_at: OffsetDateTime,
     pub updated_at: OffsetDateTime,
-    pub is_monitored: bool,
     pub auto_want_mode: String,
-    pub monitoring_started_at: Option<OffsetDateTime>,
+    pub want_since: Option<OffsetDateTime>,
     pub last_metadata_refresh_at: Option<OffsetDateTime>,
     pub next_metadata_refresh_at: Option<OffsetDateTime>,
     pub metadata_refresh_interval_hours: i32,
@@ -63,9 +62,8 @@ fn row_to_person(
     death_date: Option<time::Date>,
     created_at: OffsetDateTime,
     updated_at: OffsetDateTime,
-    is_monitored: bool,
     auto_want_mode: String,
-    monitoring_started_at: Option<OffsetDateTime>,
+    want_since: Option<OffsetDateTime>,
     last_metadata_refresh_at: Option<OffsetDateTime>,
     next_metadata_refresh_at: Option<OffsetDateTime>,
     metadata_refresh_interval_hours: i32,
@@ -82,9 +80,8 @@ fn row_to_person(
         death_date,
         created_at,
         updated_at,
-        is_monitored,
         auto_want_mode,
-        monitoring_started_at,
+        want_since,
         last_metadata_refresh_at,
         next_metadata_refresh_at,
         metadata_refresh_interval_hours,
@@ -134,7 +131,7 @@ where
         r#"
         SELECT id, name, sort_name, identifiers, images,
                bio, birth_date, death_date, created_at, updated_at,
-               is_monitored, auto_want_mode, monitoring_started_at,
+               auto_want_mode, want_since,
                last_metadata_refresh_at, next_metadata_refresh_at,
                metadata_refresh_interval_hours
         FROM people
@@ -157,14 +154,46 @@ where
             r.death_date,
             r.created_at,
             r.updated_at,
-            r.is_monitored,
             r.auto_want_mode,
-            r.monitoring_started_at,
+            r.want_since,
             r.last_metadata_refresh_at,
             r.next_metadata_refresh_at,
             r.metadata_refresh_interval_hours,
         )
     }))
+}
+
+/// A person credited by a metadata provider, keyed by that provider's id, with their
+/// profile picture when the provider has one.
+pub async fn upsert_credited(
+    pool: &PgPool,
+    provider_type: &str,
+    provider_id: &str,
+    name: &str,
+    profile_url: Option<&str>,
+) -> Result<Uuid> {
+    let images = profile_url.map(|url| {
+        let mut m = ImageMap::new();
+        m.insert(
+            "profile".to_string(),
+            ImageEntry {
+                source_url: Some(url.to_string()),
+                cached_at: None,
+            },
+        );
+        m
+    });
+    upsert_by_provider(
+        pool,
+        provider_type,
+        provider_id,
+        PersonInput {
+            name: name.to_string(),
+            images,
+            ..Default::default()
+        },
+    )
+    .await
 }
 
 /// Upsert a person by a provider-specific identifier.
@@ -333,33 +362,27 @@ where
     Ok(result.rows_affected() > 0)
 }
 
-/// Update monitoring settings for a person.
-/// Pass None to leave a field unchanged.
-pub async fn update_monitoring<'e, E>(
-    exec: E,
-    id: Uuid,
-    is_monitored: Option<bool>,
-    auto_want_mode: Option<&str>,
-) -> Result<bool>
+/// Set what a person's credits want. `want_since` marks when wanting began,
+/// which is what "new" films are measured from: it is kept while the mode moves
+/// between wanting modes and cleared when the person stops wanting.
+pub async fn set_auto_want_mode<'e, E>(exec: E, id: Uuid, mode: &str) -> Result<bool>
 where
     E: Executor<'e, Database = Postgres>,
 {
     let result = sqlx::query!(
         r#"
         UPDATE people SET
-            is_monitored = COALESCE($2, is_monitored),
-            auto_want_mode = COALESCE($3, auto_want_mode),
-            monitoring_started_at = CASE
-                WHEN $2 = true THEN COALESCE(monitoring_started_at, NOW())
-                WHEN $2 = false THEN NULL
-                ELSE monitoring_started_at
+            want_since = CASE
+                WHEN $2 = 'none' THEN NULL
+                WHEN auto_want_mode = 'none' OR want_since IS NULL THEN NOW()
+                ELSE want_since
             END,
+            auto_want_mode = $2,
             updated_at = NOW()
         WHERE id = $1
         "#,
         id,
-        is_monitored,
-        auto_want_mode,
+        mode,
     )
     .execute(exec)
     .await?;
@@ -379,7 +402,7 @@ where
     Ok(result.rows_affected() > 0)
 }
 
-/// Delete orphaned people (no credits in any cast/crew table, not monitored).
+/// Delete orphaned people (no credits in any cast/crew table, wanting nothing).
 /// Returns IDs of deleted people for search index cleanup.
 pub async fn delete_orphaned<'e, E>(exec: E) -> Result<Vec<Uuid>>
 where
@@ -388,7 +411,7 @@ where
     let ids = sqlx::query_scalar!(
         r#"
         DELETE FROM people
-        WHERE is_monitored = false
+        WHERE auto_want_mode = 'none'
           AND NOT EXISTS (SELECT 1 FROM movie_cast WHERE person_id = people.id)
           AND NOT EXISTS (SELECT 1 FROM movie_crew WHERE person_id = people.id)
           AND NOT EXISTS (SELECT 1 FROM tv_cast WHERE person_id = people.id)
@@ -411,7 +434,7 @@ where
         r#"
         SELECT id, name, sort_name, identifiers, images,
                bio, birth_date, death_date, created_at, updated_at,
-               is_monitored, auto_want_mode, monitoring_started_at,
+               auto_want_mode, want_since,
                last_metadata_refresh_at, next_metadata_refresh_at,
                metadata_refresh_interval_hours
         FROM people
@@ -438,9 +461,8 @@ where
                 r.death_date,
                 r.created_at,
                 r.updated_at,
-                r.is_monitored,
                 r.auto_want_mode,
-                r.monitoring_started_at,
+                r.want_since,
                 r.last_metadata_refresh_at,
                 r.next_metadata_refresh_at,
                 r.metadata_refresh_interval_hours,
@@ -462,7 +484,7 @@ where
         r#"
         SELECT id, name, sort_name, identifiers, images,
                bio, birth_date, death_date, created_at, updated_at,
-               is_monitored, auto_want_mode, monitoring_started_at,
+               auto_want_mode, want_since,
                last_metadata_refresh_at, next_metadata_refresh_at,
                metadata_refresh_interval_hours
         FROM people
@@ -488,9 +510,8 @@ where
                 r.death_date,
                 r.created_at,
                 r.updated_at,
-                r.is_monitored,
                 r.auto_want_mode,
-                r.monitoring_started_at,
+                r.want_since,
                 r.last_metadata_refresh_at,
                 r.next_metadata_refresh_at,
                 r.metadata_refresh_interval_hours,
@@ -512,7 +533,7 @@ where
         r#"
         SELECT id, name, sort_name, identifiers, images,
                bio, birth_date, death_date, created_at, updated_at,
-               is_monitored, auto_want_mode, monitoring_started_at,
+               auto_want_mode, want_since,
                last_metadata_refresh_at, next_metadata_refresh_at,
                metadata_refresh_interval_hours
         FROM people
@@ -540,9 +561,8 @@ where
                 r.death_date,
                 r.created_at,
                 r.updated_at,
-                r.is_monitored,
                 r.auto_want_mode,
-                r.monitoring_started_at,
+                r.want_since,
                 r.last_metadata_refresh_at,
                 r.next_metadata_refresh_at,
                 r.metadata_refresh_interval_hours,
@@ -627,7 +647,7 @@ pub async fn list_with_cursor(
     let sql = format!(
         "SELECT id, name, sort_name, identifiers, images,
                 bio, birth_date, death_date, created_at, updated_at,
-                is_monitored, auto_want_mode, monitoring_started_at,
+                auto_want_mode, want_since,
                 last_metadata_refresh_at, next_metadata_refresh_at,
                 metadata_refresh_interval_hours
          FROM people
@@ -694,9 +714,8 @@ pub async fn list_with_cursor(
                 r.get("death_date"),
                 r.get("created_at"),
                 r.get("updated_at"),
-                r.get("is_monitored"),
                 r.get("auto_want_mode"),
-                r.get("monitoring_started_at"),
+                r.get("want_since"),
                 r.get("last_metadata_refresh_at"),
                 r.get("next_metadata_refresh_at"),
                 r.get("metadata_refresh_interval_hours"),
@@ -735,7 +754,7 @@ pub async fn get_sort_name(pool: &sqlx::PgPool, id: Uuid) -> Result<Option<Strin
     Ok(row)
 }
 
-/// List monitored people whose metadata refresh is due.
+/// List people wanting their new films whose credits are due a refresh.
 pub async fn list_due_for_sync<'e, E>(exec: E, limit: i64) -> Result<Vec<PersonRow>>
 where
     E: Executor<'e, Database = Postgres>,
@@ -744,11 +763,11 @@ where
         r#"
         SELECT id, name, sort_name, identifiers, images,
                bio, birth_date, death_date, created_at, updated_at,
-               is_monitored, auto_want_mode, monitoring_started_at,
+               auto_want_mode, want_since,
                last_metadata_refresh_at, next_metadata_refresh_at,
                metadata_refresh_interval_hours
         FROM people
-        WHERE is_monitored = true
+        WHERE auto_want_mode <> 'none'
           AND (next_metadata_refresh_at IS NULL OR next_metadata_refresh_at < NOW())
         ORDER BY next_metadata_refresh_at ASC NULLS FIRST
         LIMIT $1
@@ -772,9 +791,8 @@ where
                 r.death_date,
                 r.created_at,
                 r.updated_at,
-                r.is_monitored,
                 r.auto_want_mode,
-                r.monitoring_started_at,
+                r.want_since,
                 r.last_metadata_refresh_at,
                 r.next_metadata_refresh_at,
                 r.metadata_refresh_interval_hours,

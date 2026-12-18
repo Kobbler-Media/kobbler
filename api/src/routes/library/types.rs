@@ -204,17 +204,23 @@ pub struct AuthorInput {
 pub struct BookUpdate {
     pub title: Option<String>,
     pub authors: Option<Vec<AuthorInput>>,
-    pub description: Option<String>,
-    pub language: Option<String>,
-    pub publisher: Option<String>,
-    pub pubdate: Option<String>,
+    // Clearable fields: absent keeps, null or blank clears, a value sets.
+    #[serde(default, deserialize_with = "crate::serde_patch::double_option")]
+    pub description: Option<Option<String>>,
+    #[serde(default, deserialize_with = "crate::serde_patch::double_option")]
+    pub language: Option<Option<String>>,
+    #[serde(default, deserialize_with = "crate::serde_patch::double_option")]
+    pub publisher: Option<Option<String>>,
+    #[serde(default, deserialize_with = "crate::serde_patch::double_option")]
+    pub pubdate: Option<Option<String>>,
     pub series_id: Option<Uuid>,
     pub series_name: Option<String>,
     pub series_hardcover_id: Option<String>,
     pub series_index: Option<f64>,
     pub identifiers: Option<serde_json::Value>,
     pub genres: Option<Vec<String>>,
-    pub page_count: Option<i32>,
+    #[serde(default, deserialize_with = "crate::serde_patch::double_option")]
+    pub page_count: Option<Option<i32>>,
     pub rating: Option<f64>,
     pub rating_count: Option<i32>,
     /// Source metadata (ingest items only): provenance info
@@ -224,7 +230,8 @@ pub struct BookUpdate {
     /// For ingest items, the image is downloaded and stored as extracted_cover bytes.
     pub cover_url: Option<String>,
     /// Audiobook narrator
-    pub narrator: Option<String>,
+    #[serde(default, deserialize_with = "crate::serde_patch::double_option")]
+    pub narrator: Option<Option<String>>,
     /// Whether this is an abridged edition
     pub is_abridged: Option<bool>,
     /// Preferred acquisition format (e.g., "any", "ebook", "audiobook")
@@ -328,15 +335,12 @@ pub struct SeriesSummary {
     #[serde(with = "time::serde::rfc3339")]
     pub updated_at: OffsetDateTime,
     pub cover_urls: Vec<String>,
-    // Monitoring fields
+    // Provider and want fields
     pub identifiers: serde_json::Value,
     pub image_url: Option<String>,
     pub description: Option<String>,
     pub auto_want_mode: String,
     pub total_book_count: Option<i32>,
-    pub is_monitored: bool,
-    #[serde(with = "time::serde::rfc3339::option")]
-    pub monitoring_started_at: Option<OffsetDateTime>,
     /// Raw provider metadata (only included when ?debug=true)
     #[serde(skip_serializing_if = "Option::is_none")]
     pub metadata: Option<serde_json::Value>,
@@ -350,8 +354,8 @@ pub struct ListSeriesQuery {
     /// If true, include series with no library books
     #[serde(default)]
     pub include_no_books: bool,
-    /// Filter by is_monitored status
-    pub is_monitored: Option<bool>,
+    /// Only titles that want something (true) or not (false)
+    pub wanting: Option<bool>,
     /// Center results around this series ID (for deep linking)
     pub around: Option<String>,
     /// Pagination direction: "forward" (default) or "backward"
@@ -375,7 +379,6 @@ pub struct SeriesCreateRequest {
     pub image_url: Option<String>,
     pub description: Option<String>,
     pub total_book_count: Option<i32>,
-    pub is_monitored: Option<bool>,
     pub auto_want_mode: Option<String>,
 }
 
@@ -386,7 +389,6 @@ pub struct SeriesUpdateRequest {
     pub image_url: Option<String>,
     pub description: Option<String>,
     pub total_book_count: Option<i32>,
-    pub is_monitored: Option<bool>,
     pub auto_want_mode: Option<String>,
 }
 
@@ -418,11 +420,10 @@ pub struct AuthorSummary {
     pub total_series_count: i64,
     pub wanted_count: i64,
     pub cover_urls: Vec<String>,
-    // Monitoring fields
+    // Provider and want fields
     pub identifiers: serde_json::Value,
     pub image_url: Option<String>,
     pub bio: Option<String>,
-    pub is_monitored: bool,
     pub auto_want_mode: String,
     pub known_book_count: Option<i32>,
     /// Top series names for disambiguation (e.g., "Stormlight Archive, Mistborn")
@@ -441,8 +442,8 @@ pub struct ListAuthorsQuery {
     /// If true, include authors with no library books
     #[serde(default)]
     pub include_no_books: bool,
-    /// Filter by is_monitored status
-    pub is_monitored: Option<bool>,
+    /// Only titles that want something (true) or not (false)
+    pub wanting: Option<bool>,
     /// Center results around this author ID (for deep linking)
     pub around: Option<String>,
     /// Pagination direction: "forward" (default) or "backward"
@@ -465,7 +466,6 @@ pub struct AuthorCreateRequest {
     pub identifiers: Option<serde_json::Value>,
     pub image_url: Option<String>,
     pub bio: Option<String>,
-    pub is_monitored: Option<bool>,
     pub auto_want_mode: Option<String>,
 }
 
@@ -475,7 +475,6 @@ pub struct AuthorUpdateRequest {
     pub identifiers: Option<serde_json::Value>,
     pub image_url: Option<String>,
     pub bio: Option<String>,
-    pub is_monitored: Option<bool>,
     pub auto_want_mode: Option<String>,
 }
 
@@ -566,14 +565,8 @@ pub struct CoverFromUrlRequest {
 }
 
 // =============================================================================
-// Monitoring Types
+// Metadata Types
 // =============================================================================
-
-#[derive(Deserialize)]
-pub struct UpdateMonitoringRequest {
-    pub is_monitored: bool,
-    pub auto_want_mode: Option<String>,
-}
 
 #[derive(Deserialize)]
 pub struct ApplyMetadataRequest {

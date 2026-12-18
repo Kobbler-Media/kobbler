@@ -34,7 +34,7 @@ static CONFIG_FIELDS: &[NotificationConfigField] = &[
         field_type: ConfigFieldType::String,
         required: true,
         description: Some(
-            "The space to post into, e.g. spaces/AAAA1234 — take it from the space's URL",
+            "The space to post into, e.g. spaces/AAAA1234. Take it from the space's URL",
         ),
         help_url: None,
         default: None,

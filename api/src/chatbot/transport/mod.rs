@@ -146,7 +146,7 @@ impl OutMessage {
         for (i, choice) in choices.choices.iter().enumerate() {
             out.push_str(&format!("\n{}. {}", i + 1, choice.label));
             if let Some(sub) = &choice.sublabel {
-                out.push_str(&format!(" — {sub}"));
+                out.push_str(&format!(", {sub}"));
             }
         }
         out
@@ -293,7 +293,7 @@ mod tests {
         );
         assert_eq!(
             msg.plain_text(),
-            "Found three.\n\nWhich one?\n1. someShow S24E07 — 1080p WEB-DL\n2. someShow S24E06"
+            "Found three.\n\nWhich one?\n1. someShow S24E07, 1080p WEB-DL\n2. someShow S24E06"
         );
     }
 

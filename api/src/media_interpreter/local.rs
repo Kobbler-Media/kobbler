@@ -48,10 +48,11 @@ fn interpret_single(item: &InterpretItem) -> InterpretResult {
 }
 
 // Regex patterns
+// Four digits for long-running anime (S01E1043); NxNN stands alone so a 1920x1080 isn't one.
 static TV_SXXEXX: LazyLock<Regex> =
-    LazyLock::new(|| Regex::new(r"(?i)[Ss](\d{1,2})[Ee](\d{1,3})(?:[Ee](\d{1,3}))?").unwrap());
+    LazyLock::new(|| Regex::new(r"(?i)[Ss](\d{1,2})[Ee](\d{1,4})(?:[Ee](\d{1,4}))?").unwrap());
 static TV_NX_NN: LazyLock<Regex> =
-    LazyLock::new(|| Regex::new(r"(?i)(\d{1,2})x(\d{1,3})").unwrap());
+    LazyLock::new(|| Regex::new(r"(?i)(?:^|\D)(\d{1,2})x(\d{1,3})(?:\D|$)").unwrap());
 static SEASON_FOLDER: LazyLock<Regex> =
     LazyLock::new(|| Regex::new(r"(?i)Season\s+(\d{1,2})").unwrap());
 static MOVIE_YEAR: LazyLock<Regex> =
@@ -390,6 +391,24 @@ mod tests {
         assert_eq!(result.show_name.as_deref(), Some("Seinfeld"));
         assert_eq!(result.season, Some(1));
         assert_eq!(result.episodes, vec![5]);
+    }
+
+    #[test]
+    fn episode_numbers_are_read_whole_and_resolutions_are_not_episodes() {
+        for (path, season, episodes) in [
+            (
+                "One Piece/One.Piece.S01E1043.1080p.mkv",
+                Some(1),
+                vec![1043],
+            ),
+            ("Show/Show.S21E1000E1001.mkv", Some(21), vec![1000, 1001]),
+            ("Show/Show.3x12.HDTV.mkv", Some(3), vec![12]),
+            ("Show/[Group] Show - 05 [1920x1080].mkv", None, vec![]),
+        ] {
+            let result = interpret_single(&tv_item(path));
+            assert_eq!(result.season, season, "{path}");
+            assert_eq!(result.episodes, episodes, "{path}");
+        }
     }
 
     #[test]

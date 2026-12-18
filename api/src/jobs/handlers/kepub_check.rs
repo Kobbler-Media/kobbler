@@ -92,7 +92,7 @@ impl JobHandler for KepubCheckHandler {
 
             let display = crate::jobs::fetch_job_display(&self.pool, "book", book_id).await;
             let context =
-                JobContext::for_entity("book", book_id, format!("Building KEPUB — {title}"))
+                JobContext::for_entity("book", book_id, format!("Building KEPUB: {title}"))
                     .with_display_opt(display);
 
             if let Err(e) = crate::jobs::enqueue(

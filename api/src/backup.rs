@@ -123,6 +123,8 @@ pub const TABLES_IN_ORDER: &[&str] = &[
     // Depends on book_casts
     "book_cast_chapters",
     "book_cast_characters",
+    // Depends on book_casts, book_cast_characters
+    "book_cast_not_same",
     "book_cast_renders",
     // Depends on book_cast_characters
     "book_cast_lines",
@@ -481,12 +483,20 @@ pub async fn restore_backup(
         let extract_dir = extract_dir.to_path_buf();
         tokio::task::spawn_blocking(move || -> BackupResult<()> {
             let file = File::open(&backup_path)?;
+            let unreadable = |e: io::Error| match e.kind() {
+                io::ErrorKind::InvalidData
+                | io::ErrorKind::InvalidInput
+                | io::ErrorKind::UnexpectedEof => BackupError::Invalid(format!(
+                    "not a Kobbler backup (expected the .tar.gz a backup downloads as): {e}"
+                )),
+                _ => BackupError::Io(e),
+            };
             let decoder = GzDecoder::new(BufReader::new(file));
             let mut archive = Archive::new(decoder);
 
-            for entry in archive.entries()? {
-                let mut entry = entry?;
-                let path = entry.path()?;
+            for entry in archive.entries().map_err(unreadable)? {
+                let mut entry = entry.map_err(unreadable)?;
+                let path = entry.path().map_err(unreadable)?;
 
                 // Reject paths with parent directory references or absolute paths
                 for component in path.components() {
@@ -502,7 +512,7 @@ pub async fn restore_backup(
                     }
                 }
 
-                entry.unpack_in(&extract_dir)?;
+                entry.unpack_in(&extract_dir).map_err(unreadable)?;
             }
             Ok(())
         })
@@ -513,11 +523,15 @@ pub async fn restore_backup(
     // Read and validate manifest
     let manifest_path = extract_dir.join("manifest.json");
     if !manifest_path.exists() {
-        return Err(BackupError::Invalid("Missing manifest.json".to_string()));
+        return Err(BackupError::Invalid(
+            "not a Kobbler backup: the archive has no manifest.json".to_string(),
+        ));
     }
 
     let manifest_content = fs::read_to_string(&manifest_path)?;
-    let manifest: BackupManifest = serde_json::from_str(&manifest_content)?;
+    let manifest: BackupManifest = serde_json::from_str(&manifest_content).map_err(|e| {
+        BackupError::Invalid(format!("the backup's manifest.json is unreadable: {e}"))
+    })?;
 
     // Check version compatibility
     if !manifest.version.starts_with("1.") {

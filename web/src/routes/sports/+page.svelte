@@ -56,7 +56,7 @@
     setLoadingEntity
   } from '#lib/stores/navigation.svelte.js';
 
-  type FilterValue = 'all' | 'monitored' | 'ended';
+  type FilterValue = 'all' | 'wanting' | 'ended';
 
   let leagues = $state<TvShow[]>([]);
   let loading = $state(true);
@@ -127,7 +127,7 @@
     try {
       const params: Record<string, string | number | boolean | undefined> = {};
       if (searchQuery.trim()) params.search = searchQuery.trim();
-      if (filter === 'monitored') params.is_monitored = true;
+      if (filter === 'wanting') params.wanting = true;
       else if (filter === 'ended') params.status = 'ended';
       params.sort = sort;
       if (options?.cursor) params.cursor = options.cursor;
@@ -430,35 +430,11 @@
     }
   }
 
-  async function handleMonitorToggle(monitored: boolean, mode?: string) {
-    const entity = nav.current;
-    if (entity?.type !== 'tv_show' || !entity.data) return;
-    const league = entity.data as TvShow;
-    try {
-      await api.setSportsLeagueMonitored(
-        entity.id,
-        monitored,
-        mode ?? league.auto_want_mode ?? 'none'
-      );
-      showMessage(monitored ? 'League monitored' : 'League unmonitored');
-      const updated = await api.getSportsLeague(entity.id);
-      updateCurrentEntityData(updated);
-      await reloadInPlace();
-    } catch (e) {
-      showMessage(e instanceof Error ? e.message : 'Failed to update monitor');
-    }
-  }
-
   async function handleAutoWantChange(mode: string) {
     const entity = nav.current;
     if (entity?.type !== 'tv_show' || !entity.data) return;
-    const league = entity.data as TvShow;
     try {
-      const monitored = mode !== 'none' ? true : league.is_monitored;
-      await api.setSportsLeagueMonitored(entity.id, monitored, mode);
-      if (mode !== 'none' && !league.is_monitored) {
-        showMessage('League monitored with auto-want');
-      }
+      await api.setSportsLeagueAutoWant(entity.id, mode);
       const updated = await api.getSportsLeague(entity.id);
       updateCurrentEntityData(updated);
       await reloadInPlace();
@@ -732,11 +708,7 @@
   });
 
   const sectionTitle = $derived(
-    filter === 'monitored'
-      ? 'Monitored Leagues'
-      : filter === 'ended'
-        ? 'Ended Leagues'
-        : 'All Leagues'
+    filter === 'wanting' ? 'Wanted Leagues' : filter === 'ended' ? 'Ended Leagues' : 'All Leagues'
   );
 
   const countDisplay = $derived(
@@ -745,8 +717,9 @@
   const ALPHABET = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ#'.split('');
 
   const statusBadge = (league: TvShow) => {
-    if (league.is_monitored && league.status === 'ended') return { label: 'Ended', cls: 'ended' };
-    if (league.is_monitored) return { label: 'Monitored', cls: 'monitored' };
+    const wanting = league.auto_want_mode && league.auto_want_mode !== 'none';
+    if (wanting && league.status === 'ended') return { label: 'Ended', cls: 'ended' };
+    if (wanting) return { label: 'Wanting', cls: 'wanting' };
     return null;
   };
 </script>
@@ -775,11 +748,11 @@
         </button>
         <button
           class="view-tab"
-          class:active={filter === 'monitored'}
+          class:active={filter === 'wanting'}
           type="button"
-          onclick={() => handleFilterChange('monitored')}
+          onclick={() => handleFilterChange('wanting')}
         >
-          Monitored
+          Wanting
         </button>
         <button
           class="view-tab"
@@ -1035,7 +1008,6 @@
     {:else}
       <SportsLeagueDetailsPanel
         league={nav.current.data as TvShow}
-        onMonitorToggle={handleMonitorToggle}
         onAutoWantChange={handleAutoWantChange}
         onWantAllMissing={handleWantAllMissing}
         onUnwantAll={handleUnwantAll}
@@ -1444,7 +1416,7 @@
     letter-spacing: 0.5px;
   }
 
-  .status-badge.monitored {
+  .status-badge.wanting {
     background: var(--success, #22c55e);
     color: #000;
   }

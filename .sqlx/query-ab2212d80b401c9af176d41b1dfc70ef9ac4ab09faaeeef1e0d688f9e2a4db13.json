@@ -1,0 +1,86 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "\n        SELECT id, title, identifiers, auto_want_mode, content_category, sport_metadata\n        FROM tv_shows\n        WHERE NOT refresh_paused\n          AND (metadata_refreshed_at IS NULL OR metadata_refreshed_at < NOW() - CASE\n                WHEN status IN ('ended', 'canceled') THEN INTERVAL '30 days'\n                -- Under the hourly schedule, so a run that started a little early\n                -- does not push the league to the one after.\n                WHEN content_category = 'sport' AND auto_want_mode <> 'none' THEN INTERVAL '50 minutes'\n                ELSE INTERVAL '1 day'\n              END)\n        ORDER BY metadata_refreshed_at ASC NULLS FIRST\n        ",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "id",
+        "type_info": "Uuid",
+        "origin": {
+          "Table": {
+            "table": "tv_shows",
+            "name": "id"
+          }
+        }
+      },
+      {
+        "ordinal": 1,
+        "name": "title",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "tv_shows",
+            "name": "title"
+          }
+        }
+      },
+      {
+        "ordinal": 2,
+        "name": "identifiers",
+        "type_info": "Jsonb",
+        "origin": {
+          "Table": {
+            "table": "tv_shows",
+            "name": "identifiers"
+          }
+        }
+      },
+      {
+        "ordinal": 3,
+        "name": "auto_want_mode",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "tv_shows",
+            "name": "auto_want_mode"
+          }
+        }
+      },
+      {
+        "ordinal": 4,
+        "name": "content_category",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "tv_shows",
+            "name": "content_category"
+          }
+        }
+      },
+      {
+        "ordinal": 5,
+        "name": "sport_metadata",
+        "type_info": "Jsonb",
+        "origin": {
+          "Table": {
+            "table": "tv_shows",
+            "name": "sport_metadata"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Left": []
+    },
+    "nullable": [
+      false,
+      false,
+      false,
+      false,
+      false,
+      true
+    ]
+  },
+  "hash": "ab2212d80b401c9af176d41b1dfc70ef9ac4ab09faaeeef1e0d688f9e2a4db13"
+}

@@ -31,7 +31,7 @@ pub async fn apply_show_auto_want(
         .map_err(|e| format!("Failed to get show: {e}"))?
         .ok_or_else(|| format!("Show {show_id} not found"))?;
 
-    if !show.is_monitored || show.auto_want_mode == "none" {
+    if show.auto_want_mode == "none" {
         return Ok(0);
     }
 

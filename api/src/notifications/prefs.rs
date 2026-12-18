@@ -492,7 +492,7 @@ pub async fn apply_at(
         PrefAction::ClearQuietHours => {
             prefs.quiet_from = Some(Time::MIDNIGHT);
             prefs.quiet_to = Some(Time::MIDNIGHT);
-            "No quiet hours — I'll message at any time of day.".to_string()
+            "No quiet hours. I'll message at any time of day.".to_string()
         }
     };
 
@@ -612,7 +612,7 @@ pub fn tool_parameters() -> Value {
                     "an_hour", "a_couple_of_hours", "the_rest_of_today",
                     "until_tomorrow", "a_week", "indefinitely"
                 ],
-                "description": "How long to mute for, when the action is mute. Pick the closest phrase they used — do not work out a time or a date yourself. Leave it out and it means a couple of hours.",
+                "description": "How long to mute for, when the action is mute. Pick the closest phrase they used. Do not work out a time or a date yourself. Leave it out and it means a couple of hours.",
             },
             "quiet_from": {
                 "type": "string",

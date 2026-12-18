@@ -9,6 +9,7 @@ use uuid::Uuid;
 
 use crate::AppState;
 use crate::routes::AuthUser;
+use crate::secret_mask;
 use crate::subtitle_providers::types::{SubtitleCapability, SubtitleConfigFieldType};
 use crate::subtitle_providers::{SubtitleProviderRegistry, UpdateSubtitleProviderRequest};
 
@@ -70,7 +71,11 @@ pub async fn list_providers(State(state): State<AppState>, auth: AuthUser) -> im
                     description: field.description.map(String::from),
                     help_url: field.help_url.map(String::from),
                     default: field.default.map(String::from),
-                    current_value: stored.config.get(field.key).cloned(),
+                    current_value: if field.field_type == SubtitleConfigFieldType::Secret {
+                        secret_mask::masked(stored.config.get(field.key))
+                    } else {
+                        stored.config.get(field.key).cloned()
+                    },
                 })
                 .collect();
 
@@ -101,10 +106,13 @@ pub async fn update_provider(
     State(state): State<AppState>,
     auth: AuthUser,
     Path(provider_id): Path<Uuid>,
-    Json(update): Json<UpdateSubtitleProviderRequest>,
+    Json(mut update): Json<UpdateSubtitleProviderRequest>,
 ) -> impl IntoResponse {
     if let Err(e) = auth.require_admin() {
         return e.into_response();
+    }
+    if let Some(config) = update.config.as_mut() {
+        secret_mask::drop_echoed(config);
     }
     let registry = SubtitleProviderRegistry::new(state.pool.clone());
     match registry.update_provider(provider_id, &update).await {

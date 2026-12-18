@@ -1,8 +1,9 @@
 //! Database cleanup handler — comprehensive orphan sweeper.
 //!
 //! Deletes all database entities not linked to user-interacted content:
-//! - Leaf entities with no files and not wanted (books, movies, episodes)
-//! - Empty parent containers not monitored (seasons, shows)
+//! - Leaf entities with no files and not wanted (books, movies)
+//! - Shows with no files, no want, on no watchlist and never streamed (with their
+//!   seasons and episodes)
 //! - Orphaned supporting entities (authors, series, genres, people)
 //! - Stale wanted_attempts, orphaned episode files, old notifications
 //!
@@ -11,8 +12,7 @@
 use crate::jobs::worker::JobHandler;
 use crate::jobs::{self, JobContext, JobError, JobResult};
 use crate::repositories::{
-    authors, books, genres, movies, people, playback_tokens, series, tv_episodes, tv_seasons,
-    tv_shows, wanted_attempts,
+    authors, books, genres, movies, people, playback_tokens, series, tv_shows, wanted_attempts,
 };
 use crate::search::SearchBackend;
 use async_trait::async_trait;
@@ -84,16 +84,15 @@ impl JobHandler for DatabaseCleanupHandler {
             info!(count = deleted_movies.len(), "Deleted orphaned movies");
         }
 
-        let deleted_episodes = tv_episodes::delete_orphaned_episodes(&self.pool)
-            .await
-            .map_err(|e| {
-                JobError::ExecutionFailed(format!("Failed to clean orphaned episodes: {e}"))
-            })?;
-        if !deleted_episodes.is_empty() {
-            info!(count = deleted_episodes.len(), "Deleted orphaned episodes");
+        // Phase 2: Delete shows nobody has a use for; their seasons and episodes cascade
+        let deleted_shows = tv_shows::delete_orphaned(&self.pool).await.map_err(|e| {
+            JobError::ExecutionFailed(format!("Failed to clean orphaned shows: {e}"))
+        })?;
+        if !deleted_shows.is_empty() {
+            info!(count = deleted_shows.len(), "Deleted orphaned shows");
         }
 
-        // Orphaned episode files (existing logic — CASCADE on tv_episodes can leave these)
+        // Episode files the show cascade left without episodes
         let orphaned_episode_files = sqlx::query(
             r#"
             DELETE FROM tv_episode_files
@@ -115,21 +114,6 @@ impl JobHandler for DatabaseCleanupHandler {
                 count = orphaned_episode_files,
                 "Deleted orphaned episode files"
             );
-        }
-
-        // Phase 2: Delete empty parent containers (not monitored, no children)
-        let deleted_seasons = tv_seasons::delete_orphaned(&self.pool).await.map_err(|e| {
-            JobError::ExecutionFailed(format!("Failed to clean orphaned seasons: {e}"))
-        })?;
-        if !deleted_seasons.is_empty() {
-            info!(count = deleted_seasons.len(), "Deleted orphaned seasons");
-        }
-
-        let deleted_shows = tv_shows::delete_orphaned(&self.pool).await.map_err(|e| {
-            JobError::ExecutionFailed(format!("Failed to clean orphaned shows: {e}"))
-        })?;
-        if !deleted_shows.is_empty() {
-            info!(count = deleted_shows.len(), "Deleted orphaned shows");
         }
 
         // Phase 3: Delete orphaned supporting entities
@@ -261,9 +245,7 @@ impl JobHandler for DatabaseCleanupHandler {
         Ok(json!({
             "deleted_books": deleted_books.len(),
             "deleted_movies": deleted_movies.len(),
-            "deleted_episodes": deleted_episodes.len(),
             "orphaned_episode_files": orphaned_episode_files,
-            "deleted_seasons": deleted_seasons.len(),
             "deleted_shows": deleted_shows.len(),
             "orphaned_authors": orphaned_authors.len(),
             "orphaned_series": orphaned_series.len(),

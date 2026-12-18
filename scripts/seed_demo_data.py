@@ -547,13 +547,13 @@ def seed_movies(db_container, rng, count):
         release_date = f"{movie['year']}-{rng.randint(1,12):02d}-{rng.randint(1,28):02d}"
 
         statements.append(f"""INSERT INTO movies (id, title, sort_title, year, runtime, description, genres,
-            rating, rating_count, content_rating, identifiers, is_in_library, want_status,
+            rating, rating_count, content_rating, identifiers, want_status,
             release_date, is_released, created_at, updated_at)
         VALUES (
             '{movie_id}', '{title_sql}', '{sort_title_sql}', {movie['year']}, {movie['runtime']},
             '{desc_sql}', {genres_sql},
             {movie['rating']}, {movie['rating_count']}, '{movie['content_rating']}',
-            '{identifiers_json}'::jsonb, {str(is_in_library).upper()}, '{want_status}',
+            '{identifiers_json}'::jsonb, '{want_status}',
             '{release_date}', TRUE, NOW(), NOW()
         ) ON CONFLICT DO NOTHING;""")
 
@@ -606,7 +606,7 @@ def seed_tv_shows(db_container, rng, count):
             auto_want_mode = "all"
         elif roll < 0.60:
             is_monitored = True
-            auto_want_mode = "new"
+            auto_want_mode = "new_only"
         else:
             is_monitored = False
             auto_want_mode = "none"
@@ -695,26 +695,29 @@ def seed_tv_shows(db_container, rng, count):
                         ep_want = "none"
 
                 statements.append(f"""INSERT INTO tv_episodes (id, season_id, episode_identifier, episode_sort_order,
-                    title, air_date, runtime, is_in_library, want_status, created_at, updated_at)
+                    title, air_date, runtime, want_status, created_at, updated_at)
                 VALUES (
                     '{episode_id}', '{season_id}', '{ep_num}', {ep_num},
                     '{ep_title_sql}', {air_date}, {runtime},
-                    {str(ep_in_library).upper()}, '{ep_want}',
+                    '{ep_want}',
                     NOW(), NOW()
                 ) ON CONFLICT DO NOTHING;""")
 
                 if ep_in_library:
                     file_id = str(uuid.uuid4())
-                    statements.append(f"""INSERT INTO tv_episode_files (id, episode_id, file_path, file_size, format,
+                    statements.append(f"""INSERT INTO tv_episode_files (id, file_path, file_size, format,
                         quality, available, created_at)
                     VALUES (
-                        '{file_id}', '{episode_id}',
+                        '{file_id}',
                         '/media/tv/{title_sql}/Season {season_num:02d}/S{season_num:02d}E{ep_num:02d}.mkv',
                         {rng.randint(200_000_000, 2_000_000_000)},
                         'mkv',
                         '{{"resolution": "{rng.choice(["720p", "1080p", "1080p"])}", "codec": "h264"}}'::jsonb,
                         TRUE, NOW()
-                    ) ON CONFLICT DO NOTHING;""")
+                    ) ON CONFLICT DO NOTHING;
+                    INSERT INTO tv_episode_file_episodes (episode_file_id, episode_id)
+                    VALUES ('{file_id}', '{episode_id}')
+                    ON CONFLICT DO NOTHING;""")
 
                 if ep_want == "wanted":
                     wanted_episodes.append({
@@ -1266,7 +1269,7 @@ def execute_sql_batch(db_container, statements):
         ["docker", "exec", "-i", db_container, "psql", "-U", "kobbler", "-d", "kobbler"],
         input=sql, capture_output=True, text=True
     )
-    if result.returncode != 0:
+    if result.returncode != 0 or "ERROR:" in result.stderr:
         print(f"SQL batch error: {result.stderr}", file=sys.stderr)
         return False
     return True
@@ -1397,12 +1400,11 @@ def seed_wanted_books(base, ingest_token, db_container, rng, monitored_author_id
         hc_id = str(rng.randint(100000, 999999))
 
         sql = f"""
-        INSERT INTO books (id, title, identifiers, is_in_library, want_status, discovered_from_author_id, first_seen_at, created_at, updated_at)
+        INSERT INTO books (id, title, identifiers, want_status, discovered_from_author_id, first_seen_at, created_at, updated_at)
         VALUES (
             '{book_id}',
             '{title.replace("'", "''")}',
             '{{"hardcover": "{hc_id}"}}',
-            FALSE,
             '{status}',
             '{author_id}',
             NOW() - INTERVAL '{rng.randint(1, 30)} days',
@@ -1452,7 +1454,7 @@ def seed_series_gaps(base, ingest_token, db_container, rng, series_ids, author_i
     for series_name, series_id in selected_series:
         # Get current max index in series
         max_idx_sql = f"""
-        SELECT COALESCE(MAX(series_index), 0) FROM books WHERE series_id = '{series_id}';
+        SELECT COALESCE(MAX(bs.series_index), 0) FROM book_series bs JOIN books b ON b.id = bs.book_id WHERE bs.series_id = '{series_id}';
         """
         result = execute_sql(db_container, max_idx_sql)
         try:
@@ -1474,14 +1476,11 @@ def seed_series_gaps(base, ingest_token, db_container, rng, series_ids, author_i
             author_id = author_ids.get(author_name)
 
             sql = f"""
-            INSERT INTO books (id, title, series_id, series_index, identifiers, is_in_library, want_status, first_seen_at, created_at, updated_at)
+            INSERT INTO books (id, title, identifiers, want_status, first_seen_at, created_at, updated_at)
             VALUES (
                 '{book_id}',
                 '{title.replace("'", "''")}',
-                '{series_id}',
-                {float(book_idx)},
                 '{{"hardcover": "{hc_id}"}}',
-                FALSE,
                 '{status}',
                 NOW() - INTERVAL '{rng.randint(1, 14)} days',
                 NOW(),
@@ -1491,6 +1490,14 @@ def seed_series_gaps(base, ingest_token, db_container, rng, series_ids, author_i
 
             result = execute_sql(db_container, sql)
             if result is not None:
+                # Link to series (junction table; books no longer carry series_id)
+                link_sql = f"""
+                INSERT INTO book_series (book_id, series_id, series_index, is_primary)
+                VALUES ('{book_id}', '{series_id}', {float(book_idx)}, TRUE)
+                ON CONFLICT DO NOTHING;
+                """
+                execute_sql(db_container, link_sql)
+
                 # Link to author if we have one
                 if author_id:
                     link_sql = f"""
@@ -1549,11 +1556,10 @@ def seed_ingest_queue(db_container):
         # Insert into books table with ingest_status
         books_sql = f"""
         INSERT INTO books (
-            id, title, is_in_library, want_status, ingest_status, created_at, updated_at
+            id, title, want_status, ingest_status, created_at, updated_at
         ) VALUES (
             '{item_id}',
             {title_sql},
-            FALSE,
             'none',
             '{status}',
             NOW() - INTERVAL '{6 - count} hours',

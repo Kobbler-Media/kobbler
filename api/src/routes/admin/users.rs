@@ -147,44 +147,42 @@ pub async fn create_user(
         Ok(hash) => hash,
         Err(_) => return (StatusCode::INTERNAL_SERVER_ERROR, "hash failed").into_response(),
     };
-
-    let user_id = match repositories::users::create(
-        &state.pool,
-        &payload.email,
-        &password_hash,
-        role,
-    )
-    .await
-    {
-        Ok(id) => id,
-        Err(_) => return (StatusCode::BAD_REQUEST, "failed to create user").into_response(),
-    };
-
-    if let Some(name) = payload
+    let display_name = payload
         .display_name
         .as_deref()
         .map(str::trim)
-        .filter(|n| !n.is_empty())
-        && repositories::users::update_display_name(&state.pool, user_id, Some(name))
-            .await
-            .is_err()
-    {
-        tracing::error!(user_id = %user_id, "created user but failed to set display name");
-    }
+        .filter(|n| !n.is_empty());
 
-    if payload.is_kids
-        && repositories::users::set_kids(&state.pool, user_id, true)
-            .await
-            .is_err()
-    {
-        return (
-            StatusCode::INTERNAL_SERVER_ERROR,
-            "failed to mark kids profile",
-        )
-            .into_response();
+    let created = async {
+        let mut tx = state.pool.begin().await?;
+        let user_id =
+            repositories::users::create(&mut *tx, &payload.email, &password_hash, role).await?;
+        if display_name.is_some() {
+            repositories::users::update_display_name(&mut *tx, user_id, display_name).await?;
+        }
+        if payload.is_kids {
+            repositories::users::set_kids(&mut *tx, user_id, true).await?;
+        }
+        tx.commit().await?;
+        Ok::<_, repositories::RepositoryError>(user_id)
     }
+    .await;
 
-    AxumJson(CreateUserResponse { user_id }).into_response()
+    match created {
+        Ok(user_id) => AxumJson(CreateUserResponse { user_id }).into_response(),
+        Err(e) => write_failed(e, "failed to create user"),
+    }
+}
+
+/// A taken email is the admin's to fix; anything else is ours.
+fn write_failed(e: repositories::RepositoryError, what: &'static str) -> axum::response::Response {
+    if let repositories::RepositoryError::Database(sqlx::Error::Database(db)) = &e
+        && db.is_unique_violation()
+    {
+        return (StatusCode::CONFLICT, "email already in use").into_response();
+    }
+    tracing::error!(error = %e, "{what}");
+    (StatusCode::INTERNAL_SERVER_ERROR, what).into_response()
 }
 
 /// Mint a client token for another user so one admin pairing can provision a whole
@@ -247,7 +245,6 @@ pub async fn update_user(
     if let Err(e) = auth.require_admin() {
         return e.into_response();
     }
-    // Check user exists
     match repositories::users::exists(&state.pool, user_id).await {
         Ok(true) => {}
         Ok(false) => return (StatusCode::NOT_FOUND, "user not found").into_response(),
@@ -257,9 +254,9 @@ pub async fn update_user(
         }
     }
 
-    // Update email if provided
+    // Everything is checked before anything is written, and the writes share one
+    // transaction, so a refused field never leaves the others half-applied.
     if let Some(ref email) = payload.email {
-        // Check for duplicate email
         match repositories::users::email_exists_for_other(&state.pool, email, user_id).await {
             Ok(false) => {}
             Ok(true) => return (StatusCode::CONFLICT, "email already in use").into_response(),
@@ -268,98 +265,46 @@ pub async fn update_user(
                 return (StatusCode::INTERNAL_SERVER_ERROR, "database error").into_response();
             }
         }
-
-        if repositories::users::update_email(&state.pool, user_id, email)
-            .await
-            .is_err()
-        {
-            return (StatusCode::INTERNAL_SERVER_ERROR, "failed to update email").into_response();
-        }
     }
 
-    // Update display name if provided; an empty string clears it.
-    if let Some(ref name) = payload.display_name {
-        let trimmed = name.trim();
-        let value = if trimmed.is_empty() {
-            None
-        } else {
-            Some(trimmed)
-        };
-        if repositories::users::update_display_name(&state.pool, user_id, value)
-            .await
-            .is_err()
-        {
-            return (
-                StatusCode::INTERNAL_SERVER_ERROR,
-                "failed to update display name",
-            )
-                .into_response();
-        }
+    // An empty display name or timezone clears it.
+    let display_name = payload
+        .display_name
+        .as_deref()
+        .map(|n| Some(n.trim()).filter(|n| !n.is_empty()));
+    let timezone = payload
+        .timezone
+        .as_deref()
+        .map(|z| Some(z.trim()).filter(|z| !z.is_empty()));
+    // An unparseable zone is refused rather than stored — see `Zone::parse`.
+    if let Some(Some(name)) = timezone
+        && let Err(e) = crate::notifications::prefs::Zone::parse(name)
+    {
+        return (StatusCode::BAD_REQUEST, e.to_string()).into_response();
     }
 
-    // Update timezone if provided; an empty string clears it. An unparseable
-    // zone is refused rather than stored — see `Zone::parse`.
-    if let Some(ref raw) = payload.timezone {
-        let trimmed = raw.trim();
-        let value = if trimmed.is_empty() {
-            None
-        } else {
-            Some(trimmed)
-        };
-        if let Some(name) = value
-            && let Err(e) = crate::notifications::prefs::Zone::parse(name)
-        {
-            return (StatusCode::BAD_REQUEST, e.to_string()).into_response();
-        }
-        if repositories::users::update_timezone(&state.pool, user_id, value)
-            .await
-            .is_err()
-        {
-            return (
-                StatusCode::INTERNAL_SERVER_ERROR,
-                "failed to update timezone",
-            )
-                .into_response();
-        }
-    }
-
-    // Update password if provided
-    if let Some(ref password) = payload.password {
-        if password.trim().len() < 8 {
+    let password_hash = match payload.password.as_deref() {
+        None => None,
+        Some(p) if p.trim().len() < 8 => {
             return (
                 StatusCode::BAD_REQUEST,
                 "password must be at least 8 characters",
             )
                 .into_response();
         }
-
-        let password_hash = match auth::hash_password(password) {
-            Ok(hash) => hash,
+        Some(p) => match auth::hash_password(p) {
+            Ok(hash) => Some(hash),
             Err(_) => {
                 return (StatusCode::INTERNAL_SERVER_ERROR, "failed to hash password")
                     .into_response();
             }
-        };
+        },
+    };
 
-        if repositories::users::update_password(&state.pool, user_id, &password_hash)
-            .await
-            .is_err()
-        {
-            return (
-                StatusCode::INTERNAL_SERVER_ERROR,
-                "failed to update password",
-            )
-                .into_response();
-        }
-    }
-
-    // Update role if provided
     if let Some(ref role) = payload.role {
         if !["admin", "contributor", "viewer"].contains(&role.as_str()) {
             return (StatusCode::BAD_REQUEST, "invalid role").into_response();
         }
-
-        // Prevent removing the last admin
         if role != "admin" {
             let current = match repositories::users::get_by_id(&state.pool, user_id).await {
                 Ok(Some((_, _, current_role))) => current_role,
@@ -369,48 +314,56 @@ pub async fn update_user(
                 }
             };
             if current == "admin" {
-                let admin_count = match repositories::users::count_admins(&state.pool).await {
-                    Ok(c) => c,
+                match repositories::users::count_admins(&state.pool).await {
+                    Ok(c) if c <= 1 => {
+                        return (StatusCode::CONFLICT, "cannot remove the last admin")
+                            .into_response();
+                    }
+                    Ok(_) => {}
                     Err(_) => {
                         return (StatusCode::INTERNAL_SERVER_ERROR, "database error")
                             .into_response();
                     }
-                };
-                if admin_count <= 1 {
-                    return (StatusCode::CONFLICT, "cannot remove the last admin").into_response();
                 }
             }
         }
+    }
 
-        if repositories::users::update_role(&state.pool, user_id, role)
-            .await
-            .is_err()
-        {
-            return (StatusCode::INTERNAL_SERVER_ERROR, "failed to update role").into_response();
+    let written = async {
+        let mut tx = state.pool.begin().await?;
+        if let Some(ref email) = payload.email {
+            repositories::users::update_email(&mut *tx, user_id, email).await?;
         }
+        if let Some(name) = display_name {
+            repositories::users::update_display_name(&mut *tx, user_id, name).await?;
+        }
+        if let Some(zone) = timezone {
+            repositories::users::update_timezone(&mut *tx, user_id, zone).await?;
+        }
+        if let Some(ref hash) = password_hash {
+            repositories::users::update_password(&mut *tx, user_id, hash).await?;
+        }
+        if let Some(ref role) = payload.role {
+            repositories::users::update_role(&mut *tx, user_id, role).await?;
+        }
+        if let Some(is_kids) = payload.is_kids {
+            repositories::users::set_kids(&mut *tx, user_id, is_kids).await?;
+        }
+        let user = repositories::users::get_by_id(&mut *tx, user_id).await?;
+        tx.commit().await?;
+        Ok::<_, repositories::RepositoryError>(user)
     }
+    .await;
 
-    if let Some(is_kids) = payload.is_kids
-        && repositories::users::set_kids(&state.pool, user_id, is_kids)
-            .await
-            .is_err()
-    {
-        return (
-            StatusCode::INTERNAL_SERVER_ERROR,
-            "failed to update kids profile",
-        )
-            .into_response();
-    }
-
-    // Return updated user
-    match repositories::users::get_by_id(&state.pool, user_id).await {
+    match written {
         Ok(Some((id, email, role))) => AxumJson(UpdateUserResponse {
             user_id: id,
             email,
             role,
         })
         .into_response(),
-        _ => (StatusCode::INTERNAL_SERVER_ERROR, "failed to fetch user").into_response(),
+        Ok(None) => (StatusCode::NOT_FOUND, "user not found").into_response(),
+        Err(e) => write_failed(e, "failed to update user"),
     }
 }
 

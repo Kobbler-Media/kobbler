@@ -144,7 +144,7 @@ pub fn resolve(config: &RuntimeConfig) -> Result<LlmConfig, String> {
         config.chat_llm_provider.as_deref(),
         config.chat_llm_base_url.as_deref(),
     )
-    .ok_or_else(|| "Chat LLM provider has no base URL — set chat_llm_base_url".to_string())?;
+    .ok_or_else(|| "Chat LLM provider has no base URL. Set chat_llm_base_url".to_string())?;
 
     Ok(LlmConfig {
         base_url,

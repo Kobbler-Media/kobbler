@@ -503,7 +503,7 @@ async fn a_configured_public_url_makes_each_citation_tappable() {
 
     assert_eq!(
         recorder.last().text(),
-        "Two King adaptations.\n\n• <https://kobbler.example.com/library/books/1|The Stand> — Stephen King\n• <https://kobbler.example.com/movies/2|Carrie> (1976)"
+        "Two King adaptations.\n\n• <https://kobbler.example.com/library/books/1|The Stand>: Stephen King\n• <https://kobbler.example.com/movies/2|Carrie> (1976)"
     );
     assert!(
         !recorder.last().text().contains("com//"),
@@ -532,7 +532,7 @@ async fn a_markdown_transport_gets_markdown_citations_end_to_end() {
 
     assert_eq!(
         recorder.last().text(),
-        "Two King adaptations.\n\n• [The Stand](https://kobbler.example.com/library/books/1) — Stephen King\n• [Carrie](https://kobbler.example.com/movies/2) (1976)"
+        "Two King adaptations.\n\n• [The Stand](https://kobbler.example.com/library/books/1): Stephen King\n• [Carrie](https://kobbler.example.com/movies/2) (1976)"
     );
 }
 
@@ -555,7 +555,7 @@ async fn without_a_public_url_the_citation_block_is_byte_identical() {
 
     assert_eq!(
         recorder.last().text(),
-        "Two King adaptations.\n\n• The Stand — Stephen King\n• Carrie (1976)"
+        "Two King adaptations.\n\n• The Stand: Stephen King\n• Carrie (1976)"
     );
 }
 
@@ -571,7 +571,7 @@ fn confirm_outputs(token: &str) -> Value {
         "confirmed": false,
         "action": "get",
         "target": "someShow S24E01",
-        "say": "I'm about to get someShow S24E01 — say go ahead, or stop if that's wrong.",
+        "say": "I'm about to get someShow S24E01. Say go ahead, or stop if that's wrong.",
     })
 }
 
@@ -587,7 +587,7 @@ async fn a_pending_write_arrives_as_a_sentence_with_buttons_beside_it() {
             tool_started("getting that"),
             tool_finished("waiting on: get someShow S24E01", confirm_outputs("tok-9")),
             TurnEvent::Done {
-                text: "I'm about to get someShow S24E01 — say go ahead, or stop if that's wrong."
+                text: "I'm about to get someShow S24E01. Say go ahead, or stop if that's wrong."
                     .to_string(),
             },
         ],
@@ -597,7 +597,7 @@ async fn a_pending_write_arrives_as_a_sentence_with_buttons_beside_it() {
     let last = recorder.last();
     assert!(
         last.text()
-            .contains("say go ahead, or stop if that's wrong"),
+            .contains("Say go ahead, or stop if that's wrong"),
         "the sentence must survive: {}",
         last.text()
     );
@@ -626,7 +626,7 @@ async fn without_buttons_the_sentence_alone_still_asks() {
         vec![
             tool_finished("waiting on: get someShow S24E01", confirm_outputs("tok-9")),
             TurnEvent::Done {
-                text: "I'm about to get someShow S24E01 — say go ahead, or stop if that's wrong."
+                text: "I'm about to get someShow S24E01. Say go ahead, or stop if that's wrong."
                     .to_string(),
             },
         ],
@@ -635,7 +635,7 @@ async fn without_buttons_the_sentence_alone_still_asks() {
 
     let last = recorder.last();
     assert!(last.message().choices.is_none());
-    assert!(last.text().contains("say go ahead"), "{}", last.text());
+    assert!(last.text().contains("Say go ahead"), "{}", last.text());
 }
 
 #[tokio::test]
@@ -988,8 +988,8 @@ async fn create_episode(fixture: &Fixture) -> Uuid {
 
     let season = Uuid::now_v7();
     sqlx::query(
-        "INSERT INTO tv_seasons (id, show_id, season_identifier, season_sort_order, is_monitored, is_special) \
-         VALUES ($1, $2, '24', 24, true, false)",
+        "INSERT INTO tv_seasons (id, show_id, season_identifier, season_sort_order, is_special) \
+         VALUES ($1, $2, '24', 24, false)",
     )
     .bind(season)
     .bind(show)

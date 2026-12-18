@@ -475,11 +475,6 @@ async fn kids_profile_cannot_open_episodes_or_calendar_entries_of_a_blocked_show
     let cartoon = seed_show(&server, "Cartoon Hour", Some("TV-Y"), &[], None).await;
     let late_ep = seed_episode(&server, late, today).await;
     seed_episode(&server, cartoon, today).await;
-    sqlx::query("UPDATE tv_shows SET is_monitored = TRUE WHERE id = ANY($1)")
-        .bind(vec![late, cartoon])
-        .execute(&server.pool)
-        .await
-        .unwrap();
 
     kids.get(&format!("/api/v1/admin/tv/episodes/{late_ep}"))
         .await

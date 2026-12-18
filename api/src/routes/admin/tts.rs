@@ -55,6 +55,7 @@ fn resolve_nullable_update(
     existing: &user_voice_presets::UserVoicePreset,
 ) -> user_voice_presets::ResolvedNullable {
     use user_voice_presets::{ResolvedNullable, SetOrClear};
+    let voice: SetOrClear<String> = req.voice.clone().into();
     let temperature: SetOrClear<f64> = req.temperature.into();
     let ref_text: SetOrClear<String> = req.ref_text.clone().into();
     let instructions: SetOrClear<String> = req.instructions.clone().into();
@@ -66,6 +67,7 @@ fn resolve_nullable_update(
     let max_new_frames: SetOrClear<i32> = req.max_new_frames.into();
 
     ResolvedNullable {
+        voice: voice.resolve_clone(existing.voice.as_ref()),
         temperature: temperature.resolve(existing.temperature),
         ref_text: ref_text.resolve_clone(existing.ref_text.as_ref()),
         instructions: instructions.resolve_clone(existing.instructions.as_ref()),
@@ -590,27 +592,28 @@ pub async fn create_preset(
 
 #[derive(Debug, Deserialize)]
 pub struct UpdatePresetRequest {
+    // Nullable fields: absent keeps, null clears, a value sets.
     pub name: Option<String>,
-    pub voice: Option<String>,
+    #[serde(default, deserialize_with = "crate::serde_patch::double_option")]
+    pub voice: Option<Option<String>>,
     pub speed: Option<f64>,
-    /// Tristate fields: absent = keep existing, null = clear to NULL, value = set.
-    #[serde(default)]
+    #[serde(default, deserialize_with = "crate::serde_patch::double_option")]
     pub temperature: Option<Option<f64>>,
-    #[serde(default)]
+    #[serde(default, deserialize_with = "crate::serde_patch::double_option")]
     pub ref_text: Option<Option<String>>,
-    #[serde(default)]
+    #[serde(default, deserialize_with = "crate::serde_patch::double_option")]
     pub instructions: Option<Option<String>>,
-    #[serde(default)]
+    #[serde(default, deserialize_with = "crate::serde_patch::double_option")]
     pub speaker: Option<Option<String>>,
-    #[serde(default)]
+    #[serde(default, deserialize_with = "crate::serde_patch::double_option")]
     pub seed: Option<Option<i64>>,
-    #[serde(default)]
+    #[serde(default, deserialize_with = "crate::serde_patch::double_option")]
     pub top_p: Option<Option<f64>>,
-    #[serde(default)]
+    #[serde(default, deserialize_with = "crate::serde_patch::double_option")]
     pub top_k: Option<Option<i32>>,
-    #[serde(default)]
+    #[serde(default, deserialize_with = "crate::serde_patch::double_option")]
     pub repetition_penalty: Option<Option<f64>>,
-    #[serde(default)]
+    #[serde(default, deserialize_with = "crate::serde_patch::double_option")]
     pub max_new_frames: Option<Option<i32>>,
 }
 
@@ -656,7 +659,6 @@ pub async fn update_preset(
 
     let input = user_voice_presets::UpdatePreset {
         name: req.name,
-        voice: req.voice,
         clip_filename: None,
         speed: req.speed,
     };
@@ -991,7 +993,6 @@ pub(crate) async fn register_preset_clip(
     };
     let update = user_voice_presets::UpdatePreset {
         name: None,
-        voice: None,
         clip_filename: Some(clip_filename),
         speed: None,
     };

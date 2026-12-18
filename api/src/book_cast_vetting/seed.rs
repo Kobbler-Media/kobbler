@@ -4,8 +4,9 @@ use serde_json::Value;
 use sqlx::{PgConnection, PgPool};
 use uuid::Uuid;
 
-use super::{DEFAULT_NARRATOR_VOICE, arc_steps, clips};
+use super::{DEFAULT_NARRATOR_VOICE, arc_steps, clips, pool};
 use crate::repositories::Result;
+use crate::repositories::book_cast_pool;
 use crate::repositories::book_cast_vetting::{self as repo, CastVoice, VettingCharacter};
 use crate::repositories::book_casts::Run;
 use crate::runtime_config::RuntimeConfigManager;
@@ -61,24 +62,6 @@ pub fn pool_bucket(bible: &Value) -> (&'static str, &'static str) {
     (gender, age)
 }
 
-fn pool_description((gender, age): (&str, &str)) -> String {
-    let who = match (gender, age) {
-        ("female", "child") => "A young girl",
-        ("male", "child") => "A young boy",
-        (_, "child") => "A child",
-        ("female", "young") => "A young woman",
-        ("male", "young") => "A young man",
-        ("female", "older") => "An older woman",
-        ("male", "older") => "An older man",
-        ("female", _) => "A woman",
-        ("male", _) => "A man",
-        (_, "young") => "A young adult",
-        (_, "older") => "An older adult",
-        _ => "An adult",
-    };
-    format!("{who} with a natural, everyday voice, a neutral accent and a moderate pace.")
-}
-
 /// A design read with no clone behind it is all the TTS has to go on, and the
 /// model's voice line often leaves out who is speaking.
 fn design_description(bible: &Value) -> Option<String> {
@@ -113,20 +96,21 @@ fn own_description(c: &VettingCharacter) -> String {
     if c.narrator {
         return DEFAULT_NARRATOR_VOICE.to_string();
     }
-    pool_description(pool_bucket(&c.bible))
+    pool::description(pool_bucket(&c.bible))
 }
 
-fn wanted(c: &VettingCharacter) -> Vec<Want> {
+/// `off` are the pool's turned-off buckets, by [`pool::key`].
+fn wanted(c: &VettingCharacter, off: &[String]) -> Vec<Want> {
     if c.generic && !c.narrator {
         return Vec::new();
     }
     if c.pooled && !c.narrator {
-        let bucket = pool_bucket(&c.bible);
+        let bucket = pool::nearest(pool_bucket(&c.bible), off);
         return vec![Want {
             character_id: c.id,
             from_chapter: 0,
-            preset_name: format!("Pooled {} {}", bucket.0, bucket.1),
-            description: pool_description(bucket),
+            preset_name: pool::preset_name(bucket),
+            description: pool::description(bucket),
             pooled: true,
         }];
     }
@@ -155,7 +139,11 @@ fn wanted(c: &VettingCharacter) -> Vec<Want> {
 /// The voices no one has touched: unapproved, on their own design, still
 /// described as the bible would describe them. A rerun of the analysis lets
 /// these go to be designed afresh and keeps the rest.
-pub fn untouched(characters: &[VettingCharacter], voices: &[CastVoice]) -> Vec<(Uuid, i32)> {
+pub fn untouched(
+    characters: &[VettingCharacter],
+    voices: &[CastVoice],
+    off: &[String],
+) -> Vec<(Uuid, i32)> {
     voices
         .iter()
         .filter(|v| v.approved_at.is_none() && v.preset_id == v.design_preset_id)
@@ -164,7 +152,7 @@ pub fn untouched(characters: &[VettingCharacter], voices: &[CastVoice]) -> Vec<(
                 .iter()
                 .find(|c| c.id == v.character_id)
                 .and_then(|c| {
-                    wanted(c)
+                    wanted(c, off)
                         .into_iter()
                         .find(|w| w.from_chapter == v.from_chapter)
                 })
@@ -174,17 +162,31 @@ pub fn untouched(characters: &[VettingCharacter], voices: &[CastVoice]) -> Vec<(
         .collect()
 }
 
-pub fn plan(characters: &[VettingCharacter], voices: &[CastVoice]) -> Plan {
+/// A pooled voice still on its own design follows the pool: when the bucket
+/// it wants is no longer the preset it has, it goes and is seeded again. One
+/// pointed at another preset by hand stays.
+pub fn plan(characters: &[VettingCharacter], voices: &[CastVoice], off: &[String]) -> Plan {
     let have: HashSet<(Uuid, i32)> = voices
         .iter()
         .map(|v| (v.character_id, v.from_chapter))
         .collect();
     let mut keep = HashSet::new();
     let mut plan = Plan::default();
-    for want in characters.iter().flat_map(wanted) {
-        keep.insert((want.character_id, want.from_chapter));
-        if !have.contains(&(want.character_id, want.from_chapter)) {
+    for want in characters.iter().flat_map(|c| wanted(c, off)) {
+        let at = (want.character_id, want.from_chapter);
+        let moved = want.pooled
+            && voices.iter().any(|v| {
+                (v.character_id, v.from_chapter) == at
+                    && v.preset_id == v.design_preset_id
+                    && v.preset_name.as_deref() != Some(want.preset_name.as_str())
+            });
+        if moved {
             plan.create.push(want);
+        } else {
+            keep.insert(at);
+            if !have.contains(&at) {
+                plan.create.push(want);
+            }
         }
     }
     plan.drop = have.difference(&keep).copied().collect();
@@ -244,7 +246,8 @@ async fn apply(tx: &mut PgConnection, book_id: Uuid, owner_id: Uuid) -> Result<V
     repo::ensure_narrator(&mut *tx, book_id).await?;
     let characters = repo::characters(&mut *tx, book_id).await?;
     let voices = repo::voices(&mut *tx, book_id).await?;
-    let plan = plan(&characters, &voices);
+    let off = book_cast_pool::pool_off(&mut *tx, book_id).await?;
+    let plan = plan(&characters, &voices, &off);
     for (character_id, from_chapter) in &plan.drop {
         repo::delete_voice(&mut *tx, *character_id, *from_chapter).await?;
     }
@@ -314,6 +317,58 @@ mod tests {
                 want,
                 "{bible}"
             );
+        }
+    }
+
+    fn voice(c: &VettingCharacter, preset: &str, design: bool) -> CastVoice {
+        let preset_id = Uuid::now_v7();
+        CastVoice {
+            character_id: c.id,
+            from_chapter: 0,
+            preset_id: Some(preset_id),
+            design_preset_id: Some(if design { preset_id } else { Uuid::now_v7() }),
+            approved_at: None,
+            preset_name: Some(preset.into()),
+            has_clip: false,
+            description: None,
+        }
+    }
+
+    #[test]
+    fn pooled_voices_on_their_design_follow_the_pool() {
+        let lizzy = VettingCharacter {
+            id: Uuid::now_v7(),
+            name: "Lizzy".into(),
+            aliases: Vec::new(),
+            bible: json!({"gender": "female", "age": "30s"}),
+            line_count: 1,
+            pooled: true,
+            generic: false,
+            narrator: false,
+        };
+        let at = (lizzy.id, 0);
+        let off = || vec!["female/adult".to_string()];
+        let cases = [
+            (voice(&lizzy, "Pooled female adult", true), vec![], None),
+            (
+                voice(&lizzy, "Pooled female adult", true),
+                off(),
+                Some("Pooled female young"),
+            ),
+            (voice(&lizzy, "Pooled female young", true), off(), None),
+            (
+                voice(&lizzy, "Pooled female young", true),
+                vec![],
+                Some("Pooled female adult"),
+            ),
+            (voice(&lizzy, "My own voice", false), off(), None),
+        ];
+        for (have, off, moved) in cases {
+            let name = have.preset_name.clone();
+            let plan = plan(std::slice::from_ref(&lizzy), &[have], &off);
+            let created: Option<&str> = plan.create.first().map(|w| w.preset_name.as_str());
+            assert_eq!(created, moved, "{name:?} with {off:?} off");
+            assert_eq!(plan.drop, moved.map(|_| at).into_iter().collect::<Vec<_>>());
         }
     }
 

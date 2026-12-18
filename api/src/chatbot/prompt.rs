@@ -34,7 +34,7 @@ Rules:
 /// now queries directly.
 const WHAT_IS_SEARCHABLE: &str = r#"What the library holds:
 - books, movies, TV shows, episodes (code like S24E07, with air date): title, year, genres, library/want status and a short synopsis. Shows also carry network, status and how many episodes are actually available.
-- A show is in the library when episodes of it are available; shows have no in-library flag. Monitored only means new episodes are being watched for, not that any exist.
+- A show is in the library when episodes of it are available; shows have no in-library flag. A show that wants its new episodes has none available yet until they are fetched.
 - people, authors, series, genres: names with counts only. For the titles someone is in, or a title's cast, use the credits tools.
 - passages: the full text of transcribed audiobooks and ebooks, with a timestamp (audio) or location (ebook)."#;
 
@@ -75,7 +75,7 @@ pub async fn memory_prompt(pool: &PgPool, user_id: Uuid, session_id: Uuid) -> Op
     let mut lines = Vec::new();
     if let Some(facts) = facts {
         lines.push(format!(
-            "What you already know about the person you are talking to — {facts}. Use it when it helps; do not read it back to them unless they ask."
+            "What you already know about the person you are talking to: {facts}. Use it when it helps; do not read it back to them unless they ask."
         ));
     }
     if let Some(previously) = previously {

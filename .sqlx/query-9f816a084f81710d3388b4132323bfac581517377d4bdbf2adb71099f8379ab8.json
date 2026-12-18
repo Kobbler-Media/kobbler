@@ -1,0 +1,21 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "\n        UPDATE authors SET\n            name = $2,\n            normalized_name = $3,\n            identifiers = authors.identifiers || $4,\n            images = authors.images || $5,\n            bio = COALESCE($6, authors.bio),\n            want_since = CASE\n                WHEN $7::text IS NOT NULL AND $7::text != 'none' AND authors.auto_want_mode = 'none' THEN NOW()\n                ELSE authors.want_since\n            END,\n            auto_want_mode = CASE\n                WHEN $7::text IS NOT NULL AND $7::text != 'none' THEN $7::text\n                ELSE authors.auto_want_mode\n            END,\n            known_book_count = COALESCE($8, authors.known_book_count),\n            updated_at = NOW()\n        WHERE id = $1\n        ",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Text",
+        "Text",
+        "Jsonb",
+        "Jsonb",
+        "Text",
+        "Text",
+        "Int4"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "9f816a084f81710d3388b4132323bfac581517377d4bdbf2adb71099f8379ab8"
+}
