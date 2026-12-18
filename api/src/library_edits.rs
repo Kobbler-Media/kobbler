@@ -1,5 +1,6 @@
-//! Only admins and contributors change the library. Enforced here by path rather than in
-//! each handler, so a route added later is covered without anyone remembering to.
+//! Only admins and contributors change the library, and only admins remove from it.
+//! Enforced here by path rather than in each handler, so a route added later is covered
+//! without anyone remembering to.
 
 use axum::{
     body::Body,
@@ -30,17 +31,33 @@ const OWN_SUFFIXES: &[&str] = &[
 /// Mixes the viewer's own watch marks with library edits; the handler checks per action.
 const PER_ACTION_PATHS: &[&str] = &["/api/v1/admin/tv/episodes/bulk"];
 
-fn needs_editor(method: &Method, path: &str) -> bool {
+/// A DELETE here drops a want rather than anything in the library.
+const WANT_SUFFIXES: &[&str] = &["/want", "/want-all-missing"];
+
+#[derive(Debug, PartialEq)]
+enum Needs {
+    Editor,
+    Admin,
+}
+
+fn needs(method: &Method, path: &str) -> Option<Needs> {
     if matches!(*method, Method::GET | Method::HEAD | Method::OPTIONS) {
-        return false;
+        return None;
     }
     let in_library = LIBRARY_PREFIXES.iter().any(|prefix| {
         path.strip_prefix(prefix)
             .is_some_and(|rest| rest.is_empty() || rest.starts_with('/'))
     });
-    in_library
-        && !OWN_SUFFIXES.iter().any(|suffix| path.ends_with(suffix))
-        && !PER_ACTION_PATHS.contains(&path)
+    if !in_library
+        || OWN_SUFFIXES.iter().any(|suffix| path.ends_with(suffix))
+        || PER_ACTION_PATHS.contains(&path)
+    {
+        return None;
+    }
+    if *method == Method::DELETE && !WANT_SUFFIXES.iter().any(|suffix| path.ends_with(suffix)) {
+        return Some(Needs::Admin);
+    }
+    Some(Needs::Editor)
 }
 
 pub async fn require_editor(
@@ -48,20 +65,22 @@ pub async fn require_editor(
     request: Request<Body>,
     next: Next,
 ) -> Response {
-    if needs_editor(request.method(), request.uri().path()) {
+    if let Some(needed) = needs(request.method(), request.uri().path()) {
         let token = extract_bearer(request.headers())
             .or_else(|| extract_session_cookie(request.headers()))
             .unwrap_or_default();
-        match require_auth_token(&state, &token).await {
-            Some((_, role, _)) if role == "admin" || role == "contributor" => {}
-            Some(_) => {
-                return (
-                    StatusCode::FORBIDDEN,
-                    "only admins and contributors edit the library",
-                )
-                    .into_response();
+        let Some((_, role, _)) = require_auth_token(&state, &token).await else {
+            return StatusCode::UNAUTHORIZED.into_response();
+        };
+        let refusal = match needed {
+            Needs::Admin if role != "admin" => Some("only admins remove from the library"),
+            Needs::Editor if role != "admin" && role != "contributor" => {
+                Some("only admins and contributors edit the library")
             }
-            None => return StatusCode::UNAUTHORIZED.into_response(),
+            _ => None,
+        };
+        if let Some(reason) = refusal {
+            return (StatusCode::FORBIDDEN, reason).into_response();
         }
     }
     next.run(request).await
@@ -72,29 +91,44 @@ mod tests {
     use super::*;
 
     #[test]
-    fn library_writes_need_an_editor_and_a_viewers_own_do_not() {
+    fn library_writes_need_an_editor_removals_an_admin_and_a_viewers_own_neither() {
+        use Needs::{Admin, Editor};
         for (method, path, expected) in [
-            (Method::PATCH, "/api/v1/admin/movies/1", true),
-            (Method::DELETE, "/api/v1/admin/tv/shows/1", true),
-            (Method::POST, "/api/v1/admin/sports/leagues", true),
-            (Method::POST, "/api/v1/admin/movies/1/want", true),
-            (Method::GET, "/api/v1/admin/movies/1", false),
-            (Method::PUT, "/api/v1/admin/movies/1/watch-state", false),
+            (Method::PATCH, "/api/v1/admin/movies/1", Some(Editor)),
+            (Method::DELETE, "/api/v1/admin/movies/1", Some(Admin)),
+            (
+                Method::DELETE,
+                "/api/v1/admin/movies/1/files/2",
+                Some(Admin),
+            ),
+            (Method::DELETE, "/api/v1/admin/tv/shows/1", Some(Admin)),
+            (Method::DELETE, "/api/v1/admin/sports/events/1", Some(Admin)),
+            (Method::POST, "/api/v1/admin/sports/leagues", Some(Editor)),
+            (Method::POST, "/api/v1/admin/movies/1/want", Some(Editor)),
+            (Method::DELETE, "/api/v1/admin/movies/1/want", Some(Editor)),
+            (
+                Method::DELETE,
+                "/api/v1/admin/tv/shows/1/want-all-missing",
+                Some(Editor),
+            ),
+            (Method::GET, "/api/v1/admin/movies/1", None),
+            (Method::PUT, "/api/v1/admin/movies/1/watch-state", None),
             (
                 Method::PATCH,
                 "/api/v1/admin/tv/episodes/1/watch-state/position",
-                false,
+                None,
             ),
-            (Method::PUT, "/api/v1/admin/tv/shows/1/rating", false),
+            (Method::PUT, "/api/v1/admin/tv/shows/1/rating", None),
+            (Method::DELETE, "/api/v1/admin/tv/shows/1/rating", None),
             (
                 Method::POST,
                 "/api/v1/admin/movies/1/subtitles/search",
-                false,
+                None,
             ),
-            (Method::POST, "/api/v1/admin/tv/episodes/bulk", false),
-            (Method::POST, "/api/v1/admin/tvx", false),
+            (Method::POST, "/api/v1/admin/tv/episodes/bulk", None),
+            (Method::POST, "/api/v1/admin/tvx", None),
         ] {
-            assert_eq!(needs_editor(&method, path), expected, "{method} {path}");
+            assert_eq!(needs(&method, path), expected, "{method} {path}");
         }
     }
 }

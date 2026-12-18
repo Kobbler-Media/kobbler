@@ -1197,7 +1197,7 @@ pub async fn cleanup_channels(
     State(state): State<AppState>,
     user: AuthUser,
 ) -> Result<impl IntoResponse, AppError> {
-    require_contributor(&user)?;
+    require_admin(&user)?;
 
     let context = crate::jobs::JobContext::new("Cleaning up orphaned IPTV channels");
     match crate::jobs::enqueue(
@@ -1332,7 +1332,7 @@ pub async fn delete_group(
     user: AuthUser,
     Path(id): Path<Uuid>,
 ) -> Result<impl IntoResponse, AppError> {
-    require_contributor(&user)?;
+    require_admin(&user)?;
 
     let deleted = iptv_groups::delete(&state.pool, id)
         .await
@@ -1894,6 +1894,10 @@ pub async fn delete_recording(
     let recording = iptv_recordings::get_by_id(&state.pool, id)
         .await
         .map_err(|e| AppError::Internal(e.to_string()))?;
+    // An airing not yet captured is a want being withdrawn; a capture is the library's.
+    if recording.as_ref().is_some_and(|r| r.status != "scheduled") {
+        require_admin(&user)?;
+    }
 
     let deleted = iptv_recordings::delete(&state.pool, id)
         .await

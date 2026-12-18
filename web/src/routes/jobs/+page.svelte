@@ -12,7 +12,9 @@
   import { entityRoute, entityTypeLabel } from '#lib/utils/entity-routes.js';
   import MetaLine from '#lib/components/shared/MetaLine.svelte';
   import type { Job } from '#lib/types.js';
+  import { getAuthState } from '#lib/stores/auth.svelte.js';
 
+  const authState = getAuthState();
   const jobsPageSize = 20;
 
   let jobsList = $state<Job[]>([]);
@@ -236,15 +238,17 @@
               </button>
             {/if}
             <span class="job-status {getJobStatusClass(job.status)}">{job.status}</span>
-            <button
-              class="dismiss-btn"
-              type="button"
-              onclick={(e) => handleDeleteJob(job.id, e)}
-              disabled={deletingJobId === job.id}
-              title="Remove this job"
-            >
-              <span class="material-icons-outlined">close</span>
-            </button>
+            {#if authState.isAdmin || job.status === 'pending' || job.status === 'running'}
+              <button
+                class="dismiss-btn"
+                type="button"
+                onclick={(e) => handleDeleteJob(job.id, e)}
+                disabled={deletingJobId === job.id}
+                title="Remove this job"
+              >
+                <span class="material-icons-outlined">close</span>
+              </button>
+            {/if}
           </div>
         </div>
 
@@ -315,15 +319,17 @@
     <div class="section-header">
       <h2>Jobs</h2>
       <div class="jobs-filters">
-        <button
-          class="btn alt small"
-          type="button"
-          onclick={handleClearCompleted}
-          disabled={clearingCompleted}
-          title="Remove all completed and failed jobs"
-        >
-          {clearingCompleted ? 'Clearing...' : 'Clear History'}
-        </button>
+        {#if authState.isAdmin}
+          <button
+            class="btn alt small"
+            type="button"
+            onclick={handleClearCompleted}
+            disabled={clearingCompleted}
+            title="Remove all completed and failed jobs"
+          >
+            {clearingCompleted ? 'Clearing...' : 'Clear History'}
+          </button>
+        {/if}
         <label class="routine-toggle">
           <input type="checkbox" checked={urlShowRoutine} onchange={toggleShowRoutine} />
           Show routine

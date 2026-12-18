@@ -1004,7 +1004,7 @@ pub async fn delete_book(
     auth: AuthUser,
     Path(book_id): Path<String>,
 ) -> impl IntoResponse {
-    if let Err(e) = auth.require_contributor() {
+    if let Err(e) = auth.require_admin() {
         return e.into_response();
     }
     let book_id = match Uuid::parse_str(&book_id) {
@@ -1181,7 +1181,7 @@ pub async fn delete_book_file(
     auth: AuthUser,
     Path((book_id, file_id)): Path<(Uuid, Uuid)>,
 ) -> impl IntoResponse {
-    if let Err(e) = auth.require_contributor() {
+    if let Err(e) = auth.require_admin() {
         return e.into_response();
     }
     // Verify the file exists and belongs to the book

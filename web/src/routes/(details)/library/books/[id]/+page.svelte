@@ -302,7 +302,7 @@
           bind:canSave={formValid}
           onSave={handleSave}
           onCancel={handleEditCancel}
-          onDelete={() => (showDeleteConfirm = true)}
+          onDelete={authState.isAdmin ? () => (showDeleteConfirm = true) : undefined}
           {saving}
           {deleting}
           error={saveError}
@@ -311,15 +311,17 @@
 
       {#snippet footer()}
         <div class="edit-footer">
-          <button
-            type="button"
-            class="btn btn-danger"
-            onclick={() => (showDeleteConfirm = true)}
-            disabled={deleting || saving}
-          >
-            <span class="material-icons-outlined">delete</span>
-            {deleting ? 'Deleting...' : 'Delete Book'}
-          </button>
+          {#if authState.isAdmin}
+            <button
+              type="button"
+              class="btn btn-danger"
+              onclick={() => (showDeleteConfirm = true)}
+              disabled={deleting || saving}
+            >
+              <span class="material-icons-outlined">delete</span>
+              {deleting ? 'Deleting...' : 'Delete Book'}
+            </button>
+          {/if}
           <div class="spacer"></div>
 
           <button type="button" class="btn btn-sec" onclick={handleEditCancel} disabled={saving}

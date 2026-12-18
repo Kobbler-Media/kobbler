@@ -40,6 +40,42 @@ async fn schedule(
     .id
 }
 
+// Cancelling an airing not yet captured withdraws a want; a capture on disk is the
+// library's, and only an admin deletes it.
+#[tokio::test]
+async fn contributors_cancel_a_scheduled_recording_but_only_admins_delete_a_captured_one() {
+    let server = TestServer::start_api_only().await;
+    let contributor = create_user_client(&server, "c@test.com", "contributor").await;
+    let viewer = create_user_client(&server, "v@test.com", "viewer").await;
+    let channel = make_channel(&server.pool).await;
+    let scheduled = schedule(&server.pool, channel, 3600, 0).await;
+    let captured = schedule(&server.pool, channel, 7200, 0).await;
+    sqlx::query("UPDATE iptv_recordings SET status = 'completed' WHERE id = $1")
+        .bind(captured)
+        .execute(&server.pool)
+        .await
+        .unwrap();
+    let path = |id: uuid::Uuid| format!("/api/v1/admin/iptv/recordings/{id}");
+
+    viewer
+        .delete(&path(scheduled))
+        .await
+        .assert_status(reqwest::StatusCode::FORBIDDEN);
+    contributor
+        .delete(&path(scheduled))
+        .await
+        .assert_status(reqwest::StatusCode::NO_CONTENT);
+    contributor
+        .delete(&path(captured))
+        .await
+        .assert_status(reqwest::StatusCode::FORBIDDEN);
+    server
+        .admin_client()
+        .delete(&path(captured))
+        .await
+        .assert_status(reqwest::StatusCode::NO_CONTENT);
+}
+
 #[tokio::test]
 async fn list_due_lookahead_picks_up_recordings_before_start() {
     let server = TestServer::start_api_only().await;

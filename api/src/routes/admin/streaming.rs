@@ -1128,18 +1128,38 @@ pub(crate) async fn open_file_session(
 
 pub async fn destroy_session(
     State(state): State<AppState>,
-    _auth: PlaybackAuth,
+    auth: PlaybackAuth,
     Path(session_id): Path<String>,
 ) -> impl IntoResponse {
     let session_id = match Uuid::parse_str(&session_id) {
         Ok(id) => id,
         Err(_) => return StatusCode::BAD_REQUEST,
     };
+    if auth.require_admin().is_err()
+        && session_owner(&state, session_id)
+            .await
+            .is_some_and(|owner| owner != auth.user_id)
+    {
+        return StatusCode::FORBIDDEN;
+    }
     if end_session(&state, session_id).await {
         StatusCode::NO_CONTENT
     } else {
         StatusCode::NOT_FOUND
     }
+}
+
+/// From the session in memory, or from its row when a restart has emptied the map.
+async fn session_owner(state: &AppState, session_id: Uuid) -> Option<Uuid> {
+    let loaded = state.playback_sessions.get(&session_id).map(|s| s.user_id);
+    if loaded.is_some() {
+        return loaded;
+    }
+    crate::repositories::playback_sessions::get(&state.pool, session_id)
+        .await
+        .ok()
+        .flatten()
+        .map(|stored| stored.user_id)
 }
 
 /// Tear down an in-memory playback session: its transcodes, its debrid download and

@@ -154,7 +154,66 @@ fn contributor() -> Vec<Call> {
             format!("/api/v1/admin/books/{item}/move-to-media-root"),
             json!({ "media_root_id": item }),
         ),
+        // Curation, not deletion: dropping a want, stopping a download or job still
+        // running, clearing an upload from the queue, folding duplicates together.
+        Call::Delete(format!("/api/v1/admin/wanted/{item}")),
+        Call::Post(format!("/api/v1/admin/downloads/{item}/cancel"), json!({})),
+        Call::Post(format!("/api/v1/admin/jobs/{item}/cancel"), json!({})),
+        Call::Delete(format!("/api/v1/admin/ingest-queue/{item}")),
+        Call::Post(
+            "/api/v1/library/series/merge".into(),
+            json!({ "source_id": item, "target_id": file }),
+        ),
+        Call::Post(
+            "/api/v1/library/authors/merge".into(),
+            json!({ "source_id": item, "target_id": file }),
+        ),
     ]
+}
+
+// Removing anything from the library, or its files from disk, is for admins.
+// Unknown ids: an admin past the role check gets a 404 or a no-op.
+fn deleting() -> Vec<Call> {
+    let (id, file) = (Uuid::new_v4(), Uuid::new_v4());
+    let (tv, sports) = ("/api/v1/admin/tv", "/api/v1/admin/sports");
+    let mut calls = vec![
+        Call::Delete(format!("/api/v1/admin/movies/{id}")),
+        Call::Delete(format!("/api/v1/admin/movies/{id}/files/{file}")),
+        Call::Delete(format!("{tv}/shows/{id}")),
+        Call::Delete(format!("{tv}/seasons/{id}")),
+        Call::Delete(format!("{tv}/episodes/{id}")),
+        Call::Delete(format!("{tv}/episodes/{id}/files/{file}")),
+        Call::Delete(format!("{sports}/leagues/{id}")),
+        Call::Delete(format!("{sports}/events/{id}")),
+        Call::Post(
+            format!("/api/v1/admin/library/movie/{id}/replace"),
+            json!({ "file_id": file }),
+        ),
+        Call::Delete(format!("/api/v1/library/books/{id}")),
+        Call::Delete(format!("/api/v1/library/books/{id}/files/{file}")),
+        Call::Delete("/api/v1/library/books/unavailable".into()),
+        Call::Delete(format!("/api/v1/library/series/{id}")),
+        Call::Delete(format!("/api/v1/library/authors/{id}")),
+        Call::Delete(format!("/api/v1/admin/people/{id}")),
+        Call::Delete(format!("/api/v1/admin/iptv/groups/{id}")),
+        Call::Post("/api/v1/admin/iptv/channels/cleanup".into(), json!({})),
+        Call::Delete(format!("/api/v1/admin/downloads/{id}")),
+        Call::Delete("/api/v1/admin/jobs/completed".into()),
+        Call::Delete(format!("/api/v1/admin/jobs/{id}")),
+    ];
+    for action in ["delete_files", "delete_episodes"] {
+        calls.push(Call::Post(
+            format!("{tv}/episodes/bulk"),
+            json!({ "action": action, "episode_ids": [id] }),
+        ));
+    }
+    for (kind, delete_files) in [("movie", true), ("show", false), ("book", true)] {
+        calls.push(Call::Post(
+            "/api/v1/admin/library/bulk-delete".into(),
+            json!({ "kind": kind, "ids": [id], "delete_files": delete_files }),
+        ));
+    }
+    calls
 }
 
 // Wanting is adding to the library. Unknown ids: a caller past the role check gets a 404
@@ -170,6 +229,10 @@ fn wanting() -> Vec<Call> {
         Call::Post(format!("/api/v1/admin/movies/{id}/queue"), grab.clone()),
         Call::Post(format!("{tv}/episodes/{id}/queue"), grab.clone()),
         Call::Post(format!("{sports}/events/{id}/queue"), grab),
+        Call::Post(
+            format!("{tv}/episodes/bulk"),
+            json!({ "action": "unwant", "episode_ids": [id] }),
+        ),
         Call::Post(format!("{tv}/shows/{id}/auto-want"), mode.clone()),
         Call::Post(format!("{tv}/seasons/{id}/auto-want"), mode.clone()),
         Call::Post(format!("{sports}/leagues/{id}/auto-want"), mode.clone()),
@@ -262,6 +325,15 @@ async fn viewers_reach_neither_admin_nor_curation_routes() {
     assert_all(&statuses(&viewer, &contributor()).await, true);
     assert_all(&statuses(&viewer, &sorting()).await, true);
     assert_all(&statuses(&viewer, &wanting()).await, true);
+    assert_all(&statuses(&viewer, &deleting()).await, true);
+}
+
+#[tokio::test]
+async fn contributors_add_but_do_not_delete() {
+    let server = TestServer::start_api_only().await;
+    let contributor_client = create_user_client(&server, "c@test.com", "contributor").await;
+
+    assert_all(&statuses(&contributor_client, &deleting()).await, true);
 }
 
 #[tokio::test]
@@ -298,6 +370,7 @@ async fn admins_reach_every_gated_route() {
     assert_all(&statuses(&admin, &contributor()).await, false);
     assert_all(&statuses(&admin, &sorting()).await, false);
     assert_all(&statuses(&admin, &wanting()).await, false);
+    assert_all(&statuses(&admin, &deleting()).await, false);
     admin.get("/api/v1/admin/proxy-logs").await.assert_ok();
     admin.get("/api/v1/admin/search/status").await.assert_ok();
     admin.get("/api/v1/admin/iptv/settings").await.assert_ok();
@@ -328,6 +401,7 @@ async fn gated_routes_still_need_a_session() {
         .chain(contributor())
         .chain(sorting())
         .chain(wanting())
+        .chain(deleting())
     {
         let status = call.send(&anonymous).await.status;
         assert_eq!(status, StatusCode::UNAUTHORIZED, "{}", call.name());

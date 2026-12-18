@@ -95,9 +95,12 @@
 						<FileCopy file={f} />
 						<span class="btns">
 							<button class="btn btn-quiet btn-sm" onclick={() => (moving = f)}>Move…</button>
-							<button class="btn btn-quiet btn-sm danger-text" onclick={() => (deleting = f)}>
-								Delete…
-							</button>
+							{#if auth.isAdmin}<button
+									class="btn btn-quiet btn-sm danger-text"
+									onclick={() => (deleting = f)}
+								>
+									Delete…
+								</button>{/if}
 						</span>
 					</li>
 				{/each}

@@ -549,6 +549,59 @@ async fn a_recording_is_scheduled_from_a_guide_entry_then_stopped_and_deleted() 
         .assert_status(StatusCode::NOT_FOUND);
 }
 
+// Cancelling an airing not yet captured withdraws a want; a capture on disk is the
+// library's, and only an admin deletes it.
+#[tokio::test]
+async fn contributors_cancel_a_scheduled_recording_but_only_admins_delete_a_captured_one() {
+    let server = TestServer::start_api_only().await;
+    let contributor = create_user_client(&server, "c@test.com", "contributor").await;
+    let tuner = make_tuner(&server.pool, "RECROLE1", 4).await;
+    let channel = make_channel(&server.pool, tuner, 7, true).await;
+    let mut ids = Vec::new();
+    for episode in ["S01E01", "S01E02"] {
+        let guide = make_guide(
+            &server.pool,
+            channel,
+            "SERIES1",
+            episode,
+            60,
+            30,
+            &["Drama"],
+        )
+        .await;
+        let created: Value = contributor
+            .post_json(
+                "/api/v1/admin/livetv/recordings",
+                &json!({ "guide_id": guide }),
+            )
+            .await
+            .assert_status(StatusCode::CREATED)
+            .json();
+        ids.push(created["id"].as_str().unwrap().to_string());
+    }
+
+    contributor
+        .delete(&format!("/api/v1/admin/livetv/recordings/{}", ids[0]))
+        .await
+        .assert_status(StatusCode::NO_CONTENT);
+
+    sqlx::query("UPDATE livetv_recordings SET status = 'completed' WHERE id = $1::uuid")
+        .bind(&ids[1])
+        .execute(&server.pool)
+        .await
+        .unwrap();
+    let captured = format!("/api/v1/admin/livetv/recordings/{}", ids[1]);
+    contributor
+        .delete(&captured)
+        .await
+        .assert_status(StatusCode::FORBIDDEN);
+    server
+        .admin_client()
+        .delete(&captured)
+        .await
+        .assert_status(StatusCode::NO_CONTENT);
+}
+
 #[tokio::test]
 async fn a_manual_recording_needs_a_channel_and_a_sane_window() {
     let server = TestServer::start_api_only().await;

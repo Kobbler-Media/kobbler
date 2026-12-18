@@ -2,6 +2,7 @@
   import { onMount, untrack } from 'svelte';
   import { page } from '$app/state';
   import { goto } from '$app/navigation';
+  import { getAuthState } from '#lib/stores/auth.svelte.js';
   import MovieDetailPage from '#lib/components/movies/MovieDetailPage.svelte';
   import MovieForm from '#lib/components/movies/MovieForm.svelte';
   import type { MovieFormData } from '#lib/components/movies/MovieForm.svelte';
@@ -15,6 +16,8 @@
   import { getJobsState } from '#lib/stores/jobs.svelte.js';
   import { watchStateVersion } from '#lib/stores/watchState.svelte.js';
   import type { Movie, MovieSearchResult, TvSearchResult } from '#lib/types.js';
+
+  const authState = getAuthState();
 
   let movie = $state<Movie | null>(null);
   let loading = $state(true);
@@ -321,7 +324,7 @@
         bind:canSave={formValid}
         onSave={handleSave}
         onCancel={handleEditCancel}
-        onDelete={handleEditDelete}
+        onDelete={authState.isAdmin ? handleEditDelete : undefined}
         {saving}
         {deleting}
       />

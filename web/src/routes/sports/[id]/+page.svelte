@@ -1,5 +1,6 @@
 <script lang="ts">
   import { onMount } from 'svelte';
+  import { getAuthState } from '#lib/stores/auth.svelte.js';
   import { page } from '$app/state';
   import { goto } from '$app/navigation';
   import ContentPageView from '#lib/components/ContentPageView.svelte';
@@ -14,6 +15,8 @@
   import { getJobsState } from '#lib/stores/jobs.svelte.js';
   import type { TvShow, TvSeason } from '#lib/types.js';
   import { unwantMessage } from '#lib/utils/want-status.js';
+
+  const authState = getAuthState();
 
   let league = $state<TvShow | null>(null);
   let loading = $state(true);
@@ -370,7 +373,7 @@
         bind:canSave={formValid}
         onSave={handleSave}
         onCancel={handleEditCancel}
-        onDelete={handleDelete}
+        onDelete={authState.isAdmin ? handleDelete : undefined}
         {saving}
         {deleting}
       />
@@ -378,15 +381,17 @@
 
     {#snippet footer()}
       <div class="edit-footer">
-        <button
-          type="button"
-          class="btn btn-danger"
-          onclick={handleDelete}
-          disabled={deleting || saving}
-        >
-          <span class="material-icons-outlined">delete</span>
-          {deleting ? 'Deleting...' : 'Delete'}
-        </button>
+        {#if authState.isAdmin}
+          <button
+            type="button"
+            class="btn btn-danger"
+            onclick={handleDelete}
+            disabled={deleting || saving}
+          >
+            <span class="material-icons-outlined">delete</span>
+            {deleting ? 'Deleting...' : 'Delete'}
+          </button>
+        {/if}
         <div class="spacer"></div>
 
         <button type="button" class="btn btn-sec" onclick={handleEditCancel} disabled={saving}

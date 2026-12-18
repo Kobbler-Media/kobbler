@@ -160,7 +160,7 @@ pub async fn delete_completed_jobs(
     State(state): State<AppState>,
     auth: AuthUser,
 ) -> impl IntoResponse {
-    if let Err(e) = auth.require_contributor() {
+    if let Err(e) = auth.require_admin() {
         return e.into_response();
     }
 
@@ -184,7 +184,7 @@ pub async fn delete_job(
     auth: AuthUser,
     Path(job_id): Path<Uuid>,
 ) -> impl IntoResponse {
-    if let Err(e) = auth.require_contributor() {
+    if let Err(e) = auth.require_admin() {
         return e.into_response();
     }
 

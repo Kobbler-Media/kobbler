@@ -612,7 +612,7 @@ pub async fn remove_download(
     auth: AuthUser,
     Path(download_id): Path<Uuid>,
 ) -> impl IntoResponse {
-    if let Err(e) = auth.require_contributor() {
+    if let Err(e) = auth.require_admin() {
         return e.into_response();
     }
     match delete_from_kobload(&state, download_id, false).await {
@@ -1022,7 +1022,7 @@ pub async fn replace_file(
     Path(path): Path<RejectDownloadPath>,
     Json(body): Json<ReplaceFileRequest>,
 ) -> impl IntoResponse {
-    if let Err(e) = auth.require_contributor() {
+    if let Err(e) = auth.require_admin() {
         return e.into_response();
     }
     use crate::repositories::{

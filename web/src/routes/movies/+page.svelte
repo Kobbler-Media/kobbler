@@ -609,10 +609,17 @@
   {#snippet footer()}
     {#if editMode && nav.current?.type === 'movie' && nav.current.data}
       <div class="sidebar-footer-actions">
-        <button class="btn-danger-sm" type="button" onclick={handleDeleteMovie} disabled={loading}>
-          <span class="material-icons-outlined">delete</span>
-          Delete
-        </button>
+        {#if authState.isAdmin}
+          <button
+            class="btn-danger-sm"
+            type="button"
+            onclick={handleDeleteMovie}
+            disabled={loading}
+          >
+            <span class="material-icons-outlined">delete</span>
+            Delete
+          </button>
+        {/if}
         <div class="spacer"></div>
 
         <button class="btn-sec" type="button" onclick={handleEditCancel} disabled={loading}
@@ -656,14 +663,14 @@
         onGenreClick={handleGenreClick}
         onExpand={handleExpandMovie}
         onMoveFile={handleMoveFile}
-        onReplace={handleReplace}
+        onReplace={authState.isAdmin ? handleReplace : undefined}
       />
     {/if}
   {:else if nav.current?.type === 'person' && nav.current.data}
     <PersonDetailsPanel
       person={nav.current.data as PersonDetail}
       onEdit={handlePersonEdit}
-      onDelete={handlePersonDelete}
+      onDelete={authState.isAdmin ? handlePersonDelete : undefined}
       onViewFullPage={() => goto(`/people/${(nav.current!.data as PersonDetail).id}`)}
       onCreditClick={(libraryId, mediaType) => {
         if (mediaType === 'movie') pushEntity('movie', libraryId);

@@ -1,5 +1,6 @@
 <script lang="ts">
   import { untrack } from 'svelte';
+  import { getAuthState } from '#lib/stores/auth.svelte.js';
   import type { Movie } from '#lib/types.js';
   import MovieCard from '#lib/components/movies/MovieCard.svelte';
   import BidirectionalScroll from '#lib/components/BidirectionalScroll.svelte';
@@ -59,6 +60,7 @@
 
   let localSearchQuery = $state(untrack(() => searchQuery) || '');
 
+  const authState = getAuthState();
   const selection = new RowSelection();
   let confirmDelete = $state(false);
   const selectedMovies = $derived(movies.filter((i) => selection.has(i.id)));
@@ -164,18 +166,20 @@
         {/if}
       </div>
 
-      <button
-        class="icon-btn"
-        class:active={selection.active}
-        type="button"
-        title={selection.active ? 'Exit selection' : 'Select movies'}
-        aria-label={selection.active ? 'Exit selection' : 'Select movies'}
-        onclick={() => selection.toggleMode()}
-      >
-        <span class="material-icons-outlined" style="font-size: 18px;">
-          {selection.active ? 'close' : 'checklist'}
-        </span>
-      </button>
+      {#if authState.isAdmin}
+        <button
+          class="icon-btn"
+          class:active={selection.active}
+          type="button"
+          title={selection.active ? 'Exit selection' : 'Select movies'}
+          aria-label={selection.active ? 'Exit selection' : 'Select movies'}
+          onclick={() => selection.toggleMode()}
+        >
+          <span class="material-icons-outlined" style="font-size: 18px;">
+            {selection.active ? 'close' : 'checklist'}
+          </span>
+        </button>
+      {/if}
 
       <button
         class="icon-btn add-btn"

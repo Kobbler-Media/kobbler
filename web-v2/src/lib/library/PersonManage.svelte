@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { auth } from '#lib/state/auth.svelte.js';
 	import { goto, invalidateAll } from '$app/navigation';
 	import * as api from '#lib/api/index.js';
 	import type { PersonDetail } from '#lib/api/types.js';
@@ -121,16 +122,18 @@
 		</form>
 	</ManageCard>
 
-	<ManageCard title="Remove">
-		<p class="muted small">
-			Removes this person and their cast and crew links. Movies and shows stay.
-		</p>
-		<div>
-			<button class="btn btn-quiet btn-sm danger" onclick={() => (confirmDelete = true)}>
-				Delete person…
-			</button>
-		</div>
-	</ManageCard>
+	{#if auth.isAdmin}
+		<ManageCard title="Remove">
+			<p class="muted small">
+				Removes this person and their cast and crew links. Movies and shows stay.
+			</p>
+			<div>
+				<button class="btn btn-quiet btn-sm danger" onclick={() => (confirmDelete = true)}>
+					Delete person…
+				</button>
+			</div>
+		</ManageCard>
+	{/if}
 </div>
 
 {#if confirmDelete}

@@ -770,7 +770,7 @@ pub async fn delete_series(
     auth: AuthUser,
     Path(series_id): Path<String>,
 ) -> impl IntoResponse {
-    if let Err(e) = auth.require_contributor() {
+    if let Err(e) = auth.require_admin() {
         return e.into_response();
     }
     let series_id = match Uuid::parse_str(&series_id) {

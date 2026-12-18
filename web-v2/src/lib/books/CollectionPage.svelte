@@ -147,10 +147,12 @@
 							</button>
 						{/if}
 						<button role="menuitem" onclick={() => (tab = 'manage')}>Want, edit and match</button>
-						<hr />
-						<button role="menuitem" class="danger" onclick={() => (dialog = 'delete')}>
-							Delete {ops.noun}…
-						</button>
+						{#if auth.isAdmin}
+							<hr />
+							<button role="menuitem" class="danger" onclick={() => (dialog = 'delete')}>
+								Delete {ops.noun}…
+							</button>
+						{/if}
 					</Menu>
 				</div>
 			{/if}

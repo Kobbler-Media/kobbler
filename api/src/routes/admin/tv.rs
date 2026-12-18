@@ -2555,11 +2555,12 @@ pub async fn bulk_episodes(
     auth: AuthUser,
     Json(body): Json<BulkEpisodeRequest>,
 ) -> Result<impl IntoResponse, AppError> {
-    let own_watch_marks = matches!(
-        body.action,
-        BulkEpisodeAction::MarkWatched | BulkEpisodeAction::MarkUnwatched
-    );
-    if !own_watch_marks && auth.require_contributor().is_err() {
+    let allowed = match body.action {
+        BulkEpisodeAction::MarkWatched | BulkEpisodeAction::MarkUnwatched => Ok(()),
+        BulkEpisodeAction::Want | BulkEpisodeAction::Unwant => auth.require_contributor(),
+        BulkEpisodeAction::DeleteFiles | BulkEpisodeAction::DeleteEpisodes => auth.require_admin(),
+    };
+    if allowed.is_err() {
         return Err(AppError::Forbidden);
     }
     if body.episode_ids.is_empty() {

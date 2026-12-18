@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { auth } from '#lib/state/auth.svelte.js';
 	import { goto, invalidateAll } from '$app/navigation';
 	import { Modal, ManageCard, StatusPill, Confirm, toasts } from '@koblibs/ui';
 	import * as api from '#lib/api/index.js';
@@ -128,10 +129,14 @@
 								>
 									Move to another event
 								</button>{/if}
-							<button class="btn btn-quiet btn-sm" onclick={() => (replacing = f)}>Replace</button>
-							<button class="btn btn-quiet btn-sm danger" onclick={() => (deleting = f)}>
-								Delete
-							</button>
+							{#if auth.isAdmin}
+								<button class="btn btn-quiet btn-sm" onclick={() => (replacing = f)}>
+									Replace
+								</button>
+								<button class="btn btn-quiet btn-sm danger" onclick={() => (deleting = f)}>
+									Delete
+								</button>
+							{/if}
 						</div>
 					</li>
 				{/each}

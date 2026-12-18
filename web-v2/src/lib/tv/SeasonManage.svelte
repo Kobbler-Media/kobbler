@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { auth } from '#lib/state/auth.svelte.js';
 	import { goto, invalidateAll } from '$app/navigation';
 	import * as api from '#lib/api/index.js';
 	import type { TvSeason, TvShow } from '#lib/api/types.js';
@@ -139,14 +140,16 @@
 		</div>
 	</ManageCard>
 
-	<ManageCard title="Remove">
-		<p class="muted small">Deletes the season, its episodes and their files from disk.</p>
-		<div class="btns">
-			<button class="btn btn-quiet btn-sm danger-text" onclick={() => (confirmDelete = true)}>
-				Delete {label}…
-			</button>
-		</div>
-	</ManageCard>
+	{#if auth.isAdmin}
+		<ManageCard title="Remove">
+			<p class="muted small">Deletes the season, its episodes and their files from disk.</p>
+			<div class="btns">
+				<button class="btn btn-quiet btn-sm danger-text" onclick={() => (confirmDelete = true)}>
+					Delete {label}…
+				</button>
+			</div>
+		</ManageCard>
+	{/if}
 </div>
 
 {#if editing}<SeasonDialog showId={show.id} {season} onClose={() => (editing = false)} />{/if}

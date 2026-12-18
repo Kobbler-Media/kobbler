@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { auth } from '#lib/state/auth.svelte.js';
 	import * as api from '#lib/api/index.js';
 	import type { Job } from '#lib/api/types.js';
 	import Row from './Row.svelte';
@@ -101,7 +102,7 @@
 			{#if href}<a role="menuitem" {href}>
 					Open {entityLabel(job.entity_type ?? '').toLowerCase()}
 				</a>{/if}
-			{#if !isActive(job.status)}
+			{#if !isActive(job.status) && auth.isAdmin}
 				<hr />
 				<button
 					role="menuitem"

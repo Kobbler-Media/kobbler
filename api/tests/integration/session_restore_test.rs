@@ -51,12 +51,15 @@ async fn seed_file(server: &TestServer) -> Uuid {
 }
 
 async fn open(server: &TestServer, file_id: Uuid, extra: Value) -> Value {
+    open_as(&server.admin_client(), file_id, extra).await
+}
+
+async fn open_as(client: &TestClient, file_id: Uuid, extra: Value) -> Value {
     let mut body = json!({ "media_type": "movie", "file_id": file_id.to_string() });
     for (k, v) in extra.as_object().unwrap() {
         body[k] = v.clone();
     }
-    let resp = server
-        .admin_client()
+    let resp = client
         .post_json("/api/v1/admin/playback/sessions", &body)
         .await;
     resp.assert_ok();
@@ -248,6 +251,39 @@ async fn an_ended_session_is_gone_for_good() {
             .unwrap();
         assert!(row.is_none(), "restart_first={restart_first}");
     }
+}
+
+// The owner comes from the in-memory session, or from its row once a restart has
+// emptied the map.
+#[tokio::test]
+async fn only_its_viewer_or_an_admin_ends_a_session() {
+    let server = TestServer::start_api_only().await;
+    let file_id = seed_file(&server).await;
+    let owner = create_user_client(&server, "owner@test.com", "viewer").await;
+    let other = create_user_client(&server, "other@test.com", "contributor").await;
+
+    for restart_first in [false, true] {
+        let session = open_as(&owner, file_id, json!({ "capabilities": hls_caps() })).await;
+        let id = session["session_id"].as_str().unwrap();
+        if restart_first {
+            restart(&server).await;
+        }
+        other
+            .delete(&base(id))
+            .await
+            .assert_status(StatusCode::FORBIDDEN);
+        owner
+            .delete(&base(id))
+            .await
+            .assert_status(StatusCode::NO_CONTENT);
+    }
+
+    let session = open_as(&owner, file_id, json!({ "capabilities": hls_caps() })).await;
+    server
+        .admin_client()
+        .delete(&base(session["session_id"].as_str().unwrap()))
+        .await
+        .assert_status(StatusCode::NO_CONTENT);
 }
 
 #[tokio::test]

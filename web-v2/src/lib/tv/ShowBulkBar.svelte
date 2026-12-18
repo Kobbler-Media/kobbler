@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { auth } from '#lib/state/auth.svelte.js';
 	import { Modal, toasts } from '@koblibs/ui';
 	import * as api from '#lib/api/index.js';
 	import type { KobloadQualityProfile, TvShow } from '#lib/api/index.js';
@@ -98,17 +99,17 @@
 			{#each profiles as p (p.id)}<option value={p.id}>{p.name}</option>{/each}
 		</select>
 	{/if}
-	<button
-		class="btn btn-quiet btn-sm danger-text"
-		disabled={busy || !selected.length}
-		onclick={() => {
-			failed = [];
-			withFiles = false;
-			confirmDelete = true;
-		}}
-	>
-		Delete…
-	</button>
+	{#if auth.isAdmin}<button
+			class="btn btn-quiet btn-sm danger-text"
+			disabled={busy || !selected.length}
+			onclick={() => {
+				failed = [];
+				withFiles = false;
+				confirmDelete = true;
+			}}
+		>
+			Delete…
+		</button>{/if}
 	<button class="btn btn-ghost btn-sm" onclick={onclear}>Done</button>
 </div>
 

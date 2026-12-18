@@ -282,7 +282,7 @@
 											Reject release and find another
 										</button>
 									{/if}
-									{#if tab !== 'active'}
+									{#if tab !== 'active' && auth.isAdmin}
 										<button
 											role="menuitem"
 											onclick={() =>

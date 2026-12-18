@@ -57,7 +57,7 @@ pub async fn bulk_delete(
     auth: AuthUser,
     Json(body): Json<BulkDeleteRequest>,
 ) -> Response {
-    if let Err(e) = auth.require_contributor() {
+    if let Err(e) = auth.require_admin() {
         return e.into_response();
     }
     if body.ids.is_empty() || body.ids.len() > MAX_TITLES {

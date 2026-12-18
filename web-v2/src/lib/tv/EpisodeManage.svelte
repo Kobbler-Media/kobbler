@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { auth } from '#lib/state/auth.svelte.js';
 	import { goto, invalidateAll } from '$app/navigation';
 	import * as api from '#lib/api/index.js';
 	import type {
@@ -121,10 +122,14 @@
 									Play
 								</a>{/if}
 							<button class="btn btn-quiet btn-sm" onclick={() => (moving = f)}>Move…</button>
-							<button class="btn btn-quiet btn-sm" onclick={() => (replacing = f)}>Replace…</button>
-							<button class="btn btn-quiet btn-sm danger-text" onclick={() => (deleting = f)}>
-								Delete…
-							</button>
+							{#if auth.isAdmin}
+								<button class="btn btn-quiet btn-sm" onclick={() => (replacing = f)}>
+									Replace…
+								</button>
+								<button class="btn btn-quiet btn-sm danger-text" onclick={() => (deleting = f)}>
+									Delete…
+								</button>
+							{/if}
 						</div>
 					</li>
 				{/each}
@@ -155,14 +160,16 @@
 		</div>
 	</ManageCard>
 
-	<ManageCard title="Remove">
-		<p class="muted small">Removes {code} from the season, with its file.</p>
-		<div class="btns">
-			<button class="btn btn-quiet btn-sm danger-text" onclick={() => (confirmDelete = true)}>
-				Delete episode…
-			</button>
-		</div>
-	</ManageCard>
+	{#if auth.isAdmin}
+		<ManageCard title="Remove">
+			<p class="muted small">Removes {code} from the season, with its file.</p>
+			<div class="btns">
+				<button class="btn btn-quiet btn-sm danger-text" onclick={() => (confirmDelete = true)}>
+					Delete episode…
+				</button>
+			</div>
+		</ManageCard>
+	{/if}
 </div>
 
 {#if releases}

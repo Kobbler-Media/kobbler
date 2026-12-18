@@ -4,6 +4,7 @@
   import type { BookFileInfo, AudioFileInfo, AudioSummary } from '#lib/types.js';
   import type { SearchSelectItem } from '@koblibs/ui';
   import { showMessage } from '#lib/context/app.svelte.js';
+  import { getAuthState } from '#lib/stores/auth.svelte.js';
   import OverflowMenu from './shared/OverflowMenu.svelte';
   import MetaLine from './shared/MetaLine.svelte';
   import MoveFileModal from './shared/MoveFileModal.svelte';
@@ -17,6 +18,8 @@
   }
 
   let { bookId, onFileDeleted, onSearchReleases }: Props = $props();
+
+  const authState = getAuthState();
 
   // State
   let files = $state<BookFileInfo[]>([]);
@@ -204,18 +207,19 @@
                 danger: true,
                 onSelect: handleRejectAndResearch
               },
-              onSearchReleases && {
-                label: 'Replace file',
-                icon: 'find_replace',
-                danger: true,
-                onSelect: () => handleReplace(file.id)
-              },
+              onSearchReleases &&
+                authState.isAdmin && {
+                  label: 'Replace file',
+                  icon: 'find_replace',
+                  danger: true,
+                  onSelect: () => handleReplace(file.id)
+                },
               {
                 label: 'Move to another book',
                 icon: 'drive_file_move',
                 onSelect: () => handleMoveFile(file.id)
               },
-              {
+              authState.isAdmin && {
                 label: 'Remove file',
                 icon: 'delete_outline',
                 danger: true,
@@ -265,7 +269,7 @@
             </span>
           </button>
         {/if}
-        {#if onSearchReleases && audioFiles.length > 0}
+        {#if onSearchReleases && authState.isAdmin && audioFiles.length > 0}
           <OverflowMenu
             variant="icon"
             icon="more_vert"

@@ -125,7 +125,7 @@
 			<button class="btn btn-quiet btn-sm" onclick={() => (releases = true)}>
 				Search releases
 			</button>
-			{#if files.length}<button
+			{#if files.length && auth.isAdmin}<button
 					class="btn btn-quiet btn-sm danger-text"
 					onclick={() => (confirm = 'replace')}
 				>

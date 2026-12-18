@@ -394,7 +394,13 @@
                   tone: 'primary',
                   onSelect: onWant
                 }),
-          { label: 'Delete', icon: 'delete', tone: 'danger', iconOnly: true, onSelect: onDelete }
+          auth.isAdmin && {
+            label: 'Delete',
+            icon: 'delete',
+            tone: 'danger',
+            iconOnly: true,
+            onSelect: onDelete
+          }
         ]}
       >
         {#snippet primary()}
@@ -496,9 +502,9 @@
             {deletingFileId}
             startingPlaybackFileId={playback.startingFileId}
             onPlay={(fileId) => playback.play(fileId)}
-            onDelete={handleDeleteFile}
+            onDelete={auth.isAdmin ? handleDeleteFile : undefined}
             onMove={onMoveFile}
-            onReplace={handleReplace}
+            onReplace={auth.isAdmin ? handleReplace : undefined}
             onSearchReleases={auth.canManageContent && stats.kobload_configured
               ? () => (showReleaseSearch = true)
               : undefined}

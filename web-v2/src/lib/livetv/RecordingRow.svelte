@@ -38,7 +38,14 @@
 							formatBytes(rec.sizeBytes)
 						)
 	);
-	const manageable = $derived(auth.canManage);
+	// Stopping or cancelling withdraws a want; deleting a capture is the library's loss.
+	const removable = $derived(
+		(live && rec.source === 'tuner') || rec.status === 'scheduled' || auth.isAdmin
+	);
+	const adBreaksEditable = $derived(
+		!!onadbreaks && rec.source === 'tuner' && rec.status === 'completed'
+	);
+	const manageable = $derived(auth.canManage && (removable || adBreaksEditable));
 </script>
 
 <article class="row" class:failed={rec.status === 'failed'}>
@@ -82,7 +89,7 @@
 					<Ellipsis size={20} />
 				</button>
 				<Menu open={menuOpen} onClose={() => (menuOpen = false)} label="Recording actions">
-					{#if onadbreaks && rec.source === 'tuner' && rec.status === 'completed'}
+					{#if adBreaksEditable}
 						<button
 							role="menuitem"
 							onclick={() => {
@@ -92,22 +99,22 @@
 						>
 							Ad breaks…
 						</button>
-						<hr />
+						{#if removable}<hr />{/if}
 					{/if}
-					<button
-						role="menuitem"
-						class="danger"
-						onclick={() => {
-							menuOpen = false;
-							onremove(rec);
-						}}
-					>
-						{live && rec.source === 'tuner'
-							? 'Stop recording…'
-							: rec.status === 'scheduled'
-								? 'Cancel recording…'
-								: 'Delete recording…'}
-					</button>
+					{#if removable}<button
+							role="menuitem"
+							class="danger"
+							onclick={() => {
+								menuOpen = false;
+								onremove(rec);
+							}}
+						>
+							{live && rec.source === 'tuner'
+								? 'Stop recording…'
+								: rec.status === 'scheduled'
+									? 'Cancel recording…'
+									: 'Delete recording…'}
+						</button>{/if}
 				</Menu>
 			</div>
 		{/if}

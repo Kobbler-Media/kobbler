@@ -164,17 +164,19 @@
 						>
 							Edit and manage files
 						</button>
-						<hr />
-						<button
-							role="menuitem"
-							class="danger"
-							onclick={() => {
-								menuOpen = false;
-								confirmDelete = true;
-							}}
-						>
-							Delete event…
-						</button>
+						{#if auth.isAdmin}
+							<hr />
+							<button
+								role="menuitem"
+								class="danger"
+								onclick={() => {
+									menuOpen = false;
+									confirmDelete = true;
+								}}
+							>
+								Delete event…
+							</button>
+						{/if}
 					{/if}
 				</Menu>
 			</div>

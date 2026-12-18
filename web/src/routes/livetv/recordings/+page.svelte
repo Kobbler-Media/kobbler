@@ -22,8 +22,10 @@
   import MetaLine from '#lib/components/shared/MetaLine.svelte';
   import * as api from '#lib/api/client.js';
   import type { LivetvRecording } from '#lib/types.js';
+  import { getAuthState } from '#lib/stores/auth.svelte.js';
 
   const livetv = getLivetvState();
+  const authState = getAuthState();
 
   let recordings = $state<LivetvRecording[]>([]);
   let loading = $state(true);
@@ -147,7 +149,9 @@
           {recording}
           busy={busyId === recording.id}
           onPlay={(r) => (playing = r)}
-          onCancel={(r) => (confirmRemove = r)}
+          onCancel={authState.isAdmin || recording.status === 'recording'
+            ? (r) => (confirmRemove = r)
+            : undefined}
         />
       {/each}
     {/if}

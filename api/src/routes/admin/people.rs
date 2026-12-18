@@ -474,7 +474,7 @@ pub async fn delete_person(
     auth: AuthUser,
     Path(id): Path<Uuid>,
 ) -> Result<impl IntoResponse, AppError> {
-    auth.require_contributor()
+    auth.require_admin()
         .map_err(|_| AppError::Forbidden("Forbidden".into()))?;
 
     let deleted = people::delete(&state.pool, id)

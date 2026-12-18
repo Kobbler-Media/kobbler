@@ -202,10 +202,12 @@
 						<button role="menuitem" onclick={() => (tab = 'manage')}>
 							Manage files and chapters
 						</button>
-						<hr />
-						<button role="menuitem" class="danger" onclick={() => (confirmDelete = true)}>
-							Delete from library…
-						</button>
+						{#if auth.isAdmin}
+							<hr />
+							<button role="menuitem" class="danger" onclick={() => (confirmDelete = true)}>
+								Delete from library…
+							</button>
+						{/if}
 					{/if}
 				</Menu>
 			</div>

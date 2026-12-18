@@ -534,6 +534,47 @@ async fn killing_a_session_frees_its_slot() {
 }
 
 #[tokio::test]
+async fn only_its_viewer_or_an_admin_ends_or_retunes_a_session() {
+    let server = TestServer::start_api_only().await;
+    let tuner_id = make_tuner(&server.pool, "OWNS0001", 4).await;
+    let a = make_channel(&server.pool, tuner_id, 7, true).await;
+    let b = make_channel(&server.pool, tuner_id, 9, true).await;
+    let owner = create_user_client(&server, "owner@test.com", "viewer").await;
+    let other = create_user_client(&server, "other@test.com", "contributor").await;
+
+    let mine = open_session(&owner, a, browser_caps()).await;
+    let path = format!(
+        "/api/v1/admin/livetv/sessions/{}",
+        mine["session_id"].as_str().unwrap()
+    );
+    other
+        .post_json(
+            &format!("{path}/channel"),
+            &json!({ "channel_id": b, "capabilities": browser_caps() }),
+        )
+        .await
+        .assert_status(StatusCode::FORBIDDEN);
+    other
+        .delete(&path)
+        .await
+        .assert_status(StatusCode::FORBIDDEN);
+    owner
+        .delete(&path)
+        .await
+        .assert_status(StatusCode::NO_CONTENT);
+
+    let again = open_session(&owner, a, browser_caps()).await;
+    server
+        .admin_client()
+        .delete(&format!(
+            "/api/v1/admin/livetv/sessions/{}",
+            again["session_id"].as_str().unwrap()
+        ))
+        .await
+        .assert_status(StatusCode::NO_CONTENT);
+}
+
+#[tokio::test]
 async fn a_channel_change_and_a_session_end_each_write_a_watch_event() {
     let server = TestServer::start_api_only().await;
     let client = server.admin_client();

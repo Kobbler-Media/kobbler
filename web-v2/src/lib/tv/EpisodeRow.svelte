@@ -34,7 +34,8 @@
 		/** Touch only: starts selecting with this episode. */
 		onlongpress?: () => void;
 		onrelease: () => void;
-		ondeletefiles: () => void;
+		/** Absent for anyone the server would refuse. */
+		ondeletefiles?: () => void;
 	} = $props();
 
 	let menuOpen = $state(false);
@@ -167,7 +168,7 @@
 					>
 						Search releases…
 					</button>
-					{#if e.is_in_library}
+					{#if e.is_in_library && ondeletefiles}
 						<hr />
 						<button
 							role="menuitem"

@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { getAuthState } from '#lib/stores/auth.svelte.js';
   import { onMount, onDestroy } from 'svelte';
   import { goto } from '$app/navigation';
   import { page } from '$app/state';
@@ -80,6 +81,7 @@
   import { getProviderCode, getProviderColor, getProviderName } from '#lib/utils/format.js';
 
   // Store state
+  const authState = getAuthState();
   const library = getLibraryState();
   const devicesStore = getDevicesState();
   const ui = getUIState();
@@ -1172,14 +1174,16 @@
   {#snippet footer()}
     {#if editMode && selectedBook}
       <div class="sidebar-footer-actions">
-        <button
-          class="btn-danger-outline"
-          type="button"
-          onclick={() => (showDeleteConfirm = true)}
-          disabled={deleting || loading}
-        >
-          {deleting ? 'Deleting...' : 'Delete Book'}
-        </button>
+        {#if authState.isAdmin}
+          <button
+            class="btn-danger-outline"
+            type="button"
+            onclick={() => (showDeleteConfirm = true)}
+            disabled={deleting || loading}
+          >
+            {deleting ? 'Deleting...' : 'Delete Book'}
+          </button>
+        {/if}
         <div style="flex: 1;"></div>
 
         <button class="btn-sec" type="button" onclick={handleEditCancel} disabled={loading}
@@ -1208,7 +1212,7 @@
           providers={editProviders}
           onSave={handleInlineEditSave}
           onCancel={handleEditCancel}
-          onDelete={() => (showDeleteConfirm = true)}
+          onDelete={authState.isAdmin ? () => (showDeleteConfirm = true) : undefined}
           saving={loading}
           {deleting}
           hideFooter
@@ -1326,7 +1330,7 @@
   onSync={handleForceResync}
   onSendToDevice={() => (showDevicePicker = true)}
   onAddToShelf={handleOpenShelfPicker}
-  onDelete={() => (showBulkDelete = true)}
+  onDelete={authState.isAdmin ? () => (showBulkDelete = true) : undefined}
   onClear={() => {
     setSelection(new Set());
     setShowDetails(false);

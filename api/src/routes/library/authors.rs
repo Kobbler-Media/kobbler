@@ -869,7 +869,7 @@ pub async fn delete_author(
     auth: AuthUser,
     Path(author_id): Path<String>,
 ) -> impl IntoResponse {
-    if let Err(e) = auth.require_contributor() {
+    if let Err(e) = auth.require_admin() {
         return e.into_response();
     }
     let author_id = match Uuid::parse_str(&author_id) {

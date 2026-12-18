@@ -1,5 +1,6 @@
 <script lang="ts">
   import { untrack } from 'svelte';
+  import { getAuthState } from '#lib/stores/auth.svelte.js';
   import type { TvShow } from '#lib/types.js';
   import TvShowCard from '#lib/components/tv/TvShowCard.svelte';
   import TvBatchActions from '#lib/components/tv/TvBatchActions.svelte';
@@ -63,6 +64,7 @@
 
   let localSearchQuery = $state(untrack(() => searchQuery) || '');
 
+  const authState = getAuthState();
   const selection = new RowSelection();
   let confirmDelete = $state(false);
   const selectedShows = $derived(shows.filter((i) => selection.has(i.id)));
@@ -230,7 +232,7 @@
       bytes={totalBytes(selectedShows)}
       onSelectAll={() => selection.selectMany(shows)}
       onClear={() => selection.clear()}
-      onDelete={() => (confirmDelete = true)}
+      onDelete={authState.isAdmin ? () => (confirmDelete = true) : undefined}
     >
       <TvBatchActions selectedCount={selectedShows.length} {loading} onApply={handleBulkApply} />
     </LibrarySelectionBar>

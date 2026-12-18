@@ -233,6 +233,7 @@ pub async fn switch_channel(
     Path(sid): Path<String>,
     Json(input): Json<SwitchChannelInput>,
 ) -> Result<impl IntoResponse, AppError> {
+    may_steer(&state, &user, &sid)?;
     let caps = input.capabilities.unwrap_or_default();
     let result =
         live_session::switch_channel(&state, &sid, input.channel_id, user.user_id, &caps).await?;
@@ -245,13 +246,26 @@ pub async fn switch_channel(
 
 pub async fn destroy_session(
     State(state): State<AppState>,
-    _user: AuthUser,
+    user: AuthUser,
     Path(sid): Path<String>,
 ) -> Result<impl IntoResponse, AppError> {
+    may_steer(&state, &user, &sid)?;
     if !live_session::destroy_session(&state, &sid).await {
         return Err(AppError::NotFound("Session not found".to_string()));
     }
     Ok(StatusCode::NO_CONTENT)
+}
+
+/// Ending or retuning a session takes it away from whoever is watching, so only they or
+/// an admin may.
+fn may_steer(state: &AppState, user: &AuthUser, sid: &str) -> Result<(), AppError> {
+    let owner = state.livetv.sessions.get(sid).map(|s| s.user_id);
+    match owner {
+        Some(owner) if owner != user.user_id && user.require_admin().is_err() => {
+            Err(AppError::Forbidden)
+        }
+        _ => Ok(()),
+    }
 }
 
 #[derive(Debug, Deserialize)]

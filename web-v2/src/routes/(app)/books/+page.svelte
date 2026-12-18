@@ -299,13 +299,13 @@
 		>
 			Send to devices
 		</button>
-		<button
-			class="btn btn-danger btn-sm"
-			disabled={!selected.size}
-			onclick={() => (dialog = 'delete')}
-		>
-			Delete
-		</button>
+		{#if auth.isAdmin}<button
+				class="btn btn-danger btn-sm"
+				disabled={!selected.size}
+				onclick={() => (dialog = 'delete')}
+			>
+				Delete
+			</button>{/if}
 	</div>
 {/if}
 

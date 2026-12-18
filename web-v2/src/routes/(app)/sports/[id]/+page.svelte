@@ -160,17 +160,19 @@
 						>
 							Want, edit details and add seasons
 						</button>
-						<hr />
-						<button
-							role="menuitem"
-							class="danger"
-							onclick={() => {
-								menuOpen = false;
-								confirmDelete = true;
-							}}
-						>
-							Delete league…
-						</button>
+						{#if auth.isAdmin}
+							<hr />
+							<button
+								role="menuitem"
+								class="danger"
+								onclick={() => {
+									menuOpen = false;
+									confirmDelete = true;
+								}}
+							>
+								Delete league…
+							</button>
+						{/if}
 					{/if}
 				</Menu>
 			</div>

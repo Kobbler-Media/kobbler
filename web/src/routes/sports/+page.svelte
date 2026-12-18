@@ -4,6 +4,7 @@
   import { page } from '$app/state';
   import { onReconnect, offReconnect, onDebounced, off } from '#lib/services/eventstream.svelte.js';
   import { updateUrlParams } from '#lib/utils/url-state.js';
+  import { getAuthState } from '#lib/stores/auth.svelte.js';
   import {
     captureScrollAnchor,
     restoreScrollAnchor,
@@ -81,6 +82,7 @@
 
   let localSearchQuery = $state('');
 
+  const authState = getAuthState();
   const selection = new RowSelection();
   let confirmDelete = $state(false);
   const selectedLeagues = $derived(leagues.filter((i) => selection.has(i.id)));
@@ -681,6 +683,32 @@
     }
   }
 
+  async function handleDeleteSeason() {
+    const season = nav.current?.data as TvSeason;
+    if (!season || !confirm('Delete this season? This cannot be undone.')) return;
+    try {
+      await api.deleteSportsSeason(season.id);
+      showMessage('Season deleted');
+      popEntity();
+      reloadInPlace();
+    } catch (e) {
+      showMessage(e instanceof Error ? e.message : 'Failed to delete season');
+    }
+  }
+
+  async function handleDeleteEvent() {
+    const event = nav.current?.data as TvEpisode;
+    if (!event || !confirm('Delete this event? This cannot be undone.')) return;
+    try {
+      await api.deleteSportsEvent(event.id);
+      showMessage('Event deleted');
+      popEntity();
+      reloadInPlace();
+    } catch (e) {
+      showMessage(e instanceof Error ? e.message : 'Failed to delete event');
+    }
+  }
+
   const showEditButton = $derived(
     (nav.current?.type === 'tv_show' ||
       nav.current?.type === 'season' ||
@@ -810,18 +838,20 @@
         {/if}
       </div>
 
-      <button
-        class="icon-btn"
-        class:active={selection.active}
-        type="button"
-        title={selection.active ? 'Exit selection' : 'Select leagues'}
-        aria-label={selection.active ? 'Exit selection' : 'Select leagues'}
-        onclick={() => selection.toggleMode()}
-      >
-        <span class="material-icons-outlined" style="font-size: 18px;">
-          {selection.active ? 'close' : 'checklist'}
-        </span>
-      </button>
+      {#if authState.isAdmin}
+        <button
+          class="icon-btn"
+          class:active={selection.active}
+          type="button"
+          title={selection.active ? 'Exit selection' : 'Select leagues'}
+          aria-label={selection.active ? 'Exit selection' : 'Select leagues'}
+          onclick={() => selection.toggleMode()}
+        >
+          <span class="material-icons-outlined" style="font-size: 18px;">
+            {selection.active ? 'close' : 'checklist'}
+          </span>
+        </button>
+      {/if}
 
       <button
         class="icon-btn add-btn"
@@ -963,15 +993,17 @@
     {#if editMode && (nav.current?.type === 'tv_show' || nav.current?.type === 'season' || nav.current?.type === 'episode') && nav.current.data}
       <div class="sidebar-footer-actions">
         {#if nav.current?.type === 'tv_show'}
-          <button
-            class="btn-danger-sm"
-            type="button"
-            onclick={handleDeleteLeague}
-            disabled={loading}
-          >
-            <span class="material-icons-outlined">delete</span>
-            Delete
-          </button>
+          {#if authState.isAdmin}
+            <button
+              class="btn-danger-sm"
+              type="button"
+              onclick={handleDeleteLeague}
+              disabled={loading}
+            >
+              <span class="material-icons-outlined">delete</span>
+              Delete
+            </button>
+          {/if}
           <div class="spacer"></div>
         {/if}
 
@@ -1037,18 +1069,7 @@
         onUnwantSeason={handleUnwantSeason}
         onAutoWantChange={handleSeasonAutoWantChange}
         onEdit={handleToggleEdit}
-        onDelete={async () => {
-          const season = nav.current?.data as TvSeason;
-          if (!season || !confirm('Delete this season? This cannot be undone.')) return;
-          try {
-            await api.deleteSportsSeason(season.id);
-            showMessage('Season deleted');
-            popEntity();
-            reloadInPlace();
-          } catch (e) {
-            showMessage(e instanceof Error ? e.message : 'Failed to delete season');
-          }
-        }}
+        onDelete={authState.isAdmin ? handleDeleteSeason : undefined}
       />
     {/if}
   {:else if nav.current?.type === 'episode' && nav.current.data}
@@ -1074,18 +1095,7 @@
           : undefined}
         onMoveFile={handleMoveFile}
         onEdit={handleToggleEdit}
-        onDelete={async () => {
-          const event = nav.current?.data as TvEpisode;
-          if (!event || !confirm('Delete this event? This cannot be undone.')) return;
-          try {
-            await api.deleteSportsEvent(event.id);
-            showMessage('Event deleted');
-            popEntity();
-            reloadInPlace();
-          } catch (e) {
-            showMessage(e instanceof Error ? e.message : 'Failed to delete event');
-          }
-        }}
+        onDelete={authState.isAdmin ? handleDeleteEvent : undefined}
       />
     {/if}
   {:else if nav.isOpen}

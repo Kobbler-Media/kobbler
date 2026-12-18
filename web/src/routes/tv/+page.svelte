@@ -4,6 +4,7 @@
   import { page } from '$app/state';
   import { onReconnect, offReconnect, onDebounced, off } from '#lib/services/eventstream.svelte.js';
   import { updateUrlParams } from '#lib/utils/url-state.js';
+  import { getAuthState } from '#lib/stores/auth.svelte.js';
   import {
     captureScrollAnchor,
     restoreScrollAnchor,
@@ -46,6 +47,8 @@
   } from '#lib/stores/navigation.svelte.js';
 
   import type { FilterValue, SortValue } from '#lib/components/pages/TvShowsPage.svelte';
+
+  const authState = getAuthState();
 
   let shows = $state<TvShow[]>([]);
   let loading = $state(true);
@@ -410,6 +413,32 @@
       await reloadInPlace();
     } catch (e) {
       showMessage(e instanceof Error ? e.message : 'Failed to delete show');
+    }
+  }
+
+  async function handleDeleteSeason() {
+    const season = nav.current?.data as TvSeason;
+    if (!season || !confirm('Delete this season? This cannot be undone.')) return;
+    try {
+      await api.deleteSeason(season.id);
+      showMessage('Season deleted');
+      popEntity();
+      reloadInPlace();
+    } catch (e) {
+      showMessage(e instanceof Error ? e.message : 'Failed to delete season');
+    }
+  }
+
+  async function handleDeleteEpisode() {
+    const episode = nav.current?.data as TvEpisode;
+    if (!episode || !confirm('Delete this episode? This cannot be undone.')) return;
+    try {
+      await api.deleteEpisode(episode.id);
+      showMessage('Episode deleted');
+      popEntity();
+      reloadInPlace();
+    } catch (e) {
+      showMessage(e instanceof Error ? e.message : 'Failed to delete episode');
     }
   }
 
@@ -896,10 +925,17 @@
     {#if editMode && (nav.current?.type === 'tv_show' || nav.current?.type === 'season' || nav.current?.type === 'episode') && nav.current.data}
       <div class="sidebar-footer-actions">
         {#if nav.current?.type === 'tv_show'}
-          <button class="btn-danger-sm" type="button" onclick={handleDeleteShow} disabled={loading}>
-            <span class="material-icons-outlined">delete</span>
-            Delete
-          </button>
+          {#if authState.isAdmin}
+            <button
+              class="btn-danger-sm"
+              type="button"
+              onclick={handleDeleteShow}
+              disabled={loading}
+            >
+              <span class="material-icons-outlined">delete</span>
+              Delete
+            </button>
+          {/if}
           <div class="spacer"></div>
         {/if}
 
@@ -982,18 +1018,7 @@
         onBulkWatchToggle={handleBulkSeasonWatch}
         onAutoWantChange={handleSeasonAutoWantChange}
         onEdit={handleToggleEdit}
-        onDelete={async () => {
-          const season = nav.current?.data as TvSeason;
-          if (!season || !confirm('Delete this season? This cannot be undone.')) return;
-          try {
-            await api.deleteSeason(season.id);
-            showMessage('Season deleted');
-            popEntity();
-            reloadInPlace();
-          } catch (e) {
-            showMessage(e instanceof Error ? e.message : 'Failed to delete season');
-          }
-        }}
+        onDelete={authState.isAdmin ? handleDeleteSeason : undefined}
       />
     {/if}
   {:else if nav.current?.type === 'episode' && nav.current.data}
@@ -1019,25 +1044,14 @@
           : undefined}
         onMoveFile={handleMoveFile}
         onEdit={handleToggleEdit}
-        onDelete={async () => {
-          const episode = nav.current?.data as TvEpisode;
-          if (!episode || !confirm('Delete this episode? This cannot be undone.')) return;
-          try {
-            await api.deleteEpisode(episode.id);
-            showMessage('Episode deleted');
-            popEntity();
-            reloadInPlace();
-          } catch (e) {
-            showMessage(e instanceof Error ? e.message : 'Failed to delete episode');
-          }
-        }}
+        onDelete={authState.isAdmin ? handleDeleteEpisode : undefined}
       />
     {/if}
   {:else if nav.current?.type === 'person' && nav.current.data}
     <PersonDetailsPanel
       person={nav.current.data as PersonDetail}
       onEdit={handlePersonEdit}
-      onDelete={handlePersonDelete}
+      onDelete={authState.isAdmin ? handlePersonDelete : undefined}
       onViewFullPage={() => goto(`/people/${(nav.current!.data as PersonDetail).id}`)}
       onCreditClick={(libraryId, mediaType) => {
         if (mediaType === 'movie') goto(`/movies/${libraryId}`);

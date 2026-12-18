@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { auth } from '#lib/state/auth.svelte.js';
 	import { EmptyState, StatusPill, Confirm, toasts } from '@koblibs/ui';
 	import { onDestroy } from 'svelte';
 	import { invalidateAll } from '$app/navigation';
@@ -84,13 +85,13 @@
 				onchange={(e) => setQuery({ routine: e.currentTarget.checked ? '1' : null, page: null })}
 			/> Show routine jobs
 		</label>
-		<button
-			class="btn btn-quiet btn-sm"
-			disabled={clearing || !(counts.completed + counts.failed)}
-			onclick={() => (clearing = true)}
-		>
-			Clear finished
-		</button>
+		{#if auth.isAdmin}<button
+				class="btn btn-quiet btn-sm"
+				disabled={clearing || !(counts.completed + counts.failed)}
+				onclick={() => (clearing = true)}
+			>
+				Clear finished
+			</button>{/if}
 	</div>
 </div>
 

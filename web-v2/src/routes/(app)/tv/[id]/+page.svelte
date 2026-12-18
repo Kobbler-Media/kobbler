@@ -227,17 +227,19 @@
 						>
 							Manage wanting, seasons and art
 						</button>
-						<hr />
-						<button
-							role="menuitem"
-							class="danger"
-							onclick={() => {
-								menuOpen = false;
-								confirmDelete = true;
-							}}
-						>
-							Delete show…
-						</button>
+						{#if auth.isAdmin}
+							<hr />
+							<button
+								role="menuitem"
+								class="danger"
+								onclick={() => {
+									menuOpen = false;
+									confirmDelete = true;
+								}}
+							>
+								Delete show…
+							</button>
+						{/if}
 					{/if}
 				</Menu>
 			</div>

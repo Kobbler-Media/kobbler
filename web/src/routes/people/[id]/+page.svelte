@@ -375,7 +375,7 @@
       {person}
       onSave={handleSave}
       onCancel={() => (editing = false)}
-      onDelete={handleDelete}
+      onDelete={authState.isAdmin ? handleDelete : undefined}
       {saving}
       {deleting}
     />

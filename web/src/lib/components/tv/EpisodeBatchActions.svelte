@@ -56,28 +56,30 @@
       Unwatched
     </button>
 
-    <span class="divider"></span>
+    {#if authState.isAdmin}
+      <span class="divider"></span>
 
-    <button
-      class="btn-action danger"
-      type="button"
-      {disabled}
-      title="Delete the media, keep the {noun}s so they can be re-acquired"
-      onclick={() => onApply('delete_files')}
-    >
-      <span class="material-icons-outlined">delete_outline</span>
-      Delete files
-    </button>
-    <button
-      class="btn-action danger"
-      type="button"
-      {disabled}
-      title="Delete the media and remove the {noun}s entirely"
-      onclick={() => onApply('delete_episodes')}
-    >
-      <span class="material-icons-outlined">playlist_remove</span>
-      Delete {noun}s
-    </button>
+      <button
+        class="btn-action danger"
+        type="button"
+        {disabled}
+        title="Delete the media, keep the {noun}s so they can be re-acquired"
+        onclick={() => onApply('delete_files')}
+      >
+        <span class="material-icons-outlined">delete_outline</span>
+        Delete files
+      </button>
+      <button
+        class="btn-action danger"
+        type="button"
+        {disabled}
+        title="Delete the media and remove the {noun}s entirely"
+        onclick={() => onApply('delete_episodes')}
+      >
+        <span class="material-icons-outlined">playlist_remove</span>
+        Delete {noun}s
+      </button>
+    {/if}
   </div>
 </div>
 

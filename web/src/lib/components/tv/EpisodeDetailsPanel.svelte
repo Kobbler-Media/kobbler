@@ -295,9 +295,9 @@
         {deletingFileId}
         startingPlaybackFileId={playback.startingFileId}
         onPlay={(fileId) => playback.play(fileId)}
-        onDelete={handleDeleteFile}
+        onDelete={authState.isAdmin ? handleDeleteFile : undefined}
         onMove={onMoveFile}
-        onReplace={handleReplace}
+        onReplace={authState.isAdmin ? handleReplace : undefined}
         onSearchReleases={onSearchReleases ? () => onSearchReleases?.() : undefined}
         onRejectAndResearch={handleRejectAndResearch}
         {rejecting}

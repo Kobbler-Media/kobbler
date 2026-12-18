@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { getAuthState } from '#lib/stores/auth.svelte.js';
   import { onMount, onDestroy } from 'svelte';
   import { goto } from '$app/navigation';
   import { page } from '$app/state';
@@ -48,6 +49,7 @@
   } from '#lib/types.js';
 
   // Store state
+  const authState = getAuthState();
   const library = getLibraryState();
   const devicesStore = getDevicesState();
   const nav = getNavigationState();
@@ -639,7 +641,7 @@
         searchResult={authorMetadataResult}
         onSave={handleAuthorSave}
         onMerge={handleAuthorMerge}
-        onDelete={handleAuthorDelete}
+        onDelete={authState.isAdmin ? handleAuthorDelete : undefined}
         onCancel={handleEditCancel}
         saving={savingEdit}
         deleting={deletingEdit}
@@ -709,7 +711,7 @@
         searchResult={seriesMetadataResult}
         onSave={handleSeriesSave}
         onMerge={handleSeriesMerge}
-        onDelete={handleSeriesDelete}
+        onDelete={authState.isAdmin ? handleSeriesDelete : undefined}
         onCancel={handleEditCancel}
         saving={savingEdit}
         deleting={deletingEdit}

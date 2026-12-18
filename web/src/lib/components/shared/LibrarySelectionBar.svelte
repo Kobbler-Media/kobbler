@@ -7,7 +7,7 @@
     bytes: number;
     onSelectAll: () => void;
     onClear: () => void;
-    onDelete: () => void;
+    onDelete?: () => void;
     children?: Snippet;
   }
 
@@ -23,10 +23,12 @@
   </div>
   <div class="selection-controls">
     {@render children?.()}
-    <button class="btn-delete" type="button" disabled={count === 0} onclick={onDelete}>
-      <span class="material-icons-outlined">delete_outline</span>
-      Delete
-    </button>
+    {#if onDelete}
+      <button class="btn-delete" type="button" disabled={count === 0} onclick={onDelete}>
+        <span class="material-icons-outlined">delete_outline</span>
+        Delete
+      </button>
+    {/if}
   </div>
 </div>
 

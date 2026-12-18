@@ -18,7 +18,7 @@ use crate::livetv::recorder;
 use crate::repositories::{livetv_ad_breaks, livetv_channels, livetv_guide, livetv_recordings};
 use crate::routes::AuthUser;
 
-use super::livetv::{AppError, require_contributor};
+use super::livetv::{AppError, require_admin, require_contributor};
 use super::livetv_watch::AdBreakResponse;
 
 #[derive(Debug, Serialize)]
@@ -437,6 +437,10 @@ pub async fn delete_recording(
 ) -> Result<impl IntoResponse, AppError> {
     require_contributor(&user)?;
     let row = load(&state, id).await?;
+    // An airing not yet captured is a want being withdrawn; a capture is the library's.
+    if row.status != "scheduled" {
+        require_admin(&user)?;
+    }
     livetv_recordings::cancel(&state.pool, row.id).await?;
     // A promoted live buffer is a session directory the sweeper owns; only a
     // scheduled capture's own directory is ours to remove.

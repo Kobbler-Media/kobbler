@@ -210,25 +210,27 @@
 						Unwant season · {all.wanted}
 					</button>
 				{/if}
-				<span class="sep" aria-hidden="true"></span>
-				{#if all.onDisk}
+				{#if auth.isAdmin}
+					<span class="sep" aria-hidden="true"></span>
+					{#if all.onDisk}
+						<button
+							class="pill danger"
+							onclick={() =>
+								(pending = {
+									action: 'delete_files',
+									ids: ids(episodes.filter((e) => e.is_in_library))
+								})}
+						>
+							Delete files…
+						</button>
+					{/if}
 					<button
 						class="pill danger"
-						onclick={() =>
-							(pending = {
-								action: 'delete_files',
-								ids: ids(episodes.filter((e) => e.is_in_library))
-							})}
+						onclick={() => (pending = { action: 'delete_episodes', ids: ids(episodes) })}
 					>
-						Delete files…
+						Delete episodes…
 					</button>
 				{/if}
-				<button
-					class="pill danger"
-					onclick={() => (pending = { action: 'delete_episodes', ids: ids(episodes) })}
-				>
-					Delete episodes…
-				</button>
 			{/if}
 		</div>
 	{/if}
@@ -247,7 +249,7 @@
 					ontoggle={(shift) => toggle(e.id, shift)}
 					onlongpress={() => startWith(e.id)}
 					onrelease={() => (releaseFor = e)}
-					ondeletefiles={() => (deleteFor = e)}
+					ondeletefiles={auth.isAdmin ? () => (deleteFor = e) : undefined}
 				/>
 			{/each}
 		</ul>
@@ -304,6 +306,8 @@
 							{sel.watched ? `${sel.watched} marked watched now` : 'None are marked watched'}
 						</span>
 					</button>
+				{/if}
+				{#if auth.isAdmin}
 					<hr />
 					<button
 						role="menuitem"

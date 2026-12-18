@@ -211,10 +211,12 @@
 						<button role="menuitem" onclick={() => (tab = 'manage')}>
 							Manage files and devices
 						</button>
-						<hr />
-						<button role="menuitem" class="danger" onclick={() => (dialog = 'delete')}>
-							Delete from library…
-						</button>
+						{#if auth.isAdmin}
+							<hr />
+							<button role="menuitem" class="danger" onclick={() => (dialog = 'delete')}>
+								Delete from library…
+							</button>
+						{/if}
 					{/if}
 				</Menu>
 			</div>

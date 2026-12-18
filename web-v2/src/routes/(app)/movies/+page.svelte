@@ -164,7 +164,7 @@
 					oninput={onSearchInput}
 				/>
 			</label>
-			{#if auth.canManage}
+			{#if auth.isAdmin}
 				<button
 					class="btn btn-quiet"
 					aria-pressed={selecting}
@@ -172,6 +172,8 @@
 				>
 					<ListChecks size={18} /> Select
 				</button>
+			{/if}
+			{#if auth.canManage}
 				<button class="btn btn-primary" onclick={() => (adding = true)}>
 					<Plus size={18} /> Add a movie
 				</button>

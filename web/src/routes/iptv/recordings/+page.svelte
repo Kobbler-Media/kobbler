@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { getAuthState } from '#lib/stores/auth.svelte.js';
   import { page } from '$app/state';
   import { updateUrlParams } from '#lib/utils/url-state.js';
   import { ExpandableSidebar } from '@koblibs/ui';
@@ -11,6 +12,7 @@
 
   type SortValue = 'date' | 'status' | 'size';
 
+  const authState = getAuthState();
   const VALID_STATUSES = ['scheduled', 'recording', 'completed', 'failed'] as const;
 
   let recordings = $state<IptvRecording[]>([]);
@@ -483,18 +485,20 @@
               <span class="rec-error">{rec.error_message}</span>
             {/if}
           </div>
-          <button
-            class="delete-btn"
-            type="button"
-            disabled={deletingIds.has(rec.id)}
-            onclick={(e) => {
-              e.stopPropagation();
-              confirmDeleteRecId = rec.id;
-            }}
-            aria-label="Delete recording"
-          >
-            <span class="material-icons-outlined" style="font-size: 16px;">delete</span>
-          </button>
+          {#if authState.isAdmin || rec.status === 'scheduled'}
+            <button
+              class="delete-btn"
+              type="button"
+              disabled={deletingIds.has(rec.id)}
+              onclick={(e) => {
+                e.stopPropagation();
+                confirmDeleteRecId = rec.id;
+              }}
+              aria-label="Delete recording"
+            >
+              <span class="material-icons-outlined" style="font-size: 16px;">delete</span>
+            </button>
+          {/if}
         </div>
       {/each}
     </div>
@@ -718,14 +722,16 @@
             {playback.startingFileId === selectedRecording.id ? 'Starting...' : 'Play'}
           </button>
         {/if}
-        <button
-          type="button"
-          class="btn-danger"
-          onclick={() => (confirmDeleteRecId = selectedRecording!.id)}
-        >
-          <span class="material-icons-outlined" style="font-size: 14px;">delete</span>
-          Delete
-        </button>
+        {#if authState.isAdmin || selectedRecording.status === 'scheduled'}
+          <button
+            type="button"
+            class="btn-danger"
+            onclick={() => (confirmDeleteRecId = selectedRecording!.id)}
+          >
+            <span class="material-icons-outlined" style="font-size: 14px;">delete</span>
+            Delete
+          </button>
+        {/if}
       </div>
     </div>
   {/if}

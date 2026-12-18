@@ -20,7 +20,7 @@
     startingPlaybackFileId: string | null;
     upgradeUntil?: string | null;
     onPlay: (fileId: string) => void;
-    onDelete: (fileId: string) => void;
+    onDelete?: ((fileId: string) => void) | undefined;
     onMove?: ((fileId: string) => void) | undefined;
     onSearchReleases?: (() => void) | undefined;
     onRejectAndResearch?: (() => void) | undefined;
@@ -105,7 +105,7 @@
                 icon: 'drive_file_move',
                 onSelect: () => onMove(file.id)
               },
-              {
+              onDelete && {
                 label: 'Remove file',
                 icon: 'delete_outline',
                 danger: true,
