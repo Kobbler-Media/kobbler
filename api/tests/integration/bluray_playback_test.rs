@@ -1,7 +1,7 @@
 //! Playing a Blu-ray: a client that opens disc images gets the image and the
 //! title to play; every other client gets the title remuxed or transcoded.
 
-use crate::common::bluray::{probed_folder, probed_image};
+use crate::common::bluray::{probed_folder, probed_image, probed_truehd_folder};
 use crate::common::server::TestServer;
 use serde_json::{Value, json};
 use std::time::Duration;
@@ -129,6 +129,26 @@ async fn players_without_disc_support_get_the_main_title_remuxed_or_transcoded()
         assert_eq!(session["method"], method);
         assert!(session.get("disc").is_none(), "{session}");
         assert!((session["duration_seconds"].as_f64().unwrap() - 181.0).abs() < 0.5);
+        plays(&server, &session).await;
+    }
+}
+
+#[tokio::test]
+async fn a_truehd_title_is_remuxed_for_a_player_that_decodes_truehd_and_transcoded_for_one_that_does_not()
+ {
+    let server = TestServer::start_api_only().await;
+    let (file_id, _) = probed_truehd_folder(&server).await;
+
+    for (caps, method) in [(vlc(&[]), "remux"), (browser(), "audio_transcode")] {
+        let session = session(&server, file_id, caps, None).await;
+        assert_eq!(session["method"], method);
+        let audio: Vec<&str> = session["audio_tracks"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .map(|a| a["codec"].as_str().unwrap())
+            .collect();
+        assert_eq!(audio, vec!["truehd", "truehd"], "{session}");
         plays(&server, &session).await;
     }
 }

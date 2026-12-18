@@ -91,3 +91,37 @@ pub async fn probed_folder(server: &TestServer) -> (Uuid, PathBuf) {
     probe(server, NO_DISCDB, file_id).await;
     (file_id, path)
 }
+
+/// The probed folder with playlist 800's audio in TrueHD, as most features ship it.
+pub async fn probed_truehd_folder(server: &TestServer) -> (Uuid, PathBuf) {
+    let path = Path::new(&server.storage_root()).join(Uuid::new_v4().to_string());
+    unpack_folder(&path);
+    let clip = path.join("BDMV/STREAM/00800.m2ts");
+    let truehd = clip.with_extension("truehd.m2ts");
+    let status = std::process::Command::new("ffmpeg")
+        // The clip info maps the playlist onto the clip's own timestamps.
+        .args(["-v", "error", "-copyts", "-i"])
+        .arg(&clip)
+        .args([
+            "-map",
+            "0",
+            "-c",
+            "copy",
+            "-c:a",
+            "truehd",
+            "-strict",
+            "experimental",
+        ])
+        // The playlist names its streams by PID.
+        .args(["-streamid", "0:0x1011", "-streamid", "1:0x1100"])
+        .args(["-streamid", "2:0x1101", "-streamid", "3:0x1200"])
+        .args(["-mpegts_m2ts_mode", "1", "-f", "mpegts", "-y"])
+        .arg(&truehd)
+        .status()
+        .expect("ffmpeg must be available");
+    assert!(status.success(), "ffmpeg failed re-encoding {clip:?}");
+    std::fs::rename(&truehd, &clip).unwrap();
+    let file_id = movie_file(server, &path).await;
+    probe(server, NO_DISCDB, file_id).await;
+    (file_id, path)
+}
