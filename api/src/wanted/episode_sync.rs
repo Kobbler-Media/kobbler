@@ -105,6 +105,49 @@ pub async fn resync(
     Ok(())
 }
 
+pub async fn drop_patterns(publisher: &Publisher, sources: Vec<Uuid>) {
+    for source in sources {
+        want_sync::drop_pattern(publisher, source.to_string()).await;
+    }
+}
+
+/// What the seasons of some episodes want, read while those episodes still exist.
+pub struct Deletion {
+    rows: Vec<EpisodeWantState>,
+    deleted: HashSet<Uuid>,
+}
+
+impl Deletion {
+    pub async fn of(pool: &PgPool, episodes: &[Uuid]) -> crate::repositories::Result<Self> {
+        Ok(Self {
+            rows: tv_episodes::want_states_in_seasons_of(pool, episodes).await?,
+            deleted: episodes.iter().copied().collect(),
+        })
+    }
+
+    /// Once they are gone, Kobload is left with what each season still wants.
+    pub async fn settle(self, pool: &PgPool, publisher: &Publisher) {
+        for season in by_season(&self.rows).values() {
+            let (deleted, left): (Vec<_>, Vec<_>) = season
+                .iter()
+                .copied()
+                .partition(|e| self.deleted.contains(&e.id));
+            if season[0].sport {
+                let events = deleted
+                    .into_iter()
+                    .filter(|e| should_have_pattern(e))
+                    .map(|e| e.id)
+                    .collect();
+                drop_patterns(publisher, events).await;
+            } else if left.iter().any(|e| should_have_pattern(e)) {
+                queue_season(pool, publisher, &left, fileless(&left), true).await;
+            } else {
+                drop_patterns(publisher, vec![season[0].season_id]).await;
+            }
+        }
+    }
+}
+
 pub struct CheckOutcome {
     pub resent: usize,
     pub dropped: usize,

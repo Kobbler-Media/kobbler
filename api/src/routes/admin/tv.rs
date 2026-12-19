@@ -1210,7 +1210,7 @@ pub async fn unwant_all(
     let cleared = tv_episodes::clear_wanted_in_show(&state.pool, id)
         .await
         .map_err(|e| AppError::Internal(format!("Failed to clear want status: {e}")))?;
-    resync_unwanted(&state, &cleared).await?;
+    resync_wants(&state, &cleared).await?;
 
     // Leaving a refilling auto-want mode on would have tv_monitor re-want
     // everything within the hour, so the unwant has to turn it off to stick.
@@ -1371,7 +1371,7 @@ pub async fn unwant_season(
     let cleared = tv_episodes::clear_wanted_in_season(&state.pool, id)
         .await
         .map_err(|e| AppError::Internal(format!("Failed to clear want status: {e}")))?;
-    resync_unwanted(&state, &cleared).await?;
+    resync_wants(&state, &cleared).await?;
 
     // As with the show-level unwant, a refilling auto-want mode would put the
     // episodes straight back. Pinning the season to 'none' overrides the show
@@ -1681,7 +1681,7 @@ pub async fn unwant_episode(
     tv_episodes::set_want_status(&state.pool, id, "none")
         .await
         .map_err(|e| AppError::Internal(format!("Failed to set want status: {e}")))?;
-    resync_unwanted(&state, &[id]).await?;
+    resync_wants(&state, &[id]).await?;
 
     let _ = state
         .library_events
@@ -1870,8 +1870,17 @@ pub async fn delete_episode_file(
     Ok(StatusCode::NO_CONTENT)
 }
 
-/// Kobload's pattern stops hunting what was just unwanted.
-async fn resync_unwanted(state: &AppState, episodes: &[Uuid]) -> Result<(), AppError> {
+async fn wants_before_deleting(
+    state: &AppState,
+    episodes: &[Uuid],
+) -> Result<crate::wanted::episode_sync::Deletion, AppError> {
+    crate::wanted::episode_sync::Deletion::of(&state.pool, episodes)
+        .await
+        .map_err(|e| AppError::Internal(format!("Failed to read episode wants: {e}")))
+}
+
+/// Kobload's pattern follows what was just unwanted or lost its file.
+async fn resync_wants(state: &AppState, episodes: &[Uuid]) -> Result<(), AppError> {
     crate::wanted::episode_sync::resync(&state.pool, state.nats.publisher(), episodes)
         .await
         .map_err(|e| AppError::Internal(format!("Failed to update episode wants: {e}")))
@@ -2367,6 +2376,10 @@ pub async fn delete_season(
         .await
         .unwrap_or_default();
 
+    let patterns = tv_episodes::pattern_sources(&state.pool, &[], &[id])
+        .await
+        .map_err(|e| AppError::Internal(format!("Failed to list season wants: {e}")))?;
+
     let deleted = tv_seasons::delete(&state.pool, id)
         .await
         .map_err(|e| AppError::Internal(format!("Failed to delete season: {e}")))?;
@@ -2374,6 +2387,7 @@ pub async fn delete_season(
     if !deleted {
         return Err(AppError::NotFound("Season not found".into()));
     }
+    crate::wanted::episode_sync::drop_patterns(state.nats.publisher(), patterns).await;
 
     let _ = state
         .library_events
@@ -2481,6 +2495,7 @@ pub async fn delete_episode(
         .await
         .unwrap_or_default();
 
+    let wants = wants_before_deleting(&state, &[id]).await?;
     let deleted = tv_episodes::delete(&state.pool, id)
         .await
         .map_err(|e| AppError::Internal(format!("Failed to delete episode: {e}")))?;
@@ -2488,6 +2503,7 @@ pub async fn delete_episode(
     if !deleted {
         return Err(AppError::NotFound("Episode not found".into()));
     }
+    wants.settle(&state.pool, state.nats.publisher()).await;
 
     purge_file_artifacts(&state, &files).await;
 
@@ -2612,16 +2628,19 @@ pub async fn bulk_episodes(
             }
 
             if body.action == BulkEpisodeAction::DeleteEpisodes {
+                let wants = wants_before_deleting(&state, &episode_ids).await?;
                 response.episodes_affected = tv_episodes::delete_many(&state.pool, &episode_ids)
                     .await
                     .map_err(|e| AppError::Internal(format!("Failed to delete episodes: {e}")))?
                     as usize;
+                wants.settle(&state.pool, state.nats.publisher()).await;
             } else {
                 // The rows survive, so they have to be wantable again.
                 tv_episodes::clear_imported_without_files(&state.pool, &episode_ids)
                     .await
                     .map_err(|e| AppError::Internal(format!("Failed to reset want status: {e}")))?;
                 response.episodes_affected = episode_ids.len();
+                resync_wants(&state, &episode_ids).await?;
             }
 
             purge_file_artifacts(&state, &files).await;
@@ -2686,6 +2705,7 @@ pub async fn bulk_episodes(
                 .await
                 .map_err(|e| AppError::Internal(format!("Failed to clear want status: {e}")))?;
             response.episodes_affected = cleared.len();
+            resync_wants(&state, &cleared).await?;
 
             // As with the season-level unwant: a refilling auto-want mode would
             // put these straight back within the hour. Pin the affected seasons

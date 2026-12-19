@@ -2,7 +2,8 @@ use uuid::Uuid;
 
 use super::{FileFate, Outcome, files, forget_watchlist, record_deleted};
 use crate::repositories::storage_usage::LibraryKind;
-use crate::repositories::{RepositoryError, Result, tv_episode_files, tv_shows};
+use crate::repositories::{RepositoryError, Result, tv_episode_files, tv_episodes, tv_shows};
+use crate::wanted::episode_sync;
 use crate::{AppState, LibraryEvent};
 
 pub async fn delete(state: &AppState, user_id: Uuid, id: Uuid, fate: FileFate) -> Result<Outcome> {
@@ -29,11 +30,13 @@ pub async fn delete(state: &AppState, user_id: Uuid, id: Uuid, fate: FileFate) -
     }
 
     let file_ids: Vec<Uuid> = rows.iter().map(|f| f.id).collect();
+    let patterns = tv_episodes::pattern_sources(&state.pool, &[id], &[]).await?;
     // The cascade from the show takes the junction rows but leaves the files' own.
     let mut tx = state.pool.begin().await.map_err(RepositoryError::from)?;
     tv_episode_files::delete_many(&mut *tx, &file_ids).await?;
     tv_shows::delete(&mut *tx, id).await?;
     tx.commit().await.map_err(RepositoryError::from)?;
+    episode_sync::drop_patterns(state.nats.publisher(), patterns).await;
 
     unlinked.reclaimed.bytes += files::settle(state, LibraryKind::Show, &paths, fate).await?;
     forget_watchlist(state, "show", id).await;

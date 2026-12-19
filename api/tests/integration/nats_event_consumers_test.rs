@@ -206,8 +206,51 @@ async fn watch_pattern_events_survive_bad_input_and_a_lost_consumer() {
     wait_all_acked(&nats, DURABLE).await;
 }
 
+async fn season_of(server: &TestServer, statuses: &[&str]) -> (Uuid, Vec<Uuid>) {
+    let (show, season) = (Uuid::now_v7(), Uuid::now_v7());
+    sqlx::query("INSERT INTO tv_shows (id, title) VALUES ($1, 'Kitsune Days')")
+        .bind(show)
+        .execute(&server.pool)
+        .await
+        .unwrap();
+    sqlx::query(
+        "INSERT INTO tv_seasons (id, show_id, season_identifier, season_sort_order) VALUES ($1, $2, '1', 1)",
+    )
+    .bind(season)
+    .bind(show)
+    .execute(&server.pool)
+    .await
+    .unwrap();
+    let mut episodes = Vec::new();
+    for (n, status) in (1..).zip(statuses) {
+        let id = Uuid::now_v7();
+        sqlx::query(
+            "INSERT INTO tv_episodes (id, season_id, episode_identifier, episode_sort_order, want_status)
+             VALUES ($1, $2, $3, $4, $5)",
+        )
+        .bind(id)
+        .bind(season)
+        .bind(n.to_string())
+        .bind(n)
+        .bind(*status)
+        .execute(&server.pool)
+        .await
+        .unwrap();
+        episodes.push(id);
+    }
+    (season, episodes)
+}
+
+async fn want_status(server: &TestServer, episode: Uuid) -> String {
+    sqlx::query_scalar("SELECT want_status FROM tv_episodes WHERE id = $1")
+        .bind(episode)
+        .fetch_one(&server.pool)
+        .await
+        .unwrap()
+}
+
 #[tokio::test]
-async fn want_responses_are_acked_even_when_the_handler_fails() {
+async fn want_responses_are_acked_and_leave_unwanted_episodes_unwanted() {
     const DURABLE: &str = "kobbler-want-response";
     let server = TestServer::start_api_only().await;
     let nats = nats(&server);
@@ -243,6 +286,45 @@ async fn want_responses_are_acked_even_when_the_handler_fails() {
         |e| matches!(e, LibraryEvent::MovieUpdated { movie_id } if *movie_id == movie),
     )
     .await;
+
+    // Both were searched for; the second was unwanted before the answer came.
+    let (season, episodes) = season_of(&server, &["searching", "none"]).await;
+    for (answer, expected) in [
+        (json!({ "status": "watching" }), "watching"),
+        (json!({ "status": "failed" }), "search_failed"),
+        (
+            json!({ "status": "downloading", "episodes_downloaded": ["1", "2"] }),
+            "downloading",
+        ),
+        (
+            json!({ "status": "downloading", "episodes_downloaded": ["3"] }),
+            "searching",
+        ),
+        (json!({ "status": "downloading" }), "downloading"),
+    ] {
+        let mut response = json!({
+            "source_system": "kobbler",
+            "source_id": season.to_string(),
+            "watch_pattern_id": Uuid::new_v4(),
+            "download_id": null,
+            "results_found": 0,
+            "best_score": 0.0,
+            "metadata": {
+                "source_type": "tv_season",
+                "episode_map": { "1": episodes[0], "2": episodes[1] },
+            },
+        });
+        for (key, value) in answer.as_object().unwrap() {
+            response[key] = value.clone();
+        }
+        publish(&server, "want.response.kobbler", response).await;
+        poll_until(WAIT, &format!("{answer} never applied"), || async {
+            want_status(&server, episodes[0]).await == expected
+        })
+        .await;
+        assert_eq!(want_status(&server, episodes[1]).await, "none", "{answer}");
+    }
+
     wait_all_acked(&nats, DURABLE).await;
     assert_consumer_config(&nats, DURABLE, "events.want.response.kobbler").await;
 }

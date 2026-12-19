@@ -27,6 +27,7 @@ pub async fn delete(state: &AppState, user_id: Uuid, id: Uuid, fate: FileFate) -
     }
 
     movies::delete(&state.pool, id).await?;
+    crate::wanted::movie_sync::drop_pattern(state.nats.publisher(), id).await;
     unlinked.reclaimed.bytes += files::settle(state, LibraryKind::Movie, &paths, fate).await?;
     forget_watchlist(state, "movie", id).await;
 

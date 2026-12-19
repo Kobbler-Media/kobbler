@@ -718,6 +718,7 @@ pub async fn start_nats_worker(
     worker.register_handler(HandlerAdapter::new(MediaRootDeleteHandler::new(
         pool.clone(),
         search.clone(),
+        nats_publisher.clone(),
     )));
     worker.register_handler(HandlerAdapter::new(MediaRootWriteSidecarsHandler::new(
         pool.clone(),
@@ -1990,22 +1991,16 @@ async fn handle_want_response_season(
                         }
 
                         if !downloading_ids.is_empty()
-                            && let Err(e) = episodes_repo::set_want_status_batch(
-                                pool,
-                                &downloading_ids,
-                                "downloading",
-                            )
-                            .await
+                            && let Err(e) =
+                                episodes_repo::advance_wanted(pool, &downloading_ids, "downloading")
+                                    .await
                         {
                             tracing::warn!(error = %e, "Failed to set downloading episodes");
                         }
                         if !searching_ids.is_empty()
-                            && let Err(e) = episodes_repo::set_want_status_batch(
-                                pool,
-                                &searching_ids,
-                                "searching",
-                            )
-                            .await
+                            && let Err(e) =
+                                episodes_repo::advance_wanted(pool, &searching_ids, "searching")
+                                    .await
                         {
                             tracing::warn!(error = %e, "Failed to set searching episodes");
                         }
@@ -2043,12 +2038,9 @@ async fn handle_want_response_season(
                             .filter_map(|v| v.as_str().and_then(|s| uuid::Uuid::parse_str(s).ok()))
                             .collect();
                         if !episode_ids.is_empty()
-                            && let Err(e) = episodes_repo::set_want_status_batch(
-                                pool,
-                                &episode_ids,
-                                "downloading",
-                            )
-                            .await
+                            && let Err(e) =
+                                episodes_repo::advance_wanted(pool, &episode_ids, "downloading")
+                                    .await
                         {
                             tracing::warn!(error = %e, "Failed to batch update episodes to downloading");
                         }
@@ -2093,8 +2085,7 @@ async fn handle_want_response_season(
                         .collect();
                     if !episode_ids.is_empty()
                         && let Err(e) =
-                            episodes_repo::set_want_status_batch(pool, &episode_ids, status_str)
-                                .await
+                            episodes_repo::advance_wanted(pool, &episode_ids, status_str).await
                     {
                         tracing::warn!(error = %e, "Failed to batch update episode want_status");
                     }

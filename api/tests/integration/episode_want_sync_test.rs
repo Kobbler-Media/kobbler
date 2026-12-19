@@ -4,7 +4,7 @@
 //! wants is dropped.
 
 use crate::common::*;
-use api::jobs::handlers::{BookWantCheckHandler, EpisodeWantCheckHandler};
+use api::jobs::handlers::{BookWantCheckHandler, EpisodeWantCheckHandler, MediaRootDeleteHandler};
 use api::jobs::worker::JobHandler;
 use serde_json::{Value, json};
 use uuid::Uuid;
@@ -344,6 +344,223 @@ async fn unwanting_updates_the_pattern_kobload_holds() {
             show.id
         ])
     );
+}
+
+async fn bulk(server: &TestServer, action: &str, episodes: &[Uuid]) {
+    server
+        .admin_client()
+        .post_json(
+            "/api/v1/admin/tv/episodes/bulk",
+            &json!({ "episode_ids": episodes, "action": action }),
+        )
+        .await
+        .assert_ok();
+}
+
+#[tokio::test]
+async fn unwanting_chosen_episodes_updates_the_pattern_kobload_holds() {
+    let (server, _kobload) = rig(Vec::new()).await;
+    let keeps = season(&server, false, &[("watching", false), ("watching", false)]).await;
+    let empties = season(&server, false, &[("watching", false), ("wanted", false)]).await;
+    let tip = stream_tip(&server).await;
+
+    bulk(
+        &server,
+        "unwant",
+        &[keeps.episodes[0], empties.episodes[0], empties.episodes[1]],
+    )
+    .await;
+
+    assert_eq!(
+        wants(&server, "tv_want", keeps.id).await,
+        vec![(vec![keeps.episodes[1]], false)]
+    );
+    assert_eq!(
+        dropped_since(&server, tip, &[keeps.id, empties.id]).await,
+        vec![empties.id]
+    );
+}
+
+#[tokio::test]
+async fn deleting_the_files_of_chosen_episodes_updates_the_pattern_kobload_holds() {
+    let (server, _kobload) = rig(Vec::new()).await;
+    let upgrading = season(&server, false, &[("watching", true), ("imported", true)]).await;
+    let finished = season(&server, false, &[("imported", true)]).await;
+    let tip = stream_tip(&server).await;
+
+    bulk(
+        &server,
+        "delete_files",
+        &[upgrading.episodes[0], finished.episodes[0]],
+    )
+    .await;
+
+    assert_eq!(
+        wants(&server, "tv_want", upgrading.id).await,
+        vec![(vec![upgrading.episodes[0]], false)]
+    );
+    assert_eq!(
+        dropped_since(&server, tip, &[upgrading.id, finished.id]).await,
+        vec![finished.id]
+    );
+}
+
+#[tokio::test]
+async fn deleting_a_title_drops_every_pattern_it_had() {
+    let (server, _kobload) = rig(Vec::new()).await;
+    let wanted = [("watching", false), ("wanted", false)];
+    let show = season(&server, false, &wanted).await;
+    let picked = season(&server, false, &wanted).await;
+    let one_season = season(&server, false, &wanted).await;
+    let league = season(&server, true, &wanted).await;
+    let (film, picked_film) = (wanted_movie(&server).await, wanted_movie(&server).await);
+    let tip = stream_tip(&server).await;
+
+    for path in [
+        format!("/api/v1/admin/tv/shows/{}", show.show),
+        format!("/api/v1/admin/tv/seasons/{}", one_season.id),
+        format!("/api/v1/admin/sports/leagues/{}", league.show),
+        format!("/api/v1/admin/movies/{film}"),
+    ] {
+        server.admin_client().delete(&path).await.assert_success();
+    }
+    for (kind, id) in [("show", picked.show), ("movie", picked_film)] {
+        server
+            .admin_client()
+            .post_json(
+                "/api/v1/admin/library/bulk-delete",
+                &json!({ "kind": kind, "ids": [id], "delete_files": false }),
+            )
+            .await
+            .assert_ok();
+    }
+
+    let sources = vec![
+        show.id,
+        picked.id,
+        one_season.id,
+        league.episodes[0],
+        league.episodes[1],
+        film,
+        picked_film,
+    ];
+    assert_eq!(
+        dropped_since(&server, tip, &sources).await,
+        sorted(sources.clone())
+    );
+}
+
+#[tokio::test]
+async fn deleting_episodes_leaves_kobload_only_what_the_season_still_wants() {
+    let (server, _kobload) = rig(Vec::new()).await;
+    let wanted = [("watching", false), ("watching", false)];
+    let single = season(&server, false, &wanted).await;
+    let several = season(&server, false, &wanted).await;
+    let emptied = season(&server, false, &wanted).await;
+    let alone = season(&server, false, &[("watching", false)]).await;
+    let event = season(&server, true, &wanted).await;
+    let tip = stream_tip(&server).await;
+
+    for path in [
+        format!("/api/v1/admin/tv/episodes/{}", single.episodes[0]),
+        format!("/api/v1/admin/tv/episodes/{}", alone.episodes[0]),
+        format!("/api/v1/admin/sports/events/{}", event.episodes[0]),
+    ] {
+        server.admin_client().delete(&path).await.assert_success();
+    }
+    bulk(
+        &server,
+        "delete_episodes",
+        &[
+            several.episodes[0],
+            emptied.episodes[0],
+            emptied.episodes[1],
+        ],
+    )
+    .await;
+
+    for left in [&single, &several] {
+        assert_eq!(
+            wants(&server, "tv_want", left.id).await,
+            vec![(vec![left.episodes[1]], false)]
+        );
+    }
+    let sources = [
+        single.id,
+        several.id,
+        emptied.id,
+        alone.id,
+        event.episodes[0],
+        event.episodes[1],
+    ];
+    assert_eq!(
+        dropped_since(&server, tip, &sources).await,
+        sorted(vec![emptied.id, alone.id, event.episodes[0]])
+    );
+}
+
+#[tokio::test]
+async fn deleting_a_media_root_drops_the_patterns_of_what_was_in_it() {
+    let (server, _kobload) = rig(Vec::new()).await;
+    let tv = season(&server, false, &[("watching", false)]).await;
+    let film = wanted_movie(&server).await;
+    let (novel, _) = book(&server, "watching").await;
+    let tip = stream_tip(&server).await;
+
+    for (media_type, table, id) in [
+        ("tv", "tv_shows", tv.show),
+        ("movie", "movies", film),
+        ("book", "books", novel),
+    ] {
+        let root = Uuid::now_v7();
+        sqlx::query("INSERT INTO media_roots (id, path, name, media_type) VALUES ($1, $2, $3, $4)")
+            .bind(root)
+            .bind(format!("/nonexistent/{root}"))
+            .bind(media_type)
+            .bind(media_type)
+            .execute(&server.pool)
+            .await
+            .unwrap();
+        sqlx::query(sqlx::AssertSqlSafe(format!(
+            "UPDATE {table} SET media_root_id = $1 WHERE id = $2"
+        )))
+        .bind(root)
+        .bind(id)
+        .execute(&server.pool)
+        .await
+        .unwrap();
+        MediaRootDeleteHandler::new(
+            server.pool.clone(),
+            server.app_state.search.clone(),
+            server.nats_publisher.clone(),
+        )
+        .execute(
+            Uuid::now_v7(),
+            json!({ "media_root_id": root }),
+            tokio_util::sync::CancellationToken::new(),
+        )
+        .await
+        .unwrap();
+    }
+
+    assert_eq!(
+        dropped_since(&server, tip, &[tv.id, film]).await,
+        sorted(vec![tv.id, film])
+    );
+    assert!(book_drops_since(&server, tip, novel).await > 0);
+}
+
+async fn wanted_movie(server: &TestServer) -> Uuid {
+    let id = Uuid::now_v7();
+    sqlx::query(
+        "INSERT INTO movies (id, title, year, want_status) VALUES ($1, $2, 2026, 'watching')",
+    )
+    .bind(id)
+    .bind(format!("Film {id}"))
+    .execute(&server.pool)
+    .await
+    .unwrap();
+    id
 }
 
 async fn book(server: &TestServer, want_status: &str) -> (Uuid, Uuid) {

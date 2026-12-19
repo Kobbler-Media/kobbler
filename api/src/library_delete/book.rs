@@ -59,10 +59,7 @@ pub async fn delete(state: &AppState, user_id: Uuid, id: Uuid, fate: FileFate) -
         });
     }
 
-    if matches!(
-        book.want_status.as_str(),
-        "wanted" | "searching" | "downloading" | "watching"
-    ) {
+    if crate::wanted::want_sync::is_active(&book.want_status) {
         crate::wanted::book_source::delete_book_patterns(state.nats.publisher(), id).await;
     }
 

@@ -7,10 +7,13 @@
 use crate::jobs::worker::JobHandler;
 use crate::jobs::{JobError, JobResult};
 use crate::repositories::{
-    authors, books, genres, media_roots, movies, people, series, tv_shows, wanted_attempts,
+    authors, books, genres, media_roots, movies, people, series, tv_episodes, tv_shows,
+    wanted_attempts,
 };
 use crate::search::SearchBackend;
+use crate::wanted::{book_source, episode_sync, movie_sync};
 use async_trait::async_trait;
+use nats_jobs::Publisher;
 use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
 use sqlx::PgPool;
@@ -27,11 +30,16 @@ pub struct MediaRootDeletePayload {
 pub struct MediaRootDeleteHandler {
     pool: PgPool,
     search: Arc<dyn SearchBackend>,
+    publisher: Publisher,
 }
 
 impl MediaRootDeleteHandler {
-    pub fn new(pool: PgPool, search: Arc<dyn SearchBackend>) -> Self {
-        Self { pool, search }
+    pub fn new(pool: PgPool, search: Arc<dyn SearchBackend>, publisher: Publisher) -> Self {
+        Self {
+            pool,
+            search,
+            publisher,
+        }
     }
 }
 
@@ -57,15 +65,27 @@ impl JobHandler for MediaRootDeleteHandler {
 
         // Delete associated library items and collect IDs for search cleanup
         let deleted_ids: Vec<Uuid> = match root.media_type.as_str() {
-            "tv" => tv_shows::delete_by_media_root(&self.pool, root.id)
-                .await
-                .unwrap_or_default(),
-            "movie" => movies::delete_by_media_root(&self.pool, root.id)
-                .await
-                .unwrap_or_default(),
-            "book" => books::delete_by_media_root(&self.pool, root.id)
-                .await
-                .unwrap_or_default(),
+            "tv" => {
+                let shows = tv_shows::ids_in_media_root(&self.pool, root.id).await?;
+                let patterns = tv_episodes::pattern_sources(&self.pool, &shows, &[]).await?;
+                let deleted = tv_shows::delete_by_media_root(&self.pool, root.id).await?;
+                episode_sync::drop_patterns(&self.publisher, patterns).await;
+                deleted
+            }
+            "movie" => {
+                let deleted = movies::delete_by_media_root(&self.pool, root.id).await?;
+                for (id, _) in deleted.iter().filter(|(_, want)| want != "none") {
+                    movie_sync::drop_pattern(&self.publisher, *id).await;
+                }
+                deleted.into_iter().map(|(id, _)| id).collect()
+            }
+            "book" => {
+                let deleted = books::delete_by_media_root(&self.pool, root.id).await?;
+                for (id, _) in deleted.iter().filter(|(_, want)| want != "none") {
+                    book_source::delete_book_patterns(&self.publisher, *id).await;
+                }
+                deleted.into_iter().map(|(id, _)| id).collect()
+            }
             _ => vec![],
         };
 

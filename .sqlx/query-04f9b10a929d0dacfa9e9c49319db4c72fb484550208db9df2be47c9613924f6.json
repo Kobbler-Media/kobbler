@@ -1,6 +1,6 @@
 {
   "db_name": "PostgreSQL",
-  "query": "DELETE FROM books WHERE media_root_id = $1 RETURNING id",
+  "query": "SELECT id FROM tv_shows WHERE media_root_id = $1",
   "describe": {
     "columns": [
       {
@@ -9,7 +9,7 @@
         "type_info": "Uuid",
         "origin": {
           "Table": {
-            "table": "books",
+            "table": "tv_shows",
             "name": "id"
           }
         }
@@ -24,5 +24,5 @@
       false
     ]
   },
-  "hash": "5b482b5631cb94ddc9ff494367689fcf2921b6e0a1869584c4224207c18d2f9a"
+  "hash": "04f9b10a929d0dacfa9e9c49319db4c72fb484550208db9df2be47c9613924f6"
 }

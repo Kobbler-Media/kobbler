@@ -1707,6 +1707,9 @@ pub async fn delete_event(
         .map_err(|e| AppError::Internal(format!("Failed to get season: {e}")))?
         .ok_or_else(|| AppError::Internal("Season not found for event".into()))?;
 
+    let wants = crate::wanted::episode_sync::Deletion::of(&state.pool, &[id])
+        .await
+        .map_err(|e| AppError::Internal(format!("Failed to read event wants: {e}")))?;
     let deleted = tv_episodes::delete(&state.pool, id)
         .await
         .map_err(|e| AppError::Internal(format!("Failed to delete event: {e}")))?;
@@ -1714,6 +1717,7 @@ pub async fn delete_event(
     if !deleted {
         return Err(AppError::NotFound("Event not found".into()));
     }
+    wants.settle(&state.pool, state.nats.publisher()).await;
 
     let _ = state
         .library_events

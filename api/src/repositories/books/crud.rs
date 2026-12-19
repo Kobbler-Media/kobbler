@@ -960,19 +960,22 @@ where
     Ok(result.rows_affected() > 0)
 }
 
-/// Delete all books belonging to a media root, returning deleted IDs.
-pub async fn delete_by_media_root<'e, E>(exec: E, media_root_id: Uuid) -> Result<Vec<Uuid>>
+/// Delete all books belonging to a media root, returning each one's ID and want status.
+pub async fn delete_by_media_root<'e, E>(
+    exec: E,
+    media_root_id: Uuid,
+) -> Result<Vec<(Uuid, String)>>
 where
     E: Executor<'e, Database = Postgres>,
 {
-    let ids = sqlx::query_scalar!(
-        "DELETE FROM books WHERE media_root_id = $1 RETURNING id",
+    let rows = sqlx::query!(
+        "DELETE FROM books WHERE media_root_id = $1 RETURNING id, want_status",
         media_root_id,
     )
     .fetch_all(exec)
     .await?;
 
-    Ok(ids)
+    Ok(rows.into_iter().map(|r| (r.id, r.want_status)).collect())
 }
 
 // =============================================================================

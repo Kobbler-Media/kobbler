@@ -623,6 +623,32 @@ pub async fn want_states_in_seasons_of(
     Ok(rows)
 }
 
+/// The ids Kobload may hold a pattern under for these shows and seasons: the season's,
+/// or for sport each wanted event's.
+pub async fn pattern_sources(
+    pool: &sqlx::PgPool,
+    show_ids: &[Uuid],
+    season_ids: &[Uuid],
+) -> Result<Vec<Uuid>> {
+    let ids = sqlx::query_scalar!(
+        r#"SELECT s.id AS "id!"
+           FROM tv_seasons s JOIN tv_shows sh ON sh.id = s.show_id
+           WHERE (sh.id = ANY($1) OR s.id = ANY($2)) AND sh.content_category <> 'sport'
+           UNION ALL
+           SELECT e.id
+           FROM tv_episodes e
+           JOIN tv_seasons s ON s.id = e.season_id
+           JOIN tv_shows sh ON sh.id = s.show_id
+           WHERE (sh.id = ANY($1) OR s.id = ANY($2)) AND sh.content_category = 'sport'
+             AND e.want_status <> 'none'"#,
+        show_ids,
+        season_ids,
+    )
+    .fetch_all(pool)
+    .await?;
+    Ok(ids)
+}
+
 /// Every episode that is wanted or was imported, plus any a Kobload pattern
 /// (keyed by season or by event) covers.
 pub async fn want_states_for_check(
@@ -650,6 +676,20 @@ pub async fn want_states_for_check(
 pub async fn set_want_status_batch(pool: &sqlx::PgPool, ids: &[Uuid], status: &str) -> Result<()> {
     sqlx::query!(
         "UPDATE tv_episodes SET want_status = $2, updated_at = NOW() WHERE id = ANY($1)",
+        ids,
+        status,
+    )
+    .execute(pool)
+    .await?;
+
+    Ok(())
+}
+
+/// Where Kobload got to with these episodes. One unwanted while it searched stays unwanted.
+pub async fn advance_wanted(pool: &sqlx::PgPool, ids: &[Uuid], status: &str) -> Result<()> {
+    sqlx::query!(
+        "UPDATE tv_episodes SET want_status = $2, updated_at = NOW()
+         WHERE id = ANY($1) AND want_status <> 'none'",
         ids,
         status,
     )

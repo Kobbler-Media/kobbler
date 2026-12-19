@@ -944,6 +944,20 @@ where
     Ok(result.rows_affected() > 0)
 }
 
+pub async fn ids_in_media_root<'e, E>(exec: E, media_root_id: Uuid) -> Result<Vec<Uuid>>
+where
+    E: Executor<'e, Database = Postgres>,
+{
+    let ids = sqlx::query_scalar!(
+        "SELECT id FROM tv_shows WHERE media_root_id = $1",
+        media_root_id,
+    )
+    .fetch_all(exec)
+    .await?;
+
+    Ok(ids)
+}
+
 /// Delete all TV shows belonging to a media root, returning deleted IDs.
 pub async fn delete_by_media_root<'e, E>(exec: E, media_root_id: Uuid) -> Result<Vec<Uuid>>
 where

@@ -1,0 +1,24 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT s.id AS \"id!\"\n           FROM tv_seasons s JOIN tv_shows sh ON sh.id = s.show_id\n           WHERE (sh.id = ANY($1) OR s.id = ANY($2)) AND sh.content_category <> 'sport'\n           UNION ALL\n           SELECT e.id\n           FROM tv_episodes e\n           JOIN tv_seasons s ON s.id = e.season_id\n           JOIN tv_shows sh ON sh.id = s.show_id\n           WHERE (sh.id = ANY($1) OR s.id = ANY($2)) AND sh.content_category = 'sport'\n             AND e.want_status <> 'none'",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "id!",
+        "type_info": "Uuid",
+        "origin": "Expression"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "UuidArray",
+        "UuidArray"
+      ]
+    },
+    "nullable": [
+      null
+    ]
+  },
+  "hash": "867d260cd9980f04156efc30ee4cde3a2729ff4e6c166e4897547edd58c1e98b"
+}
