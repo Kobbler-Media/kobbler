@@ -13,17 +13,17 @@ use super::upgrade;
 use super::{OpenMode, Opened, SessionRow, VIDEO_CONTAINERS, audio_language, register};
 use crate::AppState;
 use crate::debrid_outcomes::{self, StreamRelease};
-use crate::repositories::debrid_cache_files::CacheRelease;
 use crate::routes::admin::debrid_errors::StreamFailure;
 use crate::routes::admin::debrid_stream::StreamResolveBody;
 use crate::routes::admin::streaming::{SessionResponse, progressive_url};
-use crate::runtime_config::RuntimeConfig;
 use crate::streaming::cache_download;
 use crate::streaming::decision::PlaybackMethod;
 use crate::streaming::download_lane::DownloadLane;
 use crate::streaming::download_meter::DownloadMeter;
 use crate::streaming::feed::StreamFeed;
 use crate::streaming::progressive::DownloadTarget;
+use kobbler_core::runtime_config::RuntimeConfig;
+use kobbler_db::repositories::debrid_cache_files::CacheRelease;
 
 /// How much of the file a warm session downloads before it waits to be claimed: enough
 /// for the container header and the first seconds of the picture.
@@ -211,7 +211,7 @@ pub(super) async fn open(
     let download_cancel = CancellationToken::new();
     // Ranges analysis or an earlier play found broken in this download, transcoded
     // ahead of the playhead as a library file's are.
-    let corrupt_ranges = crate::repositories::debrid_files::corrupt_ranges_at(
+    let corrupt_ranges = kobbler_db::repositories::debrid_files::corrupt_ranges_at(
         &state.pool,
         &local_cache_path.to_string_lossy(),
     )
@@ -222,7 +222,7 @@ pub(super) async fn open(
         crate::streaming::session::PlaybackSession {
             id: session_id,
             user_id,
-            media_type: crate::media_types::MediaType::Movie,
+            media_type: kobbler_db::media_types::MediaType::Movie,
             file_id: session_id,
             file_path: PathBuf::new(),
             disc: None,

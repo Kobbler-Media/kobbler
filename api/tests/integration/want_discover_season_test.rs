@@ -3,7 +3,7 @@
 //! re-queueing a season the household mostly has.
 
 use crate::common::*;
-use api::repositories::tv_episode_files;
+use kobbler_db::repositories::tv_episode_files;
 use reqwest::StatusCode;
 use serde_json::{Value, json};
 use sqlx::PgPool;

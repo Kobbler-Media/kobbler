@@ -340,10 +340,10 @@ async fn render_requires_an_admin_and_a_cast() {
         .post(&url.replace(&rig.book_id.to_string(), &Uuid::now_v7().to_string()))
         .await
         .assert_status(StatusCode::NOT_FOUND);
-    api::repositories::book_casts::set_state(
+    kobbler_db::repositories::book_casts::set_state(
         &rig.server.pool,
         rig.book_id,
-        api::repositories::book_casts::CastState::Bible,
+        kobbler_db::repositories::book_casts::CastState::Bible,
         None,
     )
     .await

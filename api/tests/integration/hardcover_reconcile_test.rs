@@ -7,9 +7,9 @@
 use std::collections::HashMap;
 
 use crate::common::*;
-use api::repositories::provider_reconcile::EntityKind;
 use api::tracking::HardcoverAuthorProvider;
 use api::tracking::reconcile::{self, Remote};
+use kobbler_db::repositories::provider_reconcile::EntityKind;
 use serde_json::{Value, json};
 use sqlx::PgPool;
 use uuid::Uuid;

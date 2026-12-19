@@ -14,10 +14,11 @@ use uuid::Uuid;
 
 use crate::jobs::worker::JobHandler;
 use crate::queue::{JobError, JobResult};
-use crate::repositories::metadata_providers;
-use crate::repositories::provider_reconcile::{self as repo, EntityKind};
 use crate::tracking::HardcoverAuthorProvider;
 use crate::tracking::reconcile::{self, PROVIDER};
+use kobbler_db::repositories::metadata_providers;
+use kobbler_db::repositories::provider_reconcile as repo;
+use kobbler_db::repositories::provider_reconcile::EntityKind;
 
 #[derive(Debug, Default, Deserialize)]
 struct HardcoverReconcilePayload {

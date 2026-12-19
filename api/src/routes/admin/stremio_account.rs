@@ -5,9 +5,9 @@ use serde::Deserialize;
 use serde_json::json;
 
 use crate::AppState;
-use crate::repositories::stremio_accounts;
 use crate::routes::AuthUser;
 use crate::stremio_library::client::{StremioClient, StremioError};
+use kobbler_db::repositories::stremio_accounts;
 
 #[derive(Deserialize)]
 pub struct LinkBody {

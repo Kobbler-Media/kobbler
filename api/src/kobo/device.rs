@@ -2,10 +2,10 @@
 
 use sqlx::PgPool;
 
-use crate::repositories::devices;
+use kobbler_db::repositories::devices;
 
 // Re-export DeviceContext from repository
-pub use devices::DeviceContext;
+pub use kobbler_db::repositories::devices::DeviceContext;
 
 /// Error returned when device lookup fails.
 #[derive(Debug)]

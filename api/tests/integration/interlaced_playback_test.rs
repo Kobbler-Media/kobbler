@@ -6,7 +6,7 @@ use crate::common::debrid_rig::*;
 use crate::common::debrid_upstream::UpstreamPlan;
 use crate::common::iptv_rig::iptv_channel;
 use crate::common::*;
-use api::repositories::{audio_tracks, iptv_recordings, movie_files};
+use kobbler_db::repositories::{audio_tracks, iptv_recordings, movie_files};
 use serde_json::{Value, json};
 use std::time::Duration;
 use uuid::Uuid;

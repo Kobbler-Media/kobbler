@@ -10,10 +10,10 @@ use serde::Deserialize;
 use uuid::Uuid;
 
 use crate::AppState;
-use crate::repositories::{
+use crate::routes::AuthUser;
+use kobbler_db::repositories::{
     authors as authors_repo, books as books_repo, provider_reconcile, series as series_repo,
 };
-use crate::routes::AuthUser;
 
 // =============================================================================
 // Request Types
@@ -169,10 +169,10 @@ pub async fn apply_author_metadata(
 
     // Convert image_url to ImageMap
     let images = payload.image_url.as_ref().map(|url| {
-        let mut map = crate::images::ImageMap::new();
+        let mut map = kobbler_db::images::ImageMap::new();
         map.insert(
             "profile".to_string(),
-            crate::images::ImageEntry {
+            kobbler_db::images::ImageEntry {
                 source_url: Some(url.clone()),
                 ..Default::default()
             },
@@ -357,10 +357,10 @@ pub async fn apply_series_metadata(
 
     // Convert image_url to ImageMap
     let images = payload.image_url.as_ref().map(|url| {
-        let mut map = crate::images::ImageMap::new();
+        let mut map = kobbler_db::images::ImageMap::new();
         map.insert(
             "cover".to_string(),
-            crate::images::ImageEntry {
+            kobbler_db::images::ImageEntry {
                 source_url: Some(url.clone()),
                 ..Default::default()
             },

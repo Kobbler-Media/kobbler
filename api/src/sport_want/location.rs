@@ -1,8 +1,8 @@
 use std::collections::HashMap;
 
-use crate::repositories::tv_episodes::EpisodeRow;
-use crate::repositories::tv_shows::TvShowRow;
 use crate::video_metadata::thesportsdb::{SportEventDetails, parse_sport_event_details};
+use kobbler_db::repositories::tv_episodes::EpisodeRow;
+use kobbler_db::repositories::tv_shows::TvShowRow;
 
 pub fn league_name(show: &TvShowRow) -> String {
     show.sport_metadata

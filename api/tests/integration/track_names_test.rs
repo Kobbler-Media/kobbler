@@ -1,5 +1,5 @@
 use crate::common::*;
-use api::repositories::{audio_tracks, external_subtitles, subtitle_tracks};
+use kobbler_db::repositories::{audio_tracks, external_subtitles, subtitle_tracks};
 use serde_json::Value;
 use uuid::Uuid;
 

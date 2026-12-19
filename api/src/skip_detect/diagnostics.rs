@@ -8,7 +8,7 @@ use uuid::Uuid;
 
 use super::cache_detect::EpisodeDiagnostics;
 use super::{AudioProfile, Candidate};
-use crate::repositories::skip_detect_candidates::CandidateRow;
+use kobbler_db::repositories::skip_detect_candidates::CandidateRow;
 
 /// Build a flat list of `CandidateRow`s for a single file from its
 /// diagnostics — both fusion winners (selected=true) and rejected

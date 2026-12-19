@@ -1,7 +1,9 @@
 use crate::common::*;
 use api::livetv::recorder;
 use api::livetv::series_rules;
-use api::repositories::{livetv_channels, livetv_guide, livetv_recordings, livetv_series_rules};
+use kobbler_db::repositories::{
+    livetv_channels, livetv_guide, livetv_recordings, livetv_series_rules,
+};
 use reqwest::StatusCode;
 use serde_json::{Value, json};
 use time::OffsetDateTime;
@@ -12,9 +14,9 @@ use uuid::Uuid;
 // =============================================================================
 
 async fn make_tuner(pool: &sqlx::PgPool, device_id: &str, tuners: i32) -> Uuid {
-    api::repositories::livetv_tuners::upsert(
+    kobbler_db::repositories::livetv_tuners::upsert(
         pool,
-        api::repositories::livetv_tuners::CreateTuner {
+        kobbler_db::repositories::livetv_tuners::CreateTuner {
             device_id: device_id.to_string(),
             friendly_name: "Test Quatro".to_string(),
             model_number: Some("HDHR5-4DT".to_string()),
@@ -1330,7 +1332,7 @@ async fn recording_root_falls_back_to_the_iptv_path() {
 
     server
         .runtime_config
-        .update(api::runtime_config::RuntimeConfigUpdate {
+        .update(kobbler_core::runtime_config::RuntimeConfigUpdate {
             livetv_recording_path: Some("/mnt/hdd/livetv".to_string()),
             ..Default::default()
         })

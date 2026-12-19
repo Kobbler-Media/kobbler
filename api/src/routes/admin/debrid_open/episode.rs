@@ -1,8 +1,8 @@
 use nats_jobs::StreamEpisode;
 use uuid::Uuid;
 
-use crate::repositories::listed_lengths;
 use crate::routes::admin::debrid_stream::StreamResolveBody;
+use kobbler_db::repositories::listed_lengths;
 
 pub(crate) async fn of_body(
     pool: &sqlx::PgPool,

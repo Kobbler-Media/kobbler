@@ -10,12 +10,11 @@ use sqlx::PgPool;
 use tokio::sync::watch;
 use tracing::{error, info};
 
-use crate::repositories::{
+use kobbler_db::repositories::{
     books as books_repo, movies as movies_repo, tv_episodes as episodes_repo,
     tv_seasons as seasons_repo, wanted_attempts as wanted_attempts_repo,
 };
 
-use crate::RuntimeConfigManager;
 use crate::jobs::handlers::{
     ArtWarmHandler, AudiobookChapterRepairHandler, AudiobookConvertHandler, AudiobookProbeHandler,
     AudiobookTranscribeHandler, AuthorEnrichHandler, AuthorSyncCheckHandler,
@@ -53,6 +52,7 @@ use crate::jobs::handlers::{
 };
 use crate::jobs::worker::JobHandler;
 use event_consumer::{EventConsumer, consume_events};
+use kobbler_core::runtime_config::RuntimeConfigManager;
 
 /// Adapter to use Kobbler's JobHandler trait with nats-jobs.
 struct HandlerAdapter<H: JobHandler> {
@@ -106,9 +106,9 @@ pub async fn start_nats_worker(
     nats: NatsClient,
     pool: PgPool,
     storage_root: String,
-    library_events: tokio::sync::broadcast::Sender<crate::LibraryEvent>,
+    library_events: tokio::sync::broadcast::Sender<kobbler_core::events::LibraryEvent>,
     job_events: tokio::sync::broadcast::Sender<crate::queue::JobEvent>,
-    ingest_queue_events: tokio::sync::broadcast::Sender<crate::events::IngestQueueEvent>,
+    ingest_queue_events: tokio::sync::broadcast::Sender<kobbler_core::events::IngestQueueEvent>,
     runtime_config: RuntimeConfigManager,
     search: std::sync::Arc<dyn crate::search::SearchBackend>,
     app_state: crate::AppState,
@@ -738,7 +738,7 @@ pub async fn start_nats_worker(
     )));
 
     // IPTV handlers
-    let iptv_http = crate::http::new_client();
+    let iptv_http = kobbler_core::http::new_client();
     let iptv_storage_root = storage_root.clone();
     worker.register_handler(HandlerAdapter::new(IptvSyncHandler::new(
         pool.clone(),
@@ -1361,7 +1361,7 @@ pub async fn start_scheduler(nats: NatsClient, shutdown_rx: watch::Receiver<bool
 pub async fn subscribe_download_events(
     nats: NatsClient,
     pool: PgPool,
-    library_events: tokio::sync::broadcast::Sender<crate::LibraryEvent>,
+    library_events: tokio::sync::broadcast::Sender<kobbler_core::events::LibraryEvent>,
 ) {
     let consumer = EventConsumer {
         durable: "kobbler-download-events",
@@ -1410,7 +1410,7 @@ pub async fn subscribe_download_events(
 /// Kobload always sends both NATS events and HTTP callbacks; clients deduplicate.
 async fn handle_download_completed(
     pool: &PgPool,
-    library_events: &tokio::sync::broadcast::Sender<crate::LibraryEvent>,
+    library_events: &tokio::sync::broadcast::Sender<kobbler_core::events::LibraryEvent>,
     payload: serde_json::Value,
 ) -> Result<(), Box<dyn std::error::Error + Send + Sync>> {
     let event: nats_jobs::DownloadCompletedEvent = serde_json::from_value(payload)?;
@@ -1451,7 +1451,7 @@ async fn handle_download_completed(
 
     // Broadcast status update event for real-time UI updates
     if let Some(book_id) = book_id {
-        let _ = library_events.send(crate::LibraryEvent::wanted_status_updated(
+        let _ = library_events.send(kobbler_core::events::LibraryEvent::wanted_status_updated(
             book_id,
             effective_status.clone(),
         ));
@@ -1487,7 +1487,7 @@ async fn handle_download_completed(
 
 async fn handle_watch_matched(
     pool: &PgPool,
-    library_events: &tokio::sync::broadcast::Sender<crate::LibraryEvent>,
+    library_events: &tokio::sync::broadcast::Sender<kobbler_core::events::LibraryEvent>,
     payload: serde_json::Value,
 ) -> Result<(), Box<dyn std::error::Error + Send + Sync>> {
     let event: nats_jobs::WatchMatchedEvent = serde_json::from_value(payload)?;
@@ -1539,7 +1539,7 @@ async fn handle_watch_matched(
         );
 
         // Broadcast status update for real-time UI
-        let _ = library_events.send(crate::LibraryEvent::wanted_status_updated(
+        let _ = library_events.send(kobbler_core::events::LibraryEvent::wanted_status_updated(
             book_id,
             new_status.to_string(),
         ));
@@ -1570,7 +1570,7 @@ async fn handle_watch_matched(
 pub async fn subscribe_want_response_events(
     nats: NatsClient,
     pool: PgPool,
-    library_events: tokio::sync::broadcast::Sender<crate::LibraryEvent>,
+    library_events: tokio::sync::broadcast::Sender<kobbler_core::events::LibraryEvent>,
 ) {
     let consumer = EventConsumer {
         durable: "kobbler-want-response",
@@ -1596,7 +1596,7 @@ pub async fn subscribe_want_response_events(
 
 async fn handle_want_response(
     pool: &PgPool,
-    library_events: &tokio::sync::broadcast::Sender<crate::LibraryEvent>,
+    library_events: &tokio::sync::broadcast::Sender<kobbler_core::events::LibraryEvent>,
     payload: serde_json::Value,
 ) -> Result<(), Box<dyn std::error::Error + Send + Sync>> {
     let response: nats_jobs::WantResponse = serde_json::from_value(payload)?;
@@ -1659,7 +1659,7 @@ async fn handle_want_response(
 
 async fn handle_want_response_book(
     pool: &PgPool,
-    library_events: &tokio::sync::broadcast::Sender<crate::LibraryEvent>,
+    library_events: &tokio::sync::broadcast::Sender<kobbler_core::events::LibraryEvent>,
     response: &nats_jobs::WantResponse,
     book_id: uuid::Uuid,
     requester: Option<uuid::Uuid>,
@@ -1677,7 +1677,9 @@ async fn handle_want_response_book(
             if let Err(e) = books_repo::set_want_status(pool, book_id, "downloading").await {
                 tracing::warn!(book_id = %book_id, error = %e, "Failed to set want_status to downloading");
             }
-            let _ = library_events.send(crate::LibraryEvent::library_updated(Some(book_id)));
+            let _ = library_events.send(kobbler_core::events::LibraryEvent::library_updated(Some(
+                book_id,
+            )));
             if let Some(download_id) = response.download_id {
                 ("downloading", download_id.to_string())
             } else {
@@ -1689,8 +1691,10 @@ async fn handle_want_response_book(
             if let Err(e) = books_repo::set_want_status(pool, book_id, "watching").await {
                 tracing::warn!(book_id = %book_id, error = %e, "Failed to set want_status to watching");
             }
-            let _ = library_events.send(crate::LibraryEvent::library_updated(Some(book_id)));
-            let _ = library_events.send(crate::LibraryEvent::wanted_status_updated(
+            let _ = library_events.send(kobbler_core::events::LibraryEvent::library_updated(Some(
+                book_id,
+            )));
+            let _ = library_events.send(kobbler_core::events::LibraryEvent::wanted_status_updated(
                 book_id,
                 "watching".to_string(),
             ));
@@ -1701,8 +1705,10 @@ async fn handle_want_response_book(
             if let Err(e) = books_repo::set_want_status(pool, book_id, "search_failed").await {
                 tracing::warn!(book_id = %book_id, error = %e, "Failed to set want_status to search_failed");
             }
-            let _ = library_events.send(crate::LibraryEvent::library_updated(Some(book_id)));
-            let _ = library_events.send(crate::LibraryEvent::wanted_status_updated(
+            let _ = library_events.send(kobbler_core::events::LibraryEvent::library_updated(Some(
+                book_id,
+            )));
+            let _ = library_events.send(kobbler_core::events::LibraryEvent::wanted_status_updated(
                 book_id,
                 "search_failed".to_string(),
             ));
@@ -1723,7 +1729,7 @@ async fn handle_want_response_book(
     )
     .await;
     info!(book_id = %book_id, status = status, external_id = %external_id, "Created wanted attempt from book want response");
-    let _ = library_events.send(crate::LibraryEvent::wanted_status_updated(
+    let _ = library_events.send(kobbler_core::events::LibraryEvent::wanted_status_updated(
         book_id,
         status.to_string(),
     ));
@@ -1732,7 +1738,7 @@ async fn handle_want_response_book(
 
 async fn handle_want_response_movie(
     pool: &PgPool,
-    library_events: &tokio::sync::broadcast::Sender<crate::LibraryEvent>,
+    library_events: &tokio::sync::broadcast::Sender<kobbler_core::events::LibraryEvent>,
     response: &nats_jobs::WantResponse,
     movie_id: uuid::Uuid,
     requester: Option<uuid::Uuid>,
@@ -1746,7 +1752,7 @@ async fn handle_want_response_movie(
     if let Err(e) = movies_repo::set_want_status(pool, movie_id, want_status_str).await {
         tracing::warn!(movie_id = %movie_id, error = %e, "Failed to set movie want_status to {}", want_status_str);
     }
-    let _ = library_events.send(crate::LibraryEvent::movie_updated(movie_id));
+    let _ = library_events.send(kobbler_core::events::LibraryEvent::movie_updated(movie_id));
 
     if response.status == nats_jobs::WantStatus::Downloading {
         let external_id = response
@@ -1776,7 +1782,7 @@ async fn handle_want_response_movie(
 
 async fn handle_want_response_episode(
     pool: &PgPool,
-    library_events: &tokio::sync::broadcast::Sender<crate::LibraryEvent>,
+    library_events: &tokio::sync::broadcast::Sender<kobbler_core::events::LibraryEvent>,
     response: &nats_jobs::WantResponse,
     episode_id: uuid::Uuid,
     requester: Option<uuid::Uuid>,
@@ -1799,7 +1805,7 @@ async fn handle_want_response_episode(
         .and_then(|v| v.as_str())
         .and_then(|s| uuid::Uuid::parse_str(s).ok());
     if let Some(show_id) = show_id {
-        let _ = library_events.send(crate::LibraryEvent::tv_show_updated(show_id));
+        let _ = library_events.send(kobbler_core::events::LibraryEvent::tv_show_updated(show_id));
     }
 
     if response.status == nats_jobs::WantStatus::Downloading {
@@ -1830,7 +1836,7 @@ async fn handle_want_response_episode(
 
 async fn handle_want_response_season(
     pool: &PgPool,
-    library_events: &tokio::sync::broadcast::Sender<crate::LibraryEvent>,
+    library_events: &tokio::sync::broadcast::Sender<kobbler_core::events::LibraryEvent>,
     response: &nats_jobs::WantResponse,
     _season_id: uuid::Uuid,
     requester: Option<uuid::Uuid>,
@@ -1981,7 +1987,7 @@ async fn handle_want_response_season(
         .and_then(|v| v.as_str())
         .and_then(|s| uuid::Uuid::parse_str(s).ok());
     if let Some(show_id) = show_id {
-        let _ = library_events.send(crate::LibraryEvent::tv_show_updated(show_id));
+        let _ = library_events.send(kobbler_core::events::LibraryEvent::tv_show_updated(show_id));
     }
     info!(season_id = %_season_id, status = %response.status, "Season want response processed");
     Ok(())
@@ -2075,7 +2081,7 @@ async fn handle_ingest_ready(
 pub async fn subscribe_watch_pattern_deleted_events(
     nats: NatsClient,
     pool: PgPool,
-    library_events: tokio::sync::broadcast::Sender<crate::LibraryEvent>,
+    library_events: tokio::sync::broadcast::Sender<kobbler_core::events::LibraryEvent>,
 ) {
     let consumer = EventConsumer {
         durable: "kobbler-watch-pattern-deleted",
@@ -2102,7 +2108,7 @@ pub async fn subscribe_watch_pattern_deleted_events(
 
 async fn handle_watch_pattern_deleted(
     pool: &PgPool,
-    library_events: &tokio::sync::broadcast::Sender<crate::LibraryEvent>,
+    library_events: &tokio::sync::broadcast::Sender<kobbler_core::events::LibraryEvent>,
     payload: serde_json::Value,
 ) -> Result<(), Box<dyn std::error::Error + Send + Sync>> {
     let event: nats_jobs::WatchPatternDeletedEvent = serde_json::from_value(payload)?;
@@ -2133,13 +2139,17 @@ async fn handle_watch_pattern_deleted(
             if let Err(e) = movies_repo::set_want_status(pool, source_uuid, "none").await {
                 tracing::warn!(movie_id = %source_uuid, error = %e, "Failed to reset movie want_status");
             }
-            let _ = library_events.send(crate::LibraryEvent::library_updated(Some(source_uuid)));
+            let _ = library_events.send(kobbler_core::events::LibraryEvent::library_updated(Some(
+                source_uuid,
+            )));
         }
         "tv_episode" | "sport_event" => {
             if let Err(e) = episodes_repo::set_want_status(pool, source_uuid, "none").await {
                 tracing::warn!(episode_id = %source_uuid, error = %e, "Failed to reset episode want_status");
             }
-            let _ = library_events.send(crate::LibraryEvent::library_updated(Some(source_uuid)));
+            let _ = library_events.send(kobbler_core::events::LibraryEvent::library_updated(Some(
+                source_uuid,
+            )));
         }
         "tv_season" => {
             // For seasons, the episode_map in metadata maps identifiers to episode UUIDs
@@ -2161,7 +2171,9 @@ async fn handle_watch_pattern_deleted(
                     tracing::warn!(error = %e, "Failed to reset season episode want_statuses");
                 }
             }
-            let _ = library_events.send(crate::LibraryEvent::library_updated(Some(source_uuid)));
+            let _ = library_events.send(kobbler_core::events::LibraryEvent::library_updated(Some(
+                source_uuid,
+            )));
         }
         _ => {
             // Default: treat as book
@@ -2181,7 +2193,9 @@ async fn handle_watch_pattern_deleted(
             if let Err(e) = books_repo::set_want_status(pool, source_uuid, "none").await {
                 tracing::warn!(book_id = %source_uuid, error = %e, "Failed to reset book want_status");
             }
-            let _ = library_events.send(crate::LibraryEvent::library_updated(Some(source_uuid)));
+            let _ = library_events.send(kobbler_core::events::LibraryEvent::library_updated(Some(
+                source_uuid,
+            )));
         }
     }
 

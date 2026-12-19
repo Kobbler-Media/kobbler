@@ -17,7 +17,7 @@ use crate::chatbot::transport::{
     ChatError, ChatTransport, ChatTransportRegistry, EventKind, Inbound, OutMessage, config,
 };
 use crate::chatbot::{events, store};
-use crate::repositories::chat_watches::Target;
+use kobbler_db::repositories::chat_watches::Target;
 
 const UNMAPPED_REPLY: &str =
     "You're not set up to use this yet. Ask whoever runs the library to add your chat address.";

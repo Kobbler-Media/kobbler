@@ -5,12 +5,12 @@
 //! transcript is merely outdated wait for a user-started `transcribe_refresh`.
 
 use super::transcribe_batch::enqueue_batch;
-use crate::RuntimeConfigManager;
-use crate::enrichment_config::stt_config_tag;
 use crate::jobs::worker::JobHandler;
 use crate::queue::{JobError, JobResult};
-use crate::repositories::audiobook_transcripts;
 use async_trait::async_trait;
+use kobbler_core::enrichment_config::stt_config_tag;
+use kobbler_core::runtime_config::RuntimeConfigManager;
+use kobbler_db::repositories::audiobook_transcripts;
 use nats_jobs::Publisher;
 use serde_json::{Value, json};
 use sqlx::PgPool;

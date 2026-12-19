@@ -1,0 +1,33 @@
+[package]
+name = "kobbler-db"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+publish = false
+
+[lib]
+doctest = false
+
+[dependencies]
+axum.workspace = true
+chrono.workspace = true
+chrono-tz.workspace = true
+hex.workspace = true
+image.workspace = true
+infer.workspace = true
+kob-ffmpeg.workspace = true
+kobbler-core.workspace = true
+nats-jobs.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+sha2.workspace = true
+sqlx.workspace = true
+thiserror.workspace = true
+time.workspace = true
+tokio.workspace = true
+tracing.workspace = true
+uuid.workspace = true
+
+[lints]
+workspace = true

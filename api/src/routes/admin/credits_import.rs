@@ -15,9 +15,9 @@ use uuid::Uuid;
 
 use super::movies::AppError;
 use crate::AppState;
-use crate::repositories::{movies, people, tv_shows};
 use crate::routes::AuthUser;
 use crate::video_metadata::types::{CastMember, CrewMember};
+use kobbler_db::repositories::{movies, people, tv_shows};
 
 const MAX_CREDITS: usize = 2000;
 

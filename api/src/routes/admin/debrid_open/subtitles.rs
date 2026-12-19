@@ -10,9 +10,9 @@ use tracing::{info, warn};
 use uuid::Uuid;
 
 use crate::AppState;
-use crate::repositories::debrid_stream_sessions;
 use crate::streaming::download_meter::DownloadMeter;
 use crate::streaming::subtitle_insight::{WINDOW_SECS, describe_tracks};
+use kobbler_db::repositories::debrid_stream_sessions;
 
 /// A release's bitrate is not even through the file, and Matroska interleaves a cluster
 /// or two ahead: a little more than the window's share of the bytes covers it.

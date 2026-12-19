@@ -6,7 +6,7 @@
 use crate::common::debrid_rig::*;
 use crate::common::debrid_upstream::UpstreamPlan;
 use crate::common::*;
-use api::repositories::movie_files;
+use kobbler_db::repositories::movie_files;
 use reqwest::StatusCode;
 use serde_json::{Value, json};
 use std::collections::BTreeSet;

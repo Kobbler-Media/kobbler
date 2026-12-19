@@ -7,7 +7,8 @@ use serde_json::Value;
 use sqlx::PgPool;
 use uuid::Uuid;
 
-use crate::repositories::{self, tv_episode_file_summaries};
+use kobbler_db::repositories;
+use kobbler_db::repositories::tv_episode_file_summaries;
 
 /// Imports record the release under this key for every kind of file, books included.
 pub fn release_title(source_metadata: Option<&Value>) -> Option<String> {

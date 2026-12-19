@@ -4,8 +4,9 @@ use crate::common::debrid_rig::{ITA_ENG_FIXTURE, downloaded_session, process_dow
 use crate::common::*;
 use api::jobs::worker::JobHandler;
 use api::media_cache::PIPELINE_VERSION;
-use api::repositories::debrid_files;
-use api::repositories::file_loudness::{self, FileKind};
+use kobbler_db::repositories::debrid_files;
+use kobbler_db::repositories::file_loudness;
+use kobbler_db::repositories::file_loudness::FileKind;
 use serde_json::{Value, json};
 use std::path::Path;
 use tokio_util::sync::CancellationToken;

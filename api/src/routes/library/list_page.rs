@@ -7,7 +7,7 @@ use base64::{Engine, engine::general_purpose::URL_SAFE_NO_PAD};
 use uuid::Uuid;
 
 use super::helpers::{NameCursor, decode_name_cursor, encode_name_cursor};
-use crate::repositories::PaginationDirection;
+use kobbler_db::repositories::PaginationDirection;
 
 const OFFSET_PREFIX: &str = "offset:";
 

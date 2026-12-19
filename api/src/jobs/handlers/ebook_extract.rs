@@ -7,9 +7,9 @@
 use crate::jobs::worker::JobHandler;
 use crate::queue::JobResult;
 use crate::reader_pack;
-use crate::repositories::{audiobook_transcripts, ebook_segments};
 use crate::search::SearchBackend;
 use async_trait::async_trait;
+use kobbler_db::repositories::{audiobook_transcripts, ebook_segments};
 use nats_jobs::Publisher;
 use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};

@@ -9,8 +9,8 @@ use axum::{
 use uuid::Uuid;
 
 use crate::AppState;
-use crate::repositories::{books, genres, shelf_items};
 use crate::routes::AuthUser;
+use kobbler_db::repositories::{books, genres, shelf_items};
 
 use super::helpers::{book_cover_url, extracted_cover_url};
 use super::types::{GenreSummary, LibraryBook};

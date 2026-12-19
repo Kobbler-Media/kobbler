@@ -350,7 +350,7 @@ async fn the_mid_watch_preload_waits_for_the_early_release_window() {
             same_season_next
         };
         assert_eq!(
-            api::repositories::tv_episodes::next_episode_to_preload(&server.pool, current)
+            kobbler_db::repositories::tv_episodes::next_episode_to_preload(&server.pool, current)
                 .await
                 .unwrap(),
             queues.then_some(next),
@@ -376,7 +376,7 @@ async fn a_future_sport_event_is_not_preloaded() {
     .await
     .unwrap();
     assert_eq!(
-        api::repositories::tv_episodes::next_episode_to_preload(&server.pool, current)
+        kobbler_db::repositories::tv_episodes::next_episode_to_preload(&server.pool, current)
             .await
             .unwrap(),
         None

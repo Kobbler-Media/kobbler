@@ -3,9 +3,9 @@ use serde_json::{Value, json};
 
 use super::bible::spread;
 use super::chapters;
-use crate::cast_rules::carry::same_name;
-use crate::repositories::book_cast_vetting::VettingCharacter;
-use crate::repositories::book_casts::CastChapter;
+use kobbler_db::cast_rules::carry::same_name;
+use kobbler_db::repositories::book_cast_vetting::VettingCharacter;
+use kobbler_db::repositories::book_casts::CastChapter;
 
 /// Few enough that the model has room to describe each voice properly; at a
 /// whole cast per reply it wrote what people say instead of how they sound.

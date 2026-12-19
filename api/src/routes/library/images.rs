@@ -9,9 +9,10 @@ use tokio::fs;
 use uuid::Uuid;
 
 use crate::AppState;
-use crate::images::{self, ImageType};
-use crate::repositories::{authors, series};
 use crate::routes::{extract_bearer, extract_session_cookie, require_admin_token};
+use kobbler_db::images;
+use kobbler_db::images::ImageType;
+use kobbler_db::repositories::{authors, series};
 
 use super::types::CoverQuery;
 

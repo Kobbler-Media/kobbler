@@ -1,9 +1,6 @@
 //! Ingest queue CRUD and approve/reject operations.
 
 use crate::AppState;
-use crate::repositories::ingest_queue;
-use crate::repositories::ingest_queue::{IngestQueueItem, IngestQueueStatus};
-use crate::repositories::series::AuthorRef;
 use crate::routes::AuthUser;
 use crate::watcher::{FileMode, IngestEntitlements, IngestOptions, process_queue_item};
 use axum::{
@@ -12,6 +9,9 @@ use axum::{
     http::StatusCode,
     response::IntoResponse,
 };
+use kobbler_db::repositories::ingest_queue;
+use kobbler_db::repositories::ingest_queue::{IngestQueueItem, IngestQueueStatus};
+use kobbler_db::repositories::series::AuthorRef;
 use serde::{Deserialize, Serialize};
 use std::path::{Path as StdPath, PathBuf};
 use time::OffsetDateTime;
@@ -166,7 +166,7 @@ pub struct ListQueueParams {
 }
 
 /// Re-export StatusCounts from repository for API responses.
-pub use ingest_queue::StatusCounts;
+pub use kobbler_db::repositories::ingest_queue::StatusCounts;
 
 /// A group of ingest queue items with the same base filename (different formats)
 #[derive(Serialize)]
@@ -453,7 +453,7 @@ pub async fn approve_ingest_item(
 
     let _ = state
         .ingest_queue_events
-        .send(crate::events::IngestQueueEvent {
+        .send(kobbler_core::events::IngestQueueEvent {
             item_id: id,
             status: "approved".to_string(),
         });

@@ -16,18 +16,10 @@ use time::OffsetDateTime;
 use uuid::Uuid;
 
 use crate::AppState;
-use crate::LibraryEvent;
-use crate::file_link_mode::{AcquireQuery, FileLinkMode};
-use crate::images::{ImageEntry, endpoint_url, source_url};
 use crate::kobload::CreateDownloadRequest as KobloadDownloadRequest;
 use crate::library_delete::{FileFate, Outcome, delete_title};
 use crate::queue as jobs;
 use crate::queue::JobContext;
-use crate::repositories::storage_usage::{LibraryKind, StorageUsage};
-use crate::repositories::{
-    PaginationDirection, media_roots, storage_usage, tv_episode_files, tv_episodes, tv_seasons,
-    tv_shows, tv_watch_states, wanted_attempts,
-};
 use crate::routes::AuthUser;
 use crate::routes::helpers::build_kobload_client;
 use crate::routes::library::helpers::{NameCursor, encode_name_cursor, paginated_window};
@@ -35,6 +27,14 @@ use crate::routes::library::list_page::ListPage;
 use crate::routes::library::types::PaginatedResponse;
 use crate::sport_want::{EventWant, event_want};
 use crate::video_metadata::{TvQuery, VideoProviderRegistry};
+use kobbler_core::events::LibraryEvent;
+use kobbler_core::file_link_mode::{AcquireQuery, FileLinkMode};
+use kobbler_db::images::{ImageEntry, endpoint_url, source_url};
+use kobbler_db::repositories::storage_usage::{LibraryKind, StorageUsage};
+use kobbler_db::repositories::{
+    PaginationDirection, media_roots, storage_usage, tv_episode_files, tv_episodes, tv_seasons,
+    tv_shows, tv_watch_states, wanted_attempts,
+};
 use tracing::{info, warn};
 
 // =============================================================================
@@ -121,11 +121,11 @@ struct LeagueDetailResponse {
     media_root_id: Option<Uuid>,
     content_category: String,
     sport_metadata: Option<serde_json::Value>,
-    #[serde(with = "crate::serde_date::option_date")]
+    #[serde(with = "kobbler_core::serde_date::option_date")]
     first_aired: Option<time::Date>,
-    #[serde(with = "crate::serde_date::option_date")]
+    #[serde(with = "kobbler_core::serde_date::option_date")]
     last_aired: Option<time::Date>,
-    #[serde(with = "crate::serde_date::option_date")]
+    #[serde(with = "kobbler_core::serde_date::option_date")]
     next_airing: Option<time::Date>,
     runtime: Option<i32>,
     total_episode_count: Option<i32>,
@@ -150,7 +150,7 @@ struct SeasonResponse {
     title: Option<String>,
     description: Option<String>,
     poster_url: Option<String>,
-    #[serde(with = "crate::serde_date::option_date")]
+    #[serde(with = "kobbler_core::serde_date::option_date")]
     air_date: Option<time::Date>,
     episode_count: Option<i32>,
     is_special: bool,
@@ -169,7 +169,7 @@ struct EventResponse {
     title: Option<String>,
     description: Option<String>,
     still_url: Option<String>,
-    #[serde(with = "crate::serde_date::option_date")]
+    #[serde(with = "kobbler_core::serde_date::option_date")]
     air_date: Option<time::Date>,
     runtime: Option<i32>,
     is_in_library: bool,
@@ -203,7 +203,7 @@ pub struct CreateLeagueRequest {
     pub network: Option<String>,
     pub quality_profile_id: Option<Uuid>,
     pub media_root_id: Option<Uuid>,
-    #[serde(default, with = "crate::serde_date::option_date")]
+    #[serde(default, with = "kobbler_core::serde_date::option_date")]
     pub first_aired: Option<time::Date>,
     pub runtime: Option<i32>,
     pub sport_metadata: Option<serde_json::Value>,
@@ -225,11 +225,11 @@ pub struct UpdateLeagueRequest {
     pub rating_count: Option<i32>,
     pub content_rating: Option<String>,
     pub network: Option<String>,
-    #[serde(default, with = "crate::serde_date::option_date")]
+    #[serde(default, with = "kobbler_core::serde_date::option_date")]
     pub first_aired: Option<time::Date>,
-    #[serde(default, with = "crate::serde_date::option_date")]
+    #[serde(default, with = "kobbler_core::serde_date::option_date")]
     pub last_aired: Option<time::Date>,
-    #[serde(default, with = "crate::serde_date::option_date")]
+    #[serde(default, with = "kobbler_core::serde_date::option_date")]
     pub next_airing: Option<time::Date>,
     pub runtime: Option<i32>,
     pub total_episode_count: Option<i32>,
@@ -270,7 +270,7 @@ pub struct CreateSeasonRequest {
     pub season_sort_order: i32,
     pub title: Option<String>,
     pub description: Option<String>,
-    #[serde(default, with = "crate::serde_date::option_date")]
+    #[serde(default, with = "kobbler_core::serde_date::option_date")]
     pub air_date: Option<time::Date>,
     pub episode_count: Option<i32>,
     pub is_special: Option<bool>,
@@ -280,7 +280,7 @@ pub struct CreateSeasonRequest {
 pub struct UpdateSeasonRequest {
     pub title: Option<String>,
     pub description: Option<String>,
-    #[serde(default, with = "crate::serde_date::option_date")]
+    #[serde(default, with = "kobbler_core::serde_date::option_date")]
     pub air_date: Option<time::Date>,
     pub episode_count: Option<i32>,
     pub is_special: Option<bool>,
@@ -297,7 +297,7 @@ pub struct CreateEventRequest {
     pub episode_sort_order: i32,
     pub title: Option<String>,
     pub description: Option<String>,
-    #[serde(default, with = "crate::serde_date::option_date")]
+    #[serde(default, with = "kobbler_core::serde_date::option_date")]
     pub air_date: Option<time::Date>,
     pub runtime: Option<i32>,
 }
@@ -307,7 +307,7 @@ pub struct UpdateEventRequest {
     pub title: Option<String>,
     pub description: Option<String>,
     pub still_url: Option<String>,
-    #[serde(default, with = "crate::serde_date::option_date")]
+    #[serde(default, with = "kobbler_core::serde_date::option_date")]
     pub air_date: Option<time::Date>,
     pub runtime: Option<i32>,
 }
@@ -971,7 +971,7 @@ pub async fn get_league_poster(
     State(state): State<AppState>,
     Path(id): Path<Uuid>,
 ) -> Result<impl IntoResponse, AppError> {
-    use crate::images::{ImageType, cache_image, cached_image_exists, load_cached_image};
+    use kobbler_db::images::{ImageType, cache_image, cached_image_exists, load_cached_image};
 
     let image_type = ImageType::TvShowPoster;
 
@@ -983,7 +983,7 @@ pub async fn get_league_poster(
             [
                 (
                     axum::http::header::CONTENT_TYPE,
-                    crate::images::detect_content_type(&bytes),
+                    kobbler_db::images::detect_content_type(&bytes),
                 ),
                 (axum::http::header::CACHE_CONTROL, "public, max-age=86400"),
             ],
@@ -1001,7 +1001,7 @@ pub async fn get_league_poster(
         cache_image(&state.config.storage_root, image_type, id, &url)
             .await
             .map_err(|e| AppError::Internal(format!("Failed to cache poster: {e}")))?;
-        let _ = crate::images::mark_cached(&state.pool, "tv_shows", id, "poster").await;
+        let _ = kobbler_db::images::mark_cached(&state.pool, "tv_shows", id, "poster").await;
         let bytes = load_cached_image(&state.config.storage_root, image_type, id)
             .await
             .map_err(|e| AppError::Internal(format!("Failed to load poster: {e}")))?;
@@ -1009,7 +1009,7 @@ pub async fn get_league_poster(
             [
                 (
                     axum::http::header::CONTENT_TYPE,
-                    crate::images::detect_content_type(&bytes),
+                    kobbler_db::images::detect_content_type(&bytes),
                 ),
                 (axum::http::header::CACHE_CONTROL, "public, max-age=86400"),
             ],
@@ -1026,7 +1026,7 @@ pub async fn get_league_backdrop(
     State(state): State<AppState>,
     Path(id): Path<Uuid>,
 ) -> Result<impl IntoResponse, AppError> {
-    use crate::images::{ImageType, cache_image, cached_image_exists, load_cached_image};
+    use kobbler_db::images::{ImageType, cache_image, cached_image_exists, load_cached_image};
 
     let image_type = ImageType::TvShowBackdrop;
 
@@ -1038,7 +1038,7 @@ pub async fn get_league_backdrop(
             [
                 (
                     axum::http::header::CONTENT_TYPE,
-                    crate::images::detect_content_type(&bytes),
+                    kobbler_db::images::detect_content_type(&bytes),
                 ),
                 (axum::http::header::CACHE_CONTROL, "public, max-age=86400"),
             ],
@@ -1056,7 +1056,7 @@ pub async fn get_league_backdrop(
         cache_image(&state.config.storage_root, image_type, id, &url)
             .await
             .map_err(|e| AppError::Internal(format!("Failed to cache backdrop: {e}")))?;
-        let _ = crate::images::mark_cached(&state.pool, "tv_shows", id, "backdrop").await;
+        let _ = kobbler_db::images::mark_cached(&state.pool, "tv_shows", id, "backdrop").await;
         let bytes = load_cached_image(&state.config.storage_root, image_type, id)
             .await
             .map_err(|e| AppError::Internal(format!("Failed to load backdrop: {e}")))?;
@@ -1064,7 +1064,7 @@ pub async fn get_league_backdrop(
             [
                 (
                     axum::http::header::CONTENT_TYPE,
-                    crate::images::detect_content_type(&bytes),
+                    kobbler_db::images::detect_content_type(&bytes),
                 ),
                 (axum::http::header::CACHE_CONTROL, "public, max-age=86400"),
             ],
@@ -1082,7 +1082,7 @@ pub async fn get_league_logo(
     _auth: AuthUser,
     Path(id): Path<Uuid>,
 ) -> Result<impl IntoResponse, AppError> {
-    use crate::images::{ImageType, cache_image, cached_image_exists, load_cached_image};
+    use kobbler_db::images::{ImageType, cache_image, cached_image_exists, load_cached_image};
 
     let image_type = ImageType::TvShowLogo;
 
@@ -1094,7 +1094,7 @@ pub async fn get_league_logo(
             [
                 (
                     axum::http::header::CONTENT_TYPE,
-                    crate::images::detect_content_type(&bytes),
+                    kobbler_db::images::detect_content_type(&bytes),
                 ),
                 (axum::http::header::CACHE_CONTROL, "public, max-age=86400"),
             ],
@@ -1112,7 +1112,7 @@ pub async fn get_league_logo(
         cache_image(&state.config.storage_root, image_type, id, &url)
             .await
             .map_err(|e| AppError::Internal(format!("Failed to cache logo: {e}")))?;
-        let _ = crate::images::mark_cached(&state.pool, "tv_shows", id, "logo").await;
+        let _ = kobbler_db::images::mark_cached(&state.pool, "tv_shows", id, "logo").await;
         let bytes = load_cached_image(&state.config.storage_root, image_type, id)
             .await
             .map_err(|e| AppError::Internal(format!("Failed to load logo: {e}")))?;
@@ -1120,7 +1120,7 @@ pub async fn get_league_logo(
             [
                 (
                     axum::http::header::CONTENT_TYPE,
-                    crate::images::detect_content_type(&bytes),
+                    kobbler_db::images::detect_content_type(&bytes),
                 ),
                 (axum::http::header::CACHE_CONTROL, "public, max-age=86400"),
             ],
@@ -1228,7 +1228,7 @@ struct SeasonListResponse {
     title: Option<String>,
     description: Option<String>,
     poster_url: Option<String>,
-    #[serde(with = "crate::serde_date::option_date")]
+    #[serde(with = "kobbler_core::serde_date::option_date")]
     air_date: Option<time::Date>,
     episode_count: Option<i32>,
     actual_episode_count: i64,
@@ -2088,7 +2088,7 @@ pub async fn queue_event_release(
         payload.source.clone()
     };
 
-    let metadata = crate::file_link_mode::tag_metadata(
+    let metadata = kobbler_core::file_link_mode::tag_metadata(
         json!({
             "episode_id": id,
             "show_id": show.id,

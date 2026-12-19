@@ -4,13 +4,13 @@
 //! It builds a MediaWant::Movie and enqueues a want_request job to Kobload.
 //! The response comes back via events.want.response.kobbler subscriber.
 
-use crate::LibraryEvent;
-use crate::file_link_mode::FileLinkMode;
 use crate::jobs::worker::JobHandler;
 use crate::queue::{JobError, JobResult};
-use crate::repositories::{listed_lengths, movie_files, movies};
-use crate::runtime_config::RuntimeConfigManager;
 use async_trait::async_trait;
+use kobbler_core::events::LibraryEvent;
+use kobbler_core::file_link_mode::FileLinkMode;
+use kobbler_core::runtime_config::RuntimeConfigManager;
+use kobbler_db::repositories::{listed_lengths, movie_files, movies};
 use nats_jobs::Publisher;
 use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
@@ -209,7 +209,7 @@ impl JobHandler for MovieWantHandler {
             media_type: Some("movie".to_string()),
             auto_download: true,
             limit: 100,
-            metadata: Some(crate::file_link_mode::tag_metadata(
+            metadata: Some(kobbler_core::file_link_mode::tag_metadata(
                 json!({
                     "movie_id": movie_id,
                     "source_type": "movie",

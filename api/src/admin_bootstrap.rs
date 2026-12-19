@@ -1,6 +1,8 @@
 use rand::distr::{Alphanumeric, SampleString};
 
-use crate::{DbPool, auth, repositories};
+use kobbler_core::auth;
+use kobbler_db::db::DbPool;
+use kobbler_db::repositories;
 
 pub enum Bootstrapped {
     AlreadySetUp,

@@ -6,7 +6,7 @@
 use crate::common::*;
 use api::media_cache::PIPELINE_VERSION;
 use api::media_cache::episode_cache::{MediaKind, episode_cache_dir};
-use api::repositories::tv_episode_files;
+use kobbler_db::repositories::tv_episode_files;
 use reqwest::StatusCode;
 use serde_json::{Value, json};
 use sqlx::PgPool;
@@ -291,9 +291,9 @@ async fn show_poster_lands_next_to_the_tvshow_nfo() {
     let storage_root = server.app_state.config.storage_root.clone();
 
     // Pre-seed the image cache so no download is needed.
-    let cached = api::images::local_image_path(
+    let cached = kobbler_db::images::local_image_path(
         &storage_root,
-        api::images::ImageType::TvShowPoster,
+        kobbler_db::images::ImageType::TvShowPoster,
         show.show_id,
     );
     std::fs::create_dir_all(cached.parent().unwrap()).unwrap();
@@ -379,7 +379,7 @@ async fn book_dir_reuse_ignores_a_co_authors_directory() {
 
     let shared = co_authored_book(&server, "Shared Book").await;
 
-    let existing = api::media_root_naming::find_existing_file_for_entity(
+    let existing = kobbler_db::media_root_naming::find_existing_file_for_entity(
         &server.pool,
         root_id,
         "book",
@@ -419,7 +419,7 @@ async fn book_dir_reuse_finds_the_primary_authors_directory() {
     insert_book_file(&server.pool, root_id, aay_book, &aay_path).await;
 
     let shared = co_authored_book(&server, "Shared Book").await;
-    let existing = api::media_root_naming::find_existing_file_for_entity(
+    let existing = kobbler_db::media_root_naming::find_existing_file_for_entity(
         &server.pool,
         root_id,
         "book",
@@ -554,7 +554,7 @@ async fn season_cache_lookup_uses_the_newest_file() {
         .unwrap()
         .parse()
         .unwrap();
-    let streamed = api::repositories::debrid_files::upsert(
+    let streamed = kobbler_db::repositories::debrid_files::upsert(
         &server.pool,
         "/debrid/ep2.mkv",
         "episode",

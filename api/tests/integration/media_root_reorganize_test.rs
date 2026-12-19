@@ -1,7 +1,7 @@
 use crate::common::*;
 use api::jobs::handlers::MediaRootReorganizeHandler;
 use api::jobs::worker::JobHandler;
-use api::repositories::media_root_files;
+use kobbler_db::repositories::media_root_files;
 use reqwest::StatusCode;
 use serde_json::{Value, json};
 use std::path::{Path, PathBuf};

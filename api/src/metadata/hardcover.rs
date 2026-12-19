@@ -1,5 +1,5 @@
-use crate::repositories::hardcover_titles::{MostReadBook, MostReadTitle};
 use async_trait::async_trait;
+use kobbler_db::repositories::hardcover_titles::{MostReadBook, MostReadTitle};
 use serde::{Deserialize, Serialize};
 use serde_json::json;
 
@@ -44,7 +44,7 @@ static CAPABILITIES: &[Capability] = &[
 
 /// Static provider information
 pub static INFO: ProviderInfo = ProviderInfo {
-    id: crate::http::provider_ids::HARDCOVER,
+    id: kobbler_core::http::provider_ids::HARDCOVER,
     display_name: "Hardcover",
     description: "Community-driven book data with series support. API key required.",
     website: "https://hardcover.app",
@@ -437,7 +437,7 @@ impl HardcoverProvider {
                 "query": MOST_READ_TITLES_QUERY,
                 "variables": { "offset": offset, "limit": limit },
             }));
-        let response = crate::http::ProviderClient::new(self.client.clone(), INFO.id)
+        let response = kobbler_core::http::ProviderClient::new(self.client.clone(), INFO.id)
             .execute(request)
             .await?;
         if !response.status().is_success() {

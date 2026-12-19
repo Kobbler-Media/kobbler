@@ -17,10 +17,11 @@ use time::{OffsetDateTime, format_description::well_known::Rfc3339};
 use uuid::Uuid;
 
 use crate::AppState;
-use crate::repositories::chat_turn_logs::{
-    self, ChatTurnLogContent, ChatTurnLogMetadata, ListFilters, TurnStage,
-};
 use crate::routes::AuthUser;
+use kobbler_db::repositories::chat_turn_logs;
+use kobbler_db::repositories::chat_turn_logs::{
+    ChatTurnLogContent, ChatTurnLogMetadata, ListFilters, TurnStage,
+};
 
 const DEFAULT_LIMIT: i64 = 50;
 const MAX_LIMIT: i64 = 500;

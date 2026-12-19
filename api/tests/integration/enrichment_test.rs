@@ -430,7 +430,7 @@ async fn test_movie_updated_event_broadcast() {
     // Broadcast a movie_updated event
     let _ = server
         .library_events
-        .send(api::LibraryEvent::movie_updated(movie_id));
+        .send(kobbler_core::events::LibraryEvent::movie_updated(movie_id));
 
     let event = tokio::time::timeout(std::time::Duration::from_millis(500), rx.recv())
         .await
@@ -450,7 +450,7 @@ async fn test_tv_show_updated_event_broadcast() {
     // Broadcast a tv_show_updated event
     let _ = server
         .library_events
-        .send(api::LibraryEvent::tv_show_updated(show_id));
+        .send(kobbler_core::events::LibraryEvent::tv_show_updated(show_id));
 
     let event = tokio::time::timeout(std::time::Duration::from_millis(500), rx.recv())
         .await

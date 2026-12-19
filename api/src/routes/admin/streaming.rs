@@ -4,7 +4,6 @@
 //! direct play with HTTP range requests. Uses Plex-style segment caching:
 //! segments are kept across seeks and served from cache when possible.
 
-use crate::media_types::ChapterResponse;
 use axum::{
     Json,
     body::Body,
@@ -12,6 +11,7 @@ use axum::{
     http::{HeaderMap, Response, StatusCode, header},
     response::IntoResponse,
 };
+use kobbler_db::media_types::ChapterResponse;
 use serde::{Deserialize, Serialize};
 use serde_json::json;
 use std::path::PathBuf;
@@ -26,12 +26,6 @@ use crate::ffmpeg::mkv_cue_cache::{CueTrimPolicy, patch_for_local_file, patched_
 use crate::ffmpeg::mkv_splice::IndexPatch;
 use crate::ffmpeg::transcode::{self, AudioMode, TranscodeArgs, VideoMode};
 use crate::jobs::handlers::SessionCleanupPayload;
-use crate::loudness::{PlaybackLoudness, TrackLoudness};
-use crate::media_types::MediaType;
-use crate::repositories::{
-    audio_tracks, episode_skip_segments, iptv_recordings, movie_files, movie_skip_segments,
-    subtitle_tracks, tv_episode_files, video_chapters,
-};
 use crate::routes::{AuthUser, PlaybackAuth};
 use crate::streaming::byte_range::{
     ByteRange, RangeRequest, file_stream, not_satisfiable, requested_range,
@@ -51,8 +45,14 @@ use crate::streaming::session::{
 use crate::streaming::subtitle;
 use crate::streaming::variant::{self, QualityVariant, VariantSpec};
 use crate::streaming::{activity, dlna};
-use crate::types::MediaScope;
 use crate::video_metadata::original_language::Title;
+use kobbler_core::types::MediaScope;
+use kobbler_db::loudness::{PlaybackLoudness, TrackLoudness};
+use kobbler_db::media_types::MediaType;
+use kobbler_db::repositories::{
+    audio_tracks, episode_skip_segments, iptv_recordings, movie_files, movie_skip_segments,
+    subtitle_tracks, tv_episode_files, video_chapters,
+};
 
 // =============================================================================
 // Stall detection thresholds
@@ -247,7 +247,7 @@ pub struct SessionResponse {
     /// Where the picture sits inside the frame when the encode has bars baked in, as
     /// fractions of it: what a client keys an aspect choice on, rather than the frame.
     #[serde(skip_serializing_if = "Option::is_none")]
-    pub picture: Option<crate::media_types::PictureArea>,
+    pub picture: Option<kobbler_db::media_types::PictureArea>,
 }
 
 #[derive(Debug, Clone, Serialize)]
@@ -529,7 +529,7 @@ pub(crate) async fn open_file_session(
         req.disc_playlist,
     )
     .await?;
-    let media_input = crate::media_types::media_input(&full_path, disc.map(|d| d.playlist));
+    let media_input = kobbler_db::media_types::media_input(&full_path, disc.map(|d| d.playlist));
     let main_title = disc.is_none_or(|d| d.main);
 
     // Resolve preferred audio/subtitle from language settings when the client
@@ -773,9 +773,9 @@ pub(crate) async fn open_file_session(
     }
 
     let audio_loudness =
-        match crate::repositories::file_loudness::FileKind::of_session(req.media_type) {
+        match kobbler_db::repositories::file_loudness::FileKind::of_session(req.media_type) {
             Some(kind) if main_title => {
-                crate::repositories::file_loudness::tracks(&state.pool, kind, file_id)
+                kobbler_db::repositories::file_loudness::tracks(&state.pool, kind, file_id)
                     .await
                     .ok()
                     .flatten()
@@ -807,16 +807,16 @@ pub(crate) async fn open_file_session(
     // session struct caches these and the playlist-request hook spawns
     // overlays as the playhead approaches each range. Recordings aren't
     // tracked in tv_episode_files / movie_files so they get an empty list.
-    let corrupt_ranges: Vec<crate::corruption::CorruptRange> = match req.media_type {
+    let corrupt_ranges: Vec<kobbler_core::corruption::CorruptRange> = match req.media_type {
         MediaType::Episode => {
-            crate::repositories::tv_episode_files::get_corrupt_ranges(&state.pool, file_id)
+            kobbler_db::repositories::tv_episode_files::get_corrupt_ranges(&state.pool, file_id)
                 .await
                 .unwrap_or_default()
                 .unwrap_or_default()
         }
         MediaType::Movie if !main_title => Vec::new(),
         MediaType::Movie => {
-            crate::repositories::movie_files::get_corrupt_ranges(&state.pool, file_id)
+            kobbler_db::repositories::movie_files::get_corrupt_ranges(&state.pool, file_id)
                 .await
                 .unwrap_or_default()
                 .unwrap_or_default()
@@ -903,9 +903,11 @@ pub(crate) async fn open_file_session(
 
     let picture = match disc {
         Some(d) if !d.main => {
-            crate::repositories::disc_titles::picture(&state.pool, file_id, d.playlist).await
+            kobbler_db::repositories::disc_titles::picture(&state.pool, file_id, d.playlist).await
         }
-        _ => crate::repositories::file_pictures::get(&state.pool, req.media_type, file_id).await,
+        _ => {
+            kobbler_db::repositories::file_pictures::get(&state.pool, req.media_type, file_id).await
+        }
     }
     .ok()
     .flatten();
@@ -1149,7 +1151,7 @@ async fn session_owner(state: &AppState, session_id: Uuid) -> Option<Uuid> {
     if loaded.is_some() {
         return loaded;
     }
-    crate::repositories::playback_sessions::get(&state.pool, session_id)
+    kobbler_db::repositories::playback_sessions::get(&state.pool, session_id)
         .await
         .ok()
         .flatten()
@@ -1495,9 +1497,10 @@ pub async fn heartbeat(
         if session.download_cancel.is_some() {
             let pool = state.pool.clone();
             tokio::spawn(async move {
-                let _ =
-                    crate::repositories::debrid_cache_files::touch_for_session(&pool, session_id)
-                        .await;
+                let _ = kobbler_db::repositories::debrid_cache_files::touch_for_session(
+                    &pool, session_id,
+                )
+                .await;
             });
         }
         StatusCode::OK
@@ -2401,7 +2404,7 @@ pub async fn serve_segment(
         "application/octet-stream"
     };
 
-    match crate::async_file::AsyncFile::open(&segment_path).await {
+    match kobbler_core::async_file::AsyncFile::open(&segment_path).await {
         Ok(file) => {
             let stream = file_stream(file);
             Response::builder()
@@ -2462,7 +2465,7 @@ async fn serve_live_segment(
         "video/iso.segment"
     };
 
-    match crate::async_file::AsyncFile::open(&segment_path).await {
+    match kobbler_core::async_file::AsyncFile::open(&segment_path).await {
         Ok(file) => {
             let stream = file_stream(file);
             Response::builder()
@@ -3071,7 +3074,7 @@ pub async fn decode_error(
             .debrid_cache_key
             .is_some()
             .then(|| session.file_path.to_string_lossy().into_owned());
-        let observed_range = crate::corruption::CorruptRange {
+        let observed_range = kobbler_core::corruption::CorruptRange {
             start_secs: (at - 2.0).max(0.0),
             end_secs: at + 10.0,
             frame_count: 0,
@@ -3082,12 +3085,12 @@ pub async fn decode_error(
             other: true,
         };
         tokio::spawn(async move {
-            use crate::media_types::MediaType;
-            use crate::repositories::{movie_files, tv_episode_files};
+            use kobbler_db::media_types::MediaType;
+            use kobbler_db::repositories::{movie_files, tv_episode_files};
             let res = match (debrid_download, media_type) {
                 // A debrid session's file_id is its own id; the range belongs to its download.
                 (Some(path), _) => {
-                    crate::repositories::debrid_files::append_corrupt_range(
+                    kobbler_db::repositories::debrid_files::append_corrupt_range(
                         &pool,
                         &path,
                         observed_range,
@@ -3613,7 +3616,7 @@ pub fn audio_track_response(
         language: a.language.clone(),
         title: a.title.clone(),
         is_default,
-        loudness: crate::loudness::of_track(loudness, a.stream_index),
+        loudness: kobbler_db::loudness::of_track(loudness, a.stream_index),
     }
 }
 
@@ -3668,7 +3671,7 @@ fn maybe_spawn_overlays(session: &mut PlaybackSession, state: &AppState) {
         .unwrap_or(&state.encoder_caps.h264)
         .to_string();
 
-    let to_spawn: Vec<crate::corruption::CorruptRange> = session
+    let to_spawn: Vec<kobbler_core::corruption::CorruptRange> = session
         .corrupt_ranges
         .iter()
         .filter(|r| r.has_decoder_signal())
@@ -4001,7 +4004,7 @@ pub async fn direct_play(
         )
     };
 
-    let file = match crate::async_file::AsyncFile::open(&file_path).await {
+    let file = match kobbler_core::async_file::AsyncFile::open(&file_path).await {
         Ok(f) => f,
         Err(e) => {
             error!(error = %e, path = %file_path.display(), "Failed to open file for direct play");
@@ -4062,7 +4065,7 @@ pub async fn direct_play(
 
 /// Serve a byte range from a file.
 async fn serve_range(
-    mut file: crate::async_file::AsyncFile,
+    mut file: kobbler_core::async_file::AsyncFile,
     file_size: u64,
     content_type: &str,
     range: ByteRange,
@@ -4253,7 +4256,7 @@ pub async fn serve_subtitle(
             _ => "text/plain; charset=utf-8",
         };
 
-        match crate::async_file::AsyncFile::open(&serve_path).await {
+        match kobbler_core::async_file::AsyncFile::open(&serve_path).await {
             Ok(file) => {
                 let stream = file_stream(file);
                 Response::builder()
@@ -4484,7 +4487,7 @@ async fn resolve_disc(
         .is_ok_and(|m| m.is_dir());
     let playlist = requested.unwrap_or(main.playlist);
     if playlist != main.playlist {
-        let listed = crate::repositories::disc_titles::get(&state.pool, file_id, playlist)
+        let listed = kobbler_db::repositories::disc_titles::get(&state.pool, file_id, playlist)
             .await
             .map_err(|e| {
                 error!(error = %e, "DB error loading a disc title");
@@ -4533,16 +4536,16 @@ async fn kids_may_play(pool: &sqlx::PgPool, req: &CreateSessionRequest) -> bool 
         parse(req.media_id.as_deref()),
     ) {
         (MediaType::Movie, Some(file_id), _) => {
-            crate::kids::movie_file_allowed(pool, file_id).await
+            kobbler_db::kids::movie_file_allowed(pool, file_id).await
         }
         (MediaType::Episode, Some(file_id), _) => {
-            crate::kids::episode_file_allowed(pool, file_id).await
+            kobbler_db::kids::episode_file_allowed(pool, file_id).await
         }
         (MediaType::Movie, None, Some(movie_id)) => {
-            crate::kids::movie_allowed(pool, movie_id).await
+            kobbler_db::kids::movie_allowed(pool, movie_id).await
         }
         (MediaType::Episode, None, Some(episode_id)) => {
-            crate::kids::episode_allowed(pool, episode_id).await
+            kobbler_db::kids::episode_allowed(pool, episode_id).await
         }
         _ => Ok(false),
     };
@@ -5070,7 +5073,7 @@ pub async fn rerun_skip_detect(
     let stale_only = !force;
 
     let seasons = if MediaScope::Episode.covered_by(media_type) {
-        match crate::repositories::tv_episode_files::list_season_detect_targets(
+        match kobbler_db::repositories::tv_episode_files::list_season_detect_targets(
             &state.pool,
             stale_only,
         )
@@ -5086,7 +5089,9 @@ pub async fn rerun_skip_detect(
         Vec::new()
     };
     let movies = if MediaScope::Movie.covered_by(media_type) {
-        match crate::repositories::movie_files::list_detect_targets(&state.pool, stale_only).await {
+        match kobbler_db::repositories::movie_files::list_detect_targets(&state.pool, stale_only)
+            .await
+        {
             Ok(v) => v,
             Err(e) => {
                 tracing::warn!(error = %e, "Failed to list movie detect targets");

@@ -14,9 +14,9 @@ use time::OffsetDateTime;
 
 use crate::queue as jobs;
 use crate::queue::JobContext;
-use crate::repositories;
 use crate::routes::AuthUser;
 use crate::{AppState, backup};
+use kobbler_db::repositories;
 
 // ========== Backup & Restore ==========
 
@@ -58,7 +58,7 @@ pub async fn download_backup(
     {
         Ok(_manifest) => {
             // Read the backup file and stream it
-            let file = match crate::async_file::AsyncFile::open(&backup_path).await {
+            let file = match kobbler_core::async_file::AsyncFile::open(&backup_path).await {
                 Ok(f) => f,
                 Err(e) => {
                     tracing::error!(error = %e, "Failed to open backup file");

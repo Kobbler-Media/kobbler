@@ -22,7 +22,7 @@ async fn the_chatbot_behaves_on_the_configured_model() {
     }
     let path =
         std::env::var("CHATBOT_E2E_CONFIG").unwrap_or_else(|_| "config/kobbler.toml".to_string());
-    let file = api::file_config::FileConfig::load(&path).expect("load kobbler.toml");
+    let file = kobbler_core::file_config::FileConfig::load(&path).expect("load kobbler.toml");
     let cfg = llm::resolve(&file.to_runtime_config()).expect("resolve chat LLM config");
     println!(
         "model: {} ({})",

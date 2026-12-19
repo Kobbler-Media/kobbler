@@ -1,8 +1,6 @@
 use super::basic::{record_event, validate_path_segment};
 use crate::AppState;
-use crate::events::LibraryEvent;
 use crate::queue as jobs;
-use crate::repositories::{authors, book_files, books, series};
 use crate::routes::IngestAuth;
 use axum::{
     Json,
@@ -10,6 +8,8 @@ use axum::{
     http::StatusCode,
     response::IntoResponse,
 };
+use kobbler_core::events::LibraryEvent;
+use kobbler_db::repositories::{authors, book_files, books, series};
 use serde::Deserialize;
 use std::collections::HashMap;
 use std::path::PathBuf;

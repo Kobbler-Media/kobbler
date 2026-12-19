@@ -3,44 +3,27 @@
 //! Kobbler API library - exposes modules for integration testing.
 
 pub mod admin_bootstrap;
-pub mod async_file;
 pub mod audio;
-pub mod auth;
 pub mod auto_sync;
 pub mod backup;
-pub mod blob_storage;
-pub mod blocking_drop;
 pub mod bluray;
 pub mod book_cast;
 pub mod book_cast_render;
 pub mod book_cast_vetting;
-pub mod cast_rules;
 pub mod chatbot;
-pub mod config;
 pub mod convert;
-pub mod corruption;
-pub mod db;
 pub mod debrid_outcomes;
 pub mod discover_art;
 pub mod download_ahead;
 pub mod ebook;
 pub mod embedding;
-pub mod enrichment_config;
-pub mod events;
 pub mod ffmpeg;
-pub mod file_config;
-pub mod file_link_mode;
 pub mod for_you;
 pub mod google;
-pub mod gpu;
-pub mod gpu_defaults;
 pub mod hardcover_titles;
-pub mod http;
 pub mod identify;
-pub mod images;
 pub mod iptv;
 pub mod jobs;
-pub mod kids;
 pub mod kobload;
 pub mod kobload_bridge;
 pub mod kobo;
@@ -48,63 +31,40 @@ pub mod kobo_handler;
 pub mod library_delete;
 pub mod library_edits;
 pub mod livetv;
-pub mod loudness;
 pub mod media_cache;
 pub mod media_interpreter;
-pub mod media_root_identity;
-pub mod media_root_naming;
 pub mod media_root_resolve;
-pub mod media_types;
 pub mod metadata;
-pub mod nas_health;
 pub mod nats;
-pub mod notification_prefs;
-pub mod notification_types;
 pub mod notifications;
 pub mod plex_sync;
-pub mod process;
 pub mod queue;
-pub mod rate_limit;
 pub mod reader_pack;
-pub mod release_dates;
-pub mod repositories;
 pub mod routes;
-pub mod runtime_config;
 pub mod search;
-pub mod secret_mask;
-pub mod serde_date;
-pub mod serde_patch;
-pub mod serde_pg;
 pub mod settings_catalog;
 pub mod sidecar;
 pub mod skip_detect;
 pub mod source_cache;
 pub mod sport_want;
-pub mod sse_client;
 pub mod streaming;
 pub mod stremio_library;
 pub mod subtitle_providers;
-pub mod sync;
 pub mod sync_providers;
 pub mod tmdb_titles;
 pub mod tracking;
 pub mod tts;
-pub mod tv_numbering;
-pub mod types;
 pub mod video_metadata;
 pub mod wanted;
 pub mod watch_completion;
 pub mod watch_handoff;
 pub mod watchdog;
 pub mod watcher;
-pub mod xml_text;
 
-use crate::events::IngestQueueEvent;
-pub use config::Config;
-pub use db::DbPool;
-pub use events::LibraryEvent;
-pub use runtime_config::RuntimeConfigManager;
-pub use types::EntitlementScope;
+use kobbler_core::config::Config;
+use kobbler_core::events::IngestQueueEvent;
+use kobbler_core::runtime_config::RuntimeConfigManager;
+use kobbler_db::db::DbPool;
 
 use axum::http::header::{ACCEPT, AUTHORIZATION, CONTENT_TYPE};
 use axum::http::{HeaderValue, Method};
@@ -160,7 +120,7 @@ pub struct AppState {
     pub pool: DbPool,
     pub config: Arc<Config>,
     pub runtime_config: RuntimeConfigManager,
-    pub library_events: broadcast::Sender<events::LibraryEvent>,
+    pub library_events: broadcast::Sender<kobbler_core::events::LibraryEvent>,
     pub job_events: broadcast::Sender<crate::queue::JobEvent>,
     pub ingest_queue_events: broadcast::Sender<IngestQueueEvent>,
     pub nats: crate::queue::connection::NatsState,
@@ -180,8 +140,8 @@ pub struct AppState {
     pub session_gates: streaming::session_gate::SessionGates,
     /// Last position each user's devices saved, per show/movie. See `watch_handoff`.
     pub watch_handoffs: Arc<watch_handoff::HandoffStore>,
-    pub gpu_lock: gpu::GpuLock,
-    pub login_limiter: Arc<rate_limit::RateLimiter>,
+    pub gpu_lock: kobbler_core::gpu::GpuLock,
+    pub login_limiter: Arc<kobbler_core::rate_limit::RateLimiter>,
     pub cancel_registry: nats_jobs::CancelRegistry,
     pub live_streams: Arc<dashmap::DashMap<uuid::Uuid, iptv::live_session::LiveStream>>,
     /// Live TV tuner leases, tunes and viewing sessions. Separate from the IPTV
@@ -211,7 +171,7 @@ pub struct AppState {
     pub media_root_io_gate: crate::queue::MediaRootIoGate,
     /// Optional CIFS contention monitor. Always-on struct, but only polls when
     /// `config.nas_health_monitoring` is true.
-    pub nas_health: nas_health::NasHealthMonitor,
+    pub nas_health: kobbler_core::nas_health::NasHealthMonitor,
 }
 
 /// Create the API router with the given state.
@@ -2627,7 +2587,7 @@ pub fn create_app_state(
     let (job_events, _) = broadcast::channel(2048);
     let (ingest_queue_events, _) = broadcast::channel(64);
     let gpu_lock = {
-        let lock = gpu::GpuLock::new();
+        let lock = kobbler_core::gpu::GpuLock::new();
         if let Some(rt) = runtime_config.try_get() {
             // Local lock disables itself when koblem owns the authoritative
             // lock (avoids double-gating when routing via koblem). Still
@@ -2653,15 +2613,15 @@ pub fn create_app_state(
                 None => rt.use_local_gpu_lock(),
             };
             if standalone {
-                let cards = gpu_defaults::detect_cards();
-                let engines = gpu_defaults::default_engines(&cards);
+                let cards = kobbler_core::gpu_defaults::detect_cards();
+                let engines = kobbler_core::gpu_defaults::default_engines(&cards);
                 let card_count = cards.len();
                 lock.set_cards(cards);
                 for (kind, eng) in engines {
                     lock.set_engine_config(kind, eng);
                 }
                 if gpu_reserve_llm() {
-                    lock.seed_resident(gpu::ServiceKind::Llm);
+                    lock.seed_resident(kobbler_core::gpu::ServiceKind::Llm);
                 }
                 tracing::info!(
                     "GPU lock: STANDALONE mode — seeded local scheduler from {card_count} \
@@ -2678,7 +2638,7 @@ pub fn create_app_state(
     };
     let livetv_pool = pool.clone();
     let media_root_io_gate = crate::queue::MediaRootIoGate::new(pool.clone());
-    let nas_health_monitor = nas_health::NasHealthMonitor::new();
+    let nas_health_monitor = kobbler_core::nas_health::NasHealthMonitor::new();
     nas_health_monitor.clone().spawn(
         config.nas_health_monitoring,
         config.nas_health_stats_path.clone(),
@@ -2702,7 +2662,7 @@ pub fn create_app_state(
         hw_device,
         vaapi_fallback_device,
         gpu_lock,
-        login_limiter: Arc::new(rate_limit::RateLimiter::new(
+        login_limiter: Arc::new(kobbler_core::rate_limit::RateLimiter::new(
             10,
             std::time::Duration::from_secs(60),
         )),

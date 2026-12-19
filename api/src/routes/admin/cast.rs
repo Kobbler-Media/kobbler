@@ -14,8 +14,8 @@ use serde::{Deserialize, Serialize};
 use time::OffsetDateTime;
 
 use crate::AppState;
-use crate::repositories;
 use crate::routes::PlaybackAuth;
+use kobbler_db::repositories;
 
 #[derive(Deserialize)]
 pub struct CreatePlaybackTokenRequest {

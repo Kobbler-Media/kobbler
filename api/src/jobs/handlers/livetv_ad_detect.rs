@@ -10,12 +10,12 @@ use crate::jobs::worker::JobHandler;
 use crate::livetv::ad_detect::{self, bank, blocks, teletext, vision_signal};
 use crate::livetv::recorder;
 use crate::queue::{JobError, JobResult};
-use crate::repositories::{livetv_ad_breaks, livetv_ad_fingerprints, livetv_recordings};
 use crate::skip_detect::primitives::fingerprint_match::Fingerprint;
 use async_trait::async_trait;
 use kob_ffmpeg::single_pass::{
     BlackFramesParams, ChromaprintParams, SilenceParams, SinglePassRequest, TrickplayParams,
 };
+use kobbler_db::repositories::{livetv_ad_breaks, livetv_ad_fingerprints, livetv_recordings};
 use serde::Deserialize;
 use serde_json::{Value, json};
 use tokio_util::sync::CancellationToken;
@@ -330,13 +330,12 @@ impl JobHandler for LivetvAdDetectHandler {
 
         // The player is already subscribed to this event for status changes, and
         // new marks are the other thing it has to re-fetch for.
-        let _ =
-            self.state
-                .library_events
-                .send(crate::events::LibraryEvent::LivetvRecordingUpdated {
-                    recording_id: row.id,
-                    status: row.status.clone(),
-                });
+        let _ = self.state.library_events.send(
+            kobbler_core::events::LibraryEvent::LivetvRecordingUpdated {
+                recording_id: row.id,
+                status: row.status.clone(),
+            },
+        );
 
         info!(
             recording_id = %row.id,

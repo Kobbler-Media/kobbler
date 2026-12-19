@@ -283,7 +283,7 @@ async fn legacy_w780_backdrops_are_refetched_at_w1280() {
     }
 
     sqlx::raw_sql(include_str!(
-        "../../migrations/0182_full_size_backdrops.sql"
+        "../../../crates/db/migrations/0182_full_size_backdrops.sql"
     ))
     .execute(&server.pool)
     .await
@@ -313,7 +313,7 @@ async fn legacy_w780_backdrops_are_refetched_at_w1280() {
 /// past a title is not the one who waits on TMDB.
 #[tokio::test]
 async fn warming_caches_poster_and_backdrop_once() {
-    use api::images::{ImageType, cached_image_exists, warm_entity_images};
+    use kobbler_db::images::{ImageType, cached_image_exists, warm_entity_images};
     use wiremock::matchers::{method, path};
     use wiremock::{Mock, MockServer, ResponseTemplate};
 
@@ -383,9 +383,9 @@ async fn warming_caches_poster_and_backdrop_once() {
 /// Titles enriched before warming existed get their art on disk from the daily sweep.
 #[tokio::test]
 async fn the_art_sweep_warms_what_is_not_on_disk_yet() {
-    use api::images::{ImageType, cached_image_exists};
     use api::jobs::handlers::ArtWarmHandler;
     use api::jobs::worker::JobHandler;
+    use kobbler_db::images::{ImageType, cached_image_exists};
     use wiremock::matchers::{method, path};
     use wiremock::{Mock, MockServer, ResponseTemplate};
 
@@ -425,9 +425,9 @@ async fn the_art_sweep_warms_what_is_not_on_disk_yet() {
 /// it was the slowest thing on screen.
 #[tokio::test]
 async fn the_art_sweep_puts_logos_on_disk_too() {
-    use api::images::{ImageType, cached_image_exists};
     use api::jobs::handlers::ArtWarmHandler;
     use api::jobs::worker::JobHandler;
+    use kobbler_db::images::{ImageType, cached_image_exists};
     use wiremock::matchers::{method, path};
     use wiremock::{Mock, MockServer, ResponseTemplate};
 

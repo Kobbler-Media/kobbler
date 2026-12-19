@@ -3,7 +3,7 @@
 //! Wraps any `TrackedAuthorProvider` with `metadata_cache` lookups so that
 //! repeated queries (job retries, periodic syncs) don't hit external APIs.
 
-use crate::repositories::metadata_cache;
+use kobbler_db::repositories::metadata_cache;
 use sqlx::PgPool;
 use time::{Duration, OffsetDateTime};
 use tracing::debug;

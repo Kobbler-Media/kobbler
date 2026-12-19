@@ -14,8 +14,8 @@ use serde::de::DeserializeOwned;
 use sqlx::PgPool;
 use tracing::warn;
 
-use crate::repositories::metadata_cache as cache_repo;
 use crate::video_metadata::VideoProviderError;
+use kobbler_db::repositories::metadata_cache as cache_repo;
 
 /// Per-request timeout for these sources, well under the shared client's.
 pub const LOOKUP_TIMEOUT: std::time::Duration = std::time::Duration::from_secs(5);

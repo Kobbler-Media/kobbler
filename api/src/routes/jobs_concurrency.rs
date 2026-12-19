@@ -354,7 +354,7 @@ pub async fn get_job_concurrency(
 pub struct UpdateJobConcurrency {
     pub job_type: String,
     /// null goes back to the job's default.
-    #[serde(default, deserialize_with = "crate::serde_patch::double_option")]
+    #[serde(default, deserialize_with = "kobbler_core::serde_patch::double_option")]
     pub concurrency: Option<Option<u32>>,
 }
 
@@ -397,7 +397,7 @@ pub async fn update_job_concurrency(
     let mut map = HashMap::new();
     map.insert(payload.job_type, concurrency);
 
-    let update = crate::runtime_config::RuntimeConfigUpdate {
+    let update = kobbler_core::runtime_config::RuntimeConfigUpdate {
         job_concurrency: Some(map),
         ..Default::default()
     };

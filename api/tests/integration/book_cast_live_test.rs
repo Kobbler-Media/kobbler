@@ -10,7 +10,7 @@ use api::jobs::handlers::{
     BookCastBibleHandler, BookCastChaptersHandler, BookCastVoicesHandler, EbookExtractHandler,
 };
 use api::jobs::worker::JobHandler;
-use api::repositories::{book_casts, ebook_segments};
+use kobbler_db::repositories::{book_casts, ebook_segments};
 use serde_json::{Value, json};
 use sqlx::PgPool;
 use std::collections::HashMap;
@@ -166,7 +166,7 @@ async fn live_cast_of_a_real_book() {
             v
         })
         .collect();
-    let characters = api::repositories::book_cast_vetting::characters(&pool, book_id)
+    let characters = kobbler_db::repositories::book_cast_vetting::characters(&pool, book_id)
         .await
         .unwrap();
     std::fs::write(

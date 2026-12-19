@@ -6,13 +6,13 @@
 
 use crate::jobs::worker::JobHandler;
 use crate::queue::{JobError, JobResult};
-use crate::repositories::{
-    authors, books, genres, media_roots, movies, people, series, tv_episodes, tv_shows,
-    wanted_attempts,
-};
 use crate::search::SearchBackend;
 use crate::wanted::{book_source, episode_sync, movie_sync};
 use async_trait::async_trait;
+use kobbler_db::repositories::{
+    authors, books, genres, media_roots, movies, people, series, tv_episodes, tv_shows,
+    wanted_attempts,
+};
 use nats_jobs::Publisher;
 use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};

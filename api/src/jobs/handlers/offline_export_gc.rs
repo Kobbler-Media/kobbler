@@ -10,8 +10,8 @@ use uuid::Uuid;
 
 use crate::jobs::worker::JobHandler;
 use crate::queue::JobResult;
-use crate::repositories::offline_exports;
 use crate::streaming::offline_export::exports_root;
+use kobbler_db::repositories::offline_exports;
 
 const IDLE_DAYS: i32 = 14;
 const FAILED_DAYS: i32 = 1;

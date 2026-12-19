@@ -4,8 +4,8 @@ use axum::{Json, extract::State, http::StatusCode, response::IntoResponse};
 use serde::Deserialize;
 
 use crate::AppState;
-use crate::repositories::search_recents;
 use crate::routes::AuthUser;
+use kobbler_db::repositories::search_recents;
 
 /// GET /api/v1/admin/recents — list recent items for the authenticated user.
 pub async fn list_recents(State(state): State<AppState>, auth: AuthUser) -> impl IntoResponse {

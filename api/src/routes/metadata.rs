@@ -13,9 +13,9 @@ use crate::metadata::types::{Capability, ConfigFieldType, UpdateProviderRequest}
 use crate::metadata::{
     MetadataQuery, MetadataResult, ProviderRegistry, SeriesQuery, SeriesSearchResult,
 };
-use crate::repositories::{ingest_queue, metadata_providers};
 use crate::routes::AuthUser;
-use crate::secret_mask;
+use kobbler_core::secret_mask;
+use kobbler_db::repositories::{ingest_queue, metadata_providers};
 // tracking providers are created via crate::tracking::create_tracking_provider()
 
 // ============================================================================
@@ -404,7 +404,7 @@ pub async fn apply_metadata(
 
     // Update book metadata fields directly
     {
-        use crate::repositories::books;
+        use kobbler_db::repositories::books;
 
         // Build identifiers from ISBN and provider external_id
         let identifiers = {
@@ -445,10 +445,10 @@ pub async fn apply_metadata(
 
         // Update source_metadata on ingest source
         if let Ok(source_metadata) = serde_json::to_value(&metadata) {
-            let _ = crate::repositories::book_ingest_source::update(
+            let _ = kobbler_db::repositories::book_ingest_source::update(
                 &state.pool,
                 queue_item_id,
-                crate::repositories::book_ingest_source::BookIngestSourceUpdate {
+                kobbler_db::repositories::book_ingest_source::BookIngestSourceUpdate {
                     source_metadata: Some(source_metadata),
                     ..Default::default()
                 },
@@ -459,7 +459,7 @@ pub async fn apply_metadata(
 
     // Link authors to the book - try to find existing authors, store rest in pending_authors
     if let Some(ref author_inputs) = metadata.authors {
-        use crate::repositories::{authors, books};
+        use kobbler_db::repositories::{authors, books};
         let mut pending_authors = Vec::new();
 
         // Clear existing author links first
@@ -483,10 +483,10 @@ pub async fn apply_metadata(
 
         // Update pending_authors if there are unlinked authors
         if !pending_authors.is_empty() {
-            let _ = crate::repositories::book_ingest_source::update(
+            let _ = kobbler_db::repositories::book_ingest_source::update(
                 &state.pool,
                 queue_item_id,
-                crate::repositories::book_ingest_source::BookIngestSourceUpdate {
+                kobbler_db::repositories::book_ingest_source::BookIngestSourceUpdate {
                     pending_authors: Some(serde_json::json!(pending_authors)),
                     ..Default::default()
                 },
@@ -504,10 +504,10 @@ pub async fn apply_metadata(
             }
             json
         });
-        let _ = crate::repositories::book_ingest_source::update(
+        let _ = kobbler_db::repositories::book_ingest_source::update(
             &state.pool,
             queue_item_id,
-            crate::repositories::book_ingest_source::BookIngestSourceUpdate {
+            kobbler_db::repositories::book_ingest_source::BookIngestSourceUpdate {
                 pending_series,
                 pending_series_index: metadata.series_index,
                 ..Default::default()
@@ -518,7 +518,7 @@ pub async fn apply_metadata(
 
     // Store genres/subjects
     if let Some(ref subjects) = metadata.subjects {
-        use crate::repositories::genres;
+        use kobbler_db::repositories::genres;
         if let Err(e) = genres::set_book_genres(&state.pool, queue_item_id, subjects).await {
             tracing::warn!(error = %e, "Failed to set book genres from metadata");
         }

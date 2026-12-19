@@ -6,10 +6,10 @@ use time::{OffsetDateTime, Time};
 use tokio_util::sync::CancellationToken;
 
 use crate::metadata::hardcover::HardcoverProvider;
-use crate::notification_prefs::{Zone, in_quiet_hours};
 use crate::queue::{JobError, JobResult};
-use crate::repositories::hardcover_titles as repo;
-use crate::repositories::hardcover_titles::MostReadTitle;
+use kobbler_db::notification_prefs::{Zone, in_quiet_hours};
+use kobbler_db::repositories::hardcover_titles as repo;
+use kobbler_db::repositories::hardcover_titles::MostReadTitle;
 
 /// By 100,000 a book has ~17 readers on Hardcover; past that the list is long-tail editions
 /// nobody types into a search box. 100 requests a week against the free plan's 5,000 a day.

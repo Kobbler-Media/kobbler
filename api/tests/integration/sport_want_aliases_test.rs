@@ -38,7 +38,7 @@ fn session(number: u32, id: &str, title: &str, date: &str, place: Value) -> Valu
 
 pub(crate) async fn cache(pool: &sqlx::PgPool, provider: &str, key: &str, value: Value) {
     let expires = time::OffsetDateTime::now_utc() + time::Duration::days(1);
-    api::repositories::metadata_cache::set(pool, provider, key, &value, expires)
+    kobbler_db::repositories::metadata_cache::set(pool, provider, key, &value, expires)
         .await
         .unwrap();
 }

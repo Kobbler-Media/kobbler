@@ -10,10 +10,10 @@ use serde::{Deserialize, Serialize};
 use uuid::Uuid;
 
 use crate::AppState;
-use crate::repositories::{books, ingest_queue, wanted_attempts};
 use crate::routes::AuthUser;
 use crate::routes::helpers::build_kobload_client;
 use crate::routes::ingest::KobloadFileInfo;
+use kobbler_db::repositories::{books, ingest_queue, wanted_attempts};
 
 /// GET /api/v1/admin/wanted/{id}/files
 pub async fn get_wanted_files(

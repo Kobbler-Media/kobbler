@@ -5,7 +5,7 @@
 //! - Other Kobo domain URLs in responses should be rewritten to go through the proxy
 
 use crate::common::*;
-use api::config::KoboMode;
+use kobbler_core::config::KoboMode;
 use serde_json::Value;
 
 // =============================================================================

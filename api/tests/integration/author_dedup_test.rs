@@ -1,6 +1,6 @@
 use crate::common::*;
-use api::images::{ImageEntry, ImageMap};
-use api::repositories::{authors, books, series};
+use kobbler_db::images::{ImageEntry, ImageMap};
+use kobbler_db::repositories::{authors, books, series};
 use serde_json::json;
 
 fn profile_image(url: &str) -> ImageMap {

@@ -10,8 +10,9 @@ use serde::{Deserialize, Serialize};
 use time::OffsetDateTime;
 use uuid::Uuid;
 
+use crate::AppState;
 use crate::routes::AuthUser;
-use crate::{AppState, repositories};
+use kobbler_db::repositories;
 
 /// Matches the pin-login token lifetime, so a client that checks in keeps a full
 /// window ahead of it rather than decaying toward whatever it had left.

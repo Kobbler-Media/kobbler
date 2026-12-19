@@ -4,12 +4,12 @@
 //! metadata and inserts audio/subtitle track records. After the fast probe,
 //! enqueues a media_extract job for heavy I/O work (keyframes + subtitles).
 
-use crate::RuntimeConfigManager;
 use crate::ffmpeg::{persist, probe};
 use crate::jobs::worker::JobHandler;
 use crate::queue::{JobError, JobResult};
-use crate::repositories::{movie_files, tv_episode_files};
 use async_trait::async_trait;
+use kobbler_core::runtime_config::RuntimeConfigManager;
+use kobbler_db::repositories::{movie_files, tv_episode_files};
 use nats_jobs::Publisher;
 use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
@@ -217,8 +217,9 @@ impl JobHandler for MediaProbeHandler {
                 crate::notifications::notify_agents(
                     &self.pool,
                     &self.publisher,
-                    &crate::notifications::NotificationPayload {
-                        trigger: crate::notifications::NotificationTrigger::OnMediaCorrupt,
+                    &kobbler_core::notification_types::NotificationPayload {
+                        trigger:
+                            kobbler_core::notification_types::NotificationTrigger::OnMediaCorrupt,
                         title: "Incomplete file detected".to_string(),
                         message: format!(
                             "{name} looks incomplete at import, {zero_blocks} of 12 sampled \

@@ -7,7 +7,7 @@ use std::path::Path;
 
 use uuid::Uuid;
 
-use crate::repositories::audiobook_chapters::ChapterInput;
+use kobbler_db::repositories::audiobook_chapters::ChapterInput;
 
 /// Generate one chapter per file for multi-file audiobooks.
 ///

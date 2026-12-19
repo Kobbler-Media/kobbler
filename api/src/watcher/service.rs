@@ -4,8 +4,8 @@
 //! `media_root_scan` jobs. Real-time filesystem events are handled via notify.
 //! Periodic polling is handled by the NATS scheduler (`media_root_scan_check` jobs).
 
-use crate::DbPool;
-use crate::repositories::media_roots;
+use kobbler_db::db::DbPool;
+use kobbler_db::repositories::media_roots;
 use nats_jobs::Publisher;
 use notify::{RecommendedWatcher, RecursiveMode};
 use notify_debouncer_mini::{DebouncedEventKind, Debouncer, new_debouncer};

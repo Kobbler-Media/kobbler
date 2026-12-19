@@ -14,13 +14,14 @@ use serde::Deserialize;
 use serde_json::json;
 use uuid::Uuid;
 
-use crate::media_types::MediaType;
-use crate::repositories::{
-    episode_skip_segments, movie_files, movie_skip_segments, tv_episode_files,
-};
+use crate::AppState;
 use crate::routes::AuthUser;
 use crate::routes::admin::streaming::load_skip_segments;
-use crate::{AppState, LibraryEvent};
+use kobbler_core::events::LibraryEvent;
+use kobbler_db::media_types::MediaType;
+use kobbler_db::repositories::{
+    episode_skip_segments, movie_files, movie_skip_segments, tv_episode_files,
+};
 
 // The tables' CHECK constraints: movies have no intros or recaps.
 const EPISODE_TYPES: &[&str] = &["intro", "recap", "credits", "post_credits_scene"];

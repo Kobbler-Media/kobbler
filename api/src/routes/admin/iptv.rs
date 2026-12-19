@@ -17,13 +17,14 @@ use tracing::{info, warn};
 use uuid::Uuid;
 
 use crate::AppState;
-use crate::images::{self, ImageType};
-use crate::repositories::{
+use crate::routes::{AuthUser, PlaybackAuth};
+use axum::http::header::{CACHE_CONTROL, CONTENT_TYPE};
+use kobbler_db::images;
+use kobbler_db::images::ImageType;
+use kobbler_db::repositories::{
     iptv_channels, iptv_epg, iptv_favourites, iptv_groups, iptv_programme_watches, iptv_providers,
     iptv_recordings, iptv_series_rules, iptv_sources, iptv_unmatched, iptv_watch_history,
 };
-use crate::routes::{AuthUser, PlaybackAuth};
-use axum::http::header::{CACHE_CONTROL, CONTENT_TYPE};
 
 // =============================================================================
 // Error Type
@@ -1472,7 +1473,7 @@ pub async fn play_channel(
     _user: AuthUser,
     Path(id): Path<Uuid>,
 ) -> Result<impl IntoResponse, AppError> {
-    let http = crate::http::new_client();
+    let http = kobbler_core::http::new_client();
     // Default to HLS format; provider preferred_format could override
     let format = "m3u8";
 
@@ -1504,7 +1505,7 @@ pub async fn play_segment(
     let url = crate::iptv::proxy::get_cached_segment_url(id, segment_idx)
         .ok_or_else(|| AppError::NotFound("Segment not found or expired".to_string()))?;
 
-    let http = crate::http::new_client();
+    let http = kobbler_core::http::new_client();
     match crate::iptv::proxy::proxy_segment(&http, &url).await {
         Ok(response) => Ok(response.into_response()),
         Err(e) => Err(AppError::Internal(format!("Segment proxy error: {e}"))),
@@ -1539,7 +1540,7 @@ pub async fn play_ts(
     }
 
     // Fallback: open a new connection (for session reuse or if stream was already consumed)
-    let http = crate::http::new_client();
+    let http = kobbler_core::http::new_client();
     match crate::iptv::proxy::proxy_channel(&state.pool, &http, id, "ts").await {
         Ok(response) => Ok(response.into_response()),
         Err(e) => Err(AppError::Internal(format!("Playback error: {e}"))),
@@ -1914,7 +1915,7 @@ pub async fn delete_recording(
     {
         tracing::warn!(error = %e, path = %file_path, "Failed to delete recording file");
     }
-    crate::repositories::cleanup_thumbnail_dir(&state.config.storage_root, id).await;
+    kobbler_db::repositories::cleanup_thumbnail_dir(&state.config.storage_root, id).await;
 
     Ok(StatusCode::NO_CONTENT)
 }
@@ -1934,7 +1935,7 @@ pub async fn stream_recording(
         .ok_or_else(|| AppError::BadRequest("Recording has no file yet".to_string()))?;
 
     // Stream the recording file
-    let file = crate::async_file::AsyncFile::open(&file_path)
+    let file = kobbler_core::async_file::AsyncFile::open(&file_path)
         .await
         .map_err(|e| AppError::Internal(format!("Failed to open recording file: {e}")))?;
 
@@ -2149,7 +2150,7 @@ pub async fn catchup(
         .and_then(|v| v.as_str())
         .map(String::from);
 
-    let http = crate::http::new_client();
+    let http = kobbler_core::http::new_client();
 
     // Helper to build a session response from a catchup URL
     let make_session = |url: String| -> IptvSessionResponse {
@@ -2529,7 +2530,7 @@ pub async fn update_settings(
     require_admin(&user)?;
 
     // Update runtime config fields if provided
-    let mut rc_update = crate::runtime_config::RuntimeConfigUpdate::default();
+    let mut rc_update = kobbler_core::runtime_config::RuntimeConfigUpdate::default();
     if let Some(v) = input.language_filter {
         rc_update.iptv_language_filter = Some(v);
     }

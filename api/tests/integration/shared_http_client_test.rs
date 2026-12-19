@@ -51,9 +51,12 @@ fn a_shared_client_answers_on_a_runtime_while_another_that_used_it_is_idle() {
     for (name, client) in [
         (
             "new_client",
-            api::http::new_client as fn() -> reqwest::Client,
+            kobbler_core::http::new_client as fn() -> reqwest::Client,
         ),
-        ("new_streaming_client", api::http::new_streaming_client),
+        (
+            "new_streaming_client",
+            kobbler_core::http::new_streaming_client,
+        ),
     ] {
         let idle = runtime();
         assert_eq!(idle.block_on(fetch(client(), addr)).as_deref(), Ok("ok"));

@@ -31,7 +31,7 @@ pub static CONFIG_FIELDS: &[ConfigField] = &[ConfigField {
 
 /// Static provider information
 pub static INFO: SyncProviderInfo = SyncProviderInfo {
-    id: crate::http::provider_ids::HARDCOVER,
+    id: kobbler_core::http::provider_ids::HARDCOVER,
     display_name: "Hardcover",
     description: "Sync reading activity to Hardcover, a modern book tracking platform.",
     website: "https://hardcover.app",
@@ -73,7 +73,10 @@ impl SyncProviderFactory for HardcoverSyncFactory {
             .unwrap_or_else(|| "https://api.hardcover.app".to_string());
 
         Box::new(HardcoverSyncProvider {
-            client: crate::http::ProviderClient::new(client, crate::http::provider_ids::HARDCOVER),
+            client: kobbler_core::http::ProviderClient::new(
+                client,
+                kobbler_core::http::provider_ids::HARDCOVER,
+            ),
             base_url,
             api_key: api_key.to_string(),
         })
@@ -86,7 +89,7 @@ impl SyncProviderFactory for HardcoverSyncFactory {
 
 /// Hardcover GraphQL API sync provider
 pub struct HardcoverSyncProvider {
-    client: crate::http::ProviderClient,
+    client: kobbler_core::http::ProviderClient,
     base_url: String,
     api_key: String,
 }
@@ -112,7 +115,10 @@ impl HardcoverSyncProvider {
     ) -> Self {
         let base_url = base_url_override.unwrap_or_else(|| "https://api.hardcover.app".to_string());
         Self {
-            client: crate::http::ProviderClient::new(client, crate::http::provider_ids::HARDCOVER),
+            client: kobbler_core::http::ProviderClient::new(
+                client,
+                kobbler_core::http::provider_ids::HARDCOVER,
+            ),
             base_url,
             api_key,
         }
@@ -249,7 +255,7 @@ impl SyncProvider for HardcoverSyncProvider {
     }
 
     fn identifier_key(&self) -> &'static str {
-        crate::http::provider_ids::HARDCOVER
+        kobbler_core::http::provider_ids::HARDCOVER
     }
 
     async fn mark_reading(

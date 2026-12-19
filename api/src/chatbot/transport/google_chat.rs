@@ -17,7 +17,7 @@ use super::{
 use crate::google::id_token::{CHAT_ISSUER, IdTokenVerifier};
 use crate::google::service_account::ServiceAccountKey;
 use crate::notifications::google_chat::{patch_message, post_message};
-use crate::repositories::chat_watches::Target;
+use kobbler_db::repositories::chat_watches::Target;
 
 pub const TRANSPORT_ID: &str = "google_chat";
 const CHOICE_FUNCTION: &str = "chat_choice";

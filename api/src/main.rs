@@ -1,18 +1,16 @@
 #![recursion_limit = "512"]
 
-use api::{
-    DbPool, RuntimeConfigManager,
-    admin_bootstrap::{self, Bootstrapped},
-    blob_storage::BlobStorage,
-    config::Config,
-    create_app_state, create_router,
-    db::{connect, migrate},
-    kobo_handler::{DatabaseLogger, KobblerHandler},
-    nats, repositories,
-    search::{SearchBackend, SearchBackendChoice, SqlFallbackBackend},
-    watchdog::{self, IncidentLog, PollTracker, Watchdog},
-    watcher::{WatcherConfig, WatcherService},
-};
+use api::admin_bootstrap::{self, Bootstrapped};
+use api::kobo_handler::{DatabaseLogger, KobblerHandler};
+use api::search::{SearchBackend, SearchBackendChoice, SqlFallbackBackend};
+use api::watchdog::{self, IncidentLog, PollTracker, Watchdog};
+use api::watcher::{WatcherConfig, WatcherService};
+use api::{create_app_state, create_router, nats};
+use kobbler_core::blob_storage::BlobStorage;
+use kobbler_core::config::Config;
+use kobbler_core::runtime_config::RuntimeConfigManager;
+use kobbler_db::db::{DbPool, connect, migrate};
+use kobbler_db::repositories;
 use kobo_proxy::{ProxyConfig, run_proxy};
 use std::path::Path;
 use std::sync::Arc;
@@ -513,9 +511,9 @@ async fn run(tracker: Arc<PollTracker>) {
         let pool_clone = pool.clone();
 
         tokio::spawn(async move {
-            use api::LibraryEvent;
+            use kobbler_core::events::LibraryEvent;
 
-            api::events::run_subscriber("search indexing", rx, async move |event| {
+            kobbler_core::events::run_subscriber("search indexing", rx, async move |event| {
                 match event {
                     LibraryEvent::LibraryUpdated { book_id: Some(id) } => {
                         api::queue::enqueue_book_index(&pool_clone, &nats_publisher, id).await;
@@ -583,9 +581,9 @@ async fn run(tracker: Arc<PollTracker>) {
         tokio::spawn(async move {
             use api::notifications::{resolve_entity, translate_event};
 
-            api::events::run_subscriber("notification dispatcher", rx, async move |event| {
+            kobbler_core::events::run_subscriber("notification dispatcher", rx, async move |event| {
                 // Skip our own NotificationCreated events to avoid infinite loop
-                if matches!(event, api::events::LibraryEvent::NotificationCreated) {
+                if matches!(event, kobbler_core::events::LibraryEvent::NotificationCreated) {
                     return;
                 }
 
@@ -611,8 +609,8 @@ async fn run(tracker: Arc<PollTracker>) {
                     // Record user-facing activity for grab/fail events
                     // (OnImport is skipped — the ingest handler records "imported" directly)
                     let activity_kind = match translated.trigger {
-                        api::notifications::NotificationTrigger::OnGrab => Some("grabbed"),
-                        api::notifications::NotificationTrigger::OnFailed => Some("failed"),
+                        kobbler_core::notification_types::NotificationTrigger::OnGrab => Some("grabbed"),
+                        kobbler_core::notification_types::NotificationTrigger::OnFailed => Some("failed"),
                         _ => None,
                     };
                     if let Some(kind) = activity_kind {
@@ -648,12 +646,12 @@ async fn run(tracker: Arc<PollTracker>) {
                         )
                         .await;
                         let _ =
-                            library_events_tx.send(api::events::LibraryEvent::ActivityLogUpdated);
+                            library_events_tx.send(kobbler_core::events::LibraryEvent::ActivityLogUpdated);
                     }
 
                     let message = translated.message_template.replace("{}", &entity_name);
 
-                    let payload = api::notifications::NotificationPayload {
+                    let payload = kobbler_core::notification_types::NotificationPayload {
                         trigger: translated.trigger,
                         title: translated.title.clone(),
                         message: message.clone(),
@@ -685,11 +683,11 @@ async fn run(tracker: Arc<PollTracker>) {
                     {
                         tracing::warn!(error = %e, "Failed to create in-app notifications");
                     }
-                    let _ = library_events_tx.send(api::events::LibraryEvent::NotificationCreated);
+                    let _ = library_events_tx.send(kobbler_core::events::LibraryEvent::NotificationCreated);
 
                     // Query enabled agents that have this trigger
                     let agents =
-                        match api::repositories::notification_agents::list_enabled(&pool_clone)
+                        match kobbler_db::repositories::notification_agents::list_enabled(&pool_clone)
                             .await
                         {
                             Ok(agents) => agents,
@@ -817,8 +815,11 @@ async fn run(tracker: Arc<PollTracker>) {
                 for id in expired {
                     if let Some((_, mut session)) = sessions.remove(&id) {
                         if session.persisted
-                            && let Err(e) =
-                                api::repositories::playback_sessions::delete(&reaper_pool, id).await
+                            && let Err(e) = kobbler_db::repositories::playback_sessions::delete(
+                                &reaper_pool,
+                                id,
+                            )
+                            .await
                         {
                             tracing::warn!(session_id = %id, error = %e, "failed to delete playback session row");
                         }

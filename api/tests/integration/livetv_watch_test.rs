@@ -1,5 +1,5 @@
 use crate::common::*;
-use api::repositories::{
+use kobbler_db::repositories::{
     livetv_ad_breaks, livetv_affinity, livetv_channels, livetv_guide, livetv_recordings,
 };
 use reqwest::StatusCode;
@@ -12,9 +12,9 @@ use uuid::Uuid;
 // =============================================================================
 
 async fn make_tuner(pool: &sqlx::PgPool, device_id: &str) -> Uuid {
-    api::repositories::livetv_tuners::upsert(
+    kobbler_db::repositories::livetv_tuners::upsert(
         pool,
-        api::repositories::livetv_tuners::CreateTuner {
+        kobbler_db::repositories::livetv_tuners::CreateTuner {
             device_id: device_id.to_string(),
             friendly_name: "Test Quatro".to_string(),
             model_number: Some("HDHR5-4DT".to_string()),
@@ -158,9 +158,10 @@ async fn a_watch_event_is_accepted_from_any_authenticated_user() {
         .await
         .assert_status(StatusCode::NO_CONTENT);
 
-    let count = api::repositories::livetv_watch_events::count_for_channel(&server.pool, channel)
-        .await
-        .unwrap();
+    let count =
+        kobbler_db::repositories::livetv_watch_events::count_for_channel(&server.pool, channel)
+            .await
+            .unwrap();
     assert_eq!(count, 1);
 }
 
@@ -357,9 +358,9 @@ async fn seed_watches(
     started: &[OffsetDateTime],
 ) {
     for at in started {
-        api::repositories::livetv_watch_events::create(
+        kobbler_db::repositories::livetv_watch_events::create(
             pool,
-            api::repositories::livetv_watch_events::CreateWatchEvent {
+            kobbler_db::repositories::livetv_watch_events::CreateWatchEvent {
                 user_id: Some(user_id),
                 channel_id,
                 guide_id: None,
@@ -720,7 +721,9 @@ async fn ad_breaks_need_a_contributor() {
 // Recordings are library items (Decision 16)
 // =============================================================================
 
-use api::repositories::{movie_files, movies, tv_episode_files, tv_episodes, tv_seasons, tv_shows};
+use kobbler_db::repositories::{
+    movie_files, movies, tv_episode_files, tv_episodes, tv_seasons, tv_shows,
+};
 
 async fn seed_episode(pool: &sqlx::PgPool, title: &str) -> (Uuid, Uuid) {
     let show_id = tv_shows::create(
@@ -1074,9 +1077,9 @@ async fn retention_candidates_come_back_newest_first_within_a_rule() {
     let server = TestServer::start_api_only().await;
     let tuner = make_tuner(&server.pool, "RETAIN01").await;
     let channel = make_channel(&server.pool, tuner, 7).await;
-    let rule = api::repositories::livetv_series_rules::create(
+    let rule = kobbler_db::repositories::livetv_series_rules::create(
         &server.pool,
-        api::repositories::livetv_series_rules::CreateSeriesRule {
+        kobbler_db::repositories::livetv_series_rules::CreateSeriesRule {
             series_id: "RETAINSERIES".to_string(),
             title: "Retain Me".to_string(),
             enabled: true,
@@ -1167,7 +1170,7 @@ async fn retention_candidates_come_back_newest_first_within_a_rule() {
 async fn the_rollup_turns_watch_events_into_grains_that_rank_by_completion() {
     use api::jobs::handlers::LivetvAffinityHandler;
     use api::jobs::worker::JobHandler;
-    use api::repositories::livetv_watch_events;
+    use kobbler_db::repositories::livetv_watch_events;
     use tokio_util::sync::CancellationToken;
 
     let server = TestServer::start_api_only().await;

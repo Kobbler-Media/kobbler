@@ -1,5 +1,5 @@
 use crate::queue::{JobContext, JobResult};
-use crate::repositories::audiobook_transcripts::StaleBook;
+use kobbler_db::repositories::audiobook_transcripts::StaleBook;
 use nats_jobs::Publisher;
 use serde_json::json;
 use sqlx::PgPool;

@@ -13,7 +13,7 @@ use sqlx::PgPool;
 use time::Date;
 use uuid::Uuid;
 
-use crate::repositories::chat_memory;
+use kobbler_db::repositories::chat_memory;
 
 use super::memory;
 

@@ -8,7 +8,7 @@ use tokio::sync::mpsc;
 use tracing::{info, warn};
 use uuid::Uuid;
 
-use crate::repositories::livetv_leases;
+use kobbler_db::repositories::livetv_leases;
 
 /// How long a viewer's lease survives a channel change so flicking back is
 /// instant. Bounded by the 4-tuner cap: any waiting acquire reaps it early.
@@ -215,7 +215,7 @@ impl TunerLeases {
     pub async fn persist_new(
         pool: &sqlx::PgPool,
         info: &LeaseInfo,
-    ) -> Result<(), crate::repositories::RepositoryError> {
+    ) -> Result<(), kobbler_db::repositories::RepositoryError> {
         livetv_leases::create(
             pool,
             livetv_leases::CreateLease {
@@ -492,14 +492,14 @@ pub struct ReconcileReport {
 pub async fn reconcile_on_boot(
     pool: &sqlx::PgPool,
     buffer_root: &Path,
-) -> Result<ReconcileReport, crate::repositories::RepositoryError> {
+) -> Result<ReconcileReport, kobbler_db::repositories::RepositoryError> {
     let mut report = ReconcileReport {
         released_leases: livetv_leases::release_all_active(pool).await?,
-        ended_sessions: crate::repositories::livetv_sessions::end_all_active(pool).await?,
+        ended_sessions: kobbler_db::repositories::livetv_sessions::end_all_active(pool).await?,
         ..Default::default()
     };
 
-    for tuner in crate::repositories::livetv_tuners::list_all(pool).await? {
+    for tuner in kobbler_db::repositories::livetv_tuners::list_all(pool).await? {
         match super::hdhomerun::status(&tuner.base_url).await {
             Ok(statuses) => {
                 let busy = statuses.iter().filter(|s| s.in_use()).count();
@@ -518,7 +518,7 @@ pub async fn reconcile_on_boot(
         }
     }
 
-    let known = crate::repositories::livetv_sessions::all_buffer_dirs(pool).await?;
+    let known = kobbler_db::repositories::livetv_sessions::all_buffer_dirs(pool).await?;
     if let Ok(mut entries) = tokio::fs::read_dir(buffer_root).await {
         while let Ok(Some(entry)) = entries.next_entry().await {
             let path = entry.path();
@@ -551,10 +551,11 @@ pub async fn sweep_orphan_buffers(
     buffer_root: &Path,
     keep: &std::collections::HashSet<std::path::PathBuf>,
 ) -> usize {
-    let Ok(active) = crate::repositories::livetv_sessions::active_buffer_dirs(pool).await else {
+    let Ok(active) = kobbler_db::repositories::livetv_sessions::active_buffer_dirs(pool).await
+    else {
         return 0;
     };
-    let Ok(retained) = crate::repositories::livetv_sessions::recorded_buffer_dirs(pool).await
+    let Ok(retained) = kobbler_db::repositories::livetv_sessions::recorded_buffer_dirs(pool).await
     else {
         return 0;
     };

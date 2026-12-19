@@ -12,13 +12,15 @@ use uuid::Uuid;
 use super::{speaking, voice_for};
 use crate::book_cast::page::{self, Book};
 use crate::book_cast::quotes;
-use crate::repositories::book_cast_vetting::{self as vetting, CastVoice};
-use crate::repositories::book_casts;
-use crate::repositories::ebook_segments;
-use crate::repositories::user_voice_presets::{self, UserVoicePreset};
 use crate::routes::admin::tts::preset_clip_path;
 use crate::tts::timeline::{Passage, Route, Voice};
 use crate::tts::{self, TtsBackend};
+use kobbler_db::repositories::book_cast_vetting as vetting;
+use kobbler_db::repositories::book_cast_vetting::CastVoice;
+use kobbler_db::repositories::book_casts;
+use kobbler_db::repositories::ebook_segments;
+use kobbler_db::repositories::user_voice_presets;
+use kobbler_db::repositories::user_voice_presets::UserVoicePreset;
 
 pub struct Engine<'a> {
     pub storage_root: &'a str,

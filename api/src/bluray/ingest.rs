@@ -4,8 +4,8 @@
 use super::classify;
 use super::thediscdb;
 use crate::ffmpeg::probe::ProbeResult;
-use crate::repositories::disc_titles;
-use crate::repositories::disc_titles::TitleKind;
+use kobbler_db::repositories::disc_titles;
+use kobbler_db::repositories::disc_titles::TitleKind;
 use sqlx::PgPool;
 use std::path::Path;
 use tracing::{info, warn};
@@ -32,7 +32,7 @@ pub async fn scan_and_probe(
             Err(e) => return Err(e.to_string()),
         };
     let known = match thediscdb::lookup(
-        &crate::http::new_client(),
+        &kobbler_core::http::new_client(),
         thediscdb_url,
         &scan.content_hash,
     )

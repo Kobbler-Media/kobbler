@@ -7,7 +7,7 @@ use serde_json::{Value, json};
 async fn enable_hardcover_for_admin(server: &TestServer) {
     let user_id = get_admin_user_id(server).await;
     let config = serde_json::json!({"api_key": "test-key"});
-    api::repositories::user_sync_providers::upsert(
+    kobbler_db::repositories::user_sync_providers::upsert(
         &server.pool,
         user_id,
         "hardcover",
@@ -233,7 +233,7 @@ async fn test_provider_read_id_storage() {
     let user_id = get_admin_user_id(&server).await;
 
     // Initially no read ID stored
-    let read_id = api::repositories::user_sync_providers::get_provider_read_id(
+    let read_id = kobbler_db::repositories::user_sync_providers::get_provider_read_id(
         &server.pool,
         user_id,
         book_id,
@@ -244,7 +244,7 @@ async fn test_provider_read_id_storage() {
     assert!(read_id.is_none(), "Should start with no read ID");
 
     // Store a read ID
-    api::repositories::user_sync_providers::set_provider_read_id(
+    kobbler_db::repositories::user_sync_providers::set_provider_read_id(
         &server.pool,
         user_id,
         book_id,
@@ -255,7 +255,7 @@ async fn test_provider_read_id_storage() {
     .expect("set_provider_read_id failed");
 
     // Verify it's stored
-    let read_id = api::repositories::user_sync_providers::get_provider_read_id(
+    let read_id = kobbler_db::repositories::user_sync_providers::get_provider_read_id(
         &server.pool,
         user_id,
         book_id,
@@ -266,7 +266,7 @@ async fn test_provider_read_id_storage() {
     assert_eq!(read_id, Some(12345), "Should store the read ID");
 
     // Clear it (as happens on finish)
-    api::repositories::user_sync_providers::clear_provider_read_id(
+    kobbler_db::repositories::user_sync_providers::clear_provider_read_id(
         &server.pool,
         user_id,
         book_id,
@@ -275,7 +275,7 @@ async fn test_provider_read_id_storage() {
     .await
     .expect("clear_provider_read_id failed");
 
-    let read_id = api::repositories::user_sync_providers::get_provider_read_id(
+    let read_id = kobbler_db::repositories::user_sync_providers::get_provider_read_id(
         &server.pool,
         user_id,
         book_id,

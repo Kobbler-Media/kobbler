@@ -14,9 +14,9 @@ use uuid::Uuid;
 
 use crate::AppState;
 use crate::kobload::CreateDownloadRequest as KobloadDownloadRequest;
-use crate::repositories::{authors, book_files, books, series, wanted_attempts};
 use crate::routes::AuthUser;
 use crate::routes::helpers::build_kobload_client;
+use kobbler_db::repositories::{authors, book_files, books, series, wanted_attempts};
 
 // =============================================================================
 // Types
@@ -332,7 +332,7 @@ pub async fn download_to_library(
 
         // Link to series via junction table
         if let Some(sid) = series_id {
-            let _ = crate::repositories::book_series::add(
+            let _ = kobbler_db::repositories::book_series::add(
                 &state.pool,
                 new_id,
                 sid,

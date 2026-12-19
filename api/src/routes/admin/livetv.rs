@@ -14,8 +14,8 @@ use uuid::Uuid;
 use crate::AppState;
 use crate::livetv::stacking::Stacks;
 use crate::livetv::{classify, hdhomerun};
-use crate::repositories::{livetv_channels, livetv_guide, livetv_recordings, livetv_tuners};
 use crate::routes::AuthUser;
+use kobbler_db::repositories::{livetv_channels, livetv_guide, livetv_recordings, livetv_tuners};
 
 pub enum AppError {
     Unauthorized,
@@ -42,8 +42,8 @@ impl IntoResponse for AppError {
     }
 }
 
-impl From<crate::repositories::RepositoryError> for AppError {
-    fn from(e: crate::repositories::RepositoryError) -> Self {
+impl From<kobbler_db::repositories::RepositoryError> for AppError {
+    fn from(e: kobbler_db::repositories::RepositoryError) -> Self {
         AppError::Internal(e.to_string())
     }
 }
@@ -230,7 +230,7 @@ pub(crate) fn channel_response(
         kind: row.kind.clone(),
         region: row.region.clone(),
         network: row.network.clone(),
-        name: crate::repositories::livetv_channels::display_name(
+        name: kobbler_db::repositories::livetv_channels::display_name(
             row.display_name.as_deref(),
             row.scan_name.as_deref(),
             row.callsign.as_deref(),
@@ -730,15 +730,15 @@ pub struct CuratedPatch {
     pub favourite: Option<bool>,
     #[serde(default)]
     pub sort_order: Option<i32>,
-    #[serde(default, deserialize_with = "crate::serde_patch::double_option")]
+    #[serde(default, deserialize_with = "kobbler_core::serde_patch::double_option")]
     pub display_name: Option<Option<String>>,
-    #[serde(default, deserialize_with = "crate::serde_patch::double_option")]
+    #[serde(default, deserialize_with = "kobbler_core::serde_patch::double_option")]
     pub logo_url: Option<Option<String>>,
     #[serde(default)]
     pub kind: Option<String>,
-    #[serde(default, deserialize_with = "crate::serde_patch::double_option")]
+    #[serde(default, deserialize_with = "kobbler_core::serde_patch::double_option")]
     pub region: Option<Option<String>>,
-    #[serde(default, deserialize_with = "crate::serde_patch::double_option")]
+    #[serde(default, deserialize_with = "kobbler_core::serde_patch::double_option")]
     pub network: Option<Option<String>>,
     #[serde(flatten)]
     pub extra: serde_json::Map<String, serde_json::Value>,

@@ -6,9 +6,9 @@
 use crate::convert::EbookMeta;
 use crate::jobs::worker::JobHandler;
 use crate::queue::{JobError, JobEvent, update_progress};
-use crate::repositories::{authors, ingest_queue};
-use crate::runtime_config::RuntimeConfigManager;
 use async_trait::async_trait;
+use kobbler_core::runtime_config::RuntimeConfigManager;
+use kobbler_db::repositories::{authors, ingest_queue};
 use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
 use sqlx::PgPool;
@@ -32,7 +32,7 @@ const MAX_CONCURRENT_EXTRACTIONS: usize = 4;
 pub struct MetadataExtractionHandler {
     pool: PgPool,
     job_events: broadcast::Sender<JobEvent>,
-    ingest_queue_events: broadcast::Sender<crate::events::IngestQueueEvent>,
+    ingest_queue_events: broadcast::Sender<kobbler_core::events::IngestQueueEvent>,
     runtime_config: RuntimeConfigManager,
 }
 
@@ -40,7 +40,7 @@ impl MetadataExtractionHandler {
     pub fn new(
         pool: PgPool,
         job_events: broadcast::Sender<JobEvent>,
-        ingest_queue_events: broadcast::Sender<crate::events::IngestQueueEvent>,
+        ingest_queue_events: broadcast::Sender<kobbler_core::events::IngestQueueEvent>,
         runtime_config: RuntimeConfigManager,
     ) -> Self {
         Self {
@@ -171,7 +171,7 @@ impl JobHandler for MetadataExtractionHandler {
                 }
 
                 // Notify ingest queue listeners that this item changed status
-                let _ = ingest_queue_events.send(crate::events::IngestQueueEvent {
+                let _ = ingest_queue_events.send(kobbler_core::events::IngestQueueEvent {
                     item_id: queue_id,
                     status: "pending".to_string(),
                 });
@@ -340,7 +340,7 @@ async fn extract_single_item(
 
             // Also set ISBN via book identifiers if extracted
             if let Some(ref isbn) = metadata.isbn {
-                let _ = crate::repositories::books::update_identifiers(
+                let _ = kobbler_db::repositories::books::update_identifiers(
                     pool,
                     queue_id,
                     serde_json::json!({"isbn": isbn}),

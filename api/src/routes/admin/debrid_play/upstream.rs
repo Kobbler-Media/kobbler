@@ -16,12 +16,12 @@ use super::PlaySession;
 use super::local::reply;
 use crate::AppState;
 use crate::ffmpeg::cue_gate::{CueGate, gated};
-use crate::repositories::debrid_stream_sessions;
 use crate::routes::admin::debrid_errors::StreamFailure;
 use crate::routes::admin::debrid_open::episode;
 use crate::routes::helpers::build_kobload_client;
 use crate::streaming::byte_range::{ByteRange, content_range_start, requested_range};
 use crate::streaming::session::SessionError;
+use kobbler_db::repositories::debrid_stream_sessions;
 
 /// 5-minute buffer before considering a cached URL expired.
 const URL_EXPIRY_BUFFER_SECS: i64 = 300;
@@ -170,7 +170,7 @@ pub(super) fn fail_session(state: &AppState, session_id: Uuid, code: &'static st
 fn streaming_client() -> reqwest::Client {
     // No total timeout (transfers are large), but read_timeout catches debrid servers
     // that hang mid-stream.
-    crate::http::builder()
+    kobbler_core::http::builder()
         .timeout(Duration::MAX)
         .read_timeout(Duration::from_secs(10))
         .build()

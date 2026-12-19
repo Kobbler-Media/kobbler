@@ -10,18 +10,19 @@ use uuid::Uuid;
 use super::{OpenMode, Opened, SessionRow, audio_language, register};
 use crate::AppState;
 use crate::debrid_outcomes::StreamRelease;
-use crate::media_types::ChapterResponse;
-use crate::media_types::MediaType;
-use crate::repositories::debrid_cache_files::{self as cache_files, CachedFile};
 use crate::routes::admin::debrid_stream::StreamResolveBody;
 use crate::routes::admin::streaming::{SessionResponse, build_audio_responses, progressive_url};
-use crate::runtime_config::RuntimeConfig;
 use crate::streaming::decision::{
     AudioMode, AudioTrackMeta, FileMeta, PlaybackDecision, PlaybackMethod, VideoMode, ViewerPrefs,
 };
 use crate::streaming::download_meter::DownloadMeter;
 use crate::streaming::feed::StreamFeed;
 use crate::streaming::session::PlaybackSession;
+use kobbler_core::runtime_config::RuntimeConfig;
+use kobbler_db::media_types::ChapterResponse;
+use kobbler_db::media_types::MediaType;
+use kobbler_db::repositories::debrid_cache_files as cache_files;
+use kobbler_db::repositories::debrid_cache_files::CachedFile;
 
 /// A release already complete on disk plays without asking kobload or the debrid host
 /// for anything.
@@ -196,7 +197,7 @@ pub(super) async fn open(
     // Ranges analysis or an earlier play found broken in this download, transcoded
     // ahead of the playhead as a library file's are.
     let corrupt_ranges =
-        crate::repositories::debrid_files::corrupt_ranges_at(&state.pool, &cached.file_path)
+        kobbler_db::repositories::debrid_files::corrupt_ranges_at(&state.pool, &cached.file_path)
             .await
             .unwrap_or_default();
     state.playback_sessions.insert(

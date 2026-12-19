@@ -3,7 +3,7 @@
 use sqlx::PgPool;
 use uuid::Uuid;
 
-use crate::repositories::debrid_files;
+use kobbler_db::repositories::debrid_files;
 
 const FINISHED_FRACTION: f64 = 0.9;
 /// Credits detected earlier than this are a misdetection, not an ending; trusting

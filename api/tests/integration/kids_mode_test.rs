@@ -1,5 +1,5 @@
 use crate::common::*;
-use api::notifications::NotificationTrigger;
+use kobbler_core::notification_types::NotificationTrigger;
 use reqwest::StatusCode;
 use serde_json::{Value, json};
 use std::collections::BTreeSet;
@@ -341,7 +341,7 @@ async fn seed_discover_section(
             "title": format!("{title} pick"), "identifiers": {}
         }],
     });
-    api::repositories::metadata_cache::set(
+    kobbler_db::repositories::metadata_cache::set(
         &server.pool,
         "discover",
         key,

@@ -3,9 +3,9 @@
 //! signal must be absent from every result.
 
 use crate::common::*;
-use api::notifications::NotificationTrigger;
 use api::notifications::relevance::{Entity, chat_recipients, classify, interested_users};
-use api::repositories::{chat_identities, chat_notification_prefs, notification_agents};
+use kobbler_core::notification_types::NotificationTrigger;
+use kobbler_db::repositories::{chat_identities, chat_notification_prefs, notification_agents};
 use serde_json::json;
 use sqlx::PgPool;
 use time::OffsetDateTime;

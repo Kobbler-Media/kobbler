@@ -4,12 +4,12 @@
 //! with any existing sidecar data to preserve fields Kobbler doesn't manage
 //! (e.g. sonarr_id, custom uniqueids, narrators, chapters).
 
-use crate::repositories::{
-    book_files, books, media_root_files, media_roots, movie_files, movies, tv_episode_files,
-    tv_episodes, tv_shows,
-};
 use crate::sidecar::{
     BookSidecar, NfoType, SidecarFormat, SidecarIdentifiers, SidecarMetadata, VideoSidecar,
+};
+use kobbler_db::repositories::{
+    book_files, books, media_root_files, media_roots, movie_files, movies, tv_episode_files,
+    tv_episodes, tv_shows,
 };
 use sqlx::PgPool;
 use std::path::{Path, PathBuf};
@@ -732,7 +732,7 @@ async fn write_movie_images_inner(
             pool,
             &images,
             "poster",
-            crate::images::ImageType::MoviePoster,
+            kobbler_db::images::ImageType::MoviePoster,
             movie_id,
             dir,
             "movie"
@@ -742,7 +742,7 @@ async fn write_movie_images_inner(
             pool,
             &images,
             "backdrop",
-            crate::images::ImageType::MovieBackdrop,
+            kobbler_db::images::ImageType::MovieBackdrop,
             movie_id,
             dir,
             "movie"
@@ -752,7 +752,7 @@ async fn write_movie_images_inner(
             pool,
             &images,
             "logo",
-            crate::images::ImageType::MovieLogo,
+            kobbler_db::images::ImageType::MovieLogo,
             movie_id,
             dir,
             "movie"
@@ -796,7 +796,7 @@ async fn write_tvshow_images_inner(
             pool,
             &images,
             "poster",
-            crate::images::ImageType::TvShowPoster,
+            kobbler_db::images::ImageType::TvShowPoster,
             show_id,
             show_dir,
             "tv"
@@ -806,7 +806,7 @@ async fn write_tvshow_images_inner(
             pool,
             &images,
             "backdrop",
-            crate::images::ImageType::TvShowBackdrop,
+            kobbler_db::images::ImageType::TvShowBackdrop,
             show_id,
             show_dir,
             "tv"
@@ -816,7 +816,7 @@ async fn write_tvshow_images_inner(
             pool,
             &images,
             "logo",
-            crate::images::ImageType::TvShowLogo,
+            kobbler_db::images::ImageType::TvShowLogo,
             show_id,
             show_dir,
             "tv"
@@ -856,7 +856,7 @@ async fn write_book_images_inner(
         pool,
         &images,
         "cover",
-        crate::images::ImageType::Series,
+        kobbler_db::images::ImageType::Series,
         book_id,
         dir,
         "book",
@@ -903,7 +903,7 @@ async fn load_entity_images(
     pool: &PgPool,
     table: &str,
     entity_id: Uuid,
-) -> crate::images::ImageMap {
+) -> kobbler_db::images::ImageMap {
     let sql =
         format!("SELECT COALESCE(images, '{{}}'::jsonb) AS images FROM {table} WHERE id = $1");
     let row: Option<(serde_json::Value,)> = sqlx::query_as(sqlx::AssertSqlSafe(sql.as_str()))
@@ -914,7 +914,7 @@ async fn load_entity_images(
 
     match row {
         Some((val,)) => serde_json::from_value(val).unwrap_or_default(),
-        None => crate::images::ImageMap::new(),
+        None => kobbler_db::images::ImageMap::new(),
     }
 }
 
@@ -923,19 +923,20 @@ async fn load_entity_images(
 async fn write_entity_image(
     storage_root: &str,
     pool: &PgPool,
-    images: &crate::images::ImageMap,
+    images: &kobbler_db::images::ImageMap,
     key: &str,
-    img_type: crate::images::ImageType,
+    img_type: kobbler_db::images::ImageType,
     entity_id: Uuid,
     target_dir: &Path,
     media_type: &str,
 ) {
     // Ensure the image is cached locally
-    if !crate::images::cached_image_exists(storage_root, img_type, entity_id) {
-        if let Some(url) = crate::images::source_url(images, key) {
-            crate::images::try_cache_image(storage_root, img_type, entity_id, Some(&url)).await;
+    if !kobbler_db::images::cached_image_exists(storage_root, img_type, entity_id) {
+        if let Some(url) = kobbler_db::images::source_url(images, key) {
+            kobbler_db::images::try_cache_image(storage_root, img_type, entity_id, Some(&url))
+                .await;
             // Mark cached_at in DB
-            let _ = crate::images::mark_cached(
+            let _ = kobbler_db::images::mark_cached(
                 pool,
                 match media_type {
                     "movie" => "movies",

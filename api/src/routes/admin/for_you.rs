@@ -5,8 +5,8 @@ use axum::{Json, extract::State, http::StatusCode, response::IntoResponse};
 
 use super::watch_history::{AppError, TitleRef};
 use crate::AppState;
-use crate::repositories::for_you_dismissals;
 use crate::routes::AuthUser;
+use kobbler_db::repositories::for_you_dismissals;
 
 /// POST /api/v1/admin/discover/for-you/dismiss
 pub async fn dismiss(

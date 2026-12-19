@@ -10,7 +10,7 @@ use serde_json::Value;
 use sqlx::PgPool;
 
 use super::ChatError;
-use crate::repositories::notification_agents;
+use kobbler_db::repositories::notification_agents;
 
 pub async fn load(pool: &PgPool, transport: &str) -> Result<Value, ChatError> {
     let rows = notification_agents::list_all(pool)

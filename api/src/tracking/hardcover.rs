@@ -6,7 +6,7 @@ use async_trait::async_trait;
 use serde::{Deserialize, Serialize};
 use time::Date;
 
-use crate::serde_date;
+use kobbler_core::serde_date;
 
 /// A provider that can search for authors and retrieve their books.
 #[async_trait]
@@ -195,7 +195,7 @@ fn build_book_provider_metadata(m: &HardcoverBookMeta) -> Option<serde_json::Val
 
 /// Hardcover GraphQL implementation of the author provider.
 pub struct HardcoverAuthorProvider {
-    client: crate::http::ProviderClient,
+    client: kobbler_core::http::ProviderClient,
     base_url: String,
     api_key: String,
 }
@@ -203,9 +203,9 @@ pub struct HardcoverAuthorProvider {
 impl HardcoverAuthorProvider {
     pub fn new(api_key: String) -> Self {
         Self {
-            client: crate::http::ProviderClient::new(
-                crate::http::new_client(),
-                crate::http::provider_ids::HARDCOVER,
+            client: kobbler_core::http::ProviderClient::new(
+                kobbler_core::http::new_client(),
+                kobbler_core::http::provider_ids::HARDCOVER,
             ),
             base_url: "https://api.hardcover.app".to_string(),
             api_key,
@@ -215,9 +215,9 @@ impl HardcoverAuthorProvider {
     /// Create a provider with a custom base URL (for testing).
     pub fn with_base_url(api_key: String, base_url: String) -> Self {
         Self {
-            client: crate::http::ProviderClient::new(
-                crate::http::new_client(),
-                crate::http::provider_ids::HARDCOVER,
+            client: kobbler_core::http::ProviderClient::new(
+                kobbler_core::http::new_client(),
+                kobbler_core::http::provider_ids::HARDCOVER,
             ),
             base_url,
             api_key,
@@ -228,7 +228,7 @@ impl HardcoverAuthorProvider {
 #[async_trait]
 impl TrackedAuthorProvider for HardcoverAuthorProvider {
     fn provider_id(&self) -> &str {
-        crate::http::provider_ids::HARDCOVER
+        kobbler_core::http::provider_ids::HARDCOVER
     }
 
     async fn search_authors(&self, query: &str) -> Result<Vec<AuthorSearchResult>, String> {

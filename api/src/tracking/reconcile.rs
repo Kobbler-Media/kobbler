@@ -17,8 +17,9 @@ use tracing::{error, info, warn};
 use uuid::Uuid;
 
 use super::hardcover::{HardcoverAuthorProvider, HardcoverEntity};
-use crate::repositories::provider_reconcile::{self as repo, EntityKind, IssueKind};
-use crate::repositories::{Result, authors, book_series, books, series};
+use kobbler_db::repositories::provider_reconcile as repo;
+use kobbler_db::repositories::provider_reconcile::{EntityKind, IssueKind};
+use kobbler_db::repositories::{Result, authors, book_series, books, series};
 
 pub const PROVIDER: &str = "hardcover";
 

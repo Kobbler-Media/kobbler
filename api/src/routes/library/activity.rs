@@ -8,8 +8,8 @@ use axum::{
 };
 
 use crate::AppState;
-use crate::repositories::activity_log;
 use crate::routes::AuthUser;
+use kobbler_db::repositories::activity_log;
 
 use super::helpers::{Cursor, decode_cursor, encode_cursor};
 use super::types::{ActivityEvent, PaginatedResponse, PaginationParams};

@@ -2,7 +2,7 @@ use sqlx::PgPool;
 use time::{Duration, OffsetDateTime};
 
 use super::types::{MetadataResult, SeriesSearchResult};
-use crate::repositories::{RepositoryError, metadata_cache as metadata_cache_repo};
+use kobbler_db::repositories::{RepositoryError, metadata_cache as metadata_cache_repo};
 
 /// Cache for metadata search results
 pub struct MetadataCache {

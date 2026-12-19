@@ -243,11 +243,11 @@ async fn test_mark_user_edited_preserves_through_book_update() {
         .unwrap();
 
     // Do an update that would come from a background job (using repository directly)
-    let update = api::repositories::books::BookUpdate {
+    let update = kobbler_db::repositories::books::BookUpdate {
         description: Some("New description from background job".to_string()),
         ..Default::default()
     };
-    api::repositories::books::update(&server.pool, book_id, update)
+    kobbler_db::repositories::books::update(&server.pool, book_id, update)
         .await
         .unwrap();
 
@@ -287,8 +287,8 @@ async fn test_update_with_no_changes_preserves_updated_at() {
     tokio::time::sleep(std::time::Duration::from_millis(50)).await;
 
     // Update with empty/null values (no actual changes)
-    let update = api::repositories::books::BookUpdate::default();
-    api::repositories::books::update(&server.pool, book_id, update)
+    let update = kobbler_db::repositories::books::BookUpdate::default();
+    kobbler_db::repositories::books::update(&server.pool, book_id, update)
         .await
         .unwrap();
 
@@ -324,11 +324,11 @@ async fn test_update_with_actual_changes_bumps_updated_at() {
     tokio::time::sleep(std::time::Duration::from_millis(50)).await;
 
     // Update with actual changes
-    let update = api::repositories::books::BookUpdate {
+    let update = kobbler_db::repositories::books::BookUpdate {
         title: Some("Changed Title".to_string()),
         ..Default::default()
     };
-    api::repositories::books::update(&server.pool, book_id, update)
+    kobbler_db::repositories::books::update(&server.pool, book_id, update)
         .await
         .unwrap();
 
@@ -365,11 +365,11 @@ async fn test_update_with_same_value_preserves_updated_at() {
     tokio::time::sleep(std::time::Duration::from_millis(50)).await;
 
     // Update with same title value (no actual change)
-    let update = api::repositories::books::BookUpdate {
+    let update = kobbler_db::repositories::books::BookUpdate {
         title: Some("Same Value Test".to_string()), // Same as original
         ..Default::default()
     };
-    api::repositories::books::update(&server.pool, book_id, update)
+    kobbler_db::repositories::books::update(&server.pool, book_id, update)
         .await
         .unwrap();
 
@@ -394,12 +394,12 @@ async fn test_rating_change_does_not_bump_updated_at() {
     let book_id = create_book(&server, "Rating Drift Test").await;
 
     // Set an initial rating
-    let update = api::repositories::books::BookUpdate {
+    let update = kobbler_db::repositories::books::BookUpdate {
         rating: Some(4.25),
         rating_count: Some(100),
         ..Default::default()
     };
-    api::repositories::books::update(&server.pool, book_id, update)
+    kobbler_db::repositories::books::update(&server.pool, book_id, update)
         .await
         .unwrap();
 
@@ -414,12 +414,12 @@ async fn test_rating_change_does_not_bump_updated_at() {
     tokio::time::sleep(std::time::Duration::from_millis(50)).await;
 
     // Update with a slightly different rating (simulates Hardcover float drift)
-    let update = api::repositories::books::BookUpdate {
+    let update = kobbler_db::repositories::books::BookUpdate {
         rating: Some(4.2500001),
         rating_count: Some(101),
         ..Default::default()
     };
-    api::repositories::books::update(&server.pool, book_id, update)
+    kobbler_db::repositories::books::update(&server.pool, book_id, update)
         .await
         .unwrap();
 
@@ -466,12 +466,12 @@ async fn test_title_change_with_rating_bumps_updated_at() {
     tokio::time::sleep(std::time::Duration::from_millis(50)).await;
 
     // Update with both a rating change AND a title change
-    let update = api::repositories::books::BookUpdate {
+    let update = kobbler_db::repositories::books::BookUpdate {
         title: Some("Changed Title".to_string()),
         rating: Some(4.5),
         ..Default::default()
     };
-    api::repositories::books::update(&server.pool, book_id, update)
+    kobbler_db::repositories::books::update(&server.pool, book_id, update)
         .await
         .unwrap();
 

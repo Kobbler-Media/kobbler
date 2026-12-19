@@ -10,9 +10,9 @@ use crate::AppState;
 use crate::download_ahead::{self, DOWNLOAD_AHEAD_JOB};
 use crate::jobs::worker::JobHandler;
 use crate::queue::JobResult;
-use crate::repositories::dashboard::NEW_EPISODE_WAIT_DAYS;
-use crate::repositories::debrid_new_episodes;
 use crate::routes::helpers::build_kobload_client;
+use kobbler_db::repositories::dashboard::NEW_EPISODE_WAIT_DAYS;
+use kobbler_db::repositories::debrid_new_episodes;
 
 pub const NEW_EPISODE_WATCH_JOB: &str = "debrid_new_episode_watch";
 

@@ -21,15 +21,15 @@ use uuid::Uuid;
 
 use crate::AppState;
 use crate::debrid_outcomes;
-use crate::loudness::TrackLoudness;
-use crate::repositories::debrid_cache_files as cache_files;
-use crate::repositories::debrid_stream_sessions;
 use crate::routes::admin::debrid_errors::StreamFailure;
 use crate::routes::admin::stream_search_request::{self, SearchTarget};
 use crate::routes::admin::streaming::Delivery;
 use crate::routes::admin::{debrid_open, stream_prewarm};
 use crate::routes::helpers::build_kobload_client;
 use crate::routes::{AuthUser, PlaybackAuth};
+use kobbler_db::loudness::TrackLoudness;
+use kobbler_db::repositories::debrid_cache_files as cache_files;
+use kobbler_db::repositories::debrid_stream_sessions;
 
 // =============================================================================
 // Request/Response Types
@@ -278,12 +278,12 @@ async fn dedup_hit(
 
 async fn kids_may_search(pool: &sqlx::PgPool, body: &StreamSearchBody) -> bool {
     let allowed = if let Some(movie_id) = body.movie_id {
-        crate::kids::movie_allowed(pool, movie_id).await
+        kobbler_db::kids::movie_allowed(pool, movie_id).await
     } else if let Some(episode_id) = body.episode_id {
-        crate::kids::episode_allowed(pool, episode_id).await
+        kobbler_db::kids::episode_allowed(pool, episode_id).await
     } else if let Some(tmdb_id) = body.tmdb_id {
         let media_type = body.media_type.as_deref().unwrap_or("movie");
-        crate::kids::discover_title_allowed(pool, media_type, &tmdb_id.to_string()).await
+        kobbler_db::kids::discover_title_allowed(pool, media_type, &tmdb_id.to_string()).await
     } else {
         Ok(false)
     };
@@ -303,10 +303,10 @@ pub(crate) async fn kids_may_resolve(pool: &sqlx::PgPool, body: &StreamResolveBo
                 .or_else(|| v.as_i64().map(|n| n.to_string()))
         });
     let allowed = match (body.media_type.as_str(), library_id, tmdb_id) {
-        ("movie", Some(id), _) => crate::kids::movie_allowed(pool, id).await,
-        ("episode", Some(id), _) => crate::kids::episode_allowed(pool, id).await,
+        ("movie", Some(id), _) => kobbler_db::kids::movie_allowed(pool, id).await,
+        ("episode", Some(id), _) => kobbler_db::kids::episode_allowed(pool, id).await,
         (media_type, None, Some(tmdb_id)) => {
-            crate::kids::discover_title_allowed(pool, media_type, &tmdb_id).await
+            kobbler_db::kids::discover_title_allowed(pool, media_type, &tmdb_id).await
         }
         _ => Ok(false),
     };

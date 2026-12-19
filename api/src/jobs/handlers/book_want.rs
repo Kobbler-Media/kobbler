@@ -4,13 +4,13 @@
 //! It builds search patterns and enqueues a want_request job to Kobload.
 //! The response comes back via events.want.response.kobbler subscriber.
 
-use crate::LibraryEvent;
 use crate::jobs::worker::JobHandler;
 use crate::queue::{JobError, JobResult};
-use crate::repositories::books;
-use crate::runtime_config::RuntimeConfigManager;
 use crate::wanted::SOURCE_SYSTEM;
 use async_trait::async_trait;
+use kobbler_core::events::LibraryEvent;
+use kobbler_core::runtime_config::RuntimeConfigManager;
+use kobbler_db::repositories::books;
 use nats_jobs::Publisher;
 use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};

@@ -10,7 +10,7 @@ use std::path::Path;
 use time::OffsetDateTime;
 use uuid::Uuid;
 
-use crate::repositories::livetv_recordings::RetentionCandidate;
+use kobbler_db::repositories::livetv_recordings::RetentionCandidate;
 
 /// Below this the `space` policy starts reclaiming. Above it, a recording the
 /// owner has not watched is worth more than the free space it occupies.

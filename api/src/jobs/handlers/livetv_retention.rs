@@ -2,10 +2,10 @@ use crate::AppState;
 use crate::jobs::worker::JobHandler;
 use crate::livetv::{recorder, retention};
 use crate::queue::JobResult;
-use crate::repositories::{
+use async_trait::async_trait;
+use kobbler_db::repositories::{
     livetv_ad_fingerprints, livetv_recordings, movie_files, tv_episode_files,
 };
-use async_trait::async_trait;
 use serde_json::{Value, json};
 use time::OffsetDateTime;
 use tokio_util::sync::CancellationToken;
@@ -91,7 +91,7 @@ impl JobHandler for LivetvRetentionHandler {
                 deleted += 1;
                 info!(recording_id = %candidate.id, reason = gone.reason, "retired a recording");
                 let _ = self.state.library_events.send(
-                    crate::events::LibraryEvent::LivetvRecordingUpdated {
+                    kobbler_core::events::LibraryEvent::LivetvRecordingUpdated {
                         recording_id: candidate.id,
                         status: "deleted".to_string(),
                     },

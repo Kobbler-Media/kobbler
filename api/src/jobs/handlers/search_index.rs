@@ -1188,7 +1188,7 @@ impl JobHandler for SearchReindexHandler {
         info!(count = settings_count, "Reindexed settings");
 
         // Record successful reindex: update schema version and timestamp
-        if let Err(e) = crate::repositories::search_meta::set_schema_version(
+        if let Err(e) = kobbler_db::repositories::search_meta::set_schema_version(
             &self.pool,
             search::SEARCH_SCHEMA_VERSION,
         )
@@ -1196,7 +1196,7 @@ impl JobHandler for SearchReindexHandler {
         {
             error!(error = %e, "Failed to update search schema version");
         }
-        if let Err(e) = crate::repositories::search_meta::record_reindex(&self.pool).await {
+        if let Err(e) = kobbler_db::repositories::search_meta::record_reindex(&self.pool).await {
             error!(error = %e, "Failed to record reindex timestamp");
         }
 

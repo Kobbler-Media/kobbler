@@ -14,10 +14,10 @@ use sqlx::PgPool;
 use time::OffsetDateTime;
 use uuid::Uuid;
 
-use super::NotificationTrigger;
-use crate::notification_prefs as prefs;
-use crate::repositories::chat_identities::ChatIdentity;
-use crate::repositories::chat_notification_prefs;
+use kobbler_core::notification_types::NotificationTrigger;
+use kobbler_db::notification_prefs as prefs;
+use kobbler_db::repositories::chat_identities::ChatIdentity;
+use kobbler_db::repositories::chat_notification_prefs;
 
 /// The thing a notification is about. Sports events are `tv_episodes` rows with
 /// `content_category = 'sport'`, so [`Entity::Episode`] covers them too.
@@ -245,16 +245,16 @@ pub async fn chat_recipients(
     let prefs_by_user = chat_notification_prefs::get_many(pool, &interested)
         .await
         .map_err(|e| match e {
-            crate::repositories::RepositoryError::Database(db) => db,
+            kobbler_db::repositories::RepositoryError::Database(db) => db,
             other => sqlx::Error::Protocol(other.to_string()),
         })?;
 
     // Quiet hours are wall-clock times in each person's own zone, so the local
     // clock is per user, not one server-wide reading.
-    let zones = crate::repositories::users::get_timezones(pool, &interested)
+    let zones = kobbler_db::repositories::users::get_timezones(pool, &interested)
         .await
         .map_err(|e| match e {
-            crate::repositories::RepositoryError::Database(db) => db,
+            kobbler_db::repositories::RepositoryError::Database(db) => db,
             other => sqlx::Error::Protocol(other.to_string()),
         })?;
 

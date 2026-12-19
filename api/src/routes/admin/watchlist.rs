@@ -12,9 +12,9 @@ use time::OffsetDateTime;
 use uuid::Uuid;
 
 use crate::AppState;
-use crate::images::{ImageMap, endpoint_url};
-use crate::repositories::watchlist;
 use crate::routes::AuthUser;
+use kobbler_db::images::{ImageMap, endpoint_url};
+use kobbler_db::repositories::watchlist;
 
 pub enum AppError {
     NotFound(String),
@@ -68,10 +68,10 @@ pub async fn list_watchlist(
         };
         let filter_failed =
             |e: sqlx::Error| AppError::Internal(format!("Watchlist filter failed: {e}"));
-        let movies = crate::kids::allowed_movie_ids(&state.pool, &ids(watchlist::MOVIE))
+        let movies = kobbler_db::kids::allowed_movie_ids(&state.pool, &ids(watchlist::MOVIE))
             .await
             .map_err(filter_failed)?;
-        let shows = crate::kids::allowed_show_ids(&state.pool, &ids(watchlist::SHOW))
+        let shows = kobbler_db::kids::allowed_show_ids(&state.pool, &ids(watchlist::SHOW))
             .await
             .map_err(filter_failed)?;
         rows.retain(|r| movies.contains(&r.media_id) || shows.contains(&r.media_id));
@@ -154,10 +154,10 @@ async fn ensure_media_exists(
     media_id: Uuid,
 ) -> Result<(), AppError> {
     let exists = match media_type {
-        watchlist::SHOW => crate::repositories::tv_shows::get(&state.pool, media_id)
+        watchlist::SHOW => kobbler_db::repositories::tv_shows::get(&state.pool, media_id)
             .await
             .map(|r| r.is_some()),
-        _ => crate::repositories::movies::get(&state.pool, media_id)
+        _ => kobbler_db::repositories::movies::get(&state.pool, media_id)
             .await
             .map(|r| r.is_some()),
     }

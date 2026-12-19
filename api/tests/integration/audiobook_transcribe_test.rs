@@ -1,11 +1,11 @@
 use crate::common::audiobooks::*;
 use crate::common::client::TestResponse;
 use crate::common::*;
-use api::gpu::GpuLock;
 use api::jobs::handlers::{
     AudiobookTranscribeHandler, TranscribeBackfillHandler, TranscribeRefreshHandler,
 };
 use api::jobs::worker::JobHandler;
+use kobbler_core::gpu::GpuLock;
 use reqwest::StatusCode;
 use serde_json::{Value, json};
 use std::sync::Arc;

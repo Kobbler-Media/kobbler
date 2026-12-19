@@ -8,7 +8,7 @@
 use crate::common::*;
 use api::jobs::handlers::SportEventDedupeHandler;
 use api::jobs::worker::JobHandler;
-use api::repositories::tv_episodes;
+use kobbler_db::repositories::tv_episodes;
 use serde_json::json;
 use tokio_util::sync::CancellationToken;
 use uuid::Uuid;

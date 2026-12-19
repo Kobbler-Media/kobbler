@@ -4,8 +4,8 @@
 //! and the media_probe background job to populate video metadata and track records.
 
 use crate::ffmpeg::probe::{self, ChapterInfo, ProbeResult};
-use crate::media_types::ChapterSkipSegment;
-use crate::repositories::{
+use kobbler_db::media_types::ChapterSkipSegment;
+use kobbler_db::repositories::{
     audio_tracks, episode_skip_segments, movie_files, movie_skip_segments, subtitle_tracks,
     tv_episode_files, video_chapters,
 };

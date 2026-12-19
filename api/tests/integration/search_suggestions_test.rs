@@ -1,6 +1,6 @@
 use crate::common::*;
 use crate::kids_mode_test::{kids_client, seed_movie, seed_show};
-use api::repositories::metadata_cache;
+use kobbler_db::repositories::metadata_cache;
 use reqwest::StatusCode;
 use serde_json::{Value, json};
 use time::OffsetDateTime;
@@ -243,7 +243,7 @@ async fn kids_suggestions_include_export_titles_but_not_library_titles_hidden_fr
 async fn enable_book_titles(server: &TestServer) {
     server
         .runtime_config
-        .update(api::runtime_config::RuntimeConfigUpdate {
+        .update(kobbler_core::runtime_config::RuntimeConfigUpdate {
             book_title_suggestions_enabled: Some(true),
             ..Default::default()
         })

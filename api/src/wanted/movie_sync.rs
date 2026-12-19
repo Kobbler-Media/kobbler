@@ -6,7 +6,7 @@ use sqlx::PgPool;
 use uuid::Uuid;
 
 use super::want_sync::{self, is_active};
-use crate::repositories::{listed_lengths, movie_files, movies};
+use kobbler_db::repositories::{listed_lengths, movie_files, movies};
 
 pub fn should_have_pattern(want_status: &str, has_file: bool) -> bool {
     want_sync::should_have_pattern(want_status, has_file, "imported")
@@ -50,7 +50,7 @@ pub async fn on_file_removed(
     pool: &PgPool,
     publisher: &Publisher,
     movie_id: Uuid,
-) -> crate::repositories::Result<()> {
+) -> kobbler_db::repositories::Result<()> {
     if movie_files::count_by_movie(pool, movie_id).await? > 0 {
         return Ok(());
     }

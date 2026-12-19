@@ -12,8 +12,8 @@ use uuid::Uuid;
 
 use crate::AppState;
 use crate::livetv::series_rules::{self, Airing, RuleSpec};
-use crate::repositories::{livetv_guide, livetv_recordings, livetv_series_rules};
 use crate::routes::AuthUser;
+use kobbler_db::repositories::{livetv_guide, livetv_recordings, livetv_series_rules};
 
 use super::livetv::{AppError, require_contributor};
 

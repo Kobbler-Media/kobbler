@@ -1,17 +1,17 @@
 use crate::AppState;
-use crate::events::LibraryEvent;
 use crate::queue as jobs;
-use crate::repositories::{
-    authors, book_files, books, entitlements, genres, ingest_events, series,
-};
 use crate::routes::IngestAuth;
-use crate::types::EntitlementScope;
 use axum::{
     Json,
     body::Bytes,
     extract::{Path, State},
     http::StatusCode,
     response::IntoResponse,
+};
+use kobbler_core::events::LibraryEvent;
+use kobbler_core::types::EntitlementScope;
+use kobbler_db::repositories::{
+    authors, book_files, books, entitlements, genres, ingest_events, series,
 };
 use serde::Deserialize;
 use std::collections::HashMap;

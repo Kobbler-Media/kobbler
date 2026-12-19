@@ -5,14 +5,14 @@
 
 use crate::jobs::worker::JobHandler;
 use crate::queue::{JobError, JobResult};
-use crate::repositories::{
-    movie_files, movies, tv_episode_files, tv_episodes, tv_seasons, tv_shows,
-};
 use crate::subtitle_providers::{
     EpisodeSubtitleQuery, MovieSubtitleQuery, SubtitleProviderRegistry, SubtitleSearchResult,
     download::download_and_save_subtitle,
 };
 use async_trait::async_trait;
+use kobbler_db::repositories::{
+    movie_files, movies, tv_episode_files, tv_episodes, tv_seasons, tv_shows,
+};
 use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
 use sqlx::PgPool;

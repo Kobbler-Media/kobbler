@@ -15,10 +15,10 @@ use uuid::Uuid;
 
 use crate::AppState;
 use crate::book_cast_vetting::read_along;
-use crate::http;
-use crate::repositories::{audiobook_files, user_voice_presets};
 use crate::routes::AuthUser;
 use crate::tts::{self, TtsBackend, TtsParams, timeline};
+use kobbler_core::http;
+use kobbler_db::repositories::{audiobook_files, user_voice_presets};
 
 /// Default TTS service URL when none is configured (Docker compose service name).
 const DEFAULT_TTS_URL: &str = "http://tts:8880";
@@ -54,7 +54,7 @@ fn resolve_nullable_update(
     req: &UpdatePresetRequest,
     existing: &user_voice_presets::UserVoicePreset,
 ) -> user_voice_presets::ResolvedNullable {
-    use user_voice_presets::{ResolvedNullable, SetOrClear};
+    use kobbler_db::repositories::user_voice_presets::{ResolvedNullable, SetOrClear};
     let voice: SetOrClear<String> = req.voice.clone().into();
     let temperature: SetOrClear<f64> = req.temperature.into();
     let ref_text: SetOrClear<String> = req.ref_text.clone().into();
@@ -594,26 +594,26 @@ pub async fn create_preset(
 pub struct UpdatePresetRequest {
     // Nullable fields: absent keeps, null clears, a value sets.
     pub name: Option<String>,
-    #[serde(default, deserialize_with = "crate::serde_patch::double_option")]
+    #[serde(default, deserialize_with = "kobbler_core::serde_patch::double_option")]
     pub voice: Option<Option<String>>,
     pub speed: Option<f64>,
-    #[serde(default, deserialize_with = "crate::serde_patch::double_option")]
+    #[serde(default, deserialize_with = "kobbler_core::serde_patch::double_option")]
     pub temperature: Option<Option<f64>>,
-    #[serde(default, deserialize_with = "crate::serde_patch::double_option")]
+    #[serde(default, deserialize_with = "kobbler_core::serde_patch::double_option")]
     pub ref_text: Option<Option<String>>,
-    #[serde(default, deserialize_with = "crate::serde_patch::double_option")]
+    #[serde(default, deserialize_with = "kobbler_core::serde_patch::double_option")]
     pub instructions: Option<Option<String>>,
-    #[serde(default, deserialize_with = "crate::serde_patch::double_option")]
+    #[serde(default, deserialize_with = "kobbler_core::serde_patch::double_option")]
     pub speaker: Option<Option<String>>,
-    #[serde(default, deserialize_with = "crate::serde_patch::double_option")]
+    #[serde(default, deserialize_with = "kobbler_core::serde_patch::double_option")]
     pub seed: Option<Option<i64>>,
-    #[serde(default, deserialize_with = "crate::serde_patch::double_option")]
+    #[serde(default, deserialize_with = "kobbler_core::serde_patch::double_option")]
     pub top_p: Option<Option<f64>>,
-    #[serde(default, deserialize_with = "crate::serde_patch::double_option")]
+    #[serde(default, deserialize_with = "kobbler_core::serde_patch::double_option")]
     pub top_k: Option<Option<i32>>,
-    #[serde(default, deserialize_with = "crate::serde_patch::double_option")]
+    #[serde(default, deserialize_with = "kobbler_core::serde_patch::double_option")]
     pub repetition_penalty: Option<Option<f64>>,
-    #[serde(default, deserialize_with = "crate::serde_patch::double_option")]
+    #[serde(default, deserialize_with = "kobbler_core::serde_patch::double_option")]
     pub max_new_frames: Option<Option<i32>>,
 }
 
@@ -882,7 +882,7 @@ pub enum ClipError {
     #[error("the preset is gone")]
     NotFound,
     #[error("the clip is saved but the preset could not be updated: {0}")]
-    Database(#[from] crate::repositories::RepositoryError),
+    Database(#[from] kobbler_db::repositories::RepositoryError),
 }
 
 impl IntoResponse for ClipError {

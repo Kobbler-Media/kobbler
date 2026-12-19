@@ -18,7 +18,7 @@ async fn main() {
     let path = std::env::var("CHATBOT_E2E_CONFIG")
         .or_else(|_| std::env::var("CONFIG_PATH"))
         .unwrap_or_else(|_| "/config/kobbler.toml".to_string());
-    let file = match api::file_config::FileConfig::load(&path) {
+    let file = match kobbler_core::file_config::FileConfig::load(&path) {
         Ok(f) => f,
         Err(e) => {
             eprintln!("could not load {path}: {e}");

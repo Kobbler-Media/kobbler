@@ -7,7 +7,7 @@ use sqlx::PgPool;
 use uuid::Uuid;
 
 use super::want_sync::{self, is_active};
-use crate::repositories::books;
+use kobbler_db::repositories::books;
 
 pub fn should_have_pattern(want_status: &str, has_file: bool) -> bool {
     want_sync::should_have_pattern(want_status, has_file, "none")
@@ -19,7 +19,7 @@ pub async fn on_file_removed(
     pool: &PgPool,
     publisher: &Publisher,
     book_id: Uuid,
-) -> crate::repositories::Result<()> {
+) -> kobbler_db::repositories::Result<()> {
     let Some(state) = books::sync_states(pool, &[book_id]).await?.pop() else {
         return Ok(());
     };

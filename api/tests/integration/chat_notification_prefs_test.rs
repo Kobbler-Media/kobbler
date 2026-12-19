@@ -3,13 +3,14 @@
 //! where a naive `BETWEEN` gets it backwards.
 
 use crate::common::*;
-use api::notification_prefs::Tz;
-use api::notification_prefs::{
+use kobbler_core::notification_types::NotificationTrigger;
+use kobbler_db::notification_prefs::Tz;
+use kobbler_db::notification_prefs::{
     MuteDuration, PrefAction, PrefTrigger, SetNotificationPrefs, Zone, apply_at, in_quiet_hours,
     parse_wall_clock, resolve_mute_until, should_notify,
 };
-use api::notifications::NotificationTrigger;
-use api::repositories::chat_notification_prefs::{self, ChatNotificationPrefs};
+use kobbler_db::repositories::chat_notification_prefs;
+use kobbler_db::repositories::chat_notification_prefs::ChatNotificationPrefs;
 use reqwest::StatusCode;
 use serde_json::{Value, json};
 use sqlx::PgPool;
@@ -511,7 +512,7 @@ fn an_unset_zone_falls_back_to_the_server() {
     let now = OffsetDateTime::now_utc();
     assert_eq!(
         Zone::ServerLocal.local_time(now),
-        now.to_offset(api::notification_prefs::server_local_offset())
+        now.to_offset(kobbler_db::notification_prefs::server_local_offset())
             .time(),
         "the fallback is exactly the server clock the old code used"
     );
@@ -549,7 +550,7 @@ fn the_resolved_zone_is_said_out_loud() {
 
     let prefs = nightly(Uuid::now_v7());
     assert!(
-        api::notification_prefs::describe(&prefs, &london, summer).contains("Europe/London"),
+        kobbler_db::notification_prefs::describe(&prefs, &london, summer).contains("Europe/London"),
         "status reads the zone back"
     );
 }
@@ -619,13 +620,13 @@ async fn quiet_hours_are_read_against_the_users_stored_zone() {
     let awake = user(pool, "newyork@test.local").await;
 
     for (id, tz) in [(sleeper, "Europe/London"), (awake, "America/New_York")] {
-        api::repositories::users::update_timezone(pool, id, Some(tz))
+        kobbler_db::repositories::users::update_timezone(pool, id, Some(tz))
             .await
             .expect("timezone stored");
     }
 
     let now = at(2026, Month::August, 24, 21, 0);
-    let zones = api::repositories::users::get_timezones(pool, &[sleeper, awake])
+    let zones = kobbler_db::repositories::users::get_timezones(pool, &[sleeper, awake])
         .await
         .expect("zones read");
 

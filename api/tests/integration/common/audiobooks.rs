@@ -1,5 +1,6 @@
 use super::server::{TestServer, create_book};
-use api::repositories::audiobook_chapters::{self, ChapterInput};
+use kobbler_db::repositories::audiobook_chapters;
+use kobbler_db::repositories::audiobook_chapters::ChapterInput;
 use serde_json::Value;
 use std::path::Path;
 use uuid::Uuid;

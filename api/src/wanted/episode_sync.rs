@@ -10,7 +10,8 @@ use sqlx::PgPool;
 use uuid::Uuid;
 
 use super::want_sync::{self, is_active, still_unanswered};
-use crate::repositories::tv_episodes::{self, EpisodeWantState};
+use kobbler_db::repositories::tv_episodes;
+use kobbler_db::repositories::tv_episodes::EpisodeWantState;
 
 pub fn should_have_pattern(episode: &EpisodeWantState) -> bool {
     want_sync::should_have_pattern(&episode.want_status, episode.has_file, "imported")
@@ -85,7 +86,7 @@ pub async fn resync(
     pool: &PgPool,
     publisher: &Publisher,
     touched: &[Uuid],
-) -> crate::repositories::Result<()> {
+) -> kobbler_db::repositories::Result<()> {
     let rows = tv_episodes::want_states_in_seasons_of(pool, touched).await?;
     let touched: HashSet<Uuid> = touched.iter().copied().collect();
     for season in by_season(&rows).values() {
@@ -118,7 +119,7 @@ pub struct Deletion {
 }
 
 impl Deletion {
-    pub async fn of(pool: &PgPool, episodes: &[Uuid]) -> crate::repositories::Result<Self> {
+    pub async fn of(pool: &PgPool, episodes: &[Uuid]) -> kobbler_db::repositories::Result<Self> {
         Ok(Self {
             rows: tv_episodes::want_states_in_seasons_of(pool, episodes).await?,
             deleted: episodes.iter().copied().collect(),
@@ -160,7 +161,7 @@ pub async fn check(
     pool: &PgPool,
     publisher: &Publisher,
     patterns: Option<&HashSet<Uuid>>,
-) -> crate::repositories::Result<CheckOutcome> {
+) -> kobbler_db::repositories::Result<CheckOutcome> {
     let pattern_ids: Vec<Uuid> = patterns.into_iter().flatten().copied().collect();
     let rows = tv_episodes::want_states_for_check(pool, &pattern_ids).await?;
     let mut outcome = CheckOutcome {

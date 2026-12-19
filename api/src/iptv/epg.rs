@@ -15,7 +15,7 @@ use time::OffsetDateTime;
 use tracing::{debug, info, warn};
 use uuid::Uuid;
 
-use crate::repositories;
+use kobbler_db::repositories;
 
 /// Sync EPG data for a provider. Returns the number of entries synced.
 pub async fn sync_epg(
@@ -222,7 +222,7 @@ fn parse_xmltv(data: &[u8], epg_map: &HashMap<String, Uuid>) -> Result<Vec<EpgEn
 
                         for attr in e.attributes().flatten() {
                             let key = attr.key.as_ref().to_string();
-                            let val = crate::xml_text::attr_value(&attr);
+                            let val = kobbler_core::xml_text::attr_value(&attr);
                             match key.as_str() {
                                 "channel" => {
                                     current_channel_id = epg_map.get(&val).copied();
@@ -246,7 +246,7 @@ fn parse_xmltv(data: &[u8], epg_map: &HashMap<String, Uuid>) -> Result<Vec<EpgEn
             }
             Ok(Event::Text(ref e)) if current_tag.is_some() => text_buf.push_str(e.as_ref()),
             Ok(Event::GeneralRef(ref e)) if current_tag.is_some() => {
-                crate::xml_text::push_ref(&mut text_buf, e);
+                kobbler_core::xml_text::push_ref(&mut text_buf, e);
             }
             Ok(Event::End(ref e)) => {
                 let text = text_buf.trim();

@@ -6,8 +6,8 @@
 
 use crate::jobs::worker::JobHandler;
 use crate::queue::{JobResult, enqueue_routine};
-use crate::repositories::subtitle_providers;
 use async_trait::async_trait;
+use kobbler_db::repositories::subtitle_providers;
 use nats_jobs::{JobContext, Publisher};
 use serde_json::{Value, json};
 use sqlx::PgPool;

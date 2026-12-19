@@ -6,11 +6,12 @@ use sqlx::PgPool;
 use tracing::{error, info, warn};
 use uuid::Uuid;
 
-use crate::images::{self, ImageType};
 use crate::kobo::{self, DeviceContext, DeviceLookupError, ReadingStateUpdate, TagItemInput};
-use crate::repositories::{authors, books, series, user_book_data, user_sync_providers};
-use crate::runtime_config::RuntimeConfig;
 use crate::sync_providers::types::SyncAction;
+use kobbler_core::runtime_config::RuntimeConfig;
+use kobbler_db::images;
+use kobbler_db::images::ImageType;
+use kobbler_db::repositories::{authors, books, series, user_book_data, user_sync_providers};
 
 use super::types::RequestContext;
 
@@ -767,7 +768,7 @@ pub async fn handle_recommendations_feedback(
         };
 
         // Check if this is a local book
-        let is_local = crate::repositories::books::get_summary(pool, book_id)
+        let is_local = kobbler_db::repositories::books::get_summary(pool, book_id)
             .await
             .ok()
             .flatten()

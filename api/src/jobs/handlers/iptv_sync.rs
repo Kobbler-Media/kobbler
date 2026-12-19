@@ -3,15 +3,16 @@
 //! Syncs a single IPTV provider: fetches streams, runs channel matching,
 //! syncs EPG, and prunes stale sources.
 
-use crate::images::{self, ImageType};
 use crate::iptv::iptv_org::IptvOrgDatabase;
 use crate::iptv::sync;
 use crate::jobs::worker::JobHandler;
 use crate::queue::{JobError, JobResult};
-use crate::repositories;
 use crate::search::{self, SearchBackend};
 use async_trait::async_trait;
 use futures::stream::{self, StreamExt};
+use kobbler_db::images;
+use kobbler_db::images::ImageType;
+use kobbler_db::repositories;
 use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
 use sqlx::PgPool;
@@ -34,7 +35,7 @@ pub struct IptvSyncPayload {
 pub struct IptvSyncHandler {
     pool: PgPool,
     http: reqwest::Client,
-    runtime_config: crate::RuntimeConfigManager,
+    runtime_config: kobbler_core::runtime_config::RuntimeConfigManager,
     storage_root: String,
     search: Arc<dyn SearchBackend>,
 }
@@ -43,7 +44,7 @@ impl IptvSyncHandler {
     pub fn new(
         pool: PgPool,
         http: reqwest::Client,
-        runtime_config: crate::RuntimeConfigManager,
+        runtime_config: kobbler_core::runtime_config::RuntimeConfigManager,
         storage_root: String,
         search: Arc<dyn SearchBackend>,
     ) -> Self {

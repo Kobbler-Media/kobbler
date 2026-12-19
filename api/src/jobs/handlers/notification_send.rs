@@ -6,12 +6,11 @@
 
 use crate::jobs::worker::JobHandler;
 use crate::notifications::relevance::{self, ChatDelivery};
-use crate::notifications::{
-    NotificationAgentRegistry, NotificationPayload, NotificationTrigger, google_chat,
-};
+use crate::notifications::{NotificationAgentRegistry, google_chat};
 use crate::queue::{JobError, JobResult};
-use crate::repositories::{notification_agents, webpush_subscriptions};
 use async_trait::async_trait;
+use kobbler_core::notification_types::{NotificationPayload, NotificationTrigger};
+use kobbler_db::repositories::{notification_agents, webpush_subscriptions};
 use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
 use sqlx::PgPool;

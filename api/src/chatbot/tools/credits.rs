@@ -15,7 +15,8 @@ use serde_json::{Value, json};
 
 use crate::AppState;
 use crate::chatbot::events::{Source, source_url};
-use crate::repositories::chat_credits::{self, TitleKind};
+use kobbler_db::repositories::chat_credits;
+use kobbler_db::repositories::chat_credits::TitleKind;
 
 use super::read::ToolOutcome;
 

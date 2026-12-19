@@ -1,9 +1,9 @@
 use crate::jobs::worker::JobHandler;
 use crate::livetv::{guide_sync, series_rules};
 use crate::queue::{JobError, JobResult};
-use crate::repositories::livetv_tuners;
 use crate::search::{self, SearchBackend};
 use async_trait::async_trait;
+use kobbler_db::repositories::livetv_tuners;
 use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
 use sqlx::PgPool;
@@ -20,14 +20,14 @@ pub struct LivetvGuideSyncPayload {
 pub struct LivetvGuideSyncHandler {
     pool: PgPool,
     search: Arc<dyn SearchBackend>,
-    library_events: tokio::sync::broadcast::Sender<crate::events::LibraryEvent>,
+    library_events: tokio::sync::broadcast::Sender<kobbler_core::events::LibraryEvent>,
 }
 
 impl LivetvGuideSyncHandler {
     pub fn new(
         pool: PgPool,
         search: Arc<dyn SearchBackend>,
-        library_events: tokio::sync::broadcast::Sender<crate::events::LibraryEvent>,
+        library_events: tokio::sync::broadcast::Sender<kobbler_core::events::LibraryEvent>,
     ) -> Self {
         Self {
             pool,
@@ -87,12 +87,12 @@ impl JobHandler for LivetvGuideSyncHandler {
                         pruned = s.pruned,
                         "Live TV guide sync complete"
                     );
-                    let _ =
-                        self.library_events
-                            .send(crate::events::LibraryEvent::LivetvGuideSynced {
-                                tuner_id: *tuner_id,
-                                entries: s.programmes as i64,
-                            });
+                    let _ = self.library_events.send(
+                        kobbler_core::events::LibraryEvent::LivetvGuideSynced {
+                            tuner_id: *tuner_id,
+                            entries: s.programmes as i64,
+                        },
+                    );
                     totals.channels += s.channels;
                     totals.programmes += s.programmes;
                     totals.upserted += s.upserted;

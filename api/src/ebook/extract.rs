@@ -95,7 +95,7 @@ fn read_opf_path(archive: &mut zip::ZipArchive<std::fs::File>) -> Result<String,
                 if tag.ends_with("rootfile") || tag == "rootfile" {
                     for attr in e.attributes().flatten() {
                         if attr.key.as_ref() == "full-path" {
-                            return Ok(crate::xml_text::attr_value(&attr));
+                            return Ok(kobbler_core::xml_text::attr_value(&attr));
                         }
                     }
                 }
@@ -144,8 +144,8 @@ fn parse_opf(content: &str) -> Result<(HashMap<String, String>, Vec<String>), Ex
                     let mut href = None;
                     for attr in e.attributes().flatten() {
                         match attr.key.as_ref() {
-                            "id" => id = Some(crate::xml_text::attr_value(&attr)),
-                            "href" => href = Some(crate::xml_text::attr_value(&attr)),
+                            "id" => id = Some(kobbler_core::xml_text::attr_value(&attr)),
+                            "href" => href = Some(kobbler_core::xml_text::attr_value(&attr)),
                             _ => {}
                         }
                     }
@@ -159,7 +159,7 @@ fn parse_opf(content: &str) -> Result<(HashMap<String, String>, Vec<String>), Ex
                 } else if local == "itemref" {
                     for attr in e.attributes().flatten() {
                         if attr.key.as_ref() == "idref" {
-                            spine.push(crate::xml_text::attr_value(&attr));
+                            spine.push(kobbler_core::xml_text::attr_value(&attr));
                         }
                     }
                 }
@@ -297,9 +297,9 @@ fn extract_text_from_xhtml(content: &str, segment_index: &mut i32) -> Vec<EbookT
             }
             Ok(Event::GeneralRef(ref e)) if in_body => {
                 if in_heading {
-                    crate::xml_text::push_ref(&mut heading_text, e);
+                    kobbler_core::xml_text::push_ref(&mut heading_text, e);
                 }
-                crate::xml_text::push_ref(&mut current_text, e);
+                kobbler_core::xml_text::push_ref(&mut current_text, e);
             }
             Ok(Event::Empty(_)) if in_body => {
                 if in_heading {

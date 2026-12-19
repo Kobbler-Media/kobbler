@@ -14,7 +14,7 @@ use serde::Serialize;
 use uuid::Uuid;
 
 use crate::AppState;
-use crate::repositories::storage_usage::LibraryKind;
+use kobbler_db::repositories::storage_usage::LibraryKind;
 
 pub use book::is_stored_by_kobbler;
 pub use files::forget_episode_files;
@@ -51,7 +51,7 @@ pub async fn delete_title(
     kind: LibraryKind,
     id: Uuid,
     fate: FileFate,
-) -> crate::repositories::Result<Outcome> {
+) -> kobbler_db::repositories::Result<Outcome> {
     // On a task of its own because a dropped request cancels its handler, which would leave
     // a title whose files are gone.
     let state = state.clone();
@@ -85,7 +85,7 @@ async fn record_deleted(state: &AppState, user_id: Uuid, entity_type: &str, id: 
 /// Watchlist rows are polymorphic, so nothing cascades them.
 async fn forget_watchlist(state: &AppState, media_type: &str, id: Uuid) {
     if let Err(e) =
-        crate::repositories::watchlist::remove_for_media(&state.pool, media_type, id).await
+        kobbler_db::repositories::watchlist::remove_for_media(&state.pool, media_type, id).await
     {
         tracing::warn!(error = %e, media_type, %id, "failed to clear watchlist rows for deleted title");
     }

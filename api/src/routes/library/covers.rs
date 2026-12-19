@@ -10,9 +10,10 @@ use tokio::fs;
 use uuid::Uuid;
 
 use crate::AppState;
-use crate::images::{self, ImageType};
-use crate::repositories::books;
 use crate::routes::{AuthUser, extract_bearer, extract_session_cookie, require_admin_token};
+use kobbler_db::images;
+use kobbler_db::images::ImageType;
+use kobbler_db::repositories::books;
 
 use super::types::{CoverFromUrlRequest, CoverQuery};
 
@@ -38,7 +39,7 @@ pub async fn cover(
         Some(token) => {
             require_admin_token(&state, &token).await.is_some()
                 || matches!(
-                    crate::repositories::playback_tokens::validate(&state.pool, &token).await,
+                    kobbler_db::repositories::playback_tokens::validate(&state.pool, &token).await,
                     Ok(Some(_))
                 )
         }
@@ -215,7 +216,7 @@ pub async fn cover_from_url(
     }
 
     // Fetch the cover from the URL
-    let client = crate::http::new_client();
+    let client = kobbler_core::http::new_client();
 
     let response = match client.get(&request.url).send().await {
         Ok(resp) => resp,

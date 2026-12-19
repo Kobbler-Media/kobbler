@@ -8,10 +8,10 @@ use serde_json::Value;
 use uuid::Uuid;
 
 use super::words::mentions;
-use crate::cast_rules::carry::same_name;
-use crate::cast_rules::seeding::pool_bucket;
-use crate::repositories::book_cast_vetting::VettingCharacter;
-use crate::repositories::book_casts::CastLine;
+use kobbler_db::cast_rules::carry::same_name;
+use kobbler_db::cast_rules::seeding::pool_bucket;
+use kobbler_db::repositories::book_cast_vetting::VettingCharacter;
+use kobbler_db::repositories::book_casts::CastLine;
 
 #[derive(Debug, Serialize, PartialEq, Eq, Hash)]
 pub struct Duplicate {

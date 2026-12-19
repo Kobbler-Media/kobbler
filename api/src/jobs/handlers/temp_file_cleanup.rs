@@ -11,8 +11,8 @@
 
 use crate::jobs::worker::JobHandler;
 use crate::queue::{JobError, JobResult};
-use crate::repositories::media_roots;
 use async_trait::async_trait;
+use kobbler_db::repositories::media_roots;
 use serde_json::{Value, json};
 use sqlx::PgPool;
 use std::path::{Path, PathBuf};

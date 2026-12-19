@@ -7,7 +7,7 @@
 use time::{Date, OffsetDateTime};
 use uuid::Uuid;
 
-use crate::repositories::{RepositoryError, livetv_recordings};
+use kobbler_db::repositories::{RepositoryError, livetv_recordings};
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum Match {

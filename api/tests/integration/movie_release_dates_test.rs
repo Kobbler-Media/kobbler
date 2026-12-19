@@ -1,5 +1,5 @@
 use crate::common::*;
-use api::runtime_config::RuntimeConfigUpdate;
+use kobbler_core::runtime_config::RuntimeConfigUpdate;
 use reqwest::StatusCode;
 use serde_json::{Value, json};
 use wiremock::matchers::{method, path};

@@ -1,16 +1,18 @@
-use api::blob_storage::BlobStorage;
-use api::config::{Config, KoboMode};
-use api::db::{DbPool, connect, migrate};
-use api::events::IngestQueueEvent;
-use api::file_config::FileConfig;
 use api::jobs::handlers::KobloadIngestHandler;
 use api::jobs::worker::JobHandler;
 use api::kobo_handler::{DatabaseLogger, KobblerHandler};
 use api::queue::JobEvent;
 use api::queue::connection::NatsState;
-use api::repositories::{auth_tokens, ingest_tokens};
 use api::search::{SearchBackend, SqlFallbackBackend};
-use api::{AppState, LibraryEvent, RuntimeConfigManager, create_app_state, create_router};
+use api::{AppState, create_app_state, create_router};
+use kobbler_core::blob_storage::BlobStorage;
+use kobbler_core::config::{Config, KoboMode};
+use kobbler_core::events::IngestQueueEvent;
+use kobbler_core::events::LibraryEvent;
+use kobbler_core::file_config::FileConfig;
+use kobbler_core::runtime_config::RuntimeConfigManager;
+use kobbler_db::db::{DbPool, connect, migrate};
+use kobbler_db::repositories::{auth_tokens, ingest_tokens};
 use kobo_proxy::serve_proxy;
 use nats_jobs::{NatsClient, NatsConfig, Publisher};
 use rand::distr::{Alphanumeric, SampleString};
@@ -495,7 +497,7 @@ impl TestServer {
 
         // Bootstrap: create admin user + tokens directly in DB (skip HTTP round-trips)
         let user_id = uuid::Uuid::new_v4();
-        let password_hash = api::auth::hash_password("testadmin123").unwrap();
+        let password_hash = kobbler_core::auth::hash_password("testadmin123").unwrap();
         sqlx::query("INSERT INTO users (id, email, password_hash) VALUES ($1, $2, $3)")
             .bind(user_id)
             .bind("admin@test.local")

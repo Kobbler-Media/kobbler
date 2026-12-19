@@ -3,8 +3,9 @@
 use axum::{Json, extract::State, http::StatusCode, response::IntoResponse};
 use tracing::{error, info, warn};
 
+use crate::AppState;
 use crate::routes::AuthUser;
-use crate::{AppState, runtime_config::RuntimeConfigUpdate};
+use kobbler_core::runtime_config::RuntimeConfigUpdate;
 
 /// Koblem is wired for one specific hardware setup, down to GPU gating with no
 /// non-DB way to edit it, so its settings fields stay hidden in the UI unless
@@ -95,7 +96,7 @@ pub async fn update_config(
 
             Json(config).into_response()
         }
-        Err(crate::runtime_config::RuntimeConfigError::Validation(message)) => {
+        Err(kobbler_core::runtime_config::RuntimeConfigError::Validation(message)) => {
             (StatusCode::BAD_REQUEST, message).into_response()
         }
         Err(e) => {

@@ -1,15 +1,16 @@
 use super::FileMode;
-use crate::DbPool;
 use crate::convert::{ConversionPipeline, EbookFormat};
-use crate::events::LibraryEvent;
-use crate::media_root_naming::{self, NamingContext};
-use crate::repositories::ingest_queue::IngestQueueItem;
-use crate::repositories::{
+use kobbler_core::events::LibraryEvent;
+use kobbler_core::runtime_config::RuntimeConfigManager;
+use kobbler_core::types::EntitlementScope;
+use kobbler_db::db::DbPool;
+use kobbler_db::media_root_naming;
+use kobbler_db::media_root_naming::NamingContext;
+use kobbler_db::repositories::ingest_queue::IngestQueueItem;
+use kobbler_db::repositories::{
     audiobook_chapters, audiobook_files, authors, book_files, books, entitlements, genres,
     ingest_queue, media_root_files, media_roots, series,
 };
-use crate::runtime_config::RuntimeConfigManager;
-use crate::types::EntitlementScope;
 use nats_jobs::Publisher;
 use std::path::{Path, PathBuf};
 use tokio::fs;

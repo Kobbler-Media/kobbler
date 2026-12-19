@@ -29,8 +29,8 @@ use uuid::Uuid;
 
 use crate::AppState;
 use crate::chatbot::resolve::{MediaKind, MediaRef, ProviderScope};
-use crate::file_link_mode::AcquireQuery;
-use crate::repositories::{
+use kobbler_core::file_link_mode::AcquireQuery;
+use kobbler_db::repositories::{
     chat_pending, chat_watches, movie_files, tv_episode_files, tv_episodes, tv_seasons, watchlist,
 };
 
@@ -403,7 +403,7 @@ async fn register_watch(
     let Ok(Some(session)) = session_address(ctx).await else {
         return false;
     };
-    let target = crate::repositories::chat_watches::Target {
+    let target = kobbler_db::repositories::chat_watches::Target {
         transport: session.0,
         space: session.1,
         thread: session.2,
@@ -1526,13 +1526,15 @@ async fn blocklist_current_release(state: &AppState, kind: MediaKind, id: Uuid) 
             .into_iter()
             .filter_map(|f| f.source_metadata)
             .collect(),
-        MediaKind::Book => crate::repositories::book_files::list_with_kobload_source(&state.pool)
-            .await
-            .unwrap_or_default()
-            .into_iter()
-            .filter(|f| f.book_id == id)
-            .map(|f| f.source_metadata)
-            .collect(),
+        MediaKind::Book => {
+            kobbler_db::repositories::book_files::list_with_kobload_source(&state.pool)
+                .await
+                .unwrap_or_default()
+                .into_iter()
+                .filter(|f| f.book_id == id)
+                .map(|f| f.source_metadata)
+                .collect()
+        }
         _ => Vec::new(),
     };
 
@@ -1551,10 +1553,10 @@ async fn blocklist_current_release(state: &AppState, kind: MediaKind, id: Uuid) 
                 tv_episodes::add_rejected_release(&state.pool, id, entry).await
             }
             MediaKind::Movie => {
-                crate::repositories::movies::add_rejected_release(&state.pool, id, entry).await
+                kobbler_db::repositories::movies::add_rejected_release(&state.pool, id, entry).await
             }
             MediaKind::Book => {
-                crate::repositories::books::add_rejected_release(&state.pool, id, entry).await
+                kobbler_db::repositories::books::add_rejected_release(&state.pool, id, entry).await
             }
             _ => Ok(false),
         };
@@ -1823,11 +1825,11 @@ async fn show_of_episode(state: &AppState, media_ref: &MediaRef) -> Option<Uuid>
 /// The one act tool a `viewer` may call: muting yourself needs no privilege.
 ///
 /// The wording, the relative durations and the quiet-hours arithmetic all live in
-/// [`crate::notification_prefs`], which is also what reads the row back when a
+/// [`kobbler_db::notification_prefs`], which is also what reads the row back when a
 /// notification is about to fire. Two implementations of "is she muted" is how
 /// the bot ends up talking at 2am.
 pub async fn set_notification_prefs(ctx: &Ctx<'_>, args: &Value) -> ToolOutcome {
-    use crate::notification_prefs as prefs;
+    use kobbler_db::notification_prefs as prefs;
 
     let request: prefs::SetNotificationPrefs = match serde_json::from_value(args.clone()) {
         Ok(r) => r,

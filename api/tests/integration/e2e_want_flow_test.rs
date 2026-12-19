@@ -7,7 +7,7 @@
 //! 4. Verify the wanted item progresses correctly
 
 use crate::common::*;
-use api::events::LibraryEvent;
+use kobbler_core::events::LibraryEvent;
 use reqwest::StatusCode;
 use serde_json::{Value, json};
 use uuid::Uuid;
@@ -421,7 +421,7 @@ async fn test_full_ingest_to_library_kepub() {
     assert_eq!(row.1, "none", "want_status should be cleared after ingest");
 
     // Verify the download attempt was marked as completed.
-    let attempts = api::repositories::wanted_attempts::list_by_book(&server.pool, book_uuid)
+    let attempts = kobbler_db::repositories::wanted_attempts::list_by_book(&server.pool, book_uuid)
         .await
         .expect("list attempts");
     assert_eq!(attempts.len(), 1);
@@ -610,7 +610,7 @@ async fn test_file_download_failure_marks_attempt_failed() {
 
     // Verify attempt is "failed", NOT "completed"
     let book_uuid = Uuid::parse_str(&wanted_id).unwrap();
-    let attempts = api::repositories::wanted_attempts::list_by_book(&server.pool, book_uuid)
+    let attempts = kobbler_db::repositories::wanted_attempts::list_by_book(&server.pool, book_uuid)
         .await
         .expect("list attempts");
     assert_eq!(attempts.len(), 1);
@@ -720,7 +720,7 @@ async fn test_status_progression_through_ingesting() {
     let book_uuid = Uuid::parse_str(&wanted_id).unwrap();
 
     // Verify initial status is "queued"
-    let attempts = api::repositories::wanted_attempts::list_by_book(&server.pool, book_uuid)
+    let attempts = kobbler_db::repositories::wanted_attempts::list_by_book(&server.pool, book_uuid)
         .await
         .unwrap();
     assert_eq!(attempts[0].status, "queued");
@@ -791,7 +791,7 @@ async fn test_status_progression_through_ingesting() {
     tokio::time::sleep(tokio::time::Duration::from_millis(200)).await;
 
     // Check status is "ingesting" while file download is in progress
-    let attempts = api::repositories::wanted_attempts::list_by_book(&server.pool, book_uuid)
+    let attempts = kobbler_db::repositories::wanted_attempts::list_by_book(&server.pool, book_uuid)
         .await
         .unwrap();
     assert_eq!(
@@ -806,7 +806,7 @@ async fn test_status_progression_through_ingesting() {
     tokio::time::sleep(tokio::time::Duration::from_millis(500)).await;
 
     // Final status should be "completed"
-    let attempts = api::repositories::wanted_attempts::list_by_book(&server.pool, book_uuid)
+    let attempts = kobbler_db::repositories::wanted_attempts::list_by_book(&server.pool, book_uuid)
         .await
         .unwrap();
     assert_eq!(

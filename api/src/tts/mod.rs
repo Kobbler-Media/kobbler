@@ -33,7 +33,7 @@ use serde_json::json;
 use tokio_stream::StreamExt;
 use tracing::{error, warn};
 
-use crate::http;
+use kobbler_core::http;
 
 /// Which TTS backend the service URL points at. Selected by `tts_service_type`
 /// in the runtime config and threaded into every per-request helper so the

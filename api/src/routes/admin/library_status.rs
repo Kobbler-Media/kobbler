@@ -108,7 +108,7 @@ pub async fn batch_tv_status(
 /// Audnexus ids are ASINs, which books also carry under `asin` from other sources.
 fn book_identifier_keys(provider: &str) -> Vec<String> {
     let mut keys = vec![provider.to_string()];
-    if provider == crate::http::provider_ids::AUDNEXUS {
+    if provider == kobbler_core::http::provider_ids::AUDNEXUS {
         keys.push("asin".to_string());
     }
     keys

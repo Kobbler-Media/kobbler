@@ -1,9 +1,9 @@
 //! Search hits a Kids profile may see.
 
-use crate::kids::allowed_movie_ids;
-use crate::kids::allowed_show_ids;
 use crate::search::SearchHit;
 use crate::search::UnifiedSearchResponse;
+use kobbler_db::kids::allowed_movie_ids;
+use kobbler_db::kids::allowed_show_ids;
 use sqlx::PgPool;
 use uuid::Uuid;
 

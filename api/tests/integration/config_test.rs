@@ -504,6 +504,6 @@ fn test_config_template_leaves_meili_key_to_env() {
         env!("CARGO_MANIFEST_DIR"),
         "/../config/kobbler.toml.example"
     );
-    let template = api::file_config::FileConfig::load(path).expect("template parses");
+    let template = kobbler_core::file_config::FileConfig::load(path).expect("template parses");
     assert_eq!(template.meili_master_key.as_deref().unwrap_or(""), "");
 }

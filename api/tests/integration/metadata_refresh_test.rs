@@ -3,8 +3,8 @@
 //! response is revalidated with its ETag rather than fetched again.
 
 use crate::common::*;
-use api::repositories::tv_shows;
 use api::video_metadata::VideoProviderRegistry;
+use kobbler_db::repositories::tv_shows;
 use serde_json::{Value, json};
 use uuid::Uuid;
 use wiremock::matchers::{header, method, path};

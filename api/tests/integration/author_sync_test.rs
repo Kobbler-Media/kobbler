@@ -1,6 +1,6 @@
 use crate::common::*;
 
-use api::repositories::{authors, books};
+use kobbler_db::repositories::{authors, books};
 
 #[tokio::test]
 async fn test_match_discovered_to_library_happy_path() {

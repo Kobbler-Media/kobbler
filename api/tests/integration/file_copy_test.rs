@@ -3,7 +3,7 @@
 
 use crate::common::audiobooks::{Audio, write_audio};
 use crate::common::*;
-use api::repositories::tv_episode_files;
+use kobbler_db::repositories::tv_episode_files;
 use reqwest::StatusCode;
 use serde_json::{Value, json};
 use sqlx::PgPool;
@@ -261,7 +261,7 @@ async fn episode_file(
         pool,
         id,
         &[episode_id],
-        api::file_link_mode::FileLinkMode::AddCopy,
+        kobbler_core::file_link_mode::FileLinkMode::AddCopy,
     )
     .await
     .unwrap();

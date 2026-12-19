@@ -12,12 +12,12 @@ mod location;
 
 use tracing::warn;
 
-use crate::repositories::tv_episodes::EpisodeRow;
-use crate::repositories::tv_seasons::SeasonRow;
-use crate::repositories::tv_shows::TvShowRow;
 use crate::video_metadata::VideoProviderRegistry;
 use aliases::Gathered;
 use enrich::{ENRICHERS, EventRef};
+use kobbler_db::repositories::tv_episodes::EpisodeRow;
+use kobbler_db::repositories::tv_seasons::SeasonRow;
+use kobbler_db::repositories::tv_shows::TvShowRow;
 
 pub struct EventWant<'a> {
     pub show: &'a TvShowRow,

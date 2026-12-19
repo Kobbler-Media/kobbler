@@ -9,9 +9,9 @@ use super::{MetadataProvider, MetadataQuery, MetadataResult, ProviderError, Prov
 /// Fetch chapters from Audnexus by ASIN using the default base URL.
 /// Returns (title, start_seconds, end_seconds) tuples.
 pub async fn fetch_chapters_by_asin(asin: &str) -> Result<Vec<(String, f64, f64)>, ProviderError> {
-    let client = crate::http::ProviderClient::new(
-        crate::http::new_client(),
-        crate::http::provider_ids::AUDNEXUS,
+    let client = kobbler_core::http::ProviderClient::new(
+        kobbler_core::http::new_client(),
+        kobbler_core::http::provider_ids::AUDNEXUS,
     );
     let base_url = "https://api.audnex.us";
     let url = format!("{base_url}/books/{asin}/chapters");
@@ -90,7 +90,7 @@ static CAPABILITIES: &[Capability] = &[
 
 /// Static provider information
 pub static INFO: ProviderInfo = ProviderInfo {
-    id: crate::http::provider_ids::AUDNEXUS,
+    id: kobbler_core::http::provider_ids::AUDNEXUS,
     display_name: "Audnexus",
     description: "Free audiobook metadata from Audible via Audnexus. Provides narrators, chapters, duration, and genres. No API key required.",
     website: "https://audnex.us",
@@ -135,8 +135,10 @@ impl ProviderFactory for AudnexusFactory {
             })
             .unwrap_or_else(|| "https://api.audnex.us".to_string());
 
-        let provider_client =
-            crate::http::ProviderClient::new(client, crate::http::provider_ids::AUDNEXUS);
+        let provider_client = kobbler_core::http::ProviderClient::new(
+            client,
+            kobbler_core::http::provider_ids::AUDNEXUS,
+        );
         Box::new(AudnexusProvider {
             client: provider_client,
             base_url,
@@ -151,7 +153,7 @@ impl ProviderFactory for AudnexusFactory {
 /// Audnexus API provider for audiobook metadata
 /// Docs: https://audnex.us
 pub struct AudnexusProvider {
-    client: crate::http::ProviderClient,
+    client: kobbler_core::http::ProviderClient,
     base_url: String,
 }
 
@@ -214,7 +216,8 @@ impl AudnexusProvider {
         book: BookResponse,
         chapters_resp: Option<ChaptersResponse>,
     ) -> MetadataResult {
-        let mut result = MetadataResult::new(crate::http::provider_ids::AUDNEXUS, book.title);
+        let mut result =
+            MetadataResult::new(kobbler_core::http::provider_ids::AUDNEXUS, book.title);
 
         result.authors = book.authors.into_iter().map(|a| a.name).collect();
         result.description = book.description.or(book.summary);
@@ -409,7 +412,7 @@ mod tests {
     #[test]
     fn book_sample_maps_every_detail_field() {
         let provider = AudnexusProvider {
-            client: crate::http::ProviderClient::new(reqwest::Client::new(), INFO.id),
+            client: kobbler_core::http::ProviderClient::new(reqwest::Client::new(), INFO.id),
             base_url: String::new(),
         };
         let book: BookResponse = serde_json::from_value(serde_json::json!({

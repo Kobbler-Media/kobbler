@@ -9,7 +9,7 @@ use anyhow::Result;
 use sqlx::PgPool;
 use tracing::info;
 
-use crate::repositories;
+use kobbler_db::repositories;
 
 /// Record a playback failure for a source (passive health tracking).
 pub async fn record_failure(pool: &PgPool, source_id: uuid::Uuid) -> Result<()> {

@@ -11,14 +11,14 @@ pub mod google_chat;
 pub mod turn;
 pub mod web;
 
-use crate::repositories::chat_watches::Target;
+use kobbler_db::repositories::chat_watches::Target;
 use std::collections::HashMap;
 
 use async_trait::async_trait;
 use axum::http::HeaderMap;
 use serde::{Deserialize, Serialize};
 
-pub use crate::notifications::ConfigFieldType;
+pub use kobbler_core::notification_types::ConfigFieldType;
 
 #[derive(Debug, Clone, Serialize)]
 pub struct ChatConfigField {
@@ -255,7 +255,7 @@ impl ChatTransportRegistry {
         config: &serde_json::Value,
     ) -> Option<Box<dyn ChatTransport>> {
         let factory = self.factories.get(transport)?;
-        Some(factory.create(crate::http::new_client(), config))
+        Some(factory.create(kobbler_core::http::new_client(), config))
     }
 }
 

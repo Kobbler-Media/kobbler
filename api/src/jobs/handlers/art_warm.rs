@@ -10,9 +10,10 @@ use tokio_util::sync::CancellationToken;
 use tracing::info;
 use uuid::Uuid;
 
-use crate::images::{self, ImageType};
 use crate::jobs::worker::JobHandler;
 use crate::queue::{JobError, JobResult};
+use kobbler_db::images;
+use kobbler_db::images::ImageType;
 
 pub struct ArtWarmHandler {
     pool: PgPool,

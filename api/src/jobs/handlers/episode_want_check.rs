@@ -5,10 +5,10 @@
 
 use crate::jobs::worker::JobHandler;
 use crate::queue::{JobError, JobResult};
-use crate::runtime_config::RuntimeConfigManager;
 use crate::wanted::episode_sync;
 use crate::wanted::want_sync::kobload_source_ids;
 use async_trait::async_trait;
+use kobbler_core::runtime_config::RuntimeConfigManager;
 use nats_jobs::Publisher;
 use serde_json::{Value, json};
 use sqlx::PgPool;

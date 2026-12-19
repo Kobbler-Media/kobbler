@@ -53,7 +53,7 @@ pub fn parse_opf(content: &str) -> Result<SidecarMetadata, String> {
                 depth.push(tag);
             }
             Ok(Event::Text(ref e)) => text_buf.push_str(e.as_ref()),
-            Ok(Event::GeneralRef(ref e)) => crate::xml_text::push_ref(&mut text_buf, e),
+            Ok(Event::GeneralRef(ref e)) => kobbler_core::xml_text::push_ref(&mut text_buf, e),
             Ok(Event::End(_)) => {
                 let text = text_buf.trim().to_string();
                 text_buf.clear();
@@ -125,7 +125,7 @@ fn extract_scheme(e: &BytesStart<'_>) -> Option<String> {
         let key = attr.key.as_ref().to_string();
         let local_key = strip_ns(&key);
         if local_key == "scheme" {
-            return Some(crate::xml_text::attr_value(&attr).to_lowercase());
+            return Some(kobbler_core::xml_text::attr_value(&attr).to_lowercase());
         }
     }
     None
@@ -137,7 +137,7 @@ fn handle_meta_element(e: &BytesStart<'_>, book: &mut BookSidecar) {
     let mut content_val = String::new();
     for attr in e.attributes().flatten() {
         let key = attr.key.as_ref().to_string();
-        let val = crate::xml_text::attr_value(&attr);
+        let val = kobbler_core::xml_text::attr_value(&attr);
         match key.as_str() {
             "name" => name = val,
             "content" => content_val = val,

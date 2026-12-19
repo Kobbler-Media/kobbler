@@ -14,7 +14,7 @@ use uuid::Uuid;
 use super::book_media_want::want_language;
 use super::book_titles::{BookRef, Lookup, book_names};
 use crate::metadata::ProviderRegistry;
-use crate::repositories::books;
+use kobbler_db::repositories::books;
 
 pub struct Expected {
     pub title: String,

@@ -2,11 +2,9 @@
 //! what each title on it is. One query per disc, at scan time.
 
 use super::classify::{KnownSource, KnownTitle};
-use crate::repositories::disc_titles::TitleKind;
+use kobbler_db::repositories::disc_titles::TitleKind;
 use serde::Deserialize;
 use serde_json::json;
-
-pub const ENDPOINT: &str = "https://thediscdb.com/graphql";
 
 const QUERY: &str = "query($hash: String!) { mediaItems(where: {releases: {some: {discs: {some: {contentHash: {eq: $hash}}}}}}) { nodes { releases { discs { contentHash titles { sourceFile segmentMap itemType description } } } } } }";
 

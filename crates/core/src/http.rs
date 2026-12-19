@@ -208,7 +208,7 @@ impl ProviderCooldown {
 
     /// Record a 429 for this provider. Applies exponential backoff:
     /// base delay × 2^(n-1), capped at 5 minutes.
-    pub(crate) fn set_cooldown(&self, provider: &str, retry_after_secs: u64) {
+    pub fn set_cooldown(&self, provider: &str, retry_after_secs: u64) {
         let consecutive = self
             .cooldowns
             .get(provider)
@@ -241,12 +241,12 @@ impl ProviderCooldown {
     }
 
     /// Reset the consecutive 429 counter after a successful request.
-    pub(crate) fn reset(&self, provider: &str) {
+    pub fn reset(&self, provider: &str) {
         self.cooldowns.remove(provider);
     }
 
     /// Wait for rate limit and cooldown before dispatching a request.
-    pub(crate) async fn wait_if_needed(&self, provider: &str) {
+    pub async fn wait_if_needed(&self, provider: &str) {
         // 1. Reactive 429 backoff — sleep before hitting governor so we
         //    don't burn a token during a known cooldown period.
         let wait = self

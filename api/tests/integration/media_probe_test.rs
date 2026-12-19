@@ -140,7 +140,7 @@ async fn test_unprobed_movie_file_appears_in_needing_probe() {
     let server = TestServer::start_api_only().await;
     let file_id = insert_unprobed_movie_file(&server).await;
 
-    let needing_probe = api::repositories::movie_files::list_needing_probe(&server.pool)
+    let needing_probe = kobbler_db::repositories::movie_files::list_needing_probe(&server.pool)
         .await
         .unwrap();
     assert!(
@@ -155,13 +155,13 @@ async fn test_mark_unreadable_movie_excludes_from_probe_and_extract() {
     let file_id = insert_unprobed_movie_file(&server).await;
 
     // Mark as unreadable (simulating ffprobe failure)
-    let updated = api::repositories::movie_files::mark_unreadable(&server.pool, file_id)
+    let updated = kobbler_db::repositories::movie_files::mark_unreadable(&server.pool, file_id)
         .await
         .unwrap();
     assert!(updated, "mark_unreadable should update exactly one row");
 
     // Should no longer appear in list_needing_probe (WHERE video_codec IS NULL)
-    let needing_probe = api::repositories::movie_files::list_needing_probe(&server.pool)
+    let needing_probe = kobbler_db::repositories::movie_files::list_needing_probe(&server.pool)
         .await
         .unwrap();
     assert!(
@@ -170,7 +170,7 @@ async fn test_mark_unreadable_movie_excludes_from_probe_and_extract() {
     );
 
     // Should not appear in list_needing_extract either
-    let needing_extract = api::repositories::movie_files::list_needing_extract(&server.pool)
+    let needing_extract = kobbler_db::repositories::movie_files::list_needing_extract(&server.pool)
         .await
         .unwrap();
     assert!(
@@ -185,32 +185,36 @@ async fn test_mark_unreadable_episode_excludes_from_probe_and_extract() {
     let file_id = insert_unprobed_episode_file(&server).await;
 
     // Verify it starts in needing_probe
-    let needing_probe = api::repositories::tv_episode_files::list_needing_probe(&server.pool)
-        .await
-        .unwrap();
+    let needing_probe =
+        kobbler_db::repositories::tv_episode_files::list_needing_probe(&server.pool)
+            .await
+            .unwrap();
     assert!(
         needing_probe.contains(&file_id),
         "File with NULL video_codec should appear in list_needing_probe"
     );
 
     // Mark as unreadable
-    let updated = api::repositories::tv_episode_files::mark_unreadable(&server.pool, file_id)
-        .await
-        .unwrap();
+    let updated =
+        kobbler_db::repositories::tv_episode_files::mark_unreadable(&server.pool, file_id)
+            .await
+            .unwrap();
     assert!(updated);
 
     // Should no longer appear in either list
-    let needing_probe = api::repositories::tv_episode_files::list_needing_probe(&server.pool)
-        .await
-        .unwrap();
+    let needing_probe =
+        kobbler_db::repositories::tv_episode_files::list_needing_probe(&server.pool)
+            .await
+            .unwrap();
     assert!(
         !needing_probe.contains(&file_id),
         "Unreadable file must not appear in list_needing_probe"
     );
 
-    let needing_extract = api::repositories::tv_episode_files::list_needing_extract(&server.pool)
-        .await
-        .unwrap();
+    let needing_extract =
+        kobbler_db::repositories::tv_episode_files::list_needing_extract(&server.pool)
+            .await
+            .unwrap();
     assert!(
         !needing_extract.contains(&file_id),
         "Unreadable file must not appear in list_needing_extract"
@@ -230,13 +234,13 @@ async fn test_mark_unreadable_does_not_affect_normal_probed_files() {
         .unwrap();
 
     // Should not be in needing_probe
-    let needing_probe = api::repositories::movie_files::list_needing_probe(&server.pool)
+    let needing_probe = kobbler_db::repositories::movie_files::list_needing_probe(&server.pool)
         .await
         .unwrap();
     assert!(!needing_probe.contains(&file_id));
 
     // Should be in needing_extract (has codec but no keyframes)
-    let needing_extract = api::repositories::movie_files::list_needing_extract(&server.pool)
+    let needing_extract = kobbler_db::repositories::movie_files::list_needing_extract(&server.pool)
         .await
         .unwrap();
     assert!(

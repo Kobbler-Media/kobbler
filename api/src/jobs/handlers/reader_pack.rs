@@ -24,7 +24,7 @@ use uuid::Uuid;
 use crate::jobs::worker::JobHandler;
 use crate::queue::JobResult;
 use crate::reader_pack;
-use crate::repositories::{book_files, ebook_segments};
+use kobbler_db::repositories::{book_files, ebook_segments};
 use nats_jobs::Publisher;
 use tracing::info;
 

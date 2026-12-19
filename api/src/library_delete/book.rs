@@ -3,12 +3,13 @@ use std::path::{Path, PathBuf};
 use uuid::Uuid;
 
 use super::{FileFate, Outcome, files, record_deleted};
-use crate::repositories::storage_usage::LibraryKind;
-use crate::repositories::{
+use crate::AppState;
+use kobbler_core::events::LibraryEvent;
+use kobbler_db::repositories::storage_usage::LibraryKind;
+use kobbler_db::repositories::{
     RepositoryError, Result, audiobook_files, authors, book_files, books, entitlements,
     reading_states, shelf_items,
 };
-use crate::{AppState, LibraryEvent};
 
 /// Whether any of the book's files live in Kobbler's own storage, where the orphan sweep
 /// removes them once the book is gone: they cannot outlive it.

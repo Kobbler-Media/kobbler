@@ -4,7 +4,7 @@
 //! `tv_monitor` (hourly scheduled) and `migration_episode_reconcile`
 //! (after Sonarr import). Uses DB air dates populated by enrichment.
 
-use crate::repositories::{tv_episodes, tv_seasons, tv_shows};
+use kobbler_db::repositories::{tv_episodes, tv_seasons, tv_shows};
 use nats_jobs::Publisher;
 use serde_json::json;
 use sqlx::PgPool;

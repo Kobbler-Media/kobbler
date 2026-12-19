@@ -4,7 +4,7 @@ use api::jobs::handlers::{
     TrackLoudnessFillHandler,
 };
 use api::queue::MediaRootIoGate;
-use api::repositories::{movie_files, tv_episode_files};
+use kobbler_db::repositories::{movie_files, tv_episode_files};
 use serde_json::{Value, json};
 use std::path::Path;
 use std::sync::Arc;

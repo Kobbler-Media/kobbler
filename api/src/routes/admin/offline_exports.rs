@@ -10,16 +10,17 @@ use tracing::{error, warn};
 use uuid::Uuid;
 
 use crate::AppState;
-use crate::media_types::MediaType;
 use crate::queue as jobs;
 use crate::queue::JobContext;
-use crate::repositories::offline_exports::{self, OfflineExport};
-use crate::repositories::{movie_files, tv_episode_files};
 use crate::routes::AuthUser;
 use crate::routes::admin::streaming::{load_playable_file, preferred_file_id};
 use crate::streaming::byte_range::file_response;
 use crate::streaming::decision::{self, ClientCapabilities, FileMeta, ViewerPrefs};
 use crate::streaming::offline_export::{ExportPlan, Quality, export_file};
+use kobbler_db::media_types::MediaType;
+use kobbler_db::repositories::offline_exports;
+use kobbler_db::repositories::offline_exports::OfflineExport;
+use kobbler_db::repositories::{movie_files, tv_episode_files};
 
 #[derive(Debug, Deserialize)]
 pub struct CreateExportRequest {
@@ -87,8 +88,8 @@ pub async fn create_export(
 
     if auth.is_kids {
         let allowed = match media_type {
-            MediaType::Movie => crate::kids::movie_allowed(&state.pool, media_id).await,
-            _ => crate::kids::episode_allowed(&state.pool, media_id).await,
+            MediaType::Movie => kobbler_db::kids::movie_allowed(&state.pool, media_id).await,
+            _ => kobbler_db::kids::episode_allowed(&state.pool, media_id).await,
         };
         if !allowed.unwrap_or(false) {
             return Err((StatusCode::NOT_FOUND, "not available on a Kids profile").into_response());
@@ -97,7 +98,7 @@ pub async fn create_export(
 
     let file_id = preferred_file_id(&state, media_type, media_id).await?;
     let (path, meta) = load_playable_file(&state, media_type, file_id, true, None).await?;
-    let input_path = crate::media_types::media_input(&path, meta.disc.map(|d| d.playlist));
+    let input_path = kobbler_db::media_types::media_input(&path, meta.disc.map(|d| d.playlist));
 
     let config = state.runtime_config.get().await;
     let language = decision::audio_language_pref(
@@ -248,7 +249,7 @@ pub async fn get_export(
 async fn kids_may_play(state: &AppState, export: &OfflineExport) -> bool {
     match export.media_type.as_str() {
         "movie" => match movie_files::get(&state.pool, export.file_id).await {
-            Ok(Some(file)) => crate::kids::movie_allowed(&state.pool, file.movie_id)
+            Ok(Some(file)) => kobbler_db::kids::movie_allowed(&state.pool, file.movie_id)
                 .await
                 .unwrap_or(false),
             _ => false,
@@ -258,7 +259,7 @@ async fn kids_may_play(state: &AppState, export: &OfflineExport) -> bool {
                 .await
                 .unwrap_or_default();
             for episode in episodes {
-                if crate::kids::episode_allowed(&state.pool, episode)
+                if kobbler_db::kids::episode_allowed(&state.pool, episode)
                     .await
                     .unwrap_or(false)
                 {
@@ -290,7 +291,7 @@ pub async fn download_export(
     }
 
     let path = export_file(&state.config.storage_root, id);
-    let file = match crate::async_file::AsyncFile::open(&path).await {
+    let file = match kobbler_core::async_file::AsyncFile::open(&path).await {
         Ok(f) => f,
         Err(e) if e.kind() == std::io::ErrorKind::NotFound => {
             // A failed export is what a client re-requests, which rebuilds it.

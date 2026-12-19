@@ -4,12 +4,13 @@
 //! re-measuring never queues ahead of a new import's analysis.
 
 use crate::jobs::worker::JobHandler;
-use crate::loudness::PlaybackLoudness;
 use crate::media_cache;
 use crate::queue::{JobError, JobResult, MediaRootIoGate};
-use crate::repositories::file_loudness::{self, FileKind};
-use crate::repositories::{media_roots, movie_files};
 use async_trait::async_trait;
+use kobbler_db::loudness::PlaybackLoudness;
+use kobbler_db::repositories::file_loudness;
+use kobbler_db::repositories::file_loudness::FileKind;
+use kobbler_db::repositories::{media_roots, movie_files};
 use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
 use sqlx::PgPool;
@@ -76,7 +77,7 @@ impl TrackLoudnessFillHandler {
     }
 
     async fn has_gap(&self, kind: FileKind, file_id: Uuid) -> JobResult<bool> {
-        let db = |e: crate::repositories::RepositoryError| {
+        let db = |e: kobbler_db::repositories::RepositoryError| {
             JobError::ExecutionFailed(format!("DB error: {e}"))
         };
         Ok(match kind {
@@ -114,7 +115,7 @@ impl JobHandler for TrackLoudnessFillHandler {
         nats_jobs::check_cancelled(&cancel)?;
         let TrackLoudnessFillPayload { kind, file_id } = serde_json::from_value(payload)
             .map_err(|e| JobError::ExecutionFailed(format!("Invalid payload: {e}")))?;
-        let db = |e: crate::repositories::RepositoryError| {
+        let db = |e: kobbler_db::repositories::RepositoryError| {
             JobError::ExecutionFailed(format!("DB error: {e}"))
         };
         let _file_lock = crate::queue::file_lock::lock_file(file_id).await;

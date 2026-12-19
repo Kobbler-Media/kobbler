@@ -144,7 +144,7 @@ async fn execute(
         system.push_str("\n\n");
         system.push_str(&memory);
     }
-    let today = crate::notification_prefs::zone_for_user(&turn.state.pool, turn.auth.user_id)
+    let today = kobbler_db::notification_prefs::zone_for_user(&turn.state.pool, turn.auth.user_id)
         .await
         .local_date(time::OffsetDateTime::now_utc());
     system.push_str("\n\n");

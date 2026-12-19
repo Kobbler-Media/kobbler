@@ -5,9 +5,9 @@
 //! leave no trace anywhere, so the only record of one was a screenshot.
 
 use crate::AppState;
-use crate::repositories::client_playback_reports;
 use crate::routes::AuthUser;
 use axum::{Json, extract::State, http::StatusCode, response::IntoResponse};
+use kobbler_db::repositories::client_playback_reports;
 use serde::{Deserialize, Serialize};
 use serde_json::json;
 use time::OffsetDateTime;

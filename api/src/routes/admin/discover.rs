@@ -14,21 +14,21 @@ use tracing::{info, warn};
 use uuid::Uuid;
 
 use crate::AppState;
-use crate::LibraryEvent;
 use crate::discover_art::art_url;
 use crate::for_you::ForYouItem;
-use crate::images::{ImageEntry, ImageMap};
 use crate::jobs::handlers::discover_sync::{DISCOVER_PROVIDER, DiscoverItem, DiscoverSection};
 use crate::queue as jobs;
 use crate::queue::JobContext;
-use crate::release_dates;
-use crate::release_dates::RegionalReleaseDates;
-use crate::repositories::{media_roots, metadata_cache, tv_episodes, tv_seasons, tv_shows};
 use crate::routes::AuthUser;
 use crate::routes::admin::dashboard::{RecentItem, WatchNextItem, fetch_home_sections};
 use crate::routes::admin::library_status::{LibraryStatus, batch_movie_status, batch_tv_status};
 use crate::stremio_library::home::{StremioContinueItem, continue_watching};
 use crate::video_metadata::MovieDetails;
+use kobbler_core::events::LibraryEvent;
+use kobbler_core::release_dates;
+use kobbler_core::release_dates::RegionalReleaseDates;
+use kobbler_db::images::{ImageEntry, ImageMap};
+use kobbler_db::repositories::{media_roots, metadata_cache, tv_episodes, tv_seasons, tv_shows};
 
 /// Response for `GET /api/v1/admin/discover`.
 #[derive(Serialize)]
@@ -183,7 +183,7 @@ pub async fn get_discover_detail(
 
     if auth.is_kids
         && !(provider == "tmdb"
-            && crate::kids::discover_title_allowed(pool, &media_type, &provider_id)
+            && kobbler_db::kids::discover_title_allowed(pool, &media_type, &provider_id)
                 .await
                 .unwrap_or(false))
     {
@@ -232,20 +232,20 @@ pub async fn list_watch_providers(
     let pool = &state.pool;
 
     // Get TMDB config
-    let tmdb_config = match crate::repositories::video_metadata_providers::list_enabled(pool).await
-    {
-        Ok(providers) => providers
-            .into_iter()
-            .find(|p| p.provider_type == "tmdb")
-            .map(|p| p.config),
-        Err(e) => {
-            return (
-                StatusCode::INTERNAL_SERVER_ERROR,
-                Json(json!({ "error": format!("Failed to query providers: {e}") })),
-            )
-                .into_response();
-        }
-    };
+    let tmdb_config =
+        match kobbler_db::repositories::video_metadata_providers::list_enabled(pool).await {
+            Ok(providers) => providers
+                .into_iter()
+                .find(|p| p.provider_type == "tmdb")
+                .map(|p| p.config),
+            Err(e) => {
+                return (
+                    StatusCode::INTERNAL_SERVER_ERROR,
+                    Json(json!({ "error": format!("Failed to query providers: {e}") })),
+                )
+                    .into_response();
+            }
+        };
 
     let config = match tmdb_config {
         Some(c) => c,
@@ -258,7 +258,7 @@ pub async fn list_watch_providers(
         }
     };
 
-    let client = crate::http::new_client();
+    let client = kobbler_core::http::new_client();
     let tmdb = crate::video_metadata::tmdb::TmdbProvider::from_config(client, &config);
 
     match tmdb.watch_providers_for_region(&region).await {
@@ -482,7 +482,7 @@ fn internal(msg: String) -> (StatusCode, Json<Value>) {
 pub(super) async fn ensure_discover_show(
     pool: &sqlx::PgPool,
     spec: &DiscoverShowSpec,
-) -> crate::repositories::Result<(Uuid, bool)> {
+) -> kobbler_db::repositories::Result<(Uuid, bool)> {
     let identifier_key = format!("{}_id", spec.provider);
     if let Some(show) =
         tv_shows::get_by_identifier(pool, &identifier_key, &spec.provider_id).await?

@@ -10,10 +10,10 @@ use tracing::warn;
 use uuid::Uuid;
 
 use crate::AppState;
-use crate::repositories::debrid_new_episodes;
 use crate::routes::helpers::build_kobload_client;
 use crate::streaming::download_lane::DownloadLane;
 use crate::streaming::download_meter::DownloadMeter;
+use kobbler_db::repositories::debrid_new_episodes;
 
 pub const DOWNLOAD_AHEAD_JOB: &str = "debrid_download_ahead";
 

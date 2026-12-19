@@ -70,7 +70,7 @@ async fn shelves_point_their_art_at_the_cache() {
             "identifiers": {}
         }],
     });
-    api::repositories::metadata_cache::set(
+    kobbler_db::repositories::metadata_cache::set(
         &server.pool,
         "discover",
         "trending_movies",

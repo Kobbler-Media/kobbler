@@ -1,7 +1,9 @@
 use crate::common::audiobooks::*;
 use crate::common::*;
-use api::repositories::audiobook_files::{self, AudiobookFileInput};
-use api::repositories::audiobook_transcripts::{self, TranscriptSegmentInput};
+use kobbler_db::repositories::audiobook_files;
+use kobbler_db::repositories::audiobook_files::AudiobookFileInput;
+use kobbler_db::repositories::audiobook_transcripts;
+use kobbler_db::repositories::audiobook_transcripts::TranscriptSegmentInput;
 use reqwest::StatusCode;
 use serde_json::{Value, json};
 use uuid::Uuid;

@@ -10,10 +10,10 @@ use serde::{Deserialize, Serialize};
 use uuid::Uuid;
 
 use crate::AppState;
-use crate::events::LibraryEvent;
-use crate::repositories::{devices, entitlements};
 use crate::routes::AuthUser;
-use crate::types::EntitlementScope;
+use kobbler_core::events::LibraryEvent;
+use kobbler_core::types::EntitlementScope;
+use kobbler_db::repositories::{devices, entitlements};
 
 use super::helpers::record_event;
 

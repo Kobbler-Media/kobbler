@@ -9,8 +9,8 @@ use axum::response::IntoResponse;
 use serde::Deserialize;
 
 use crate::AppState;
-use crate::repositories::plex_sync;
 use crate::routes::admin::plex::enqueue_sync;
+use kobbler_db::repositories::plex_sync;
 
 const SYNC_EVENTS: &[&str] = &["media.pause", "media.stop", "media.scrobble"];
 

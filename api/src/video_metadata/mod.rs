@@ -250,12 +250,12 @@ pub struct VideoProviderRegistry {
     factories: HashMap<&'static str, Box<dyn VideoProviderFactory>>,
     http_client: reqwest::Client,
     pool: PgPool,
-    cooldown: &'static crate::http::ProviderCooldown,
+    cooldown: &'static kobbler_core::http::ProviderCooldown,
 }
 
 impl VideoProviderRegistry {
     pub fn new(pool: PgPool) -> Self {
-        let http_client = crate::http::new_client();
+        let http_client = kobbler_core::http::new_client();
 
         let mut factories: HashMap<&'static str, Box<dyn VideoProviderFactory>> = HashMap::new();
 
@@ -269,7 +269,7 @@ impl VideoProviderRegistry {
         );
 
         // Register rate limits for all providers with the shared cooldown
-        let cooldown = crate::http::provider_cooldown();
+        let cooldown = kobbler_core::http::provider_cooldown();
         for factory in factories.values() {
             let info = factory.info();
             cooldown.register_rate_limit(info.id, info.requests_per_minute);
@@ -710,7 +710,7 @@ impl VideoProviderRegistry {
 
     /// Invalidate cached TV show detail and season entries for a specific provider/show.
     pub async fn invalidate_tv_show_cache(&self, provider_type: &str, provider_id: &str) {
-        use crate::repositories::metadata_cache;
+        use kobbler_db::repositories::metadata_cache;
         let detail_key = format!("video_tv_detail:{provider_type}:{provider_id}");
         let season_prefix = format!("video_season:{provider_type}:{provider_id}:");
         let _ = metadata_cache::delete_by_prefix(&self.pool, provider_type, &detail_key).await;
@@ -720,21 +720,21 @@ impl VideoProviderRegistry {
     /// Invalidate only the cached TV show detail (season list), preserving per-season event caches.
     /// Use this during enrichment to re-fetch the season list without re-fetching all events.
     pub async fn invalidate_tv_show_detail_cache(&self, provider_type: &str, provider_id: &str) {
-        use crate::repositories::metadata_cache;
+        use kobbler_db::repositories::metadata_cache;
         let detail_key = format!("video_tv_detail:{provider_type}:{provider_id}");
         let _ = metadata_cache::delete_by_prefix(&self.pool, provider_type, &detail_key).await;
     }
 
     /// Invalidate cached movie detail for a specific provider/movie.
     pub async fn invalidate_movie_cache(&self, provider_type: &str, provider_id: &str) {
-        use crate::repositories::metadata_cache;
+        use kobbler_db::repositories::metadata_cache;
         let key = format!("video_movie_detail:{provider_type}:{provider_id}");
         let _ = metadata_cache::delete_by_prefix(&self.pool, provider_type, &key).await;
     }
 
     /// Invalidate cached person detail and credits for a specific provider/person.
     pub async fn invalidate_person_cache(&self, provider_type: &str, provider_id: &str) {
-        use crate::repositories::metadata_cache;
+        use kobbler_db::repositories::metadata_cache;
         let detail_key = format!("video_person_detail:{provider_type}:{provider_id}");
         let credits_key = format!("video_person_credits:{provider_type}:{provider_id}");
         let _ = metadata_cache::delete_by_prefix(&self.pool, provider_type, &detail_key).await;
@@ -921,7 +921,7 @@ impl VideoProviderRegistry {
 
     /// Get all providers (for admin UI).
     pub async fn get_all_providers(&self) -> Vec<StoredVideoProvider> {
-        use crate::repositories::video_metadata_providers;
+        use kobbler_db::repositories::video_metadata_providers;
         match video_metadata_providers::list_all(&self.pool).await {
             Ok(providers) => providers
                 .into_iter()
@@ -948,7 +948,8 @@ impl VideoProviderRegistry {
         provider_id: uuid::Uuid,
         update: &UpdateVideoProviderRequest,
     ) -> Result<(), sqlx::Error> {
-        use crate::repositories::video_metadata_providers::{self, ProviderUpdate};
+        use kobbler_db::repositories::video_metadata_providers;
+        use kobbler_db::repositories::video_metadata_providers::ProviderUpdate;
 
         let repo_update = ProviderUpdate {
             enabled: update.enabled,
@@ -962,8 +963,10 @@ impl VideoProviderRegistry {
         video_metadata_providers::update_with_merge(&self.pool, provider_id, &repo_update)
             .await
             .map_err(|e| match e {
-                crate::repositories::RepositoryError::Database(e) => e,
-                crate::repositories::RepositoryError::Validation(msg) => sqlx::Error::Protocol(msg),
+                kobbler_db::repositories::RepositoryError::Database(e) => e,
+                kobbler_db::repositories::RepositoryError::Validation(msg) => {
+                    sqlx::Error::Protocol(msg)
+                }
             })?;
 
         Ok(())
@@ -1027,7 +1030,7 @@ impl VideoProviderRegistry {
     // ========================================================================
 
     async fn get_enabled_providers(&self) -> Vec<StoredVideoProvider> {
-        use crate::repositories::video_metadata_providers;
+        use kobbler_db::repositories::video_metadata_providers;
         match video_metadata_providers::list_enabled(&self.pool).await {
             Ok(providers) => providers
                 .into_iter()
@@ -1052,7 +1055,7 @@ impl VideoProviderRegistry {
         &self,
         provider_type: &str,
     ) -> Result<StoredVideoProvider, VideoProviderError> {
-        use crate::repositories::video_metadata_providers;
+        use kobbler_db::repositories::video_metadata_providers;
         let providers = video_metadata_providers::list_enabled(&self.pool)
             .await
             .map_err(|e| VideoProviderError::Other(format!("DB error: {e}")))?;
@@ -1089,7 +1092,7 @@ impl VideoProviderRegistry {
         F: FnOnce(Option<String>) -> Fut,
         Fut: std::future::Future<Output = Result<Revalidated<T>, VideoProviderError>>,
     {
-        use crate::repositories::metadata_cache as cache_repo;
+        use kobbler_db::repositories::metadata_cache as cache_repo;
 
         if let Ok(Some(cached)) = self.cache_get(provider_type, cache_key).await
             && let Ok(value) = serde_json::from_value::<T>(cached)
@@ -1145,7 +1148,7 @@ impl VideoProviderRegistry {
         provider_type: &str,
         cache_key: &str,
     ) -> Result<Option<serde_json::Value>, ()> {
-        use crate::repositories::metadata_cache as cache_repo;
+        use kobbler_db::repositories::metadata_cache as cache_repo;
         cache_repo::get(&self.pool, provider_type, cache_key)
             .await
             .map_err(|_| ())
@@ -1168,7 +1171,7 @@ impl VideoProviderRegistry {
         value: &serde_json::Value,
         ttl: time::Duration,
     ) -> Result<(), ()> {
-        use crate::repositories::metadata_cache as cache_repo;
+        use kobbler_db::repositories::metadata_cache as cache_repo;
         let expires_at = time::OffsetDateTime::now_utc() + ttl;
         cache_repo::set(&self.pool, provider_type, cache_key, value, expires_at)
             .await

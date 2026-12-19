@@ -7,9 +7,9 @@ use sqlx::Row;
 use uuid::Uuid;
 
 use crate::AppState;
-use crate::images::{ImageMap, endpoint_url};
 use crate::routes::AuthUser;
 use crate::routes::library::helpers::book_cover_url;
+use kobbler_db::images::{ImageMap, endpoint_url};
 
 // =============================================================================
 // Error Type
@@ -49,7 +49,7 @@ pub struct CalendarResponse {
 pub struct CalendarItem {
     pub id: Uuid,
     pub media_type: String,
-    #[serde(with = "crate::serde_date::date")]
+    #[serde(with = "kobbler_core::serde_date::date")]
     pub date: time::Date,
     pub title: String,
     pub subtitle: Option<String>,
@@ -142,8 +142,8 @@ async fn keep_kids_items(pool: &sqlx::PgPool, items: &mut Vec<CalendarItem>) -> 
         .filter(|i| is_episode(i))
         .map(|i| i.id)
         .collect();
-    let movies = crate::kids::allowed_movie_ids(pool, &movie_ids).await?;
-    let episodes = crate::kids::allowed_episode_ids(pool, &episode_ids).await?;
+    let movies = kobbler_db::kids::allowed_movie_ids(pool, &movie_ids).await?;
+    let episodes = kobbler_db::kids::allowed_episode_ids(pool, &episode_ids).await?;
     items.retain(|i| match i.media_type.as_str() {
         "movie" => movies.contains(&i.id),
         _ if is_episode(i) => episodes.contains(&i.id),

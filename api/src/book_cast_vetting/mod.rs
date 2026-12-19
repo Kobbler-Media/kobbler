@@ -15,11 +15,11 @@ use serde::Serialize;
 use uuid::Uuid;
 
 use crate::book_cast::quotes;
-use crate::repositories::book_cast_vetting::{CastVoice, VettingCharacter};
-use crate::repositories::book_casts::{CastChapter, CastLine};
-use crate::repositories::user_voice_presets::UserVoicePreset;
 use crate::tts::TtsParams;
 use crate::tts::timeline::Voice;
+use kobbler_db::repositories::book_cast_vetting::{CastVoice, VettingCharacter};
+use kobbler_db::repositories::book_casts::{CastChapter, CastLine};
+use kobbler_db::repositories::user_voice_presets::UserVoicePreset;
 
 /// The voice description a delivery cue rides on when a take is rendered
 /// from the description rather than an approved clone.

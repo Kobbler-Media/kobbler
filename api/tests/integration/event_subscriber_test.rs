@@ -1,13 +1,13 @@
 //! The shared `LibraryEvent` subscriber loop.
 //!
-//! No database, no HTTP: this drives `api::events::run_subscriber` directly over a
+//! No database, no HTTP: this drives `kobbler_core::events::run_subscriber` directly over a
 //! real broadcast channel, because the failure it guards against — a burst of events
 //! silently ending a long-lived subscriber — is a property of the loop alone.
 
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
-use api::events::{LibraryEvent, run_subscriber};
+use kobbler_core::events::{LibraryEvent, run_subscriber};
 use tokio::sync::broadcast;
 use uuid::Uuid;
 

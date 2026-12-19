@@ -1,5 +1,6 @@
 use crate::common::*;
-use api::repositories::audiobook_transcripts::{self, TranscriptState};
+use kobbler_db::repositories::audiobook_transcripts;
+use kobbler_db::repositories::audiobook_transcripts::TranscriptState;
 use serde_json::json;
 use uuid::Uuid;
 
@@ -236,7 +237,8 @@ async fn test_transcript_state_by_config_tag() {
 
 #[tokio::test]
 async fn test_transcript_transaction_atomicity() {
-    use api::repositories::audiobook_transcripts::{self, TranscriptSegmentInput, get_for_file};
+    use kobbler_db::repositories::audiobook_transcripts;
+    use kobbler_db::repositories::audiobook_transcripts::{TranscriptSegmentInput, get_for_file};
 
     let server = TestServer::start_api_only().await;
 

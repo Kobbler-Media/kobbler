@@ -149,7 +149,7 @@ impl SyncProviderRegistry {
 
     /// Create a registry with custom base URLs (for testing with mock servers)
     pub fn with_urls(urls: SyncProviderUrls) -> Self {
-        let http_client = crate::http::new_client();
+        let http_client = kobbler_core::http::new_client();
 
         let mut factories: HashMap<&'static str, Box<dyn SyncProviderFactory>> = HashMap::new();
 

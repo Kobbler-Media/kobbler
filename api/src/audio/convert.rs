@@ -7,7 +7,7 @@ use std::path::{Path, PathBuf};
 
 use tracing::info;
 
-use crate::repositories::audiobook_chapters::ChapterInput;
+use kobbler_db::repositories::audiobook_chapters::ChapterInput;
 
 /// Errors from audiobook conversion.
 #[derive(Debug, thiserror::Error)]

@@ -7,15 +7,16 @@
 //! Enqueued by media_root_match (on auto-add) and media_root_enrich (catch-up).
 
 use crate::convert::EbookMeta;
-use crate::images::{self, ImageEntry, ImageMap, ImageType};
 use crate::jobs::worker::JobHandler;
 use crate::metadata::{MetadataQuery, ProviderRegistry};
 use crate::queue::{JobError, JobResult};
-use crate::repositories::{
+use crate::sidecar::images::DiscoveredImage;
+use kobbler_db::images;
+use kobbler_db::images::{ImageEntry, ImageMap, ImageType};
+use kobbler_db::repositories::{
     audiobook_chapters, audiobook_files, authors, book_files, book_series, books, media_root_files,
     metadata_providers, series,
 };
-use crate::sidecar::images::DiscoveredImage;
 
 use async_trait::async_trait;
 use nats_jobs::Publisher;
@@ -38,8 +39,8 @@ pub struct BookEnrichHandler {
     pool: PgPool,
     nats: Publisher,
     storage_root: String,
-    library_events: tokio::sync::broadcast::Sender<crate::LibraryEvent>,
-    runtime_config: crate::RuntimeConfigManager,
+    library_events: tokio::sync::broadcast::Sender<kobbler_core::events::LibraryEvent>,
+    runtime_config: kobbler_core::runtime_config::RuntimeConfigManager,
 }
 
 impl BookEnrichHandler {
@@ -47,8 +48,8 @@ impl BookEnrichHandler {
         pool: PgPool,
         nats: Publisher,
         storage_root: String,
-        library_events: tokio::sync::broadcast::Sender<crate::LibraryEvent>,
-        runtime_config: crate::RuntimeConfigManager,
+        library_events: tokio::sync::broadcast::Sender<kobbler_core::events::LibraryEvent>,
+        runtime_config: kobbler_core::runtime_config::RuntimeConfigManager,
     ) -> Self {
         Self {
             pool,
@@ -129,7 +130,9 @@ impl JobHandler for BookEnrichHandler {
         // Broadcast update event for SSE
         let _ = self
             .library_events
-            .send(crate::LibraryEvent::library_updated(Some(payload.book_id)));
+            .send(kobbler_core::events::LibraryEvent::library_updated(Some(
+                payload.book_id,
+            )));
 
         info!(
             job_id = %job_id,

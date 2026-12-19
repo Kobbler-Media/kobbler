@@ -704,12 +704,12 @@ async fn test_rating_change_does_not_trigger_resync() {
     assert_sync_contains_book(&items, book);
 
     // Update only rating (simulates Hardcover float drift during author_sync_check)
-    let update = api::repositories::books::BookUpdate {
+    let update = kobbler_db::repositories::books::BookUpdate {
         rating: Some(4.25489396411093),
         rating_count: Some(1226),
         ..Default::default()
     };
-    api::repositories::books::update(&server.pool, book, update)
+    kobbler_db::repositories::books::update(&server.pool, book, update)
         .await
         .unwrap();
 
@@ -742,12 +742,12 @@ async fn test_title_change_triggers_resync_despite_rating() {
     assert_sync_contains_book(&items, book);
 
     // Update title AND rating
-    let update = api::repositories::books::BookUpdate {
+    let update = kobbler_db::repositories::books::BookUpdate {
         title: Some("Updated Title".to_string()),
         rating: Some(4.5),
         ..Default::default()
     };
-    api::repositories::books::update(&server.pool, book, update)
+    kobbler_db::repositories::books::update(&server.pool, book, update)
         .await
         .unwrap();
 

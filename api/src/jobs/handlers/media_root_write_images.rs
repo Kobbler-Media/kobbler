@@ -4,12 +4,12 @@
 //! using conventional filenames (poster.jpg, fanart.jpg, cover.jpg, etc.).
 //! Does not overwrite existing files.
 
-use crate::images::{ImageMap, ImageType};
 use crate::jobs::worker::JobHandler;
 use crate::queue::{JobError, JobResult};
-use crate::repositories::{media_root_files, media_roots};
 use crate::sidecar::images as sidecar_images;
 use async_trait::async_trait;
+use kobbler_db::images::{ImageMap, ImageType};
+use kobbler_db::repositories::{media_root_files, media_roots};
 use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
 use sqlx::PgPool;

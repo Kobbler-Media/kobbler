@@ -3,15 +3,15 @@
 //! Transcribes all audio files for a book via the configured STT service, storing
 //! timestamped text segments in the `audiobook_transcripts` table.
 
-use crate::RuntimeConfigManager;
 use crate::audio::stt;
-use crate::enrichment_config::stt_config_tag;
-use crate::gpu::GpuLock;
 use crate::jobs::worker::JobHandler;
 use crate::queue::JobResult;
-use crate::repositories::audiobook_transcripts::{TranscriptSegmentInput, TranscriptState};
-use crate::repositories::{audiobook_files, audiobook_transcripts, ebook_segments};
 use crate::search::SearchBackend;
+use kobbler_core::enrichment_config::stt_config_tag;
+use kobbler_core::gpu::GpuLock;
+use kobbler_core::runtime_config::RuntimeConfigManager;
+use kobbler_db::repositories::audiobook_transcripts::{TranscriptSegmentInput, TranscriptState};
+use kobbler_db::repositories::{audiobook_files, audiobook_transcripts, ebook_segments};
 
 use super::progress::{JobEvents, Progress};
 use async_trait::async_trait;

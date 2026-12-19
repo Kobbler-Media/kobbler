@@ -6,8 +6,8 @@
 use crate::audio::convert::{create_mp3z, split_to_mp3_chapters};
 use crate::jobs::worker::JobHandler;
 use crate::queue::{JobError, JobResult};
-use crate::repositories::{audiobook_chapters, book_files};
 use async_trait::async_trait;
+use kobbler_db::repositories::{audiobook_chapters, book_files};
 use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
 use sqlx::PgPool;

@@ -1,10 +1,11 @@
 use uuid::Uuid;
 
 use super::{FileFate, Outcome, files, forget_watchlist, record_deleted};
+use crate::AppState;
 use crate::media_cache::episode_cache::MediaKind;
-use crate::repositories::storage_usage::LibraryKind;
-use crate::repositories::{Result, movie_files, movies};
-use crate::{AppState, LibraryEvent};
+use kobbler_core::events::LibraryEvent;
+use kobbler_db::repositories::storage_usage::LibraryKind;
+use kobbler_db::repositories::{Result, movie_files, movies};
 
 pub async fn delete(state: &AppState, user_id: Uuid, id: Uuid, fate: FileFate) -> Result<Outcome> {
     let Some(movie) = movies::get(&state.pool, id).await? else {

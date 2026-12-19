@@ -13,7 +13,7 @@ use tokio_util::sync::CancellationToken;
 use tracing::{info, warn};
 use uuid::Uuid;
 
-use crate::repositories::livetv_recordings;
+use kobbler_db::repositories::livetv_recordings;
 
 /// Longer than the live buffer's 1 s: nothing here is chasing first-frame
 /// latency, and four-second segments quarter the playlist and directory churn
@@ -29,9 +29,9 @@ pub const RESUME_STALE_SECS: i64 = 90;
 /// operator actually has.
 pub async fn recording_root(
     pool: &sqlx::PgPool,
-    config: &crate::Config,
-    runtime: &crate::runtime_config::RuntimeConfig,
-) -> crate::repositories::Result<PathBuf> {
+    config: &kobbler_core::config::Config,
+    runtime: &kobbler_core::runtime_config::RuntimeConfig,
+) -> kobbler_db::repositories::Result<PathBuf> {
     if let Some(path) = runtime
         .livetv_recording_path
         .as_deref()
@@ -40,7 +40,7 @@ pub async fn recording_root(
     {
         return Ok(PathBuf::from(path));
     }
-    let iptv = crate::repositories::iptv_recordings::get_recording_path(pool).await?;
+    let iptv = kobbler_db::repositories::iptv_recordings::get_recording_path(pool).await?;
     Ok(iptv
         .as_deref()
         .map(str::trim)
@@ -202,7 +202,7 @@ fn spawn_feeder(
 ) {
     tokio::spawn(async move {
         use futures::StreamExt;
-        let http = crate::http::new_client();
+        let http = kobbler_core::http::new_client();
         let mut attempt = 0usize;
         loop {
             if cancel.is_cancelled() {
@@ -421,7 +421,7 @@ pub struct ReconcileReport {
 pub async fn reconcile_on_boot(
     pool: &sqlx::PgPool,
     publisher: &nats_jobs::Publisher,
-) -> Result<ReconcileReport, crate::repositories::RepositoryError> {
+) -> Result<ReconcileReport, kobbler_db::repositories::RepositoryError> {
     let now = OffsetDateTime::now_utc();
     let mut report = ReconcileReport::default();
     livetv_recordings::release_recording_claims(pool, RESUME_STALE_SECS).await?;

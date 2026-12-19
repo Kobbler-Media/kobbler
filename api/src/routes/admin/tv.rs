@@ -17,20 +17,10 @@ use uuid::Uuid;
 use tracing::{info, warn};
 
 use crate::AppState;
-use crate::LibraryEvent;
-use crate::file_link_mode::{AcquireQuery, FileLinkMode};
-use crate::images::{self, ImageEntry, endpoint_url, source_url};
-use crate::kids::Title;
 use crate::kobload::CreateDownloadRequest as KobloadDownloadRequest;
 use crate::library_delete::{FileFate, Outcome, delete_title};
 use crate::queue as jobs;
 use crate::queue::JobContext;
-use crate::repositories::storage_usage::{LibraryKind, StorageUsage};
-use crate::repositories::{
-    PaginationDirection, audio_tracks, debrid_new_episodes, external_subtitles, listed_lengths,
-    media_roots, storage_usage, subtitle_tracks, tv_episode_files, tv_episodes, tv_seasons,
-    tv_show_ratings, tv_shows, tv_watch_states, wanted_attempts,
-};
 use crate::routes::admin::file_copy::{EpisodeFileSummary, episode_file_summaries, release_title};
 use crate::routes::helpers::build_kobload_client;
 use crate::routes::library::helpers::{NameCursor, encode_name_cursor, paginated_window};
@@ -40,6 +30,17 @@ use crate::routes::{AuthUser, PlaybackAuth};
 use crate::sport_want::{EventWant, event_want};
 use crate::streaming::language::{Named, named};
 use crate::video_metadata::VideoProviderRegistry;
+use kobbler_core::events::LibraryEvent;
+use kobbler_core::file_link_mode::{AcquireQuery, FileLinkMode};
+use kobbler_db::images;
+use kobbler_db::images::{ImageEntry, endpoint_url, source_url};
+use kobbler_db::kids::Title;
+use kobbler_db::repositories::storage_usage::{LibraryKind, StorageUsage};
+use kobbler_db::repositories::{
+    PaginationDirection, audio_tracks, debrid_new_episodes, external_subtitles, listed_lengths,
+    media_roots, storage_usage, subtitle_tracks, tv_episode_files, tv_episodes, tv_seasons,
+    tv_show_ratings, tv_shows, tv_watch_states, wanted_attempts,
+};
 
 // =============================================================================
 // Error Type
@@ -64,11 +65,13 @@ impl IntoResponse for AppError {
     }
 }
 
-impl From<crate::kids::Hidden> for AppError {
-    fn from(hidden: crate::kids::Hidden) -> Self {
+impl From<kobbler_db::kids::Hidden> for AppError {
+    fn from(hidden: kobbler_db::kids::Hidden) -> Self {
         match hidden {
-            crate::kids::Hidden::Blocked(missing) => AppError::NotFound(missing.into()),
-            crate::kids::Hidden::Db(e) => AppError::Internal(format!("Failed to check title: {e}")),
+            kobbler_db::kids::Hidden::Blocked(missing) => AppError::NotFound(missing.into()),
+            kobbler_db::kids::Hidden::Db(e) => {
+                AppError::Internal(format!("Failed to check title: {e}"))
+            }
         }
     }
 }
@@ -146,11 +149,11 @@ struct ShowDetailResponse {
     alternate_titles: Vec<String>,
     content_category: String,
     sport_metadata: Option<serde_json::Value>,
-    #[serde(with = "crate::serde_date::option_date")]
+    #[serde(with = "kobbler_core::serde_date::option_date")]
     first_aired: Option<time::Date>,
-    #[serde(with = "crate::serde_date::option_date")]
+    #[serde(with = "kobbler_core::serde_date::option_date")]
     last_aired: Option<time::Date>,
-    #[serde(with = "crate::serde_date::option_date")]
+    #[serde(with = "kobbler_core::serde_date::option_date")]
     next_airing: Option<time::Date>,
     runtime: Option<i32>,
     total_episode_count: Option<i32>,
@@ -177,7 +180,7 @@ struct SeasonResponse {
     title: Option<String>,
     description: Option<String>,
     poster_url: Option<String>,
-    #[serde(with = "crate::serde_date::option_date")]
+    #[serde(with = "kobbler_core::serde_date::option_date")]
     air_date: Option<time::Date>,
     episode_count: Option<i32>,
     is_special: bool,
@@ -196,7 +199,7 @@ struct EpisodeResponse {
     title: Option<String>,
     description: Option<String>,
     still_url: Option<String>,
-    #[serde(with = "crate::serde_date::option_date")]
+    #[serde(with = "kobbler_core::serde_date::option_date")]
     air_date: Option<time::Date>,
     /// Absent when the provider only publishes the broadcast day, which is the
     /// common case: TMDB has no air time at all. Callers must not invent one.
@@ -267,7 +270,7 @@ pub struct CreateShowRequest {
     pub quality_profile_id: Option<Uuid>,
     pub preferred_languages: Option<Vec<String>>,
     pub media_root_id: Option<Uuid>,
-    #[serde(default, with = "crate::serde_date::option_date")]
+    #[serde(default, with = "kobbler_core::serde_date::option_date")]
     pub first_aired: Option<time::Date>,
     pub runtime: Option<i32>,
 }
@@ -276,7 +279,7 @@ pub struct CreateShowRequest {
 pub struct UpdateShowRequest {
     /// Whether a Kids profile may see this title regardless of its rating; `null` defers
     /// to the rating again. Admin only.
-    #[serde(default, deserialize_with = "crate::serde_patch::double_option")]
+    #[serde(default, deserialize_with = "kobbler_core::serde_patch::double_option")]
     pub kids_override: Option<Option<bool>>,
     pub title: Option<String>,
     pub sort_title: Option<String>,
@@ -293,11 +296,11 @@ pub struct UpdateShowRequest {
     pub rating_count: Option<i32>,
     pub content_rating: Option<String>,
     pub network: Option<String>,
-    #[serde(default, with = "crate::serde_date::option_date")]
+    #[serde(default, with = "kobbler_core::serde_date::option_date")]
     pub first_aired: Option<time::Date>,
-    #[serde(default, with = "crate::serde_date::option_date")]
+    #[serde(default, with = "kobbler_core::serde_date::option_date")]
     pub last_aired: Option<time::Date>,
-    #[serde(default, with = "crate::serde_date::option_date")]
+    #[serde(default, with = "kobbler_core::serde_date::option_date")]
     pub next_airing: Option<time::Date>,
     pub runtime: Option<i32>,
     pub total_episode_count: Option<i32>,
@@ -826,7 +829,7 @@ pub async fn get_show(
     )
     .await?;
     response.in_watchlist =
-        crate::repositories::watchlist::contains(&state.pool, auth.user_id, "show", id)
+        kobbler_db::repositories::watchlist::contains(&state.pool, auth.user_id, "show", id)
             .await
             .unwrap_or(false);
 
@@ -1255,7 +1258,8 @@ pub async fn get_season(
         .await
         .map_err(|e| AppError::Internal(format!("Failed to get season: {e}")))?
         .ok_or_else(|| AppError::NotFound("Season not found".into()))?;
-    crate::kids::require_visible(&state.pool, auth.is_kids, Title::Show(season.show_id)).await?;
+    kobbler_db::kids::require_visible(&state.pool, auth.is_kids, Title::Show(season.show_id))
+        .await?;
 
     let episodes = tv_episodes::list_by_season(&state.pool, id)
         .await
@@ -1501,7 +1505,7 @@ pub async fn get_episode(
         .await
         .map_err(|e| AppError::Internal(format!("Failed to get episode: {e}")))?
         .ok_or_else(|| AppError::NotFound("Episode not found".into()))?;
-    crate::kids::require_visible(&state.pool, auth.is_kids, Title::Episode(id)).await?;
+    kobbler_db::kids::require_visible(&state.pool, auth.is_kids, Title::Episode(id)).await?;
 
     let mut response = episode_row_to_response(episode);
     attach_file_summaries(&state.pool, std::iter::once(&mut response)).await?;
@@ -1519,7 +1523,8 @@ pub async fn next_episode(
     Path(episode_id): Path<Uuid>,
 ) -> impl IntoResponse {
     if let Err(hidden) =
-        crate::kids::require_visible(&state.pool, auth.is_kids, Title::Episode(episode_id)).await
+        kobbler_db::kids::require_visible(&state.pool, auth.is_kids, Title::Episode(episode_id))
+            .await
     {
         return hidden.into_response();
     }
@@ -1543,7 +1548,7 @@ pub struct UpdateEpisodeRequest {
     pub title: Option<String>,
     pub description: Option<String>,
     pub still_url: Option<String>,
-    #[serde(default, with = "crate::serde_date::option_date")]
+    #[serde(default, with = "kobbler_core::serde_date::option_date")]
     pub air_date: Option<time::Date>,
     pub runtime: Option<i32>,
 }
@@ -1704,7 +1709,7 @@ pub async fn list_episode_files(
     auth: AuthUser,
     Path(id): Path<Uuid>,
 ) -> Result<impl IntoResponse, AppError> {
-    crate::kids::require_visible(&state.pool, auth.is_kids, Title::Episode(id)).await?;
+    kobbler_db::kids::require_visible(&state.pool, auth.is_kids, Title::Episode(id)).await?;
     let files = tv_episode_files::list_by_episode(&state.pool, id)
         .await
         .map_err(|e| AppError::Internal(format!("Failed to list episode files: {e}")))?;
@@ -1789,7 +1794,7 @@ pub async fn add_episode_file(
     let replaced = tv_episode_files::link_episodes(&state.pool, file_id, &[episode_id])
         .await
         .map_err(|e| AppError::Internal(format!("Failed to link episode file: {e}")))?;
-    crate::repositories::cleanup_replaced_files(&replaced).await;
+    kobbler_db::repositories::cleanup_replaced_files(&replaced).await;
 
     // Enqueue media probe job to populate video metadata via ffprobe
     let probe_display =
@@ -1826,7 +1831,7 @@ pub async fn add_episode_file(
 /// junction and sweeps the rows separately.
 async fn purge_file_artifacts(state: &AppState, files: &[tv_episode_files::FilePathEntry]) {
     let paths: Vec<String> = files.iter().map(|f| f.file_path.clone()).collect();
-    crate::repositories::cleanup_replaced_files(&paths).await;
+    kobbler_db::repositories::cleanup_replaced_files(&paths).await;
     let ids: Vec<Uuid> = files.iter().map(|f| f.id).collect();
     crate::library_delete::forget_episode_files(&state.config.storage_root, &ids).await;
 }
@@ -1945,7 +1950,7 @@ pub async fn get_watch_state(
     auth: PlaybackAuth,
     Path(id): Path<Uuid>,
 ) -> Result<impl IntoResponse, AppError> {
-    crate::kids::require_visible(&state.pool, auth.is_kids, Title::Episode(id)).await?;
+    kobbler_db::kids::require_visible(&state.pool, auth.is_kids, Title::Episode(id)).await?;
     let user_id = auth.user_id;
 
     let ws = tv_watch_states::get(&state.pool, id, user_id)
@@ -2240,7 +2245,7 @@ pub struct CreateSeasonRequest {
     pub season_sort_order: i32,
     pub title: Option<String>,
     pub description: Option<String>,
-    #[serde(default, with = "crate::serde_date::option_date")]
+    #[serde(default, with = "kobbler_core::serde_date::option_date")]
     pub air_date: Option<time::Date>,
     pub episode_count: Option<i32>,
     pub is_special: Option<bool>,
@@ -2299,7 +2304,7 @@ pub struct UpdateSeasonRequest {
     pub title: Option<String>,
     pub description: Option<String>,
     pub poster_url: Option<String>,
-    #[serde(default, with = "crate::serde_date::option_date")]
+    #[serde(default, with = "kobbler_core::serde_date::option_date")]
     pub air_date: Option<time::Date>,
     pub episode_count: Option<i32>,
     pub is_special: Option<bool>,
@@ -2400,9 +2405,9 @@ pub async fn delete_season(
 
     // Best-effort cleanup of physical files and thumbnails
     let file_paths: Vec<String> = file_entries.iter().map(|f| f.file_path.clone()).collect();
-    crate::repositories::cleanup_replaced_files(&file_paths).await;
+    kobbler_db::repositories::cleanup_replaced_files(&file_paths).await;
     for entry in &file_entries {
-        crate::repositories::cleanup_thumbnail_dir(&state.config.storage_root, entry.id).await;
+        kobbler_db::repositories::cleanup_thumbnail_dir(&state.config.storage_root, entry.id).await;
     }
 
     Ok(StatusCode::NO_CONTENT)
@@ -2418,7 +2423,7 @@ pub struct CreateEpisodeRequest {
     pub episode_sort_order: i32,
     pub title: Option<String>,
     pub description: Option<String>,
-    #[serde(default, with = "crate::serde_date::option_date")]
+    #[serde(default, with = "kobbler_core::serde_date::option_date")]
     pub air_date: Option<time::Date>,
     pub runtime: Option<i32>,
 }
@@ -2803,9 +2808,9 @@ pub async fn upload_season_poster(
         .map_err(|e| AppError::Internal(format!("Failed to get season: {e}")))?
         .ok_or_else(|| AppError::NotFound("Season not found".into()))?;
 
-    crate::images::save_image_bytes(
+    kobbler_db::images::save_image_bytes(
         &state.config.storage_root,
-        crate::images::ImageType::SeasonPoster,
+        kobbler_db::images::ImageType::SeasonPoster,
         id,
         &body,
     )
@@ -2822,7 +2827,7 @@ pub async fn get_season_poster(
     State(state): State<AppState>,
     Path(id): Path<Uuid>,
 ) -> Result<impl IntoResponse, AppError> {
-    use crate::images::{ImageType, cache_image, cached_image_exists, load_cached_image};
+    use kobbler_db::images::{ImageType, cache_image, cached_image_exists, load_cached_image};
 
     let image_type = ImageType::SeasonPoster;
 
@@ -2834,7 +2839,7 @@ pub async fn get_season_poster(
             [
                 (
                     axum::http::header::CONTENT_TYPE,
-                    crate::images::detect_content_type(&bytes),
+                    kobbler_db::images::detect_content_type(&bytes),
                 ),
                 (axum::http::header::CACHE_CONTROL, "public, max-age=86400"),
             ],
@@ -2860,7 +2865,7 @@ pub async fn get_season_poster(
             [
                 (
                     axum::http::header::CONTENT_TYPE,
-                    crate::images::detect_content_type(&bytes),
+                    kobbler_db::images::detect_content_type(&bytes),
                 ),
                 (axum::http::header::CACHE_CONTROL, "public, max-age=86400"),
             ],
@@ -2889,9 +2894,9 @@ pub async fn upload_show_poster(
         .map_err(|e| AppError::Internal(format!("Failed to get show: {e}")))?
         .ok_or_else(|| AppError::NotFound("Show not found".into()))?;
 
-    crate::images::save_image_bytes(
+    kobbler_db::images::save_image_bytes(
         &state.config.storage_root,
-        crate::images::ImageType::TvShowPoster,
+        kobbler_db::images::ImageType::TvShowPoster,
         id,
         &body,
     )
@@ -3110,9 +3115,9 @@ pub async fn upload_episode_still(
         .map_err(|e| AppError::Internal(format!("Failed to get episode: {e}")))?
         .ok_or_else(|| AppError::NotFound("Episode not found".into()))?;
 
-    crate::images::save_image_bytes(
+    kobbler_db::images::save_image_bytes(
         &state.config.storage_root,
-        crate::images::ImageType::EpisodeStill,
+        kobbler_db::images::ImageType::EpisodeStill,
         id,
         &body,
     )
@@ -3129,7 +3134,7 @@ pub async fn get_episode_still(
     State(state): State<AppState>,
     Path(id): Path<Uuid>,
 ) -> Result<impl IntoResponse, AppError> {
-    use crate::images::{ImageType, cache_image, cached_image_exists, load_cached_image};
+    use kobbler_db::images::{ImageType, cache_image, cached_image_exists, load_cached_image};
 
     let image_type = ImageType::EpisodeStill;
 
@@ -3141,7 +3146,7 @@ pub async fn get_episode_still(
             [
                 (
                     axum::http::header::CONTENT_TYPE,
-                    crate::images::detect_content_type(&bytes),
+                    kobbler_db::images::detect_content_type(&bytes),
                 ),
                 (axum::http::header::CACHE_CONTROL, "public, max-age=86400"),
             ],
@@ -3167,7 +3172,7 @@ pub async fn get_episode_still(
             [
                 (
                     axum::http::header::CONTENT_TYPE,
-                    crate::images::detect_content_type(&bytes),
+                    kobbler_db::images::detect_content_type(&bytes),
                 ),
                 (axum::http::header::CACHE_CONTROL, "public, max-age=86400"),
             ],
@@ -3266,7 +3271,7 @@ pub async fn available_letters(
     // The index knows neither the Kids rule nor these filters; only the bare bar can come from it.
     if filters.kids_only
         || filters.status.is_some()
-        || crate::repositories::genre_filter(filters.genre.as_deref()).is_some()
+        || kobbler_db::repositories::genre_filter(filters.genre.as_deref()).is_some()
     {
         return Ok(Json(AvailableLettersResponse {
             letters: from_sql().await?,
@@ -3314,7 +3319,7 @@ pub async fn get_show_rating(
     auth: AuthUser,
     Path(id): Path<Uuid>,
 ) -> Result<impl IntoResponse, AppError> {
-    crate::kids::require_visible(&state.pool, auth.is_kids, Title::Show(id)).await?;
+    kobbler_db::kids::require_visible(&state.pool, auth.is_kids, Title::Show(id)).await?;
     let user_id = auth.user_id;
 
     let rating_row = tv_show_ratings::get(&state.pool, id, user_id)
@@ -3395,7 +3400,8 @@ pub async fn get_episode_tracks(
         .await
         .map_err(|e| AppError::Internal(format!("Failed to get episode: {e}")))?
         .ok_or_else(|| AppError::NotFound("Episode not found".into()))?;
-    crate::kids::require_visible(&state.pool, auth.is_kids, Title::Episode(episode_id)).await?;
+    kobbler_db::kids::require_visible(&state.pool, auth.is_kids, Title::Episode(episode_id))
+        .await?;
 
     let files = tv_episode_files::list_by_episode(&state.pool, episode_id)
         .await
@@ -3515,7 +3521,7 @@ pub async fn search_episode_releases(
     Query(query): Query<EpisodeReleasesQuery>,
 ) -> impl IntoResponse {
     if let Err(hidden) =
-        crate::kids::require_visible(&state.pool, auth.is_kids, Title::Episode(id)).await
+        kobbler_db::kids::require_visible(&state.pool, auth.is_kids, Title::Episode(id)).await
     {
         return hidden.into_response();
     }
@@ -3739,7 +3745,7 @@ pub async fn queue_episode_release(
         payload.source.clone()
     };
 
-    let metadata = crate::file_link_mode::tag_metadata(
+    let metadata = kobbler_core::file_link_mode::tag_metadata(
         json!({
             "episode_id": id,
             "show_id": show.id,
@@ -4230,7 +4236,7 @@ pub async fn genres(
 
 /// Debrid downloads of deleted episodes, and what was analysed from them.
 async fn forget_debrid_files(state: &AppState, episode_ids: &[Uuid]) {
-    let ids = match crate::repositories::debrid_files::delete_for_media(
+    let ids = match kobbler_db::repositories::debrid_files::delete_for_media(
         &state.pool,
         "episode",
         episode_ids,

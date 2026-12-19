@@ -8,9 +8,9 @@ use std::path::Path;
 use time::OffsetDateTime;
 use uuid::Uuid;
 
-use crate::file_link_mode::FileLinkMode;
 use crate::livetv::matching::{self, Match, MatchInput};
-use crate::repositories::{
+use kobbler_core::file_link_mode::FileLinkMode;
+use kobbler_db::repositories::{
     RepositoryError, livetv_channels, livetv_guide, livetv_recordings, movie_files,
     tv_episode_files,
 };

@@ -14,8 +14,9 @@ use uuid::Uuid;
 
 use crate::jobs::worker::JobHandler;
 use crate::queue::JobResult;
-use crate::repositories::{audiobook_transcripts, cross_format_sync, ebook_segments};
-use crate::sync::align::{self, AudioSegment, EbookTextSegment};
+use kobbler_core::sync::align;
+use kobbler_core::sync::align::{AudioSegment, EbookTextSegment};
+use kobbler_db::repositories::{audiobook_transcripts, cross_format_sync, ebook_segments};
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct CrossFormatSyncPayload {

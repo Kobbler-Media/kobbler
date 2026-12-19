@@ -9,9 +9,9 @@ use uuid::Uuid;
 
 use crate::AppState;
 use crate::routes::AuthUser;
-use crate::secret_mask;
 use crate::subtitle_providers::types::{SubtitleCapability, SubtitleConfigFieldType};
 use crate::subtitle_providers::{SubtitleProviderRegistry, UpdateSubtitleProviderRequest};
+use kobbler_core::secret_mask;
 
 // ============================================================================
 // Provider Response Types

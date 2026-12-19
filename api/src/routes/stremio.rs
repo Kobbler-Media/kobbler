@@ -241,9 +241,9 @@ pub(super) async fn arrange(
     }
     (on_disk, warm)
 }
-use crate::release_dates;
-use crate::repositories::listed_lengths;
 use crate::video_metadata::VideoProviderRegistry;
+use kobbler_core::release_dates;
+use kobbler_db::repositories::listed_lengths;
 
 // =============================================================================
 // Stremio Protocol Types
@@ -317,7 +317,7 @@ fn stremio_capabilities() -> crate::streaming::decision::ClientCapabilities {
 
 /// The library movie or episode a Stremio id names, when the library has it.
 pub(super) async fn library_target(
-    pool: &crate::DbPool,
+    pool: &kobbler_db::db::DbPool,
     media_type: &str,
     id: &str,
 ) -> (Option<Uuid>, Option<Uuid>) {
@@ -389,7 +389,7 @@ fn fallbacks<'a>(options: impl IntoIterator<Item = &'a StreamOption>) -> Vec<Str
         .collect()
 }
 
-async fn validate_stremio_key(pool: &crate::DbPool, api_key: &str) -> Option<Uuid> {
+async fn validate_stremio_key(pool: &kobbler_db::db::DbPool, api_key: &str) -> Option<Uuid> {
     sqlx::query_scalar!(
         r#"SELECT user_id FROM stremio_api_keys WHERE api_key = $1"#,
         api_key,
@@ -634,7 +634,7 @@ async fn record_play(
     let Some(stremio_id) = stremio_id else {
         return;
     };
-    if let Err(e) = crate::repositories::stremio_plays::record(
+    if let Err(e) = kobbler_db::repositories::stremio_plays::record(
         &state.pool,
         option_id,
         stremio_id,
@@ -654,7 +654,7 @@ async fn played_before(
     stremio_id: Option<&str>,
 ) -> Option<StreamOption> {
     let session =
-        crate::repositories::stremio_plays::session_of(&state.pool, option_id, stremio_id?)
+        kobbler_db::repositories::stremio_plays::session_of(&state.pool, option_id, stremio_id?)
             .await
             .ok()??;
     let option = crate::routes::admin::stream_local::session_option(state, session)
@@ -1023,8 +1023,8 @@ async fn build_series_search(
         };
         let (season_premiere, absolute) = match &ep {
             Some(e) => (
-                crate::repositories::tv_seasons::premiere(&state.pool, e.season_id).await,
-                crate::repositories::tv_episodes::absolute_numbers(&state.pool, s.id)
+                kobbler_db::repositories::tv_seasons::premiere(&state.pool, e.season_id).await,
+                kobbler_db::repositories::tv_episodes::absolute_numbers(&state.pool, s.id)
                     .await
                     .ok()
                     .and_then(|all| all.get(&e.id).copied()),
@@ -1125,7 +1125,7 @@ async fn resolve_imdb_movie(
     }
 
     // Fallback: Cinemeta (Stremio's own metadata service)
-    let http_client = crate::http::new_client();
+    let http_client = kobbler_core::http::new_client();
     let cinemeta = crate::video_metadata::cinemeta::CinemetaClient::new(http_client);
     if let Ok(result) = cinemeta.lookup_movie(imdb_id).await {
         let identifiers = nats_jobs::MovieIdentifiers {
@@ -1280,7 +1280,7 @@ async fn resolve_imdb_tv_episode(
     }
 
     // Fallback: TVMaze IMDB lookup
-    let http_client = crate::http::new_client();
+    let http_client = kobbler_core::http::new_client();
     let tvmaze = crate::video_metadata::tvmaze::TvMazeClient::new(http_client.clone());
     if let Ok(result) = tvmaze.lookup_by_imdb(imdb_id).await {
         let identifiers = nats_jobs::TvIdentifiers {
@@ -1415,7 +1415,7 @@ async fn resolve_imdb_tv_episode(
 /// 4. Fallback to empty string (relative URLs)
 fn derive_base_url(
     headers: &axum::http::HeaderMap,
-    _runtime: &crate::runtime_config::RuntimeConfig,
+    _runtime: &kobbler_core::runtime_config::RuntimeConfig,
 ) -> String {
     // TODO: add stremio_base_url to runtime config for explicit override
     // For now, derive from request headers

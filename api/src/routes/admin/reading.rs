@@ -12,9 +12,11 @@ use time::OffsetDateTime;
 use uuid::Uuid;
 
 use crate::AppState;
-use crate::repositories::{self, books::LibraryBookRow, reading_states, user_book_data};
 use crate::routes::AuthUser;
 use crate::sync_providers::SyncAction;
+use kobbler_db::repositories;
+use kobbler_db::repositories::books::LibraryBookRow;
+use kobbler_db::repositories::{reading_states, user_book_data};
 
 // ========== Response Types ==========
 

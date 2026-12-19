@@ -1,6 +1,6 @@
-use crate::repositories::RepositoryError;
 use crate::routes::admin::tts::{ClipError, SampleError};
 use crate::tts::TtsError;
+use kobbler_db::repositories::RepositoryError;
 
 #[derive(Debug, thiserror::Error)]
 pub enum VettingError {

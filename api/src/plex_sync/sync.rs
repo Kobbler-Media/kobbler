@@ -10,8 +10,9 @@ use uuid::Uuid;
 use super::catalogue::Catalogue;
 use super::client::{EPISODE, Item, MOVIE, PlexServer, SHOW};
 use super::reconcile::{Observed, reconcile};
-use crate::repositories::plex_sync::WatchState;
-use crate::repositories::plex_sync::{self, Link, Server, Title};
+use kobbler_db::repositories::plex_sync;
+use kobbler_db::repositories::plex_sync::WatchState;
+use kobbler_db::repositories::plex_sync::{Link, Server, Title};
 
 #[derive(Debug, Default, Serialize)]
 pub struct SyncSummary {

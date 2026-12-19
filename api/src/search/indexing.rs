@@ -1418,7 +1418,9 @@ pub async fn index_transcript_segments_for_book(
     search: &dyn SearchBackend,
     book_id: Uuid,
 ) -> Result<(), SearchError> {
-    use crate::repositories::{audiobook_chapters, audiobook_transcripts, books, ebook_segments};
+    use kobbler_db::repositories::{
+        audiobook_chapters, audiobook_transcripts, books, ebook_segments,
+    };
 
     // Get the book title
     let book_title = books::get_title(pool, book_id)
@@ -1776,7 +1778,7 @@ fn livetv_channel_doc(r: &sqlx::postgres::PgRow) -> LivetvChannelDocument {
     let id: Uuid = r.get("id");
     LivetvChannelDocument {
         id: id.to_string(),
-        name: crate::repositories::livetv_channels::display_name(
+        name: kobbler_db::repositories::livetv_channels::display_name(
             display_name.as_deref(),
             scan_name.as_deref(),
             callsign.as_deref(),

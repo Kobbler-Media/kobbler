@@ -11,9 +11,9 @@ use uuid::Uuid;
 
 use crate::AppState;
 use crate::kobload::KobloadClient;
-use crate::repositories::{ingest_tokens, wanted_attempts};
 use crate::routes::AuthUser;
 use crate::routes::ingest::KobloadFileInfo;
+use kobbler_db::repositories::{ingest_tokens, wanted_attempts};
 
 // =============================================================================
 // Kobload Connection Test

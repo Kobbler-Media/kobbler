@@ -12,7 +12,7 @@ use crate::kobo::metadata::{MetadataInput, build_metadata_from_data};
 use crate::kobo::reading_state::reading_state_sync_json;
 use crate::kobo::tags::sync_tags;
 use crate::kobo::types::max_dt;
-use crate::repositories::{
+use kobbler_db::repositories::{
     book_files, device_sync_state, entitlements, ingest_events, reading_states,
 };
 

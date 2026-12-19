@@ -116,7 +116,7 @@ pub async fn remove_orphans(pool: &sqlx::PgPool, storage_root: &str) -> Result<u
             dirs.push(id);
         }
     }
-    let live = crate::repositories::book_files::existing_ids(pool, &dirs)
+    let live = kobbler_db::repositories::book_files::existing_ids(pool, &dirs)
         .await
         .map_err(|e| std::io::Error::other(e.to_string()))?;
     let mut removed = 0;

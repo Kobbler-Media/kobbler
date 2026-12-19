@@ -4,11 +4,11 @@ use nats_jobs::{StreamPriority, StreamResolveRequest, StreamResolveResponse};
 use tracing::{error, warn};
 
 use crate::AppState;
-use crate::repositories::debrid_stream_sessions;
 use crate::routes::admin::debrid_errors::StreamFailure;
 use crate::routes::admin::debrid_stream::StreamResolveBody;
 use crate::routes::helpers::build_kobload_client;
-use crate::runtime_config::RuntimeConfig;
+use kobbler_core::runtime_config::RuntimeConfig;
+use kobbler_db::repositories::debrid_stream_sessions;
 
 /// An NZB names no file until kobload picks one, and a season pack holds one per episode,
 /// so until then its key would find any episode's session or download. The file is taken

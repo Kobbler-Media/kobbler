@@ -7,16 +7,16 @@
 use crate::convert::EbookFormat;
 use crate::jobs::worker::JobHandler;
 use crate::queue::{JobContext, JobError, JobResult};
-use crate::repositories::{
-    external_subtitles, media_root_dir_mtimes, media_root_files, media_roots, movie_files,
-    tv_episode_files,
-};
 use crate::routes::ingest::AUDIOBOOK_EXTENSIONS;
 use crate::routes::ingest::parse_subtitle_filename_hints;
 use crate::search::{SearchBackend, batch_index_media_root_files};
 use crate::sidecar;
 use crate::sidecar::images as sidecar_images;
 use async_trait::async_trait;
+use kobbler_db::repositories::{
+    external_subtitles, media_root_dir_mtimes, media_root_files, media_roots, movie_files,
+    tv_episode_files,
+};
 use nats_jobs::Publisher;
 use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
@@ -53,7 +53,7 @@ pub struct MediaRootScanHandler {
     nats: Publisher,
     search: Arc<dyn SearchBackend>,
     fs_semaphore: Arc<Semaphore>,
-    runtime_config: crate::RuntimeConfigManager,
+    runtime_config: kobbler_core::runtime_config::RuntimeConfigManager,
     initial_scan_complete: Arc<AtomicBool>,
 }
 
@@ -63,7 +63,7 @@ impl MediaRootScanHandler {
         nats: Publisher,
         search: Arc<dyn SearchBackend>,
         fs_semaphore: Arc<Semaphore>,
-        runtime_config: crate::RuntimeConfigManager,
+        runtime_config: kobbler_core::runtime_config::RuntimeConfigManager,
         initial_scan_complete: Arc<AtomicBool>,
     ) -> Self {
         Self {

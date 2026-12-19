@@ -1,6 +1,7 @@
 use super::{Incident, IncidentLog};
-use crate::DbPool;
-use crate::notifications::{NotificationPayload, NotificationTrigger, notify_agents};
+use crate::notifications::notify_agents;
+use kobbler_core::notification_types::{NotificationPayload, NotificationTrigger};
+use kobbler_db::db::DbPool;
 use tokio::sync::mpsc::UnboundedReceiver;
 
 #[derive(Debug, Clone)]

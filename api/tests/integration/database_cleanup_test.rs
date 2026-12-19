@@ -1,7 +1,7 @@
 //! Tests for database cleanup orphan deletion queries.
 
 use crate::common::*;
-use api::repositories::{movies, tv_shows};
+use kobbler_db::repositories::{movies, tv_shows};
 use serde_json::{Value, json};
 use uuid::Uuid;
 

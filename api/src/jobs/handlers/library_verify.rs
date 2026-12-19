@@ -13,11 +13,11 @@ use tokio_util::sync::CancellationToken;
 use tracing::{info, warn};
 use uuid::Uuid;
 
-use crate::RuntimeConfigManager;
 use crate::jobs::worker::JobHandler;
 use crate::queue::{JobError, JobEvent, JobResult, update_progress};
-use crate::repositories::books;
 use crate::wanted::verify::{Expected, Inspector, Verdict, inspect, judge};
+use kobbler_core::runtime_config::RuntimeConfigManager;
+use kobbler_db::repositories::books;
 
 pub struct LibraryVerifyHandler {
     pool: PgPool,

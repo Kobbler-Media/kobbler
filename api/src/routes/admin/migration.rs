@@ -14,9 +14,9 @@ use uuid::Uuid;
 use crate::AppState;
 use crate::queue as jobs;
 use crate::queue::JobContext;
-use crate::repositories::{media_root_files, movies, tv_shows};
 use crate::routes::AuthUser;
-use crate::runtime_config::RuntimeConfigUpdate;
+use kobbler_core::runtime_config::RuntimeConfigUpdate;
+use kobbler_db::repositories::{media_root_files, movies, tv_shows};
 
 // =============================================================================
 // Sonarr/Radarr API Types
@@ -79,7 +79,7 @@ pub async fn fetch_arr<T: DeserializeOwned>(
 ) -> Result<T, String> {
     let base = url.trim_end_matches('/');
     let full_url = format!("{base}{path}");
-    let client = crate::http::new_client();
+    let client = kobbler_core::http::new_client();
     let resp = client
         .get(&full_url)
         .header("X-Api-Key", api_key)
@@ -275,7 +275,7 @@ pub async fn preview(
 
 async fn preview_sonarr(
     state: &AppState,
-    config: &crate::runtime_config::RuntimeConfig,
+    config: &kobbler_core::runtime_config::RuntimeConfig,
 ) -> axum::response::Response {
     let (url, api_key) = match (&config.sonarr_url, &config.sonarr_api_key) {
         (Some(u), Some(k)) => (u.as_str(), k.as_str()),
@@ -416,7 +416,7 @@ async fn preview_sonarr(
 
 async fn preview_radarr(
     state: &AppState,
-    config: &crate::runtime_config::RuntimeConfig,
+    config: &kobbler_core::runtime_config::RuntimeConfig,
 ) -> axum::response::Response {
     let (url, api_key) = match (&config.radarr_url, &config.radarr_api_key) {
         (Some(u), Some(k)) => (u.as_str(), k.as_str()),
@@ -596,7 +596,7 @@ pub async fn import_items(
 
 async fn import_radarr(
     state: &AppState,
-    config: &crate::runtime_config::RuntimeConfig,
+    config: &kobbler_core::runtime_config::RuntimeConfig,
     req: &ImportRequest,
 ) -> axum::response::Response {
     let (url, api_key) = match (&config.radarr_url, &config.radarr_api_key) {
@@ -776,7 +776,7 @@ async fn import_radarr(
 
 async fn import_sonarr(
     state: &AppState,
-    config: &crate::runtime_config::RuntimeConfig,
+    config: &kobbler_core::runtime_config::RuntimeConfig,
     req: &ImportRequest,
 ) -> axum::response::Response {
     let (url, api_key) = match (&config.sonarr_url, &config.sonarr_api_key) {

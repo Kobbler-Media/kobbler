@@ -1,5 +1,6 @@
 use crate::common::*;
-use api::repositories::iptv_recordings::{self, CreateRecording};
+use kobbler_db::repositories::iptv_recordings;
+use kobbler_db::repositories::iptv_recordings::CreateRecording;
 use time::OffsetDateTime;
 
 async fn make_channel(pool: &sqlx::PgPool) -> uuid::Uuid {

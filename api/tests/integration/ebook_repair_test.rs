@@ -7,8 +7,8 @@
 use crate::common::*;
 use api::jobs::handlers::EbookRepairHandler;
 use api::jobs::worker::JobHandler;
-use api::repositories::book_files;
 use filetime::{FileTime, set_file_mtime};
+use kobbler_db::repositories::book_files;
 use serde_json::{Value, json};
 use std::io::Write;
 use std::path::{Path, PathBuf};
@@ -199,7 +199,7 @@ async fn test_sweep_ignores_derived_file_matching_recorded_baseline() {
 
     // Refresh the baseline to the source's actual mtime, as a repair does.
     let mtime = std::fs::metadata(&source_path).unwrap().modified().unwrap();
-    let current = api::repositories::media_root_files::mtime_from_system_time(mtime);
+    let current = kobbler_db::repositories::media_root_files::mtime_from_system_time(mtime);
     book_files::mark_rewritten(
         &server.pool,
         derived_id,

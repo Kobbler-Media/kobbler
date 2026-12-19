@@ -4,8 +4,10 @@ use uuid::Uuid;
 
 use super::watchlist::AppError;
 use crate::AppState;
-use crate::repositories::{movies, stremio_continue, tv_episodes, up_next_dismissals, watchlist};
 use crate::routes::AuthUser;
+use kobbler_db::repositories::{
+    movies, stremio_continue, tv_episodes, up_next_dismissals, watchlist,
+};
 
 #[derive(Debug, Deserialize)]
 pub struct DismissRequest {

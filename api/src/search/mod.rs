@@ -114,7 +114,7 @@ pub struct ReindexCheck {
 /// - Schema version in DB doesn't match current SEARCH_SCHEMA_VERSION
 /// - MeiliSearch indexes are empty but DB has entities
 pub async fn check_reindex_needed(pool: &PgPool, search: &dyn SearchBackend) -> ReindexCheck {
-    use crate::repositories::search_meta;
+    use kobbler_db::repositories::search_meta;
 
     // Check schema version
     let stored_version = search_meta::get_schema_version(pool).await.unwrap_or(0);

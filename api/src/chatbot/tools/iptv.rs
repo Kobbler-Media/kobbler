@@ -22,9 +22,10 @@ use time::{Duration, OffsetDateTime, UtcOffset};
 use uuid::Uuid;
 
 use crate::AppState;
-use crate::notification_prefs::server_local_offset;
-use crate::repositories::iptv_epg;
-use crate::repositories::iptv_recordings::{self, CreateRecording};
+use kobbler_db::notification_prefs::server_local_offset;
+use kobbler_db::repositories::iptv_epg;
+use kobbler_db::repositories::iptv_recordings;
+use kobbler_db::repositories::iptv_recordings::CreateRecording;
 
 use super::act::gate;
 use super::dispatch::Ctx;

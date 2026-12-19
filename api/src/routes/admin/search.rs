@@ -11,8 +11,8 @@ use serde::{Deserialize, Serialize};
 
 use crate::AppState;
 use crate::jobs::handlers::{SearchReindexPayload, get_static_commands, get_static_pages};
-use crate::repositories::search_suggestions;
 use crate::routes::AuthUser;
+use kobbler_db::repositories::search_suggestions;
 
 #[derive(Debug, Deserialize)]
 pub struct SearchQuery {

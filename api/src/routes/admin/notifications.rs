@@ -11,13 +11,14 @@ use time::OffsetDateTime;
 use tracing::error;
 use uuid::Uuid;
 
-use crate::notifications::{
-    ConfigFieldType, NotificationAgentInfo, NotificationAgentRegistry, NotificationConfigField,
-    NotificationPayload, NotificationTrigger, generate_vapid_keys,
-};
-use crate::repositories::{notification_agents, webpush_subscriptions};
+use crate::notifications::{NotificationAgentRegistry, generate_vapid_keys};
 use crate::routes::AuthUser;
 use crate::{AppState, queue as jobs};
+use kobbler_core::notification_types::{
+    ConfigFieldType, NotificationAgentInfo, NotificationConfigField, NotificationPayload,
+    NotificationTrigger,
+};
+use kobbler_db::repositories::{notification_agents, webpush_subscriptions};
 
 // =============================================================================
 // Response Types
@@ -145,7 +146,7 @@ fn redact_config(config: &serde_json::Value, info: &NotificationAgentInfo) -> se
             && let Some(s) = value.as_str()
             && !s.is_empty()
         {
-            *value = json!(crate::secret_mask::MASK);
+            *value = json!(kobbler_core::secret_mask::MASK);
         }
     }
 

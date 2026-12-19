@@ -19,8 +19,8 @@
 
 use crate::jobs::worker::JobHandler;
 use crate::queue::{JobContext, JobResult};
-use crate::repositories::entitlements;
 use async_trait::async_trait;
+use kobbler_db::repositories::entitlements;
 use nats_jobs::Publisher;
 use serde_json::{Value, json};
 use sqlx::PgPool;

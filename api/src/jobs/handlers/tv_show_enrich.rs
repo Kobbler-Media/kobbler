@@ -4,12 +4,13 @@
 //! cast, crew, and images. Enqueued by media_root_match (on auto-add) and
 //! media_root_enrich (catch-up).
 
-use crate::images::{self, ImageEntry};
 use crate::jobs::worker::JobHandler;
 use crate::queue::{JobContext, JobError, JobResult};
-use crate::repositories::{original_language, people, tv_episodes, tv_seasons, tv_shows};
 use crate::video_metadata::{VideoProviderRegistry, types::VideoCapability};
 use async_trait::async_trait;
+use kobbler_db::images;
+use kobbler_db::images::ImageEntry;
+use kobbler_db::repositories::{original_language, people, tv_episodes, tv_seasons, tv_shows};
 use nats_jobs::Publisher;
 use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
@@ -34,8 +35,8 @@ pub struct TvShowEnrichHandler {
     pool: PgPool,
     nats: Publisher,
     storage_root: String,
-    library_events: tokio::sync::broadcast::Sender<crate::LibraryEvent>,
-    runtime_config: crate::RuntimeConfigManager,
+    library_events: tokio::sync::broadcast::Sender<kobbler_core::events::LibraryEvent>,
+    runtime_config: kobbler_core::runtime_config::RuntimeConfigManager,
 }
 
 impl TvShowEnrichHandler {
@@ -43,8 +44,8 @@ impl TvShowEnrichHandler {
         pool: PgPool,
         nats: Publisher,
         storage_root: String,
-        library_events: tokio::sync::broadcast::Sender<crate::LibraryEvent>,
-        runtime_config: crate::RuntimeConfigManager,
+        library_events: tokio::sync::broadcast::Sender<kobbler_core::events::LibraryEvent>,
+        runtime_config: kobbler_core::runtime_config::RuntimeConfigManager,
     ) -> Self {
         Self {
             pool,
@@ -85,17 +86,19 @@ impl JobHandler for TvShowEnrichHandler {
         // request for one season came back offering two others. Say what was written
         // either way; the error still propagates, so the retry is unchanged.
         let enriched = enrich_tv_show(&self.pool, payload.show_id, payload.invalidate_cache).await;
-        crate::images::warm_entity_images(
+        kobbler_db::images::warm_entity_images(
             &self.pool,
             &self.storage_root,
             "tv_shows",
             payload.show_id,
-            crate::images::SHOW_ART,
+            kobbler_db::images::SHOW_ART,
         )
         .await;
         let _ = self
             .library_events
-            .send(crate::LibraryEvent::tv_show_updated(payload.show_id));
+            .send(kobbler_core::events::LibraryEvent::tv_show_updated(
+                payload.show_id,
+            ));
 
         // The episodes only exist as of a moment ago. A show asked for before it had any
         // — everything added from Discover, where creation and the want are one press —
@@ -152,7 +155,9 @@ impl JobHandler for TvShowEnrichHandler {
         // Broadcast update event for SSE
         let _ = self
             .library_events
-            .send(crate::LibraryEvent::tv_show_updated(payload.show_id));
+            .send(kobbler_core::events::LibraryEvent::tv_show_updated(
+                payload.show_id,
+            ));
 
         info!(job_id = %job_id, show_id = %payload.show_id, "TV show enrichment complete");
 

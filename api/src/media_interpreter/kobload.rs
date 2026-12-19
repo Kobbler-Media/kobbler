@@ -16,7 +16,7 @@ pub struct KobloadInterpreter {
 
 impl KobloadInterpreter {
     pub fn new(base_url: String, api_key: String) -> Self {
-        let client = crate::http::builder()
+        let client = kobbler_core::http::builder()
             .timeout(std::time::Duration::from_secs(60))
             .build()
             .expect("Failed to create HTTP client");

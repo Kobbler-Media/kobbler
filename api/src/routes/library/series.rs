@@ -10,12 +10,11 @@ use serde::Deserialize;
 use uuid::Uuid;
 
 use crate::AppState;
-use crate::events::LibraryEvent;
-use crate::images::{ImageEntry, endpoint_url};
-use crate::repositories::{
-    PaginationDirection, books, series as series_repo, series::SeriesInput, shelf_items,
-};
 use crate::routes::AuthUser;
+use kobbler_core::events::LibraryEvent;
+use kobbler_db::images::{ImageEntry, endpoint_url};
+use kobbler_db::repositories::series::SeriesInput;
+use kobbler_db::repositories::{PaginationDirection, books, series as series_repo, shelf_items};
 
 use super::helpers::{
     NameCursor, book_cover_url, decode_name_cursor, encode_name_cursor, extracted_cover_url,
@@ -708,7 +707,7 @@ pub async fn merge_series(
 
     // Auto-select primary for books that came from the source series
     {
-        use crate::repositories::book_series;
+        use kobbler_db::repositories::book_series;
         for &book_id in &source_book_ids {
             let _ = book_series::auto_select_primary(&mut *tx, book_id, false).await;
         }
@@ -808,7 +807,7 @@ pub async fn delete_series(
 
     // Auto-select new primary for books that lost their primary series
     {
-        use crate::repositories::book_series;
+        use kobbler_db::repositories::book_series;
         for &book_id in &affected_book_ids {
             let _ = book_series::auto_select_primary(&mut *tx, book_id, true).await;
         }

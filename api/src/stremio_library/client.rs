@@ -79,7 +79,7 @@ pub struct StremioClient {
 impl StremioClient {
     pub fn new(base_url: &str) -> Self {
         Self {
-            http: crate::http::new_client(),
+            http: kobbler_core::http::new_client(),
             base_url: base_url.trim_end_matches('/').to_string(),
         }
     }

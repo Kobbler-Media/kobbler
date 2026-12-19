@@ -9,8 +9,9 @@ use sqlx::PgPool;
 use time::OffsetDateTime;
 use uuid::Uuid;
 
-use crate::repositories::chat_identities::{self, NewPairingCode, PairingCode};
 use crate::routes::AuthUser;
+use kobbler_db::repositories::chat_identities;
+use kobbler_db::repositories::chat_identities::{NewPairingCode, PairingCode};
 
 pub const ROLE_VIEWER: &str = "viewer";
 pub const ROLE_CONTRIBUTOR: &str = "contributor";
@@ -31,7 +32,7 @@ const PAIRING_PRUNE_AFTER_SECONDS: i64 = 24 * 60 * 60;
 #[derive(Debug, thiserror::Error)]
 pub enum IdentityError {
     #[error("database error: {0}")]
-    Database(#[from] crate::repositories::RepositoryError),
+    Database(#[from] kobbler_db::repositories::RepositoryError),
     #[error("could not mint a unique pairing code")]
     CodeExhausted,
 }
@@ -200,7 +201,7 @@ async fn issue_pairing_code(
                     reissued: false,
                 }));
             }
-            Err(crate::repositories::RepositoryError::Database(sqlx::Error::Database(e)))
+            Err(kobbler_db::repositories::RepositoryError::Database(sqlx::Error::Database(e)))
                 if e.is_unique_violation() => {}
             Err(e) => return Err(e.into()),
         }
@@ -243,7 +244,7 @@ pub async fn approve_pairing(
 }
 
 fn map_sqlx(e: sqlx::Error) -> IdentityError {
-    IdentityError::Database(crate::repositories::RepositoryError::Database(e))
+    IdentityError::Database(kobbler_db::repositories::RepositoryError::Database(e))
 }
 
 #[cfg(test)]

@@ -8,7 +8,7 @@ use uuid::Uuid;
 
 use crate::kobo::metadata::MetadataInput;
 use crate::kobo::types::format_rfc3339;
-use crate::repositories::books;
+use kobbler_db::repositories::books;
 
 /// Reason why a book was recommended.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]

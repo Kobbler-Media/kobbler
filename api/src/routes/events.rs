@@ -7,12 +7,12 @@
 //! snappy feel for individual user actions.
 
 use crate::AppState;
-use crate::events::IngestQueueEvent;
-use crate::events::LibraryEvent;
 use crate::queue::JobEvent;
 use crate::routes::AuthUser;
 use axum::extract::State;
 use axum::response::sse::{Event, KeepAlive, Sse};
+use kobbler_core::events::IngestQueueEvent;
+use kobbler_core::events::LibraryEvent;
 use std::collections::HashMap;
 use std::convert::Infallible;
 use std::time::Duration;

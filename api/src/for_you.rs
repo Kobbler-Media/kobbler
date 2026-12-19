@@ -13,9 +13,10 @@ use uuid::Uuid;
 use crate::jobs::handlers::discover_sync::{
     DiscoverItem, movie_to_discover_item, tv_to_discover_item,
 };
-use crate::repositories::{self, metadata_cache};
 use crate::routes::admin::discover::{DiscoverItemWithStatus, attach_status};
 use crate::video_metadata::tmdb::{TmdbProvider, TmdbRelation};
+use kobbler_db::repositories;
+use kobbler_db::repositories::metadata_cache;
 
 pub const RELATED_PROVIDER: &str = "tmdb_related";
 
@@ -323,7 +324,7 @@ pub async fn picks(pool: &PgPool, user_id: Uuid, is_kids: bool) -> repositories:
             .iter()
             .map(|p| (p.item.media_type.clone(), p.item.provider_id.clone()))
             .collect();
-        let allowed = crate::kids::discover_titles_allowed(pool, &titles).await?;
+        let allowed = kobbler_db::kids::discover_titles_allowed(pool, &titles).await?;
         shelf
             .retain(|p| allowed.contains(&(p.item.media_type.clone(), p.item.provider_id.clone())));
     }

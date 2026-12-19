@@ -3,15 +3,15 @@
 //! Similar to tv_want but constructs MediaWant::SportEvent for sport-specific
 //! search term generation (e.g., "MotoGP 2025 R01 Thailand Race").
 
-use crate::LibraryEvent;
-use crate::file_link_mode::FileLinkMode;
 use crate::jobs::worker::JobHandler;
 use crate::queue::{JobError, JobResult};
-use crate::repositories::{tv_episode_files, tv_episodes, tv_seasons, tv_shows};
-use crate::runtime_config::RuntimeConfigManager;
 use crate::sport_want::{EventWant, event_want};
 use crate::video_metadata::VideoProviderRegistry;
 use async_trait::async_trait;
+use kobbler_core::events::LibraryEvent;
+use kobbler_core::file_link_mode::FileLinkMode;
+use kobbler_core::runtime_config::RuntimeConfigManager;
+use kobbler_db::repositories::{tv_episode_files, tv_episodes, tv_seasons, tv_shows};
 use nats_jobs::Publisher;
 use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
@@ -221,7 +221,7 @@ impl JobHandler for SportsWantHandler {
                 media_type: Some("tv".to_string()),
                 auto_download: true,
                 limit: 100,
-                metadata: Some(crate::file_link_mode::tag_metadata(
+                metadata: Some(kobbler_core::file_link_mode::tag_metadata(
                     json!({
                         "source_type": "sport_event",
                         "title": format!(

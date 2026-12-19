@@ -1,8 +1,6 @@
 //! Metadata extraction and cover operations.
 
 use crate::AppState;
-use crate::repositories::ingest_queue;
-use crate::repositories::ingest_queue::IngestQueueItem;
 use crate::routes::AuthUser;
 use axum::{
     Json as AxumJson,
@@ -10,6 +8,8 @@ use axum::{
     http::{HeaderMap, StatusCode},
     response::IntoResponse,
 };
+use kobbler_db::repositories::ingest_queue;
+use kobbler_db::repositories::ingest_queue::IngestQueueItem;
 use serde::Serialize;
 use time::OffsetDateTime;
 use uuid::Uuid;
@@ -29,7 +29,9 @@ pub async fn get_ingest_queue_cover(
             let mut headers = HeaderMap::new();
             headers.insert(
                 "Content-Type",
-                crate::images::detect_content_type(&cover).parse().unwrap(),
+                kobbler_db::images::detect_content_type(&cover)
+                    .parse()
+                    .unwrap(),
             );
             headers.insert("Cache-Control", "public, max-age=86400".parse().unwrap());
             (headers, cover).into_response()
@@ -98,7 +100,7 @@ pub async fn extract_metadata(
 
             // Update book metadata fields
             {
-                use crate::repositories::{book_ingest_source, books};
+                use kobbler_db::repositories::{book_ingest_source, books};
 
                 let identifiers = metadata
                     .isbn

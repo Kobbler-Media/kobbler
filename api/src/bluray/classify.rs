@@ -3,7 +3,7 @@
 //! longest distinct title is the film and the rest of any length are extras.
 
 use super::mpls::Playlist;
-use crate::repositories::disc_titles::{Title, TitleKind};
+use kobbler_db::repositories::disc_titles::{Title, TitleKind};
 
 /// Warnings, logos and menu loops sit under this; real extras rarely do.
 const MIN_EXTRA_SECS: f64 = 60.0;

@@ -12,9 +12,10 @@ use tracing::{error, info, warn};
 use uuid::Uuid;
 
 use crate::AppState;
-use crate::media_root_naming::{self, NamingContext};
-use crate::repositories::{audiobook_files, book_files, books, media_root_files, media_roots};
 use crate::routes::AuthUser;
+use kobbler_db::media_root_naming;
+use kobbler_db::media_root_naming::NamingContext;
+use kobbler_db::repositories::{audiobook_files, book_files, books, media_root_files, media_roots};
 use sqlx::Row;
 
 #[derive(Deserialize)]

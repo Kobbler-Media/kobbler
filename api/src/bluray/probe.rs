@@ -21,7 +21,8 @@ pub async fn probe_playlist(disc: &Path, playlist: i32) -> Result<ProbeResult, P
         .await
         .map_err(|e| DiscError::Io(std::io::Error::other(e)))??;
     let probe =
-        crate::ffmpeg::probe::probe(&crate::media_types::media_input(disc, Some(playlist))).await?;
+        crate::ffmpeg::probe::probe(&kobbler_db::media_types::media_input(disc, Some(playlist)))
+            .await?;
     Ok(enrich(probe, &parsed))
 }
 

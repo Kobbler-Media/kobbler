@@ -6,7 +6,7 @@ use tokio_util::sync::CancellationToken;
 use tracing::warn;
 
 use crate::chatbot::llm::{self, ChatMessage, LlmConfig, ThinkingLevel};
-use crate::runtime_config::RuntimeConfig;
+use kobbler_core::runtime_config::RuntimeConfig;
 
 #[derive(Debug, thiserror::Error)]
 pub enum LlmError {

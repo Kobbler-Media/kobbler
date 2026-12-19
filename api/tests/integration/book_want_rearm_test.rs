@@ -4,7 +4,7 @@
 //! want check sends them again.
 
 use crate::common::*;
-use api::repositories::books;
+use kobbler_db::repositories::books;
 use reqwest::StatusCode;
 use serde_json::json;
 use uuid::Uuid;

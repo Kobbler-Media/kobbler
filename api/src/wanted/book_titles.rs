@@ -103,7 +103,7 @@ pub async fn book_names(
                 .unwrap_or_default(),
         );
     }
-    match crate::repositories::books::titles_by_same_authors(pool, book_id).await {
+    match kobbler_db::repositories::books::titles_by_same_authors(pool, book_id).await {
         Ok(titles) => others.extend(titles),
         Err(e) => tracing::warn!(error = %e, %book_id, "Failed to read the author's other books"),
     }

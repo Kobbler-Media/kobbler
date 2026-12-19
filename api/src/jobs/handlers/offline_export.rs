@@ -10,11 +10,11 @@ use uuid::Uuid;
 use crate::AppState;
 use crate::jobs::worker::JobHandler;
 use crate::queue::{JobError, JobResult};
-use crate::repositories::offline_exports;
 use crate::streaming::decision::aac_encoder;
 use crate::streaming::offline_export::{
     Encoders, ExportPaths, ExportPlan, hls_config, remux_faststart, transcoded_fraction,
 };
+use kobbler_db::repositories::offline_exports;
 
 /// The remux after the transcode is quick but not free; leave it the last slice of the bar.
 const TRANSCODE_SHARE: f64 = 0.95;

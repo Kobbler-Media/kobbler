@@ -16,11 +16,11 @@ pub mod tv;
 pub mod vhash;
 pub mod vision;
 
-use crate::enrichment_config::PipelineMode;
+use kobbler_core::enrichment_config::PipelineMode;
 use serde::{Deserialize, Serialize};
 use uuid::Uuid;
 
-use crate::repositories::skip_detect_candidates::StoredCandidate;
+use kobbler_db::repositories::skip_detect_candidates::StoredCandidate;
 
 /// A detected skip segment with confidence and veto scoring.
 #[derive(Debug, Clone, Serialize)]

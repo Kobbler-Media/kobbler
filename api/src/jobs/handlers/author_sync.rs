@@ -7,19 +7,16 @@
 //!   - Authors with identifiers->>'{provider}' for sync eligibility
 //!   - Books with is_in_library=FALSE for discovered books not yet owned
 
-use crate::images::ImageEntry;
 use crate::jobs::worker::JobHandler;
 use crate::queue::{JobError, JobResult};
-use crate::repositories::{
-    authors::{self, AuthorRefreshInput, AuthorSyncInfo},
-    book_series,
-    books::{self, DiscoveredBookInput},
-    metadata_providers,
-    provider_reconcile::EntityKind,
-    series::{self, SeriesInput},
-};
 use crate::tracking::{CachedAuthorProvider, reconcile};
 use async_trait::async_trait;
+use kobbler_db::images::ImageEntry;
+use kobbler_db::repositories::authors::{AuthorRefreshInput, AuthorSyncInfo};
+use kobbler_db::repositories::books::DiscoveredBookInput;
+use kobbler_db::repositories::provider_reconcile::EntityKind;
+use kobbler_db::repositories::series::SeriesInput;
+use kobbler_db::repositories::{authors, book_series, books, metadata_providers, series};
 use serde_json::{Value, json};
 use sqlx::PgPool;
 use time::OffsetDateTime;

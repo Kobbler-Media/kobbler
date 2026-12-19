@@ -12,8 +12,8 @@ use uuid::Uuid;
 use crate::AppState;
 use crate::plex_sync::client::{PlexError, PlexServer, PlexTv};
 use crate::plex_sync::sync::client_id;
-use crate::repositories::plex_sync;
 use crate::routes::AuthUser;
+use kobbler_db::repositories::plex_sync;
 
 /// The owner's account on their own server is always 1; Home users keep their plex.tv id.
 const OWNER_ACCOUNT_ID: i64 = 1;

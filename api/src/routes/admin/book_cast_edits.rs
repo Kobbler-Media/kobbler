@@ -13,13 +13,14 @@ use super::book_cast::{fail, internal, vetting_cast};
 use super::book_cast_voices::reseed;
 use crate::AppState;
 use crate::book_cast::POOL_BELOW;
-use crate::cast_rules::carry::same_name;
-use crate::repositories::RepositoryError;
-use crate::repositories::book_cast_vetting::{
-    self as vetting, CharacterEdit, LineRef, NameTo, Said, SpeakerTo, Split, VettingCharacter,
-};
-use crate::repositories::book_casts::BookCast;
 use crate::routes::AuthUser;
+use kobbler_db::cast_rules::carry::same_name;
+use kobbler_db::repositories::RepositoryError;
+use kobbler_db::repositories::book_cast_vetting as vetting;
+use kobbler_db::repositories::book_cast_vetting::{
+    CharacterEdit, LineRef, NameTo, Said, SpeakerTo, Split, VettingCharacter,
+};
+use kobbler_db::repositories::book_casts::BookCast;
 
 fn conflict_on_name(e: RepositoryError) -> Response {
     match &e {

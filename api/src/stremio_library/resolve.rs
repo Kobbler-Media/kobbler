@@ -1,12 +1,12 @@
-use crate::repositories::stremio_history::Identity;
+use kobbler_db::repositories::stremio_history::Identity;
 use serde_json::json;
 use sqlx::PgPool;
 use time::{Date, OffsetDateTime};
 
 use super::progress::{Pointer, Progress};
-use crate::repositories::metadata_cache;
-use crate::repositories::stremio_continue::ContinueRow;
 use crate::video_metadata::{SeasonDetails, VideoProviderError, VideoProviderRegistry};
+use kobbler_db::repositories::metadata_cache;
+use kobbler_db::repositories::stremio_continue::ContinueRow;
 
 const CACHE_PROVIDER: &str = "stremio";
 const IMDB_MAP_TTL: time::Duration = time::Duration::days(30);

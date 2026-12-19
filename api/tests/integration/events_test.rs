@@ -1,6 +1,6 @@
 use crate::common::*;
-use api::sse_client::{SseEvent, SseStream};
 use futures_util::StreamExt;
+use kobbler_core::sse_client::{SseEvent, SseStream};
 use reqwest::StatusCode;
 use std::time::Duration;
 use uuid::Uuid;
@@ -76,7 +76,9 @@ async fn test_events_stream_receives_library_events() {
     let book_id = Uuid::new_v4();
     let _ = server
         .library_events
-        .send(api::LibraryEvent::library_updated(Some(book_id)));
+        .send(kobbler_core::events::LibraryEvent::library_updated(Some(
+            book_id,
+        )));
 
     let (event_name, data) = next_event(&mut es, 2000)
         .await
@@ -139,7 +141,7 @@ async fn test_events_stream_receives_ingest_queue_events() {
     let item_id = Uuid::new_v4();
     let _ = server
         .ingest_queue_events
-        .send(api::events::IngestQueueEvent {
+        .send(kobbler_core::events::IngestQueueEvent {
             item_id,
             status: "processing".to_string(),
         });
@@ -170,7 +172,9 @@ async fn test_events_stream_receives_multiple_event_types() {
 
     let _ = server
         .library_events
-        .send(api::LibraryEvent::library_updated(Some(book_id)));
+        .send(kobbler_core::events::LibraryEvent::library_updated(Some(
+            book_id,
+        )));
     let _ = server.job_events.send(api::queue::JobEvent {
         job_id,
         job_type: "multi_test".to_string(),
@@ -187,7 +191,7 @@ async fn test_events_stream_receives_multiple_event_types() {
     });
     let _ = server
         .ingest_queue_events
-        .send(api::events::IngestQueueEvent {
+        .send(kobbler_core::events::IngestQueueEvent {
             item_id,
             status: "done".to_string(),
         });
@@ -234,10 +238,14 @@ async fn test_events_stream_library_event_kinds() {
 
     let _ = server
         .library_events
-        .send(api::LibraryEvent::author_updated(author_id));
+        .send(kobbler_core::events::LibraryEvent::author_updated(
+            author_id,
+        ));
     let _ = server
         .library_events
-        .send(api::LibraryEvent::series_updated(series_id));
+        .send(kobbler_core::events::LibraryEvent::series_updated(
+            series_id,
+        ));
 
     let (name1, data1) = next_event(&mut es, 2000)
         .await

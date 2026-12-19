@@ -11,14 +11,14 @@ use tokio::fs;
 use uuid::Uuid;
 
 use crate::AppState;
-use crate::events::LibraryEvent;
 use crate::library_delete::{FileFate, Outcome, delete_title};
-use crate::repositories::storage_usage::{LibraryKind, StorageSort, StorageUsage};
-use crate::repositories::{
+use crate::routes::AuthUser;
+use kobbler_core::events::LibraryEvent;
+use kobbler_db::repositories::storage_usage::{LibraryKind, StorageSort, StorageUsage};
+use kobbler_db::repositories::{
     PaginationDirection, audiobook_files, authors, book_files, book_ingest_source, books,
     entitlements, genres, ingest_queue, media_root_files, series, shelf_items, storage_usage,
 };
-use crate::routes::AuthUser;
 
 use super::helpers::{
     Cursor, NameCursor, book_cover_url, decode_cursor, decode_name_cursor, encode_cursor,
@@ -505,7 +505,7 @@ pub async fn get_book(
 
             // Fetch all series memberships for this book
             let series_memberships =
-                crate::repositories::book_series::list_for_book(&state.pool, row.id)
+                kobbler_db::repositories::book_series::list_for_book(&state.pool, row.id)
                     .await
                     .ok();
 
@@ -847,7 +847,7 @@ pub async fn update_book(
             .map(|m| (m.series_id, m.series_index, m.is_primary))
             .collect();
         if let Err(e) =
-            crate::repositories::book_series::set_all(&state.pool, book_id, &entries).await
+            kobbler_db::repositories::book_series::set_all(&state.pool, book_id, &entries).await
         {
             tracing::error!(error = %e, book_id = %book_id, "failed to set book series memberships");
         }
@@ -901,7 +901,7 @@ pub async fn update_book(
         let mut m = std::collections::HashMap::new();
         m.insert(
             "cover".to_string(),
-            crate::images::ImageEntry {
+            kobbler_db::images::ImageEntry {
                 source_url: Some(cover_url.clone()),
                 cached_at: None,
             },
@@ -986,7 +986,7 @@ pub async fn set_book_primary_series(
         return (StatusCode::BAD_REQUEST, "invalid series_id").into_response();
     };
     if let Err(e) =
-        crate::repositories::book_series::set_primary(&state.pool, book_id, series_id).await
+        kobbler_db::repositories::book_series::set_primary(&state.pool, book_id, series_id).await
     {
         tracing::error!(error = %e, "Failed to set primary series");
         return (
@@ -1228,7 +1228,7 @@ pub async fn delete_book_file(
 
     // Try to delete the physical file(s) - non-critical if this fails
     let on_disk: Vec<String> = [source_path, file_path].into_iter().flatten().collect();
-    crate::repositories::cleanup_replaced_files(&on_disk).await;
+    kobbler_db::repositories::cleanup_replaced_files(&on_disk).await;
 
     tracing::info!(book_id = %book_id, file_id = %file_id, "Deleted book file");
     record_event(
@@ -1427,7 +1427,7 @@ pub async fn available_letters(
             if let Some(condition) = params.format.as_deref().and_then(books::format_condition) {
                 conditions.push(condition);
             }
-            match crate::repositories::letters::available_letters(
+            match kobbler_db::repositories::letters::available_letters(
                 &state.pool,
                 "books b",
                 &conditions.join(" AND "),
@@ -1559,7 +1559,7 @@ pub async fn create_book(
         let mut m = std::collections::HashMap::new();
         m.insert(
             "cover".to_string(),
-            crate::images::ImageEntry {
+            kobbler_db::images::ImageEntry {
                 source_url: Some(url.clone()),
                 cached_at: None,
             },
@@ -1624,7 +1624,7 @@ pub async fn create_book(
 
     // Link to series via junction table
     if let Some(sid) = series_id
-        && let Err(e) = crate::repositories::book_series::add(
+        && let Err(e) = kobbler_db::repositories::book_series::add(
             &state.pool,
             book_id,
             sid,
@@ -1665,7 +1665,7 @@ pub async fn create_book(
     if let Some(ref url) = payload.cover_url
         && !url.is_empty()
     {
-        let client = crate::http::new_client();
+        let client = kobbler_core::http::new_client();
         if let Err(e) =
             crate::routes::library::covers::save_cover_from_url(&client, book_id, url).await
         {

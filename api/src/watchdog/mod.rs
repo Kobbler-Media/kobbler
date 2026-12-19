@@ -9,8 +9,8 @@ pub use alerts::{Alert, send_alerts};
 pub use incident::{Culprit, Incident, IncidentLog, Probe, StallEvent, StallMonitor};
 pub use poll_tracker::{LongPoll, PollTracker};
 
-use crate::DbPool;
 use chrono::Utc;
+use kobbler_db::db::DbPool;
 use std::io::Write;
 use std::net::SocketAddr;
 use std::path::PathBuf;

@@ -3,7 +3,7 @@
 //! one plays; nothing is deleted.
 
 use crate::common::*;
-use api::repositories::{movie_files, tv_episode_files};
+use kobbler_db::repositories::{movie_files, tv_episode_files};
 use reqwest::StatusCode;
 use serde_json::json as sj;
 use serde_json::{Value, json};

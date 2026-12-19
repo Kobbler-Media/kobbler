@@ -12,7 +12,7 @@ use uuid::Uuid;
 
 use super::SOURCE_SYSTEM;
 use crate::routes::helpers::build_kobload_client;
-use crate::runtime_config::RuntimeConfigManager;
+use kobbler_core::runtime_config::RuntimeConfigManager;
 
 pub const ACTIVE_STATUSES: [&str; 6] = [
     "wanted",

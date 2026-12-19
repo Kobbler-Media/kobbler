@@ -5,10 +5,11 @@ use uuid::Uuid;
 
 use crate::discover_art::art_url;
 use crate::jobs::handlers::discover_sync::DiscoverItem;
-use crate::repositories::stremio_continue::{self, ContinueRow};
 use crate::routes::admin::dashboard::format_episode_label;
 use crate::routes::admin::discover::DiscoverItemWithStatus;
 use crate::routes::admin::library_status::{batch_movie_status, batch_tv_status};
+use kobbler_db::repositories::stremio_continue;
+use kobbler_db::repositories::stremio_continue::ContinueRow;
 
 #[derive(Debug, Serialize)]
 pub struct StremioContinueItem {

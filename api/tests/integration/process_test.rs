@@ -1,7 +1,7 @@
-//! `api::process` starts children on the blocking pool; they must behave as the
+//! `kobbler_core::process` starts children on the blocking pool; they must behave as the
 //! `tokio::process::Command` methods they stand in for.
 
-use api::process;
+use kobbler_core::process;
 use tokio::io::AsyncWriteExt;
 use tokio::process::Command;
 

@@ -21,12 +21,14 @@ use tracing::{info, warn};
 use uuid::Uuid;
 
 use crate::embedding::{EMBED_MODEL, EmbedTask, EmbeddingClient};
-use crate::images::{self, ImageEntry, ImageType};
 use crate::jobs::worker::JobHandler;
 use crate::queue::{JobError, JobResult};
-use crate::repositories::search_embeddings::{self, EmbeddedKind, StaleEmbedding, VectorKind};
-use crate::runtime_config::RuntimeConfigManager;
 use crate::search::{self, SearchBackend, semantic};
+use kobbler_core::runtime_config::RuntimeConfigManager;
+use kobbler_db::images;
+use kobbler_db::images::{ImageEntry, ImageType};
+use kobbler_db::repositories::search_embeddings;
+use kobbler_db::repositories::search_embeddings::{EmbeddedKind, StaleEmbedding, VectorKind};
 
 pub const JOB_TYPE: &str = "search_vectors";
 

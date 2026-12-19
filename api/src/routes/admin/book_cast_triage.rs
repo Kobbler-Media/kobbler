@@ -16,11 +16,13 @@ use super::book_cast_voices::reseed;
 use crate::AppState;
 use crate::book_cast::POOL_BELOW;
 use crate::book_cast::rank;
-use crate::cast_rules::carry::same_name;
-use crate::repositories::book_cast_triage::{self as triage, Answer, Assignment};
-use crate::repositories::book_cast_vetting::{self as vetting, LineRef, VettingCharacter};
-use crate::repositories::{book_casts, ebook_segments};
 use crate::routes::AuthUser;
+use kobbler_db::cast_rules::carry::same_name;
+use kobbler_db::repositories::book_cast_triage as triage;
+use kobbler_db::repositories::book_cast_triage::{Answer, Assignment};
+use kobbler_db::repositories::book_cast_vetting as vetting;
+use kobbler_db::repositories::book_cast_vetting::{LineRef, VettingCharacter};
+use kobbler_db::repositories::{book_casts, ebook_segments};
 
 const MOST_LINES: usize = 500;
 const MOST_CHARACTERS: usize = 1000;

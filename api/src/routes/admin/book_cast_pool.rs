@@ -13,11 +13,11 @@ use uuid::Uuid;
 use super::book_cast::{fail, internal, vetting_cast};
 use super::book_cast_voices::reseed;
 use crate::AppState;
-use crate::cast_rules::pool;
-use crate::repositories::RepositoryError;
-use crate::repositories::book_cast_pool;
-use crate::repositories::book_cast_vetting as vetting;
 use crate::routes::AuthUser;
+use kobbler_db::cast_rules::pool;
+use kobbler_db::repositories::RepositoryError;
+use kobbler_db::repositories::book_cast_pool;
+use kobbler_db::repositories::book_cast_vetting as vetting;
 
 async fn voices(state: &AppState, book_id: Uuid) -> Result<Value, RepositoryError> {
     let (off, presets, characters, voices) = tokio::try_join!(

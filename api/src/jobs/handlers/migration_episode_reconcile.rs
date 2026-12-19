@@ -8,9 +8,9 @@
 use crate::jobs::handlers::auto_want;
 use crate::jobs::worker::JobHandler;
 use crate::queue::{JobError, JobResult};
-use crate::repositories::{tv_seasons, tv_shows};
-use crate::tv_numbering::{Numbered, match_episodes};
 use async_trait::async_trait;
+use kobbler_core::tv_numbering::{Numbered, match_episodes};
+use kobbler_db::repositories::{tv_seasons, tv_shows};
 use nats_jobs::Publisher;
 use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
@@ -35,7 +35,7 @@ pub struct MigrationEpisodeReconcilePayload {
 struct SonarrEpisode {
     episode_number: i32,
     season_number: i32,
-    #[serde(default, with = "crate::serde_date::option_date")]
+    #[serde(default, with = "kobbler_core::serde_date::option_date")]
     air_date: Option<time::Date>,
     has_file: bool,
     monitored: bool,
@@ -80,7 +80,7 @@ impl JobHandler for MigrationEpisodeReconcileHandler {
         );
 
         // Fetch episodes from Sonarr
-        let client = crate::http::new_client();
+        let client = kobbler_core::http::new_client();
         let url = format!(
             "{}/api/v3/episode?seriesId={}",
             payload.sonarr_url.trim_end_matches('/'),

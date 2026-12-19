@@ -18,11 +18,11 @@ use tracing::{info, warn};
 use uuid::Uuid;
 
 use crate::ffmpeg::transcode::{TranscodeBackend, TranscodeProcess};
-use crate::repositories::{
-    livetv_channels, livetv_guide, livetv_sessions, livetv_tuners, livetv_watch_events,
-};
 use crate::streaming::decision::{
     self, AudioTrackMeta, ClientCapabilities, FileMeta, PlaybackMethod, ViewerPrefs,
+};
+use kobbler_db::repositories::{
+    livetv_channels, livetv_guide, livetv_sessions, livetv_tuners, livetv_watch_events,
 };
 
 use super::fanout::Fanout;
@@ -199,7 +199,7 @@ pub fn tuner_stream_url(base_url: &str, lcn: i32) -> String {
 fn candidate(row: &livetv_channels::ChannelRow, base_url: &str, lcn: i32) -> SourceCandidate {
     SourceCandidate {
         channel_id: row.id,
-        name: crate::repositories::livetv_channels::display_name(
+        name: kobbler_db::repositories::livetv_channels::display_name(
             row.display_name.as_deref(),
             row.scan_name.as_deref(),
             row.callsign.as_deref(),
@@ -297,7 +297,7 @@ pub enum SessionError {
     #[error("{0}")]
     TuneFailed(String),
     #[error(transparent)]
-    Repository(#[from] crate::repositories::RepositoryError),
+    Repository(#[from] kobbler_db::repositories::RepositoryError),
     #[error(transparent)]
     Other(#[from] anyhow::Error),
 }
@@ -309,8 +309,8 @@ impl From<LeaseError> for SessionError {
 }
 
 pub fn buffer_root(
-    config: &crate::Config,
-    runtime: &crate::runtime_config::RuntimeConfig,
+    config: &kobbler_core::config::Config,
+    runtime: &kobbler_core::runtime_config::RuntimeConfig,
 ) -> PathBuf {
     runtime
         .transcode_cache_dir
@@ -685,7 +685,7 @@ async fn start_segmenter(
     buffer_dir: &Path,
     candidates: Vec<SourceCandidate>,
     facts: &StreamFacts,
-    runtime: &crate::runtime_config::RuntimeConfig,
+    runtime: &kobbler_core::runtime_config::RuntimeConfig,
     cancel: CancellationToken,
     fanout: Arc<Fanout>,
     health: Arc<TuneHealth>,
@@ -845,7 +845,7 @@ async fn feed(
     let Some(requested) = candidates.first().map(|c| c.name.clone()) else {
         return Some("This channel has no number the tuner can tune".to_string());
     };
-    let http = crate::http::new_client();
+    let http = kobbler_core::http::new_client();
     let mut attempt = 0usize;
     let mut locked: Option<usize> = None;
     loop {
@@ -993,7 +993,7 @@ pub async fn take_direct_stream(
         .map(|c| c.name.clone())
         .unwrap_or_default();
     match tuner_source::open_first(
-        &crate::http::new_client(),
+        &kobbler_core::http::new_client(),
         candidates,
         FIRST_BYTE_DEADLINE,
         &CancellationToken::new(),
@@ -1430,7 +1430,7 @@ pub async fn enforce_retention(dir: &Path, cap: Duration) -> usize {
 /// differs: it keeps only back to the start of what is on now.
 async fn retention_cap(
     state: &crate::AppState,
-    runtime: &crate::runtime_config::RuntimeConfig,
+    runtime: &kobbler_core::runtime_config::RuntimeConfig,
     channel_id: Uuid,
     hour_cap: Duration,
 ) -> Duration {

@@ -7,9 +7,9 @@ use serde::Serialize;
 use uuid::Uuid;
 
 use super::words::mentions;
-use crate::cast_rules::carry::same_name;
-use crate::repositories::book_cast_vetting::VettingCharacter;
-use crate::repositories::book_casts::CastLine;
+use kobbler_db::cast_rules::carry::same_name;
+use kobbler_db::repositories::book_cast_vetting::VettingCharacter;
+use kobbler_db::repositories::book_casts::CastLine;
 
 pub const MOST: usize = 8;
 /// Paragraphs either side of a line that still count as the same conversation.

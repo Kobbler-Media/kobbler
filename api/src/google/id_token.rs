@@ -46,7 +46,7 @@ static VERIFIERS: LazyLock<DashMap<String, Arc<IdTokenVerifier>>> = LazyLock::ne
 impl IdTokenVerifier {
     pub fn new(jwk_base: impl Into<String>) -> Self {
         Self {
-            client: crate::http::new_client(),
+            client: kobbler_core::http::new_client(),
             jwk_base: jwk_base.into(),
             slots: DashMap::new(),
         }

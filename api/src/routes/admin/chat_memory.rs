@@ -24,9 +24,11 @@ use time::OffsetDateTime;
 use uuid::Uuid;
 
 use crate::AppState;
-use crate::repositories::chat_memory::{self, SessionSummary, UserChatMetadata};
-use crate::repositories::chat_profile_facts::{self, MAX_FACTS_PER_USER, ProfileFact, valid_kind};
 use crate::routes::AuthUser;
+use kobbler_db::repositories::chat_memory;
+use kobbler_db::repositories::chat_memory::{SessionSummary, UserChatMetadata};
+use kobbler_db::repositories::chat_profile_facts;
+use kobbler_db::repositories::chat_profile_facts::{MAX_FACTS_PER_USER, ProfileFact, valid_kind};
 
 const MAX_VALUE_LEN: usize = 200;
 const SUMMARY_PAGE: i64 = 50;
@@ -52,7 +54,9 @@ impl IntoResponse for ChatMemoryError {
     }
 }
 
-fn internal(what: &str) -> impl Fn(crate::repositories::RepositoryError) -> ChatMemoryError + '_ {
+fn internal(
+    what: &str,
+) -> impl Fn(kobbler_db::repositories::RepositoryError) -> ChatMemoryError + '_ {
     move |e| ChatMemoryError::Internal(format!("{what}: {e}"))
 }
 

@@ -16,7 +16,7 @@ use std::time::{Duration, Instant};
 use tracing::{debug, warn};
 use uuid::Uuid;
 
-use crate::repositories;
+use kobbler_db::repositories;
 
 /// Cache of segment URL mappings for HLS rewriting.
 /// Key: "{channel_id}/{segment_idx}", Value: (original_url, inserted_at).

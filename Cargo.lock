@@ -89,7 +89,6 @@ version = "0.1.0"
 dependencies = [
  "aes-gcm",
  "anyhow",
- "argon2",
  "async-compression",
  "async-nats",
  "async-stream",
@@ -98,7 +97,6 @@ dependencies = [
  "base64 0.23.1",
  "bytes",
  "chrono",
- "chrono-tz",
  "console-subscriber",
  "crc32fast",
  "csv",
@@ -108,10 +106,8 @@ dependencies = [
  "flate2",
  "futures",
  "futures-util",
- "governor",
  "hex",
  "hkdf 0.13.0",
- "httpdate",
  "image",
  "infer",
  "isolang",
@@ -121,6 +117,8 @@ dependencies = [
  "kob-ffmpeg",
  "kob-gpu-gate",
  "kob-normalize",
+ "kobbler-core",
+ "kobbler-db",
  "koblem-client",
  "kobo-proxy",
  "libc",
@@ -151,8 +149,6 @@ dependencies = [
  "tokio",
  "tokio-stream",
  "tokio-util",
- "toml",
- "toml_edit",
  "tower-http 0.7.1",
  "tracing",
  "tracing-subscriber",
@@ -2395,6 +2391,57 @@ name = "kob-normalize"
 version = "0.1.0"
 dependencies = [
  "unicode-normalization",
+]
+
+[[package]]
+name = "kobbler-core"
+version = "0.1.0"
+dependencies = [
+ "argon2",
+ "bytes",
+ "dashmap",
+ "futures-util",
+ "governor",
+ "kob-ffmpeg",
+ "kob-gpu-gate",
+ "quick-xml",
+ "reqwest 0.13.5",
+ "serde",
+ "serde_json",
+ "sqlx",
+ "tempfile",
+ "thiserror 2.0.21",
+ "time",
+ "tokio",
+ "toml",
+ "toml_edit",
+ "tracing",
+ "uuid",
+ "wiremock",
+]
+
+[[package]]
+name = "kobbler-db"
+version = "0.1.0"
+dependencies = [
+ "axum",
+ "chrono",
+ "chrono-tz",
+ "hex",
+ "image",
+ "infer",
+ "kob-ffmpeg",
+ "kobbler-core",
+ "nats-jobs",
+ "serde",
+ "serde_json",
+ "sha2 0.11.1",
+ "sqlx",
+ "thiserror 2.0.21",
+ "time",
+ "tokio",
+ "tracing",
+ "uuid",
 ]
 
 [[package]]

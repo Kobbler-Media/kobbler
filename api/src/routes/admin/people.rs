@@ -14,13 +14,14 @@ use uuid::Uuid;
 use serde::Deserialize;
 
 use crate::AppState;
-use crate::images::{self, ImageEntry, endpoint_url, source_url};
-use crate::repositories::{PaginationDirection, people};
 use crate::routes::AuthUser;
 use crate::routes::library::helpers::{NameCursor, decode_name_cursor, encode_name_cursor};
 use crate::routes::library::types::PaginatedResponse;
 use crate::search;
 use crate::video_metadata::VideoProviderRegistry;
+use kobbler_db::images;
+use kobbler_db::images::{ImageEntry, endpoint_url, source_url};
+use kobbler_db::repositories::{PaginationDirection, people};
 
 // =============================================================================
 // Error Type
@@ -243,9 +244,9 @@ struct PersonResponse {
     sort_name: Option<String>,
     image_url: Option<String>,
     bio: Option<String>,
-    #[serde(with = "crate::serde_date::option_date")]
+    #[serde(with = "kobbler_core::serde_date::option_date")]
     birth_date: Option<time::Date>,
-    #[serde(with = "crate::serde_date::option_date")]
+    #[serde(with = "kobbler_core::serde_date::option_date")]
     death_date: Option<time::Date>,
     identifiers: serde_json::Value,
     #[serde(with = "time::serde::rfc3339")]
@@ -267,7 +268,7 @@ pub async fn get_person(
     _auth: AuthUser,
     Path(id): Path<Uuid>,
 ) -> Result<impl IntoResponse, AppError> {
-    let person = crate::repositories::people::get(&state.pool, id)
+    let person = kobbler_db::repositories::people::get(&state.pool, id)
         .await
         .map_err(|e| AppError::Internal(format!("Failed to get person: {e}")))?
         .ok_or_else(|| AppError::NotFound("Person not found".into()))?;
@@ -317,9 +318,9 @@ pub struct CreatePersonRequest {
     pub identifiers: Option<serde_json::Value>,
     pub image_url: Option<String>,
     pub bio: Option<String>,
-    #[serde(default, with = "crate::serde_date::option_date")]
+    #[serde(default, with = "kobbler_core::serde_date::option_date")]
     pub birth_date: Option<time::Date>,
-    #[serde(default, with = "crate::serde_date::option_date")]
+    #[serde(default, with = "kobbler_core::serde_date::option_date")]
     pub death_date: Option<time::Date>,
 }
 
@@ -410,9 +411,9 @@ pub struct UpdatePersonRequest {
     pub identifiers: Option<serde_json::Value>,
     pub image_url: Option<String>,
     pub bio: Option<String>,
-    #[serde(default, with = "crate::serde_date::option_date")]
+    #[serde(default, with = "kobbler_core::serde_date::option_date")]
     pub birth_date: Option<time::Date>,
-    #[serde(default, with = "crate::serde_date::option_date")]
+    #[serde(default, with = "kobbler_core::serde_date::option_date")]
     pub death_date: Option<time::Date>,
 }
 
@@ -512,9 +513,9 @@ pub async fn upload_person_image(
         .map_err(|e| AppError::Internal(format!("Failed to get person: {e}")))?
         .ok_or_else(|| AppError::NotFound("Person not found".into()))?;
 
-    crate::images::save_image_bytes(
+    kobbler_db::images::save_image_bytes(
         &state.config.storage_root,
-        crate::images::ImageType::PersonImage,
+        kobbler_db::images::ImageType::PersonImage,
         id,
         &body,
     )
@@ -531,7 +532,7 @@ pub async fn get_person_image(
     State(state): State<AppState>,
     Path(id): Path<Uuid>,
 ) -> Result<impl IntoResponse, AppError> {
-    use crate::images::{ImageType, cache_image, cached_image_exists, load_cached_image};
+    use kobbler_db::images::{ImageType, cache_image, cached_image_exists, load_cached_image};
 
     let image_type = ImageType::PersonImage;
 
@@ -543,7 +544,7 @@ pub async fn get_person_image(
             [
                 (
                     axum::http::header::CONTENT_TYPE,
-                    crate::images::detect_content_type(&bytes),
+                    kobbler_db::images::detect_content_type(&bytes),
                 ),
                 (axum::http::header::CACHE_CONTROL, "public, max-age=86400"),
             ],
@@ -569,7 +570,7 @@ pub async fn get_person_image(
             [
                 (
                     axum::http::header::CONTENT_TYPE,
-                    crate::images::detect_content_type(&bytes),
+                    kobbler_db::images::detect_content_type(&bytes),
                 ),
                 (axum::http::header::CACHE_CONTROL, "public, max-age=86400"),
             ],
@@ -704,7 +705,7 @@ async fn get_library_credits(
         if !seen.insert((row.id, "movie", "cast")) {
             continue;
         }
-        let img_map: crate::images::ImageMap =
+        let img_map: kobbler_db::images::ImageMap =
             serde_json::from_value(row.images.clone()).unwrap_or_default();
         credits.push(FilmographyCreditResponse {
             provider_id: row
@@ -741,7 +742,7 @@ async fn get_library_credits(
         if !seen.insert((row.id, "movie", "crew")) {
             continue;
         }
-        let img_map: crate::images::ImageMap =
+        let img_map: kobbler_db::images::ImageMap =
             serde_json::from_value(row.images.clone()).unwrap_or_default();
         credits.push(FilmographyCreditResponse {
             provider_id: row
@@ -778,7 +779,7 @@ async fn get_library_credits(
         if !seen.insert((row.id, "tv", "cast")) {
             continue;
         }
-        let img_map: crate::images::ImageMap =
+        let img_map: kobbler_db::images::ImageMap =
             serde_json::from_value(row.images.clone()).unwrap_or_default();
         credits.push(FilmographyCreditResponse {
             provider_id: row
@@ -815,7 +816,7 @@ async fn get_library_credits(
         if !seen.insert((row.id, "tv", "crew")) {
             continue;
         }
-        let img_map: crate::images::ImageMap =
+        let img_map: kobbler_db::images::ImageMap =
             serde_json::from_value(row.images.clone()).unwrap_or_default();
         credits.push(FilmographyCreditResponse {
             provider_id: row
@@ -874,8 +875,8 @@ async fn keep_kids_credits(
             .filter_map(|c| c.library_id)
             .collect()
     };
-    let movies = crate::kids::allowed_movie_ids(pool, &ids("movie")).await?;
-    let shows = crate::kids::allowed_show_ids(pool, &ids("tv")).await?;
+    let movies = kobbler_db::kids::allowed_movie_ids(pool, &ids("movie")).await?;
+    let shows = kobbler_db::kids::allowed_show_ids(pool, &ids("tv")).await?;
     credits.retain(|c| match (c.media_type.as_str(), c.library_id) {
         ("movie", Some(id)) => movies.contains(&id),
         ("tv", Some(id)) => shows.contains(&id),
@@ -1163,11 +1164,11 @@ pub async fn want_credit(
     match body.media_type.as_str() {
         "movie" => {
             let identifiers = json!({&id_key: body.provider_id});
-            let movie_id = crate::repositories::movies::upsert_by_provider(
+            let movie_id = kobbler_db::repositories::movies::upsert_by_provider(
                 &state.pool,
                 provider_type,
                 &body.provider_id,
-                crate::repositories::movies::MovieInput {
+                kobbler_db::repositories::movies::MovieInput {
                     title,
                     year: body.year,
                     identifiers: Some(identifiers),
@@ -1177,7 +1178,7 @@ pub async fn want_credit(
             .await
             .map_err(|e| AppError::Internal(format!("Failed to upsert movie: {e}")))?;
 
-            crate::repositories::movies::set_want_status(&state.pool, movie_id, "wanted")
+            kobbler_db::repositories::movies::set_want_status(&state.pool, movie_id, "wanted")
                 .await
                 .map_err(|e| AppError::Internal(format!("Failed to set want status: {e}")))?;
 
@@ -1208,11 +1209,11 @@ pub async fn want_credit(
         }
         "tv" => {
             let identifiers = json!({&id_key: body.provider_id});
-            let show_id = crate::repositories::tv_shows::upsert_by_provider(
+            let show_id = kobbler_db::repositories::tv_shows::upsert_by_provider(
                 &state.pool,
                 provider_type,
                 &body.provider_id,
-                crate::repositories::tv_shows::TvShowInput {
+                kobbler_db::repositories::tv_shows::TvShowInput {
                     title,
                     year: body.year,
                     identifiers: Some(identifiers),

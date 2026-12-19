@@ -52,27 +52,27 @@ where
 /// Full reading state row for Kobo sync.
 #[derive(Debug, Clone, serde::Deserialize)]
 pub struct ReadingStateRow {
-    #[serde(deserialize_with = "crate::serde_pg::uuid")]
+    #[serde(deserialize_with = "kobbler_core::serde_pg::uuid")]
     pub id: Uuid,
-    #[serde(deserialize_with = "crate::serde_pg::uuid")]
+    #[serde(deserialize_with = "kobbler_core::serde_pg::uuid")]
     pub book_id: Uuid,
-    #[serde(deserialize_with = "crate::serde_pg::uuid")]
+    #[serde(deserialize_with = "kobbler_core::serde_pg::uuid")]
     pub device_id: Uuid,
-    #[serde(deserialize_with = "crate::serde_pg::timestamp")]
+    #[serde(deserialize_with = "kobbler_core::serde_pg::timestamp")]
     pub created_at: OffsetDateTime,
-    #[serde(deserialize_with = "crate::serde_pg::timestamp")]
+    #[serde(deserialize_with = "kobbler_core::serde_pg::timestamp")]
     pub updated_at: OffsetDateTime,
-    #[serde(deserialize_with = "crate::serde_pg::timestamp")]
+    #[serde(deserialize_with = "kobbler_core::serde_pg::timestamp")]
     pub priority_timestamp: OffsetDateTime,
     pub status: String,
-    #[serde(deserialize_with = "crate::serde_pg::timestamp")]
+    #[serde(deserialize_with = "kobbler_core::serde_pg::timestamp")]
     pub status_last_modified: OffsetDateTime,
     pub times_started: i32,
-    #[serde(default, deserialize_with = "crate::serde_pg::opt_timestamp")]
+    #[serde(default, deserialize_with = "kobbler_core::serde_pg::opt_timestamp")]
     pub last_time_started: Option<OffsetDateTime>,
     pub spent_reading_minutes: Option<i32>,
     pub remaining_time_minutes: Option<i32>,
-    #[serde(deserialize_with = "crate::serde_pg::timestamp")]
+    #[serde(deserialize_with = "kobbler_core::serde_pg::timestamp")]
     pub stats_last_modified: OffsetDateTime,
     pub progress_percent: Option<f64>,
     pub content_source_progress_percent: Option<f64>,
@@ -83,7 +83,7 @@ pub struct ReadingStateRow {
     pub kobo_location_value: Option<String>,
     #[serde(default)]
     pub kobo_location_source: Option<String>,
-    #[serde(deserialize_with = "crate::serde_pg::timestamp")]
+    #[serde(deserialize_with = "kobbler_core::serde_pg::timestamp")]
     pub bookmark_last_modified: OffsetDateTime,
     #[serde(default)]
     pub client_payload: Option<Value>,

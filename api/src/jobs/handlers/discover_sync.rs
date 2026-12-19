@@ -12,11 +12,11 @@ use uuid::Uuid;
 
 use crate::jobs::worker::JobHandler;
 use crate::queue::JobResult;
-use crate::repositories::{metadata_cache, video_metadata_providers};
-use crate::runtime_config::RuntimeConfigManager;
 use crate::video_metadata::tmdb::DiscoverQuery;
 use crate::video_metadata::types::MovieResult;
 use crate::video_metadata::types::TvShowResult;
+use kobbler_core::runtime_config::RuntimeConfigManager;
+use kobbler_db::repositories::{metadata_cache, video_metadata_providers};
 
 /// Cache provider type used for all discover lists.
 pub const DISCOVER_PROVIDER: &str = "discover";
@@ -191,7 +191,7 @@ impl DiscoverSyncHandler {
             return (0, errors);
         }
 
-        let client = crate::http::new_client();
+        let client = kobbler_core::http::new_client();
         let tmdb = crate::video_metadata::tmdb::TmdbProvider::from_config(client, &config);
         let expires = OffsetDateTime::now_utc() + time::Duration::seconds(CACHE_TTL_SECS);
 

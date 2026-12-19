@@ -162,7 +162,7 @@ struct Http {
 impl Http {
     fn new(client_id: &str) -> Self {
         Self {
-            client: crate::http::new_client(),
+            client: kobbler_core::http::new_client(),
             client_id: client_id.to_string(),
         }
     }

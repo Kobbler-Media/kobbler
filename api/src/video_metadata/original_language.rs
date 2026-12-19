@@ -8,8 +8,9 @@ use tracing::debug;
 use uuid::Uuid;
 
 use super::tmdb::TmdbProvider;
-use crate::repositories::original_language::{self as stored, Known};
-use crate::repositories::video_metadata_providers;
+use kobbler_db::repositories::original_language as stored;
+use kobbler_db::repositories::original_language::Known;
+use kobbler_db::repositories::video_metadata_providers;
 
 // Playback waits on this, so a slow TMDB costs the answer rather than the start.
 const LOOKUP_TIMEOUT: Duration = Duration::from_secs(2);
@@ -101,5 +102,5 @@ async fn provider(pool: &PgPool) -> anyhow::Result<Option<TmdbProvider>> {
                 .and_then(|key| key.as_str())
                 .is_some_and(|key| !key.is_empty())
         })
-        .map(|config| TmdbProvider::from_config(crate::http::new_client(), &config)))
+        .map(|config| TmdbProvider::from_config(kobbler_core::http::new_client(), &config)))
 }

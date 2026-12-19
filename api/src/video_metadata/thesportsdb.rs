@@ -25,7 +25,7 @@ static CAPABILITIES: &[VideoCapability] = &[
 ];
 
 pub static INFO: VideoProviderInfo = VideoProviderInfo {
-    id: crate::http::provider_ids::THESPORTSDB,
+    id: kobbler_core::http::provider_ids::THESPORTSDB,
     display_name: "TheSportsDB",
     description: "Free sports metadata. No API key required. Leagues, seasons, events.",
     website: "https://www.thesportsdb.com",

@@ -7,12 +7,13 @@
 //! The player starts immediately via debrid proxy, then progressively gains features
 //! (timeline thumbnails, skip-intro buttons, subtitles) as processing completes.
 
-use crate::repositories::debrid_cache_files::{self as cache_files, CacheRelease};
 use crate::streaming::byte_range::content_range_start;
 use crate::streaming::cache_writers;
 use crate::streaming::download_lane::DownloadLane;
 use crate::streaming::download_meter::DownloadMeter;
 use crate::streaming::resume::{self, Interruption, Resume};
+use kobbler_db::repositories::debrid_cache_files as cache_files;
+use kobbler_db::repositories::debrid_cache_files::CacheRelease;
 use nats_jobs::Publisher;
 use sqlx::PgPool;
 use std::path::{Path, PathBuf};

@@ -3,7 +3,8 @@ use std::sync::Arc;
 use crate::common::*;
 use api::jobs::handlers::EbookExtractHandler;
 use api::jobs::worker::JobHandler;
-use api::repositories::cross_format_sync::{self, SyncPointInput};
+use kobbler_db::repositories::cross_format_sync;
+use kobbler_db::repositories::cross_format_sync::SyncPointInput;
 use serde_json::{Value, json};
 use tokio::sync::Semaphore;
 use tokio_util::sync::CancellationToken;
@@ -219,15 +220,17 @@ async fn pending_extractions(server: &TestServer, book_id: Uuid) -> i64 {
 
 async fn segment(server: &TestServer, book_id: Uuid, cfi: &str) {
     let file = ebook_file(server, book_id).await;
-    api::repositories::ebook_segments::insert_segments(
+    kobbler_db::repositories::ebook_segments::insert_segments(
         &server.pool,
         file,
-        &[api::repositories::ebook_segments::EbookSegmentInput {
-            segment_index: 0,
-            cfi: cfi.to_string(),
-            text: "Chapter 1 opens here.".to_string(),
-            chapter_title: None,
-        }],
+        &[
+            kobbler_db::repositories::ebook_segments::EbookSegmentInput {
+                segment_index: 0,
+                cfi: cfi.to_string(),
+                text: "Chapter 1 opens here.".to_string(),
+                chapter_title: None,
+            },
+        ],
     )
     .await
     .unwrap();

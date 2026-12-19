@@ -8,9 +8,9 @@
 use crate::jobs::worker::JobHandler;
 use crate::media_root_resolve::{self, FileWithCandidate, ResolveContext};
 use crate::queue::{JobError, JobEvent, update_progress};
-use crate::repositories::{media_root_files, media_roots};
 use crate::search::{self, SearchBackend};
 use async_trait::async_trait;
+use kobbler_db::repositories::{media_root_files, media_roots};
 use nats_jobs::Publisher;
 use serde_json::{Value, json};
 use sqlx::PgPool;

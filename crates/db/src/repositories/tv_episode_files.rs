@@ -4,7 +4,7 @@
 //! so one physical file can map to multiple episodes (multi-episode files).
 
 use super::Result;
-use crate::file_link_mode::FileLinkMode;
+use kobbler_core::file_link_mode::FileLinkMode;
 use serde_json::Value;
 use sqlx::{Executor, Postgres};
 use time::OffsetDateTime;
@@ -1200,7 +1200,7 @@ where
 pub async fn get_corrupt_ranges<'e, E>(
     exec: E,
     id: Uuid,
-) -> Result<Option<Vec<crate::corruption::CorruptRange>>>
+) -> Result<Option<Vec<kobbler_core::corruption::CorruptRange>>>
 where
     E: Executor<'e, Database = Postgres>,
 {
@@ -1224,12 +1224,16 @@ where
 pub async fn set_corrupt_ranges<'e, E>(
     exec: E,
     id: Uuid,
-    ranges: Vec<crate::corruption::CorruptRange>,
+    ranges: Vec<kobbler_core::corruption::CorruptRange>,
 ) -> Result<bool>
 where
     E: Executor<'e, Database = Postgres>,
 {
-    let canonical = crate::corruption::merge(ranges, [], crate::corruption::DEFAULT_MERGE_GAP_SECS);
+    let canonical = kobbler_core::corruption::merge(
+        ranges,
+        [],
+        kobbler_core::corruption::DEFAULT_MERGE_GAP_SECS,
+    );
     let json = serde_json::to_value(&canonical).unwrap_or(serde_json::Value::Array(vec![]));
     let result = sqlx::query!(
         "UPDATE tv_episode_files SET corrupt_ranges = $2 WHERE id = $1",
@@ -1246,10 +1250,13 @@ where
 pub async fn append_corrupt_range(
     pool: &sqlx::PgPool,
     id: Uuid,
-    range: crate::corruption::CorruptRange,
+    range: kobbler_core::corruption::CorruptRange,
 ) -> Result<bool> {
     let existing = get_corrupt_ranges(pool, id).await?.unwrap_or_default();
-    let merged =
-        crate::corruption::merge(existing, [range], crate::corruption::DEFAULT_MERGE_GAP_SECS);
+    let merged = kobbler_core::corruption::merge(
+        existing,
+        [range],
+        kobbler_core::corruption::DEFAULT_MERGE_GAP_SECS,
+    );
     set_corrupt_ranges(pool, id, merged).await
 }

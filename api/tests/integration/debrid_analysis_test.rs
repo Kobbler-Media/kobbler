@@ -11,8 +11,8 @@ use api::media_cache::readers::read_manifest_at;
 use api::media_cache::writers::{
     ArtefactInfo, new_manifest_at, write_manifest_at, write_sidecar_at,
 };
-use api::repositories::{debrid_files, tv_episode_files};
-use api::runtime_config::RuntimeConfigUpdate;
+use kobbler_core::runtime_config::RuntimeConfigUpdate;
+use kobbler_db::repositories::{debrid_files, tv_episode_files};
 use serde_json::{Value, json};
 use std::path::Path;
 use uuid::Uuid;
@@ -686,12 +686,12 @@ fn stage_movie_cache(dir: &Path) {
     .unwrap();
 }
 
-fn end_credits_chapters() -> Vec<api::media_types::ChapterResponse> {
+fn end_credits_chapters() -> Vec<kobbler_db::media_types::ChapterResponse> {
     [("Movie", 0.0, 5500.0), ("End Credits", 5500.0, MOVIE_SECS)]
         .into_iter()
         .enumerate()
         .map(
-            |(n, (title, start, end))| api::media_types::ChapterResponse {
+            |(n, (title, start, end))| kobbler_db::media_types::ChapterResponse {
                 index: n as i32,
                 title: Some(title.to_string()),
                 start_seconds: start,
@@ -717,7 +717,7 @@ async fn chapter_agreement(server: &TestServer, column: &str, id: Uuid) -> Vec<O
 #[tokio::test]
 async fn a_movies_chapters_weigh_in_on_its_credits_in_the_library_and_from_debrid() {
     use api::jobs::worker::JobHandler;
-    use api::repositories::{movie_files, video_chapters};
+    use kobbler_db::repositories::{movie_files, video_chapters};
     let server = TestServer::start_api_only().await;
     analysis_off(&server).await;
 

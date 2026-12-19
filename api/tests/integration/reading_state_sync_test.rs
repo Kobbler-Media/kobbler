@@ -612,7 +612,7 @@ async fn kobo_reading_state_sync_job_includes_user_id() {
 
     // Enable Hardcover sync for the user via user_sync_providers
     let config = serde_json::json!({"api_key": "test-key"});
-    api::repositories::user_sync_providers::upsert(
+    kobbler_db::repositories::user_sync_providers::upsert(
         &server.pool,
         user_id,
         "hardcover",
@@ -623,7 +623,7 @@ async fn kobo_reading_state_sync_job_includes_user_id() {
     .expect("Failed to enable hardcover");
 
     // Enable Hardcover sync for the device via device_sync_providers
-    api::repositories::user_sync_providers::upsert_device_enabled(
+    kobbler_db::repositories::user_sync_providers::upsert_device_enabled(
         &server.pool,
         device_id,
         "hardcover",

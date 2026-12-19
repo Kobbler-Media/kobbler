@@ -7,9 +7,9 @@
 use crate::AppState;
 use crate::jobs::worker::JobHandler;
 use crate::queue::{JobError, JobResult};
-use crate::repositories::deferred_ingests;
 use crate::routes::ingest::{IngestOutcome, KobloadCallbackRequest, process_kobload_ingest};
 use async_trait::async_trait;
+use kobbler_db::repositories::deferred_ingests;
 use nats_jobs::{IngestResultEvent, IngestResultStatus};
 use serde_json::Value;
 use tokio_util::sync::CancellationToken;
@@ -212,7 +212,7 @@ async fn send_result(
             }
         };
 
-        let client = crate::http::new_client();
+        let client = kobbler_core::http::new_client();
         let endpoint = match status {
             IngestResultStatus::Imported => "imported",
             IngestResultStatus::Failed => "import-failed",

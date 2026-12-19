@@ -1,7 +1,8 @@
 use async_trait::async_trait;
 
-use super::{NotificationAgent, NotificationAgentFactory, NotificationError, NotificationPayload};
-use crate::notification_types::{
+use super::{NotificationAgent, NotificationAgentFactory, NotificationError};
+use kobbler_core::notification_types::NotificationPayload;
+use kobbler_core::notification_types::{
     ConfigFieldType, NotificationAgentInfo, NotificationConfigField, NotificationTrigger,
 };
 use uuid::Uuid;

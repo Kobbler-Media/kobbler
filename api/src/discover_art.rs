@@ -17,7 +17,7 @@ use sha2::{Digest, Sha256};
 use tracing::debug;
 
 use crate::AppState;
-use crate::images::{ImageError, image_response, validate_image};
+use kobbler_db::images::{ImageError, image_response, validate_image};
 
 pub const ART_ROUTE: &str = "/api/v1/discover/art";
 
@@ -55,7 +55,7 @@ pub async fn cached_art(storage_root: &str, src: &str) -> Result<Vec<u8>, ImageE
     if let Ok(bytes) = tokio::fs::read(&path).await {
         return Ok(bytes);
     }
-    let response = crate::http::new_client()
+    let response = kobbler_core::http::new_client()
         .get(src)
         .send()
         .await
@@ -100,7 +100,7 @@ pub async fn warm_and_prune<'a>(storage_root: &str, srcs: impl IntoIterator<Item
         if let Err(e) = cached_art(storage_root, src).await {
             debug!(src, error = %e, "Failed to warm discover art");
         }
-        tokio::time::sleep(crate::images::ART_DOWNLOAD_PACE).await;
+        tokio::time::sleep(kobbler_db::images::ART_DOWNLOAD_PACE).await;
     }
     let Ok(mut entries) = tokio::fs::read_dir(art_dir(storage_root)).await else {
         return;

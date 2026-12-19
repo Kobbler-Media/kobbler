@@ -1,5 +1,5 @@
 use crate::common::*;
-use api::repositories::book_files;
+use kobbler_db::repositories::book_files;
 use reqwest::StatusCode;
 use serde_json::{Value, json};
 

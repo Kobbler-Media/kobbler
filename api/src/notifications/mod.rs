@@ -10,14 +10,13 @@ use std::collections::HashMap;
 
 use async_trait::async_trait;
 
-pub use crate::notification_types::{
-    ConfigFieldType, FileDetails, ItemDetails, NotificationAgentInfo, NotificationConfigField,
-    NotificationPayload, NotificationTrigger,
+use kobbler_core::notification_types::{
+    ItemDetails, NotificationAgentInfo, NotificationPayload, NotificationTrigger,
 };
 use uuid::Uuid;
 pub use webpush::generate_vapid_keys;
 
-use crate::events::LibraryEvent;
+use kobbler_core::events::LibraryEvent;
 
 // ============================================================================
 // Agent Traits
@@ -112,7 +111,7 @@ impl NotificationAgentRegistry {
         agent_id: Uuid,
     ) -> Option<Box<dyn NotificationAgent>> {
         let factory = self.factories.get(agent_type)?;
-        let client = crate::http::new_client();
+        let client = kobbler_core::http::new_client();
         Some(factory.create(client, config, pool, agent_id))
     }
 }
@@ -185,7 +184,7 @@ pub struct ResolvedEntity {
     /// The show's year, for disambiguating thread names ("Show (1990)").
     pub show_year: Option<i32>,
     /// Title, date, summary and artwork, for a single episode or movie.
-    pub details: Option<crate::notification_types::ItemDetails>,
+    pub details: Option<kobbler_core::notification_types::ItemDetails>,
 }
 
 /// An episode title worth showing: not blank, and not a placeholder like
@@ -210,7 +209,7 @@ fn file_details(
     release_title: Option<String>,
     hdr_format: Option<String>,
     is_hdr: Option<bool>,
-) -> Option<crate::notification_types::FileDetails> {
+) -> Option<kobbler_core::notification_types::FileDetails> {
     let path = path?;
     let release_name = non_empty(release_title).unwrap_or_else(|| {
         std::path::Path::new(&path)
@@ -218,7 +217,7 @@ fn file_details(
             .map(|n| n.to_string_lossy().into_owned())
             .unwrap_or(path)
     });
-    Some(crate::notification_types::FileDetails {
+    Some(kobbler_core::notification_types::FileDetails {
         release_name,
         width,
         height,
@@ -479,9 +478,9 @@ pub async fn resolve_entity(pool: &sqlx::PgPool, id: Uuid) -> Option<ResolvedEnt
 pub async fn notify_agents(
     pool: &sqlx::PgPool,
     publisher: &nats_jobs::Publisher,
-    payload: &crate::notification_types::NotificationPayload,
+    payload: &kobbler_core::notification_types::NotificationPayload,
 ) {
-    let agents = match crate::repositories::notification_agents::list_enabled(pool).await {
+    let agents = match kobbler_db::repositories::notification_agents::list_enabled(pool).await {
         Ok(a) => a,
         Err(e) => {
             tracing::warn!(error = %e, "notify_agents: could not list agents");

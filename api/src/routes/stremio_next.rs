@@ -66,7 +66,7 @@ pub(super) fn watching(
 /// The watch of a session Stremio played before the API last started; a session no Stremio
 /// series play reached is watched for nothing, so it is looked up once.
 async fn rewatch(state: &AppState, session_id: Uuid) {
-    let play = crate::repositories::stremio_plays::of_session(&state.pool, session_id)
+    let play = kobbler_db::repositories::stremio_plays::of_session(&state.pool, session_id)
         .await
         .ok()
         .flatten();
@@ -196,7 +196,7 @@ async fn next_episode(state: &AppState, stremio_id: &str) -> Option<String> {
 
     if let (_, Some(episode_id)) = library_target(&state.pool, "series", stremio_id).await {
         let next_id =
-            crate::repositories::tv_episodes::next_episode_to_preload(&state.pool, episode_id)
+            kobbler_db::repositories::tv_episodes::next_episode_to_preload(&state.pool, episode_id)
                 .await
                 .ok()??;
         let (season, episode): (String, String) = sqlx::query_as(

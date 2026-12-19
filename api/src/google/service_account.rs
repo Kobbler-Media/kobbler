@@ -290,7 +290,7 @@ async fn exchange_assertion(
     let assertion = build_assertion(&key, &scope, get_current_timestamp())?;
     let body = exchange_body(&assertion);
 
-    let response = crate::http::new_client()
+    let response = kobbler_core::http::new_client()
         .post(&key.token_uri)
         .header("Content-Type", "application/x-www-form-urlencoded")
         .body(body)

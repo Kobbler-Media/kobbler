@@ -2,12 +2,12 @@
 //!
 //! Cleans up old proxy logs and their associated blob files based on retention settings.
 
-use crate::RuntimeConfigManager;
-use crate::blob_storage::BlobStorage;
 use crate::jobs::worker::JobHandler;
 use crate::queue::{JobError, JobResult};
-use crate::repositories::proxy_logs;
 use async_trait::async_trait;
+use kobbler_core::blob_storage::BlobStorage;
+use kobbler_core::runtime_config::RuntimeConfigManager;
+use kobbler_db::repositories::proxy_logs;
 use serde_json::{Value, json};
 use sqlx::PgPool;
 use tokio_util::sync::CancellationToken;

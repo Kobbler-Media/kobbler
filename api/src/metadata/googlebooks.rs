@@ -37,7 +37,7 @@ static CAPABILITIES: &[Capability] = &[
 
 /// Static provider information
 pub static INFO: ProviderInfo = ProviderInfo {
-    id: crate::http::provider_ids::GOOGLEBOOKS,
+    id: kobbler_core::http::provider_ids::GOOGLEBOOKS,
     display_name: "Google Books",
     description: "Good descriptions and covers. Add an API key to avoid shared public quota limits.",
     website: "https://books.google.com",

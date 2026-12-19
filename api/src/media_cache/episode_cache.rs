@@ -27,7 +27,7 @@ use uuid::Uuid;
 
 use super::writers::{Manifest, write_atomic, write_manifest_at};
 use super::{Branch, sidecar_filename};
-use crate::loudness::TrackLoudness;
+use kobbler_db::loudness::TrackLoudness;
 
 /// Source-of-truth-keyed namespace for a persisted artefact set. Each variant
 /// names the DB table whose `id` keys the directory; see module docs for the

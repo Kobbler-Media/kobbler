@@ -1,6 +1,8 @@
 use std::env;
 use std::str::FromStr;
 
+const THEDISCDB_ENDPOINT: &str = "https://thediscdb.com/graphql";
+
 /// Kobo proxy operating mode
 #[derive(Clone, Copy, PartialEq, Eq, Debug, Default)]
 pub enum KoboMode {
@@ -156,7 +158,7 @@ impl Config {
             .ok()
             .map(|v| v.trim().to_string())
             .filter(|v| !v.is_empty())
-            .unwrap_or_else(|| crate::bluray::thediscdb::ENDPOINT.to_string());
+            .unwrap_or_else(|| THEDISCDB_ENDPOINT.to_string());
 
         Self {
             database_url,

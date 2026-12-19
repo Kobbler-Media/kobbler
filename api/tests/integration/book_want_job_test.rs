@@ -4,9 +4,9 @@
 //! enqueues want_request jobs to Kobload via NATS and handles edge cases.
 
 use crate::common::*;
-use api::events::LibraryEvent;
 use api::jobs::handlers::BookWantHandler;
 use api::jobs::worker::JobHandler;
+use kobbler_core::events::LibraryEvent;
 use serde_json::{Value, json};
 use tokio_util::sync::CancellationToken;
 use uuid::Uuid;

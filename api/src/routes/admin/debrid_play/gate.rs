@@ -41,7 +41,7 @@ pub(crate) async fn session_cue_gate(
     } else {
         let total = spec.filesize.max(0) as u64;
         let remote = spec.url.and_then(|url| {
-            crate::http::builder()
+            kobbler_core::http::builder()
                 .timeout(Duration::from_secs(60))
                 .build()
                 .ok()

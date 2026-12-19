@@ -306,7 +306,7 @@ pub(super) async fn run(ctx: Prepare) {
     .bind(session_id)
     .execute(&bg_state.pool)
     .await;
-    if let Err(e) = crate::repositories::debrid_files::record_session_chapters(
+    if let Err(e) = kobbler_db::repositories::debrid_files::record_session_chapters(
         &bg_state.pool,
         session_id,
         &probe_info.chapters,

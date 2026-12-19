@@ -4,7 +4,7 @@
 use std::sync::{Arc, Mutex};
 use std::thread::ThreadId;
 
-use api::blocking_drop::BlockingDrop;
+use kobbler_core::blocking_drop::BlockingDrop;
 
 struct RecordsDropThread(Arc<Mutex<Option<ThreadId>>>);
 

@@ -5,8 +5,8 @@
 //! altogether; each rule here undoes one of those.
 
 use super::chapters::is_nobody;
-use crate::cast_rules::carry::same_name;
-use crate::repositories::book_casts::NewCharacter;
+use kobbler_db::cast_rules::carry::same_name;
+use kobbler_db::repositories::book_casts::NewCharacter;
 
 /// A name pass 1 gave a line, and whether pass 1 profiled it as a generic role.
 pub struct Speaker {

@@ -26,7 +26,7 @@ pub struct EntityWriteImagesHandler {
     pool: PgPool,
     storage_root: String,
     fs_semaphore: Arc<Semaphore>,
-    runtime_config: crate::RuntimeConfigManager,
+    runtime_config: kobbler_core::runtime_config::RuntimeConfigManager,
 }
 
 impl EntityWriteImagesHandler {
@@ -34,7 +34,7 @@ impl EntityWriteImagesHandler {
         pool: PgPool,
         storage_root: String,
         fs_semaphore: Arc<Semaphore>,
-        runtime_config: crate::RuntimeConfigManager,
+        runtime_config: kobbler_core::runtime_config::RuntimeConfigManager,
     ) -> Self {
         Self {
             pool,

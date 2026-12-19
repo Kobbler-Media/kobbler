@@ -19,10 +19,12 @@ use crate::book_cast::{POOL_BELOW, chapters, eta};
 use crate::book_cast_render::work_dir;
 use crate::book_cast_vetting::{self, clips, line_context, line_text};
 use crate::jobs::handlers::{APPROVE_JOB, SUGGEST_JOB};
-use crate::repositories::book_cast_vetting::{self as vetting, VettingCharacter};
-use crate::repositories::book_casts::{self, BookCast, CastChapter, CastLine, CastState};
-use crate::repositories::{ebook_segments, job_status};
 use crate::routes::AuthUser;
+use kobbler_db::repositories::book_cast_vetting as vetting;
+use kobbler_db::repositories::book_cast_vetting::VettingCharacter;
+use kobbler_db::repositories::book_casts;
+use kobbler_db::repositories::book_casts::{BookCast, CastChapter, CastLine, CastState};
+use kobbler_db::repositories::{ebook_segments, job_status};
 
 const SAMPLES: usize = 3;
 
@@ -288,7 +290,7 @@ pub async fn get(
         let lines = book_casts::lines(&state.pool, book_id, None).await?;
         let approving =
             job_status::latest_active_for_entity(&state.pool, APPROVE_JOB, book_id).await?;
-        Ok::<_, crate::repositories::RepositoryError>((
+        Ok::<_, kobbler_db::repositories::RepositoryError>((
             segments,
             times,
             cast_chapters,

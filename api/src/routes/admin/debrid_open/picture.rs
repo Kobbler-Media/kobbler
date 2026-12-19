@@ -9,8 +9,8 @@ use uuid::Uuid;
 use crate::AppState;
 use crate::debrid_outcomes::StreamRelease;
 use crate::media_cache::picture_area;
-use crate::media_types::PictureArea;
-use crate::repositories::debrid_stream_sessions;
+use kobbler_db::media_types::PictureArea;
+use kobbler_db::repositories::debrid_stream_sessions;
 
 const GIVE_UP_AFTER: Duration = Duration::from_secs(30 * 60);
 

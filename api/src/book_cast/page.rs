@@ -6,7 +6,7 @@
 use std::collections::HashMap;
 use std::ops::Range;
 
-use crate::repositories::book_casts::CastLine;
+use kobbler_db::repositories::book_casts::CastLine;
 
 /// How far past the last paragraph found the next one may start, in key bytes:
 /// room for a heading or a footnote the reader shows and the extract dropped.

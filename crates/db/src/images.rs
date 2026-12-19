@@ -233,7 +233,7 @@ pub async fn cache_image(
     entity_id: Uuid,
     external_url: &str,
 ) -> Result<PathBuf, ImageError> {
-    let client = crate::http::new_client();
+    let client = kobbler_core::http::new_client();
 
     // Download the image
     let response = client

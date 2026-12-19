@@ -1,9 +1,9 @@
 use crate::jobs::worker::JobHandler;
 use crate::livetv::{classify, hdhomerun, sdt};
 use crate::queue::{JobError, JobResult};
-use crate::repositories::{livetv_channels, livetv_tuners};
 use crate::search::{self, SearchBackend};
 use async_trait::async_trait;
+use kobbler_db::repositories::{livetv_channels, livetv_tuners};
 use nats_jobs::Publisher;
 use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
@@ -42,7 +42,7 @@ pub struct LivetvScanHandler {
     pool: PgPool,
     nats_publisher: Publisher,
     search: Arc<dyn SearchBackend>,
-    library_events: tokio::sync::broadcast::Sender<crate::events::LibraryEvent>,
+    library_events: tokio::sync::broadcast::Sender<kobbler_core::events::LibraryEvent>,
 }
 
 impl LivetvScanHandler {
@@ -50,7 +50,7 @@ impl LivetvScanHandler {
         pool: PgPool,
         nats_publisher: Publisher,
         search: Arc<dyn SearchBackend>,
-        library_events: tokio::sync::broadcast::Sender<crate::events::LibraryEvent>,
+        library_events: tokio::sync::broadcast::Sender<kobbler_core::events::LibraryEvent>,
     ) -> Self {
         Self {
             pool,
@@ -274,7 +274,7 @@ impl LivetvScanHandler {
 
         let _ = self
             .library_events
-            .send(crate::events::LibraryEvent::LivetvScanProgress {
+            .send(kobbler_core::events::LibraryEvent::LivetvScanProgress {
                 tuner_id: tuner.id,
                 found: lineup.len() as i64,
                 done: true,

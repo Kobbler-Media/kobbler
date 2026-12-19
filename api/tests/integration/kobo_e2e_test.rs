@@ -8,7 +8,7 @@
 //! If these tests pass, you can be confident the system works end-to-end.
 
 use crate::common::*;
-use api::config::KoboMode;
+use kobbler_core::config::KoboMode;
 use serde_json::Value;
 
 // =============================================================================

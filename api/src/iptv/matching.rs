@@ -21,10 +21,10 @@ use super::iptv_org::IptvOrgDatabase;
 use super::normalization;
 use super::quality;
 use super::xtream::XtreamStream;
-use crate::repositories;
-use crate::repositories::iptv_channels::CreateChannelWithId;
-use crate::repositories::iptv_sources::UpsertSource;
-use crate::repositories::iptv_unmatched::UpsertUnmatched;
+use kobbler_db::repositories;
+use kobbler_db::repositories::iptv_channels::CreateChannelWithId;
+use kobbler_db::repositories::iptv_sources::UpsertSource;
+use kobbler_db::repositories::iptv_unmatched::UpsertUnmatched;
 
 /// Derive a canonical category from channel name patterns and remote category name.
 ///

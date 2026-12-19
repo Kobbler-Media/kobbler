@@ -15,7 +15,7 @@ use super::epg;
 use super::iptv_org::IptvOrgDatabase;
 use super::matching::{self, MatchStats, derive_category};
 use super::xtream::XtreamClient;
-use crate::repositories;
+use kobbler_db::repositories;
 
 pub struct SyncResult {
     pub match_stats: MatchStats,
@@ -48,7 +48,7 @@ pub async fn sync_provider(
     let sync_log_id = create_sync_log(pool, provider_id).await?;
 
     // 2. Create Xtream client
-    let http = crate::http::new_client();
+    let http = kobbler_core::http::new_client();
     let client = XtreamClient::new(
         http.clone(),
         &provider.url,

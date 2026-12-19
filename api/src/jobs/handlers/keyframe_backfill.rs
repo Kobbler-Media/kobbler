@@ -7,9 +7,9 @@
 
 use crate::jobs::worker::JobHandler;
 use crate::queue::{JobError, JobResult};
-use crate::repositories::{movie_files, subtitle_tracks, tv_episode_files};
 use async_trait::async_trait;
 use kob_ffmpeg::subtitles::TEXT_CODECS;
+use kobbler_db::repositories::{movie_files, subtitle_tracks, tv_episode_files};
 use nats_jobs::Publisher;
 use serde_json::{Value, json};
 use sqlx::PgPool;

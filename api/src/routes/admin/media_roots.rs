@@ -1,10 +1,8 @@
 //! Admin routes for media root management.
 
 use crate::AppState;
-use crate::media_root_identity::CandidateExtras;
 use crate::media_root_resolve::{self, ResolveContext};
 use crate::queue::JobContext;
-use crate::repositories::{deferred_ingests, job_status, media_root_files, media_roots};
 use crate::routes::AuthUser;
 use crate::search;
 use axum::{
@@ -13,6 +11,8 @@ use axum::{
     http::StatusCode,
     response::IntoResponse,
 };
+use kobbler_db::media_root_identity::CandidateExtras;
+use kobbler_db::repositories::{deferred_ingests, job_status, media_root_files, media_roots};
 use serde::{Deserialize, Deserializer, Serialize};
 
 /// Deserialize a year field that may arrive as a number or a string.
@@ -78,7 +78,7 @@ pub struct UpdateMediaRootRequest {
     pub name: Option<String>,
     pub enabled: Option<bool>,
     pub auto_add: Option<bool>,
-    #[serde(default, deserialize_with = "crate::serde_patch::double_option")]
+    #[serde(default, deserialize_with = "kobbler_core::serde_patch::double_option")]
     pub naming_template: Option<Option<String>>,
     pub default_entitlement_scope: Option<String>,
     pub write_sidecars: Option<bool>,

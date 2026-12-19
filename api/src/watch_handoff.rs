@@ -15,9 +15,9 @@
 //! not offered, never a position lost.
 
 use crate::AppState;
-use crate::events::LibraryEvent;
-use crate::events::{HandoffEpisode, WatchProgress};
 use crate::watch_completion::PlaybackExtent;
+use kobbler_core::events::LibraryEvent;
+use kobbler_core::events::{HandoffEpisode, WatchProgress};
 use serde::{Deserialize, Serialize};
 use time::OffsetDateTime;
 use uuid::Uuid;

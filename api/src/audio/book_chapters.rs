@@ -14,10 +14,12 @@ use uuid::Uuid;
 
 use super::chapter_detect::{DetectedChapter, DetectionSegment, detect_chapters};
 use super::{auto_chapters, chapters, path};
-use crate::repositories::Result;
-use crate::repositories::audiobook_chapters::{self, AudiobookChapter, ChapterInput};
-use crate::repositories::audiobook_files::{self, AudiobookFileInfo};
-use crate::repositories::audiobook_transcripts;
+use kobbler_db::repositories::Result;
+use kobbler_db::repositories::audiobook_chapters;
+use kobbler_db::repositories::audiobook_chapters::{AudiobookChapter, ChapterInput};
+use kobbler_db::repositories::audiobook_files;
+use kobbler_db::repositories::audiobook_files::AudiobookFileInfo;
+use kobbler_db::repositories::audiobook_transcripts;
 
 /// Longer than any real chapter. Chapters that average more than this missed
 /// most of the book's boundaries, and files that average less are chapters.

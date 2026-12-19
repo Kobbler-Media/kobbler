@@ -11,13 +11,13 @@ use serde_json::json;
 use uuid::Uuid;
 
 use crate::AppState;
-use crate::repositories::{
-    movie_files, movies, tv_episode_files, tv_episodes, tv_seasons, tv_shows,
-};
 use crate::routes::AuthUser;
 use crate::subtitle_providers::{
     EpisodeSubtitleQuery, MovieSubtitleQuery, SubtitleProviderRegistry,
     download::download_and_save_subtitle,
+};
+use kobbler_db::repositories::{
+    movie_files, movies, tv_episode_files, tv_episodes, tv_seasons, tv_shows,
 };
 
 // =============================================================================

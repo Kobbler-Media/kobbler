@@ -5,8 +5,8 @@ use sqlx::PgPool;
 
 use crate::jobs::worker::JobHandler;
 use crate::queue::JobError;
-use crate::repositories::people;
 use crate::video_metadata::{VideoProviderRegistry, types::VideoCapability};
+use kobbler_db::repositories::people;
 use tokio_util::sync::CancellationToken;
 
 pub struct PersonSyncCheckHandler {
@@ -107,7 +107,7 @@ impl JobHandler for PersonSyncCheckHandler {
                     // Check if already in library
                     let id_key = format!("{}_id", provider_type);
                     let in_library = match credit.media_type.as_str() {
-                        "movie" => crate::repositories::movies::get_by_identifier(
+                        "movie" => kobbler_db::repositories::movies::get_by_identifier(
                             &self.pool,
                             &id_key,
                             &credit.provider_id,
@@ -162,11 +162,11 @@ impl JobHandler for PersonSyncCheckHandler {
                     match credit.media_type.as_str() {
                         "movie" => {
                             let identifiers = serde_json::json!({&id_key: credit.provider_id});
-                            let movie_id = crate::repositories::movies::upsert_by_provider(
+                            let movie_id = kobbler_db::repositories::movies::upsert_by_provider(
                                 &self.pool,
                                 &provider_type,
                                 &credit.provider_id,
-                                crate::repositories::movies::MovieInput {
+                                kobbler_db::repositories::movies::MovieInput {
                                     title: credit.title.clone(),
                                     year,
                                     identifiers: Some(identifiers),
@@ -176,7 +176,7 @@ impl JobHandler for PersonSyncCheckHandler {
                             .await;
 
                             if let Ok(movie_id) = movie_id {
-                                let _ = crate::repositories::movies::set_want_status(
+                                let _ = kobbler_db::repositories::movies::set_want_status(
                                     &self.pool, movie_id, "wanted",
                                 )
                                 .await;
@@ -202,11 +202,11 @@ impl JobHandler for PersonSyncCheckHandler {
                         }
                         "tv" => {
                             let identifiers = serde_json::json!({&id_key: credit.provider_id});
-                            let show_id = crate::repositories::tv_shows::upsert_by_provider(
+                            let show_id = kobbler_db::repositories::tv_shows::upsert_by_provider(
                                 &self.pool,
                                 &provider_type,
                                 &credit.provider_id,
-                                crate::repositories::tv_shows::TvShowInput {
+                                kobbler_db::repositories::tv_shows::TvShowInput {
                                     title: credit.title.clone(),
                                     year,
                                     identifiers: Some(identifiers),

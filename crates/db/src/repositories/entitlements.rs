@@ -1,7 +1,7 @@
 //! Entitlements repository operations.
 
 use super::Result;
-use crate::types::EntitlementScope;
+use kobbler_core::types::EntitlementScope;
 use sqlx::{Executor, PgPool, Postgres};
 use uuid::Uuid;
 

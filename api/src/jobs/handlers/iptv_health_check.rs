@@ -17,11 +17,14 @@ use uuid::Uuid;
 /// Handler for periodic IPTV source health recovery.
 pub struct IptvHealthCheckHandler {
     pool: PgPool,
-    runtime_config: crate::RuntimeConfigManager,
+    runtime_config: kobbler_core::runtime_config::RuntimeConfigManager,
 }
 
 impl IptvHealthCheckHandler {
-    pub fn new(pool: PgPool, runtime_config: crate::RuntimeConfigManager) -> Self {
+    pub fn new(
+        pool: PgPool,
+        runtime_config: kobbler_core::runtime_config::RuntimeConfigManager,
+    ) -> Self {
         Self {
             pool,
             runtime_config,

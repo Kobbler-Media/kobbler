@@ -6,9 +6,11 @@ use uuid::Uuid;
 use super::auditions::Take;
 use super::error::VettingError;
 use super::line_text;
-use crate::repositories::book_cast_vetting::{self as vetting, CastVoice, VettingCharacter};
-use crate::repositories::book_casts::{self, BookCast};
-use crate::repositories::ebook_segments;
+use kobbler_db::repositories::book_cast_vetting as vetting;
+use kobbler_db::repositories::book_cast_vetting::{CastVoice, VettingCharacter};
+use kobbler_db::repositories::book_casts;
+use kobbler_db::repositories::book_casts::BookCast;
+use kobbler_db::repositories::ebook_segments;
 
 pub struct Step {
     pub character: VettingCharacter,

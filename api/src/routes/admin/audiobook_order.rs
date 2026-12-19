@@ -10,8 +10,9 @@ use tracing::error;
 use uuid::Uuid;
 
 use crate::AppState;
-use crate::repositories::audiobook_files::{self, Reorder};
 use crate::routes::AuthUser;
+use kobbler_db::repositories::audiobook_files;
+use kobbler_db::repositories::audiobook_files::Reorder;
 
 #[derive(Deserialize)]
 pub struct OrderRequest {

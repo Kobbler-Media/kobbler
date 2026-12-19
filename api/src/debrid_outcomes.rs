@@ -4,9 +4,10 @@ use uuid::Uuid;
 
 use crate::AppState;
 use crate::queue::JobContext;
-use crate::repositories::debrid_new_episodes;
-use crate::repositories::debrid_stream_sessions::{self as sessions, PlayedRelease};
 use crate::routes::helpers::build_kobload_client;
+use kobbler_db::repositories::debrid_new_episodes;
+use kobbler_db::repositories::debrid_stream_sessions as sessions;
+use kobbler_db::repositories::debrid_stream_sessions::PlayedRelease;
 
 pub const PREWARM_JOB: &str = "debrid_prewarm";
 

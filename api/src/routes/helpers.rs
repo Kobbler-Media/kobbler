@@ -1,8 +1,8 @@
 //! Shared helper functions for routes.
 
 use crate::kobload::KobloadClient;
-use crate::runtime_config::RuntimeConfig;
 use axum::http::StatusCode;
+use kobbler_core::runtime_config::RuntimeConfig;
 
 /// Build a Kobload client from runtime config.
 /// Returns an error response tuple if Kobload is not configured.

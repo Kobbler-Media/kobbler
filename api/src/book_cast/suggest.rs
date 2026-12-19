@@ -11,9 +11,9 @@ use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
 use uuid::Uuid;
 
-use crate::cast_rules::carry::same_name;
-use crate::repositories::book_cast_vetting::VettingCharacter;
-use crate::repositories::book_casts::{CastChapter, CastLine};
+use kobbler_db::cast_rules::carry::same_name;
+use kobbler_db::repositories::book_cast_vetting::VettingCharacter;
+use kobbler_db::repositories::book_casts::{CastChapter, CastLine};
 
 /// Paragraphs either side of a line: enough for a scene's turn-taking and for
 /// a name given a few exchanges later.

@@ -12,17 +12,17 @@
 //! suggests — trickplay and loudness are two of eight branches, the rest being
 //! what skip detection reads, and each `media_analyze` chains a `skip_detect`.
 
-use crate::RuntimeConfigManager;
 use crate::jobs::worker::JobHandler;
 use crate::media_cache::PIPELINE_VERSION;
-use crate::media_types::MediaType;
 use crate::queue::{JobError, JobResult};
-use crate::repositories::file_loudness::FileKind;
-use crate::repositories::{
+use async_trait::async_trait;
+use kobbler_core::runtime_config::RuntimeConfigManager;
+use kobbler_core::types::MediaScope;
+use kobbler_db::media_types::MediaType;
+use kobbler_db::repositories::file_loudness::FileKind;
+use kobbler_db::repositories::{
     audiobook_files, file_loudness, file_pictures, movie_files, tv_episode_files,
 };
-use crate::types::MediaScope;
-use async_trait::async_trait;
 use nats_jobs::Publisher;
 use serde::Deserialize;
 use serde_json::{Value, json};

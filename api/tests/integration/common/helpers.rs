@@ -3,7 +3,7 @@
 //! Since `is_in_library` is now derived from file existence, tests that need
 //! a book/movie/episode to appear "in library" must create actual file records.
 
-use api::repositories::{book_files, movie_files, tv_episode_files};
+use kobbler_db::repositories::{book_files, movie_files, tv_episode_files};
 use serde_json::json;
 use sqlx::PgPool;
 use uuid::Uuid;

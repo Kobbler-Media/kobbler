@@ -1,5 +1,5 @@
 use crate::common::*;
-use api::repositories::{audiobook_files, book_files, books};
+use kobbler_db::repositories::{audiobook_files, book_files, books};
 use serde_json::json;
 
 /// When an ebook already exists with a hardcover_id and we upsert an audiobook

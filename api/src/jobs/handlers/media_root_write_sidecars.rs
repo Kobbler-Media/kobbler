@@ -6,10 +6,10 @@
 
 use crate::jobs::worker::JobHandler;
 use crate::queue::{JobError, JobResult};
-use crate::repositories::{media_root_files, media_roots};
 use crate::sidecar::SidecarFormat;
 use crate::sidecar::write_back;
 use async_trait::async_trait;
+use kobbler_db::repositories::{media_root_files, media_roots};
 use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
 use sqlx::PgPool;

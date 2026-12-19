@@ -1,7 +1,7 @@
 use crate::jobs::worker::JobHandler;
 use crate::queue::{JobError, JobResult};
-use crate::repositories::livetv_recordings;
 use async_trait::async_trait;
+use kobbler_db::repositories::livetv_recordings;
 use nats_jobs::Publisher;
 use serde_json::{Value, json};
 use sqlx::PgPool;

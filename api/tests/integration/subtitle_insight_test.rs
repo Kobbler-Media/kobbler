@@ -4,7 +4,7 @@ use crate::common::*;
 use api::jobs::handlers::{KeyframeBackfillHandler, MediaExtractHandler};
 use api::jobs::worker::JobHandler;
 use api::queue::MediaRootIoGate;
-use api::repositories::{movie_files, subtitle_tracks};
+use kobbler_db::repositories::{movie_files, subtitle_tracks};
 use serde_json::{Value, json};
 use std::path::Path;
 use std::sync::atomic::AtomicBool;

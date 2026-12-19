@@ -11,9 +11,9 @@ use tokio::sync::broadcast;
 use tokio::time::sleep;
 use tracing::{debug, info, warn};
 
-use crate::events::LibraryEvent;
-use crate::runtime_config::RuntimeConfigManager;
-use crate::sse_client::{SseError, SseEvent, SseStream};
+use kobbler_core::events::LibraryEvent;
+use kobbler_core::runtime_config::RuntimeConfigManager;
+use kobbler_core::sse_client::{SseError, SseEvent, SseStream};
 
 /// Events from Kobload's SSE stream
 #[derive(Debug, Deserialize)]
@@ -62,7 +62,7 @@ pub async fn run_kobload_bridge(
         info!(url = %url, "Connecting to Kobload SSE stream");
 
         // Create SSE client with auth header
-        let client = crate::http::builder()
+        let client = kobbler_core::http::builder()
             .timeout(Duration::MAX)
             .build()
             .expect("Failed to create SSE HTTP client");

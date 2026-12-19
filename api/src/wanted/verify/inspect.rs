@@ -97,7 +97,7 @@ async fn opening_text(path: &Path, ext: &str, inspector: &Inspector) -> Option<S
     match ext {
         "epub" | "kepub" => epub_opening(path.to_path_buf()).await,
         "pdf" => {
-            let out = crate::process::output(
+            let out = kobbler_core::process::output(
                 Command::new("pdftotext")
                     .args(["-l", &OPENING_PDF_PAGES.to_string()])
                     .arg(path)
@@ -147,7 +147,7 @@ async fn epub_opening(path: PathBuf) -> Option<String> {
 }
 
 async fn pdf_info(path: &Path) -> Found {
-    let Ok(out) = crate::process::output(Command::new("pdfinfo").arg(path)).await else {
+    let Ok(out) = kobbler_core::process::output(Command::new("pdfinfo").arg(path)).await else {
         return Found::default();
     };
     let text = String::from_utf8_lossy(&out.stdout);

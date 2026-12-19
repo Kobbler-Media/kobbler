@@ -13,7 +13,7 @@ pub mod timings;
 pub use crate::queue::media_root_io_gate::MediaRootIoGate;
 pub use crate::queue::timings::PhaseTimings;
 
-use crate::repositories::job_status;
+use kobbler_db::repositories::job_status;
 use nats_jobs::{JobStatusDb, Publisher};
 use serde::Serialize;
 use serde_json::Value;
@@ -31,7 +31,7 @@ pub enum JobError {
     Database(#[from] sqlx::Error),
 
     #[error("Repository error: {0}")]
-    Repository(#[from] crate::repositories::RepositoryError),
+    Repository(#[from] kobbler_db::repositories::RepositoryError),
 
     #[error("Job not found: {0}")]
     NotFound(Uuid),

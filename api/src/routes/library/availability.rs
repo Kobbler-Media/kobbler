@@ -9,10 +9,10 @@ use axum::{
 use uuid::Uuid;
 
 use crate::AppState;
-use crate::events::LibraryEvent;
 use crate::jobs::handlers::file_availability::check_file_availability;
-use crate::repositories::{book_files, books, entitlements};
 use crate::routes::AuthUser;
+use kobbler_core::events::LibraryEvent;
+use kobbler_db::repositories::{book_files, books, entitlements};
 
 use super::helpers::record_event;
 use super::types::{BookRecommendation, UnavailableBook, UnavailableBooksResponse};

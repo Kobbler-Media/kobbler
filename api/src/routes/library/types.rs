@@ -1,7 +1,7 @@
 //! Shared types for library routes.
 
-use crate::repositories::series::AuthorRef;
-use crate::repositories::shelf_items::ShelfRef;
+use kobbler_db::repositories::series::AuthorRef;
+use kobbler_db::repositories::shelf_items::ShelfRef;
 use serde::{Deserialize, Serialize};
 use time::OffsetDateTime;
 use uuid::Uuid;
@@ -173,10 +173,10 @@ pub struct LibraryBook {
     #[serde(skip_serializing_if = "Option::is_none")]
     pub media_root_id: Option<Uuid>,
     #[serde(skip_serializing_if = "Option::is_none")]
-    pub series_memberships: Option<Vec<crate::repositories::book_series::BookSeriesEntry>>,
+    pub series_memberships: Option<Vec<kobbler_db::repositories::book_series::BookSeriesEntry>>,
     /// Filled in by the books list; other lists leave it out.
     #[serde(flatten)]
-    pub storage: crate::repositories::storage_usage::StorageUsage,
+    pub storage: kobbler_db::repositories::storage_usage::StorageUsage,
 }
 
 /// Author input with optional external ID for linking.
@@ -192,13 +192,13 @@ pub struct BookUpdate {
     pub title: Option<String>,
     pub authors: Option<Vec<AuthorInput>>,
     // Clearable fields: absent keeps, null or blank clears, a value sets.
-    #[serde(default, deserialize_with = "crate::serde_patch::double_option")]
+    #[serde(default, deserialize_with = "kobbler_core::serde_patch::double_option")]
     pub description: Option<Option<String>>,
-    #[serde(default, deserialize_with = "crate::serde_patch::double_option")]
+    #[serde(default, deserialize_with = "kobbler_core::serde_patch::double_option")]
     pub language: Option<Option<String>>,
-    #[serde(default, deserialize_with = "crate::serde_patch::double_option")]
+    #[serde(default, deserialize_with = "kobbler_core::serde_patch::double_option")]
     pub publisher: Option<Option<String>>,
-    #[serde(default, deserialize_with = "crate::serde_patch::double_option")]
+    #[serde(default, deserialize_with = "kobbler_core::serde_patch::double_option")]
     pub pubdate: Option<Option<String>>,
     pub series_id: Option<Uuid>,
     pub series_name: Option<String>,
@@ -206,7 +206,7 @@ pub struct BookUpdate {
     pub series_index: Option<f64>,
     pub identifiers: Option<serde_json::Value>,
     pub genres: Option<Vec<String>>,
-    #[serde(default, deserialize_with = "crate::serde_patch::double_option")]
+    #[serde(default, deserialize_with = "kobbler_core::serde_patch::double_option")]
     pub page_count: Option<Option<i32>>,
     pub rating: Option<f64>,
     pub rating_count: Option<i32>,
@@ -217,7 +217,7 @@ pub struct BookUpdate {
     /// For ingest items, the image is downloaded and stored as extracted_cover bytes.
     pub cover_url: Option<String>,
     /// Audiobook narrator
-    #[serde(default, deserialize_with = "crate::serde_patch::double_option")]
+    #[serde(default, deserialize_with = "kobbler_core::serde_patch::double_option")]
     pub narrator: Option<Option<String>>,
     /// Whether this is an abridged edition
     pub is_abridged: Option<bool>,

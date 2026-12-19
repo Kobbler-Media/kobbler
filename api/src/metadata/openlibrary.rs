@@ -34,7 +34,7 @@ static CAPABILITIES: &[Capability] = &[
 
 /// Static provider information
 pub static INFO: ProviderInfo = ProviderInfo {
-    id: crate::http::provider_ids::OPENLIBRARY,
+    id: kobbler_core::http::provider_ids::OPENLIBRARY,
     display_name: "Open Library",
     description: "Free, open-source book database from the Internet Archive. No API key required.",
     website: "https://openlibrary.org",

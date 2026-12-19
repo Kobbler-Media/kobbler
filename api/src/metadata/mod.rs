@@ -126,7 +126,7 @@ pub struct ProviderRegistry {
     http_client: reqwest::Client,
     cache: MetadataCache,
     pool: PgPool,
-    cooldown: &'static crate::http::ProviderCooldown,
+    cooldown: &'static kobbler_core::http::ProviderCooldown,
 }
 
 /// Configuration for provider base URLs (used for testing with mock servers)
@@ -146,7 +146,7 @@ impl ProviderRegistry {
     /// Create a registry with custom base URLs (for testing with mock servers)
     pub fn with_urls(pool: PgPool, urls: ProviderUrls) -> Self {
         let cache = MetadataCache::new(pool.clone());
-        let http_client = crate::http::new_client();
+        let http_client = kobbler_core::http::new_client();
 
         let mut factories: HashMap<&'static str, Box<dyn ProviderFactory>> = HashMap::new();
 
@@ -169,7 +169,7 @@ impl ProviderRegistry {
         );
 
         // Register rate limits for all providers with the shared cooldown
-        let cooldown = crate::http::provider_cooldown();
+        let cooldown = kobbler_core::http::provider_cooldown();
         for factory in factories.values() {
             let info = factory.info();
             cooldown.register_rate_limit(info.id, info.requests_per_minute);
@@ -436,7 +436,7 @@ impl ProviderRegistry {
 
             // Provider supports series search - check if it's configured
             // For hardcover specifically, check for API key
-            if stored.provider_type == crate::http::provider_ids::HARDCOVER {
+            if stored.provider_type == kobbler_core::http::provider_ids::HARDCOVER {
                 let has_api_key = stored
                     .config
                     .get("api_key")
@@ -603,7 +603,7 @@ impl ProviderRegistry {
 
     /// Get list of enabled providers from database
     async fn get_enabled_providers(&self) -> Vec<StoredProvider> {
-        use crate::repositories::metadata_providers;
+        use kobbler_db::repositories::metadata_providers;
         match metadata_providers::list_enabled(&self.pool).await {
             Ok(providers) => providers
                 .into_iter()
@@ -626,7 +626,7 @@ impl ProviderRegistry {
 
     /// Get all providers (for admin UI)
     pub async fn get_all_providers(&self) -> Vec<StoredProvider> {
-        use crate::repositories::metadata_providers;
+        use kobbler_db::repositories::metadata_providers;
         match metadata_providers::list_all(&self.pool).await {
             Ok(providers) => providers
                 .into_iter()
@@ -653,7 +653,8 @@ impl ProviderRegistry {
         provider_id: uuid::Uuid,
         update: &UpdateProviderRequest,
     ) -> Result<(), sqlx::Error> {
-        use crate::repositories::metadata_providers::{self, ProviderUpdate};
+        use kobbler_db::repositories::metadata_providers;
+        use kobbler_db::repositories::metadata_providers::ProviderUpdate;
 
         let repo_update = ProviderUpdate {
             enabled: update.enabled,
@@ -667,8 +668,10 @@ impl ProviderRegistry {
         metadata_providers::update_with_merge(&self.pool, provider_id, &repo_update)
             .await
             .map_err(|e| match e {
-                crate::repositories::RepositoryError::Database(e) => e,
-                crate::repositories::RepositoryError::Validation(msg) => sqlx::Error::Protocol(msg),
+                kobbler_db::repositories::RepositoryError::Database(e) => e,
+                kobbler_db::repositories::RepositoryError::Validation(msg) => {
+                    sqlx::Error::Protocol(msg)
+                }
             })?;
 
         Ok(())

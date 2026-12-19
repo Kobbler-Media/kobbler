@@ -82,6 +82,7 @@ pub fn classify(entry: &LineupEntry, has_guide: bool) -> Classification {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use kobbler_db::repositories::livetv_channels::display_name;
 
     const LINEUP_FIXTURE: &str = include_str!("../../tests/fixtures/livetv/lineup.json");
 

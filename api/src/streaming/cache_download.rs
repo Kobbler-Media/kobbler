@@ -15,7 +15,10 @@ use crate::streaming::progressive::{
 };
 use crate::streaming::session::SessionError;
 
-pub fn cache_dir(state: &AppState, runtime: &crate::runtime_config::RuntimeConfig) -> PathBuf {
+pub fn cache_dir(
+    state: &AppState,
+    runtime: &kobbler_core::runtime_config::RuntimeConfig,
+) -> PathBuf {
     runtime
         .debrid_cache_dir
         .as_ref()
@@ -50,7 +53,7 @@ pub async fn download(
         default_ttl_secs: runtime.debrid_cache_ttl_secs,
         max_cache_bytes: runtime.debrid_cache_max_bytes,
     };
-    let client = crate::http::builder()
+    let client = kobbler_core::http::builder()
         .timeout(std::time::Duration::from_secs(3600))
         .read_timeout(std::time::Duration::from_secs(10))
         .build()

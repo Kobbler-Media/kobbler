@@ -7,13 +7,14 @@ use super::error::{PRESET_GONE, VettingError};
 use super::steps::{Step, candidates, step};
 use super::{auditions, clips, designed, line_text, speaking};
 use crate::AppState;
-use crate::repositories::book_cast_vetting as vetting;
-use crate::repositories::book_casts::{self, BookCast};
-use crate::repositories::{ebook_segments, user_voice_presets};
 use crate::routes::admin::tts::{
     ensure_preset_registered, preset_clip_path, register_preset_clip, render_sample,
 };
 use crate::tts::{TtsBackend, TtsParams};
+use kobbler_db::repositories::book_cast_vetting as vetting;
+use kobbler_db::repositories::book_casts;
+use kobbler_db::repositories::book_casts::BookCast;
+use kobbler_db::repositories::{ebook_segments, user_voice_presets};
 
 #[derive(Debug, Deserialize)]
 pub struct TakeRequest {

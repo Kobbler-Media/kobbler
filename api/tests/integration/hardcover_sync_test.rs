@@ -492,9 +492,10 @@ async fn test_get_identifiers_and_metadata_returns_both() {
     .await
     .expect("update book");
 
-    let result = api::repositories::books::get_identifiers_and_metadata(&server.pool, book_id)
-        .await
-        .expect("query should succeed");
+    let result =
+        kobbler_db::repositories::books::get_identifiers_and_metadata(&server.pool, book_id)
+            .await
+            .expect("query should succeed");
 
     let (identifiers, provider_metadata) = result.expect("book should exist");
     assert_eq!(
@@ -517,9 +518,10 @@ async fn test_get_identifiers_and_metadata_returns_empty_for_null_metadata() {
     let server = TestServer::start_api_only().await;
     let book_id = create_book(&server, "No Metadata Book").await;
 
-    let result = api::repositories::books::get_identifiers_and_metadata(&server.pool, book_id)
-        .await
-        .expect("query should succeed");
+    let result =
+        kobbler_db::repositories::books::get_identifiers_and_metadata(&server.pool, book_id)
+            .await
+            .expect("query should succeed");
 
     let (identifiers, provider_metadata) = result.expect("book should exist");
     // identifiers defaults to {} on book creation

@@ -2,11 +2,12 @@
 //! (a scope film inside 1920x1080, 4:3 inside 16:9) read from the trickplay thumbnails the
 //! analyze pipeline already wrote, so nothing is decoded for it.
 
-use crate::media_types::MediaType;
-use crate::media_types::PictureArea;
-use crate::repositories::file_pictures::{self, PictureCheckFile};
-use crate::repositories::{episode_skip_segments, movie_skip_segments};
 use image::GrayImage;
+use kobbler_db::media_types::MediaType;
+use kobbler_db::media_types::PictureArea;
+use kobbler_db::repositories::file_pictures;
+use kobbler_db::repositories::file_pictures::PictureCheckFile;
+use kobbler_db::repositories::{episode_skip_segments, movie_skip_segments};
 use std::path::Path;
 use uuid::Uuid;
 
@@ -160,7 +161,7 @@ pub async fn check_file(
     storage_root: &str,
     media_type: MediaType,
     file_id: Uuid,
-) -> crate::repositories::Result<Option<PictureArea>> {
+) -> kobbler_db::repositories::Result<Option<PictureArea>> {
     let exclude: Vec<(f64, f64)> = match media_type {
         MediaType::Movie => movie_skip_segments::list_by_movie_file(pool, file_id)
             .await?

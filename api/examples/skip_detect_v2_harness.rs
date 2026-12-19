@@ -56,7 +56,6 @@ use api::media_cache::writers::{
     write_sidecar_at,
 };
 use api::media_cache::{self, Branch, PIPELINE_VERSION};
-use api::repositories::skip_detect_candidates::CandidateRow;
 use api::skip_detect::cache_detect::{
     EpisodeDiagnostics, MatchDiag, detect_season_from_cache_with_chapters,
 };
@@ -69,6 +68,7 @@ use kob_ffmpeg::single_pass::{
     SinglePassResult, VhashParams, run_single_pass,
 };
 use kob_ffmpeg::thumbnails::JpegFrame;
+use kobbler_db::repositories::skip_detect_candidates::CandidateRow;
 use serde_json::json;
 use tokio::sync::Semaphore;
 use uuid::Uuid;

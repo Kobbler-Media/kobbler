@@ -5,8 +5,8 @@
 
 use crate::jobs::worker::JobHandler;
 use crate::queue::{JobError, JobResult};
-use crate::repositories::iptv_epg;
 use async_trait::async_trait;
+use kobbler_db::repositories::iptv_epg;
 use serde_json::{Value, json};
 use sqlx::PgPool;
 use tokio_util::sync::CancellationToken;

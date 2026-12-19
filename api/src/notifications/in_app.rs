@@ -4,9 +4,10 @@
 use sqlx::PgPool;
 use uuid::Uuid;
 
-use super::NotificationTrigger;
+use kobbler_core::notification_types::NotificationTrigger;
 
-use crate::repositories::user_notifications::{self, CreateUserNotification};
+use kobbler_db::repositories::user_notifications;
+use kobbler_db::repositories::user_notifications::CreateUserNotification;
 
 pub struct InAppNotification {
     pub trigger: NotificationTrigger,
@@ -25,7 +26,7 @@ pub async fn notify_household(pool: &PgPool, notification: &InAppNotification) -
         .fetch_all(pool)
         .await?;
     let kids_may_see = if users.iter().any(|(_, is_kids)| *is_kids) {
-        crate::kids::entity_allowed(
+        kobbler_db::kids::entity_allowed(
             pool,
             notification.entity_type.as_deref(),
             notification.entity_id,

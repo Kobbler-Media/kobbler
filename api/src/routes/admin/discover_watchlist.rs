@@ -5,11 +5,11 @@ use uuid::Uuid;
 
 use super::discover::{DiscoverShowSpec, enqueue_show_enrich, ensure_discover_show};
 use crate::AppState;
-use crate::LibraryEvent;
 use crate::queue as jobs;
 use crate::queue::JobContext;
-use crate::repositories::{media_roots, movies, watchlist};
 use crate::routes::AuthUser;
+use kobbler_core::events::LibraryEvent;
+use kobbler_db::repositories::{media_roots, movies, watchlist};
 
 #[derive(Debug, Deserialize)]
 pub struct DiscoverWatchlistRequest {
@@ -87,7 +87,7 @@ pub async fn add_discover_to_watchlist(
 async fn ensure_discover_movie(
     pool: &sqlx::PgPool,
     spec: &DiscoverShowSpec,
-) -> crate::repositories::Result<(Uuid, bool)> {
+) -> kobbler_db::repositories::Result<(Uuid, bool)> {
     let identifier_key = format!("{}_id", spec.provider);
     if let Some(m) = movies::get_by_identifier(pool, &identifier_key, &spec.provider_id).await? {
         return Ok((m.id, false));

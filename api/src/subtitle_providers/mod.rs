@@ -90,7 +90,7 @@ pub struct SubtitleProviderRegistry {
 
 impl SubtitleProviderRegistry {
     pub fn new(pool: PgPool) -> Self {
-        let http_client = crate::http::new_client();
+        let http_client = kobbler_core::http::new_client();
 
         let mut factories: HashMap<&'static str, Box<dyn SubtitleProviderFactory>> = HashMap::new();
 
@@ -229,7 +229,7 @@ impl SubtitleProviderRegistry {
 
     /// Get all providers (for admin UI).
     pub async fn get_all_providers(&self) -> Vec<StoredSubtitleProvider> {
-        use crate::repositories::subtitle_providers;
+        use kobbler_db::repositories::subtitle_providers;
         match subtitle_providers::list_all(&self.pool).await {
             Ok(providers) => providers
                 .into_iter()
@@ -256,7 +256,8 @@ impl SubtitleProviderRegistry {
         provider_id: uuid::Uuid,
         update: &UpdateSubtitleProviderRequest,
     ) -> Result<(), sqlx::Error> {
-        use crate::repositories::subtitle_providers::{self, ProviderUpdate};
+        use kobbler_db::repositories::subtitle_providers;
+        use kobbler_db::repositories::subtitle_providers::ProviderUpdate;
 
         let repo_update = ProviderUpdate {
             enabled: update.enabled,
@@ -270,8 +271,10 @@ impl SubtitleProviderRegistry {
         subtitle_providers::update_with_merge(&self.pool, provider_id, &repo_update)
             .await
             .map_err(|e| match e {
-                crate::repositories::RepositoryError::Database(e) => e,
-                crate::repositories::RepositoryError::Validation(msg) => sqlx::Error::Protocol(msg),
+                kobbler_db::repositories::RepositoryError::Database(e) => e,
+                kobbler_db::repositories::RepositoryError::Validation(msg) => {
+                    sqlx::Error::Protocol(msg)
+                }
             })?;
 
         Ok(())
@@ -282,7 +285,7 @@ impl SubtitleProviderRegistry {
     // ========================================================================
 
     async fn get_enabled_providers(&self) -> Vec<StoredSubtitleProvider> {
-        use crate::repositories::subtitle_providers;
+        use kobbler_db::repositories::subtitle_providers;
         match subtitle_providers::list_enabled(&self.pool).await {
             Ok(providers) => providers
                 .into_iter()
@@ -307,7 +310,7 @@ impl SubtitleProviderRegistry {
         &self,
         provider_type: &str,
     ) -> Result<StoredSubtitleProvider, SubtitleProviderError> {
-        use crate::repositories::subtitle_providers;
+        use kobbler_db::repositories::subtitle_providers;
         let providers = subtitle_providers::list_enabled(&self.pool)
             .await
             .map_err(|e| SubtitleProviderError::Other(format!("DB error: {e}")))?;

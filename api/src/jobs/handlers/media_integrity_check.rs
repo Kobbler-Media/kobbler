@@ -41,13 +41,13 @@
 use std::path::Path;
 
 use super::media_analyze_backfill::{BackfillEnqueue, enqueue_media_analyze};
-use crate::RuntimeConfigManager;
 use crate::jobs::worker::JobHandler;
 use crate::media_cache::episode_cache::read_manifest;
 use crate::media_cache::integrity::{MIN_SAMPLE_SIZE, count_zero_blocks};
 use crate::queue::{JobError, JobResult};
-use crate::repositories::{movie_files, tv_episode_files, tv_episodes, tv_shows};
 use async_trait::async_trait;
+use kobbler_core::runtime_config::RuntimeConfigManager;
+use kobbler_db::repositories::{movie_files, tv_episode_files, tv_episodes, tv_shows};
 use nats_jobs::Publisher;
 use serde::Deserialize;
 use serde_json::{Value, json};
@@ -290,8 +290,8 @@ impl JobHandler for MediaIntegrityCheckHandler {
             crate::notifications::notify_agents(
                 &self.pool,
                 &self.publisher,
-                &crate::notifications::NotificationPayload {
-                    trigger: crate::notifications::NotificationTrigger::OnMediaCorrupt,
+                &kobbler_core::notification_types::NotificationPayload {
+                    trigger: kobbler_core::notification_types::NotificationTrigger::OnMediaCorrupt,
                     title: format!(
                         "{} file{} failed the integrity check",
                         alarming.len(),
@@ -374,7 +374,7 @@ impl MediaIntegrityCheckHandler {
 
         // Then the file and its caches. Best-effort — a missing file is the
         // expected case for the `Missing` verdict.
-        crate::repositories::cleanup_replaced_files(&[path.to_string()]).await;
+        kobbler_db::repositories::cleanup_replaced_files(&[path.to_string()]).await;
         if let Err(e) = crate::media_cache::episode_cache::remove(
             &self.storage_root,
             &crate::media_cache::episode_cache::MediaKind::TvFile { file_id },
@@ -446,7 +446,7 @@ impl MediaIntegrityCheckHandler {
 /// no scan error and starts no backoff; a transient blip should skip a night's
 /// remediation, not mark roots broken.
 async fn roots_all_available(pool: &sqlx::PgPool) -> bool {
-    let Ok(roots) = crate::repositories::media_roots::list_all(pool).await else {
+    let Ok(roots) = kobbler_db::repositories::media_roots::list_all(pool).await else {
         return false;
     };
     let paths: Vec<String> = roots

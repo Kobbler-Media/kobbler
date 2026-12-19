@@ -9,8 +9,8 @@ pub mod local;
 pub use kobload::KobloadInterpreter;
 pub use local::LocalInterpreter;
 
-use crate::RuntimeConfigManager;
 use async_trait::async_trait;
+use kobbler_core::runtime_config::RuntimeConfigManager;
 use regex::Regex;
 use serde::{Deserialize, Serialize};
 use std::sync::LazyLock;

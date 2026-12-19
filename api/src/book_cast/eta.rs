@@ -2,7 +2,7 @@ use std::collections::HashMap;
 
 use time::OffsetDateTime;
 
-use crate::repositories::book_casts::{CastState, ChapterTime};
+use kobbler_db::repositories::book_casts::{CastState, ChapterTime};
 
 use super::voices::BATCH;
 

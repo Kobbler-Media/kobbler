@@ -12,7 +12,8 @@ use serde_json::{Value, json};
 use sqlx::PgPool;
 use uuid::Uuid;
 
-use crate::repositories::chat_turn_logs::{self, ChatTurnLogInsert};
+use kobbler_db::repositories::chat_turn_logs;
+use kobbler_db::repositories::chat_turn_logs::ChatTurnLogInsert;
 
 pub const TRANSPORT_WEB: &str = "web";
 pub const TRANSPORT_GOOGLE_CHAT: &str = "google_chat";

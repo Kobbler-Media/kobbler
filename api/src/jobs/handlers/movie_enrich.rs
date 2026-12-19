@@ -3,12 +3,13 @@
 //! Fetches full metadata from TMDB for a single movie, including cast, crew, and images.
 //! Enqueued by media_root_match (on auto-add) and media_root_enrich (catch-up).
 
-use crate::images::{self, ImageEntry};
 use crate::jobs::worker::JobHandler;
 use crate::queue::{JobContext, JobError, JobResult};
-use crate::repositories::{movies, original_language, people};
 use crate::video_metadata::{VideoProviderRegistry, types::VideoCapability};
 use async_trait::async_trait;
+use kobbler_db::images;
+use kobbler_db::images::ImageEntry;
+use kobbler_db::repositories::{movies, original_language, people};
 use nats_jobs::Publisher;
 use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
@@ -29,8 +30,8 @@ pub struct MovieEnrichHandler {
     pool: PgPool,
     nats: Publisher,
     storage_root: String,
-    library_events: tokio::sync::broadcast::Sender<crate::LibraryEvent>,
-    runtime_config: crate::RuntimeConfigManager,
+    library_events: tokio::sync::broadcast::Sender<kobbler_core::events::LibraryEvent>,
+    runtime_config: kobbler_core::runtime_config::RuntimeConfigManager,
 }
 
 impl MovieEnrichHandler {
@@ -38,8 +39,8 @@ impl MovieEnrichHandler {
         pool: PgPool,
         nats: Publisher,
         storage_root: String,
-        library_events: tokio::sync::broadcast::Sender<crate::LibraryEvent>,
-        runtime_config: crate::RuntimeConfigManager,
+        library_events: tokio::sync::broadcast::Sender<kobbler_core::events::LibraryEvent>,
+        runtime_config: kobbler_core::runtime_config::RuntimeConfigManager,
     ) -> Self {
         Self {
             pool,
@@ -114,7 +115,9 @@ impl JobHandler for MovieEnrichHandler {
         // Broadcast update event for SSE
         let _ = self
             .library_events
-            .send(crate::LibraryEvent::movie_updated(payload.movie_id));
+            .send(kobbler_core::events::LibraryEvent::movie_updated(
+                payload.movie_id,
+            ));
 
         info!(job_id = %job_id, movie_id = %payload.movie_id, "Movie enrichment complete");
 

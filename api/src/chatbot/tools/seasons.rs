@@ -19,8 +19,9 @@ use serde_json::{Value, json};
 
 use crate::AppState;
 use crate::chatbot::events::{Source, source_url};
-use crate::repositories::chat_seasons::{self, Season, SeasonCounts, SeasonEpisode, Standing};
-use crate::repositories::chat_tools;
+use kobbler_db::repositories::chat_seasons;
+use kobbler_db::repositories::chat_seasons::{Season, SeasonCounts, SeasonEpisode, Standing};
+use kobbler_db::repositories::chat_tools;
 
 use super::read::ToolOutcome;
 

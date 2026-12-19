@@ -13,9 +13,9 @@ use time::OffsetDateTime;
 use uuid::Uuid;
 
 use crate::AppState;
-use crate::images::{ImageMap, endpoint_url};
-use crate::repositories::{movie_watch_states, tv_watch_states, watch_history};
 use crate::routes::AuthUser;
+use kobbler_db::images::{ImageMap, endpoint_url};
+use kobbler_db::repositories::{movie_watch_states, tv_watch_states, watch_history};
 
 pub enum AppError {
     BadRequest(String),
@@ -32,8 +32,8 @@ impl IntoResponse for AppError {
     }
 }
 
-impl From<crate::repositories::RepositoryError> for AppError {
-    fn from(e: crate::repositories::RepositoryError) -> Self {
+impl From<kobbler_db::repositories::RepositoryError> for AppError {
+    fn from(e: kobbler_db::repositories::RepositoryError) -> Self {
         AppError::Internal(e.to_string())
     }
 }

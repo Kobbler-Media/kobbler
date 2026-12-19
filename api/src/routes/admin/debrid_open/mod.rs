@@ -34,17 +34,17 @@ use uuid::Uuid;
 
 use crate::AppState;
 use crate::jobs::handlers::debrid_process;
-use crate::loudness::TrackLoudness;
-use crate::media_types::ChapterResponse;
-use crate::media_types::ChapterSkipSegment;
-use crate::media_types::PictureArea;
-use crate::repositories::debrid_cache_files as cache_files;
-use crate::repositories::debrid_files;
-use crate::repositories::debrid_stream_sessions;
 use crate::routes::admin::debrid_stream::StreamResolveBody;
 use crate::routes::admin::streaming::{SessionResponse, SkipSegmentResponse};
 use crate::streaming::progressive::DownloadTarget;
 use crate::video_metadata::original_language::Title;
+use kobbler_db::loudness::TrackLoudness;
+use kobbler_db::media_types::ChapterResponse;
+use kobbler_db::media_types::ChapterSkipSegment;
+use kobbler_db::media_types::PictureArea;
+use kobbler_db::repositories::debrid_cache_files as cache_files;
+use kobbler_db::repositories::debrid_files;
+use kobbler_db::repositories::debrid_stream_sessions;
 
 pub(crate) const VIDEO_CONTAINERS: &[&str] = &[
     "mkv", "mp4", "avi", "wmv", "webm", "m4v", "flv", "mov", "mpg", "mpeg", "ts", "m2ts", "vob",
@@ -332,7 +332,7 @@ fn release_name(release_title: &str, filename: &str) -> String {
 
 fn audio_language<'a>(
     body: &'a StreamResolveBody,
-    runtime: &'a crate::runtime_config::RuntimeConfig,
+    runtime: &'a kobbler_core::runtime_config::RuntimeConfig,
 ) -> &'a str {
     body.preferred_audio_language
         .as_deref()
@@ -342,7 +342,7 @@ fn audio_language<'a>(
 
 fn segment_dir(
     state: &AppState,
-    runtime: &crate::runtime_config::RuntimeConfig,
+    runtime: &kobbler_core::runtime_config::RuntimeConfig,
     session_id: Uuid,
 ) -> std::path::PathBuf {
     runtime

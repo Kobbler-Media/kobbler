@@ -24,7 +24,7 @@ static CAPABILITIES: &[VideoCapability] = &[
 ];
 
 pub static INFO: VideoProviderInfo = VideoProviderInfo {
-    id: crate::http::provider_ids::TVMAZE,
+    id: kobbler_core::http::provider_ids::TVMAZE,
     display_name: "TVMaze",
     description: "Free TV show metadata. No API key required. TV shows only.",
     website: "https://www.tvmaze.com",
@@ -166,7 +166,7 @@ impl VideoMetadataProvider for TvMazeProvider {
                         .as_deref()
                         .and_then(|d| d.get(..4))
                         .and_then(|y| y.parse().ok()),
-                    status: crate::repositories::normalize_show_status(s.status),
+                    status: kobbler_db::repositories::normalize_show_status(s.status),
                     description: s.summary.map(|s| strip_html_tags(&s)),
                     poster_url: s.image.and_then(|img| img.medium.or(img.original)),
                     backdrop_url: None,
@@ -242,7 +242,7 @@ impl VideoMetadataProvider for TvMazeProvider {
                 .as_deref()
                 .and_then(|d| d.get(..4))
                 .and_then(|y| y.parse().ok()),
-            status: crate::repositories::normalize_show_status(s.status),
+            status: kobbler_db::repositories::normalize_show_status(s.status),
             description: s.summary.map(|s| strip_html_tags(&s)),
             poster_url: s
                 .image

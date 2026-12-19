@@ -18,12 +18,13 @@ use super::progress::{JobEvents, Progress};
 use crate::book_cast::chapters::{self, CharacterNote, is_nobody};
 use crate::book_cast::resolve::Speaker;
 use crate::book_cast::{LLM_RETRY, POOL_BELOW, bible, llm, resolve};
-use crate::cast_rules::carry::same_name;
 use crate::jobs::worker::JobHandler;
 use crate::queue::JobResult;
-use crate::repositories::book_casts::{self, CastState, NewCharacter, Reattribution, Run};
-use crate::repositories::ebook_segments;
-use crate::runtime_config::RuntimeConfigManager;
+use kobbler_core::runtime_config::RuntimeConfigManager;
+use kobbler_db::cast_rules::carry::same_name;
+use kobbler_db::repositories::book_casts;
+use kobbler_db::repositories::book_casts::{CastState, NewCharacter, Reattribution, Run};
+use kobbler_db::repositories::ebook_segments;
 
 pub struct BookCastBibleHandler {
     pool: PgPool,

@@ -1,5 +1,5 @@
 use crate::common::*;
-use api::repositories::{episode_skip_segments, movie_skip_segments};
+use kobbler_db::repositories::{episode_skip_segments, movie_skip_segments};
 use reqwest::StatusCode;
 use serde_json::{Value, json};
 use uuid::Uuid;

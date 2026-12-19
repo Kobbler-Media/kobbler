@@ -7,11 +7,11 @@ use time::OffsetDateTime;
 use uuid::Uuid;
 
 use crate::AppState;
-use crate::images::{ImageMap, endpoint_url};
-use crate::repositories::{books, wanted_list};
 use crate::routes::AuthUser;
 use crate::routes::admin::movies::AppError;
 use crate::wanted::want_sync::ACTIVE_STATUSES;
+use kobbler_db::images::{ImageMap, endpoint_url};
+use kobbler_db::repositories::{books, wanted_list};
 
 #[derive(Debug, Serialize)]
 pub struct WantedEntry {

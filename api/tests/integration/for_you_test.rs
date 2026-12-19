@@ -254,7 +254,7 @@ async fn kids_shelf_keeps_only_titles_the_kids_rule_allows() {
             })
         })
         .collect();
-    api::repositories::metadata_cache::set(
+    kobbler_db::repositories::metadata_cache::set(
         &server.pool,
         "discover",
         "kids_tv",

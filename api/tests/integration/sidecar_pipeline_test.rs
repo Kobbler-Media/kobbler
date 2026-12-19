@@ -10,7 +10,7 @@ use api::jobs::handlers::{
     MediaRootWriteSidecarsHandler,
 };
 use api::jobs::worker::JobHandler;
-use api::repositories::{media_root_files, movies, tv_shows};
+use kobbler_db::repositories::{media_root_files, movies, tv_shows};
 use serde_json::{Value, json};
 use tempfile::TempDir;
 use tokio_util::sync::CancellationToken;

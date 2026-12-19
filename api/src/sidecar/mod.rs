@@ -9,7 +9,7 @@ pub mod images;
 pub mod nfo;
 pub mod write_back;
 
-use crate::media_root_naming::sanitize_for_filesystem;
+use kobbler_db::media_root_naming::sanitize_for_filesystem;
 use serde::{Deserialize, Serialize};
 use std::path::{Path, PathBuf};
 use tracing::{debug, warn};

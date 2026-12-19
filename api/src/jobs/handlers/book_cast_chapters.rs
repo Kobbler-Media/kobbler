@@ -17,13 +17,14 @@ use super::progress::{JobEvents, Progress};
 use crate::book_cast::chapters::{self, Chapter, CharacterNote, NOT_SPEECH, is_nobody};
 use crate::book_cast::quotes::{self, QuoteStyle};
 use crate::book_cast::{LLM_RETRY, WINDOW_CHARS, llm};
-use crate::cast_rules::carry::same_name;
 use crate::chatbot::llm::LlmConfig;
 use crate::jobs::worker::JobHandler;
 use crate::queue::{JobError, JobResult};
-use crate::repositories::book_casts::{self, CastChapter, CastLine, CastState, Run};
-use crate::repositories::ebook_segments;
-use crate::runtime_config::RuntimeConfigManager;
+use kobbler_core::runtime_config::RuntimeConfigManager;
+use kobbler_db::cast_rules::carry::same_name;
+use kobbler_db::repositories::book_casts;
+use kobbler_db::repositories::book_casts::{CastChapter, CastLine, CastState, Run};
+use kobbler_db::repositories::ebook_segments;
 
 pub struct BookCastChaptersHandler {
     pool: PgPool,

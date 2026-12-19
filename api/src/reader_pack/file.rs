@@ -13,7 +13,7 @@ use uuid::Uuid;
 
 use crate::AppState;
 use crate::convert::ConversionPipeline;
-use crate::repositories::book_files;
+use kobbler_db::repositories::book_files;
 
 /// EPUB before KEPUB: KEPUB is a Kobo artefact (koboSpans around every
 /// sentence, the `div#book-columns` wrapper), and when both exist the plain
@@ -109,7 +109,7 @@ async fn convert_to_epub(state: &AppState, book_id: Uuid) -> Option<()> {
         .await
         .ok()
         .and_then(|m| m.modified().ok())
-        .map(crate::repositories::media_root_files::mtime_from_system_time);
+        .map(kobbler_db::repositories::media_root_files::mtime_from_system_time);
 
     let output_dir = std::path::Path::new(&state.config.storage_root)
         .join("books")

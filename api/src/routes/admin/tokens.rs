@@ -12,8 +12,8 @@ use time::OffsetDateTime;
 use uuid::Uuid;
 
 use crate::AppState;
-use crate::repositories;
 use crate::routes::AuthUser;
+use kobbler_db::repositories;
 
 // ============================================================================
 // Types
@@ -160,7 +160,7 @@ pub async fn delete_ingest_token(
     if let Err(e) = auth.require_admin() {
         return e.into_response();
     }
-    use repositories::ingest_tokens::DeleteRevoked;
+    use kobbler_db::repositories::ingest_tokens::DeleteRevoked;
     match repositories::ingest_tokens::delete_revoked(&state.pool, token_id).await {
         Ok(DeleteRevoked::Deleted) => StatusCode::NO_CONTENT.into_response(),
         Ok(DeleteRevoked::StillLive) => {

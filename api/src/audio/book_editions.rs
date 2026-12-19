@@ -14,9 +14,10 @@ use uuid::Uuid;
 use super::editions::{self, Action, EditionFile, Plan, Release, Sibling};
 use super::probe::{self, AudioProbeResult};
 use crate::queue::JobContext;
-use crate::repositories::Result;
-use crate::repositories::audiobook_editions::{self, AudioPosition};
-use crate::repositories::{audiobook_files, audiobook_transcripts, books};
+use kobbler_db::repositories::Result;
+use kobbler_db::repositories::audiobook_editions;
+use kobbler_db::repositories::audiobook_editions::AudioPosition;
+use kobbler_db::repositories::{audiobook_files, audiobook_transcripts, books};
 
 pub type Probes = HashMap<Uuid, AudioProbeResult>;
 

@@ -9,7 +9,7 @@ use std::collections::{HashMap, HashSet};
 use time::{Duration, OffsetDateTime, Time, Weekday};
 use uuid::Uuid;
 
-use crate::repositories::{
+use kobbler_db::repositories::{
     RepositoryError, livetv_guide, livetv_recordings, livetv_series_rules, livetv_tuners,
 };
 
@@ -266,7 +266,7 @@ fn hard_skip(a: &Airing, rule: &RuleSpec, offset: time::UtcOffset) -> Option<Str
 /// Decision 6.3 builds "new only" on exactly that rather than the `First` flag,
 /// which in this feed is live sport and news.
 pub fn evaluate(rule: &RuleSpec, airings: &[Airing], claimed: &HashSet<String>) -> Vec<Cluster> {
-    let offset = crate::notification_prefs::server_local_offset();
+    let offset = kobbler_db::notification_prefs::server_local_offset();
     let now = OffsetDateTime::now_utc();
     let clusters = cluster_airings(airings);
 
@@ -412,7 +412,7 @@ pub async fn expand_all(pool: &sqlx::PgPool) -> Result<ExpandStats, ExpandError>
     let now = OffsetDateTime::now_utc();
     let horizon = now + GUIDE_HORIZON;
     let capacity = tuner_capacity(pool).await?;
-    let offset = crate::notification_prefs::server_local_offset();
+    let offset = kobbler_db::notification_prefs::server_local_offset();
 
     let mut booked: Vec<(OffsetDateTime, OffsetDateTime, Uuid)> =
         livetv_recordings::list_overlapping(pool, now, horizon)
@@ -844,7 +844,7 @@ mod tests {
             .into_iter()
             .filter(|a| a.series_id.as_deref() == Some("C33677068ENP2IK"))
             .collect();
-        let offset = crate::notification_prefs::server_local_offset();
+        let offset = kobbler_db::notification_prefs::server_local_offset();
         let late = airings
             .iter()
             .max_by_key(|a| a.start_time)

@@ -4,11 +4,12 @@ use sqlx::PgPool;
 use tracing::warn;
 use uuid::Uuid;
 
-use crate::images::{ImageEntry, ImageMap};
 use crate::jobs::handlers::movie_enrich::enrich_movie;
 use crate::jobs::handlers::tv_show_enrich::enrich_tv_show;
-use crate::repositories::stremio_history::{self, PendingImport};
-use crate::repositories::{media_roots, movies, tv_shows};
+use kobbler_db::images::{ImageEntry, ImageMap};
+use kobbler_db::repositories::stremio_history;
+use kobbler_db::repositories::stremio_history::PendingImport;
+use kobbler_db::repositories::{media_roots, movies, tv_shows};
 
 /// Applies every selected title Stremio has played since its last import. A failure stays on
 /// that selection and is retried on the next sync.

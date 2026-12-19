@@ -8,7 +8,7 @@
 //!      so ties are the normal case and `DISTINCT ON` then picks an arbitrary row.
 
 use crate::common::*;
-use api::repositories::iptv_sources;
+use kobbler_db::repositories::iptv_sources;
 use sqlx::PgPool;
 use uuid::Uuid;
 

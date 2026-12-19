@@ -8,9 +8,9 @@ use uuid::Uuid;
 
 use crate::AppState;
 use crate::download_ahead::Joined;
-use crate::repositories::debrid_stream_sessions;
 use crate::routes::admin::debrid_stream::StreamResolveBody;
 use crate::streaming::download_lane::DownloadLane;
+use kobbler_db::repositories::debrid_stream_sessions;
 
 const FIRST_RETRY: Duration = Duration::from_secs(1);
 const LONGEST_RETRY: Duration = Duration::from_secs(30);

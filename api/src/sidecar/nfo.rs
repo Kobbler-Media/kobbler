@@ -71,7 +71,8 @@ pub fn parse_nfo(content: &str) -> Result<SidecarMetadata, String> {
                         uniqueid_type = String::new();
                         for attr in e.attributes().flatten() {
                             if attr.key.as_ref() == "type" {
-                                uniqueid_type = crate::xml_text::attr_value(&attr).to_lowercase();
+                                uniqueid_type =
+                                    kobbler_core::xml_text::attr_value(&attr).to_lowercase();
                             }
                         }
                     }
@@ -83,7 +84,7 @@ pub fn parse_nfo(content: &str) -> Result<SidecarMetadata, String> {
                 }
             }
             Ok(Event::Text(ref e)) => text_buf.push_str(e.as_ref()),
-            Ok(Event::GeneralRef(ref e)) => crate::xml_text::push_ref(&mut text_buf, e),
+            Ok(Event::GeneralRef(ref e)) => kobbler_core::xml_text::push_ref(&mut text_buf, e),
             Ok(Event::End(ref e)) => {
                 let text = text_buf.trim().to_string();
                 text_buf.clear();

@@ -335,7 +335,7 @@ async fn a_show_can_stop_refreshing_its_metadata() {
     let detail: Value = server.admin_client().get(&path).await.json();
     assert_eq!(detail["refresh_paused"], true);
 
-    let due = api::repositories::tv_shows::list_due_for_refresh(&server.pool)
+    let due = kobbler_db::repositories::tv_shows::list_due_for_refresh(&server.pool)
         .await
         .unwrap();
     assert!(

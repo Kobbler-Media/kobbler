@@ -5,8 +5,8 @@
 
 use crate::jobs::worker::JobHandler;
 use crate::queue::JobResult;
-use crate::repositories::{deferred_ingests, media_roots};
 use async_trait::async_trait;
+use kobbler_db::repositories::{deferred_ingests, media_roots};
 use nats_jobs::Publisher;
 use serde_json::{Value, json};
 use sqlx::PgPool;
@@ -18,14 +18,14 @@ use uuid::Uuid;
 pub struct MediaRootScanCheckHandler {
     pool: PgPool,
     nats_publisher: Publisher,
-    runtime_config: crate::RuntimeConfigManager,
+    runtime_config: kobbler_core::runtime_config::RuntimeConfigManager,
 }
 
 impl MediaRootScanCheckHandler {
     pub fn new(
         pool: PgPool,
         nats_publisher: Publisher,
-        runtime_config: crate::RuntimeConfigManager,
+        runtime_config: kobbler_core::runtime_config::RuntimeConfigManager,
     ) -> Self {
         Self {
             pool,

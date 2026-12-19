@@ -26,7 +26,6 @@ use uuid::Uuid;
 
 use crate::AppState;
 use crate::debrid_outcomes::StreamRelease;
-use crate::repositories::debrid_cache_files::{self as cache_files, CacheRelease};
 use crate::routes::PlaybackAuth;
 use crate::routes::admin::debrid_stream::session_owner;
 use crate::streaming::byte_range::{ByteRange, RangeRequest, not_satisfiable, requested_range};
@@ -37,6 +36,8 @@ use crate::streaming::download_lane::DownloadLane;
 use crate::streaming::download_meter::DownloadMeter;
 use crate::streaming::feed::{FeedSource, FeedTicket, StreamFeed, metered};
 use crate::streaming::progressive::DownloadTarget;
+use kobbler_db::repositories::debrid_cache_files as cache_files;
+use kobbler_db::repositories::debrid_cache_files::CacheRelease;
 
 pub(crate) struct PlaySession {
     pub id: Uuid,

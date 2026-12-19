@@ -12,7 +12,8 @@ use uuid::Uuid;
 
 use crate::book_cast::llm::LlmError;
 use crate::queue::{JobError, JobResult};
-use crate::repositories::book_casts::{self, BookCast, CastState, Run};
+use kobbler_db::repositories::book_casts;
+use kobbler_db::repositories::book_casts::{BookCast, CastState, Run};
 
 #[derive(Debug, Deserialize)]
 struct Payload {

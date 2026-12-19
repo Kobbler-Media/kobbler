@@ -30,12 +30,13 @@
 
 use async_trait::async_trait;
 
-use super::{NotificationAgent, NotificationAgentFactory, NotificationError, NotificationPayload};
+use super::{NotificationAgent, NotificationAgentFactory, NotificationError};
 use crate::chatbot::transport::discord::API_BASE;
-use crate::notification_types::{
+use kobbler_core::notification_types::NotificationPayload;
+use kobbler_core::notification_types::{
     ConfigFieldType, NotificationAgentInfo, NotificationConfigField, NotificationTrigger,
 };
-use crate::repositories::discord;
+use kobbler_db::repositories::discord;
 use sqlx::PgPool;
 use uuid::Uuid;
 
@@ -537,7 +538,7 @@ async fn service_error(response: reqwest::Response) -> NotificationError {
 
 fn today() -> time::Date {
     time::OffsetDateTime::now_utc()
-        .to_offset(crate::notification_prefs::server_local_offset())
+        .to_offset(kobbler_db::notification_prefs::server_local_offset())
         .date()
 }
 
@@ -698,7 +699,7 @@ fn truncate(text: &str, max: usize) -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::notifications::{FileDetails, ItemDetails};
+    use kobbler_core::notification_types::{FileDetails, ItemDetails};
     use uuid::Uuid;
 
     fn payload(url: Option<&str>, public: Option<&str>) -> NotificationPayload {
@@ -835,7 +836,7 @@ mod tests {
 
     #[tokio::test]
     async fn system_notices_go_to_their_own_channel_when_one_is_set() {
-        use crate::notification_types::NotificationTrigger::*;
+        use kobbler_core::notification_types::NotificationTrigger::*;
         let cases = [
             (OnGrab, "releases"),
             (OnImport, "releases"),

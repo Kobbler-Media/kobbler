@@ -11,12 +11,10 @@ use axum::{
 use serde::{Deserialize, Serialize};
 use uuid::Uuid;
 
-use crate::{
-    AppState,
-    repositories::{books, user_sync_providers},
-    routes::AuthUser,
-    sync_providers::SyncProviderRegistry,
-};
+use crate::AppState;
+use crate::routes::AuthUser;
+use crate::sync_providers::SyncProviderRegistry;
+use kobbler_db::repositories::{books, user_sync_providers};
 
 // ============================================================================
 // Route Setup
@@ -146,7 +144,7 @@ async fn search_provider_for_book(
         return Err(StatusCode::NOT_FOUND);
     };
 
-    let client = crate::http::new_client();
+    let client = kobbler_core::http::new_client();
     let provider_impl = factory.create(client, &api_key);
 
     let results = provider_impl
@@ -268,7 +266,7 @@ async fn rate_book(
         .ok_or(StatusCode::NOT_FOUND)?;
 
     // Rate the book
-    let client = crate::http::new_client();
+    let client = kobbler_core::http::new_client();
     let provider_impl = factory.create(client, &api_key);
 
     provider_impl

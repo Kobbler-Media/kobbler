@@ -1,5 +1,5 @@
-use crate::repositories::tmdb_titles::TmdbTitle;
 use async_trait::async_trait;
+use kobbler_db::repositories::tmdb_titles::TmdbTitle;
 use serde::{Deserialize, Serialize};
 
 use super::types::{
@@ -12,8 +12,8 @@ use super::{
     MovieDetails, MovieQuery, Revalidated, SeasonDetails, TvQuery, TvShowDetails,
     VideoMetadataProvider, VideoProviderError, VideoProviderFactory,
 };
-use crate::images::MediaImage;
-use crate::release_dates;
+use kobbler_core::release_dates;
+use kobbler_db::images::MediaImage;
 
 // ============================================================================
 // Provider Info
@@ -53,7 +53,7 @@ static CAPABILITIES: &[VideoCapability] = &[
 ];
 
 pub static INFO: VideoProviderInfo = VideoProviderInfo {
-    id: crate::http::provider_ids::TMDB,
+    id: kobbler_core::http::provider_ids::TMDB,
     display_name: "TMDB",
     description: "The Movie Database: comprehensive movie and TV metadata with images and credits.",
     website: "https://www.themoviedb.org",
@@ -389,8 +389,10 @@ impl TmdbProvider {
         if let Some(languages) = original_languages {
             url.push_str(&format!("&with_original_language={languages}"));
         }
-        let client =
-            crate::http::ProviderClient::new(self.client.clone(), crate::http::provider_ids::TMDB);
+        let client = kobbler_core::http::ProviderClient::new(
+            self.client.clone(),
+            kobbler_core::http::provider_ids::TMDB,
+        );
         Ok(client
             .execute(self.get(&url, key))
             .await?
@@ -1205,7 +1207,7 @@ impl VideoMetadataProvider for TmdbProvider {
                     .as_deref()
                     .and_then(|d| d.get(..4))
                     .and_then(|y| y.parse().ok()),
-                status: crate::repositories::normalize_show_status(s.status),
+                status: kobbler_db::repositories::normalize_show_status(s.status),
                 description: s.overview,
                 poster_url: en_poster_url,
                 backdrop_url: en_backdrop_url,

@@ -12,11 +12,11 @@
 use crate::jobs::worker::JobHandler;
 use crate::queue as jobs;
 use crate::queue::{JobContext, JobError, JobResult};
-use crate::repositories::{
-    authors, books, genres, movies, people, playback_tokens, series, tv_shows, wanted_attempts,
-};
 use crate::search::SearchBackend;
 use async_trait::async_trait;
+use kobbler_db::repositories::{
+    authors, books, genres, movies, people, playback_tokens, series, tv_shows, wanted_attempts,
+};
 use nats_jobs::Publisher;
 use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};

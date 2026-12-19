@@ -10,8 +10,8 @@ use serde::{Deserialize, Serialize};
 use uuid::Uuid;
 
 use crate::AppState;
-use crate::repositories::user_notifications;
 use crate::routes::AuthUser;
+use kobbler_db::repositories::user_notifications;
 
 // =============================================================================
 // Query / Response Types

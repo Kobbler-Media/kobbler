@@ -15,10 +15,10 @@ use serde_json::json;
 use uuid::Uuid;
 
 use crate::AppState;
-use crate::repositories::{
+use crate::routes::extract_bearer;
+use kobbler_db::repositories::{
     auth_tokens, ingest_tokens, listed_lengths, tv_episode_files, tv_episodes, tv_seasons, tv_shows,
 };
-use crate::routes::extract_bearer;
 
 // =============================================================================
 // Route Setup
@@ -273,7 +273,7 @@ async fn build_media_want(
         )
     })?;
 
-    let map_err = |e: crate::repositories::RepositoryError| {
+    let map_err = |e: kobbler_db::repositories::RepositoryError| {
         (
             StatusCode::INTERNAL_SERVER_ERROR,
             Json(json!({ "error": format!("query failed: {e}") })),

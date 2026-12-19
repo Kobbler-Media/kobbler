@@ -2,7 +2,7 @@
 //! second looking missing, and Kobload then downloads the pair again.
 
 use crate::common::*;
-use api::repositories::tv_episode_files;
+use kobbler_db::repositories::tv_episode_files;
 use serde_json::{Value, json};
 use uuid::Uuid;
 use wiremock::matchers::{method, path_regex};

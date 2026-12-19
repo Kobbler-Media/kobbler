@@ -2,7 +2,8 @@
 //! files as consecutive episodes, and linking one title to several providers.
 
 use crate::common::*;
-use api::repositories::{media_root_files, media_root_files::MediaRootFileInput};
+use kobbler_db::repositories::media_root_files;
+use kobbler_db::repositories::media_root_files::MediaRootFileInput;
 use reqwest::StatusCode;
 use serde_json::{Value, json};
 use tempfile::TempDir;

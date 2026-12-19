@@ -5,8 +5,8 @@
 use crate::convert::ConversionPipeline;
 use crate::jobs::worker::JobHandler;
 use crate::queue::{JobError, JobResult};
-use crate::repositories::book_files;
 use async_trait::async_trait;
+use kobbler_db::repositories::book_files;
 use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
 use sqlx::PgPool;
@@ -167,7 +167,7 @@ impl JobHandler for FormatConversionHandler {
             .await
             .ok()
             .and_then(|m| m.modified().ok())
-            .map(crate::repositories::media_root_files::mtime_from_system_time);
+            .map(kobbler_db::repositories::media_root_files::mtime_from_system_time);
         // Create book file record
         let file_input = book_files::BookFileFullInput {
             book_id: payload.book_id,

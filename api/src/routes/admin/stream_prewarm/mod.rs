@@ -548,7 +548,7 @@ async fn claim_prewarm(state: &AppState, prewarm: Prewarm, delivery: Delivery) -
         .bind(session_id)
         .execute(&state.pool)
         .await;
-        let _ = crate::repositories::debrid_files::record_session_chapters(
+        let _ = kobbler_db::repositories::debrid_files::record_session_chapters(
             &state.pool,
             session_id,
             &chapters,

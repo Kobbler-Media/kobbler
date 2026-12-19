@@ -7,7 +7,8 @@ use sqlx::PgPool;
 use uuid::Uuid;
 
 use super::client::Item;
-use crate::repositories::plex_sync::{self, Title};
+use kobbler_db::repositories::plex_sync;
+use kobbler_db::repositories::plex_sync::Title;
 
 struct EpisodeAt {
     id: Uuid,
@@ -24,7 +25,7 @@ pub struct Catalogue {
 }
 
 impl Catalogue {
-    pub async fn load(pool: &PgPool) -> crate::repositories::Result<Self> {
+    pub async fn load(pool: &PgPool) -> kobbler_db::repositories::Result<Self> {
         let mut c = Self::default();
         for m in plex_sync::movie_entries(pool).await? {
             if let Some(path) = m.file_path {

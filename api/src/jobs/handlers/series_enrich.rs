@@ -3,16 +3,17 @@
 //! Fetches all books in a series from the tracking provider and creates/updates
 //! book records for discovery.
 
-use crate::images::{self, ImageEntry, ImageType};
 use crate::jobs::worker::JobHandler;
 use crate::queue::{JobError, JobResult};
-use crate::repositories::{
-    authors, book_series, books, metadata_providers,
-    provider_reconcile::{self, EntityKind},
-    series::{self, SeriesRefreshInput},
-};
 use crate::tracking::{CachedAuthorProvider, reconcile};
 use async_trait::async_trait;
+use kobbler_db::images;
+use kobbler_db::images::{ImageEntry, ImageType};
+use kobbler_db::repositories::provider_reconcile::EntityKind;
+use kobbler_db::repositories::series::SeriesRefreshInput;
+use kobbler_db::repositories::{
+    authors, book_series, books, metadata_providers, provider_reconcile, series,
+};
 use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
 use sqlx::PgPool;
@@ -33,7 +34,7 @@ pub struct SeriesEnrichHandler {
     pool: PgPool,
     storage_root: String,
     nats_publisher: nats_jobs::Publisher,
-    library_events: tokio::sync::broadcast::Sender<crate::LibraryEvent>,
+    library_events: tokio::sync::broadcast::Sender<kobbler_core::events::LibraryEvent>,
 }
 
 impl SeriesEnrichHandler {
@@ -41,7 +42,7 @@ impl SeriesEnrichHandler {
         pool: PgPool,
         storage_root: String,
         nats_publisher: nats_jobs::Publisher,
-        library_events: tokio::sync::broadcast::Sender<crate::LibraryEvent>,
+        library_events: tokio::sync::broadcast::Sender<kobbler_core::events::LibraryEvent>,
     ) -> Self {
         Self {
             pool,
@@ -464,7 +465,9 @@ impl JobHandler for SeriesEnrichHandler {
 
         let _ = self
             .library_events
-            .send(crate::LibraryEvent::series_updated(payload.series_id));
+            .send(kobbler_core::events::LibraryEvent::series_updated(
+                payload.series_id,
+            ));
 
         info!(
             job_id = %job_id,

@@ -8,7 +8,7 @@ use tracing::warn;
 use uuid::Uuid;
 
 use crate::kobo::types::format_rfc3339;
-use crate::repositories::{authors, book_files, books};
+use kobbler_db::repositories::{authors, book_files, books};
 
 /// Input for building book metadata.
 pub struct MetadataInput {

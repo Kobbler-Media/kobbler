@@ -4,20 +4,20 @@
 //! resolve routes and the NATS bulk-resolve job can call the same code.
 
 use crate::media_interpreter::InterpretResult;
-use crate::media_root_identity::{candidate_identifiers, upsert_key};
 use crate::queue::JobContext;
-use crate::repositories::{
+use crate::search::{self, SearchBackend};
+use kobbler_db::media_root_identity::{candidate_identifiers, upsert_key};
+use kobbler_db::repositories::{
     audiobook_files, authors, book_files, books, media_root_files, movie_files, movies,
     tv_episode_files, tv_episodes, tv_seasons, tv_shows,
 };
-use crate::search::{self, SearchBackend};
 use nats_jobs::Publisher;
 use serde_json::json;
 use sqlx::PgPool;
 use uuid::Uuid;
 
-use crate::repositories::media_root_files::MediaRootFileRow;
-use crate::repositories::media_roots::MediaRootRow;
+use kobbler_db::repositories::media_root_files::MediaRootFileRow;
+use kobbler_db::repositories::media_roots::MediaRootRow;
 
 /// Dependencies needed by resolve functions.
 pub struct ResolveContext<'a> {
@@ -192,7 +192,7 @@ pub async fn resolve_tv(
     let replaced = tv_episode_files::link_episodes(ctx.pool, ep_file_id, &episode_ids)
         .await
         .map_err(|e| format!("Failed to link episodes to file: {e}"))?;
-    crate::repositories::cleanup_replaced_files(&replaced).await;
+    kobbler_db::repositories::cleanup_replaced_files(&replaced).await;
 
     // Enqueue media probe job to populate video metadata via ffprobe
     let display = crate::queue::fetch_job_display(ctx.pool, "tv_episode_file", ep_file_id).await;
@@ -449,7 +449,7 @@ pub async fn resolve_sport(
     let replaced = tv_episode_files::link_episodes(ctx.pool, ep_file_id, &[episode_id])
         .await
         .map_err(|e| format!("Failed to link episode to file: {e}"))?;
-    crate::repositories::cleanup_replaced_files(&replaced).await;
+    kobbler_db::repositories::cleanup_replaced_files(&replaced).await;
 
     // Enqueue media probe
     let display = crate::queue::fetch_job_display(ctx.pool, "tv_episode_file", ep_file_id).await;
@@ -566,7 +566,7 @@ pub async fn resolve_movie(
     let replaced = movie_files::delete_other_files_for_movie(ctx.pool, movie_id, movie_file_id)
         .await
         .unwrap_or_default();
-    crate::repositories::cleanup_replaced_files(&replaced).await;
+    kobbler_db::repositories::cleanup_replaced_files(&replaced).await;
 
     // Enqueue media probe job to populate video metadata via ffprobe
     let display = crate::queue::fetch_job_display(ctx.pool, "movie_file", movie_file_id).await;
@@ -640,10 +640,10 @@ pub async fn resolve_book(
 
     // Build cover image from candidate
     let images = candidate["cover_url"].as_str().map(|url| {
-        let mut map = crate::images::ImageMap::new();
+        let mut map = kobbler_db::images::ImageMap::new();
         map.insert(
             "cover".to_string(),
-            crate::images::ImageEntry {
+            kobbler_db::images::ImageEntry {
                 source_url: Some(url.to_string()),
                 ..Default::default()
             },
@@ -1000,7 +1000,7 @@ async fn resolve_tv_file_in_group(
     let replaced = tv_episode_files::link_episodes(ctx.pool, ep_file_id, &episode_ids)
         .await
         .map_err(|e| format!("Failed to link episodes to file: {e}"))?;
-    crate::repositories::cleanup_replaced_files(&replaced).await;
+    kobbler_db::repositories::cleanup_replaced_files(&replaced).await;
 
     // Enqueue probe immediately so probes start while we're still processing
     let display = crate::queue::fetch_job_display(ctx.pool, "tv_episode_file", ep_file_id).await;
@@ -1287,7 +1287,7 @@ async fn resolve_sport_file_in_group(
     let replaced = tv_episode_files::link_episodes(ctx.pool, ep_file_id, &[episode_id])
         .await
         .map_err(|e| format!("Failed to link episode to file: {e}"))?;
-    crate::repositories::cleanup_replaced_files(&replaced).await;
+    kobbler_db::repositories::cleanup_replaced_files(&replaced).await;
 
     // Enqueue probe
     let display = crate::queue::fetch_job_display(ctx.pool, "tv_episode_file", ep_file_id).await;
@@ -1408,7 +1408,7 @@ pub async fn resolve_movie_group(
                     movie_files::delete_other_files_for_movie(ctx.pool, movie_id, movie_file_id)
                         .await
                         .unwrap_or_default();
-                crate::repositories::cleanup_replaced_files(&replaced).await;
+                kobbler_db::repositories::cleanup_replaced_files(&replaced).await;
 
                 // Enqueue probe
                 let display =
@@ -1494,10 +1494,10 @@ pub async fn resolve_book_group(
     }
 
     let images = first["cover_url"].as_str().map(|url| {
-        let mut map = crate::images::ImageMap::new();
+        let mut map = kobbler_db::images::ImageMap::new();
         map.insert(
             "cover".to_string(),
-            crate::images::ImageEntry {
+            kobbler_db::images::ImageEntry {
                 source_url: Some(url.to_string()),
                 ..Default::default()
             },
@@ -1859,7 +1859,7 @@ async fn link_to_movie(
     let replaced = movie_files::delete_other_files_for_movie(ctx.pool, movie_id, movie_file_id)
         .await
         .unwrap_or_default();
-    crate::repositories::cleanup_replaced_files(&replaced).await;
+    kobbler_db::repositories::cleanup_replaced_files(&replaced).await;
 
     // Enqueue media probe
     let display = crate::queue::fetch_job_display(ctx.pool, "movie_file", movie_file_id).await;
@@ -1942,7 +1942,7 @@ async fn link_to_tv_episode(
     let replaced = tv_episode_files::link_episodes(ctx.pool, ep_file_id, &[episode_id])
         .await
         .map_err(|e| format!("Failed to link episode to file: {e}"))?;
-    crate::repositories::cleanup_replaced_files(&replaced).await;
+    kobbler_db::repositories::cleanup_replaced_files(&replaced).await;
 
     // Enqueue media probe
     let display = crate::queue::fetch_job_display(ctx.pool, "tv_episode_file", ep_file_id).await;
@@ -1986,7 +1986,7 @@ async fn resolve_entity_by_provider_id(
     provider_id: &str,
     year: Option<i32>,
 ) -> Result<Option<Uuid>, sqlx::Error> {
-    let order = crate::repositories::AMBIGUOUS_ROW_ORDER;
+    let order = kobbler_db::repositories::AMBIGUOUS_ROW_ORDER;
 
     if let Some(year) = year {
         let sql = format!(

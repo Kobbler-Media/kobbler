@@ -17,10 +17,11 @@ use crate::book_cast_vetting::steps::{self, Step};
 use crate::book_cast_vetting::takes::{self, ApproveRequest, TakeRequest};
 use crate::book_cast_vetting::{auditions, clips, seed};
 use crate::jobs::handlers::APPROVE_JOB;
-use crate::repositories::book_cast_vetting::{self as vetting, VettingCharacter};
-use crate::repositories::book_casts::BookCast;
-use crate::repositories::job_status;
 use crate::routes::AuthUser;
+use kobbler_db::repositories::book_cast_vetting as vetting;
+use kobbler_db::repositories::book_cast_vetting::VettingCharacter;
+use kobbler_db::repositories::book_casts::BookCast;
+use kobbler_db::repositories::job_status;
 
 pub(super) async fn reseed(state: &AppState, cast: &BookCast) -> Result<(), Response> {
     seed::seed(
@@ -244,7 +245,7 @@ async fn voices_of(state: &AppState, book_id: Uuid, character_id: Uuid) -> Respo
 #[derive(Debug, Default, Deserialize)]
 pub struct VoiceChange {
     pub description: Option<String>,
-    #[serde(default, deserialize_with = "crate::serde_patch::double_option")]
+    #[serde(default, deserialize_with = "kobbler_core::serde_patch::double_option")]
     pub preset_id: Option<Option<Uuid>>,
 }
 
@@ -368,7 +369,7 @@ pub async fn add_voice_change(
         .as_array()
         .cloned()
         .unwrap_or_default();
-    if crate::cast_rules::seeding::arc_steps(&character.bible)
+    if kobbler_db::cast_rules::seeding::arc_steps(&character.bible)
         .iter()
         .any(|(from, _)| *from == req.from_chapter)
     {

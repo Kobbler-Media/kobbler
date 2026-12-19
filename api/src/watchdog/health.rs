@@ -155,7 +155,7 @@ fn dump_runtime_metrics(handle: &tokio::runtime::Handle) {
     }
 }
 
-fn dump_db_pool_stats(pool: &crate::DbPool) {
+fn dump_db_pool_stats(pool: &kobbler_db::db::DbPool) {
     eprintln!("\n[watchdog] ═══ DATABASE CONNECTION POOL ═══");
     eprintln!(
         "[watchdog]   Connections: {} total, {} idle (max: {})",

@@ -28,7 +28,7 @@ use uuid::Uuid;
 use std::convert::Infallible;
 
 use crate::AppState;
-use crate::repositories::{auth_tokens, ingest_tokens, playback_tokens};
+use kobbler_db::repositories::{auth_tokens, ingest_tokens, playback_tokens};
 
 /// Extractor for authenticated users.
 /// Returns the user's ID and role, or rejects with 401.

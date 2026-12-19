@@ -43,8 +43,8 @@
 use crate::convert::{ConversionPipeline, conversion_regressed, epub_defects};
 use crate::jobs::worker::JobHandler;
 use crate::queue::{JobContext, JobError, JobResult};
-use crate::repositories::{book_files, books, ebook_segments, media_root_files};
 use async_trait::async_trait;
+use kobbler_db::repositories::{book_files, books, ebook_segments, media_root_files};
 use nats_jobs::Publisher;
 use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};

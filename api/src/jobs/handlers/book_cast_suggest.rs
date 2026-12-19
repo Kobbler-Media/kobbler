@@ -16,9 +16,10 @@ use crate::book_cast::suggest::{self, LineKey};
 use crate::book_cast::{LLM_RETRY, llm};
 use crate::jobs::worker::JobHandler;
 use crate::queue::JobResult;
-use crate::repositories::book_casts::{self, CastLine};
-use crate::repositories::{book_cast_vetting as vetting, ebook_segments};
-use crate::runtime_config::RuntimeConfigManager;
+use kobbler_core::runtime_config::RuntimeConfigManager;
+use kobbler_db::repositories::book_casts;
+use kobbler_db::repositories::book_casts::CastLine;
+use kobbler_db::repositories::{book_cast_vetting as vetting, ebook_segments};
 
 pub const SUGGEST_JOB: &str = "book_cast_suggest";
 

@@ -19,7 +19,8 @@ use sqlx::PgPool;
 use time::{Duration, OffsetDateTime};
 use uuid::Uuid;
 
-use crate::repositories::chat_sessions::{self, MessageRow, NewSession, SessionRow};
+use kobbler_db::repositories::chat_sessions;
+use kobbler_db::repositories::chat_sessions::{MessageRow, NewSession, SessionRow};
 
 use super::llm::{ChatMessage, ToolCall};
 

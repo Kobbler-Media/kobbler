@@ -659,7 +659,7 @@ async fn test_every_role_can_subscribe_to_push() {
     subscribe_push(&contrib, "https://push.example/contrib").await;
     subscribe_push(&viewer, "https://push.example/viewer").await;
 
-    let subs = api::repositories::webpush_subscriptions::list_all(&server.pool)
+    let subs = kobbler_db::repositories::webpush_subscriptions::list_all(&server.pool)
         .await
         .expect("list subscriptions");
     assert_eq!(subs.len(), 2);
@@ -685,7 +685,7 @@ async fn test_cannot_unsubscribe_another_users_endpoint() {
         .await;
     resp.assert_status(StatusCode::NO_CONTENT);
 
-    let subs = api::repositories::webpush_subscriptions::list_all(&server.pool)
+    let subs = kobbler_db::repositories::webpush_subscriptions::list_all(&server.pool)
         .await
         .expect("list subscriptions");
     assert_eq!(
@@ -706,12 +706,12 @@ async fn test_operational_push_excludes_viewers() {
     subscribe_push(&contrib, "https://push.example/contrib").await;
     subscribe_push(&viewer, "https://push.example/viewer").await;
 
-    let all = api::repositories::webpush_subscriptions::list_all(&server.pool)
+    let all = kobbler_db::repositories::webpush_subscriptions::list_all(&server.pool)
         .await
         .expect("list all");
     assert_eq!(all.len(), 2, "on_import reaches every subscriber");
 
-    let operational = api::repositories::webpush_subscriptions::list_for_roles(
+    let operational = kobbler_db::repositories::webpush_subscriptions::list_for_roles(
         &server.pool,
         &["admin", "contributor"],
     )

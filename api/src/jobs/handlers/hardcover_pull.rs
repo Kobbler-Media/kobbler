@@ -4,9 +4,9 @@
 
 use crate::jobs::worker::JobHandler;
 use crate::queue::JobError;
-use crate::repositories::{devices, reading_states, user_sync_providers};
 use crate::sync_providers::SyncProviderRegistry;
 use async_trait::async_trait;
+use kobbler_db::repositories::{devices, reading_states, user_sync_providers};
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 use sqlx::PgPool;
@@ -115,7 +115,7 @@ impl HardcoverPullHandler {
                 (false, None)
             };
 
-            let updated = crate::repositories::user_book_data::update_from_sync_provider(
+            let updated = kobbler_db::repositories::user_book_data::update_from_sync_provider(
                 &self.pool,
                 user_id,
                 book_id,

@@ -20,7 +20,7 @@ use sqlx::PgPool;
 use tokio::sync::{OwnedSemaphorePermit, RwLock, Semaphore};
 use uuid::Uuid;
 
-use crate::repositories::media_roots;
+use kobbler_db::repositories::media_roots;
 
 #[derive(Clone)]
 pub struct MediaRootIoGate {

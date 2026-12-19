@@ -9,11 +9,11 @@ use serde_json::json;
 use tokio_util::sync::CancellationToken;
 
 use crate::embedding::{EMBED_DIM, EMBED_MODEL, EmbeddingClient, IMAGE_TOKENS};
-use crate::gpu::GpuLock;
 use crate::media_cache::Branch;
 use crate::media_cache::analyze::{EMBED_FPS, EMBED_WIDTH};
 use crate::media_cache::writers::{ArtefactInfo, Manifest, write_atomic};
-use crate::runtime_config::RuntimeConfig;
+use kobbler_core::gpu::GpuLock;
+use kobbler_core::runtime_config::RuntimeConfig;
 
 /// IEEE-754 fp32 → fp16 conversion (round-to-nearest-even via truncation).
 /// Mirror of `media_cache::readers::f16_to_f32`.

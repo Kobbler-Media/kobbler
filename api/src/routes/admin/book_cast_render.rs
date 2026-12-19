@@ -16,11 +16,13 @@ use crate::AppState;
 use crate::book_cast::eta;
 use crate::book_cast_render::fingerprint::{self, Stale};
 use crate::book_cast_render::{ChapterStatus, Rendered, status, unapproved, work_dir};
-use crate::repositories::book_cast_render as repo;
-use crate::repositories::book_cast_vetting::{self as vetting, CastVoice, VettingCharacter};
-use crate::repositories::book_casts::{self, BookCast, CastChapter, CastLine, CastState};
-use crate::repositories::{RepositoryError, user_voice_presets};
 use crate::routes::AuthUser;
+use kobbler_db::repositories::book_cast_render as repo;
+use kobbler_db::repositories::book_cast_vetting as vetting;
+use kobbler_db::repositories::book_cast_vetting::{CastVoice, VettingCharacter};
+use kobbler_db::repositories::book_casts;
+use kobbler_db::repositories::book_casts::{BookCast, CastChapter, CastLine, CastState};
+use kobbler_db::repositories::{RepositoryError, user_voice_presets};
 
 pub(super) struct Loaded<'a> {
     pub chapters: &'a [CastChapter],

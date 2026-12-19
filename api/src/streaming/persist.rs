@@ -7,11 +7,11 @@
 //! them.
 
 use crate::AppState;
-use crate::repositories::playback_sessions;
 use crate::streaming::decision::PlaybackDecision;
 use crate::streaming::segment_cache::SegmentCache;
 use crate::streaming::session::PlaybackSession;
 use kob_ffmpeg::session::PriorRun;
+use kobbler_db::repositories::playback_sessions;
 use serde::{Deserialize, Serialize};
 use std::collections::{BTreeMap, HashMap};
 use std::time::{Duration, Instant};
@@ -169,7 +169,7 @@ pub async fn run_snapshots(state: AppState) {
 }
 
 /// Write one session's progress now.
-pub async fn save(state: &AppState, id: Uuid) -> crate::repositories::Result<()> {
+pub async fn save(state: &AppState, id: Uuid) -> kobbler_db::repositories::Result<()> {
     let Some((progress, idle)) = state
         .playback_sessions
         .get(&id)

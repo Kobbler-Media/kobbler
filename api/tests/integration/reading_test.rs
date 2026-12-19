@@ -430,7 +430,7 @@ async fn simulate_pull_sync_progress(
     progress_percent: f64,
     status: Option<&str>,
 ) {
-    use api::repositories::{devices, reading_states, user_book_data};
+    use kobbler_db::repositories::{devices, reading_states, user_book_data};
 
     // 1. Update user_book_data (status/rating) — same as real pull sync
     let _ = user_book_data::update_from_sync_provider(

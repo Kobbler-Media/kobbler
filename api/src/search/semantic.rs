@@ -18,8 +18,9 @@ use uuid::Uuid;
 use super::backend::{SearchBackend, SearchError};
 use super::{BookDocument, MovieDocument, TvShowDocument, indexes};
 use crate::embedding::{EMBED_DIM, EMBED_MODEL, EmbeddingClient, profile};
-use crate::repositories::search_embeddings::{self, EmbeddedKind, StoredVectors};
-use crate::runtime_config::RuntimeConfig;
+use kobbler_core::runtime_config::RuntimeConfig;
+use kobbler_db::repositories::search_embeddings;
+use kobbler_db::repositories::search_embeddings::{EmbeddedKind, StoredVectors};
 
 /// The primary embedder: summary + genres + year, embedded as a titled document.
 pub const DESCRIPTION_EMBEDDER: &str = "description";

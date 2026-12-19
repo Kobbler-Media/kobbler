@@ -1027,7 +1027,10 @@ async fn a_cast_takes_names_other_books_and_the_owners_own_presets_already_hold(
     for (name, cast_book) in [
         ("Pooled neutral adult", Some(earlier)),
         ("Pooled male child", Some(earlier)),
-        (api::repositories::book_cast_vetting::NARRATOR_NAME, None),
+        (
+            kobbler_db::repositories::book_cast_vetting::NARRATOR_NAME,
+            None,
+        ),
     ] {
         sqlx::query(
             "INSERT INTO user_voice_presets (user_id, name, cast_book_id) VALUES ($1, $2, $3)",

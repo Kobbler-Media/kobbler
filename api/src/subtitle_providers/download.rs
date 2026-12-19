@@ -9,7 +9,7 @@ use sqlx::PgPool;
 use uuid::Uuid;
 
 use super::SubtitleProviderRegistry;
-use crate::repositories::external_subtitles;
+use kobbler_db::repositories::external_subtitles;
 
 /// Errors from subtitle download operations.
 #[derive(Debug, thiserror::Error)]
@@ -19,7 +19,7 @@ pub enum SubtitleDownloadError {
     #[error("IO error: {0}")]
     Io(#[from] std::io::Error),
     #[error("Database error: {0}")]
-    Database(#[from] crate::repositories::RepositoryError),
+    Database(#[from] kobbler_db::repositories::RepositoryError),
     #[error("{0}")]
     Other(String),
 }

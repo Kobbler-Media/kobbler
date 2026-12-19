@@ -7,8 +7,8 @@ use uuid::Uuid;
 use super::{FileFate, Reclaimed, folders};
 use crate::AppState;
 use crate::media_cache::episode_cache::{self, MediaKind};
-use crate::repositories::storage_usage::LibraryKind;
-use crate::repositories::{Result, media_root_files, media_roots};
+use kobbler_db::repositories::storage_usage::LibraryKind;
+use kobbler_db::repositories::{Result, media_root_files, media_roots};
 
 #[derive(Default)]
 pub struct Unlinked {
@@ -106,7 +106,7 @@ pub async fn settle(
 /// the rest.
 pub async fn forget_derived(storage_root: &str, file_ids: &[Uuid]) {
     for &file_id in file_ids {
-        crate::repositories::cleanup_thumbnail_dir(storage_root, file_id).await;
+        kobbler_db::repositories::cleanup_thumbnail_dir(storage_root, file_id).await;
         if let Err(e) = crate::media_cache::remove_per_file(storage_root, file_id).await {
             tracing::warn!(error = %e, %file_id, "failed to remove per-file media_cache");
         }

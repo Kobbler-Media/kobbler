@@ -118,7 +118,7 @@ pub async fn transcribe_audio(
         // answers with segments only, which are stored as they come.
         .text("timestamp_granularity", "word");
 
-    let client = crate::http::builder()
+    let client = kobbler_core::http::builder()
         .timeout(std::time::Duration::from_secs(3600))
         .build()
         .map_err(|e| TranscribeError::HttpError(e.to_string()))?;

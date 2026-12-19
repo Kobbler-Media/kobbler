@@ -8,11 +8,11 @@ use uuid::Uuid;
 
 use crate::jobs::worker::JobHandler;
 use crate::queue::JobResult;
-use crate::repositories::tmdb_titles::TitleMedia;
-use crate::repositories::{tmdb_titles, video_metadata_providers};
 use crate::tmdb_titles::export::{self, ExportLimits};
 use crate::tmdb_titles::localize;
 use crate::video_metadata::tmdb::TmdbProvider;
+use kobbler_db::repositories::tmdb_titles::TitleMedia;
+use kobbler_db::repositories::{tmdb_titles, video_metadata_providers};
 
 const LOCALIZE_EVERY: Duration = Duration::days(7);
 
@@ -42,7 +42,7 @@ impl TmdbTitlesSyncHandler {
             .await?
             .export_date;
         let today = OffsetDateTime::now_utc().date();
-        let client = crate::http::new_streaming_client();
+        let client = kobbler_core::http::new_streaming_client();
         for date in [today, today - Duration::days(1)] {
             if imported.is_some_and(|d| d >= date) {
                 return Ok(json!({ "status": "current", "export_date": imported }));
@@ -110,7 +110,7 @@ impl JobHandler for TmdbTitlesSyncHandler {
             .get("api_key")
             .and_then(Value::as_str)
             .is_some_and(|key| !key.is_empty())
-            .then(|| TmdbProvider::from_config(crate::http::new_client(), &config));
+            .then(|| TmdbProvider::from_config(kobbler_core::http::new_client(), &config));
 
         let mut result = serde_json::Map::new();
         for media in TitleMedia::ALL {

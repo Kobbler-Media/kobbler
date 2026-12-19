@@ -31,9 +31,9 @@ use uuid::Uuid;
 
 use crate::AppState;
 use crate::chatbot::events::source_from_doc;
-use crate::repositories::chat_memory;
 use crate::routes::admin::calendar;
 use crate::search::{indexes, semantic};
+use kobbler_db::repositories::chat_memory;
 
 use super::read::ToolOutcome;
 
@@ -573,7 +573,7 @@ async fn multi_search(state: &AppState, body: &Value) -> Result<Vec<Value>, Stri
         .unwrap_or(&state.config.meili_master_key)
         .to_string();
 
-    let response = crate::http::new_client()
+    let response = kobbler_core::http::new_client()
         .post(format!("{url}/multi-search"))
         .bearer_auth(key)
         .json(body)

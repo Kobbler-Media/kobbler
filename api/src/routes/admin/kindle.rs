@@ -5,19 +5,19 @@
 use crate::AppState;
 use crate::queue as jobs;
 use crate::queue::JobContext;
-use crate::repositories::kindle;
 use crate::routes::AuthUser;
 use axum::Json;
 use axum::extract::{Path, State};
 use axum::http::StatusCode;
 use axum::response::IntoResponse;
+use kobbler_db::repositories::kindle;
 use serde::Deserialize;
 use serde_json::json;
 use stk_client::{Client as StkClient, OAuth2};
 use tracing::{error, info, warn};
 use uuid::Uuid;
 
-use crate::DbPool;
+use kobbler_db::db::DbPool;
 use nats_jobs::Publisher;
 
 // =============================================================================

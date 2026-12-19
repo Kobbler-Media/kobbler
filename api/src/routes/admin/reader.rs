@@ -18,10 +18,11 @@ use uuid::Uuid;
 use crate::AppState;
 use crate::jobs::handlers::queue_sync_job_for_user;
 use crate::reader_pack;
-use crate::repositories::{self, devices, reading_states, user_book_data};
 use crate::routes::AuthUser;
 use crate::sync_providers::SyncAction;
 use kob_ebook::reader_pack::Position;
+use kobbler_db::repositories;
+use kobbler_db::repositories::{devices, reading_states, user_book_data};
 
 /// Query params for book file download.
 #[derive(Deserialize)]
@@ -54,7 +55,7 @@ pub async fn download_book_file(
     let matched_format = reader_file.format;
     let full_path = reader_file.path;
 
-    let file = match crate::async_file::AsyncFile::open(&full_path).await {
+    let file = match kobbler_core::async_file::AsyncFile::open(&full_path).await {
         Ok(f) => f,
         Err(e) if e.kind() == std::io::ErrorKind::NotFound => {
             tracing::warn!(path = %full_path.display(), "book file not found on disk");

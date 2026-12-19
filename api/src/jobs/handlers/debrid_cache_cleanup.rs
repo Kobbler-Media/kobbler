@@ -7,8 +7,8 @@
 
 use crate::jobs::worker::JobHandler;
 use crate::queue::JobResult;
-use crate::repositories::debrid_cache_files as cache_files;
 use async_trait::async_trait;
+use kobbler_db::repositories::debrid_cache_files as cache_files;
 use serde_json::Value;
 use sqlx::PgPool;
 use tokio_util::sync::CancellationToken;
@@ -17,11 +17,14 @@ use uuid::Uuid;
 
 pub struct DebridCacheCleanupHandler {
     pool: PgPool,
-    runtime_config: std::sync::Arc<crate::RuntimeConfigManager>,
+    runtime_config: std::sync::Arc<kobbler_core::runtime_config::RuntimeConfigManager>,
 }
 
 impl DebridCacheCleanupHandler {
-    pub fn new(pool: PgPool, runtime_config: std::sync::Arc<crate::RuntimeConfigManager>) -> Self {
+    pub fn new(
+        pool: PgPool,
+        runtime_config: std::sync::Arc<kobbler_core::runtime_config::RuntimeConfigManager>,
+    ) -> Self {
         Self {
             pool,
             runtime_config,
@@ -74,7 +77,7 @@ impl JobHandler for DebridCacheCleanupHandler {
         _payload: Value,
         cancel: CancellationToken,
     ) -> JobResult<Value> {
-        let retryable = |e: crate::repositories::RepositoryError| {
+        let retryable = |e: kobbler_db::repositories::RepositoryError| {
             crate::queue::JobError::Retryable(e.to_string())
         };
         let expired = cache_files::expired(&self.pool).await.map_err(retryable)?;

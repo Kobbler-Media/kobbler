@@ -1,7 +1,7 @@
 use super::Result;
-use crate::corruption::CorruptRange;
 use crate::media_types::ChapterResponse;
 use crate::media_types::ChapterSkipSegment;
+use kobbler_core::corruption::CorruptRange;
 use sqlx::{Executor, PgPool, Postgres};
 use uuid::Uuid;
 
@@ -171,7 +171,11 @@ pub async fn set_corrupt_ranges<'e, E>(exec: E, id: Uuid, ranges: Vec<CorruptRan
 where
     E: Executor<'e, Database = Postgres>,
 {
-    let canonical = crate::corruption::merge(ranges, [], crate::corruption::DEFAULT_MERGE_GAP_SECS);
+    let canonical = kobbler_core::corruption::merge(
+        ranges,
+        [],
+        kobbler_core::corruption::DEFAULT_MERGE_GAP_SECS,
+    );
     sqlx::query!(
         "UPDATE debrid_files SET corrupt_ranges = $2 WHERE id = $1",
         id,
@@ -214,8 +218,11 @@ pub async fn append_corrupt_range(
         return Ok(false);
     };
     let existing: Vec<CorruptRange> = serde_json::from_value(existing).unwrap_or_default();
-    let merged =
-        crate::corruption::merge(existing, [range], crate::corruption::DEFAULT_MERGE_GAP_SECS);
+    let merged = kobbler_core::corruption::merge(
+        existing,
+        [range],
+        kobbler_core::corruption::DEFAULT_MERGE_GAP_SECS,
+    );
     sqlx::query!(
         "UPDATE debrid_files SET corrupt_ranges = $2 WHERE cache_path = $1",
         cache_path,

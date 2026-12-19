@@ -309,7 +309,8 @@ async fn lines_nobody_speaks_are_listed_until_given_a_speaker_or_narration() {
 
 #[tokio::test]
 async fn a_rerun_that_finds_a_line_is_not_speech_takes_it_from_its_speaker() {
-    use api::repositories::book_casts::{self, CastLine};
+    use kobbler_db::repositories::book_casts;
+    use kobbler_db::repositories::book_casts::CastLine;
     let rig = rig().await;
     let pool = &rig.server.pool;
     let (segment, span) = rig.lines["One more thing before we go,"];

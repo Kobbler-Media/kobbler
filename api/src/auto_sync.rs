@@ -4,7 +4,7 @@ use nats_jobs::Publisher;
 use sqlx::PgPool;
 use uuid::Uuid;
 
-use crate::repositories::{devices, entitlements};
+use kobbler_db::repositories::{devices, entitlements};
 
 /// Create DEVICE-scoped entitlements for all devices that have auto_sync_new_books enabled.
 /// Returns the list of device IDs that received entitlements.

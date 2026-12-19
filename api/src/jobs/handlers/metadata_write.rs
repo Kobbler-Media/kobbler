@@ -3,8 +3,8 @@
 use crate::convert::{EbookMeta, MetadataWrite};
 use crate::jobs::worker::JobHandler;
 use crate::queue::JobError;
-use crate::repositories::{authors, book_files, books, series};
 use async_trait::async_trait;
+use kobbler_db::repositories::{authors, book_files, books, series};
 use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
 use sqlx::PgPool;

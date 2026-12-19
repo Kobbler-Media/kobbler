@@ -9,11 +9,11 @@ use serde_json::json;
 use uuid::Uuid;
 
 use crate::AppState;
-use crate::events::LibraryEvent;
-use crate::file_link_mode::AcquireQuery;
 use crate::queue::{JobContext, enqueue};
-use crate::repositories::books;
 use crate::routes::AuthUser;
+use kobbler_core::events::LibraryEvent;
+use kobbler_core::file_link_mode::AcquireQuery;
+use kobbler_db::repositories::books;
 
 /// POST /api/v1/library/books/{book_id}/want
 /// Mark a book as wanted and trigger a search via Kobload.

@@ -248,7 +248,7 @@ async fn test_auto_select_primary_picks_most_specific() {
     .unwrap();
 
     // Call auto_select_primary
-    api::repositories::book_series::auto_select_primary(&server.pool, book_id, false)
+    kobbler_db::repositories::book_series::auto_select_primary(&server.pool, book_id, false)
         .await
         .unwrap();
 
@@ -273,7 +273,7 @@ async fn test_auto_select_primary_noop_if_primary_exists() {
     add_book_to_series(&server, book_id, series_b, Some(1.0), false).await;
 
     // auto_select with force=false should NOT change primary
-    api::repositories::book_series::auto_select_primary(&server.pool, book_id, false)
+    kobbler_db::repositories::book_series::auto_select_primary(&server.pool, book_id, false)
         .await
         .unwrap();
 
@@ -294,7 +294,7 @@ async fn test_auto_select_primary_force_overrides() {
     add_book_to_series(&server, book_id, series_b, Some(1.0), false).await;
 
     // force=true should re-select based on specificity
-    api::repositories::book_series::auto_select_primary(&server.pool, book_id, true)
+    kobbler_db::repositories::book_series::auto_select_primary(&server.pool, book_id, true)
         .await
         .unwrap();
 
@@ -452,7 +452,7 @@ async fn test_orphan_series_uses_junction_not_books_table() {
     // series_b has no junction entries
 
     // Delete orphaned series
-    let deleted = api::repositories::series::delete_orphaned(&server.pool)
+    let deleted = kobbler_db::repositories::series::delete_orphaned(&server.pool)
         .await
         .unwrap();
 
@@ -553,11 +553,11 @@ async fn test_only_one_primary_per_book() {
     let series_b = create_series(&server, "Series B").await;
 
     // Add A as primary
-    api::repositories::book_series::add(&server.pool, book_id, series_a, Some(1.0), true)
+    kobbler_db::repositories::book_series::add(&server.pool, book_id, series_a, Some(1.0), true)
         .await
         .unwrap();
     // Add B as primary — should demote A
-    api::repositories::book_series::add(&server.pool, book_id, series_b, Some(2.0), true)
+    kobbler_db::repositories::book_series::add(&server.pool, book_id, series_b, Some(2.0), true)
         .await
         .unwrap();
 
@@ -584,7 +584,7 @@ async fn test_remove_non_primary_membership() {
     add_book_to_series(&server, book_id, series_b, Some(1.0), false).await;
 
     // Remove non-primary
-    api::repositories::book_series::remove(&server.pool, book_id, series_b)
+    kobbler_db::repositories::book_series::remove(&server.pool, book_id, series_b)
         .await
         .unwrap();
 

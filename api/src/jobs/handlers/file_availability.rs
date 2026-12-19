@@ -4,8 +4,8 @@
 
 use crate::jobs::worker::JobHandler;
 use crate::queue::JobError;
-use crate::repositories::{audiobook_files, book_files};
 use async_trait::async_trait;
+use kobbler_db::repositories::{audiobook_files, book_files};
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 use sqlx::PgPool;

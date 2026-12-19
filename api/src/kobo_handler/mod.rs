@@ -18,10 +18,10 @@ use sqlx::PgPool;
 use tracing::{debug, error, info};
 use uuid::Uuid;
 
-use crate::config::{Config, KoboMode};
 use crate::kobo::{self, DeviceLookupError};
-use crate::repositories::{books, devices};
-use crate::runtime_config::{RuntimeConfig, RuntimeConfigManager};
+use kobbler_core::config::{Config, KoboMode};
+use kobbler_core::runtime_config::{RuntimeConfig, RuntimeConfigManager};
+use kobbler_db::repositories::{books, devices};
 
 pub use logger::DatabaseLogger;
 pub use types::{BookSummary, RequestContext};

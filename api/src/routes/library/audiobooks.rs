@@ -18,8 +18,8 @@ use uuid::Uuid;
 
 use crate::AppState;
 use crate::audio::clip;
-use crate::repositories::audiobook_files;
 use crate::routes::ProviderOrUserAuth;
+use kobbler_db::repositories::audiobook_files;
 
 #[derive(Debug, Deserialize)]
 pub struct SearchQuery {

@@ -7,8 +7,8 @@ use uuid::Uuid;
 
 use crate::AppState;
 use crate::queue::JobContext;
-use crate::repositories::{movies, tv_episodes, tv_seasons, tv_shows};
 use crate::routes::admin::debrid_stream::StreamResolveBody;
+use kobbler_db::repositories::{movies, tv_episodes, tv_seasons, tv_shows};
 
 /// The library item a stream plays, created from the Discover payload when there is none
 /// yet, and marked as streamed.
@@ -206,11 +206,11 @@ pub(crate) async fn resolve_or_create_media_id(
             }
 
             // Build images from poster/backdrop
-            let mut images = crate::images::ImageMap::new();
+            let mut images = kobbler_db::images::ImageMap::new();
             if let Some(ref url) = ac.poster_url {
                 images.insert(
                     "poster".to_string(),
-                    crate::images::ImageEntry {
+                    kobbler_db::images::ImageEntry {
                         source_url: Some(url.clone()),
                         cached_at: None,
                     },
@@ -219,7 +219,7 @@ pub(crate) async fn resolve_or_create_media_id(
             if let Some(ref url) = ac.backdrop_url {
                 images.insert(
                     "backdrop".to_string(),
-                    crate::images::ImageEntry {
+                    kobbler_db::images::ImageEntry {
                         source_url: Some(url.clone()),
                         cached_at: None,
                     },
@@ -267,11 +267,11 @@ pub(crate) async fn resolve_or_create_media_id(
             {
                 existing.id
             } else {
-                let mut images = crate::images::ImageMap::new();
+                let mut images = kobbler_db::images::ImageMap::new();
                 if let Some(ref url) = ac.poster_url {
                     images.insert(
                         "poster".to_string(),
-                        crate::images::ImageEntry {
+                        kobbler_db::images::ImageEntry {
                             source_url: Some(url.clone()),
                             cached_at: None,
                         },
@@ -280,7 +280,7 @@ pub(crate) async fn resolve_or_create_media_id(
                 if let Some(ref url) = ac.backdrop_url {
                     images.insert(
                         "backdrop".to_string(),
-                        crate::images::ImageEntry {
+                        kobbler_db::images::ImageEntry {
                             source_url: Some(url.clone()),
                             cached_at: None,
                         },

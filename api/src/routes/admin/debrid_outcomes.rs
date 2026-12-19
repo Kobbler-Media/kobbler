@@ -12,11 +12,11 @@ use uuid::Uuid;
 use crate::AppState;
 use crate::debrid_outcomes;
 use crate::jobs::handlers::debrid_cache_cleanup;
-use crate::repositories::debrid_stream_sessions;
 use crate::routes::admin::debrid_open;
 use crate::routes::admin::debrid_stream::session_owner;
 use crate::routes::helpers::build_kobload_client;
 use crate::routes::{AuthUser, PlaybackAuth};
+use kobbler_db::repositories::debrid_stream_sessions;
 
 #[derive(Debug, Deserialize)]
 pub struct OutcomeBody {

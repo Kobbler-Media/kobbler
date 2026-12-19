@@ -4,9 +4,9 @@
 
 use crate::jobs::worker::JobHandler;
 use crate::queue::JobError;
-use crate::repositories::{books, devices, sync_log, user_sync_providers};
 use crate::sync_providers::{SyncAction, SyncProviderRegistry};
 use async_trait::async_trait;
+use kobbler_db::repositories::{books, devices, sync_log, user_sync_providers};
 use nats_jobs::Publisher;
 use serde::{Deserialize, Serialize};
 use serde_json::Value;

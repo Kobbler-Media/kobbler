@@ -10,7 +10,9 @@ use rand::distr::{Alphanumeric, SampleString};
 use serde::{Deserialize, Serialize};
 use uuid::Uuid;
 
-use crate::{AppState, auth, repositories};
+use crate::AppState;
+use kobbler_core::auth;
+use kobbler_db::repositories;
 
 /// Check if the request arrived over HTTPS (via reverse proxy).
 pub(super) fn is_https(headers: &HeaderMap) -> bool {
@@ -319,7 +321,7 @@ pub async fn update_timezone(
         .map(str::trim)
         .filter(|z| !z.is_empty());
     if let Some(name) = raw
-        && let Err(e) = crate::notification_prefs::Zone::parse(name)
+        && let Err(e) = kobbler_db::notification_prefs::Zone::parse(name)
     {
         return (StatusCode::BAD_REQUEST, e.to_string()).into_response();
     }

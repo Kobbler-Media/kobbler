@@ -86,9 +86,10 @@ async fn sync_builds_flagged_kids_shelves_from_filtered_queries() {
     .await
     .unwrap();
 
-    let sections = api::repositories::metadata_cache::list_by_provider(&server.pool, "discover")
-        .await
-        .unwrap();
+    let sections =
+        kobbler_db::repositories::metadata_cache::list_by_provider(&server.pool, "discover")
+            .await
+            .unwrap();
     let kids: Vec<_> = sections
         .iter()
         .filter(|(_, s)| s["kids"] == true)

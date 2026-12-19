@@ -10,8 +10,8 @@ use crate::hardcover_titles::{self, SyncPlan};
 use crate::jobs::worker::JobHandler;
 use crate::metadata::hardcover::HardcoverProvider;
 use crate::queue::JobResult;
-use crate::repositories::{hardcover_titles as repo, metadata_providers};
-use crate::runtime_config::RuntimeConfigManager;
+use kobbler_core::runtime_config::RuntimeConfigManager;
+use kobbler_db::repositories::{hardcover_titles as repo, metadata_providers};
 
 const SYNC_EVERY: Duration = Duration::days(7);
 const RETRY_AFTER: Duration = Duration::days(1);
@@ -60,7 +60,7 @@ impl JobHandler for HardcoverTitlesSyncHandler {
         }
         let hardcover = metadata_providers::get_config(&self.pool, "hardcover")
             .await?
-            .map(|config| HardcoverProvider::from_config(crate::http::new_client(), &config))
+            .map(|config| HardcoverProvider::from_config(kobbler_core::http::new_client(), &config))
             .filter(HardcoverProvider::has_api_key);
         let Some(hardcover) = hardcover else {
             return Ok(json!({ "status": "skipped", "reason": "no_hardcover_key" }));

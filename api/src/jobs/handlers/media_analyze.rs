@@ -22,26 +22,27 @@
 //! show before/after deltas, then chains `skip_detect` once the cache
 //! (including `embeddings.bin` when vision is configured) is durable.
 
-use crate::RuntimeConfigManager;
-use crate::enrichment_config::PipelineMode;
-use crate::gpu::GpuLock;
 use crate::jobs::worker::JobHandler;
-use crate::loudness::TrackLoudness;
 use crate::media_cache::analyze::{AnalyzeInputs, run_analysis};
 use crate::media_cache::embeddings::{embed_frames, embeddings_failure, ready_vision_gpu};
 use crate::media_cache::picture_area;
 use crate::media_cache::writers::{ArtefactInfo, Manifest, write_manifest_at_async};
 use crate::media_cache::{self, Branch, PIPELINE_VERSION};
-use crate::media_types::MediaType;
-use crate::media_types::PictureArea;
 use crate::queue::{JobError, JobResult, MediaRootIoGate, PhaseTimings};
-use crate::repositories::file_loudness::FileKind;
-use crate::repositories::media_cache_runs::{self, TriggeredBy};
-use crate::repositories::{
-    audiobook_files, file_loudness, media_roots, movie_files, tv_episode_files,
-};
 use async_trait::async_trait;
 use kob_ffmpeg::single_pass::BranchId;
+use kobbler_core::enrichment_config::PipelineMode;
+use kobbler_core::gpu::GpuLock;
+use kobbler_core::runtime_config::RuntimeConfigManager;
+use kobbler_db::loudness::TrackLoudness;
+use kobbler_db::media_types::MediaType;
+use kobbler_db::media_types::PictureArea;
+use kobbler_db::repositories::file_loudness::FileKind;
+use kobbler_db::repositories::media_cache_runs;
+use kobbler_db::repositories::media_cache_runs::TriggeredBy;
+use kobbler_db::repositories::{
+    audiobook_files, file_loudness, media_roots, movie_files, tv_episode_files,
+};
 use nats_jobs::Publisher;
 use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
@@ -236,7 +237,7 @@ impl MediaAnalyzeHandler {
         known_duration: Option<f64>,
         mut manifest: crate::media_cache::writers::Manifest,
         triggered_by: TriggeredBy,
-        config: &crate::runtime_config::RuntimeConfig,
+        config: &kobbler_core::runtime_config::RuntimeConfig,
         vision_url: Option<String>,
         cancel: CancellationToken,
     ) -> JobResult<Value> {
@@ -781,7 +782,7 @@ impl JobHandler for MediaAnalyzeHandler {
                 return self
                     .run_embeddings_supplement(
                         payload,
-                        crate::media_types::media_input(&full_path, disc_playlist),
+                        kobbler_db::media_types::media_input(&full_path, disc_playlist),
                         used_spool,
                         known_duration,
                         supplement_manifest,
@@ -957,7 +958,7 @@ impl JobHandler for MediaAnalyzeHandler {
         let started = Instant::now();
         let mut outcome = run_analysis(
             AnalyzeInputs {
-                input_path: crate::media_types::media_input(&full_path, disc_playlist),
+                input_path: kobbler_db::media_types::media_input(&full_path, disc_playlist),
                 cache_dir: cache_dir.clone(),
                 trickplay_dir: trickplay_dir.clone(),
                 is_video,
@@ -1181,7 +1182,7 @@ impl JobHandler for MediaAnalyzeHandler {
             // already in flight. The staleness gate in the handler catches the
             // rest, including siblings that finish after this check.
             let season_id = if payload.media_type == "episode" {
-                crate::repositories::tv_episode_files::season_id_for_file(
+                kobbler_db::repositories::tv_episode_files::season_id_for_file(
                     &self.pool,
                     payload.file_id,
                 )
@@ -1426,7 +1427,7 @@ async fn bump_media_cache_version(
         }
     }
     .map_err(|e| match e {
-        crate::repositories::RepositoryError::Database(db) => db,
+        kobbler_db::repositories::RepositoryError::Database(db) => db,
         other => sqlx::Error::Protocol(other.to_string()),
     })
 }

@@ -31,7 +31,7 @@ static CAPABILITIES: &[VideoCapability] = &[
 ];
 
 pub static INFO: VideoProviderInfo = VideoProviderInfo {
-    id: crate::http::provider_ids::OMDB,
+    id: kobbler_core::http::provider_ids::OMDB,
     display_name: "OMDb",
     description: "Open Movie Database: ratings enrichment from IMDB, Rotten Tomatoes, Metacritic.",
     website: "https://www.omdbapi.com",

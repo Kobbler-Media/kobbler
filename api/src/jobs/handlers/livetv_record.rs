@@ -2,7 +2,6 @@ use std::path::Path;
 use std::time::Duration;
 
 use crate::AppState;
-use crate::events::LibraryEvent;
 use crate::jobs::worker::JobHandler;
 use crate::livetv::library;
 use crate::livetv::live_session;
@@ -11,8 +10,9 @@ use crate::livetv::trickplay;
 use crate::livetv::tuner_lease::{HolderKind, LeaseRequest, TunerLeases};
 use crate::media_cache::analyze::{AnalyzeInputs, run_analysis};
 use crate::queue::{JobError, JobResult};
-use crate::repositories::{livetv_channels, livetv_recordings, livetv_tuners};
 use async_trait::async_trait;
+use kobbler_core::events::LibraryEvent;
+use kobbler_db::repositories::{livetv_channels, livetv_recordings, livetv_tuners};
 use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
 use time::OffsetDateTime;

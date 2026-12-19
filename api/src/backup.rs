@@ -5,12 +5,12 @@
 //! - database/ directory with CSV exports of all tables (using PostgreSQL COPY)
 //! - storage/ directory with book files and covers
 
-use crate::DbPool;
 use chrono::{DateTime, Utc};
 use flate2::Compression;
 use flate2::read::GzDecoder;
 use flate2::write::GzEncoder;
 use futures::TryStreamExt;
+use kobbler_db::db::DbPool;
 use serde::{Deserialize, Serialize};
 use sqlx::postgres::PgPoolCopyExt;
 use std::collections::HashSet;

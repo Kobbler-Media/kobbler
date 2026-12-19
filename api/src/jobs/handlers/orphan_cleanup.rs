@@ -5,10 +5,10 @@
 //! file directories, thumbnail directories, subtitle caches, and stale
 //! transcode session directories.
 
-use crate::RuntimeConfigManager;
 use crate::jobs::worker::JobHandler;
 use crate::queue::{JobError, JobResult};
 use async_trait::async_trait;
+use kobbler_core::runtime_config::RuntimeConfigManager;
 use serde_json::{Value, json};
 use sqlx::PgPool;
 use std::collections::HashSet;

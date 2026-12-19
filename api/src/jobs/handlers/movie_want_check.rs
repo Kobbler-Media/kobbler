@@ -7,11 +7,11 @@
 
 use crate::jobs::worker::JobHandler;
 use crate::queue::{JobError, JobResult};
-use crate::repositories::movies;
-use crate::runtime_config::RuntimeConfigManager;
 use crate::wanted::movie_sync::{self, should_have_pattern};
 use crate::wanted::want_sync::{is_active, kobload_wants, still_unanswered};
 use async_trait::async_trait;
+use kobbler_core::runtime_config::RuntimeConfigManager;
+use kobbler_db::repositories::movies;
 use nats_jobs::Publisher;
 use serde_json::{Value, json};
 use sqlx::PgPool;

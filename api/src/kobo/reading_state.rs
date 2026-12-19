@@ -16,10 +16,10 @@ use crate::kobo::types::{
     ReadingStateUpdatePayload, StatisticsResponse, StatisticsUpdate, StatusInfoResponse,
     StatusUpdate, format_rfc3339,
 };
-use crate::repositories::{books, reading_states, user_sync_providers};
+use kobbler_db::repositories::{books, reading_states, user_sync_providers};
 
 // Re-export ReadingStateRow from repository
-pub use reading_states::ReadingStateRow;
+pub use kobbler_db::repositories::reading_states::ReadingStateRow;
 
 /// Wrapper for reading state update input.
 pub struct ReadingStateUpdate {

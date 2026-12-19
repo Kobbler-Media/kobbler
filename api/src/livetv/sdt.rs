@@ -195,7 +195,7 @@ pub async fn fetch_mux(base_url: &str, frequency_hz: i64) -> Result<Vec<SdtServi
         .unwrap_or("");
     let url = format!("http://{host}:5004/auto/ch{frequency_hz}");
 
-    let resp = crate::http::new_client()
+    let resp = kobbler_core::http::new_client()
         .get(&url)
         .timeout(MAX_WAIT)
         .send()

@@ -110,9 +110,10 @@ async fn discover_shelves_carry_tmdb_vote_average_unscaled() {
     .await
     .unwrap();
 
-    let sections = api::repositories::metadata_cache::list_by_provider(&server.pool, "discover")
-        .await
-        .unwrap();
+    let sections =
+        kobbler_db::repositories::metadata_cache::list_by_provider(&server.pool, "discover")
+            .await
+            .unwrap();
     let ratings: Vec<(String, f64)> = sections
         .iter()
         .flat_map(|(_, s)| s["items"].as_array().cloned().unwrap_or_default())

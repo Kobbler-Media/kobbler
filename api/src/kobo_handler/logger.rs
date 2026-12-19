@@ -6,17 +6,17 @@ use kobo_proxy::{RequestLogEntry, RequestLogger, async_trait, header_serde};
 use sqlx::PgPool;
 use uuid::Uuid;
 
-use crate::blob_storage::BlobStorage;
 use crate::kobo_handler::entity_scan;
-use crate::repositories::{devices, proxy_logs as proxy_logs_repo};
-use crate::runtime_config::RuntimeConfigManager;
+use kobbler_core::blob_storage::BlobStorage;
+use kobbler_core::runtime_config::RuntimeConfigManager;
+use kobbler_db::repositories::{devices, proxy_logs as proxy_logs_repo};
 
 /// Logger that writes to the proxy_logs table.
 pub struct DatabaseLogger {
     pool: PgPool,
     blob_storage: BlobStorage,
     runtime_config: RuntimeConfigManager,
-    library_events: tokio::sync::broadcast::Sender<crate::events::LibraryEvent>,
+    library_events: tokio::sync::broadcast::Sender<kobbler_core::events::LibraryEvent>,
 }
 
 impl DatabaseLogger {
@@ -24,7 +24,7 @@ impl DatabaseLogger {
         pool: PgPool,
         blob_storage: BlobStorage,
         runtime_config: RuntimeConfigManager,
-        library_events: tokio::sync::broadcast::Sender<crate::events::LibraryEvent>,
+        library_events: tokio::sync::broadcast::Sender<kobbler_core::events::LibraryEvent>,
     ) -> Self {
         Self {
             pool,
@@ -235,9 +235,9 @@ impl RequestLogger for DatabaseLogger {
         match proxy_logs_repo::complete(&self.pool, entry.id, &complete_input).await {
             Ok(_) => {
                 // Notify SSE clients about the new log
-                let _ = self
-                    .library_events
-                    .send(crate::events::LibraryEvent::proxy_log_created(entry.id));
+                let _ = self.library_events.send(
+                    kobbler_core::events::LibraryEvent::proxy_log_created(entry.id),
+                );
             }
             Err(e) => {
                 tracing::warn!(error = %e, "Failed to update proxy log");

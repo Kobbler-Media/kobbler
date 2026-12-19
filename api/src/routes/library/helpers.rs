@@ -8,7 +8,7 @@ use uuid::Uuid;
 use sqlx::PgPool;
 
 use crate::AppState;
-use crate::repositories::{PaginationDirection, activity_log, authors, ingest_events};
+use kobbler_db::repositories::{PaginationDirection, activity_log, authors, ingest_events};
 
 // Re-export from kobo::types to avoid duplication
 pub use crate::kobo::types::max_dt;
@@ -337,7 +337,7 @@ pub async fn fetch_author_ids(state: &AppState, book_id: Uuid) -> Vec<Uuid> {
 ///
 /// Checks for "cover" (with a usable image) OR "extracted" (the cover endpoint's fallback chain
 /// serves extracted covers too). Returns `None` for books with no cover at all, avoiding 404s.
-pub fn book_cover_url(images: &crate::images::ImageMap, book_id: Uuid) -> Option<String> {
+pub fn book_cover_url(images: &kobbler_db::images::ImageMap, book_id: Uuid) -> Option<String> {
     if images.get("cover").is_some_and(|e| e.has_image()) || images.contains_key("extracted") {
         Some(format!("/api/v1/library/books/{}/cover", book_id))
     } else {
@@ -346,7 +346,7 @@ pub fn book_cover_url(images: &crate::images::ImageMap, book_id: Uuid) -> Option
 }
 
 /// Build the extracted cover URL for a book if its images JSONB has an "extracted" key.
-pub fn extracted_cover_url(images: &crate::images::ImageMap, book_id: Uuid) -> Option<String> {
+pub fn extracted_cover_url(images: &kobbler_db::images::ImageMap, book_id: Uuid) -> Option<String> {
     if images.contains_key("extracted") {
         Some(format!("/api/v1/library/books/{}/extracted-cover", book_id))
     } else {
@@ -412,7 +412,7 @@ pub async fn record_activity(
 /// Scheduler- and importer-driven attempts leave `wanted_attempts.user_id` NULL, so `None`
 /// genuinely means "nobody asked" rather than "we lost track".
 pub async fn requester_of(pool: &PgPool, entity_id: Uuid) -> Option<Uuid> {
-    crate::repositories::wanted_attempts::latest_requester(pool, entity_id)
+    kobbler_db::repositories::wanted_attempts::latest_requester(pool, entity_id)
         .await
         .unwrap_or(None)
 }

@@ -14,10 +14,11 @@ use uuid::Uuid;
 
 use std::collections::HashMap;
 
+use crate::AppState;
 use crate::kobo_handler::entity_scan;
-use crate::repositories;
 use crate::routes::AuthUser;
-use crate::{AppState, blob_storage::BlobStorage};
+use kobbler_core::blob_storage::BlobStorage;
+use kobbler_db::repositories;
 
 // ========== Constants ==========
 
@@ -470,7 +471,7 @@ pub async fn download_proxy_log_blob(
 
     // Open file for streaming - don't load into memory
     let file_path = std::path::Path::new(&blob_path);
-    let file = match crate::async_file::AsyncFile::open(file_path).await {
+    let file = match kobbler_core::async_file::AsyncFile::open(file_path).await {
         Ok(f) => f,
         Err(e) if e.kind() == std::io::ErrorKind::NotFound => {
             return (StatusCode::NOT_FOUND, "blob file not found").into_response();

@@ -3,7 +3,7 @@
 use super::storage_usage::{LibraryKind, StorageSort};
 use super::{PaginationDirection, Result, normalize_video_rating};
 use crate::images::ImageMap;
-use crate::release_dates::ReleaseDatesByRegion;
+use kobbler_core::release_dates::ReleaseDatesByRegion;
 use serde_json::Value;
 use sqlx::{Executor, PgPool, Postgres, Row};
 use time::OffsetDateTime;

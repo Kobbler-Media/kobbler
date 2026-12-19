@@ -17,9 +17,11 @@ use serde_json::Value;
 use sqlx::PgPool;
 use uuid::Uuid;
 
-use crate::repositories::chat_memory;
-use crate::repositories::chat_profile_facts::{self, MAX_FACTS_PER_USER, valid_kind};
-use crate::repositories::chat_sessions::{self, MessageRow};
+use kobbler_db::repositories::chat_memory;
+use kobbler_db::repositories::chat_profile_facts;
+use kobbler_db::repositories::chat_profile_facts::{MAX_FACTS_PER_USER, valid_kind};
+use kobbler_db::repositories::chat_sessions;
+use kobbler_db::repositories::chat_sessions::MessageRow;
 
 use super::llm::{self, ChatMessage, LlmConfig};
 use super::store::Step;
@@ -284,7 +286,7 @@ pub async fn store_facts(
     user_id: Uuid,
     source_id: Uuid,
     facts: &[NewFact],
-) -> Result<usize, crate::repositories::RepositoryError> {
+) -> Result<usize, kobbler_db::repositories::RepositoryError> {
     let mut added = 0;
     for fact in facts {
         if chat_profile_facts::insert(pool, user_id, &fact.kind, &fact.value, Some(source_id))
@@ -300,9 +302,9 @@ pub async fn store_facts(
     Ok(added)
 }
 
-fn to_sqlx(error: crate::repositories::RepositoryError) -> sqlx::Error {
+fn to_sqlx(error: kobbler_db::repositories::RepositoryError) -> sqlx::Error {
     match error {
-        crate::repositories::RepositoryError::Database(e) => e,
+        kobbler_db::repositories::RepositoryError::Database(e) => e,
         other => sqlx::Error::Protocol(other.to_string()),
     }
 }

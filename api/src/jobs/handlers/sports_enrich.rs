@@ -3,12 +3,12 @@
 //! Fetches full metadata from TheSportsDB for a single league, including
 //! seasons and events. Enqueued by create_league and refresh_metadata routes.
 
-use crate::images::ImageEntry;
 use crate::jobs::worker::JobHandler;
 use crate::queue::{JobError, JobResult};
-use crate::repositories::{tv_episodes, tv_seasons, tv_shows};
 use crate::video_metadata::VideoProviderRegistry;
 use async_trait::async_trait;
+use kobbler_db::images::ImageEntry;
+use kobbler_db::repositories::{tv_episodes, tv_seasons, tv_shows};
 use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
 use sqlx::PgPool;
@@ -29,13 +29,13 @@ pub struct SportsLeagueEnrichPayload {
 
 pub struct SportsLeagueEnrichHandler {
     pool: PgPool,
-    library_events: tokio::sync::broadcast::Sender<crate::LibraryEvent>,
+    library_events: tokio::sync::broadcast::Sender<kobbler_core::events::LibraryEvent>,
 }
 
 impl SportsLeagueEnrichHandler {
     pub fn new(
         pool: PgPool,
-        library_events: tokio::sync::broadcast::Sender<crate::LibraryEvent>,
+        library_events: tokio::sync::broadcast::Sender<kobbler_core::events::LibraryEvent>,
     ) -> Self {
         Self {
             pool,
@@ -71,7 +71,9 @@ impl JobHandler for SportsLeagueEnrichHandler {
         // Broadcast update event for SSE — leagues ARE tv_shows, so reuse tv_show_updated
         let _ = self
             .library_events
-            .send(crate::LibraryEvent::tv_show_updated(payload.league_id));
+            .send(kobbler_core::events::LibraryEvent::tv_show_updated(
+                payload.league_id,
+            ));
 
         info!(job_id = %job_id, league_id = %payload.league_id, "Sports league enrichment complete");
 

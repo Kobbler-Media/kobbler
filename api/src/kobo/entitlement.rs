@@ -6,7 +6,7 @@ use time::OffsetDateTime;
 use uuid::Uuid;
 
 use crate::kobo::types::format_rfc3339;
-use crate::repositories::{books, entitlements, series, shelves};
+use kobbler_db::repositories::{books, entitlements, series, shelves};
 
 /// Build Kobo entitlement JSON for a book.
 pub fn build_entitlement(
@@ -36,7 +36,7 @@ pub async fn remove_book_entitlement(pool: &PgPool, book_id: Uuid) -> Result<(),
     entitlements::mark_removed_by_book(pool, book_id)
         .await
         .map_err(|e| match e {
-            crate::repositories::RepositoryError::Database(e) => e,
+            kobbler_db::repositories::RepositoryError::Database(e) => e,
             e => sqlx::Error::Protocol(e.to_string()),
         })?;
     Ok(())

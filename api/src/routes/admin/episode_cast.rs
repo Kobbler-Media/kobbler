@@ -19,10 +19,10 @@ use tracing::warn;
 use uuid::Uuid;
 
 use crate::AppState;
-use crate::images::ImageEntry;
-use crate::repositories::{people, tv_episode_cast, tv_episodes, tv_seasons, tv_shows};
 use crate::routes::AuthUser;
 use crate::video_metadata::{VideoProviderRegistry, types::VideoCapability};
+use kobbler_db::images::ImageEntry;
+use kobbler_db::repositories::{people, tv_episode_cast, tv_episodes, tv_seasons, tv_shows};
 
 #[derive(Debug, Serialize)]
 pub struct EpisodeCastMember {
@@ -83,9 +83,12 @@ pub async fn get_episode_cast(
     Path(episode_id): Path<Uuid>,
 ) -> impl IntoResponse {
     let pool = &state.pool;
-    if let Err(hidden) =
-        crate::kids::require_visible(pool, auth.is_kids, crate::kids::Title::Episode(episode_id))
-            .await
+    if let Err(hidden) = kobbler_db::kids::require_visible(
+        pool,
+        auth.is_kids,
+        kobbler_db::kids::Title::Episode(episode_id),
+    )
+    .await
     {
         return hidden.into_response();
     }
@@ -347,7 +350,7 @@ async fn upsert_person(
     external_id: &str,
     name: &str,
     profile_url: Option<&str>,
-) -> crate::repositories::Result<Uuid> {
+) -> kobbler_db::repositories::Result<Uuid> {
     people::upsert_by_provider(
         pool,
         provider_type,

@@ -26,15 +26,18 @@ use crate::book_cast_render::{
 use crate::book_cast_vetting::voice_for;
 use crate::jobs::worker::JobHandler;
 use crate::queue::{JobError, JobResult};
-use crate::repositories::book_cast_render::Fingerprint;
-use crate::repositories::book_cast_render::{self as repo, RenderedChapter};
-use crate::repositories::book_cast_vetting as vetting;
-use crate::repositories::book_casts::{self, BookCast, CastState};
-use crate::repositories::user_voice_presets::{self, UserVoicePreset};
-use crate::repositories::{audiobook_files, ebook_segments, ingest_queue};
 use crate::tts::timeline::{Passage, Plan, Route};
 use crate::tts::{self, TtsBackend};
 use crate::watcher::{FileMode, IngestOptions};
+use kobbler_db::repositories::book_cast_render as repo;
+use kobbler_db::repositories::book_cast_render::Fingerprint;
+use kobbler_db::repositories::book_cast_render::RenderedChapter;
+use kobbler_db::repositories::book_cast_vetting as vetting;
+use kobbler_db::repositories::book_casts;
+use kobbler_db::repositories::book_casts::{BookCast, CastState};
+use kobbler_db::repositories::user_voice_presets;
+use kobbler_db::repositories::user_voice_presets::UserVoicePreset;
+use kobbler_db::repositories::{audiobook_files, ebook_segments, ingest_queue};
 
 #[derive(Debug, Deserialize)]
 struct Payload {
@@ -213,7 +216,7 @@ impl BookCastRenderHandler {
             };
             let name = format!(
                 "{} - {}.m4b",
-                crate::media_root_naming::sanitize_for_filesystem(&tags.title),
+                kobbler_db::media_root_naming::sanitize_for_filesystem(&tags.title),
                 m4b::NARRATOR
             );
             let out = work.join(&name);

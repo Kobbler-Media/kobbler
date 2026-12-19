@@ -13,8 +13,8 @@
 use crate::convert::{ConversionPipeline, EbookFormat};
 use crate::jobs::worker::JobHandler;
 use crate::queue::JobResult;
-use crate::repositories::{book_files, entitlements, media_root_files, media_roots};
 use async_trait::async_trait;
+use kobbler_db::repositories::{book_files, entitlements, media_root_files, media_roots};
 use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
 use sqlx::PgPool;

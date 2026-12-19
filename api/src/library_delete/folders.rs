@@ -8,9 +8,9 @@ use std::sync::LazyLock;
 use regex::Regex;
 
 use crate::AppState;
-use crate::repositories::storage_usage::LibraryKind;
-use crate::repositories::{Result, media_root_files, media_roots};
 use crate::routes::ingest::{AUDIOBOOK_EXTENSIONS, EBOOK_EXTENSIONS};
+use kobbler_db::repositories::storage_usage::LibraryKind;
+use kobbler_db::repositories::{Result, media_root_files, media_roots};
 
 static SEASON_FOLDER: LazyLock<Regex> = LazyLock::new(|| {
     Regex::new(r"(?i)^((season|series|s)[ ._-]*\d+.*|specials?|\d{1,4})$").expect("valid regex")

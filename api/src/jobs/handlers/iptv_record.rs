@@ -16,8 +16,8 @@ use crate::iptv::xtream::XtreamClient;
 use crate::jobs::worker::JobHandler;
 use crate::media_cache::analyze::{AnalyzeInputs, run_analysis};
 use crate::queue::{JobError, JobResult};
-use crate::repositories::{iptv_providers, iptv_recordings, iptv_sources};
 use async_trait::async_trait;
+use kobbler_db::repositories::{iptv_providers, iptv_recordings, iptv_sources};
 use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
 use sqlx::PgPool;
@@ -301,7 +301,7 @@ impl JobHandler for IptvRecordHandler {
             };
 
             let client = XtreamClient::new(
-                crate::http::new_client(),
+                kobbler_core::http::new_client(),
                 &provider.url,
                 &provider.username,
                 &provider.password,

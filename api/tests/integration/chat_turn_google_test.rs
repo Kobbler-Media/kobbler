@@ -21,9 +21,9 @@ use api::chatbot::transport::{
     Capabilities, ChatConfigField, ChatError, ChatTransport, ChatTransportInfo, Inbound, LinkStyle,
     OutMessage,
 };
-use api::repositories::chat_watches::Target;
 use async_trait::async_trait;
 use axum::http::HeaderMap;
+use kobbler_db::repositories::chat_watches::Target;
 use reqwest::StatusCode;
 use serde_json::{Value, json};
 use sqlx::PgPool;
@@ -871,9 +871,9 @@ async fn fixture() -> Fixture {
 
 async fn bind(fixture: &Fixture, email: &str, role: &str, max_role: &str) -> Uuid {
     let user_id = create_user_with_role(&fixture.server, email, role).await;
-    api::repositories::chat_identities::create(
+    kobbler_db::repositories::chat_identities::create(
         fixture.pool(),
-        &api::repositories::chat_identities::NewChatIdentity {
+        &kobbler_db::repositories::chat_identities::NewChatIdentity {
             transport: "google_chat",
             address: Some(email),
             external_id: None,

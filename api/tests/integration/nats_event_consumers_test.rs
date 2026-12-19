@@ -5,7 +5,7 @@
 
 use std::time::Duration;
 
-use api::LibraryEvent;
+use kobbler_core::events::LibraryEvent;
 use nats_jobs::NatsClient;
 use serde_json::{Value, json};
 use tokio::sync::broadcast;

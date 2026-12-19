@@ -356,7 +356,7 @@ pub fn reuse_existing_dir(
 /// Windows/SMB/CIFS filesystems (the 8.3 short-name fallback makes files
 /// unreadable). Colons and pipes are replaced with hyphens; other unsafe
 /// characters are removed. Leading/trailing whitespace is trimmed.
-pub(crate) fn sanitize_for_filesystem(s: &str) -> String {
+pub fn sanitize_for_filesystem(s: &str) -> String {
     s.replace(':', " -")
         .replace('|', "-")
         .replace(['?', '*', '"', '<', '>'], "")

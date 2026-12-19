@@ -10,12 +10,11 @@ use serde::Deserialize;
 use uuid::Uuid;
 
 use crate::AppState;
-use crate::events::LibraryEvent;
-use crate::images::{ImageEntry, endpoint_url};
-use crate::repositories::{
-    PaginationDirection, authors as authors_repo, authors::AuthorInput, books, shelf_items,
-};
 use crate::routes::AuthUser;
+use kobbler_core::events::LibraryEvent;
+use kobbler_db::images::{ImageEntry, endpoint_url};
+use kobbler_db::repositories::authors::AuthorInput;
+use kobbler_db::repositories::{PaginationDirection, authors as authors_repo, books, shelf_items};
 
 use super::helpers::{
     NameCursor, book_cover_url, decode_name_cursor, encode_name_cursor, extracted_cover_url,

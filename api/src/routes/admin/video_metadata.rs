@@ -12,7 +12,6 @@ use uuid::Uuid;
 use crate::AppState;
 use crate::routes::AuthUser;
 use crate::routes::admin::library_status::{LibraryStatus, batch_movie_status, batch_tv_status};
-use crate::secret_mask;
 use crate::video_metadata::merge;
 use crate::video_metadata::types::{
     UpdateVideoProviderRequest, VideoCapability, VideoConfigFieldType, VideoIdentifiers,
@@ -20,6 +19,7 @@ use crate::video_metadata::types::{
 use crate::video_metadata::{
     MovieQuery, MovieResult, TvQuery, TvShowResult, VideoProviderRegistry,
 };
+use kobbler_core::secret_mask;
 
 // ============================================================================
 // Provider Response Types

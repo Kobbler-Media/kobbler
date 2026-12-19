@@ -19,10 +19,11 @@ use crate::book_cast::{LLM_RETRY, llm};
 use crate::book_cast_vetting::seed;
 use crate::jobs::worker::JobHandler;
 use crate::queue::{JobError, JobResult};
-use crate::repositories::book_cast_vetting::VettingCharacter;
-use crate::repositories::book_casts::{self, BookCast, CastState, Run};
-use crate::repositories::{book_cast_vetting, ebook_segments};
-use crate::runtime_config::RuntimeConfigManager;
+use kobbler_core::runtime_config::RuntimeConfigManager;
+use kobbler_db::repositories::book_cast_vetting::VettingCharacter;
+use kobbler_db::repositories::book_casts;
+use kobbler_db::repositories::book_casts::{BookCast, CastState, Run};
+use kobbler_db::repositories::{book_cast_vetting, ebook_segments};
 
 /// Enough of the book for its tone, little enough to sit beside a batch.
 const OPENING_CHARS: usize = 6_000;

@@ -64,7 +64,7 @@ impl JobHandler for EpisodeCacheGcHandler {
             .into_iter()
             .collect();
         let live_debrid: HashSet<Uuid> =
-            crate::repositories::debrid_files::prune_orphans(&self.pool)
+            kobbler_db::repositories::debrid_files::prune_orphans(&self.pool)
                 .await
                 .map_err(|e| JobError::Retryable(e.to_string()))?
                 .into_iter()

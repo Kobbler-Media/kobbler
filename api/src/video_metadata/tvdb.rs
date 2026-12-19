@@ -12,7 +12,7 @@ use super::{
     MovieDetails, MovieQuery, SeasonDetails, TvQuery, TvShowDetails, VideoMetadataProvider,
     VideoProviderError, VideoProviderFactory,
 };
-use crate::images::MediaImage;
+use kobbler_db::images::MediaImage;
 
 // ============================================================================
 // Provider Info
@@ -36,7 +36,7 @@ static CAPABILITIES: &[VideoCapability] = &[
 ];
 
 pub static INFO: VideoProviderInfo = VideoProviderInfo {
-    id: crate::http::provider_ids::TVDB,
+    id: kobbler_core::http::provider_ids::TVDB,
     display_name: "TheTVDB",
     description: "Community-driven TV database. Used by Sonarr/Plex. Requires API key.",
     website: "https://thetvdb.com",
@@ -219,7 +219,7 @@ impl VideoMetadataProvider for TvdbProvider {
                         .year
                         .and_then(|y| y.parse().ok())
                         .or_else(|| s.first_air_time.as_deref().and_then(year_from_date)),
-                    status: crate::repositories::normalize_show_status(s.status),
+                    status: kobbler_db::repositories::normalize_show_status(s.status),
                     description: s.overview.or(s.translated_overview),
                     poster_url: s.image_url.map(|u| image_url(&u)),
                     backdrop_url: None,
@@ -352,7 +352,9 @@ impl VideoMetadataProvider for TvdbProvider {
                 .year
                 .and_then(|y| y.parse().ok())
                 .or_else(|| s.first_aired.as_deref().and_then(year_from_date)),
-            status: crate::repositories::normalize_show_status(s.status.and_then(|st| st.name)),
+            status: kobbler_db::repositories::normalize_show_status(
+                s.status.and_then(|st| st.name),
+            ),
             description: s.overview,
             poster_url,
             backdrop_url,

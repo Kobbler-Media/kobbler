@@ -14,8 +14,9 @@ use crate::book_cast_render::unapproved;
 use crate::book_cast_vetting::takes::approve_step;
 use crate::jobs::worker::JobHandler;
 use crate::queue::{JobError, JobResult};
-use crate::repositories::book_cast_vetting as vetting;
-use crate::repositories::book_casts::{self, BookCast, CastState};
+use kobbler_db::repositories::book_cast_vetting as vetting;
+use kobbler_db::repositories::book_casts;
+use kobbler_db::repositories::book_casts::{BookCast, CastState};
 
 pub const APPROVE_JOB: &str = "book_cast_approve";
 

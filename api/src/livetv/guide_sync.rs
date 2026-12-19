@@ -1,5 +1,5 @@
 use super::hdhomerun::{self, GuideChannel, GuideProgramme};
-use crate::repositories::{RepositoryError, livetv_channels, livetv_guide, livetv_tuners};
+use kobbler_db::repositories::{RepositoryError, livetv_channels, livetv_guide, livetv_tuners};
 use sqlx::PgPool;
 use std::collections::HashMap;
 use time::OffsetDateTime;

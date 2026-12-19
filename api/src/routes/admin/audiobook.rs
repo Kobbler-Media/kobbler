@@ -5,12 +5,12 @@
 //! - Returning chapter lists for audiobook files
 //! - Getting and saving audiobook playback positions
 
-use crate::loudness::PlaybackLoudness;
 use axum::{
     extract::{Json, Path, Query, State},
     http::{HeaderMap, StatusCode, header},
     response::IntoResponse,
 };
+use kobbler_db::loudness::PlaybackLoudness;
 use serde::{Deserialize, Serialize};
 use serde_json::json;
 use tracing::{error, warn};
@@ -18,19 +18,19 @@ use uuid::Uuid;
 
 use crate::AppState;
 use crate::audio::auto_chapters;
-use crate::enrichment_config::stt_config_tag;
 use crate::metadata::audnexus;
 use crate::queue as jobs;
 use crate::queue::JobContext;
 use crate::reader_pack;
-use crate::repositories::audiobook_chapters::ChapterInput;
-use crate::repositories::{
+use crate::routes::{AuthUser, PlaybackAuth};
+use crate::streaming::byte_range;
+use kobbler_core::enrichment_config::stt_config_tag;
+use kobbler_db::repositories::audiobook_chapters::ChapterInput;
+use kobbler_db::repositories::{
     audiobook_bookmarks, audiobook_chapters, audiobook_files, audiobook_transcripts, books,
     cross_format_sync, devices, ebook_segments, entitlements, job_status, reading_states,
     user_book_data,
 };
-use crate::routes::{AuthUser, PlaybackAuth};
-use crate::streaming::byte_range;
 
 // =============================================================================
 // Audio File Streaming
@@ -82,7 +82,7 @@ pub async fn stream_audio(
     let full_path =
         crate::audio::path::resolve_file_path(&state.config.storage_root, &storage_path);
 
-    let file = match crate::async_file::AsyncFile::open(&full_path).await {
+    let file = match kobbler_core::async_file::AsyncFile::open(&full_path).await {
         Ok(f) => f,
         Err(e) if e.kind() == std::io::ErrorKind::NotFound => {
             warn!(path = %full_path.display(), "audio file not found on disk");
@@ -523,7 +523,7 @@ pub struct UnifiedChapterResponse {
 /// A file without chapters of its own continues the chapter before it, so
 /// that chapter's book-wide end runs on to wherever the next one starts.
 fn build_unified_chapters(
-    chapters: &[crate::repositories::audiobook_chapters::ChapterWithFileInfo],
+    chapters: &[kobbler_db::repositories::audiobook_chapters::ChapterWithFileInfo],
 ) -> Vec<UnifiedChapterResponse> {
     let mut result: Vec<UnifiedChapterResponse> = chapters
         .iter()
@@ -1684,7 +1684,7 @@ async fn nearest_sync_point_before(
     state: &AppState,
     book_id: Uuid,
     cfi: &str,
-) -> crate::repositories::Result<Option<cross_format_sync::SyncPoint>> {
+) -> kobbler_db::repositories::Result<Option<cross_format_sync::SyncPoint>> {
     let points = cross_format_sync::get_for_book(&state.pool, book_id).await?;
     let Some(pack) = reader_pack::for_book(state, book_id).await else {
         return Ok(None);

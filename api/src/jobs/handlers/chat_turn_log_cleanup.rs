@@ -2,8 +2,8 @@
 
 use crate::jobs::worker::JobHandler;
 use crate::queue::{JobError, JobResult};
-use crate::repositories::chat_turn_logs;
 use async_trait::async_trait;
+use kobbler_db::repositories::chat_turn_logs;
 use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
 use sqlx::PgPool;

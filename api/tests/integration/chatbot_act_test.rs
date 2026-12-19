@@ -17,8 +17,9 @@ use api::AppState;
 use api::chatbot::tools::act;
 use api::chatbot::tools::dispatch::{self, Ctx};
 use api::chatbot::tools::read::ToolOutcome;
-use api::repositories::chat_sessions::{self, NewSession};
 use api::routes::AuthUser;
+use kobbler_db::repositories::chat_sessions;
+use kobbler_db::repositories::chat_sessions::NewSession;
 use reqwest::StatusCode;
 use serde_json::{Value, json};
 use uuid::Uuid;
@@ -442,11 +443,11 @@ fn the_prefs_schema_is_the_one_the_prefs_module_publishes() {
     let schema = Tool::SetNotificationPrefs.schema();
     assert_eq!(
         schema["function"]["parameters"],
-        api::notification_prefs::tool_parameters()
+        kobbler_db::notification_prefs::tool_parameters()
     );
     assert_eq!(
         schema["function"]["description"],
-        json!(api::notification_prefs::tool_description())
+        json!(kobbler_db::notification_prefs::tool_description())
     );
 }
 
@@ -667,7 +668,7 @@ async fn an_author_or_series_ref_wants_new_books_rather_than_downloading() {
     // Through the repository, not raw SQL: `authors.normalized_name` is NOT NULL
     // and it is the repository that derives it.
     let author =
-        api::repositories::authors::get_or_create_by_name(&state.pool, "Brandon Sanderson")
+        kobbler_db::repositories::authors::get_or_create_by_name(&state.pool, "Brandon Sanderson")
             .await
             .unwrap();
 
@@ -688,7 +689,7 @@ async fn an_author_or_series_ref_wants_new_books_rather_than_downloading() {
         .unwrap();
     assert_eq!(mode, "new_only");
 
-    let series = api::repositories::series::get_or_create_with_author_overlap(
+    let series = kobbler_db::repositories::series::get_or_create_with_author_overlap(
         &state.pool,
         "Mistborn",
         &[author],

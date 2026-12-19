@@ -11,9 +11,10 @@ use serde::{Deserialize, Serialize};
 use serde_json::json;
 
 use crate::AppState;
-use crate::repositories::stremio_history::{self, HistoryRow};
 use crate::routes::AuthUser;
 use crate::routes::admin::dashboard::format_episode_label;
+use kobbler_db::repositories::stremio_history;
+use kobbler_db::repositories::stremio_history::HistoryRow;
 
 #[derive(Serialize)]
 struct HistoryItem {

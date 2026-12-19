@@ -14,15 +14,15 @@ use tokio::sync::broadcast;
 use tracing::{info, warn};
 use uuid::Uuid;
 
-use crate::events::LibraryEvent;
 use crate::kobload::{ConfirmWantStatus, KobloadClient};
-use crate::runtime_config::RuntimeConfigManager;
 use crate::wanted::SOURCE_SYSTEM;
+use kobbler_core::events::LibraryEvent;
+use kobbler_core::runtime_config::RuntimeConfigManager;
 
 /// Try to build a `KobloadClient` from the current runtime config.
 /// Returns `None` if Kobload is not configured (base URL or API key missing).
 fn try_build_kobload_client(
-    config: &crate::runtime_config::RuntimeConfig,
+    config: &kobbler_core::runtime_config::RuntimeConfig,
 ) -> Option<KobloadClient> {
     let base_url = config
         .kobload_base_url

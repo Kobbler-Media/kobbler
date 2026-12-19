@@ -729,7 +729,7 @@ fn re_fuse_with_visual_upgrades_confidence() {
 
 #[test]
 fn pipeline_mode_from_str() {
-    use api::enrichment_config::PipelineMode;
+    use kobbler_core::enrichment_config::PipelineMode;
     use std::str::FromStr;
 
     assert_eq!(

@@ -12,9 +12,9 @@ use uuid::Uuid;
 
 use crate::AppState;
 use crate::library_delete::{self, FileFate, Outcome, Reclaimed};
-use crate::repositories::storage_usage::LibraryKind;
-use crate::repositories::{RepositoryError, books};
 use crate::routes::AuthUser;
+use kobbler_db::repositories::storage_usage::LibraryKind;
+use kobbler_db::repositories::{RepositoryError, books};
 
 /// Files are deleted within the request, so a bigger selection goes in several.
 const MAX_TITLES: usize = 100;

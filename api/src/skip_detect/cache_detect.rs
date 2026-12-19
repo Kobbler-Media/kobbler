@@ -36,9 +36,10 @@ use crate::embedding::{EmbeddingClient, profile};
 use crate::media_cache::MIN_SUPPORTED_PIPELINE_VERSION;
 use crate::media_cache::episode_cache::{MediaKind, episode_cache_dir};
 use crate::media_cache::readers::{self, BlackGap, EmbeddingsView, SilenceGap};
-use crate::repositories::debrid_files::{self, DebridFile};
-use crate::repositories::video_chapters;
 use kob_ffmpeg::filter::detect::{BlackInterval, SilenceInterval};
+use kobbler_db::repositories::debrid_files;
+use kobbler_db::repositories::debrid_files::DebridFile;
+use kobbler_db::repositories::video_chapters;
 
 /// Cap for intro-boundary refinement against whole-file cache intervals.
 /// Mirrors V1's `refine_boundary(..., 3.0)` call site for intro start/end.

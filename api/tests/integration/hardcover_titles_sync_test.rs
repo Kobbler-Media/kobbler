@@ -4,7 +4,7 @@ use crate::common::*;
 use api::hardcover_titles::{OffPeak, SyncPlan, TitleLimits};
 use api::jobs::handlers::HardcoverTitlesSyncHandler;
 use api::jobs::worker::JobHandler;
-use api::runtime_config::RuntimeConfigUpdate;
+use kobbler_core::runtime_config::RuntimeConfigUpdate;
 use serde_json::{Value, json};
 use time::{Duration, OffsetDateTime, Time};
 use tokio_util::sync::CancellationToken;
@@ -264,7 +264,8 @@ async fn sync_waits_for_its_off_peak_window() {
     let server = TestServer::start_api_only().await;
     let mock = MockServer::start().await;
     configure_mock(&server, &mock).await;
-    let now = api::notification_prefs::Zone::ServerLocal.local_time(OffsetDateTime::now_utc());
+    let now =
+        kobbler_db::notification_prefs::Zone::ServerLocal.local_time(OffsetDateTime::now_utc());
     let plan = SyncPlan {
         off_peak: OffPeak {
             from: now + Duration::hours(3),
@@ -326,5 +327,5 @@ async fn a_rate_limited_page_backs_off_every_hardcover_client() {
         .await;
 
     assert!(run(&server).await.is_err());
-    assert!(api::http::provider_cooldown().is_cooling_down("hardcover"));
+    assert!(kobbler_core::http::provider_cooldown().is_cooling_down("hardcover"));
 }

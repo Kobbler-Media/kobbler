@@ -93,7 +93,7 @@ pub async fn list_downloads(
         url = format!("{}?{}", url, params.join("&"));
     }
 
-    let client = crate::http::new_client();
+    let client = kobbler_core::http::new_client();
     let response = client
         .get(&url)
         .header("Authorization", format!("Bearer {}", api_key))
@@ -650,7 +650,7 @@ async fn delete_from_kobload(
         url.push_str("?cancel=true");
     }
 
-    let response = crate::http::new_client()
+    let response = kobbler_core::http::new_client()
         .delete(&url)
         .header("Authorization", format!("Bearer {}", api_key))
         .send()
@@ -787,7 +787,7 @@ pub async fn retry_callback(
         download_id
     );
 
-    let client = crate::http::new_client();
+    let client = kobbler_core::http::new_client();
     let response = match client
         .get(&url)
         .header("Authorization", format!("Bearer {}", api_key))
@@ -960,12 +960,12 @@ pub async fn reject_download(
             .await;
 
             // Broadcast status update
-            let _ = state
-                .library_events
-                .send(crate::events::LibraryEvent::wanted_status_updated(
+            let _ = state.library_events.send(
+                kobbler_core::events::LibraryEvent::wanted_status_updated(
                     path.entity_id,
                     "watching".to_string(),
-                ));
+                ),
+            );
 
             Json(serde_json::json!({
                 "rejected": true,
@@ -1025,7 +1025,7 @@ pub async fn replace_file(
     if let Err(e) = auth.require_admin() {
         return e.into_response();
     }
-    use crate::repositories::{
+    use kobbler_db::repositories::{
         book_files, books, movie_files, movies, tv_episode_files, tv_episodes, tv_seasons,
     };
 
@@ -1179,7 +1179,7 @@ pub async fn replace_file(
     }
 
     // Delete physical files from disk (after commit so we don't orphan DB records on failure)
-    crate::repositories::cleanup_replaced_files(&file_paths_to_delete).await;
+    kobbler_db::repositories::cleanup_replaced_files(&file_paths_to_delete).await;
 
     // Enqueue the appropriate want job (outside transaction)
     let nats = state.nats.publisher();
@@ -1242,7 +1242,7 @@ pub async fn replace_file(
 
     let _ = state
         .library_events
-        .send(crate::events::LibraryEvent::library_updated(None));
+        .send(kobbler_core::events::LibraryEvent::library_updated(None));
 
     Json(serde_json::json!({
         "status": "replaced",

@@ -40,7 +40,7 @@ impl EbookConvert {
 
     /// Check if ebook-convert is available and working.
     pub async fn is_available(&self) -> bool {
-        match crate::process::status(
+        match kobbler_core::process::status(
             Command::new(&self.binary_path)
                 .arg("--version")
                 .stdout(Stdio::null())
@@ -58,9 +58,10 @@ impl EbookConvert {
 
     /// Get the ebook-convert version string.
     pub async fn version(&self) -> Option<String> {
-        let output = crate::process::output(Command::new(&self.binary_path).arg("--version"))
-            .await
-            .ok()?;
+        let output =
+            kobbler_core::process::output(Command::new(&self.binary_path).arg("--version"))
+                .await
+                .ok()?;
 
         if output.status.success() {
             Some(String::from_utf8_lossy(&output.stdout).trim().to_string())
@@ -114,9 +115,10 @@ impl EbookConvert {
 
         // Run ebook-convert
         // ebook-convert input.epub output.mobi
-        let output =
-            crate::process::output(Command::new(&self.binary_path).arg(input).arg(&output_path))
-                .await?;
+        let output = kobbler_core::process::output(
+            Command::new(&self.binary_path).arg(input).arg(&output_path),
+        )
+        .await?;
 
         if output.status.success() {
             debug!(
@@ -199,7 +201,7 @@ impl EbookMeta {
 
     /// Check if ebook-meta is available and working.
     pub async fn is_available(&self) -> bool {
-        match crate::process::status(
+        match kobbler_core::process::status(
             Command::new(&self.binary_path)
                 .arg("--version")
                 .stdout(Stdio::null())
@@ -243,7 +245,8 @@ impl EbookMeta {
         }
 
         // Calibre fallback for PDF/FB2/RTF/TXT/HTML/DOCX/LIT/PDB.
-        let output = crate::process::output(Command::new(&self.binary_path).arg(input)).await?;
+        let output =
+            kobbler_core::process::output(Command::new(&self.binary_path).arg(input)).await?;
 
         if !output.status.success() {
             let stderr = String::from_utf8_lossy(&output.stderr);
@@ -294,7 +297,7 @@ impl EbookMeta {
             cover_path.display()
         );
 
-        let output = crate::process::output(
+        let output = kobbler_core::process::output(
             Command::new(&self.binary_path)
                 .arg(input)
                 .arg("--get-cover")
@@ -359,7 +362,7 @@ impl EbookMeta {
 
         debug!("Writing metadata to {} with ebook-meta", input.display());
 
-        let output = crate::process::output(&mut cmd).await?;
+        let output = kobbler_core::process::output(&mut cmd).await?;
 
         if output.status.success() {
             debug!("Metadata written successfully to {}", input.display());

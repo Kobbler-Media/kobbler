@@ -200,7 +200,7 @@ fn normalize_base_url(base_url: &str) -> String {
 }
 
 async fn fetch<T: serde::de::DeserializeOwned>(url: &str) -> Result<T> {
-    let resp = crate::http::new_client().get(url).send().await?;
+    let resp = kobbler_core::http::new_client().get(url).send().await?;
     let status = resp.status();
     if !status.is_success() {
         return Err(HdhrError::Status {

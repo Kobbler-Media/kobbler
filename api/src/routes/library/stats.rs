@@ -9,11 +9,9 @@ use serde::{Deserialize, Serialize};
 use sqlx::PgPool;
 use uuid::Uuid;
 
-use crate::{
-    AppState,
-    repositories::{RepositoryError, ingest_queue},
-    routes::AuthUser,
-};
+use crate::AppState;
+use crate::routes::AuthUser;
+use kobbler_db::repositories::{RepositoryError, ingest_queue};
 
 /// Stats response for nav sidebar counts.
 #[derive(Serialize)]

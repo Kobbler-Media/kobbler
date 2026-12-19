@@ -7,7 +7,7 @@ use tracing::error;
 use uuid::Uuid;
 
 use crate::kobo::types::{format_rfc3339, max_dt};
-use crate::repositories::{shelf_items, shelves};
+use kobbler_db::repositories::{shelf_items, shelves};
 
 /// Input for tag item operations.
 pub struct TagItemInput {

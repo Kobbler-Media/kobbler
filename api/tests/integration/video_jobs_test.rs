@@ -3,7 +3,7 @@
 use crate::common::*;
 use api::jobs::handlers::{MovieWantHandler, TvWantHandler};
 use api::jobs::worker::JobHandler;
-use api::repositories::{movies, tv_episodes, tv_shows};
+use kobbler_db::repositories::{movies, tv_episodes, tv_shows};
 use reqwest::StatusCode;
 use serde_json::{Value, json};
 use time::Duration;

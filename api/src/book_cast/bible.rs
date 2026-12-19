@@ -4,8 +4,8 @@ use serde::Deserialize;
 use serde_json::{Value, json};
 
 use super::chapters::{self, CharacterNote};
-use crate::cast_rules::carry::same_name;
-use crate::repositories::book_casts::{CastChapter, CastLine, NewCharacter};
+use kobbler_db::cast_rules::carry::same_name;
+use kobbler_db::repositories::book_casts::{CastChapter, CastLine, NewCharacter};
 
 const RECHECK_MAX: usize = 400;
 const RECHECK_BATCH: usize = 40;

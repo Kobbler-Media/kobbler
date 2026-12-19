@@ -47,8 +47,8 @@ use tracing::{error, warn};
 use std::sync::Arc;
 
 use super::{SentenceAudio, SpeechEndpoint, TtsBackend, TtsError, TtsParams, TtsStreamEvent};
-use crate::gpu::GpuLock;
-use crate::runtime_config::RuntimeConfig;
+use kobbler_core::gpu::GpuLock;
+use kobbler_core::runtime_config::RuntimeConfig;
 
 /// Sample rate of the paragraph path's PCM, and of every cast stream.
 pub const PCM_SAMPLE_RATE: u32 = 24_000;

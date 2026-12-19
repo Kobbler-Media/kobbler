@@ -1,16 +1,6 @@
 use super::placement;
 use crate::AppState;
-use crate::async_file::AsyncFile;
-use crate::events::LibraryEvent;
-use crate::file_link_mode::FileLinkMode;
-use crate::media_root_naming::{self, NamingContext};
 use crate::metadata::ProviderRegistry;
-use crate::repositories::{
-    audio_tracks, books, external_subtitles, ingest_queue, ingest_tokens, media_root_files,
-    media_roots, movie_files, movies, subtitle_tracks, tv_episode_files, tv_episodes, tv_seasons,
-    tv_shows, wanted_attempts,
-};
-use crate::runtime_config::RuntimeConfig;
 use crate::watcher::{
     FileMode, IngestMode, IngestOptions, compute_content_hash, process_queue_item,
 };
@@ -21,6 +11,17 @@ use axum::{
     response::IntoResponse,
 };
 use futures::StreamExt;
+use kobbler_core::async_file::AsyncFile;
+use kobbler_core::events::LibraryEvent;
+use kobbler_core::file_link_mode::FileLinkMode;
+use kobbler_core::runtime_config::RuntimeConfig;
+use kobbler_db::media_root_naming;
+use kobbler_db::media_root_naming::NamingContext;
+use kobbler_db::repositories::{
+    audio_tracks, books, external_subtitles, ingest_queue, ingest_tokens, media_root_files,
+    media_roots, movie_files, movies, subtitle_tracks, tv_episode_files, tv_episodes, tv_seasons,
+    tv_shows, wanted_attempts,
+};
 use serde::Deserialize;
 use std::collections::HashMap;
 use std::path::PathBuf;
@@ -192,7 +193,7 @@ struct IngestMetadata {
     title: Option<String>,
     year: Option<serde_json::Value>,
     release_title: Option<String>,
-    // Regrab intent, stamped by crate::file_link_mode::tag_metadata on the way out.
+    // Regrab intent, stamped by kobbler_core::file_link_mode::tag_metadata on the way out.
     // Field name must stay in step with file_link_mode::METADATA_KEY.
     additional_copy: Option<bool>,
     // Original metadata (from want request, preserved for sub-routing)
@@ -666,7 +667,7 @@ pub(super) fn sanitize_filename(value: &str) -> String {
         .next()
         .unwrap_or("")
         .to_string();
-    let cleaned = crate::media_root_naming::sanitize_for_filesystem(&cleaned);
+    let cleaned = kobbler_db::media_root_naming::sanitize_for_filesystem(&cleaned);
     if cleaned.is_empty() {
         "download.epub".to_string()
     } else {
@@ -1242,7 +1243,7 @@ async fn ingest_single_book(
                         .map(String::from),
                     provider,
                     provider_id,
-                    cover_url: crate::images::source_url(&meta.images, "cover"),
+                    cover_url: kobbler_db::images::source_url(&meta.images, "cover"),
                 }
             })
     } else {
@@ -1327,7 +1328,7 @@ async fn ingest_single_book(
 
     // Download and ingest each ebook file.
     // Use a long timeout since ebook files can be large (especially audiobooks/comics).
-    let client = crate::http::builder()
+    let client = kobbler_core::http::builder()
         .timeout(std::time::Duration::from_secs(86400))
         .read_timeout(std::time::Duration::from_secs(30))
         .build()
@@ -1612,7 +1613,7 @@ async fn ingest_single_book(
                 identifiers.insert("isbn10".to_string(), serde_json::json!(isbn10));
             }
             if !identifiers.is_empty() {
-                let _ = crate::repositories::books::update_identifiers(
+                let _ = kobbler_db::repositories::books::update_identifiers(
                     &state.pool,
                     ingest_id,
                     serde_json::Value::Object(identifiers),
@@ -1620,10 +1621,10 @@ async fn ingest_single_book(
                 .await;
             }
             if let Some(series_index) = wm.series_index {
-                let _ = crate::repositories::book_ingest_source::update(
+                let _ = kobbler_db::repositories::book_ingest_source::update(
                     &state.pool,
                     ingest_id,
-                    crate::repositories::book_ingest_source::BookIngestSourceUpdate {
+                    kobbler_db::repositories::book_ingest_source::BookIngestSourceUpdate {
                         pending_series_index: Some(series_index),
                         ..Default::default()
                     },
@@ -1637,10 +1638,10 @@ async fn ingest_single_book(
             && pb.is_audiobook
             && pb.narrator.is_some()
         {
-            let _ = crate::repositories::books::update(
+            let _ = kobbler_db::repositories::books::update(
                 &state.pool,
                 ingest_id,
-                crate::repositories::books::BookUpdate {
+                kobbler_db::repositories::books::BookUpdate {
                     narrator: pb.narrator.clone(),
                     want_format: Some("audiobook".to_string()),
                     ..Default::default()
@@ -1786,9 +1787,9 @@ async fn ingest_single_book(
                             dest
                         };
 
-                        if let Err(e) = crate::repositories::audiobook_files::upsert_by_path(
+                        if let Err(e) = kobbler_db::repositories::audiobook_files::upsert_by_path(
                             &pool,
-                            crate::repositories::audiobook_files::AudiobookFileInput {
+                            kobbler_db::repositories::audiobook_files::AudiobookFileInput {
                                 book_id: created_book_id,
                                 format: format.clone(),
                                 file_path: dest_path.to_string_lossy().to_string(),
@@ -1808,10 +1809,10 @@ async fn ingest_single_book(
                         if let Ok(probe) = crate::audio::probe::probe_audio(&dest_path).await
                             && let Some(dur) = probe.duration_seconds
                         {
-                            let _ = crate::repositories::books::update(
+                            let _ = kobbler_db::repositories::books::update(
                                 &pool,
                                 created_book_id,
-                                crate::repositories::books::BookUpdate {
+                                kobbler_db::repositories::books::BookUpdate {
                                     duration_seconds: Some(dur as i32),
                                     ..Default::default()
                                 },
@@ -1827,11 +1828,12 @@ async fn ingest_single_book(
                     }
 
                     if !extra_audio.is_empty() {
-                        let title = crate::repositories::books::get_title(&pool, created_book_id)
-                            .await
-                            .ok()
-                            .flatten()
-                            .unwrap_or_default();
+                        let title =
+                            kobbler_db::repositories::books::get_title(&pool, created_book_id)
+                                .await
+                                .ok()
+                                .flatten()
+                                .unwrap_or_default();
                         crate::queue::enqueue_audiobook_probe(
                             &pool,
                             &nats_publisher,
@@ -1839,9 +1841,11 @@ async fn ingest_single_book(
                             &title,
                         )
                         .await;
-                        let _ = library_events.send(crate::events::LibraryEvent::library_updated(
-                            Some(created_book_id),
-                        ));
+                        let _ = library_events.send(
+                            kobbler_core::events::LibraryEvent::library_updated(Some(
+                                created_book_id,
+                            )),
+                        );
                     }
                 }
                 Err(err) => {
@@ -2123,7 +2127,7 @@ async fn ingest_movie(
         return (StatusCode::INTERNAL_SERVER_ERROR, body).into_response();
     }
 
-    let client = crate::http::builder()
+    let client = kobbler_core::http::builder()
         .timeout(std::time::Duration::from_secs(86400))
         .read_timeout(std::time::Duration::from_secs(30))
         .build()
@@ -2341,7 +2345,7 @@ async fn ingest_movie(
         )
         .await
         .unwrap_or_default();
-        crate::repositories::cleanup_replaced_files(&replaced).await;
+        kobbler_db::repositories::cleanup_replaced_files(&replaced).await;
 
         // Insert audio and subtitle tracks from file metadata (inline so the UI
         // sees them immediately, before the probe job lands).
@@ -2629,7 +2633,7 @@ async fn ingest_tv_episode(
         return (StatusCode::INTERNAL_SERVER_ERROR, body).into_response();
     }
 
-    let client = crate::http::builder()
+    let client = kobbler_core::http::builder()
         .timeout(std::time::Duration::from_secs(86400))
         .read_timeout(std::time::Duration::from_secs(30))
         .build()
@@ -2847,7 +2851,7 @@ async fn ingest_tv_episode(
         )
         .await
         {
-            Ok(replaced) => crate::repositories::cleanup_replaced_files(&replaced).await,
+            Ok(replaced) => kobbler_db::repositories::cleanup_replaced_files(&replaced).await,
             Err(err) => tracing::error!(error = %err, "Failed to link episode file to episode"),
         }
 
@@ -3283,7 +3287,7 @@ async fn ingest_tv_season(
         return (StatusCode::INTERNAL_SERVER_ERROR, body).into_response();
     }
 
-    let client = crate::http::builder()
+    let client = kobbler_core::http::builder()
         .timeout(std::time::Duration::from_secs(86400))
         .read_timeout(std::time::Duration::from_secs(30))
         .build()
@@ -3699,7 +3703,7 @@ async fn ingest_tv_season(
         )
         .await
         {
-            Ok(replaced) => crate::repositories::cleanup_replaced_files(&replaced).await,
+            Ok(replaced) => kobbler_db::repositories::cleanup_replaced_files(&replaced).await,
             Err(err) => tracing::error!(error = %err, "Failed to link episode file to episodes"),
         }
 
@@ -4248,7 +4252,7 @@ mod tests {
     /// same name, and the two live in different files — so pin them together.
     #[test]
     fn regrab_intent_survives_the_round_trip_to_ingest() {
-        let tagged = crate::file_link_mode::tag_metadata(
+        let tagged = kobbler_core::file_link_mode::tag_metadata(
             serde_json::json!({ "source_type": "tv_episode" }),
             FileLinkMode::AddCopy,
         );
@@ -4260,7 +4264,7 @@ mod tests {
     /// level down, so the intent has to be resolved through that fallback too.
     #[test]
     fn regrab_intent_survives_nested_want_metadata() {
-        let inner = crate::file_link_mode::tag_metadata(
+        let inner = kobbler_core::file_link_mode::tag_metadata(
             serde_json::json!({ "source_type": "tv_season" }),
             FileLinkMode::AddCopy,
         );
@@ -4277,11 +4281,12 @@ mod tests {
             serde_json::from_value(serde_json::json!({ "source_type": "movie" })).unwrap();
         assert_eq!(absent.resolve().link_mode(), FileLinkMode::Replace);
 
-        let explicit: IngestMetadata = serde_json::from_value(crate::file_link_mode::tag_metadata(
-            serde_json::json!({ "source_type": "movie" }),
-            FileLinkMode::Replace,
-        ))
-        .unwrap();
+        let explicit: IngestMetadata =
+            serde_json::from_value(kobbler_core::file_link_mode::tag_metadata(
+                serde_json::json!({ "source_type": "movie" }),
+                FileLinkMode::Replace,
+            ))
+            .unwrap();
         assert_eq!(explicit.resolve().link_mode(), FileLinkMode::Replace);
     }
 

@@ -4,7 +4,7 @@
 use std::os::fd::AsRawFd;
 use std::path::PathBuf;
 
-use api::async_file::AsyncFile;
+use kobbler_core::async_file::AsyncFile;
 use tokio::io::{AsyncReadExt, AsyncSeekExt, AsyncWriteExt};
 
 fn open_fd_target(fd: i32) -> Option<PathBuf> {

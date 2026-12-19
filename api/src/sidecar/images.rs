@@ -183,7 +183,7 @@ pub fn sidecar_filename(image_key: &str, media_type: &str) -> Option<&'static st
 /// Returns `true` if the file was written, `false` if it already existed.
 pub async fn write_image_sidecar(
     storage_root: &str,
-    image_type: crate::images::ImageType,
+    image_type: kobbler_db::images::ImageType,
     entity_id: uuid::Uuid,
     target_dir: &Path,
     image_key: &str,
@@ -202,10 +202,10 @@ pub async fn write_image_sidecar(
         if target_path_clone.exists() {
             return Ok(None); // already exists
         }
-        if !crate::images::cached_image_exists(&storage_root, image_type, entity_id) {
+        if !kobbler_db::images::cached_image_exists(&storage_root, image_type, entity_id) {
             return Ok(None); // no cached image
         }
-        match crate::images::load_cached_image_sync(&storage_root, image_type, entity_id) {
+        match kobbler_db::images::load_cached_image_sync(&storage_root, image_type, entity_id) {
             Ok(bytes) => Ok(Some(bytes)),
             Err(e) => Err(std::io::Error::other(format!(
                 "Failed to load cached image: {e}"

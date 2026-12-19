@@ -7,7 +7,8 @@ use std::sync::Arc;
 
 use crate::common::*;
 use api::jobs::handlers::EbookExtractHandler;
-use api::repositories::book_casts::{self, CastChapter, CastLine, CastState};
+use kobbler_db::repositories::book_casts;
+use kobbler_db::repositories::book_casts::{CastChapter, CastLine, CastState};
 use reqwest::StatusCode;
 use serde_json::{Value, json};
 use tokio::sync::Semaphore;
@@ -131,10 +132,11 @@ pub(crate) async fn rig_with(chapters: &[(&str, &[&str])]) -> Rig {
         ))
         .await;
     let admin_id = get_admin_user_id(&server).await;
-    let file_id = api::repositories::ebook_segments::file_with_segments(&server.pool, book_id)
-        .await
-        .unwrap()
-        .unwrap();
+    let file_id =
+        kobbler_db::repositories::ebook_segments::file_with_segments(&server.pool, book_id)
+            .await
+            .unwrap()
+            .unwrap();
     book_casts::start(&server.pool, book_id, file_id, admin_id)
         .await
         .unwrap();
@@ -145,7 +147,7 @@ pub(crate) async fn rig_with(chapters: &[(&str, &[&str])]) -> Rig {
             .unwrap()
             .unwrap(),
     );
-    let segments = api::repositories::ebook_segments::get_for_file(&server.pool, file_id)
+    let segments = kobbler_db::repositories::ebook_segments::get_for_file(&server.pool, file_id)
         .await
         .unwrap();
     let mut lines = HashMap::new();
@@ -1221,7 +1223,7 @@ async fn nothing_is_frozen_while_the_cast_renders_or_after() {
 
 #[tokio::test]
 async fn a_merge_keeps_an_edit_made_to_the_absorbed_after_it_was_read() {
-    use api::repositories::book_cast_vetting as vetting;
+    use kobbler_db::repositories::book_cast_vetting as vetting;
     let rig = rig().await;
     let (ann, tom) = (
         Uuid::parse_str(&rig.id("Ann").await).unwrap(),

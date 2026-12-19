@@ -1,11 +1,11 @@
 //! Person enrichment job handler — fetches detailed bio/dates from TMDB.
 
-use crate::images::{ImageEntry, ImageMap};
 use crate::jobs::worker::JobHandler;
 use crate::queue::{JobError, JobResult};
-use crate::repositories::people;
 use crate::video_metadata::{VideoProviderRegistry, types::VideoCapability};
 use async_trait::async_trait;
+use kobbler_db::images::{ImageEntry, ImageMap};
+use kobbler_db::repositories::people;
 use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
 use sqlx::PgPool;

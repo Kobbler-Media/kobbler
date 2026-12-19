@@ -13,7 +13,8 @@ use sqlx::PgPool;
 use time::OffsetDateTime;
 use uuid::Uuid;
 
-use crate::repositories::{self, livetv_channels};
+use kobbler_db::repositories;
+use kobbler_db::repositories::livetv_channels;
 
 const WINDOW_HOURS: i64 = 24;
 /// One or two entries is a placeholder ("Programme information unavailable"), which a

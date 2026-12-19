@@ -6,10 +6,10 @@ use uuid::Uuid;
 use super::upstream::fail_session;
 use crate::AppState;
 use crate::debrid_outcomes::{self, StreamRelease};
-use crate::repositories::debrid_stream_sessions;
 use crate::routes::admin::debrid_errors::StreamFailure;
 use crate::streaming::download_meter::DownloadMeter;
 use crate::streaming::resume;
+use kobbler_db::repositories::debrid_stream_sessions;
 
 pub(super) struct Refusal<'a> {
     pub session_id: Uuid,

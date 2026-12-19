@@ -15,19 +15,19 @@ use tracing::{info, warn};
 use uuid::Uuid;
 
 use crate::AppState;
-use crate::events::LibraryEvent;
-use crate::file_link_mode::FileLinkMode;
 use crate::jobs::worker::JobHandler;
 use crate::queue::{JobError, JobResult};
-use crate::repositories::{
-    debrid_cache_files as cache_files, debrid_keeps, movie_files, movies, tv_episode_files,
-    tv_episodes, tv_seasons,
-};
 use crate::routes::admin::debrid_play::{PlaySession, cache_ahead_url};
 use crate::routes::admin::stream_keep::KEEP_JOB;
 use crate::routes::ingest::placement::{self, FileKind, Placement};
 use crate::streaming::cache_download;
 use crate::streaming::download_meter::DownloadMeter;
+use kobbler_core::events::LibraryEvent;
+use kobbler_core::file_link_mode::FileLinkMode;
+use kobbler_db::repositories::{
+    debrid_cache_files as cache_files, debrid_keeps, movie_files, movies, tv_episode_files,
+    tv_episodes, tv_seasons,
+};
 
 const DOWNLOAD_ATTEMPTS: u32 = 3;
 
@@ -432,7 +432,7 @@ async fn register(
             )
             .await
             .unwrap_or_default();
-            crate::repositories::cleanup_replaced_files(&replaced).await;
+            kobbler_db::repositories::cleanup_replaced_files(&replaced).await;
             file_id
         }
         FileKind::Episode => {
@@ -472,7 +472,7 @@ async fn register(
             )
             .await
             .map_err(|e| format!("link episode file: {e}"))?;
-            crate::repositories::cleanup_replaced_files(&replaced).await;
+            kobbler_db::repositories::cleanup_replaced_files(&replaced).await;
             file_id
         }
     };

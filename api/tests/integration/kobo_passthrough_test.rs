@@ -7,7 +7,7 @@
 //! - Useful for debugging or when you want pure Kobo sync
 
 use crate::common::*;
-use api::config::KoboMode;
+use kobbler_core::config::KoboMode;
 use serde_json::Value;
 
 // =============================================================================

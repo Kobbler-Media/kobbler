@@ -13,10 +13,12 @@ use time::OffsetDateTime;
 use uuid::Uuid;
 
 use crate::AppState;
-use crate::events::LibraryEvent;
 use crate::livetv::recorder;
-use crate::repositories::{livetv_ad_breaks, livetv_channels, livetv_guide, livetv_recordings};
 use crate::routes::AuthUser;
+use kobbler_core::events::LibraryEvent;
+use kobbler_db::repositories::{
+    livetv_ad_breaks, livetv_channels, livetv_guide, livetv_recordings,
+};
 
 use super::livetv::{AppError, require_admin, require_contributor};
 use super::livetv_watch::AdBreakResponse;
@@ -541,7 +543,7 @@ pub async fn recording_segment(
         .clone()
         .ok_or_else(|| AppError::NotFound("Nothing has been captured yet".to_string()))?;
     let path = std::path::Path::new(&dir).join(&file);
-    let f = crate::async_file::AsyncFile::open(&path)
+    let f = kobbler_core::async_file::AsyncFile::open(&path)
         .await
         .map_err(|_| AppError::NotFound("Segment not found".to_string()))?;
     let content_type = if file.ends_with("init.mp4") {

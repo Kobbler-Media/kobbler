@@ -6,9 +6,9 @@
 
 use crate::jobs::worker::JobHandler;
 use crate::queue::JobResult;
-use crate::repositories::playback_sessions;
 use crate::streaming::persist::VOD_IDLE_TTL;
 use async_trait::async_trait;
+use kobbler_db::repositories::playback_sessions;
 use serde_json::{Value, json};
 use sqlx::PgPool;
 use tokio_util::sync::CancellationToken;

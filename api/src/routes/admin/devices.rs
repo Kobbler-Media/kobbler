@@ -12,10 +12,12 @@ use time::OffsetDateTime;
 use uuid::Uuid;
 
 use crate::AppState;
-use crate::repositories::{self, devices, devices::DeviceInput, entitlements};
 use crate::routes::AuthUser;
-use crate::types::DeviceType;
-use crate::types::EntitlementScope;
+use kobbler_core::types::DeviceType;
+use kobbler_core::types::EntitlementScope;
+use kobbler_db::repositories;
+use kobbler_db::repositories::devices::DeviceInput;
+use kobbler_db::repositories::{devices, entitlements};
 
 // ========== Types ==========
 

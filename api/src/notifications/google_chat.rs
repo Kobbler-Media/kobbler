@@ -1,11 +1,12 @@
 use async_trait::async_trait;
 
-use super::{NotificationAgent, NotificationAgentFactory, NotificationError, NotificationPayload};
+use super::{NotificationAgent, NotificationAgentFactory, NotificationError};
 use crate::google::service_account::{CHAT_BOT_SCOPE, ServiceAccountKey, TokenCache};
-use crate::notification_types::{
+use crate::notifications::relevance::ChatRecipient;
+use kobbler_core::notification_types::NotificationPayload;
+use kobbler_core::notification_types::{
     ConfigFieldType, NotificationAgentInfo, NotificationConfigField, NotificationTrigger,
 };
-use crate::notifications::relevance::ChatRecipient;
 use uuid::Uuid;
 
 const CHAT_API_BASE: &str = "https://chat.googleapis.com/v1";
@@ -207,7 +208,7 @@ pub async fn find_direct_message_space(
         urlencoding::encode(&normalise_user(user))
     );
 
-    let response = crate::http::new_client()
+    let response = kobbler_core::http::new_client()
         .get(&url)
         .bearer_auth(&token)
         .send()
@@ -381,7 +382,7 @@ pub async fn post_message(
     let url = create_url(space, thread);
     let body = create_body(body, thread);
 
-    let response = crate::http::new_client()
+    let response = kobbler_core::http::new_client()
         .post(&url)
         .bearer_auth(&token)
         .json(&body)
@@ -409,7 +410,7 @@ pub async fn patch_message(
     let token = access_token(key).await?;
     let url = patch_url(message_name);
 
-    let response = crate::http::new_client()
+    let response = kobbler_core::http::new_client()
         .patch(&url)
         .bearer_auth(&token)
         .json(body)
@@ -447,7 +448,7 @@ async fn check_status(
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::notification_types::NotificationTrigger;
+    use kobbler_core::notification_types::NotificationTrigger;
 
     fn payload(url: Option<&str>) -> NotificationPayload {
         with_base(url, None)
@@ -576,7 +577,12 @@ mod tests {
     fn agent(config: serde_json::Value) -> Box<dyn NotificationAgent> {
         let pool = sqlx::Pool::<sqlx::Postgres>::connect_lazy("postgres://localhost/dummy")
             .expect("lazy pool");
-        GoogleChatFactory.create(crate::http::new_client(), &config, &pool, uuid::Uuid::nil())
+        GoogleChatFactory.create(
+            kobbler_core::http::new_client(),
+            &config,
+            &pool,
+            uuid::Uuid::nil(),
+        )
     }
 
     #[tokio::test]

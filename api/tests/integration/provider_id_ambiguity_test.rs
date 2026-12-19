@@ -14,9 +14,9 @@
 //!      after a VACUUM.
 
 use crate::common::*;
-use api::db::DbPool;
 use api::media_root_resolve::{ResolveContext, link_to_library};
-use api::repositories::{
+use kobbler_db::db::DbPool;
+use kobbler_db::repositories::{
     media_root_files, media_roots, movies, people, tv_episodes, tv_seasons, tv_shows,
 };
 use serde_json::{Value, json};

@@ -1,5 +1,5 @@
 use super::types::{EpisodeDetails, MovieResult, SeasonDetails, TvShowResult, VideoIdentifiers};
-use crate::tv_numbering::{Numbered, match_episodes};
+use kobbler_core::tv_numbering::{Numbered, match_episodes};
 use std::collections::{HashMap, HashSet};
 use time::macros::format_description;
 

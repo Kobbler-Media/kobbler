@@ -1,5 +1,5 @@
 use super::TestServer;
-use api::repositories::{iptv_channels, iptv_providers, iptv_sources};
+use kobbler_db::repositories::{iptv_channels, iptv_providers, iptv_sources};
 use uuid::Uuid;
 use wiremock::matchers::{method, path_regex};
 use wiremock::{Mock, MockServer, ResponseTemplate};

@@ -25,8 +25,8 @@ use api::media_cache::writers::{
     ArtefactInfo, new_manifest_at, write_manifest_at, write_sidecar_at,
 };
 use api::media_cache::{Branch, PIPELINE_VERSION};
-use api::repositories::{tv_episode_files, video_chapters};
-use api::runtime_config::RuntimeConfigUpdate;
+use kobbler_core::runtime_config::RuntimeConfigUpdate;
+use kobbler_db::repositories::{tv_episode_files, video_chapters};
 use serde_json::json;
 use sqlx::PgPool;
 use tokio_util::sync::CancellationToken;

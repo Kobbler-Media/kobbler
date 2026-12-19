@@ -864,7 +864,7 @@ fn test_derive_category() {
 
 #[tokio::test]
 async fn test_recording_path_used_from_config() {
-    use api::repositories::iptv_recordings;
+    use kobbler_db::repositories::iptv_recordings;
 
     let server = TestServer::start_api_only().await;
     let client = server.admin_client();

@@ -22,3 +22,6 @@ chrono = { version = "0.4.45", features = ["serde"] }
 tokio = { version = "1.54.1", features = ["fs"] }
 tokio-util = { version = "0.7.20", features = ["io"] }
 tracing = "0.1.44"
+
+[lints]
+workspace = true

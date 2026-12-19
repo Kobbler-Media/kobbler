@@ -10,15 +10,15 @@ use crate::media_interpreter::InterpretResult;
 use crate::metadata::similarity::{fuzzy_match, strip_punctuation};
 use crate::metadata::{MetadataQuery, ProviderRegistry};
 use crate::queue::{JobContext, JobError, JobResult};
-use crate::repositories::{
-    audiobook_files, authors, book_files, book_series, books, media_root_files, media_roots,
-    movies, series, tv_episode_files, tv_episodes, tv_seasons, tv_shows,
-};
 use crate::search::{SearchBackend, batch_index_media_root_files};
 use crate::video_metadata::{
     MovieQuery, MovieResult, TvQuery, TvShowResult, VideoProviderRegistry, types::VideoCapability,
 };
 use async_trait::async_trait;
+use kobbler_db::repositories::{
+    audiobook_files, authors, book_files, book_series, books, media_root_files, media_roots,
+    movies, series, tv_episode_files, tv_episodes, tv_seasons, tv_shows,
+};
 use nats_jobs::Publisher;
 use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
@@ -41,7 +41,7 @@ pub struct MediaRootMatchHandler {
     pool: PgPool,
     nats: Publisher,
     search: Arc<dyn SearchBackend>,
-    library_events: tokio::sync::broadcast::Sender<crate::LibraryEvent>,
+    library_events: tokio::sync::broadcast::Sender<kobbler_core::events::LibraryEvent>,
 }
 
 impl MediaRootMatchHandler {
@@ -49,7 +49,7 @@ impl MediaRootMatchHandler {
         pool: PgPool,
         nats: Publisher,
         search: Arc<dyn SearchBackend>,
-        library_events: tokio::sync::broadcast::Sender<crate::LibraryEvent>,
+        library_events: tokio::sync::broadcast::Sender<kobbler_core::events::LibraryEvent>,
     ) -> Self {
         Self {
             pool,
@@ -213,7 +213,7 @@ impl JobHandler for MediaRootMatchHandler {
             // Notify frontend so sidebar counts refresh
             let _ = self
                 .library_events
-                .send(crate::LibraryEvent::library_updated(None));
+                .send(kobbler_core::events::LibraryEvent::library_updated(None));
         }
 
         info!(
@@ -562,7 +562,7 @@ async fn match_tv_files(
                 {
                     match tv_episode_files::link_episodes(pool, ep_file_id, &episode_ids).await {
                         Ok(replaced) => {
-                            crate::repositories::cleanup_replaced_files(&replaced).await
+                            kobbler_db::repositories::cleanup_replaced_files(&replaced).await
                         }
                         Err(e) => warn!(error = %e, "Failed to link episodes to file"),
                     }
@@ -740,7 +740,7 @@ async fn match_sport_files(
                         match tv_episode_files::link_episodes(pool, ep_file_id, &[episode_id]).await
                         {
                             Ok(replaced) => {
-                                crate::repositories::cleanup_replaced_files(&replaced).await
+                                kobbler_db::repositories::cleanup_replaced_files(&replaced).await
                             }
                             Err(e) => warn!(error = %e, "Failed to link episode to file"),
                         }
@@ -1832,7 +1832,7 @@ async fn create_book_from_result(
     root: &media_roots::MediaRootRow,
     meta: &crate::metadata::MetadataResult,
     interp: &GroupMetadata,
-) -> Result<Uuid, crate::repositories::RepositoryError> {
+) -> Result<Uuid, kobbler_db::repositories::RepositoryError> {
     // Try to find an existing book by identifiers before creating a new one.
     // Check ISBN first (most reliable), then provider-specific IDs.
     let existing_id = find_existing_book(pool, meta).await;
@@ -1891,10 +1891,10 @@ async fn create_book_from_result(
     }
 
     let images = meta.cover_url.as_ref().map(|url| {
-        let mut map = crate::images::ImageMap::new();
+        let mut map = kobbler_db::images::ImageMap::new();
         map.insert(
             "cover".to_string(),
-            crate::images::ImageEntry {
+            kobbler_db::images::ImageEntry {
                 source_url: Some(url.clone()),
                 ..Default::default()
             },
@@ -2109,7 +2109,7 @@ async fn find_or_create_season(
     pool: &PgPool,
     show_id: Uuid,
     season_num: u32,
-) -> Result<Uuid, crate::repositories::RepositoryError> {
+) -> Result<Uuid, kobbler_db::repositories::RepositoryError> {
     // Use plain number as identifier to match TMDB enrichment format
     let identifier = season_num.to_string();
 
@@ -2133,7 +2133,7 @@ async fn create_episode_file(
     file_path: &str,
     fingerprint: Option<&str>,
 ) -> Option<Uuid> {
-    use crate::repositories::tv_episode_files;
+    use kobbler_db::repositories::tv_episode_files;
     let format = std::path::Path::new(file_path)
         .extension()
         .and_then(|e| e.to_str())
@@ -2177,7 +2177,7 @@ async fn create_movie_file(
     file_path: &str,
     fingerprint: Option<&str>,
 ) -> Option<Uuid> {
-    use crate::repositories::movie_files;
+    use kobbler_db::repositories::movie_files;
     let format = std::path::Path::new(file_path)
         .extension()
         .and_then(|e| e.to_str())
@@ -2212,7 +2212,7 @@ async fn create_movie_file(
             let replaced = movie_files::delete_other_files_for_movie(pool, movie_id, id)
                 .await
                 .unwrap_or_default();
-            crate::repositories::cleanup_replaced_files(&replaced).await;
+            kobbler_db::repositories::cleanup_replaced_files(&replaced).await;
             Some(id)
         }
         Err(e) => {

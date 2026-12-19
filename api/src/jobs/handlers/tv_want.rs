@@ -4,14 +4,16 @@
 //! It builds MediaWant::TvEpisode or MediaWant::TvSeason and enqueues want_request
 //! jobs to Kobload. Responses come back via events.want.response.kobbler subscriber.
 
-use crate::LibraryEvent;
-use crate::file_link_mode::FileLinkMode;
 use crate::jobs::handlers::auto_want;
 use crate::jobs::worker::JobHandler;
 use crate::queue::{JobError, JobResult};
-use crate::repositories::{listed_lengths, tv_episode_files, tv_episodes, tv_seasons, tv_shows};
-use crate::runtime_config::RuntimeConfigManager;
 use async_trait::async_trait;
+use kobbler_core::events::LibraryEvent;
+use kobbler_core::file_link_mode::FileLinkMode;
+use kobbler_core::runtime_config::RuntimeConfigManager;
+use kobbler_db::repositories::{
+    listed_lengths, tv_episode_files, tv_episodes, tv_seasons, tv_shows,
+};
 use nats_jobs::Publisher;
 use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
@@ -322,7 +324,7 @@ impl JobHandler for TvWantHandler {
                 media_type: Some("tv".to_string()),
                 auto_download: true,
                 limit: 100,
-                metadata: Some(crate::file_link_mode::tag_metadata(
+                metadata: Some(kobbler_core::file_link_mode::tag_metadata(
                     json!({
                         "source_type": "tv_season",
                         "title": show.title,
@@ -509,7 +511,7 @@ impl JobHandler for TvWantHandler {
                 media_type: Some("tv".to_string()),
                 auto_download: true,
                 limit: 100,
-                metadata: Some(crate::file_link_mode::tag_metadata(
+                metadata: Some(kobbler_core::file_link_mode::tag_metadata(
                     json!({
                         "source_type": "tv_season",
                         "title": show.title,

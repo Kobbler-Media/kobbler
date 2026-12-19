@@ -6,7 +6,7 @@ use std::time::Duration;
 
 use crate::common::*;
 use api::livetv::tuner_source::{self, OpenError, SourceCandidate};
-use api::repositories::{livetv_channels, livetv_guide, livetv_tuners};
+use kobbler_db::repositories::{livetv_channels, livetv_guide, livetv_tuners};
 use reqwest::StatusCode;
 use serde_json::{Value, json};
 use time::OffsetDateTime;
@@ -245,10 +245,10 @@ async fn stacked_guide_now_and_on_now_drop_the_duplicates() {
         .await
         .unwrap();
     for channel in [l.hd7, l.sd7, l.nine] {
-        api::repositories::livetv_affinity::upsert(
+        kobbler_db::repositories::livetv_affinity::upsert(
             &server.pool,
             admin_id,
-            api::repositories::livetv_affinity::UpsertAffinity {
+            kobbler_db::repositories::livetv_affinity::UpsertAffinity {
                 series_id: None,
                 channel_id: Some(channel),
                 genre: None,
@@ -320,7 +320,7 @@ async fn a_tune_falls_through_to_the_first_member_that_sends_a_byte() {
     ];
 
     let opened = tuner_source::open_first(
-        &api::http::new_client(),
+        &kobbler_core::http::new_client(),
         &candidates,
         Duration::from_millis(500),
         &CancellationToken::new(),
@@ -331,7 +331,7 @@ async fn a_tune_falls_through_to_the_first_member_that_sends_a_byte() {
     assert_eq!(opened.first[0], 0x47);
 
     let errors = match tuner_source::open_first(
-        &api::http::new_client(),
+        &kobbler_core::http::new_client(),
         &candidates[..2],
         Duration::from_millis(500),
         &CancellationToken::new(),
@@ -359,7 +359,7 @@ async fn a_tune_falls_through_to_the_first_member_that_sends_a_byte() {
     // 61 would tune, but it shares 60's mux and that mux has just said it has no signal.
     let same_mux = [candidate(60, 564_500_000), candidate(61, 564_500_000)];
     let errors = match tuner_source::open_first(
-        &api::http::new_client(),
+        &kobbler_core::http::new_client(),
         &same_mux,
         Duration::from_millis(500),
         &CancellationToken::new(),

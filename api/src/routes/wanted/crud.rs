@@ -9,10 +9,10 @@ use axum::{
 use uuid::Uuid;
 
 use crate::AppState;
-use crate::events::LibraryEvent;
-use crate::images::endpoint_url;
-use crate::repositories::{authors, books, series, wanted_attempts};
 use crate::routes::AuthUser;
+use kobbler_core::events::LibraryEvent;
+use kobbler_db::images::endpoint_url;
+use kobbler_db::repositories::{authors, books, series, wanted_attempts};
 
 use super::{
     CreateWantedRequest, ListWantedQuery, ListWantedResponse, WantedAttemptResponse,
@@ -139,10 +139,10 @@ pub async fn create_wanted(
 
     // Convert cover_url to images map
     let images = payload.cover_url.as_ref().map(|url| {
-        let mut map = crate::images::ImageMap::new();
+        let mut map = kobbler_db::images::ImageMap::new();
         map.insert(
             "cover".to_string(),
-            crate::images::ImageEntry {
+            kobbler_db::images::ImageEntry {
                 source_url: Some(url.clone()),
                 ..Default::default()
             },
@@ -174,9 +174,14 @@ pub async fn create_wanted(
 
     // Link to series via junction table
     if let Some(sid) = series_id {
-        let _ =
-            crate::repositories::book_series::add(&state.pool, id, sid, payload.series_index, true)
-                .await;
+        let _ = kobbler_db::repositories::book_series::add(
+            &state.pool,
+            id,
+            sid,
+            payload.series_index,
+            true,
+        )
+        .await;
     }
 
     // Link to author

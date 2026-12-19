@@ -4,14 +4,14 @@
 //! away recordings of other editions (`audio::book_editions`), then settles
 //! each remaining file's chapters (`audio::book_chapters`).
 
-use crate::RuntimeConfigManager;
 use crate::audio::book_chapters::{self, Silence};
 use crate::audio::book_editions;
 use crate::audio::{probe, repair};
 use crate::jobs::worker::JobHandler;
 use crate::queue::{JobError, JobResult};
-use crate::repositories::{audiobook_files, books};
 use async_trait::async_trait;
+use kobbler_core::runtime_config::RuntimeConfigManager;
+use kobbler_db::repositories::{audiobook_files, books};
 use nats_jobs::Publisher;
 use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};

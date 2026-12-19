@@ -11,7 +11,7 @@ use time::{OffsetDateTime, Time};
 use uuid::Uuid;
 
 use super::Result;
-use crate::notifications::NotificationTrigger;
+use kobbler_core::notification_types::NotificationTrigger;
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct ChatNotificationPrefs {

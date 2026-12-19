@@ -1,4 +1,4 @@
-use crate::images::MediaImage;
+use kobbler_db::images::MediaImage;
 use serde::{Deserialize, Serialize};
 
 // ============================================================================
@@ -254,7 +254,7 @@ pub struct MovieDetails {
     pub content_rating: Option<String>,
     pub release_date: Option<String>,
     #[serde(default, skip_serializing_if = "std::collections::BTreeMap::is_empty")]
-    pub release_dates_by_region: crate::release_dates::ReleaseDatesByRegion,
+    pub release_dates_by_region: kobbler_core::release_dates::ReleaseDatesByRegion,
     pub cast: Vec<CastMember>,
     pub crew: Vec<CrewMember>,
     pub images: Vec<MediaImage>,

@@ -14,14 +14,14 @@ use time::OffsetDateTime;
 use uuid::Uuid;
 
 use crate::AppState;
-use crate::events::LibraryEvent;
 use crate::livetv::live_session::{self, SessionError};
 use crate::livetv::tuner_lease::LeaseInfo;
-use crate::repositories::{
-    livetv_channels, livetv_guide, livetv_recordings, livetv_sessions, livetv_tuners,
-};
 use crate::routes::{AuthUser, PlaybackAuth};
 use crate::streaming::decision::ClientCapabilities;
+use kobbler_core::events::LibraryEvent;
+use kobbler_db::repositories::{
+    livetv_channels, livetv_guide, livetv_recordings, livetv_sessions, livetv_tuners,
+};
 
 use super::livetv::{AppError, GuideEntryResponse, guide_entry_response, require_contributor};
 use super::livetv_recordings::{context_for, recording_response};
@@ -111,7 +111,7 @@ fn lease_response(info: &LeaseInfo, channel_name: String) -> LeaseResponse {
 
 async fn channel_name(state: &AppState, channel_id: Uuid) -> String {
     match livetv_channels::get_by_id(&state.pool, channel_id).await {
-        Ok(Some(row)) => crate::repositories::livetv_channels::display_name(
+        Ok(Some(row)) => kobbler_db::repositories::livetv_channels::display_name(
             row.display_name.as_deref(),
             row.scan_name.as_deref(),
             row.callsign.as_deref(),
@@ -407,7 +407,7 @@ pub async fn serve_segment(
         return Err(AppError::BadRequest("invalid segment path".to_string()));
     }
     let path = buffer_dir_for(&state, &sid)?.join(&file);
-    let f = crate::async_file::AsyncFile::open(&path)
+    let f = kobbler_core::async_file::AsyncFile::open(&path)
         .await
         .map_err(|_| AppError::NotFound("Segment not found".to_string()))?;
     let content_type = if file == "init.mp4" {
@@ -459,7 +459,7 @@ pub async fn serve_sprite(
         return Err(AppError::BadRequest("invalid sprite path".to_string()));
     }
     let path = buffer_dir_for(&state, &sid)?.join("trickplay").join(&file);
-    let f = crate::async_file::AsyncFile::open(&path)
+    let f = kobbler_core::async_file::AsyncFile::open(&path)
         .await
         .map_err(|_| AppError::NotFound("Sprite not found".to_string()))?;
     Ok(axum::response::Response::builder()

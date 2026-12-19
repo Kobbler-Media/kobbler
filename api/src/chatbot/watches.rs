@@ -31,10 +31,11 @@ use tracing::{info, warn};
 use time::OffsetDateTime;
 
 use super::transport::{ChatTransport, ChatTransportRegistry, OutMessage, config};
-use crate::events::LibraryEvent;
-use crate::notification_prefs as prefs;
-use crate::repositories::chat_notification_prefs;
-use crate::repositories::chat_watches::{self, ChatWatch};
+use kobbler_core::events::LibraryEvent;
+use kobbler_db::notification_prefs as prefs;
+use kobbler_db::repositories::chat_notification_prefs;
+use kobbler_db::repositories::chat_watches;
+use kobbler_db::repositories::chat_watches::ChatWatch;
 
 pub const COALESCE_WINDOW: Duration = Duration::from_secs(15);
 

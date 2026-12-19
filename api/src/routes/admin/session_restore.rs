@@ -18,8 +18,8 @@ use uuid::Uuid;
 
 use super::streaming::{CreateSessionRequest, open_file_session};
 use crate::AppState;
-use crate::repositories::playback_sessions;
 use crate::streaming::persist::{self, Progress};
+use kobbler_db::repositories::playback_sessions;
 
 /// What opened the session, enough to open it again.
 #[derive(Debug, Serialize, Deserialize)]

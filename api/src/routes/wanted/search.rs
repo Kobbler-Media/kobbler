@@ -13,9 +13,9 @@ use uuid::Uuid;
 
 use crate::AppState;
 use crate::kobload::CreateDownloadRequest as KobloadDownloadRequest;
-use crate::repositories::{books, wanted_attempts};
 use crate::routes::AuthUser;
 use crate::routes::helpers::build_kobload_client;
+use kobbler_db::repositories::{books, wanted_attempts};
 
 use super::{QueueWantedRequest, SearchReleasesResponse, WantedReleasesQuery};
 

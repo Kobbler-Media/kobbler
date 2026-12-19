@@ -16,14 +16,14 @@ use uuid::Uuid;
 
 use crate::AppState;
 use crate::ffmpeg::transcode::TranscodeProcess;
-use crate::media_types::MediaType;
-use crate::repositories;
 use crate::streaming::decision::{
     self, AudioTrackMeta, ClientCapabilities, FileMeta, PlaybackDecision, PlaybackMethod,
     ViewerPrefs,
 };
 use crate::streaming::segment_cache::SegmentCache;
 use crate::streaming::session::PlaybackSession;
+use kobbler_db::media_types::MediaType;
+use kobbler_db::repositories;
 
 use super::provider_tracker;
 
@@ -89,7 +89,7 @@ pub async fn create_live_session(
     }
 
     let config = state.runtime_config.get().await;
-    let http = crate::http::new_client();
+    let http = kobbler_core::http::new_client();
 
     // Get sources ordered by priority/health
     let mut sources = repositories::iptv_sources::list_by_channel(pool, channel_id)
@@ -453,7 +453,7 @@ async fn probe_and_hold_stream(
 #[allow(clippy::too_many_arguments)]
 async fn build_session(
     state: &AppState,
-    config: &crate::runtime_config::RuntimeConfig,
+    config: &kobbler_core::runtime_config::RuntimeConfig,
     session_id: Uuid,
     user_id: Uuid,
     channel_id: Uuid,

@@ -10,24 +10,15 @@
 //! keeps its own, and siblings in the season are matched against whichever
 //! file of theirs was analysed.
 
-use crate::RuntimeConfigManager;
 use crate::debrid_outcomes::StreamRelease;
-use crate::enrichment_config::PipelineMode;
-use crate::enrichment_config::skip_detect_config_tag;
 use crate::ffmpeg::persist::chapter_fallback_segments;
 use crate::ffmpeg::probe;
-use crate::gpu::GpuLock;
 use crate::jobs::worker::JobHandler;
 use crate::media_cache::analyze::{AnalyzeInputs, run_analysis};
 use crate::media_cache::embeddings::{embed_frames, ready_vision_gpu};
 use crate::media_cache::episode_cache::{MediaKind, episode_cache_dir};
 use crate::media_cache::writers::write_manifest_at_async;
-use crate::media_types::ChapterResponse;
-use crate::media_types::ChapterSkipSegment;
 use crate::queue::{JobError, JobResult};
-use crate::repositories::debrid_files::{self, DebridFile};
-use crate::repositories::debrid_stream_sessions;
-use crate::repositories::skip_detect_candidates::{self, Scope};
 use crate::routes::admin::debrid_open;
 use crate::skip_detect::cache_detect::{
     EpisodeDiagnostics, MovieHandle, detect_movie_from_cache, detect_season_from_cache,
@@ -35,6 +26,17 @@ use crate::skip_detect::cache_detect::{
 };
 use crate::skip_detect::{DetectedSegment, diagnostics};
 use async_trait::async_trait;
+use kobbler_core::enrichment_config::PipelineMode;
+use kobbler_core::enrichment_config::skip_detect_config_tag;
+use kobbler_core::gpu::GpuLock;
+use kobbler_core::runtime_config::RuntimeConfigManager;
+use kobbler_db::media_types::ChapterResponse;
+use kobbler_db::media_types::ChapterSkipSegment;
+use kobbler_db::repositories::debrid_files;
+use kobbler_db::repositories::debrid_files::DebridFile;
+use kobbler_db::repositories::debrid_stream_sessions;
+use kobbler_db::repositories::skip_detect_candidates;
+use kobbler_db::repositories::skip_detect_candidates::Scope;
 use nats_jobs::Publisher;
 use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
@@ -400,9 +402,9 @@ impl JobHandler for DebridProcessHandler {
 
         if let Some(tracks) = crate::media_cache::episode_cache::loudness(&self.storage_root, &kind)
         {
-            crate::repositories::file_loudness::record_tracks(
+            kobbler_db::repositories::file_loudness::record_tracks(
                 &self.pool,
-                crate::repositories::file_loudness::FileKind::Debrid,
+                kobbler_db::repositories::file_loudness::FileKind::Debrid,
                 file.id,
                 &tracks,
             )

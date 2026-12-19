@@ -18,11 +18,11 @@ use uuid::Uuid;
 
 use crate::AppState;
 use crate::livetv::{affinity, series_rules};
-use crate::repositories::{
+use crate::routes::AuthUser;
+use kobbler_db::repositories::{
     livetv_affinity, livetv_channels, livetv_guide, livetv_recordings, livetv_tuners,
     livetv_watch_events,
 };
-use crate::routes::AuthUser;
 
 use super::livetv::{
     AppError, StackedQuery, channel_response, guide_entry_response, now_next_map, stacks_for,
@@ -168,7 +168,7 @@ pub async fn on_now(
         })
         .collect();
 
-    let zone = crate::notification_prefs::zone_for_user(&state.pool, user.user_id).await;
+    let zone = kobbler_db::notification_prefs::zone_for_user(&state.pool, user.user_id).await;
     let local = now.to_offset(zone.offset_at(now));
     let weekday = affinity::weekday_index(local.weekday());
     let hour = local.hour() as i16;
@@ -419,7 +419,7 @@ const USUAL_LIMIT: usize = 12;
 async fn usual_airings<'a>(
     state: &AppState,
     user_id: Uuid,
-    zone: &crate::notification_prefs::Zone,
+    zone: &kobbler_db::notification_prefs::Zone,
     local_now: OffsetDateTime,
     now: OffsetDateTime,
     candidates: &[(&'a livetv_channels::ChannelRow, &'a livetv_guide::GuideRow)],
@@ -610,7 +610,7 @@ pub struct AdBreakResponse {
 }
 
 pub fn ad_break_response(
-    row: crate::repositories::livetv_ad_breaks::AdBreakRow,
+    row: kobbler_db::repositories::livetv_ad_breaks::AdBreakRow,
 ) -> AdBreakResponse {
     AdBreakResponse {
         id: row.id,
@@ -638,7 +638,7 @@ pub async fn list_ad_breaks(
         return Err(AppError::NotFound("Recording not found".to_string()));
     }
     let items: Vec<AdBreakResponse> =
-        crate::repositories::livetv_ad_breaks::list_for_recording(&state.pool, id)
+        kobbler_db::repositories::livetv_ad_breaks::list_for_recording(&state.pool, id)
             .await?
             .into_iter()
             .map(ad_break_response)
@@ -671,12 +671,12 @@ pub async fn correct_ad_break(
     let recording = livetv_recordings::get_by_id(&state.pool, id)
         .await?
         .ok_or_else(|| AppError::NotFound("Recording not found".to_string()))?;
-    let existing = crate::repositories::livetv_ad_breaks::get_by_id(&state.pool, break_id)
+    let existing = kobbler_db::repositories::livetv_ad_breaks::get_by_id(&state.pool, break_id)
         .await?
         .filter(|b| b.recording_id == id)
         .ok_or_else(|| AppError::NotFound("Ad break not found".to_string()))?;
 
-    let row = crate::repositories::livetv_ad_breaks::correct(
+    let row = kobbler_db::repositories::livetv_ad_breaks::correct(
         &state.pool,
         existing.id,
         input.start_seconds,
@@ -715,11 +715,11 @@ pub async fn delete_ad_break(
     Path((id, break_id)): Path<(Uuid, Uuid)>,
 ) -> Result<impl IntoResponse, AppError> {
     super::livetv::require_contributor(&user)?;
-    let existing = crate::repositories::livetv_ad_breaks::get_by_id(&state.pool, break_id)
+    let existing = kobbler_db::repositories::livetv_ad_breaks::get_by_id(&state.pool, break_id)
         .await?
         .filter(|b| b.recording_id == id)
         .ok_or_else(|| AppError::NotFound("Ad break not found".to_string()))?;
-    crate::repositories::livetv_ad_breaks::delete(&state.pool, existing.id).await?;
+    kobbler_db::repositories::livetv_ad_breaks::delete(&state.pool, existing.id).await?;
     Ok(StatusCode::NO_CONTENT)
 }
 
@@ -737,7 +737,7 @@ pub async fn ad_breaks_edl(
     {
         return Err(AppError::NotFound("Recording not found".to_string()));
     }
-    let body = crate::repositories::livetv_ad_breaks::list_for_recording(&state.pool, id)
+    let body = kobbler_db::repositories::livetv_ad_breaks::list_for_recording(&state.pool, id)
         .await?
         .into_iter()
         .map(|b| format!("{:.3}\t{:.3}\t3", b.start_seconds, b.end_seconds))

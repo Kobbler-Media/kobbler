@@ -1,7 +1,7 @@
 //! What a cast receiver needs from a session that a browser does not.
 
 use crate::common::*;
-use api::repositories::movie_files;
+use kobbler_db::repositories::movie_files;
 use serde_json::{Value, json};
 use std::time::Duration;
 use uuid::Uuid;

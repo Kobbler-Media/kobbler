@@ -1,12 +1,12 @@
 //! A movie's extras: the titles on its Blu-ray other than the film itself.
 
 use crate::AppState;
-use crate::repositories::{disc_titles, movie_files};
 use crate::routes::AuthUser;
 use axum::Json;
 use axum::extract::{Path, State};
 use axum::http::StatusCode;
 use axum::response::{IntoResponse, Response};
+use kobbler_db::repositories::{disc_titles, movie_files};
 use serde::Serialize;
 use uuid::Uuid;
 
@@ -31,9 +31,13 @@ pub async fn list(
     auth: AuthUser,
     Path(id): Path<Uuid>,
 ) -> Result<Json<Vec<ExtraResponse>>, Response> {
-    crate::kids::require_visible(&state.pool, auth.is_kids, crate::kids::Title::Movie(id))
-        .await
-        .map_err(IntoResponse::into_response)?;
+    kobbler_db::kids::require_visible(
+        &state.pool,
+        auth.is_kids,
+        kobbler_db::kids::Title::Movie(id),
+    )
+    .await
+    .map_err(IntoResponse::into_response)?;
     let Some(file) = movie_files::get_preferred_available(&state.pool, id)
         .await
         .map_err(internal)?

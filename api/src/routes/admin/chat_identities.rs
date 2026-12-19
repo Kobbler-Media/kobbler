@@ -9,11 +9,12 @@ use uuid::Uuid;
 use crate::AppState;
 use crate::chatbot::identity::{self, ROLE_ADMIN, ROLE_CONTRIBUTOR, ROLE_VIEWER};
 use crate::chatbot::transport::{ChatTransportInfo, ChatTransportRegistry};
-use crate::repositories::chat_identities::{
-    self, ChatIdentityPatch, ChatIdentityWithUser, NewChatIdentity, PairingCode,
-};
-use crate::repositories::users;
 use crate::routes::AuthUser;
+use kobbler_db::repositories::chat_identities;
+use kobbler_db::repositories::chat_identities::{
+    ChatIdentityPatch, ChatIdentityWithUser, NewChatIdentity, PairingCode,
+};
+use kobbler_db::repositories::users;
 
 /// What an admin needs to tell a working binding from a typo'd one.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
@@ -245,7 +246,7 @@ pub async fn create_chat_identity(
 
     match chat_identities::create(&state.pool, &input).await {
         Ok(row) => (StatusCode::CREATED, AxumJson(row.id)).into_response(),
-        Err(crate::repositories::RepositoryError::Database(sqlx::Error::Database(e)))
+        Err(kobbler_db::repositories::RepositoryError::Database(sqlx::Error::Database(e)))
             if e.is_unique_violation() =>
         {
             (StatusCode::CONFLICT, "that address is already bound").into_response()
@@ -302,7 +303,7 @@ pub async fn update_chat_identity(
     match chat_identities::update(&state.pool, id, &patch).await {
         Ok(Some(_)) => StatusCode::NO_CONTENT.into_response(),
         Ok(None) => (StatusCode::NOT_FOUND, "not found").into_response(),
-        Err(crate::repositories::RepositoryError::Database(sqlx::Error::Database(e)))
+        Err(kobbler_db::repositories::RepositoryError::Database(sqlx::Error::Database(e)))
             if e.is_unique_violation() =>
         {
             (StatusCode::CONFLICT, "that address is already bound").into_response()
@@ -380,9 +381,9 @@ pub async fn approve_chat_pairing(
             };
             match chat_identities::create(&state.pool, &input).await {
                 Ok(row) => row.id,
-                Err(crate::repositories::RepositoryError::Database(sqlx::Error::Database(e)))
-                    if e.is_unique_violation() =>
-                {
+                Err(kobbler_db::repositories::RepositoryError::Database(
+                    sqlx::Error::Database(e),
+                )) if e.is_unique_violation() => {
                     return (StatusCode::CONFLICT, "that sender is already bound").into_response();
                 }
                 Err(e) => return db_error(e, "create from pairing"),

@@ -4,8 +4,8 @@
 use crate::common::*;
 use api::jobs::handlers::PlaybackSessionExpiryHandler;
 use api::jobs::worker::JobHandler;
-use api::repositories::movie_files;
 use api::routes::admin::session_restore::park_idle;
+use kobbler_db::repositories::movie_files;
 use reqwest::StatusCode;
 use serde_json::{Value, json};
 use std::time::Duration;
@@ -111,7 +111,7 @@ fn segment_uris(playlist: &str) -> Vec<&str> {
 async fn stored_progress(server: &TestServer, session_id: &str) -> Value {
     let id: Uuid = session_id.parse().unwrap();
     api::streaming::persist::flush(&server.app_state).await;
-    api::repositories::playback_sessions::get(&server.pool, id)
+    kobbler_db::repositories::playback_sessions::get(&server.pool, id)
         .await
         .unwrap()
         .expect("row")
@@ -314,9 +314,10 @@ async fn an_ended_session_is_gone_for_good() {
             .get(&format!("{}/status", base(id)))
             .await
             .assert_status(StatusCode::NOT_FOUND);
-        let row = api::repositories::playback_sessions::get(&server.pool, id.parse().unwrap())
-            .await
-            .unwrap();
+        let row =
+            kobbler_db::repositories::playback_sessions::get(&server.pool, id.parse().unwrap())
+                .await
+                .unwrap();
         assert!(row.is_none(), "restart_first={restart_first}");
     }
 }

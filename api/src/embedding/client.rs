@@ -20,7 +20,7 @@ use serde::Deserialize;
 use tracing::debug;
 
 use super::EMBED_MODEL;
-use crate::runtime_config::RuntimeConfig;
+use kobbler_core::runtime_config::RuntimeConfig;
 
 /// The measured optimum on one EG2 instance: image encodes are serialised in the
 /// server, so more than 4 in flight only queues, and 4 per request keeps each
@@ -33,8 +33,8 @@ const TEXTS_PER_REQUEST: usize = 32;
 /// meaningful total timeout: routed through koblem, an image request can wait
 /// minutes behind the GPU gate, and that wait is the backpressure. Interactive
 /// callers set their own per-request timeout.
-static HTTP: crate::http::RuntimeClient = crate::http::RuntimeClient::new(|| {
-    crate::http::builder()
+static HTTP: kobbler_core::http::RuntimeClient = kobbler_core::http::RuntimeClient::new(|| {
+    kobbler_core::http::builder()
         .user_agent("Kobbler/1.0")
         .timeout(Duration::from_secs(60 * 60))
         .build()

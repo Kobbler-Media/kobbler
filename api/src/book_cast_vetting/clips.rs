@@ -2,8 +2,8 @@ use tracing::warn;
 use uuid::Uuid;
 
 use crate::routes::admin::tts::preset_clip_path;
-use crate::runtime_config::RuntimeConfigManager;
 use crate::tts::{self, TtsBackend};
+use kobbler_core::runtime_config::RuntimeConfigManager;
 
 /// A cast voice's clone taken out of service: its clip off the disk and its
 /// voice out of the engine. Neither failing is worth stopping for.

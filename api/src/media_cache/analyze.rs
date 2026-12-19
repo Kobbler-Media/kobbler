@@ -113,7 +113,7 @@ pub struct AnalyzeOutcome {
     /// empty otherwise. Caller (media_analyze handler) persists these to the
     /// owning file row's `corrupt_ranges` column so the streaming layer can
     /// pre-emptively transcode the affected windows.
-    pub corrupt_ranges: Vec<crate::corruption::CorruptRange>,
+    pub corrupt_ranges: Vec<kobbler_core::corruption::CorruptRange>,
     pub single_pass_duration: Duration,
     pub post_decode_duration: Duration,
 }
@@ -611,7 +611,7 @@ fn write_outcome(
         );
     }
 
-    let corrupt_ranges: Vec<crate::corruption::CorruptRange> = result
+    let corrupt_ranges: Vec<kobbler_core::corruption::CorruptRange> = result
         .corruption
         .take()
         .unwrap_or_default()

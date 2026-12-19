@@ -4,14 +4,14 @@
 //! - TV/movies: Uses the MediaInterpreter trait (Kobload HTTP API or local regex)
 //! - Books: ebook-meta for embedded metadata, Kobload/LocalInterpreter for filename parsing
 
-use crate::RuntimeConfigManager;
 use crate::convert::EbookMeta;
 use crate::jobs::worker::JobHandler;
 use crate::media_interpreter::{InterpretItem, MediaInterpreter};
 use crate::queue::{JobContext, JobResult};
-use crate::repositories::{media_root_files, media_roots};
 use crate::sidecar::SidecarMetadata;
 use async_trait::async_trait;
+use kobbler_core::runtime_config::RuntimeConfigManager;
+use kobbler_db::repositories::{media_root_files, media_roots};
 use nats_jobs::Publisher;
 use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};

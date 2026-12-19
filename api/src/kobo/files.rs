@@ -11,8 +11,8 @@ use tokio::task;
 use tracing::warn;
 use uuid::Uuid;
 
-use crate::async_file::AsyncFile;
-use crate::repositories::{authors, book_files, books};
+use kobbler_core::async_file::AsyncFile;
+use kobbler_db::repositories::{authors, book_files, books};
 
 /// Cover variant parameters.
 #[derive(Clone, Copy)]
@@ -129,7 +129,7 @@ pub async fn build_download_filename(pool: &PgPool, book_id: Uuid, format: &str)
         _ => book_id.to_string(),
     };
 
-    let ext = crate::media_root_naming::format_to_extension(format);
+    let ext = kobbler_db::media_root_naming::format_to_extension(format);
 
     format!("{}.{}", base, ext)
 }

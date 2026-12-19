@@ -3,7 +3,7 @@
 
 use crate::common::*;
 use api::metadata::MetadataResult;
-use api::repositories::metadata_cache;
+use kobbler_db::repositories::metadata_cache;
 use reqwest::StatusCode;
 use serde_json::{Value, json};
 use time::{Duration, OffsetDateTime};

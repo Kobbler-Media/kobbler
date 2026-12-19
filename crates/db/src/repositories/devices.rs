@@ -1,7 +1,7 @@
 //! Devices repository operations.
 
 use super::Result;
-use crate::types::DeviceType;
+use kobbler_core::types::DeviceType;
 use sqlx::{Executor, Postgres};
 use uuid::Uuid;
 

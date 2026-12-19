@@ -113,7 +113,7 @@ pub enum LibraryEvent {
         debrid_provider: String,
     },
     /// One of this user's devices saved a playback position. Addressed to one user —
-    /// the SSE stream drops it for everyone else. See `crate::watch_handoff`.
+    /// the SSE stream drops it for everyone else. See `api::watch_handoff`.
     WatchProgress {
         #[serde(skip)]
         user_id: Uuid,

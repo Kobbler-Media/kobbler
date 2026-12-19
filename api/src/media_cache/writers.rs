@@ -38,7 +38,7 @@ pub struct BlackGap {
 /// measured have no `tracks` and fail to parse, which reads as never measured.
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct Loudness {
-    pub tracks: Vec<crate::loudness::TrackLoudness>,
+    pub tracks: Vec<kobbler_db::loudness::TrackLoudness>,
 }
 
 /// One artefact's coverage info as it appears in `manifest.json`.

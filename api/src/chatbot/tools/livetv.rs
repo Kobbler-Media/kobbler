@@ -24,10 +24,12 @@ use time::{Duration, OffsetDateTime, Time, UtcOffset};
 use uuid::Uuid;
 
 use crate::AppState;
-use crate::events::LibraryEvent;
 use crate::livetv::series_rules::{self, Action, Airing, Cluster, Member, RuleSpec};
-use crate::notification_prefs::server_local_offset;
-use crate::repositories::{livetv_channels, livetv_guide, livetv_recordings, livetv_series_rules};
+use kobbler_core::events::LibraryEvent;
+use kobbler_db::notification_prefs::server_local_offset;
+use kobbler_db::repositories::{
+    livetv_channels, livetv_guide, livetv_recordings, livetv_series_rules,
+};
 
 use super::act::gate;
 use super::dispatch::Ctx;
@@ -222,7 +224,7 @@ fn airing_of(guide: livetv_guide::GuideRow, channel: &livetv_channels::ChannelRo
     Airing {
         guide_id: guide.id,
         channel_id: guide.channel_id,
-        channel_name: crate::repositories::livetv_channels::display_name(
+        channel_name: kobbler_db::repositories::livetv_channels::display_name(
             channel.display_name.as_deref(),
             channel.scan_name.as_deref(),
             channel.callsign.as_deref(),

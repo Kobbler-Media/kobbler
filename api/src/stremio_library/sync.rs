@@ -7,7 +7,7 @@ use super::client::{LibraryItem, StremioClient};
 use super::progress::classify;
 use super::resolve::Resolver;
 use super::{history, import};
-use crate::repositories::{stremio_accounts, stremio_continue, stremio_history};
+use kobbler_db::repositories::{stremio_accounts, stremio_continue, stremio_history};
 
 const RESOLVE_CONCURRENCY: usize = 4;
 

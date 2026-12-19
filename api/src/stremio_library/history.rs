@@ -1,7 +1,7 @@
 //! What a Stremio library item says has been watched. Stremio keeps a position marker per series
 //! rather than a list of episodes, so everything before the marker counts as watched.
 
-use crate::repositories::stremio_history::HistoryEntry;
+use kobbler_db::repositories::stremio_history::HistoryEntry;
 
 use super::client::LibraryItem;
 use super::progress::parse_video_id;

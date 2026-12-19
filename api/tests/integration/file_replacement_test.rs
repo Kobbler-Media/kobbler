@@ -1,5 +1,5 @@
 use crate::common::*;
-use api::repositories::{movie_files, tv_episode_files};
+use kobbler_db::repositories::{movie_files, tv_episode_files};
 use serde_json::json;
 use sqlx::Row;
 use uuid::Uuid;

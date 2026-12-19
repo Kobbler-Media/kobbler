@@ -4,7 +4,7 @@ use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
 
 use super::quotes::{self, QuoteStyle};
-use crate::repositories::book_casts::CastChapter;
+use kobbler_db::repositories::book_casts::CastChapter;
 
 pub struct Paragraph {
     pub segment_index: i32,

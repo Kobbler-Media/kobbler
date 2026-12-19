@@ -12,8 +12,10 @@ use serde_json::json;
 use uuid::Uuid;
 
 use super::downloads::{ReplaceFileRequest, build_rejection_entry};
-use crate::repositories::{RepositoryError, audiobook_files, audiobook_replace, books};
-use crate::{AppState, LibraryEvent, routes::AuthUser};
+use crate::AppState;
+use crate::routes::AuthUser;
+use kobbler_core::events::LibraryEvent;
+use kobbler_db::repositories::{RepositoryError, audiobook_files, audiobook_replace, books};
 
 fn error(status: StatusCode, message: impl Into<String>) -> Response {
     (status, Json(json!({ "error": message.into() }))).into_response()

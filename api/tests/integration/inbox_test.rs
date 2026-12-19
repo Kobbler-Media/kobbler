@@ -1,7 +1,8 @@
 //! The in-app inbox: each person clears their own notifications.
 
 use crate::common::*;
-use api::repositories::user_notifications::{self, CreateUserNotification};
+use kobbler_db::repositories::user_notifications;
+use kobbler_db::repositories::user_notifications::CreateUserNotification;
 use reqwest::StatusCode;
 use serde_json::Value;
 use uuid::Uuid;

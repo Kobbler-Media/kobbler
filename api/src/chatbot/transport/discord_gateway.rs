@@ -36,7 +36,7 @@ use super::{ChatTransport, EventKind, Inbound};
 use crate::AppState;
 use crate::chatbot::inbound::{self, Accepted};
 use crate::chatbot::transport::config;
-use crate::repositories::chat_watches::Target;
+use kobbler_db::repositories::chat_watches::Target;
 
 /// How long to wait before looking again for a token that is not configured yet.
 /// Configuring Discord in the settings page should not need an API restart.
@@ -71,7 +71,7 @@ pub async fn run(state: AppState) {
 /// Build a transport from the stored config, or `None` when Discord is not set up.
 async fn load(state: &AppState) -> Option<DiscordTransport> {
     let config = config::load(&state.pool, TRANSPORT_ID).await.ok()?;
-    let transport = DiscordTransport::from_config(crate::http::new_client(), &config);
+    let transport = DiscordTransport::from_config(kobbler_core::http::new_client(), &config);
     match transport.token().is_empty() {
         true => None,
         false => Some(transport),

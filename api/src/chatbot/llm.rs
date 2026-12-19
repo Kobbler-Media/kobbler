@@ -19,7 +19,7 @@ use std::time::Duration;
 use futures::StreamExt as _;
 use serde_json::{Value, json};
 
-use crate::runtime_config::RuntimeConfig;
+use kobbler_core::runtime_config::RuntimeConfig;
 
 /// Context length assumed when the provider will not tell us. Small enough to
 /// be safe against any local model, large enough for a real conversation.
@@ -28,7 +28,7 @@ const FALLBACK_CONTEXT: usize = 16_384;
 /// model's own reply — the Tier 1 window gets what is left.
 const CONTEXT_RESERVE: usize = 4_096;
 
-static CLIENT: crate::http::RuntimeClient = crate::http::RuntimeClient::new(|| {
+static CLIENT: kobbler_core::http::RuntimeClient = kobbler_core::http::RuntimeClient::new(|| {
     reqwest::Client::builder()
         .connect_timeout(Duration::from_secs(10))
         .build()

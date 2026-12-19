@@ -1,7 +1,7 @@
 use crate::common::*;
 use api::livetv::live_session;
 use api::livetv::tuner_lease::{self, HolderKind, LeaseRequest, TunerLeases};
-use api::repositories::{livetv_channels, livetv_tuners};
+use kobbler_db::repositories::{livetv_channels, livetv_tuners};
 use reqwest::StatusCode;
 use serde_json::{Value, json};
 use time::OffsetDateTime;
@@ -597,7 +597,7 @@ async fn a_channel_change_and_a_session_end_each_write_a_watch_event() {
     assert_eq!(switched["session_id"], sid);
 
     assert_eq!(
-        api::repositories::livetv_watch_events::count_for_channel(&server.pool, a)
+        kobbler_db::repositories::livetv_watch_events::count_for_channel(&server.pool, a)
             .await
             .unwrap(),
         1
@@ -608,7 +608,7 @@ async fn a_channel_change_and_a_session_end_each_write_a_watch_event() {
         .await
         .assert_status(StatusCode::NO_CONTENT);
     assert_eq!(
-        api::repositories::livetv_watch_events::count_for_channel(&server.pool, b)
+        kobbler_db::repositories::livetv_watch_events::count_for_channel(&server.pool, b)
             .await
             .unwrap(),
         1
@@ -792,7 +792,7 @@ async fn record_promotes_the_existing_buffer_retroactively() {
     assert_eq!(rec["scheduled_start"], s["buffer_start_time"]);
     assert_eq!(rec["provenance"]["lcn"], 7);
 
-    let session = api::repositories::livetv_sessions::get_by_session_id(&server.pool, sid)
+    let session = kobbler_db::repositories::livetv_sessions::get_by_session_id(&server.pool, sid)
         .await
         .unwrap()
         .unwrap();
@@ -828,9 +828,9 @@ async fn recording_a_programme_that_already_ended_does_not_schedule_the_end_in_t
     let channel = make_channel(&server.pool, tuner_id, 7, true).await;
 
     let now = OffsetDateTime::now_utc();
-    let stale = api::repositories::livetv_guide::upsert(
+    let stale = kobbler_db::repositories::livetv_guide::upsert(
         &server.pool,
-        api::repositories::livetv_guide::UpsertGuideEntry {
+        kobbler_db::repositories::livetv_guide::UpsertGuideEntry {
             channel_id: channel,
             start_time: now - time::Duration::minutes(90),
             end_time: now - time::Duration::minutes(30),
@@ -1101,9 +1101,9 @@ async fn the_boot_reconciler_releases_orphans_and_deletes_stray_buffers() {
     std::fs::create_dir_all(&stray).unwrap();
 
     let lease_id = Uuid::now_v7();
-    api::repositories::livetv_leases::create(
+    kobbler_db::repositories::livetv_leases::create(
         &server.pool,
-        api::repositories::livetv_leases::CreateLease {
+        kobbler_db::repositories::livetv_leases::CreateLease {
             id: lease_id,
             tuner_id,
             channel_id: channel,
@@ -1117,9 +1117,9 @@ async fn the_boot_reconciler_releases_orphans_and_deletes_stray_buffers() {
     )
     .await
     .unwrap();
-    api::repositories::livetv_sessions::create(
+    kobbler_db::repositories::livetv_sessions::create(
         &server.pool,
-        api::repositories::livetv_sessions::CreateSession {
+        kobbler_db::repositories::livetv_sessions::CreateSession {
             session_id: "orphan-session".to_string(),
             channel_id: channel,
             lease_id: Some(lease_id),
@@ -1141,7 +1141,7 @@ async fn the_boot_reconciler_releases_orphans_and_deletes_stray_buffers() {
     assert!(!stray.exists(), "a dir with no session row is disposable");
 
     assert!(
-        api::repositories::livetv_leases::list_active(&server.pool)
+        kobbler_db::repositories::livetv_leases::list_active(&server.pool)
             .await
             .unwrap()
             .is_empty()
@@ -1162,9 +1162,9 @@ async fn the_sweeper_keeps_live_recorded_and_in_flight_buffers_only() {
         dirs.insert(name, p);
     }
 
-    api::repositories::livetv_sessions::create(
+    kobbler_db::repositories::livetv_sessions::create(
         &server.pool,
-        api::repositories::livetv_sessions::CreateSession {
+        kobbler_db::repositories::livetv_sessions::CreateSession {
             session_id: "sweep-active".to_string(),
             channel_id: channel,
             lease_id: None,
@@ -1176,9 +1176,9 @@ async fn the_sweeper_keeps_live_recorded_and_in_flight_buffers_only() {
     .await
     .unwrap();
 
-    api::repositories::livetv_sessions::create(
+    kobbler_db::repositories::livetv_sessions::create(
         &server.pool,
-        api::repositories::livetv_sessions::CreateSession {
+        kobbler_db::repositories::livetv_sessions::CreateSession {
             session_id: "sweep-recorded".to_string(),
             channel_id: channel,
             lease_id: None,
@@ -1189,9 +1189,9 @@ async fn the_sweeper_keeps_live_recorded_and_in_flight_buffers_only() {
     )
     .await
     .unwrap();
-    let recording = api::repositories::livetv_recordings::create(
+    let recording = kobbler_db::repositories::livetv_recordings::create(
         &server.pool,
-        api::repositories::livetv_recordings::CreateRecording {
+        kobbler_db::repositories::livetv_recordings::CreateRecording {
             channel_id: channel,
             guide_id: None,
             series_rule_id: None,
@@ -1216,10 +1216,14 @@ async fn the_sweeper_keeps_live_recorded_and_in_flight_buffers_only() {
     )
     .await
     .unwrap();
-    api::repositories::livetv_sessions::set_recording(&server.pool, "sweep-recorded", recording.id)
-        .await
-        .unwrap();
-    api::repositories::livetv_sessions::end(&server.pool, "sweep-recorded")
+    kobbler_db::repositories::livetv_sessions::set_recording(
+        &server.pool,
+        "sweep-recorded",
+        recording.id,
+    )
+    .await
+    .unwrap();
+    kobbler_db::repositories::livetv_sessions::end(&server.pool, "sweep-recorded")
         .await
         .unwrap();
 
@@ -1332,7 +1336,7 @@ async fn asap_playback_against_a_real_hdhomerun() {
         };
         let t0 = std::time::Instant::now();
         let opened = api::livetv::tuner_source::open_first(
-            &api::http::new_client(),
+            &kobbler_core::http::new_client(),
             &[candidate],
             api::livetv::tuner_source::FIRST_BYTE_DEADLINE,
             &tokio_util::sync::CancellationToken::new(),

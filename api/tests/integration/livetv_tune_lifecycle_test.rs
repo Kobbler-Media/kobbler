@@ -19,7 +19,7 @@ use uuid::Uuid;
 
 use crate::common::*;
 use api::livetv::live_session;
-use api::repositories::{livetv_channels, livetv_tuners};
+use kobbler_db::repositories::{livetv_channels, livetv_tuners};
 
 const CLIP: &[u8] = include_bytes!("../fixtures/livetv/clip.ts");
 /// Six seconds of H.264/AC-3 whose audio frames straddle PES packets, so a tune opens

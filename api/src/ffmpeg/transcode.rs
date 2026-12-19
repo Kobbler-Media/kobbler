@@ -135,7 +135,7 @@ pub struct HybridProbeInfo {
     pub video_level: Option<u32>,
     pub audio_tracks: Vec<HybridAudioTrack>,
     #[serde(default)]
-    pub chapters: Vec<crate::media_types::ChapterResponse>,
+    pub chapters: Vec<kobbler_db::media_types::ChapterResponse>,
 }
 
 #[derive(Serialize, Deserialize)]
@@ -240,7 +240,7 @@ impl HybridProbeInfo {
             chapters: ctx
                 .chapters()
                 .enumerate()
-                .map(|(i, ch)| crate::media_types::ChapterResponse {
+                .map(|(i, ch)| kobbler_db::media_types::ChapterResponse {
                     index: i as i32,
                     title: ch.title(),
                     start_seconds: ch.start_secs(),
@@ -280,7 +280,7 @@ pub struct TranscodeProcess {
 
 pub(crate) enum TranscodeBackend {
     Session {
-        session: crate::blocking_drop::BlockingDrop<kob_ffmpeg::session::TranscodeSession>,
+        session: kobbler_core::blocking_drop::BlockingDrop<kob_ffmpeg::session::TranscodeSession>,
     },
     /// kob-ffmpeg in `spawn_blocking` with `CancellationToken`.
     /// Used for IPTV live transcoding where input comes via custom I/O (pipe),
@@ -432,7 +432,7 @@ impl TranscodeProcess {
 
         Ok(Self {
             backend: TranscodeBackend::Session {
-                session: crate::blocking_drop::BlockingDrop::new(session),
+                session: kobbler_core::blocking_drop::BlockingDrop::new(session),
             },
             segment_dir,
             playlist_path,
@@ -537,7 +537,7 @@ impl TranscodeProcess {
 
         Ok(Self {
             backend: TranscodeBackend::Session {
-                session: crate::blocking_drop::BlockingDrop::new(session),
+                session: kobbler_core::blocking_drop::BlockingDrop::new(session),
             },
             segment_dir,
             playlist_path,
@@ -849,7 +849,7 @@ pub async fn extract_all_subtitles(
 
 pub async fn measure_loudness(
     input: &Path,
-) -> Result<Vec<crate::loudness::TrackLoudness>, TranscodeError> {
+) -> Result<Vec<kobbler_db::loudness::TrackLoudness>, TranscodeError> {
     let path = input.to_owned();
     tokio::task::spawn_blocking(
         move || match kob_ffmpeg::audio::measure_loudness(&path, None) {

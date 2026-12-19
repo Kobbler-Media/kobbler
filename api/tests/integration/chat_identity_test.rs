@@ -2,7 +2,7 @@ use crate::common::*;
 use api::chatbot::identity::{
     self, ChatSender, PAIRING_RATE_LIMIT, ROLE_ADMIN, ROLE_CONTRIBUTOR, ROLE_VIEWER, Resolution,
 };
-use api::repositories::chat_identities;
+use kobbler_db::repositories::chat_identities;
 use reqwest::StatusCode;
 use serde_json::{Value, json};
 use uuid::Uuid;
@@ -870,9 +870,9 @@ async fn wanting_a_book_attributes_the_attempt_to_the_caller() {
         .and_then(|s| Uuid::parse_str(s).ok())
         .expect("book id");
 
-    let attempt_id = api::repositories::wanted_attempts::create(
+    let attempt_id = kobbler_db::repositories::wanted_attempts::create(
         &server.pool,
-        api::repositories::wanted_attempts::WantedAttemptInput {
+        kobbler_db::repositories::wanted_attempts::WantedAttemptInput {
             book_id: Some(book_id),
             source: "indexer".to_string(),
             status: "downloading".to_string(),
@@ -891,9 +891,10 @@ async fn wanting_a_book_attributes_the_attempt_to_the_caller() {
             .expect("query");
     assert_eq!(stored, Some(user_id));
 
-    let requester = api::repositories::wanted_attempts::latest_requester(&server.pool, book_id)
-        .await
-        .expect("query");
+    let requester =
+        kobbler_db::repositories::wanted_attempts::latest_requester(&server.pool, book_id)
+            .await
+            .expect("query");
     assert_eq!(
         requester,
         Some(user_id),
@@ -970,7 +971,7 @@ async fn queueing_a_release_records_who_asked() {
     assert_eq!(attributed, Some(her_id));
 
     assert_eq!(
-        api::repositories::wanted_attempts::latest_requester(&server.pool, book_id)
+        kobbler_db::repositories::wanted_attempts::latest_requester(&server.pool, book_id)
             .await
             .expect("query"),
         Some(her_id)

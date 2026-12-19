@@ -17,19 +17,8 @@ use uuid::Uuid;
 use tracing::warn;
 
 use crate::AppState;
-use crate::LibraryEvent;
-use crate::file_link_mode::{AcquireQuery, FileLinkMode};
-use crate::images::{self, ImageEntry, endpoint_url};
-use crate::kids::Title;
 use crate::kobload::CreateDownloadRequest as KobloadDownloadRequest;
 use crate::library_delete::{FileFate, Outcome, delete_title};
-use crate::release_dates;
-use crate::release_dates::RegionalReleaseDates;
-use crate::repositories::storage_usage::{LibraryKind, StorageUsage};
-use crate::repositories::{
-    PaginationDirection, audio_tracks, external_subtitles, listed_lengths, media_roots,
-    movie_files, movie_watch_states, movies, storage_usage, subtitle_tracks, wanted_attempts,
-};
 use crate::routes::admin::file_copy::{flatten_quality, release_title};
 use crate::routes::helpers::build_kobload_client;
 use crate::routes::library::helpers::{NameCursor, encode_name_cursor, paginated_window};
@@ -37,6 +26,18 @@ use crate::routes::library::list_page::ListPage;
 use crate::routes::library::types::PaginatedResponse;
 use crate::routes::{AuthUser, PlaybackAuth};
 use crate::streaming::language::{Named, named};
+use kobbler_core::events::LibraryEvent;
+use kobbler_core::file_link_mode::{AcquireQuery, FileLinkMode};
+use kobbler_core::release_dates;
+use kobbler_core::release_dates::RegionalReleaseDates;
+use kobbler_db::images;
+use kobbler_db::images::{ImageEntry, endpoint_url};
+use kobbler_db::kids::Title;
+use kobbler_db::repositories::storage_usage::{LibraryKind, StorageUsage};
+use kobbler_db::repositories::{
+    PaginationDirection, audio_tracks, external_subtitles, listed_lengths, media_roots,
+    movie_files, movie_watch_states, movies, storage_usage, subtitle_tracks, wanted_attempts,
+};
 
 // =============================================================================
 // Error Type
@@ -61,11 +62,13 @@ impl IntoResponse for AppError {
     }
 }
 
-impl From<crate::kids::Hidden> for AppError {
-    fn from(hidden: crate::kids::Hidden) -> Self {
+impl From<kobbler_db::kids::Hidden> for AppError {
+    fn from(hidden: kobbler_db::kids::Hidden) -> Self {
         match hidden {
-            crate::kids::Hidden::Blocked(missing) => AppError::NotFound(missing.into()),
-            crate::kids::Hidden::Db(e) => AppError::Internal(format!("Failed to check title: {e}")),
+            kobbler_db::kids::Hidden::Blocked(missing) => AppError::NotFound(missing.into()),
+            kobbler_db::kids::Hidden::Db(e) => {
+                AppError::Internal(format!("Failed to check title: {e}"))
+            }
         }
     }
 }
@@ -152,7 +155,7 @@ struct MovieDetailResponse {
     content_rating: Option<String>,
     kids_override: Option<bool>,
     kids_allowed: bool,
-    #[serde(with = "crate::serde_date::option_date")]
+    #[serde(with = "kobbler_core::serde_date::option_date")]
     release_date: Option<time::Date>,
     release_dates: Option<RegionalReleaseDates>,
     is_released: Option<bool>,
@@ -193,7 +196,7 @@ pub struct CreateMovieRequest {
     pub rating: Option<f64>,
     pub rating_count: Option<i32>,
     pub content_rating: Option<String>,
-    #[serde(default, with = "crate::serde_date::option_date")]
+    #[serde(default, with = "kobbler_core::serde_date::option_date")]
     pub release_date: Option<time::Date>,
     pub is_released: Option<bool>,
     pub quality_profile_id: Option<Uuid>,
@@ -205,7 +208,7 @@ pub struct CreateMovieRequest {
 pub struct UpdateMovieRequest {
     /// Whether a Kids profile may see this title regardless of its rating; `null` defers
     /// to the rating again. Admin only.
-    #[serde(default, deserialize_with = "crate::serde_patch::double_option")]
+    #[serde(default, deserialize_with = "kobbler_core::serde_patch::double_option")]
     pub kids_override: Option<Option<bool>>,
     pub title: Option<String>,
     pub sort_title: Option<String>,
@@ -222,7 +225,7 @@ pub struct UpdateMovieRequest {
     pub rating: Option<f64>,
     pub rating_count: Option<i32>,
     pub content_rating: Option<String>,
-    #[serde(default, with = "crate::serde_date::option_date")]
+    #[serde(default, with = "kobbler_core::serde_date::option_date")]
     pub release_date: Option<time::Date>,
     pub is_released: Option<bool>,
     pub quality_profile_id: Option<Option<Uuid>>,
@@ -703,7 +706,7 @@ pub async fn get_movie(
         response.watch_position_seconds = ws.position_seconds;
     }
     response.in_watchlist =
-        crate::repositories::watchlist::contains(&state.pool, auth.user_id, "movie", id)
+        kobbler_db::repositories::watchlist::contains(&state.pool, auth.user_id, "movie", id)
             .await
             .unwrap_or(false);
 
@@ -912,7 +915,7 @@ pub async fn list_movie_files(
     auth: AuthUser,
     Path(id): Path<Uuid>,
 ) -> Result<impl IntoResponse, AppError> {
-    crate::kids::require_visible(&state.pool, auth.is_kids, Title::Movie(id)).await?;
+    kobbler_db::kids::require_visible(&state.pool, auth.is_kids, Title::Movie(id)).await?;
     let files = movie_files::list_by_movie(&state.pool, id)
         .await
         .map_err(|e| AppError::Internal(format!("Failed to list movie files: {e}")))?;
@@ -995,7 +998,7 @@ pub async fn add_movie_file(
     let replaced = movie_files::delete_other_files_for_movie(&state.pool, movie_id, file_id)
         .await
         .unwrap_or_default();
-    crate::repositories::cleanup_replaced_files(&replaced).await;
+    kobbler_db::repositories::cleanup_replaced_files(&replaced).await;
 
     // Enqueue media probe job to populate video metadata via ffprobe
     let probe_display = crate::queue::fetch_job_display(&state.pool, "movie_file", file_id).await;
@@ -1056,8 +1059,8 @@ pub async fn delete_movie_file(
         .send(LibraryEvent::movie_updated(file.movie_id));
 
     // Best-effort cleanup of physical file, thumbnails, and per-file media_cache
-    crate::repositories::cleanup_replaced_files(&[file.file_path]).await;
-    crate::repositories::cleanup_thumbnail_dir(&state.config.storage_root, path.file_id).await;
+    kobbler_db::repositories::cleanup_replaced_files(&[file.file_path]).await;
+    kobbler_db::repositories::cleanup_thumbnail_dir(&state.config.storage_root, path.file_id).await;
     if let Err(e) =
         crate::media_cache::remove_per_file(&state.config.storage_root, path.file_id).await
     {
@@ -1219,7 +1222,7 @@ pub async fn get_watch_state(
     auth: PlaybackAuth,
     Path(id): Path<Uuid>,
 ) -> Result<impl IntoResponse, AppError> {
-    crate::kids::require_visible(&state.pool, auth.is_kids, Title::Movie(id)).await?;
+    kobbler_db::kids::require_visible(&state.pool, auth.is_kids, Title::Movie(id)).await?;
     let user_id = auth.user_id;
 
     let ws = movie_watch_states::get(&state.pool, id, user_id)
@@ -1371,9 +1374,9 @@ pub async fn upload_poster(
         .map_err(|e| AppError::Internal(format!("Failed to get movie: {e}")))?
         .ok_or_else(|| AppError::NotFound("Movie not found".into()))?;
 
-    crate::images::save_image_bytes(
+    kobbler_db::images::save_image_bytes(
         &state.config.storage_root,
-        crate::images::ImageType::MoviePoster,
+        kobbler_db::images::ImageType::MoviePoster,
         id,
         &body,
     )
@@ -1431,9 +1434,9 @@ pub async fn upload_backdrop(
         .map_err(|e| AppError::Internal(format!("Failed to get movie: {e}")))?
         .ok_or_else(|| AppError::NotFound("Movie not found".into()))?;
 
-    crate::images::save_image_bytes(
+    kobbler_db::images::save_image_bytes(
         &state.config.storage_root,
-        crate::images::ImageType::MovieBackdrop,
+        kobbler_db::images::ImageType::MovieBackdrop,
         id,
         &body,
     )
@@ -1605,7 +1608,9 @@ pub async fn available_letters(
     };
 
     // The index knows neither the Kids rule nor genres; only the bare bar can come from it.
-    if filters.kids_only || crate::repositories::genre_filter(filters.genre.as_deref()).is_some() {
+    if filters.kids_only
+        || kobbler_db::repositories::genre_filter(filters.genre.as_deref()).is_some()
+    {
         return Ok(Json(AvailableLettersResponse {
             letters: from_sql().await?,
         }));
@@ -1676,7 +1681,7 @@ pub async fn get_movie_tracks(
         .await
         .map_err(|e| AppError::Internal(format!("Failed to get movie: {e}")))?
         .ok_or_else(|| AppError::NotFound("Movie not found".into()))?;
-    crate::kids::require_visible(&state.pool, auth.is_kids, Title::Movie(movie_id)).await?;
+    kobbler_db::kids::require_visible(&state.pool, auth.is_kids, Title::Movie(movie_id)).await?;
 
     let files = movie_files::list_by_movie(&state.pool, movie_id)
         .await
@@ -1797,7 +1802,7 @@ pub async fn search_movie_releases(
     Query(query): Query<MovieReleasesQuery>,
 ) -> impl IntoResponse {
     if let Err(hidden) =
-        crate::kids::require_visible(&state.pool, auth.is_kids, Title::Movie(id)).await
+        kobbler_db::kids::require_visible(&state.pool, auth.is_kids, Title::Movie(id)).await
     {
         return hidden.into_response();
     }
@@ -1972,7 +1977,7 @@ pub async fn queue_movie_release(
         payload.source.clone()
     };
 
-    let metadata = crate::file_link_mode::tag_metadata(
+    let metadata = kobbler_core::file_link_mode::tag_metadata(
         json!({
             "movie_id": id,
             "source_type": "movie",

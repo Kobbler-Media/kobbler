@@ -6,8 +6,8 @@
 use crate::convert::ConversionPipeline;
 use crate::jobs::worker::JobHandler;
 use crate::queue::{JobError, JobResult};
-use crate::repositories::{book_files, books, kindle};
 use async_trait::async_trait;
+use kobbler_db::repositories::{book_files, books, kindle};
 use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
 use sqlx::PgPool;

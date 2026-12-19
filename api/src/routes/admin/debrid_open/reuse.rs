@@ -1,8 +1,8 @@
 use crate::AppState;
 use crate::routes::admin::debrid_stream::StreamResolveBody;
-use crate::runtime_config::RuntimeConfig;
 use crate::streaming::decision::{ViewerPrefs, decide, preferred_audio};
 use crate::streaming::session::PlaybackSession;
+use kobbler_core::runtime_config::RuntimeConfig;
 
 /// Whether a repeat resolve of this release can be handed `session`: it plays exactly what
 /// opening the release afresh for this request would. Before the probe nothing is known to

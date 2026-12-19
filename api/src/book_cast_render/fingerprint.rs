@@ -2,7 +2,7 @@
 //! with what the cast says now: each voice reading in it, as the engine is
 //! asked for it, and who says which line how.
 
-use crate::repositories::book_cast_render::Fingerprint;
+use kobbler_db::repositories::book_cast_render::Fingerprint;
 use std::collections::{BTreeMap, HashMap};
 use std::iter::once;
 
@@ -12,9 +12,9 @@ use sha2::{Digest, Sha256};
 use uuid::Uuid;
 
 use crate::book_cast_vetting::{speaking, voice_for};
-use crate::repositories::book_cast_vetting::{CastVoice, VettingCharacter};
-use crate::repositories::book_casts::CastLine;
-use crate::repositories::user_voice_presets::UserVoicePreset;
+use kobbler_db::repositories::book_cast_vetting::{CastVoice, VettingCharacter};
+use kobbler_db::repositories::book_casts::CastLine;
+use kobbler_db::repositories::user_voice_presets::UserVoicePreset;
 
 pub struct Cast<'a> {
     pub characters: &'a [VettingCharacter],

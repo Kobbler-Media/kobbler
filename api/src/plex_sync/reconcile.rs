@@ -1,6 +1,6 @@
 //! Deciding, per title, what both sides should hold after a sync.
 
-use crate::repositories::plex_sync::WatchState;
+use kobbler_db::repositories::plex_sync::WatchState;
 use time::OffsetDateTime;
 
 #[derive(Debug, Clone, Copy)]

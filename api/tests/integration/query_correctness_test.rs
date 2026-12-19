@@ -403,9 +403,10 @@ async fn test_series_match_prefers_the_library_book_at_the_same_series_position(
     .await;
     add_to_series(&server, discovered, series, Some(2.0)).await;
 
-    let merged = api::repositories::books::match_series_discovered_to_library(&server.pool, series)
-        .await
-        .expect("match should succeed");
+    let merged =
+        kobbler_db::repositories::books::match_series_discovered_to_library(&server.pool, series)
+            .await
+            .expect("match should succeed");
     assert_eq!(merged, 1, "exactly one discovered row should be merged");
 
     assert_eq!(
@@ -465,7 +466,7 @@ async fn test_series_match_falls_back_to_the_oldest_library_book() {
     .await;
     add_to_series(&server, discovered, series, Some(3.0)).await;
 
-    api::repositories::books::match_series_discovered_to_library(&server.pool, series)
+    kobbler_db::repositories::books::match_series_discovered_to_library(&server.pool, series)
         .await
         .expect("match should succeed");
 
@@ -511,7 +512,7 @@ async fn test_series_want_prefers_the_most_permissive_author() {
         .unwrap();
     add_to_series(&server, book, series, Some(1.0)).await;
 
-    let inherited = api::repositories::authors::get_series_want(&server.pool, series)
+    let inherited = kobbler_db::repositories::authors::get_series_want(&server.pool, series)
         .await
         .expect("query should succeed")
         .expect("an author of this series wants something");
@@ -561,7 +562,7 @@ async fn test_series_want_breaks_mode_ties_on_earliest_start() {
         .unwrap();
     add_to_series(&server, book, series, Some(2.0)).await;
 
-    let inherited = api::repositories::authors::get_series_want(&server.pool, series)
+    let inherited = kobbler_db::repositories::authors::get_series_want(&server.pool, series)
         .await
         .unwrap()
         .expect("an author of this series wants something");
@@ -591,7 +592,7 @@ async fn test_find_author_by_name_returns_the_oldest_duplicate() {
     let newer = insert_author(&server, "John Smith", 1, None).await;
     let older = insert_author(&server, "John Smith", 30, None).await;
 
-    let found = api::repositories::authors::find_by_name(&server.pool, "john smith")
+    let found = kobbler_db::repositories::authors::find_by_name(&server.pool, "john smith")
         .await
         .expect("lookup should succeed")
         .expect("an author named John Smith exists");

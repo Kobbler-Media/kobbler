@@ -1,4 +1,4 @@
-use crate::repositories::tmdb_titles::ExportTitle;
+use kobbler_db::repositories::tmdb_titles::ExportTitle;
 use std::cmp::{Ordering, Reverse};
 use std::collections::BinaryHeap;
 
@@ -11,7 +11,7 @@ use tokio_util::io::StreamReader;
 use tokio_util::sync::CancellationToken;
 
 use crate::queue::{JobError, JobResult};
-use crate::repositories::tmdb_titles::TitleMedia;
+use kobbler_db::repositories::tmdb_titles::TitleMedia;
 
 pub const EXPORTS_URL: &str = "https://files.tmdb.org/p/exports";
 

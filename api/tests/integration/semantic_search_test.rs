@@ -885,7 +885,7 @@ async fn turning_it_off_removes_the_embedder_then_the_vectors() {
     meili_accepts_writes(&rig.meili, true).await;
     rig.server
         .runtime_config
-        .update(api::runtime_config::RuntimeConfigUpdate {
+        .update(kobbler_core::runtime_config::RuntimeConfigUpdate {
             semantic_search_enabled: Some(true),
             vision_service_url: Some(rig.embedder.uri()),
             ..Default::default()

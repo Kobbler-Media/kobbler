@@ -12,7 +12,7 @@ use std::path::{Path, PathBuf};
 use regex::Regex;
 use tracing::{debug, info, warn};
 
-use crate::repositories::audiobook_chapters::ChapterInput;
+use kobbler_db::repositories::audiobook_chapters::ChapterInput;
 
 use super::probe;
 
