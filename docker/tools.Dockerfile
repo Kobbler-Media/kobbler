@@ -48,12 +48,12 @@ RUN apt-get update && apt-get install -y \
         build-essential \
     && rm -rf /var/lib/apt/lists/*
 
-# Install Rust toolchain via rustup (sid's apt rust is older than our 1.99
+# Install Rust toolchain via rustup (sid's apt rust is older than our 1.100
 # rust-version requirement). Pin a known version so rebuilds are reproducible.
 ENV RUSTUP_HOME=/usr/local/rustup \
     CARGO_HOME=/usr/local/cargo \
     PATH=/usr/local/cargo/bin:$PATH \
-    RUST_VERSION=1.99.1
+    RUST_VERSION=1.100.1
 RUN curl -fsSL https://sh.rustup.rs | sh -s -- \
         --default-toolchain $RUST_VERSION --profile minimal -y \
     && rustc --version \
