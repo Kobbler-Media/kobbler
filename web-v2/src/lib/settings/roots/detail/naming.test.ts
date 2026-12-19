@@ -23,7 +23,7 @@ describe('renderTemplate', () => {
 	])('%s', (t, data, want) => expect(renderTemplate(t, data)).toBe(want));
 });
 
-// Expected paths match the server tests in api/src/media_root_naming.rs.
+// Expected paths match the server tests in crates/db/src/media_root_naming.rs.
 describe('previewSegments', () => {
 	it.each([
 		[

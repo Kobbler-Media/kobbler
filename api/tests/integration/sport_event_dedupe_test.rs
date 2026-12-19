@@ -6,9 +6,9 @@
 //!    (the tv_monitor reconciler's source) excludes episodes that have library files.
 
 use crate::common::*;
-use api::jobs::handlers::sport_event_dedupe::SportEventDedupeHandler;
-use api::queue::worker::JobHandler;
+use kobbler_db::queue::worker::JobHandler;
 use kobbler_db::repositories::tv_episodes;
+use kobbler_jobs::handlers::sport_event_dedupe::SportEventDedupeHandler;
 use serde_json::json;
 use tokio_util::sync::CancellationToken;
 use uuid::Uuid;

@@ -1,23 +1,26 @@
 #![recursion_limit = "512"]
 
 use api::admin_bootstrap::{self, Bootstrapped};
-use api::routes::kobo_handler::{DatabaseLogger, KobblerHandler};
-use api::search::{SearchBackend, SearchBackendChoice, SqlFallbackBackend};
-use api::watchdog::{self, IncidentLog, PollTracker, Watchdog};
-use api::watcher::{WatcherConfig, WatcherService};
 use api::{create_app_state, create_router, nats};
+use kobbler_acquire::watchdog;
+use kobbler_acquire::watchdog::{IncidentLog, PollTracker, Watchdog};
+use kobbler_acquire::watcher::{WatcherConfig, WatcherService};
 use kobbler_core::blob_storage::BlobStorage;
 use kobbler_core::config::Config;
 use kobbler_core::runtime_config::RuntimeConfigManager;
 use kobbler_db::db::{DbPool, connect, migrate};
 use kobbler_db::repositories;
+use kobbler_routes::kobo_handler::{DatabaseLogger, KobblerHandler};
+use kobbler_search::search::{SearchBackend, SearchBackendChoice, SqlFallbackBackend};
 use kobo_proxy::{ProxyConfig, run_proxy};
+use std::env;
+use std::net::SocketAddr;
 use std::path::Path;
 use std::sync::Arc;
-use std::{env, net::SocketAddr};
 use tower_http::trace::{DefaultOnResponse, OnResponse, TraceLayer};
 use tracing::{Level, error, info, span};
-use tracing_subscriber::{layer::SubscriberExt, util::SubscriberInitExt};
+use tracing_subscriber::layer::SubscriberExt;
+use tracing_subscriber::util::SubscriberInitExt;
 
 fn main() {
     let workers = std::thread::available_parallelism().map_or(4, |n| n.get());
@@ -109,7 +112,12 @@ async fn run(tracker: Arc<PollTracker>) {
                     "Dev mode: fresh database detected, restoring from {:?}",
                     snapshot_path
                 );
-                match api::backup::restore_backup(&pool, &config.storage_root, &snapshot_path).await
+                match kobbler_acquire::backup::restore_backup(
+                    &pool,
+                    &config.storage_root,
+                    &snapshot_path,
+                )
+                .await
                 {
                     Ok(stats) => {
                         info!(
@@ -164,14 +172,14 @@ async fn run(tracker: Arc<PollTracker>) {
     };
 
     // Initialize NATS (required for job processing)
-    let nats_client = match api::queue::connection::init_nats().await {
+    let nats_client = match kobbler_db::queue::connection::init_nats().await {
         Ok(client) => client,
         Err(err) => {
             error!("{err}");
             return;
         }
     };
-    let nats_state = api::queue::connection::NatsState::new(nats_client.clone());
+    let nats_state = kobbler_db::queue::connection::NatsState::new(nats_client.clone());
 
     // Initialize MeiliSearch + reindex check and detect hardware acceleration concurrently
     let rt_config = runtime_config.get().await;
@@ -212,7 +220,7 @@ async fn run(tracker: Arc<PollTracker>) {
             let backend: Arc<dyn SearchBackend> = Arc::new(meili_state);
             backend.set_semantic_enabled(semantic_search_enabled);
             let reindex_check =
-                api::search::check_reindex_needed(&pool_clone, backend.as_ref()).await;
+                kobbler_search::search::check_reindex_needed(&pool_clone, backend.as_ref()).await;
             if let Some(reason) = &reindex_check.reason {
                 info!("Search reindex needed: {}", reason);
             }
@@ -221,7 +229,7 @@ async fn run(tracker: Arc<PollTracker>) {
         },
         async {
             let (accel, caps, decoder_caps) =
-                api::ffmpeg::detect::resolve_hw_accel(&hw_preference).await;
+                kobbler_media::ffmpeg::detect::resolve_hw_accel(&hw_preference).await;
             info!("Hardware acceleration: {:?}", accel);
             (accel, caps, decoder_caps)
         }
@@ -338,31 +346,35 @@ async fn run(tracker: Arc<PollTracker>) {
         let state = state.clone();
         tokio::spawn(async move {
             let runtime = state.runtime_config.get().await;
-            let root = api::live_sessions::livetv::buffer_root(&state.config, &runtime);
+            let root = kobbler_app::live_sessions::livetv::buffer_root(&state.config, &runtime);
             if let Err(e) = tokio::fs::create_dir_all(&root).await {
                 error!("Live TV buffer root {} is unusable: {e}", root.display());
                 return;
             }
-            if let Err(e) = api::livetv::tuner_lease::reconcile_on_boot(&state.pool, &root).await {
+            if let Err(e) =
+                kobbler_livetv::livetv::tuner_lease::reconcile_on_boot(&state.pool, &root).await
+            {
                 error!("Live TV boot reconcile failed: {e}");
             }
             // Decision 13: a recording whose window is still open resumes by
             // appending a part; one whose window has closed is finished off.
             let publisher = state.nats.publisher();
-            if let Err(e) = api::livetv::recorder::reconcile_on_boot(&state.pool, publisher).await {
+            if let Err(e) =
+                kobbler_livetv::livetv::recorder::reconcile_on_boot(&state.pool, publisher).await
+            {
                 error!("Live TV recording reconcile failed: {e}");
             }
-            api::live_sessions::livetv::spawn_sweeper(state);
+            kobbler_app::live_sessions::livetv::spawn_sweeper(state);
         });
     }
 
     // One-shot, idempotent merge of duplicate sport-event rows (two TheSportsDB
     // event IDs for one race). Safe to run every boot — a no-op once canonicalized.
     {
-        use api::queue::JobContext;
+        use kobbler_db::queue::JobContext;
         let publisher = state.nats.publisher();
         let context = JobContext::new("Sport-event dedup on startup");
-        if let Err(e) = api::queue::enqueue(
+        if let Err(e) = kobbler_db::queue::enqueue(
             &pool,
             publisher,
             "sport_event_dedupe",
@@ -380,9 +392,9 @@ async fn run(tracker: Arc<PollTracker>) {
     // Build reader packs for books that predate them or this pack generation.
     // Idempotent: a no-op once every book's current pack exists.
     {
-        use api::queue::JobContext;
+        use kobbler_db::queue::JobContext;
         let context = JobContext::new("Preparing books for the app reader");
-        if let Err(e) = api::queue::enqueue(
+        if let Err(e) = kobbler_db::queue::enqueue(
             &pool,
             state.nats.publisher(),
             "reader_pack",
@@ -397,10 +409,10 @@ async fn run(tracker: Arc<PollTracker>) {
 
     // Trigger automatic reindex if needed (after workers are running)
     if needs_reindex {
-        use api::queue::JobContext;
+        use kobbler_db::queue::JobContext;
         let publisher = state.nats.publisher();
         let context = JobContext::new("Automatic search reindex on startup");
-        if let Err(e) = api::queue::enqueue(
+        if let Err(e) = kobbler_db::queue::enqueue(
             &pool,
             publisher,
             "search_reindex",
@@ -473,7 +485,7 @@ async fn run(tracker: Arc<PollTracker>) {
         let ws_broadcast = state.library_events.clone();
 
         tokio::spawn(async move {
-            api::kobload_bridge::run_kobload_bridge(runtime_config, ws_broadcast).await;
+            kobbler_acquire::kobload_bridge::run_kobload_bridge(runtime_config, ws_broadcast).await;
         });
 
         info!("Kobload SSE bridge started");
@@ -482,10 +494,10 @@ async fn run(tracker: Arc<PollTracker>) {
     // Start the chat watch subscriber (progress and completion messages into chat threads)
     {
         let rx = state.library_events.subscribe();
-        let dispatcher = api::chatbot::watches::WatchDispatcher::new(pool.clone());
+        let dispatcher = kobbler_chatbot::watches::WatchDispatcher::new(pool.clone());
 
         tokio::spawn(async move {
-            api::chatbot::watches::run_subscriber(dispatcher, rx).await;
+            kobbler_chatbot::watches::run_subscriber(dispatcher, rx).await;
         });
 
         info!("Chat watch subscriber started");
@@ -498,7 +510,7 @@ async fn run(tracker: Arc<PollTracker>) {
         let gateway_state = state.clone();
 
         tokio::spawn(async move {
-            api::chatbot::transport::discord_gateway::run(gateway_state).await;
+            kobbler_chatbot::transport::discord_gateway::run(gateway_state).await;
         });
 
         info!("Discord gateway listener started");
@@ -516,29 +528,46 @@ async fn run(tracker: Arc<PollTracker>) {
             kobbler_core::events::run_subscriber("search indexing", rx, async move |event| {
                 match event {
                     LibraryEvent::LibraryUpdated { book_id: Some(id) } => {
-                        api::queue::enqueue_book_index(&pool_clone, &nats_publisher, id).await;
+                        kobbler_db::queue::enqueue_book_index(&pool_clone, &nats_publisher, id)
+                            .await;
                     }
                     LibraryEvent::AuthorUpdated { author_id } => {
-                        api::queue::enqueue_author_index(&pool_clone, &nats_publisher, author_id)
-                            .await;
+                        kobbler_db::queue::enqueue_author_index(
+                            &pool_clone,
+                            &nats_publisher,
+                            author_id,
+                        )
+                        .await;
                     }
                     LibraryEvent::SeriesUpdated { series_id } => {
-                        api::queue::enqueue_series_index(&pool_clone, &nats_publisher, series_id)
-                            .await;
+                        kobbler_db::queue::enqueue_series_index(
+                            &pool_clone,
+                            &nats_publisher,
+                            series_id,
+                        )
+                        .await;
                     }
                     LibraryEvent::MovieUpdated { movie_id } => {
-                        api::queue::enqueue_movie_index(&pool_clone, &nats_publisher, movie_id)
-                            .await;
+                        kobbler_db::queue::enqueue_movie_index(
+                            &pool_clone,
+                            &nats_publisher,
+                            movie_id,
+                        )
+                        .await;
                     }
                     LibraryEvent::TvShowUpdated { show_id } => {
-                        api::queue::enqueue_tv_show_index(&pool_clone, &nats_publisher, show_id)
-                            .await;
+                        kobbler_db::queue::enqueue_tv_show_index(
+                            &pool_clone,
+                            &nats_publisher,
+                            show_id,
+                        )
+                        .await;
 
                         // Cascade: reindex all seasons and episodes for this show
                         // (show title may have changed, which affects their display_title).
                         // One batched job, not one job per child: a long-running show
                         // otherwise bursts hundreds of single-document writes at Meilisearch.
-                        api::queue::enqueue_tv_show_children_index(
+                        kobbler_db::queue::enqueue_tv_show_children_index(
                             &pool_clone,
                             &nats_publisher,
                             show_id,
@@ -546,7 +575,7 @@ async fn run(tracker: Arc<PollTracker>) {
                         .await;
                     }
                     LibraryEvent::TvSeasonUpdated { season_id } => {
-                        api::queue::enqueue_tv_season_index(
+                        kobbler_db::queue::enqueue_tv_season_index(
                             &pool_clone,
                             &nats_publisher,
                             season_id,
@@ -554,7 +583,7 @@ async fn run(tracker: Arc<PollTracker>) {
                         .await;
                     }
                     LibraryEvent::TvEpisodeUpdated { episode_id } => {
-                        api::queue::enqueue_tv_episode_index(
+                        kobbler_db::queue::enqueue_tv_episode_index(
                             &pool_clone,
                             &nats_publisher,
                             episode_id,
@@ -579,7 +608,7 @@ async fn run(tracker: Arc<PollTracker>) {
         let runtime_config_clone = state.runtime_config.clone();
 
         tokio::spawn(async move {
-            use api::notifications::{resolve_entity, translate_event};
+            use kobbler_acquire::notifications::{resolve_entity, translate_event};
 
             kobbler_core::events::run_subscriber("notification dispatcher", rx, async move |event| {
                 // Skip our own NotificationCreated events to avoid infinite loop
@@ -629,7 +658,7 @@ async fn run(tracker: Arc<PollTracker>) {
                             )),
                             _ => None,
                         });
-                        api::activity::record_activity(
+                        kobbler_acquire::activity::record_activity(
                             &pool_clone,
                             kind,
                             entity_type.as_deref(),
@@ -638,7 +667,7 @@ async fn run(tracker: Arc<PollTracker>) {
                             None,
                             image_url.as_deref(),
                             url.as_deref(),
-                            api::activity::requester_of(
+                            kobbler_acquire::activity::requester_of(
                                 &pool_clone,
                                 translated.entity_id,
                             )
@@ -668,9 +697,9 @@ async fn run(tracker: Arc<PollTracker>) {
                         details: resolved.as_ref().and_then(|r| r.details.clone()),
                     };
 
-                    if let Err(e) = api::notifications::in_app::notify_household(
+                    if let Err(e) = kobbler_acquire::notifications::in_app::notify_household(
                         &pool_clone,
-                        &api::notifications::in_app::InAppNotification {
+                        &kobbler_acquire::notifications::in_app::InAppNotification {
                             trigger: translated.trigger,
                             title: translated.title.clone(),
                             message: message.clone(),
@@ -710,12 +739,12 @@ async fn run(tracker: Arc<PollTracker>) {
                             "agent_id": agent.id,
                             "payload": payload,
                         });
-                        let context = api::queue::JobContext::new(format!(
+                        let context = kobbler_db::queue::JobContext::new(format!(
                             "Sending {} notification to {}",
                             trigger_str.as_str().unwrap_or("unknown"),
                             agent.name
                         ));
-                        if let Err(e) = api::queue::enqueue_routine(
+                        if let Err(e) = kobbler_db::queue::enqueue_routine(
                             &pool_clone,
                             &nats_publisher,
                             "notification_send",
@@ -766,20 +795,20 @@ async fn run(tracker: Arc<PollTracker>) {
         let reaper_state = state.clone();
         tokio::spawn(async move {
             let mut interval = tokio::time::interval(std::time::Duration::from_secs(30));
-            let max_idle_vod = api::playback::persist::VOD_IDLE_TTL;
+            let max_idle_vod = kobbler_app::playback::persist::VOD_IDLE_TTL;
             let max_idle_live = std::time::Duration::from_secs(30); // 30s for IPTV live
             let max_download_idle = std::time::Duration::from_secs(300); // 5 min for debrid downloads
             loop {
                 interval.tick().await;
 
                 // Clean up stale provider connection counters
-                api::iptv::provider_tracker::cleanup_stale();
+                kobbler_livetv::iptv::provider_tracker::cleanup_stale();
 
-                api::playback::stream_prewarm::sweep(&reaper_state).await;
+                kobbler_app::playback::stream_prewarm::sweep(&reaper_state).await;
 
-                api::playback::session_restore::park_idle(
+                kobbler_app::playback::session_restore::park_idle(
                     &reaper_state,
-                    api::playback::persist::TRANSCODE_IDLE,
+                    kobbler_app::playback::persist::TRANSCODE_IDLE,
                 )
                 .await;
 
@@ -833,7 +862,7 @@ async fn run(tracker: Arc<PollTracker>) {
                         }
                         // For IPTV live sessions: release provider connection
                         if let Some(provider_id) = session.provider_id {
-                            api::iptv::provider_tracker::release(provider_id);
+                            kobbler_livetv::iptv::provider_tracker::release(provider_id);
                             live_streams.remove(&session.file_id);
                             tracing::info!(
                                 session_id = %id,
@@ -844,12 +873,13 @@ async fn run(tracker: Arc<PollTracker>) {
                         let dir = session.segment_dir().to_path_buf();
                         session.kill_all_transcodes().await;
                         // Enqueue background cleanup job
-                        let payload = api::queue::payloads::SessionCleanupPayload {
+                        let payload = kobbler_db::queue::payloads::SessionCleanupPayload {
                             dir: dir.to_string_lossy().to_string(),
                         };
-                        let context =
-                            api::queue::JobContext::new("Cleaning up expired playback session");
-                        if let Err(e) = api::queue::enqueue_routine(
+                        let context = kobbler_db::queue::JobContext::new(
+                            "Cleaning up expired playback session",
+                        );
+                        if let Err(e) = kobbler_db::queue::enqueue_routine(
                             &reaper_pool,
                             &reaper_nats,
                             "session_cleanup",
@@ -872,7 +902,7 @@ async fn run(tracker: Arc<PollTracker>) {
         info!("Playback session reaper started");
     }
 
-    tokio::spawn(api::playback::persist::run_snapshots(state.clone()));
+    tokio::spawn(kobbler_app::playback::persist::run_snapshots(state.clone()));
     {
         // A restart's sessions are rebuilt from their last snapshot; take one on the way out
         // so it is the position the player was at, not up to a snapshot interval before.
@@ -887,7 +917,7 @@ async fn run(tracker: Arc<PollTracker>) {
                 _ = term.recv() => {}
                 _ = tokio::signal::ctrl_c() => {}
             }
-            api::playback::persist::flush(&state).await;
+            kobbler_app::playback::persist::flush(&state).await;
             info!("Saved playback sessions, exiting");
             std::process::exit(0);
         });

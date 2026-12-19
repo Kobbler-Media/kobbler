@@ -4,15 +4,15 @@
 use crate::common::debrid_rig::*;
 use crate::common::debrid_upstream::UpstreamPlan;
 use crate::common::*;
-use api::embedding::{EMBED_DIM, EMBED_MODEL};
-use api::media_cache::Branch;
-use api::media_cache::episode_cache::{MediaKind, episode_cache_dir};
-use api::media_cache::readers::read_manifest_at;
-use api::media_cache::writers::{
-    ArtefactInfo, new_manifest_at, write_manifest_at, write_sidecar_at,
-};
 use kobbler_core::runtime_config::RuntimeConfigUpdate;
 use kobbler_db::repositories::{debrid_files, tv_episode_files};
+use kobbler_media::embedding::{EMBED_DIM, EMBED_MODEL};
+use kobbler_media::media_cache::Branch;
+use kobbler_media::media_cache::episode_cache::{MediaKind, episode_cache_dir};
+use kobbler_media::media_cache::readers::read_manifest_at;
+use kobbler_media::media_cache::writers::{
+    ArtefactInfo, new_manifest_at, write_manifest_at, write_sidecar_at,
+};
 use serde_json::{Value, json};
 use std::path::Path;
 use uuid::Uuid;
@@ -120,7 +120,8 @@ async fn each_episode_of_a_season_pack_keeps_its_own_seek_thumbnails() {
 
     let thumbnails = |file: &Path| {
         std::fs::read_to_string(
-            api::media_cache::debrid_file_cache_dir(file).join("trickplay/thumbnails.vtt"),
+            kobbler_media::media_cache::debrid_file_cache_dir(file)
+                .join("trickplay/thumbnails.vtt"),
         )
         .unwrap_or_default()
     };
@@ -486,7 +487,7 @@ async fn agg_library_season(server: &TestServer) -> Vec<Uuid> {
         tv_episode_files::set_media_cache_version(
             &server.pool,
             file_id,
-            api::media_cache::PIPELINE_VERSION,
+            kobbler_media::media_cache::PIPELINE_VERSION,
         )
         .await
         .unwrap();
@@ -498,9 +499,9 @@ async fn agg_library_season(server: &TestServer) -> Vec<Uuid> {
         );
         files.push(file_id);
     }
-    use api::queue::worker::JobHandler;
+    use kobbler_db::queue::worker::JobHandler;
     let (library_events, _) = tokio::sync::broadcast::channel(16);
-    api::jobs::handlers::skip_detect::SkipDetectHandler::new(
+    kobbler_jobs::handlers::skip_detect::SkipDetectHandler::new(
         server.pool.clone(),
         server.nats_publisher.clone(),
         server.runtime_config.clone(),
@@ -716,7 +717,7 @@ async fn chapter_agreement(server: &TestServer, column: &str, id: Uuid) -> Vec<O
 /// or a debrid download: an "End Credits" chapter where the picture fades out agrees.
 #[tokio::test]
 async fn a_movies_chapters_weigh_in_on_its_credits_in_the_library_and_from_debrid() {
-    use api::queue::worker::JobHandler;
+    use kobbler_db::queue::worker::JobHandler;
     use kobbler_db::repositories::{movie_files, video_chapters};
     let server = TestServer::start_api_only().await;
     analysis_off(&server).await;
@@ -764,7 +765,7 @@ async fn a_movies_chapters_weigh_in_on_its_credits_in_the_library_and_from_debri
         &MediaKind::Movie { movie_id: movie },
     ));
     let (library_events, _) = tokio::sync::broadcast::channel(16);
-    api::jobs::handlers::skip_detect::SkipDetectHandler::new(
+    kobbler_jobs::handlers::skip_detect::SkipDetectHandler::new(
         server.pool.clone(),
         server.nats_publisher.clone(),
         server.runtime_config.clone(),

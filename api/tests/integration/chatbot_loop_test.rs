@@ -7,8 +7,9 @@
 //! The LLM is mocked. Nothing in this file may depend on the GPU box.
 
 use crate::common::*;
-use api::chatbot::store::{self, Step, TRANSPORT_WEB};
-use api::llm::ChatMessage;
+use kobbler_chatbot::store;
+use kobbler_chatbot::store::{Step, TRANSPORT_WEB};
+use kobbler_metadata::llm::ChatMessage;
 use reqwest::StatusCode;
 use serde_json::{Value, json};
 use wiremock::matchers::{method, path};
@@ -502,15 +503,16 @@ async fn an_error_event_fails_the_completion_even_when_done_follows() {
         json!({"error": {"message": "upstream exploded", "type": "upstream_error", "code": 502}}),
     ]))
     .await;
-    let cfg = api::llm::LlmConfig {
+    let cfg = kobbler_metadata::llm::LlmConfig {
         base_url: format!("{}/v1", llm.uri()),
         api_key: Some("test-key".into()),
         model: "mock-model".into(),
         is_koblem: false,
-        thinking: api::llm::ThinkingLevel::Off,
+        thinking: kobbler_metadata::llm::ThinkingLevel::Off,
     };
 
-    let result = api::llm::complete(&cfg, &[ChatMessage::user("hi")], &[], |_| async {}).await;
+    let result =
+        kobbler_metadata::llm::complete(&cfg, &[ChatMessage::user("hi")], &[], |_| async {}).await;
 
     let err = result.expect_err("an error event is a failed completion");
     assert!(err.contains("upstream exploded"), "{err}");

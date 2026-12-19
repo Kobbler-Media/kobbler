@@ -529,7 +529,7 @@
   let showUpNext = $state(false);
   let upNextDismissed = $state(false);
 
-  // Cross-device handoff (see api/src/watch_handoff.rs). Paused here, carried on
+  // Cross-device handoff (see crates/app/src/watch_handoff.rs). Paused here, carried on
   // elsewhere, come back: offer to follow the other device instead of letting
   // this player write its stale position back over the newer one. While an
   // offer is open this player saves nothing.
@@ -1957,7 +1957,7 @@
   }
 
   // Map a backend `X-Stream-Error` code to a user-facing message. Stable
-  // codes come from `error_response()` in api/src/routes/admin/streaming.rs.
+  // codes come from `error_response()` in crates/app/src/playback/streaming.rs.
   function mapStreamError(code: string, fallback: string): string {
     switch (code) {
       case 'transcode_stalled':

@@ -49,13 +49,13 @@ async fn serve(sidecars: bool, enabled: bool) -> Harness {
     std::fs::write(&path, FIXTURE).expect("write fixture");
 
     let session_id = Uuid::new_v4();
-    let mut session = api::streaming::session::PlaybackSession::test_direct_play(
+    let mut session = kobbler_media::streaming::session::PlaybackSession::test_direct_play(
         session_id,
         Uuid::new_v4(),
         path.clone(),
     );
     if sidecars {
-        session.subtitle_files = vec![api::streaming::session::SubtitleFile {
+        session.subtitle_files = vec![kobbler_media::streaming::session::SubtitleFile {
             track_id: Uuid::new_v4(),
             stream_index: 2,
             codec: "subrip".into(),

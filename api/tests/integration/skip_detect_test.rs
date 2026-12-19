@@ -1,9 +1,11 @@
-use api::skip_detect::{
+use kobbler_media::skip_detect::chromaprint::{Fingerprint, find_matching_regions};
+use kobbler_media::skip_detect::fusion::score_candidates;
+use kobbler_media::skip_detect::vision::{
+    cluster_consistency, cosine_similarity, find_cluster_break,
+};
+use kobbler_media::skip_detect::{
     AudioProfile, BoundaryMatch, Candidate, CandidateSignals, DetectedSegment, MIN_MATCH_DURATION,
     SegmentType,
-    chromaprint::{Fingerprint, find_matching_regions},
-    fusion::score_candidates,
-    vision::{cluster_consistency, cosine_similarity, find_cluster_break},
 };
 
 // =============================================================================

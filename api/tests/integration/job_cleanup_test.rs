@@ -37,7 +37,7 @@ async fn test_cleanup_skips_pending_jobs_with_active_type() {
     let server = TestServer::start_api_only().await;
 
     // Create old pending jobs of type "media_probe"
-    let old_pending = api::queue::enqueue(
+    let old_pending = kobbler_db::queue::enqueue(
         &server.pool,
         &server.nats_publisher,
         "media_probe",
@@ -55,7 +55,7 @@ async fn test_cleanup_skips_pending_jobs_with_active_type() {
         .unwrap();
 
     // Create a running job of the SAME type — this should protect the pending one
-    let running_job = api::queue::enqueue(
+    let running_job = kobbler_db::queue::enqueue(
         &server.pool,
         &server.nats_publisher,
         "media_probe",
@@ -96,7 +96,7 @@ async fn test_cleanup_skips_pending_jobs_with_recent_completions() {
     let server = TestServer::start_api_only().await;
 
     // Create old pending jobs of type "media_probe"
-    let old_pending = api::queue::enqueue(
+    let old_pending = kobbler_db::queue::enqueue(
         &server.pool,
         &server.nats_publisher,
         "media_probe",
@@ -112,7 +112,7 @@ async fn test_cleanup_skips_pending_jobs_with_recent_completions() {
         .unwrap();
 
     // Create a recently completed job of the SAME type — this should also protect
-    let completed_job = api::queue::enqueue(
+    let completed_job = kobbler_db::queue::enqueue(
         &server.pool,
         &server.nats_publisher,
         "media_probe",
@@ -147,7 +147,7 @@ async fn test_cleanup_kills_truly_stale_pending_jobs() {
     let server = TestServer::start_api_only().await;
 
     // Create old pending jobs of type "stale_type" with no activity
-    let stale_job = api::queue::enqueue(
+    let stale_job = kobbler_db::queue::enqueue(
         &server.pool,
         &server.nats_publisher,
         "stale_type",
@@ -190,7 +190,7 @@ async fn test_cleanup_deletes_old_completed_jobs() {
     let server = TestServer::start_api_only().await;
 
     // Create a completed job older than 90 days
-    let old_job = api::queue::enqueue(
+    let old_job = kobbler_db::queue::enqueue(
         &server.pool,
         &server.nats_publisher,
         "old_type",
@@ -208,7 +208,7 @@ async fn test_cleanup_deletes_old_completed_jobs() {
     .unwrap();
 
     // Create a recent completed job (should survive)
-    let recent_job = api::queue::enqueue(
+    let recent_job = kobbler_db::queue::enqueue(
         &server.pool,
         &server.nats_publisher,
         "recent_type",
@@ -256,7 +256,7 @@ async fn test_reset_orphaned_running_jobs_marks_stale_as_failed() {
     let db = nats_jobs::JobStatusDb::new(server.pool.clone());
 
     // Create a running job and backdate its updated_at past the threshold
-    let stale_running = api::queue::enqueue(
+    let stale_running = kobbler_db::queue::enqueue(
         &server.pool,
         &server.nats_publisher,
         "media_probe",
@@ -295,7 +295,7 @@ async fn test_reset_orphaned_running_jobs_skips_recent() {
     let db = nats_jobs::JobStatusDb::new(server.pool.clone());
 
     // Create a running job with a recent updated_at (still actively processing)
-    let active_running = api::queue::enqueue(
+    let active_running = kobbler_db::queue::enqueue(
         &server.pool,
         &server.nats_publisher,
         "media_probe",
@@ -330,7 +330,7 @@ async fn test_startup_reset_running_to_failed() {
     let server = TestServer::start_api_only().await;
 
     // Create jobs in various states
-    let running_job = api::queue::enqueue(
+    let running_job = kobbler_db::queue::enqueue(
         &server.pool,
         &server.nats_publisher,
         "media_probe",
@@ -345,7 +345,7 @@ async fn test_startup_reset_running_to_failed() {
         .await
         .unwrap();
 
-    let pending_job = api::queue::enqueue(
+    let pending_job = kobbler_db::queue::enqueue(
         &server.pool,
         &server.nats_publisher,
         "media_probe",
@@ -355,7 +355,7 @@ async fn test_startup_reset_running_to_failed() {
     .await
     .unwrap();
 
-    let completed_job = api::queue::enqueue(
+    let completed_job = kobbler_db::queue::enqueue(
         &server.pool,
         &server.nats_publisher,
         "media_probe",
@@ -431,7 +431,7 @@ async fn test_bulk_backlog_survives_cleanup() {
     // Simulate a bulk import: 20 pending media_probe jobs, some old
     let mut job_ids = Vec::new();
     for i in 0..20 {
-        let job_id = api::queue::enqueue(
+        let job_id = kobbler_db::queue::enqueue(
             &server.pool,
             &server.nats_publisher,
             "media_probe",
@@ -489,7 +489,7 @@ async fn test_cleanup_skips_when_recent_pending_jobs_exist() {
     let server = TestServer::start_api_only().await;
 
     // Create an old pending job (>24h) — would normally be cleaned up
-    let old_pending = api::queue::enqueue(
+    let old_pending = kobbler_db::queue::enqueue(
         &server.pool,
         &server.nats_publisher,
         "media_probe",
@@ -505,7 +505,7 @@ async fn test_cleanup_skips_when_recent_pending_jobs_exist() {
         .unwrap();
 
     // Create a recent pending job of the SAME type (< 4h old) — should protect entire type
-    let _recent_pending = api::queue::enqueue(
+    let _recent_pending = kobbler_db::queue::enqueue(
         &server.pool,
         &server.nats_publisher,
         "media_probe",
@@ -546,7 +546,7 @@ async fn test_enqueue_routine_skips_duplicate_active_jobs() {
     let server = TestServer::start_api_only().await;
 
     // First enqueue should succeed
-    let result1 = api::queue::enqueue_routine(
+    let result1 = kobbler_db::queue::enqueue_routine(
         &server.pool,
         &server.nats_publisher,
         "media_extract",
@@ -557,7 +557,7 @@ async fn test_enqueue_routine_skips_duplicate_active_jobs() {
     assert!(result1.is_ok(), "First enqueue should succeed");
 
     // Check if enqueue_routine has dedup — enqueue same payload again
-    let result2 = api::queue::enqueue_routine(
+    let result2 = kobbler_db::queue::enqueue_routine(
         &server.pool,
         &server.nats_publisher,
         "media_extract",
@@ -593,7 +593,7 @@ async fn test_restart_then_cleanup_preserves_backlog() {
     let server = TestServer::start_api_only().await;
 
     // Simulate pre-restart state: some running, many pending
-    let running = api::queue::enqueue(
+    let running = kobbler_db::queue::enqueue(
         &server.pool,
         &server.nats_publisher,
         "media_probe",
@@ -609,7 +609,7 @@ async fn test_restart_then_cleanup_preserves_backlog() {
         .unwrap();
 
     for i in 0..5 {
-        let job_id = api::queue::enqueue(
+        let job_id = kobbler_db::queue::enqueue(
             &server.pool,
             &server.nats_publisher,
             "media_probe",
@@ -660,7 +660,7 @@ async fn test_enqueue_routine_stores_context() {
     let server = TestServer::start_api_only().await;
 
     let context = nats_jobs::JobContext::new("Extracting keyframes & subtitles");
-    let job_id = api::queue::enqueue_routine(
+    let job_id = kobbler_db::queue::enqueue_routine(
         &server.pool,
         &server.nats_publisher,
         "media_extract",

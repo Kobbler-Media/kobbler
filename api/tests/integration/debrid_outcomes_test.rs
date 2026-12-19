@@ -1,5 +1,5 @@
 use crate::common::*;
-use api::jobs::handlers::debrid_prewarm::DebridPrewarmHandler;
+use kobbler_jobs::handlers::debrid_prewarm::DebridPrewarmHandler;
 use reqwest::StatusCode;
 use serde_json::{Value, json};
 use std::time::Duration;
@@ -989,7 +989,7 @@ async fn test_stream_play_reresolve_keeps_session_file_id() {
         }
         let session = insert_session(&server, user, seed).await;
         if case.in_memory_resume {
-            let mut ps = api::streaming::session::PlaybackSession::test_direct_play(
+            let mut ps = kobbler_media::streaming::session::PlaybackSession::test_direct_play(
                 session,
                 user,
                 partial.clone(),

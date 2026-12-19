@@ -1,9 +1,8 @@
 use crate::common::*;
-use api::livetv::recorder;
-use api::livetv::series_rules;
 use kobbler_db::repositories::{
     livetv_channels, livetv_guide, livetv_recordings, livetv_series_rules,
 };
+use kobbler_livetv::livetv::{recorder, series_rules};
 use reqwest::StatusCode;
 use serde_json::{Value, json};
 use time::OffsetDateTime;
@@ -1235,7 +1234,7 @@ async fn capture_writes_hls_parts_and_a_resume_appends_against_a_real_hdhomerun(
             .trim()
     );
 
-    let url = api::live_sessions::livetv::tuner_stream_url(&base_url, lcn);
+    let url = kobbler_app::live_sessions::livetv::tuner_stream_url(&base_url, lcn);
     let root = tempfile::tempdir().unwrap();
     let dir = root.path().join("recording");
 

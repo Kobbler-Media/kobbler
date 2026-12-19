@@ -5,7 +5,7 @@ import type {
 } from '@koblibs/ui';
 import type { SystemConfig, SystemConfigUpdate } from '#lib/api/settings.js';
 // The one list of settings: these pages render it and the API indexes it for
-// settings search (api/src/settings_catalog.rs). The Docker build and vite.config.ts
+// settings search (crates/search/src/settings_catalog.rs). The Docker build and vite.config.ts
 // both have to let this app read it from the api directory.
 import raw from '../../../../api/settings/catalog.json';
 

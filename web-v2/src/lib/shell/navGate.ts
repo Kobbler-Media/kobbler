@@ -1,4 +1,4 @@
-// Mirrors KIDS_BLOCKED_PREFIXES in api/src/kids.rs: these sections only answer 403 on a kids profile.
+// Mirrors KIDS_BLOCKED_PREFIXES in crates/routes/src/kids_guard.rs: these sections only answer 403 on a kids profile.
 const KIDS_BLOCKED = ['/sports', '/livetv'];
 
 export function kidsBlocked(href: string): boolean {

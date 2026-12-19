@@ -40,7 +40,7 @@
 	async function more() {
 		loading = true;
 		try {
-			// Search pages by offset, the plain list by cursor (api/src/routes/admin/people.rs).
+			// Search pages by offset, the plain list by cursor (crates/catalog/src/people.rs).
 			const r = data.q
 				? await listPeople({ q: data.q, limit: PAGE_SIZE, search_offset: items.length })
 				: await listPeople({ limit: PAGE_SIZE, cursor: next ?? undefined });

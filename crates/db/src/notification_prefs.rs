@@ -26,10 +26,8 @@ use sqlx::PgPool;
 use time::{Duration, OffsetDateTime, Time, UtcOffset};
 use uuid::Uuid;
 
-use crate::repositories::{
-    chat_notification_prefs::{self, ChatNotificationPrefs},
-    users,
-};
+use crate::repositories::chat_notification_prefs::{self, ChatNotificationPrefs};
+use crate::repositories::users;
 use kobbler_core::notification_types::NotificationTrigger;
 
 /// Muting yourself needs no privilege, and this intent cannot touch anyone

@@ -863,7 +863,7 @@ async fn a_matched_recording_joins_the_library_beside_the_downloaded_copy() {
         .await
         .unwrap()
         .unwrap();
-    let imported = api::livetv::library::import(
+    let imported = kobbler_livetv::livetv::library::import(
         &server.pool,
         &row,
         std::path::Path::new("/tmp/livetv-import-test/recording.m3u8"),
@@ -872,7 +872,7 @@ async fn a_matched_recording_joins_the_library_beside_the_downloaded_copy() {
     .unwrap();
 
     let file_id = match imported {
-        api::livetv::library::Imported::Episode {
+        kobbler_livetv::livetv::library::Imported::Episode {
             file_id,
             episode_id: e,
         } => {
@@ -941,7 +941,7 @@ async fn a_matched_movie_recording_joins_the_library_and_continue_watching() {
         .await
         .unwrap()
         .unwrap();
-    let imported = api::livetv::library::import(
+    let imported = kobbler_livetv::livetv::library::import(
         &server.pool,
         &row,
         std::path::Path::new("/tmp/livetv-import-test/recording.m3u8"),
@@ -950,7 +950,7 @@ async fn a_matched_movie_recording_joins_the_library_and_continue_watching() {
     .unwrap();
 
     let file_id = match imported {
-        api::livetv::library::Imported::Movie {
+        kobbler_livetv::livetv::library::Imported::Movie {
             file_id,
             movie_id: m,
         } => {
@@ -1039,14 +1039,17 @@ async fn an_unmatched_recording_is_still_completed_and_watchable() {
         .unwrap()
         .unwrap();
 
-    let imported = api::livetv::library::import(
+    let imported = kobbler_livetv::livetv::library::import(
         &server.pool,
         &row,
         std::path::Path::new("/tmp/livetv-import-test/recording.m3u8"),
     )
     .await
     .unwrap();
-    assert_eq!(imported, api::livetv::library::Imported::Unmatched);
+    assert_eq!(
+        imported,
+        kobbler_livetv::livetv::library::Imported::Unmatched
+    );
 
     let after = livetv_recordings::get_by_id(&server.pool, recording_id)
         .await
@@ -1150,11 +1153,11 @@ async fn retention_candidates_come_back_newest_first_within_a_rule() {
     assert_eq!(mine[0].keep_count, Some(1));
     assert_eq!(mine[0].keep_until, "watched");
 
-    let expired = api::livetv::retention::expired(
+    let expired = kobbler_livetv::livetv::retention::expired(
         &mine.iter().map(|c| (*c).clone()).collect::<Vec<_>>(),
         &[],
         now,
-        api::livetv::retention::DiskState { free_ratio: 0.8 },
+        kobbler_livetv::livetv::retention::DiskState { free_ratio: 0.8 },
     );
     assert_eq!(expired.len(), 1);
     assert_eq!(expired[0].recording_id, ids[0], "the older one goes");
@@ -1168,9 +1171,9 @@ async fn retention_candidates_come_back_newest_first_within_a_rule() {
 /// to the end must outrank one abandoned five minutes in, at equal counts.
 #[tokio::test]
 async fn the_rollup_turns_watch_events_into_grains_that_rank_by_completion() {
-    use api::jobs::handlers::livetv_affinity::LivetvAffinityHandler;
-    use api::queue::worker::JobHandler;
+    use kobbler_db::queue::worker::JobHandler;
     use kobbler_db::repositories::livetv_watch_events;
+    use kobbler_jobs::handlers::livetv_affinity::LivetvAffinityHandler;
     use tokio_util::sync::CancellationToken;
 
     let server = TestServer::start_api_only().await;
@@ -1236,12 +1239,12 @@ async fn the_rollup_turns_watch_events_into_grains_that_rank_by_completion() {
         "abandonment is a negative signal, not a neutral one"
     );
     assert!(
-        api::livetv::affinity::confidence(
+        kobbler_livetv::livetv::affinity::confidence(
             finished.watch_count,
             finished.mean_completion,
             0.5,
             true
-        ) > api::livetv::affinity::confidence(
+        ) > kobbler_livetv::livetv::affinity::confidence(
             bailed.watch_count,
             bailed.mean_completion,
             0.5,

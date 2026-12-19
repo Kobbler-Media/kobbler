@@ -3,7 +3,9 @@ use serde_json::{Value, json};
 use wiremock::matchers::{method, path};
 use wiremock::{Mock, MockServer, ResponseTemplate};
 
-use api::sync_providers::{SyncAction, SyncProvider, SyncProviderRegistry, SyncProviderUrls};
+use kobbler_acquire::sync_providers::{
+    SyncAction, SyncProvider, SyncProviderRegistry, SyncProviderUrls,
+};
 
 // ============================================================================
 // Unit tests: resolve_edition_id (via trait method)

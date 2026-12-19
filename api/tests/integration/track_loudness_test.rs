@@ -2,11 +2,10 @@ use crate::common::analyze::*;
 use crate::common::audiobooks::{Audio, file, seed_audiobook};
 use crate::common::debrid_rig::{ITA_ENG_FIXTURE, downloaded_session, process_download};
 use crate::common::*;
-use api::media_cache::PIPELINE_VERSION;
-use api::queue::worker::JobHandler;
-use kobbler_db::repositories::debrid_files;
-use kobbler_db::repositories::file_loudness;
+use kobbler_db::queue::worker::JobHandler;
 use kobbler_db::repositories::file_loudness::FileKind;
+use kobbler_db::repositories::{debrid_files, file_loudness};
+use kobbler_media::media_cache::PIPELINE_VERSION;
 use serde_json::{Value, json};
 use std::path::Path;
 use tokio_util::sync::CancellationToken;
@@ -37,8 +36,10 @@ async fn seed_dubbed(server: &TestServer, kind: &str, cache_version: i32) -> Uui
         _ => seed_analyzable_episode_from(server, cache_version, ITA_ENG_FIXTURE).await,
     };
     let (_, path) = stored(server, kind, file_id).await;
-    let probe = api::ffmpeg::probe::probe(Path::new(&path)).await.unwrap();
-    api::ffmpeg::persist::persist_probe_result(&server.pool, file_id, kind, &probe)
+    let probe = kobbler_media::ffmpeg::probe::probe(Path::new(&path))
+        .await
+        .unwrap();
+    kobbler_media::ffmpeg::persist::persist_probe_result(&server.pool, file_id, kind, &probe)
         .await
         .unwrap();
     file_id

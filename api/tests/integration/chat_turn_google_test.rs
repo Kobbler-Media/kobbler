@@ -15,14 +15,15 @@ use std::sync::Mutex;
 use std::time::{Duration, Instant};
 
 use crate::common::*;
-use api::chatbot::events::{self, Source, TurnEvent, TurnSender};
-use api::chatbot::transport::turn::{CANCEL_PREFIX, CONFIRM_PREFIX, PICK_PREFIX, ThreadSink};
-use api::chatbot::transport::{
+use async_trait::async_trait;
+use axum::http::HeaderMap;
+use kobbler_chatbot::events;
+use kobbler_chatbot::events::{Source, TurnEvent, TurnSender};
+use kobbler_chatbot::transport::turn::{CANCEL_PREFIX, CONFIRM_PREFIX, PICK_PREFIX, ThreadSink};
+use kobbler_chatbot::transport::{
     Capabilities, ChatConfigField, ChatError, ChatTransport, ChatTransportInfo, Inbound, LinkStyle,
     OutMessage,
 };
-use async_trait::async_trait;
-use axum::http::HeaderMap;
 use kobbler_db::repositories::chat_watches::Target;
 use reqwest::StatusCode;
 use serde_json::{Value, json};

@@ -2,8 +2,8 @@
 //! Kobload mocked so each path's `media_want` can be read back.
 
 use super::*;
-use api::jobs::handlers::tv_want::TvWantHandler;
-use api::queue::worker::JobHandler;
+use kobbler_db::queue::worker::JobHandler;
+use kobbler_jobs::handlers::tv_want::TvWantHandler;
 use serde_json::{Value, json};
 use tokio_util::sync::CancellationToken;
 use uuid::Uuid;

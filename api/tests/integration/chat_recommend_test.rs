@@ -12,10 +12,11 @@
 //! Meili and the embedding service are wiremocks. No LLM, no GPU.
 
 use crate::common::*;
-use api::chatbot::tools::dispatch::{self, Ctx};
-use api::chatbot::tools::read::ToolOutcome;
-use api::request_auth::AuthUser;
-use api::state::AppState;
+use kobbler_app::request_auth::AuthUser;
+use kobbler_app::state::AppState;
+use kobbler_chatbot::tools::dispatch;
+use kobbler_chatbot::tools::dispatch::Ctx;
+use kobbler_chatbot::tools::read::ToolOutcome;
 use kobbler_db::repositories::chat_sessions;
 use kobbler_db::repositories::chat_sessions::NewSession;
 use reqwest::StatusCode;
@@ -290,7 +291,7 @@ async fn semantic_search_on(server: &TestServer) -> MockServer {
     Mock::given(method("POST"))
         .and(path("/v1/embeddings"))
         .respond_with(ResponseTemplate::new(200).set_body_json(json!({
-            "data": [{"index": 0, "embedding": vec![0.01_f32; api::embedding::EMBED_DIM]}]
+            "data": [{"index": 0, "embedding": vec![0.01_f32; kobbler_media::embedding::EMBED_DIM]}]
         })))
         .mount(&koblem)
         .await;
@@ -350,7 +351,7 @@ async fn a_vibe_orders_the_filtered_shortlist_by_summary_when_semantic_search_is
     );
     assert_eq!(
         movies["vector"].as_array().map(Vec::len),
-        Some(api::embedding::EMBED_DIM)
+        Some(kobbler_media::embedding::EMBED_DIM)
     );
     assert!(movies.get("sort").is_none(), "{movies}");
     assert!(

@@ -808,7 +808,7 @@ async fn test_get_queue_item_cover_not_found() {
 // Provider Unit Tests (with wiremock)
 // =============================================================================
 
-use api::metadata::{MetadataQuery, ProviderRegistry, ProviderUrls, SeriesQuery};
+use kobbler_metadata::metadata::{MetadataQuery, ProviderRegistry, ProviderUrls, SeriesQuery};
 
 /// Test OpenLibrary provider with mocked responses
 #[tokio::test]
@@ -1403,7 +1403,7 @@ async fn test_author_search_requires_configured_provider() {
 /// Test Hardcover author search via the HardcoverAuthorProvider directly
 #[tokio::test]
 async fn test_hardcover_author_search_via_provider() {
-    use api::tracking::{HardcoverAuthorProvider, TrackedAuthorProvider};
+    use kobbler_acquire::tracking::{HardcoverAuthorProvider, TrackedAuthorProvider};
 
     let mock_server = MockServer::start().await;
 
@@ -1844,7 +1844,7 @@ async fn test_hardcover_isbn_fallback_to_title_search() {
 
 #[tokio::test]
 async fn test_metadata_cache_set_skips_empty_results() {
-    use api::metadata::MetadataCache;
+    use kobbler_metadata::metadata::MetadataCache;
 
     let server = TestServer::start_api_only().await;
     let cache = MetadataCache::new(server.pool.clone());
@@ -1863,7 +1863,7 @@ async fn test_metadata_cache_set_skips_empty_results() {
 
 #[tokio::test]
 async fn test_metadata_cache_set_series_skips_empty() {
-    use api::metadata::MetadataCache;
+    use kobbler_metadata::metadata::MetadataCache;
 
     let server = TestServer::start_api_only().await;
     let cache = MetadataCache::new(server.pool.clone());

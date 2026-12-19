@@ -1,8 +1,8 @@
 //! Blu-ray fixtures: a synthetic BDMV folder and a disc image cut from it.
 
 use super::server::TestServer;
-use api::jobs::handlers::media_probe::MediaProbeHandler;
-use api::queue::worker::JobHandler;
+use kobbler_db::queue::worker::JobHandler;
+use kobbler_jobs::handlers::media_probe::MediaProbeHandler;
 use serde_json::json;
 use std::path::{Path, PathBuf};
 use std::sync::Arc;

@@ -9,7 +9,7 @@ const items = [
 ] as const;
 
 describe('forProfile', () => {
-	// The API refuses sports and live TV to kids profiles (api/src/kids.rs), so their nav leaves them out.
+	// The API refuses sports and live TV to kids profiles (crates/db/src/kids.rs), so their nav leaves them out.
 	it.each([
 		[false, ['/', '/sports', '/livetv', '/books']],
 		[true, ['/', '/books']]

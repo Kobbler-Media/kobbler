@@ -1,6 +1,6 @@
 import type { RootMediaType } from './labels.js';
 
-// Mirrors api/src/media_root_naming.rs: the server uses these when a folder has
+// Mirrors crates/db/src/media_root_naming.rs: the server uses these when a folder has
 // no template of its own, and renders placeholders with the same rules.
 export const DEFAULT_TEMPLATE: Record<RootMediaType, string> = {
 	tv: '{show_title} ({year})/Season {season:02}/{show_title} - S{season:02}E{episode:02} - {episode_title}.{ext}',

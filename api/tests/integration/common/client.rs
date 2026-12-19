@@ -1,5 +1,7 @@
-use reqwest::{Client, StatusCode, header::HeaderMap, multipart};
-use serde::{Serialize, de::DeserializeOwned};
+use reqwest::header::HeaderMap;
+use reqwest::{Client, StatusCode, multipart};
+use serde::Serialize;
+use serde::de::DeserializeOwned;
 
 /// HTTP test client with authentication helpers.
 pub struct TestClient {

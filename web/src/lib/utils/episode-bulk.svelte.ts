@@ -11,7 +11,7 @@ const ACTION_LABELS: Record<BulkEpisodeAction, string> = {
   mark_unwatched: 'Mark unwatched'
 };
 
-/** Mirrors BULK_EPISODE_LIMIT in api/src/routes/admin/tv.rs; larger selections go in batches. */
+/** Mirrors BULK_EPISODE_LIMIT in crates/catalog/src/tv.rs; larger selections go in batches. */
 const BATCH_SIZE = 2000;
 
 async function applyInBatches(

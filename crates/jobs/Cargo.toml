@@ -1,0 +1,44 @@
+[package]
+name = "kobbler-jobs"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+publish = false
+
+[lib]
+doctest = false
+
+[dependencies]
+async-nats.workspace = true
+async-trait.workspace = true
+chrono.workspace = true
+futures.workspace = true
+kob-ebook.workspace = true
+kob-ffmpeg.workspace = true
+kobbler-acquire.workspace = true
+kobbler-app.workspace = true
+kobbler-core.workspace = true
+kobbler-db.workspace = true
+kobbler-livetv.workspace = true
+kobbler-media.workspace = true
+kobbler-metadata.workspace = true
+kobbler-search.workspace = true
+nats-jobs.workspace = true
+regex.workspace = true
+reqwest.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+sqlx.workspace = true
+stk-client.workspace = true
+time.workspace = true
+tokio.workspace = true
+tokio-util.workspace = true
+tracing.workspace = true
+uuid.workspace = true
+
+[dev-dependencies]
+tempfile.workspace = true
+
+[lints]
+workspace = true

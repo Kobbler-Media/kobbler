@@ -16,10 +16,11 @@
 //! No Meili, no LLM, no GPU — these are postgres joins.
 
 use crate::common::*;
-use api::chatbot::tools::dispatch::{self, Ctx};
-use api::chatbot::tools::read::ToolOutcome;
-use api::request_auth::AuthUser;
-use api::state::AppState;
+use kobbler_app::request_auth::AuthUser;
+use kobbler_app::state::AppState;
+use kobbler_chatbot::tools::dispatch;
+use kobbler_chatbot::tools::dispatch::Ctx;
+use kobbler_chatbot::tools::read::ToolOutcome;
 use kobbler_db::repositories::chat_sessions;
 use kobbler_db::repositories::chat_sessions::NewSession;
 use serde_json::{Value, json};
@@ -541,7 +542,7 @@ async fn an_undated_episode_is_reported_as_undated() {
 /// Reading how complete a season is costs nothing and changes nothing.
 #[tokio::test]
 async fn a_viewer_may_count_a_season() {
-    use api::chatbot::tools::{Role, Tool};
+    use kobbler_chatbot::tools::{Role, Tool};
     assert_eq!(Tool::SeasonStatus.required_role(), Role::Any);
     assert_eq!(Tool::parse("season_status"), Some(Tool::SeasonStatus));
     assert!(Tool::ALL.contains(&Tool::SeasonStatus));

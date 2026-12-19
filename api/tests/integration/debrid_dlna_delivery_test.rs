@@ -130,7 +130,7 @@ async fn held_rig() -> Rig {
 /// Probed, and a transcode attached and running when the decision needs one: before
 /// then a repeat resolve takes the session for dead and opens another.
 async fn wait_live(rig: &Rig, session_id: Uuid) {
-    use api::streaming::decision::PlaybackMethod;
+    use kobbler_media::streaming::decision::PlaybackMethod;
     let sessions = &rig.server.app_state.playback_sessions;
     wait_until(
         Duration::from_secs(30),

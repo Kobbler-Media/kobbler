@@ -1,0 +1,53 @@
+[package]
+name = "kobbler-media"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+publish = false
+
+[lib]
+doctest = false
+
+[dependencies]
+async-stream.workspace = true
+async-trait.workspace = true
+axum.workspace = true
+base64.workspace = true
+bytes.workspace = true
+chrono.workspace = true
+crc32fast.workspace = true
+dashmap.workspace = true
+futures.workspace = true
+hex.workspace = true
+image.workspace = true
+isolang.workspace = true
+kob-ebook.workspace = true
+kob-ffmpeg.workspace = true
+kobbler-core.workspace = true
+kobbler-db.workspace = true
+kobbler-metadata.workspace = true
+koblem-client.workspace = true
+md-5.workspace = true
+nats-jobs.workspace = true
+percent-encoding.workspace = true
+regex.workspace = true
+reqwest.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+sqlx.workspace = true
+thiserror.workspace = true
+time.workspace = true
+tokio.workspace = true
+tokio-stream.workspace = true
+tokio-util.workspace = true
+tracing.workspace = true
+uuid.workspace = true
+whatlang.workspace = true
+zip.workspace = true
+
+[dev-dependencies]
+tempfile.workspace = true
+
+[lints]
+workspace = true

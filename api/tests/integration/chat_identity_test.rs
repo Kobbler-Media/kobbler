@@ -1,6 +1,7 @@
 use crate::common::*;
-use api::chatbot::identity::{
-    self, ChatSender, PAIRING_RATE_LIMIT, ROLE_ADMIN, ROLE_CONTRIBUTOR, ROLE_VIEWER, Resolution,
+use kobbler_chatbot::identity;
+use kobbler_chatbot::identity::{
+    ChatSender, PAIRING_RATE_LIMIT, ROLE_ADMIN, ROLE_CONTRIBUTOR, ROLE_VIEWER, Resolution,
 };
 use kobbler_db::repositories::chat_identities;
 use reqwest::StatusCode;
@@ -94,7 +95,7 @@ fn discord_sender(external_id: &str) -> ChatSender<'_> {
     }
 }
 
-fn principal(resolution: Resolution) -> api::chatbot::identity::ChatPrincipal {
+fn principal(resolution: Resolution) -> kobbler_chatbot::identity::ChatPrincipal {
     match resolution {
         Resolution::Principal(p) => p,
         other => panic!("expected a principal, got {other:?}"),
@@ -817,7 +818,7 @@ async fn record_activity_stores_the_user_when_it_has_one() {
     let server = TestServer::start_api_only().await;
     let user_id = create_user_with_role(&server, "her@test.com", ROLE_CONTRIBUTOR).await;
 
-    api::activity::record_activity(
+    kobbler_acquire::activity::record_activity(
         &server.pool,
         "tested",
         None,
@@ -829,7 +830,7 @@ async fn record_activity_stores_the_user_when_it_has_one() {
         Some(user_id),
     )
     .await;
-    api::activity::record_activity(
+    kobbler_acquire::activity::record_activity(
         &server.pool,
         "tested",
         None,

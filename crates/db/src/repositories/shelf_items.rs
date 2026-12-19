@@ -1,8 +1,7 @@
 //! Shelf items repository operations.
 
 use super::Result;
-use serde::Deserialize;
-use serde::Serialize;
+use serde::{Deserialize, Serialize};
 use sqlx::{Executor, Postgres};
 use uuid::Uuid;
 

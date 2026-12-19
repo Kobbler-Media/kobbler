@@ -2,8 +2,8 @@
 //! providers folded into one result.
 
 use crate::common::*;
-use api::metadata::MetadataResult;
 use kobbler_db::repositories::metadata_cache;
+use kobbler_metadata::metadata::MetadataResult;
 use reqwest::StatusCode;
 use serde_json::{Value, json};
 use time::{Duration, OffsetDateTime};

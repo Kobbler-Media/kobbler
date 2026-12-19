@@ -147,7 +147,7 @@ async fn category_backfill_prefers_lowest_priority_source() {
     )
     .await;
 
-    api::iptv::sync::backfill_channel_categories(pool)
+    kobbler_livetv::iptv::sync::backfill_channel_categories(pool)
         .await
         .expect("backfill categories");
 
@@ -191,7 +191,7 @@ async fn icon_backfill_prefers_lowest_priority_source() {
     )
     .await;
 
-    api::iptv::matching::backfill_channel_icons(pool)
+    kobbler_livetv::iptv::matching::backfill_channel_icons(pool)
         .await
         .expect("backfill icons");
 
@@ -336,7 +336,7 @@ async fn category_backfill_breaks_priority_ties_deterministically() {
             .execute(pool)
             .await
             .expect("analyze");
-        api::iptv::sync::backfill_channel_categories(pool)
+        kobbler_livetv::iptv::sync::backfill_channel_categories(pool)
             .await
             .expect("backfill categories");
         seen.push(channel_category(pool, channel).await);
@@ -393,7 +393,7 @@ async fn icon_backfill_breaks_priority_ties_deterministically() {
             .execute(pool)
             .await
             .expect("analyze");
-        api::iptv::matching::backfill_channel_icons(pool)
+        kobbler_livetv::iptv::matching::backfill_channel_icons(pool)
             .await
             .expect("backfill icons");
         seen.push(channel_icon(pool, channel).await);

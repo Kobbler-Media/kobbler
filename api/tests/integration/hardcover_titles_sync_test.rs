@@ -1,10 +1,10 @@
 use std::time::Duration as StdDuration;
 
 use crate::common::*;
-use api::hardcover_titles::{OffPeak, SyncPlan, TitleLimits};
-use api::jobs::handlers::hardcover_titles_sync::HardcoverTitlesSyncHandler;
-use api::queue::worker::JobHandler;
 use kobbler_core::runtime_config::RuntimeConfigUpdate;
+use kobbler_db::queue::worker::JobHandler;
+use kobbler_jobs::handlers::hardcover_titles_sync::HardcoverTitlesSyncHandler;
+use kobbler_metadata::hardcover_titles::{OffPeak, SyncPlan, TitleLimits};
 use serde_json::{Value, json};
 use time::{Duration, OffsetDateTime, Time};
 use tokio_util::sync::CancellationToken;
@@ -83,13 +83,16 @@ fn handler(server: &TestServer, plan: SyncPlan) -> HardcoverTitlesSyncHandler {
     HardcoverTitlesSyncHandler::new(server.pool.clone(), server.runtime_config.clone(), plan)
 }
 
-async fn run_with(server: &TestServer, plan: SyncPlan) -> Result<Value, api::queue::JobError> {
+async fn run_with(
+    server: &TestServer,
+    plan: SyncPlan,
+) -> Result<Value, kobbler_db::queue::JobError> {
     handler(server, plan)
         .execute(Uuid::now_v7(), json!({}), CancellationToken::new())
         .await
 }
 
-async fn run(server: &TestServer) -> Result<Value, api::queue::JobError> {
+async fn run(server: &TestServer) -> Result<Value, kobbler_db::queue::JobError> {
     run_with(server, PLAN).await
 }
 

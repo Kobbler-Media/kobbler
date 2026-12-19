@@ -3,11 +3,9 @@
 //! The rule itself lives in SQL (`kids_allowed()`, migration 0183) so a list query and a
 //! single-title check can never disagree.
 
-use axum::{
-    Json,
-    http::StatusCode,
-    response::{IntoResponse, Response},
-};
+use axum::Json;
+use axum::http::StatusCode;
+use axum::response::{IntoResponse, Response};
 use serde_json::json;
 use sqlx::PgPool;
 use std::collections::HashSet;

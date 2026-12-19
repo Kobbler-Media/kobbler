@@ -2,129 +2,41 @@
 
 //! Kobbler API library - exposes modules for integration testing.
 
-pub mod activity;
 pub mod admin_bootstrap;
-pub mod audio;
-pub mod auto_sync;
-pub mod auto_want;
-pub mod backup;
-pub mod bluray;
-pub mod book_cast;
-pub mod book_cast_render;
-pub mod book_cast_vetting;
-pub mod catalog;
-pub mod chatbot;
-pub mod convert;
-pub mod debrid_outcomes;
-pub mod discover_art;
-pub mod discover_items;
-pub mod download_ahead;
-pub mod ebook;
-pub mod embedding;
-pub mod enrich;
-pub mod ffmpeg;
-pub mod file_availability;
-pub mod file_types;
-pub mod for_you;
-pub mod google;
-pub mod hardcover_titles;
-pub mod identify;
-pub mod ingest;
-pub mod iptv;
-pub mod jobs;
-pub mod kindle_delivery;
-pub mod kobload;
-pub mod kobload_bridge;
-pub mod kobo;
-pub mod library_delete;
-pub mod library_edits;
-pub mod library_status;
-pub mod live_sessions;
-pub mod livetv;
-pub mod llm;
-pub mod media_cache;
-pub mod media_interpreter;
-pub mod media_root_resolve;
-pub mod metadata;
 pub mod nats;
-pub mod notifications;
-pub mod playback;
-pub mod plex_sync;
-pub mod queue;
-pub mod reader_pack;
-pub mod request_auth;
-pub mod routes;
-pub mod search;
-pub mod settings_catalog;
-pub mod sidecar;
-pub mod skip_detect;
-pub mod source_cache;
-pub mod speech;
-pub mod sport_want;
-pub mod state;
-pub mod streaming;
-pub mod stremio_library;
-pub mod stremio_sessions;
-pub mod subtitle_providers;
-pub mod sync_providers;
-pub mod tmdb_titles;
-pub mod tracking;
-pub mod tts;
-pub mod video_metadata;
-pub mod wanted;
-pub mod watch_completion;
-pub mod watch_handoff;
-pub mod watchdog;
-pub mod watcher;
 
-use crate::state::AppState;
+use kobbler_app::state::AppState;
 use kobbler_core::config::Config;
 use kobbler_core::runtime_config::RuntimeConfigManager;
 use kobbler_db::db::DbPool;
 
-use crate::speech as tts_routes;
+use axum::Router;
+use axum::extract::DefaultBodyLimit;
 use axum::http::header::{ACCEPT, AUTHORIZATION, CONTENT_TYPE};
 use axum::http::{HeaderValue, Method};
-use axum::{
-    Router,
-    extract::DefaultBodyLimit,
-    routing::{delete, get, patch, post, put},
+use axum::routing::{delete, get, patch, post, put};
+use kobbler_app::playback::{debrid_stream as debrid_stream_routes, streaming as streaming_routes};
+use kobbler_app::speech as tts_routes;
+use kobbler_catalog::{
+    calendar as calendar_routes, dashboard as dashboard_routes, discover as discover_routes,
+    library, media_roots as media_root_routes, metadata as metadata_routes, movies as movie_routes,
+    people as people_routes, sports as sport_routes, tv as tv_routes,
+    video_metadata as video_metadata_routes, wanted as wanted_routes,
+    watchlist as watchlist_routes,
 };
-use catalog::calendar as calendar_routes;
-use catalog::dashboard as dashboard_routes;
-use catalog::discover as discover_routes;
-use catalog::media_roots as media_root_routes;
-use catalog::movies as movie_routes;
-use catalog::people as people_routes;
-use catalog::sports as sport_routes;
-use catalog::tv as tv_routes;
-use catalog::video_metadata as video_metadata_routes;
-use catalog::watchlist as watchlist_routes;
-use catalog::{library, metadata as metadata_routes, wanted as wanted_routes};
-use playback::debrid_stream as debrid_stream_routes;
-use playback::streaming as streaming_routes;
-use routes::admin::audiobook as audiobook_routes;
-use routes::admin::diagnostics as diagnostics_routes;
-use routes::admin::episode_cast as episode_cast_routes;
-use routes::admin::for_you as for_you_routes;
-use routes::admin::inbox as inbox_routes;
-use routes::admin::iptv as iptv_routes;
-use routes::admin::livetv as livetv_routes;
-use routes::admin::livetv_play as livetv_play_routes;
-use routes::admin::livetv_recordings as livetv_recording_routes;
-use routes::admin::livetv_series_rules as livetv_rule_routes;
-use routes::admin::livetv_watch as livetv_watch_routes;
-use routes::admin::notifications as notification_routes;
-use routes::admin::subtitle_providers as subtitle_provider_routes;
-use routes::admin::subtitles as subtitle_routes;
-use routes::admin::tts_cast as tts_cast_routes;
-use routes::admin::up_next as up_next_routes;
-use routes::admin::watch_history as watch_history_routes;
-use routes::providers::library as provider_library_routes;
-use routes::stremio as stremio_routes;
-use routes::{
-    admin, health, jobs as jobs_routes, jobs_concurrency, sync as sync_routes,
-    watcher as watcher_routes,
+use kobbler_routes::admin::{
+    audiobook as audiobook_routes, diagnostics as diagnostics_routes,
+    episode_cast as episode_cast_routes, for_you as for_you_routes, inbox as inbox_routes,
+    iptv as iptv_routes, livetv as livetv_routes, livetv_play as livetv_play_routes,
+    livetv_recordings as livetv_recording_routes, livetv_series_rules as livetv_rule_routes,
+    livetv_watch as livetv_watch_routes, notifications as notification_routes,
+    subtitle_providers as subtitle_provider_routes, subtitles as subtitle_routes,
+    tts_cast as tts_cast_routes, up_next as up_next_routes, watch_history as watch_history_routes,
+};
+use kobbler_routes::providers::library as provider_library_routes;
+use kobbler_routes::{
+    admin, health, jobs as jobs_routes, jobs_concurrency, stremio as stremio_routes,
+    sync as sync_routes, watcher as watcher_routes,
 };
 use std::sync::Arc;
 use std::sync::atomic::AtomicBool;
@@ -163,36 +75,36 @@ pub fn create_router(state: AppState) -> Router {
 
     Router::new()
         .route("/health", get(health::health))
-        .route("/api/v1/admin/login", post(crate::routes::admin::auth::login))
-        .route("/api/v1/admin/me", get(crate::routes::admin::auth::me))
-        .route("/api/v1/admin/auth/player-token", post(crate::routes::admin::auth::player_token))
-        .route("/api/v1/admin/logout", post(crate::routes::admin::auth::logout))
-        .route("/api/v1/admin/pin-login", post(crate::routes::admin::pin_login::pin_login))
-        .route("/api/v1/admin/me/password", put(crate::routes::admin::auth::change_password))
+        .route("/api/v1/admin/login", post(kobbler_routes::admin::auth::login))
+        .route("/api/v1/admin/me", get(kobbler_routes::admin::auth::me))
+        .route("/api/v1/admin/auth/player-token", post(kobbler_routes::admin::auth::player_token))
+        .route("/api/v1/admin/logout", post(kobbler_routes::admin::auth::logout))
+        .route("/api/v1/admin/pin-login", post(kobbler_routes::admin::pin_login::pin_login))
+        .route("/api/v1/admin/me/password", put(kobbler_routes::admin::auth::change_password))
         .route(
             "/api/v1/admin/me/avatar",
-            put(crate::routes::admin::auth::upload_avatar).delete(crate::routes::admin::auth::delete_avatar),
+            put(kobbler_routes::admin::auth::upload_avatar).delete(kobbler_routes::admin::auth::delete_avatar),
         )
         .route(
             "/api/v1/admin/me/display-name",
-            put(crate::routes::admin::auth::update_display_name),
+            put(kobbler_routes::admin::auth::update_display_name),
         )
-        .route("/api/v1/admin/me/timezone", put(crate::routes::admin::auth::update_timezone))
+        .route("/api/v1/admin/me/timezone", put(kobbler_routes::admin::auth::update_timezone))
         .route(
             "/api/v1/admin/me/notification-prefs",
-            get(crate::routes::admin::notification_prefs::get_notification_prefs).put(crate::routes::admin::notification_prefs::update_notification_prefs),
+            get(kobbler_routes::admin::notification_prefs::get_notification_prefs).put(kobbler_routes::admin::notification_prefs::update_notification_prefs),
         )
         .route(
             "/api/v1/admin/me/profile-pin",
-            put(crate::routes::admin::auth::set_profile_pin).delete(crate::routes::admin::auth::clear_profile_pin),
+            put(kobbler_routes::admin::auth::set_profile_pin).delete(kobbler_routes::admin::auth::clear_profile_pin),
         )
         .route(
             "/api/v1/admin/me/verify-pin",
-            post(crate::routes::admin::auth::verify_profile_pin),
+            post(kobbler_routes::admin::auth::verify_profile_pin),
         )
         .route(
             "/api/v1/admin/users/{user_id}/avatar",
-            get(crate::routes::admin::auth::get_avatar),
+            get(kobbler_routes::admin::auth::get_avatar),
         )
         .route("/api/v1/admin/calendar", get(calendar_routes::get_calendar))
         .route(
@@ -216,7 +128,7 @@ pub fn create_router(state: AppState) -> Router {
             "/api/v1/admin/discover",
             get(discover_routes::list_discover),
         )
-        .route(discover_art::ART_ROUTE, get(crate::routes::discover_art::serve))
+        .route(kobbler_metadata::discover_art::ART_ROUTE, get(kobbler_routes::discover_art::serve))
         .route(
             "/api/v1/admin/discover/for-you/dismiss",
             post(for_you_routes::dismiss).delete(for_you_routes::undismiss),
@@ -255,7 +167,7 @@ pub fn create_router(state: AppState) -> Router {
         )
         .route(
             "/api/v1/admin/discover/watchlist",
-            post(crate::catalog::discover_watchlist::add_discover_to_watchlist),
+            post(kobbler_catalog::discover_watchlist::add_discover_to_watchlist),
         )
         .route(
             "/api/v1/admin/discover/watch-providers",
@@ -263,126 +175,126 @@ pub fn create_router(state: AppState) -> Router {
         )
         .route(
             "/api/v1/admin/users",
-            get(crate::routes::admin::users::list_users).post(crate::routes::admin::users::create_user),
+            get(kobbler_routes::admin::users::list_users).post(kobbler_routes::admin::users::create_user),
         )
         .route(
             "/api/v1/admin/users/{user_id}",
-            patch(crate::routes::admin::users::update_user).delete(crate::routes::admin::users::delete_user),
+            patch(kobbler_routes::admin::users::update_user).delete(kobbler_routes::admin::users::delete_user),
         )
         .route(
             "/api/v1/admin/users/{user_id}/device-token",
-            post(crate::routes::admin::users::mint_device_token),
+            post(kobbler_routes::admin::users::mint_device_token),
         )
-        .route("/api/v1/admin/sessions", get(crate::routes::admin::sessions::list_sessions))
+        .route("/api/v1/admin/sessions", get(kobbler_routes::admin::sessions::list_sessions))
         .route(
             "/api/v1/admin/sessions/refresh",
-            post(crate::routes::admin::sessions::refresh_session),
+            post(kobbler_routes::admin::sessions::refresh_session),
         )
         .route(
             "/api/v1/admin/sessions/{session_id}",
-            delete(crate::routes::admin::sessions::revoke_session),
+            delete(kobbler_routes::admin::sessions::revoke_session),
         )
         .route(
             "/api/v1/admin/me/sync-providers",
-            get(crate::routes::admin::users::get_sync_providers),
+            get(kobbler_routes::admin::users::get_sync_providers),
         )
         .route(
             "/api/v1/admin/me/sync-providers/{provider_type}",
-            put(crate::routes::admin::users::update_sync_provider),
+            put(kobbler_routes::admin::users::update_sync_provider),
         )
         .route(
             "/api/v1/admin/devices",
-            get(crate::routes::admin::devices::list_devices).post(crate::routes::admin::devices::create_device),
+            get(kobbler_routes::admin::devices::list_devices).post(kobbler_routes::admin::devices::create_device),
         )
         .route(
             "/api/v1/admin/device-types",
-            get(crate::routes::admin::devices::get_active_device_types),
+            get(kobbler_routes::admin::devices::get_active_device_types),
         )
         .route(
             "/api/v1/admin/devices/{device_id}/token",
-            post(crate::routes::admin::devices::rotate_device_token),
+            post(kobbler_routes::admin::devices::rotate_device_token),
         )
         .route(
             "/api/v1/admin/devices/{device_id}/resync",
-            post(crate::routes::admin::devices::resync_device),
+            post(kobbler_routes::admin::devices::resync_device),
         )
         .route(
             "/api/v1/admin/devices/{device_id}",
-            patch(crate::routes::admin::devices::update_device).delete(crate::routes::admin::devices::delete_device),
+            patch(kobbler_routes::admin::devices::update_device).delete(kobbler_routes::admin::devices::delete_device),
         )
         .route(
             "/api/v1/admin/devices/{device_id}/sync-providers/{provider_type}",
-            put(crate::routes::admin::devices::update_device_sync_provider),
+            put(kobbler_routes::admin::devices::update_device_sync_provider),
         )
         .route(
             "/api/v1/admin/devices/{device_id}/books",
-            get(crate::routes::admin::devices::list_device_books).post(crate::routes::admin::devices::add_device_books),
+            get(kobbler_routes::admin::devices::list_device_books).post(kobbler_routes::admin::devices::add_device_books),
         )
         .route(
             "/api/v1/admin/devices/{device_id}/books/{book_id}",
-            delete(crate::routes::admin::devices::remove_device_book),
+            delete(kobbler_routes::admin::devices::remove_device_book),
         )
         .route(
             "/api/v1/admin/devices/{device_id}/activity",
-            get(crate::routes::admin::devices::get_device_activity),
+            get(kobbler_routes::admin::devices::get_device_activity),
         )
         .route(
             "/api/v1/admin/ingest-tokens",
-            get(crate::routes::admin::tokens::list_ingest_tokens).post(crate::routes::admin::tokens::create_ingest_token),
+            get(kobbler_routes::admin::tokens::list_ingest_tokens).post(kobbler_routes::admin::tokens::create_ingest_token),
         )
         .route(
             "/api/v1/admin/ingest-tokens/{token_id}",
-            patch(crate::routes::admin::tokens::update_ingest_token).delete(crate::routes::admin::tokens::delete_ingest_token),
+            patch(kobbler_routes::admin::tokens::update_ingest_token).delete(kobbler_routes::admin::tokens::delete_ingest_token),
         )
         .route(
             "/api/v1/admin/ingest-tokens/{token_id}/revoke",
-            post(crate::routes::admin::tokens::revoke_ingest_token),
+            post(kobbler_routes::admin::tokens::revoke_ingest_token),
         )
         .route(
             "/api/v1/admin/playback/tokens",
-            post(crate::routes::admin::cast::create_playback_token),
+            post(kobbler_routes::admin::cast::create_playback_token),
         )
         .route(
             "/api/v1/admin/playback/tokens/{token}",
-            delete(crate::routes::admin::cast::revoke_playback_token),
+            delete(kobbler_routes::admin::cast::revoke_playback_token),
         )
         .route(
             "/api/v1/admin/books/{book_id}/remove",
-            post(crate::routes::admin::devices::remove_book_entitlements),
+            post(kobbler_routes::admin::devices::remove_book_entitlements),
         )
         .route(
             "/api/v1/admin/books/{book_id}/restore",
-            post(crate::routes::admin::devices::restore_book_entitlements),
+            post(kobbler_routes::admin::devices::restore_book_entitlements),
         )
         // Book device sync (per-book entitlements)
         .route(
             "/api/v1/admin/books/{book_id}/devices",
-            get(crate::routes::admin::devices::list_book_devices),
+            get(kobbler_routes::admin::devices::list_book_devices),
         )
         .route(
             "/api/v1/admin/books/{book_id}/devices/all",
-            post(crate::routes::admin::devices::add_book_all_devices),
+            post(kobbler_routes::admin::devices::add_book_all_devices),
         )
         .route(
             "/api/v1/admin/books/{book_id}/devices/{device_id}",
-            post(crate::routes::admin::devices::add_book_device).delete(crate::routes::admin::devices::remove_book_device),
+            post(kobbler_routes::admin::devices::add_book_device).delete(kobbler_routes::admin::devices::remove_book_device),
         )
         // Web reader
         .route(
             "/api/v1/admin/books/{book_id}/file",
-            get(crate::routes::admin::reader::download_book_file),
+            get(kobbler_routes::admin::reader::download_book_file),
         )
         .route(
             "/api/v1/admin/books/{book_id}/reader-pack",
-            get(crate::routes::admin::reader_pack::get_reader_pack_manifest),
+            get(kobbler_routes::admin::reader_pack::get_reader_pack_manifest),
         )
         .route(
             "/api/v1/admin/books/{book_id}/reader-pack/chapters/{chapter}",
-            get(crate::routes::admin::reader_pack::get_reader_pack_chapter),
+            get(kobbler_routes::admin::reader_pack::get_reader_pack_chapter),
         )
         .route(
             "/api/v1/admin/books/{book_id}/reader-pack/assets/{*asset}",
-            get(crate::routes::admin::reader_pack::get_reader_pack_asset),
+            get(kobbler_routes::admin::reader_pack::get_reader_pack_asset),
         )
         .route(
             "/api/v1/admin/books/{book_id}/cast",
@@ -483,7 +395,7 @@ pub fn create_router(state: AppState) -> Router {
         )
         .route(
             "/api/v1/admin/books/{book_id}/reader-progress",
-            get(crate::routes::admin::reader::get_reader_progress).post(crate::routes::admin::reader::save_reader_progress),
+            get(kobbler_routes::admin::reader::get_reader_progress).post(kobbler_routes::admin::reader::save_reader_progress),
         )
         // Audiobook files
         .route(
@@ -492,7 +404,7 @@ pub fn create_router(state: AppState) -> Router {
         )
         .route(
             "/api/v1/admin/books/{book_id}/audio-files/order",
-            put(routes::admin::audiobook_order::set_order),
+            put(kobbler_routes::admin::audiobook_order::set_order),
         )
         // Audiobook streaming
         .route(
@@ -667,11 +579,11 @@ pub fn create_router(state: AppState) -> Router {
         // Reading status & rating
         .route(
             "/api/v1/admin/books/{book_id}/reading",
-            get(crate::routes::admin::reading::get_reading_data).put(crate::routes::admin::reading::update_reading_data),
+            get(kobbler_routes::admin::reading::get_reading_data).put(kobbler_routes::admin::reading::update_reading_data),
         )
         .route(
             "/api/v1/admin/books/{book_id}/reading/log-time",
-            post(crate::routes::admin::reading::log_reading_time),
+            post(kobbler_routes::admin::reading::log_reading_time),
         )
         .route(
             "/api/v1/admin/books/{book_id}/move-to-media-root",
@@ -679,101 +591,101 @@ pub fn create_router(state: AppState) -> Router {
         )
         .route(
             "/api/v1/admin/proxy-logs",
-            get(crate::routes::admin::proxy_logs::list_proxy_logs).delete(crate::routes::admin::proxy_logs::clear_proxy_logs),
+            get(kobbler_routes::admin::proxy_logs::list_proxy_logs).delete(kobbler_routes::admin::proxy_logs::clear_proxy_logs),
         )
         .route(
             "/api/v1/admin/proxy-logs/export",
-            get(crate::routes::admin::proxy_logs::export_proxy_logs),
+            get(kobbler_routes::admin::proxy_logs::export_proxy_logs),
         )
         .route(
             "/api/v1/admin/proxy-logs/{log_id}/blob",
-            get(crate::routes::admin::proxy_logs::download_proxy_log_blob),
+            get(kobbler_routes::admin::proxy_logs::download_proxy_log_blob),
         )
-        .route("/api/v1/admin/uuid-resolve", get(crate::routes::admin::proxy_logs::resolve_uuids))
+        .route("/api/v1/admin/uuid-resolve", get(kobbler_routes::admin::proxy_logs::resolve_uuids))
         .route(
             "/api/v1/admin/metadata-cache",
-            delete(crate::routes::admin::backup::clear_metadata_cache),
+            delete(kobbler_routes::admin::backup::clear_metadata_cache),
         )
         .route(
             "/api/v1/admin/metadata-write-all",
-            post(crate::routes::admin::backup::metadata_write_all),
+            post(kobbler_routes::admin::backup::metadata_write_all),
         )
         .route(
             "/api/v1/admin/library-cleanup",
-            post(crate::routes::admin::backup::trigger_library_cleanup),
+            post(kobbler_routes::admin::backup::trigger_library_cleanup),
         )
         .route(
             "/api/v1/admin/config",
-            get(crate::routes::admin::config::get_config).patch(crate::routes::admin::config::update_config),
+            get(kobbler_routes::admin::config::get_config).patch(kobbler_routes::admin::config::update_config),
         )
         // Backup, restore, and maintenance
-        .route("/api/v1/admin/backup", get(crate::routes::admin::backup::download_backup))
-        .route("/api/v1/admin/restore", post(crate::routes::admin::backup::restore_backup))
+        .route("/api/v1/admin/backup", get(kobbler_routes::admin::backup::download_backup))
+        .route("/api/v1/admin/restore", post(kobbler_routes::admin::backup::restore_backup))
         .route(
             "/api/v1/admin/orphan-cleanup",
-            post(crate::routes::admin::backup::trigger_orphan_cleanup),
+            post(kobbler_routes::admin::backup::trigger_orphan_cleanup),
         )
         // Recents (command palette frecency)
         .route(
             "/api/v1/admin/recents",
-            get(crate::routes::admin::recents::list_recents)
-                .post(crate::routes::admin::recents::record_recent)
-                .delete(crate::routes::admin::recents::clear_recents),
+            get(kobbler_routes::admin::recents::list_recents)
+                .post(kobbler_routes::admin::recents::record_recent)
+                .delete(kobbler_routes::admin::recents::clear_recents),
         )
         // Search (command palette)
-        .route("/api/v1/admin/search", get(crate::routes::admin::search::search))
-        .route("/api/v1/admin/search/suggestions", get(crate::routes::admin::search::suggestions))
-        .route("/api/v1/admin/search/status", get(crate::routes::admin::search::search_status))
-        .route("/api/v1/admin/settings/search", get(crate::routes::admin::search::search_settings))
-        .route("/api/v1/admin/search/test", post(crate::routes::admin::search::test_connection))
-        .route("/api/v1/admin/search/reindex", post(crate::routes::admin::search::trigger_reindex))
-        .route("/api/v1/admin/search/sync-static", post(crate::routes::admin::search::sync_static))
+        .route("/api/v1/admin/search", get(kobbler_routes::admin::search::search))
+        .route("/api/v1/admin/search/suggestions", get(kobbler_routes::admin::search::suggestions))
+        .route("/api/v1/admin/search/status", get(kobbler_routes::admin::search::search_status))
+        .route("/api/v1/admin/settings/search", get(kobbler_routes::admin::search::search_settings))
+        .route("/api/v1/admin/search/test", post(kobbler_routes::admin::search::test_connection))
+        .route("/api/v1/admin/search/reindex", post(kobbler_routes::admin::search::trigger_reindex))
+        .route("/api/v1/admin/search/sync-static", post(kobbler_routes::admin::search::sync_static))
         // Chat (Meilisearch RAG proxy)
         .route(
             "/api/v1/admin/chat/completions",
-            post(crate::chatbot::http::chat::chat_completions),
+            post(kobbler_chatbot::http::chat::chat_completions),
         )
-        .route("/api/v1/admin/chat/status", get(crate::chatbot::http::chat::chat_status))
+        .route("/api/v1/admin/chat/status", get(kobbler_chatbot::http::chat::chat_status))
         // Chat identities (bot ↔ kobbler user bindings)
         .route(
             "/api/v1/admin/chat/identities",
-            get(crate::chatbot::http::chat_identities::list_chat_identities).post(crate::chatbot::http::chat_identities::create_chat_identity),
+            get(kobbler_chatbot::http::chat_identities::list_chat_identities).post(kobbler_chatbot::http::chat_identities::create_chat_identity),
         )
         .route(
             "/api/v1/admin/chat/identities/{identity_id}",
-            patch(crate::chatbot::http::chat_identities::update_chat_identity).delete(crate::chatbot::http::chat_identities::delete_chat_identity),
+            patch(kobbler_chatbot::http::chat_identities::update_chat_identity).delete(kobbler_chatbot::http::chat_identities::delete_chat_identity),
         )
         .route(
             "/api/v1/admin/chat/pairings/{pairing_id}",
-            delete(crate::chatbot::http::chat_identities::reject_chat_pairing),
+            delete(kobbler_chatbot::http::chat_identities::reject_chat_pairing),
         )
         .route(
             "/api/v1/admin/chat/pairings/{pairing_id}/approve",
-            post(crate::chatbot::http::chat_identities::approve_chat_pairing),
+            post(kobbler_chatbot::http::chat_identities::approve_chat_pairing),
         )
         // Chat bot webhook — unauthenticated, verified by the transport itself
         .route(
             "/api/v1/chat/{transport}/webhook",
-            post(crate::chatbot::http::webhook::chat_webhook),
+            post(kobbler_chatbot::http::webhook::chat_webhook),
         )
-        .route("/api/v1/admin/chat/logs", get(crate::routes::admin::chat_logs::list_chat_logs))
-        .route("/api/v1/admin/chat/logs/{log_id}", get(crate::routes::admin::chat_logs::get_chat_log))
+        .route("/api/v1/admin/chat/logs", get(kobbler_routes::admin::chat_logs::list_chat_logs))
+        .route("/api/v1/admin/chat/logs/{log_id}", get(kobbler_routes::admin::chat_logs::get_chat_log))
         // Chat memory — Tier 3 profile facts and session summaries, owner-scoped
         .route(
             "/api/v1/admin/chat/memory",
-            get(crate::routes::admin::chat_memory::get_chat_memory).delete(crate::routes::admin::chat_memory::forget_chat_memory),
+            get(kobbler_routes::admin::chat_memory::get_chat_memory).delete(kobbler_routes::admin::chat_memory::forget_chat_memory),
         )
         .route(
             "/api/v1/admin/chat/memory/users",
-            get(crate::routes::admin::chat_memory::list_chat_memory_users),
+            get(kobbler_routes::admin::chat_memory::list_chat_memory_users),
         )
         .route(
             "/api/v1/admin/chat/memory/facts",
-            post(crate::routes::admin::chat_memory::create_chat_fact),
+            post(kobbler_routes::admin::chat_memory::create_chat_fact),
         )
         .route(
             "/api/v1/admin/chat/memory/facts/{fact_id}",
-            patch(crate::routes::admin::chat_memory::update_chat_fact).delete(crate::routes::admin::chat_memory::delete_chat_fact),
+            patch(kobbler_routes::admin::chat_memory::update_chat_fact).delete(kobbler_routes::admin::chat_memory::delete_chat_fact),
         )
         .route(
             "/api/v1/admin/search/transcripts",
@@ -782,33 +694,33 @@ pub fn create_router(state: AppState) -> Router {
         // Migration (Sonarr/Radarr)
         .route(
             "/api/v1/admin/migration/test",
-            post(routes::admin::migration::test_connection),
+            post(kobbler_routes::admin::migration::test_connection),
         )
         .route(
             "/api/v1/admin/migration/preview",
-            post(routes::admin::migration::preview),
+            post(kobbler_routes::admin::migration::preview),
         )
         .route(
             "/api/v1/admin/migration/import",
-            post(routes::admin::migration::import_items),
+            post(kobbler_routes::admin::migration::import_items),
         )
         // Dev snapshot (dev mode only)
         .route(
             "/api/v1/admin/dev/snapshot",
-            get(crate::routes::admin::backup::get_dev_snapshot_status).delete(crate::routes::admin::backup::delete_dev_snapshot),
+            get(kobbler_routes::admin::backup::get_dev_snapshot_status).delete(kobbler_routes::admin::backup::delete_dev_snapshot),
         )
         .route(
             "/api/v1/admin/dev/snapshot/save",
-            post(crate::routes::admin::backup::save_dev_snapshot),
+            post(kobbler_routes::admin::backup::save_dev_snapshot),
         )
         // Filesystem browsing
         .route(
             "/api/v1/admin/filesystem/browse",
-            get(crate::routes::admin::filesystem::browse_directories),
+            get(kobbler_routes::admin::filesystem::browse_directories),
         )
         .route(
             "/api/v1/admin/filesystem/detect-media-type",
-            get(crate::routes::admin::filesystem::detect_media_type),
+            get(kobbler_routes::admin::filesystem::detect_media_type),
         )
         // Media roots
         .route(
@@ -927,18 +839,18 @@ pub fn create_router(state: AppState) -> Router {
         )
         .route(
             "/api/v1/admin/media-roots/{id}/inbox",
-            get(routes::admin::media_root_sorting::inbox),
+            get(kobbler_routes::admin::media_root_sorting::inbox),
         )
         .route(
             "/api/v1/admin/media-roots/files/place-episodes",
-            post(routes::admin::media_root_sorting::place_episodes),
+            post(kobbler_routes::admin::media_root_sorting::place_episodes),
         )
         .route(
             "/api/v1/admin/identify/search",
-            get(crate::catalog::identify::search),
+            get(kobbler_catalog::identify::search),
         )
         // Unified event stream (SSE)
-        .route("/api/v1/admin/events", get(routes::events::events_stream))
+        .route("/api/v1/admin/events", get(kobbler_routes::events::events_stream))
         // Ingest queue
         .route(
             "/api/v1/admin/ingest-queue",
@@ -1029,7 +941,7 @@ pub fn create_router(state: AppState) -> Router {
             "/api/v1/wanted/watch-callback/{token}",
             post(wanted_routes::watch_callback),
         )
-        .route("/api/v1/ingest/{token}", post(crate::ingest::kobload::kobload_ingest))
+        .route("/api/v1/ingest/{token}", post(kobbler_app::ingest::kobload::kobload_ingest))
         .route(
             "/api/v1/admin/test-kobload",
             post(wanted_routes::test_kobload_connection),
@@ -1162,7 +1074,7 @@ pub fn create_router(state: AppState) -> Router {
         )
         .route(
             "/api/v1/admin/library/bulk-delete",
-            post(routes::admin::library_delete::bulk_delete),
+            post(kobbler_routes::admin::library_delete::bulk_delete),
         )
         // Movies
         .route(
@@ -1185,7 +1097,7 @@ pub fn create_router(state: AppState) -> Router {
         )
         .route(
             "/api/v1/admin/movies/{id}/extras",
-            get(routes::admin::movie_extras::list),
+            get(kobbler_routes::admin::movie_extras::list),
         )
         .route(
             "/api/v1/admin/movies/{id}/files/{file_id}",
@@ -1229,7 +1141,7 @@ pub fn create_router(state: AppState) -> Router {
         )
         .route(
             "/api/v1/admin/movies/{id}/credits/import",
-            post(routes::admin::credits_import::import_movie_credits),
+            post(kobbler_routes::admin::credits_import::import_movie_credits),
         )
         .route(
             "/api/v1/admin/movies/first-by-letter",
@@ -1259,7 +1171,7 @@ pub fn create_router(state: AppState) -> Router {
         )
         .route(
             "/api/v1/admin/movies/files/{file_id}/skip-segments",
-            put(routes::admin::skip_segment_edit::set_movie_file_segments),
+            put(kobbler_routes::admin::skip_segment_edit::set_movie_file_segments),
         )
         .route(
             "/api/v1/admin/movies/{id}/media-analyze",
@@ -1322,7 +1234,7 @@ pub fn create_router(state: AppState) -> Router {
         )
         .route(
             "/api/v1/admin/tv/shows/{id}/credits/import",
-            post(routes::admin::credits_import::import_show_credits),
+            post(kobbler_routes::admin::credits_import::import_show_credits),
         )
         .route(
             "/api/v1/admin/tv/shows/{id}/rating",
@@ -1436,7 +1348,7 @@ pub fn create_router(state: AppState) -> Router {
         )
         .route(
             "/api/v1/admin/tv/episodes/files/{file_id}/skip-segments",
-            put(routes::admin::skip_segment_edit::set_episode_file_segments),
+            put(kobbler_routes::admin::skip_segment_edit::set_episode_file_segments),
         )
         .route(
             "/api/v1/admin/tv/episodes/{id}/releases",
@@ -1944,56 +1856,56 @@ pub fn create_router(state: AppState) -> Router {
             provider_library_routes::routes(),
         )
         // Kindle
-        .route("/api/v1/admin/kindle/oauth-url", get(crate::routes::admin::kindle::get_oauth_url))
+        .route("/api/v1/admin/kindle/oauth-url", get(kobbler_routes::admin::kindle::get_oauth_url))
         .route(
             "/api/v1/admin/kindle/oauth-complete",
-            post(crate::routes::admin::kindle::complete_oauth),
+            post(kobbler_routes::admin::kindle::complete_oauth),
         )
         .route(
             "/api/v1/admin/kindle/account",
-            get(crate::routes::admin::kindle::get_account).delete(crate::routes::admin::kindle::disconnect_account),
+            get(kobbler_routes::admin::kindle::get_account).delete(kobbler_routes::admin::kindle::disconnect_account),
         )
         .route(
             "/api/v1/admin/kindle/refresh-devices",
-            post(crate::routes::admin::kindle::refresh_devices),
+            post(kobbler_routes::admin::kindle::refresh_devices),
         )
         .route(
             "/api/v1/admin/kindle/targets/{target_id}",
-            patch(crate::routes::admin::kindle::update_target),
+            patch(kobbler_routes::admin::kindle::update_target),
         )
         .route(
             "/api/v1/admin/books/{book_id}/kindle",
-            post(crate::routes::admin::kindle::send_to_kindle),
+            post(kobbler_routes::admin::kindle::send_to_kindle),
         )
         .route(
             "/api/v1/admin/books/{book_id}/kindle/deliveries",
-            get(crate::routes::admin::kindle::get_book_deliveries),
+            get(kobbler_routes::admin::kindle::get_book_deliveries),
         )
         // Downloads (Kobload proxy)
-        .route("/api/v1/admin/downloads", get(crate::catalog::downloads::list_downloads))
+        .route("/api/v1/admin/downloads", get(kobbler_catalog::downloads::list_downloads))
         .route(
             "/api/v1/admin/downloads/{download_id}",
-            delete(crate::catalog::downloads::remove_download),
+            delete(kobbler_catalog::downloads::remove_download),
         )
         .route(
             "/api/v1/admin/downloads/{download_id}/cancel",
-            post(crate::catalog::downloads::cancel_download),
+            post(kobbler_catalog::downloads::cancel_download),
         )
         .route(
             "/api/v1/admin/downloads/{download_id}/retry",
-            post(crate::catalog::downloads::retry_download),
+            post(kobbler_catalog::downloads::retry_download),
         )
         .route(
             "/api/v1/admin/downloads/{download_id}/retry-callback",
-            post(crate::catalog::downloads::retry_callback),
+            post(kobbler_catalog::downloads::retry_callback),
         )
         .route(
             "/api/v1/admin/library/{media_type}/{entity_id}/reject-download",
-            post(crate::catalog::downloads::reject_download),
+            post(kobbler_catalog::downloads::reject_download),
         )
         .route(
             "/api/v1/admin/library/{media_type}/{entity_id}/replace",
-            post(crate::catalog::downloads::replace_file),
+            post(kobbler_catalog::downloads::replace_file),
         )
         // Playback / Streaming
         .route(
@@ -2011,15 +1923,15 @@ pub fn create_router(state: AppState) -> Router {
         .merge(playback_session_routes(&state))
         .route(
             "/api/v1/admin/offline/exports",
-            post(routes::admin::offline_exports::create_export),
+            post(kobbler_routes::admin::offline_exports::create_export),
         )
         .route(
             "/api/v1/admin/offline/exports/{id}",
-            get(routes::admin::offline_exports::get_export),
+            get(kobbler_routes::admin::offline_exports::get_export),
         )
         .route(
             "/api/v1/admin/offline/exports/{id}/file",
-            get(routes::admin::offline_exports::download_export),
+            get(kobbler_routes::admin::offline_exports::download_export),
         )
         .route(
             "/api/v1/admin/playback/enrich-backfill",
@@ -2048,7 +1960,7 @@ pub fn create_router(state: AppState) -> Router {
         )
         .route(
             "/api/v1/admin/stream/bad",
-            post(routes::admin::debrid_outcomes::stream_bad),
+            post(kobbler_routes::admin::debrid_outcomes::stream_bad),
         )
         .route(
             "/api/v1/admin/stream/pause",
@@ -2056,31 +1968,31 @@ pub fn create_router(state: AppState) -> Router {
         )
         .route(
             "/api/v1/admin/stream/prewarm",
-            post(crate::playback::stream_prewarm::prewarm),
+            post(kobbler_app::playback::stream_prewarm::prewarm),
         )
         .route(
             "/api/v1/admin/stream/prewarm/{id}",
-            delete(crate::playback::stream_prewarm::release),
+            delete(kobbler_app::playback::stream_prewarm::release),
         )
         .route(
             "/api/v1/admin/stream/prewarm/{id}/claim",
-            post(crate::playback::stream_prewarm::claim),
+            post(kobbler_app::playback::stream_prewarm::claim),
         )
         .route(
             "/api/v1/admin/stream/prewarm/{id}/touch",
-            post(crate::playback::stream_prewarm::touch),
+            post(kobbler_app::playback::stream_prewarm::touch),
         )
         .route(
             "/api/v1/admin/stream/local",
-            get(crate::playback::stream_local::local_release),
+            get(kobbler_app::playback::stream_local::local_release),
         )
         .route(
             "/api/v1/admin/stream/{id}/keep",
-            post(crate::catalog::stream_keep::keep).get(crate::catalog::stream_keep::keep_status),
+            post(kobbler_catalog::stream_keep::keep).get(kobbler_catalog::stream_keep::keep_status),
         )
         .route(
             "/api/v1/admin/stream/{id}/play",
-            get(crate::playback::debrid_play::stream_play),
+            get(kobbler_app::playback::debrid_play::stream_play),
         )
         .route(
             "/api/v1/admin/stream/{id}/status",
@@ -2088,7 +2000,7 @@ pub fn create_router(state: AppState) -> Router {
         )
         .route(
             "/api/v1/admin/stream/{id}/outcome",
-            post(routes::admin::debrid_outcomes::stream_outcome),
+            post(kobbler_routes::admin::debrid_outcomes::stream_outcome),
         )
         .route(
             "/api/v1/admin/stream/{id}",
@@ -2112,41 +2024,41 @@ pub fn create_router(state: AppState) -> Router {
             "/api/v1/admin/settings/stremio-keys/{key_id}",
             delete(debrid_stream_routes::delete_stremio_key),
         )
-        .route("/api/v1/admin/plex", get(routes::admin::plex::get_status))
+        .route("/api/v1/admin/plex", get(kobbler_routes::admin::plex::get_status))
         .route(
             "/api/v1/admin/plex/server",
-            put(routes::admin::plex::connect_server).delete(routes::admin::plex::disconnect_server),
+            put(kobbler_routes::admin::plex::connect_server).delete(kobbler_routes::admin::plex::disconnect_server),
         )
         .route(
             "/api/v1/admin/plex/links/{user_id}",
-            put(routes::admin::plex::link_user).delete(routes::admin::plex::unlink_user),
+            put(kobbler_routes::admin::plex::link_user).delete(kobbler_routes::admin::plex::unlink_user),
         )
-        .route("/api/v1/admin/plex/sync", post(routes::admin::plex::sync_now))
+        .route("/api/v1/admin/plex/sync", post(kobbler_routes::admin::plex::sync_now))
         .route(
             "/api/v1/plex/webhook/{secret}",
-            post(routes::plex_webhook::plex_webhook),
+            post(kobbler_routes::plex_webhook::plex_webhook),
         )
         .route(
             "/api/v1/admin/stremio/account",
-            get(routes::admin::stremio_account::get_account)
-                .put(routes::admin::stremio_account::link_account)
-                .delete(routes::admin::stremio_account::unlink_account),
+            get(kobbler_routes::admin::stremio_account::get_account)
+                .put(kobbler_routes::admin::stremio_account::link_account)
+                .delete(kobbler_routes::admin::stremio_account::unlink_account),
         )
         .route(
             "/api/v1/admin/stremio/account/sync",
-            post(routes::admin::stremio_account::sync_account),
+            post(kobbler_routes::admin::stremio_account::sync_account),
         )
         .route(
             "/api/v1/admin/stremio/history",
-            get(routes::admin::stremio_history::list_history),
+            get(kobbler_routes::admin::stremio_history::list_history),
         )
         .route(
             "/api/v1/admin/stremio/history/imports",
-            put(routes::admin::stremio_history::select_imports),
+            put(kobbler_routes::admin::stremio_history::select_imports),
         )
         .route(
             "/api/v1/admin/stremio/history/imports/{stremio_id}",
-            delete(routes::admin::stremio_history::deselect_import),
+            delete(kobbler_routes::admin::stremio_history::deselect_import),
         )
         .route(
             "/api/v1/library/books",
@@ -2360,14 +2272,14 @@ pub fn create_router(state: AppState) -> Router {
         .route("/api/v1/library/devices", get(library::list_devices))
         .route("/api/v1/library/sync", post(library::sync_books))
         .route("/api/v1/library/stats", get(library::get_stats))
-        .route("/api/v1/books/{book_id}", put(crate::ingest::basic::upsert_book))
-        .route("/api/v1/books/{book_id}/cover", put(crate::ingest::basic::upload_cover))
+        .route("/api/v1/books/{book_id}", put(kobbler_app::ingest::basic::upsert_book))
+        .route("/api/v1/books/{book_id}/cover", put(kobbler_app::ingest::basic::upload_cover))
         .route(
             "/api/v1/books/{book_id}/files/{format}",
-            put(crate::ingest::basic::upload_file),
+            put(kobbler_app::ingest::basic::upload_file),
         )
-        .route("/api/v1/books/{book_id}/ingest", put(crate::ingest::atomic::atomic_ingest))
-        .route("/api/v1/entitlements", post(crate::ingest::basic::create_entitlement))
+        .route("/api/v1/books/{book_id}/ingest", put(kobbler_app::ingest::atomic::atomic_ingest))
+        .route("/api/v1/entitlements", post(kobbler_app::ingest::basic::create_entitlement))
         // Stremio addon (public-facing, auth via path key)
         .route(
             "/stremio/{api_key}/manifest.json",
@@ -2387,11 +2299,11 @@ pub fn create_router(state: AppState) -> Router {
         )
         .layer(axum::middleware::from_fn_with_state(
             state.clone(),
-            crate::routes::kids_guard::deny_kids_surfaces,
+            kobbler_routes::kids_guard::deny_kids_surfaces,
         ))
         .layer(axum::middleware::from_fn_with_state(
             state.clone(),
-            library_edits::require_editor,
+            kobbler_app::library_edits::require_editor,
         ))
         .layer(DefaultBodyLimit::max(state.config.http_max_body_bytes))
         .layer(cors)
@@ -2439,7 +2351,7 @@ fn playback_session_routes(state: &AppState) -> Router<AppState> {
         )
         .route(
             "/api/v1/admin/playback/sessions/{id}/stream.ts",
-            get(routes::admin::progressive_stream::stream_ts),
+            get(kobbler_routes::admin::progressive_stream::stream_ts),
         )
         .route(
             "/api/v1/admin/playback/sessions/{id}/subtitles",
@@ -2459,7 +2371,7 @@ fn playback_session_routes(state: &AppState) -> Router<AppState> {
         )
         .route_layer(axum::middleware::from_fn_with_state(
             state.clone(),
-            crate::playback::session_restore::restore_on_miss,
+            kobbler_app::playback::session_restore::restore_on_miss,
         ))
 }
 
@@ -2502,22 +2414,24 @@ pub fn create_app_state(
     pool: DbPool,
     config: Config,
     runtime_config: RuntimeConfigManager,
-    nats_state: crate::queue::connection::NatsState,
-    search_backend: Arc<dyn search::SearchBackend>,
-    hw_accel: ffmpeg::detect::HwAccel,
-    encoder_caps: ffmpeg::detect::EncoderCaps,
-    decoder_caps: ffmpeg::detect::DecoderCaps,
+    nats_state: kobbler_db::queue::connection::NatsState,
+    search_backend: Arc<dyn kobbler_search::search::SearchBackend>,
+    hw_accel: kobbler_media::ffmpeg::detect::HwAccel,
+    encoder_caps: kobbler_media::ffmpeg::detect::EncoderCaps,
+    decoder_caps: kobbler_media::ffmpeg::detect::DecoderCaps,
     cancel_registry: nats_jobs::CancelRegistry,
 ) -> AppState {
     // Lazily-built GPU device context for hardware-accelerated decoding. The
     // context is created on first transcode and released when idle, so VRAM is
     // only held while transcoding is actually happening.
     let hw_device_spec = match &hw_accel {
-        ffmpeg::detect::HwAccel::Nvenc => Some(kob_ffmpeg::hw::device::HwDeviceSpec::cuda()),
-        ffmpeg::detect::HwAccel::Vaapi { device } => Some(
+        kobbler_media::ffmpeg::detect::HwAccel::Nvenc => {
+            Some(kob_ffmpeg::hw::device::HwDeviceSpec::cuda())
+        }
+        kobbler_media::ffmpeg::detect::HwAccel::Vaapi { device } => Some(
             kob_ffmpeg::hw::device::HwDeviceSpec::vaapi(Some(device.clone())),
         ),
-        ffmpeg::detect::HwAccel::None => None,
+        kobbler_media::ffmpeg::detect::HwAccel::None => None,
     };
     let hw_device = Arc::new(kob_ffmpeg::hw::device::LazyHwDevice::new(hw_device_spec));
 
@@ -2525,7 +2439,7 @@ pub fn create_app_state(
     // fallback chains. Creating VAAPI contexts per-request races with concurrent
     // CUDA operations and can segfault.
     let vaapi_fallback_device: Option<kob_ffmpeg::hw::device::SharedHwDevice> =
-        if matches!(&hw_accel, ffmpeg::detect::HwAccel::Nvenc) {
+        if matches!(&hw_accel, kobbler_media::ffmpeg::detect::HwAccel::Nvenc) {
             match kob_ffmpeg::hw::device::HwDeviceContext::vaapi() {
                 Ok(ctx) => {
                     tracing::info!("VAAPI fallback device created for NVENC encoder fallback");
@@ -2594,7 +2508,7 @@ pub fn create_app_state(
         lock
     };
     let livetv_pool = pool.clone();
-    let media_root_io_gate = crate::queue::MediaRootIoGate::new(pool.clone());
+    let media_root_io_gate = kobbler_db::queue::MediaRootIoGate::new(pool.clone());
     let nas_health_monitor = kobbler_core::nas_health::NasHealthMonitor::new();
     nas_health_monitor.clone().spawn(
         config.nas_health_monitoring,
@@ -2610,7 +2524,7 @@ pub fn create_app_state(
         nats: nats_state,
         search: search_backend,
         playback_sessions: Arc::new(dashmap::DashMap::new()),
-        cue_trim_cache: Arc::new(ffmpeg::mkv_cue_cache::CueTrimCache::new()),
+        cue_trim_cache: Arc::new(kobbler_media::ffmpeg::mkv_cue_cache::CueTrimCache::new()),
         session_gates: Default::default(),
         watch_handoffs: Arc::new(dashmap::DashMap::new()),
         hw_accel: Arc::new(hw_accel),
@@ -2625,8 +2539,8 @@ pub fn create_app_state(
         )),
         cancel_registry,
         live_streams: Arc::new(dashmap::DashMap::new()),
-        livetv: crate::live_sessions::livetv::LivetvState::new(
-            livetv::tuner_lease::TunerLeases::new(livetv_pool),
+        livetv: kobbler_app::live_sessions::livetv::LivetvState::new(
+            kobbler_livetv::livetv::tuner_lease::TunerLeases::new(livetv_pool),
         ),
         stremio_play_cache: Arc::new(dashmap::DashMap::new()),
         stremio_resolve_locks: Arc::new(dashmap::DashMap::new()),

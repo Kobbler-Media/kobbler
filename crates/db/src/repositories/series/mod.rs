@@ -4,8 +4,7 @@
 //! - `crud`: Create, update, delete operations
 //! - `queries`: Complex queries for sync and enrichment
 
-use serde::Deserialize;
-use serde::Serialize;
+use serde::{Deserialize, Serialize};
 use uuid::Uuid;
 
 mod crud;

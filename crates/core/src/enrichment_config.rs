@@ -56,6 +56,25 @@ fn stt_config_tag_inner(stt_url: &Option<String>, override_tag: Option<&str>) ->
     format!("{model}/{STT_GENERATION}")
 }
 
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum PipelineMode {
+    Off,
+    Audio,
+    Full,
+}
+
+impl std::str::FromStr for PipelineMode {
+    type Err = std::convert::Infallible;
+
+    fn from_str(s: &str) -> Result<Self, Self::Err> {
+        Ok(match s {
+            "audio" => Self::Audio,
+            "full" => Self::Full,
+            _ => Self::Off,
+        })
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -98,24 +117,5 @@ mod tests {
             stt_config_tag_inner(&Some("http://stt:8880".into()), Some("  ")),
             stt_config_tag_inner(&Some("http://stt:8880".into()), None)
         );
-    }
-}
-
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum PipelineMode {
-    Off,
-    Audio,
-    Full,
-}
-
-impl std::str::FromStr for PipelineMode {
-    type Err = std::convert::Infallible;
-
-    fn from_str(s: &str) -> Result<Self, Self::Err> {
-        Ok(match s {
-            "audio" => Self::Audio,
-            "full" => Self::Full,
-            _ => Self::Off,
-        })
     }
 }

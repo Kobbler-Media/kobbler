@@ -14,17 +14,14 @@
 //! The LLM is mocked. Nothing here depends on the GPU box.
 
 use crate::common::*;
-use api::chatbot::jobs::chat_cleanup::ChatCleanupHandler;
-use api::chatbot::memory;
-use api::chatbot::prompt;
-use api::chatbot::store::TRANSPORT_WEB;
-use api::llm::{LlmConfig, ThinkingLevel};
-use api::queue::worker::JobHandler;
-use kobbler_db::repositories::chat_memory;
-use kobbler_db::repositories::chat_profile_facts;
+use kobbler_chatbot::jobs::chat_cleanup::ChatCleanupHandler;
+use kobbler_chatbot::store::TRANSPORT_WEB;
+use kobbler_chatbot::{memory, prompt};
+use kobbler_db::queue::worker::JobHandler;
 use kobbler_db::repositories::chat_profile_facts::MAX_FACTS_PER_USER;
-use kobbler_db::repositories::chat_sessions;
 use kobbler_db::repositories::chat_sessions::NewSession;
+use kobbler_db::repositories::{chat_memory, chat_profile_facts, chat_sessions};
+use kobbler_metadata::llm::{LlmConfig, ThinkingLevel};
 use reqwest::StatusCode;
 use serde_json::{Value, json};
 use tokio_util::sync::CancellationToken;
@@ -364,7 +361,7 @@ async fn the_profile_is_capped_and_the_oldest_goes_first() {
         &server.pool,
         user_id,
         session,
-        &[api::chatbot::memory::NewFact {
+        &[kobbler_chatbot::memory::NewFact {
             kind: "prefers".to_string(),
             value: "subtitles over dubs".to_string(),
         }],

@@ -4,10 +4,10 @@
 use crate::common::debrid_rig::*;
 use crate::common::debrid_upstream::UpstreamPlan;
 use crate::common::*;
-use api::jobs::handlers::debrid_download_ahead::DebridDownloadAheadHandler;
-use api::jobs::handlers::movie_want::MovieWantHandler;
-use api::jobs::handlers::tv_want::TvWantHandler;
-use api::queue::worker::JobHandler;
+use kobbler_db::queue::worker::JobHandler;
+use kobbler_jobs::handlers::debrid_download_ahead::DebridDownloadAheadHandler;
+use kobbler_jobs::handlers::movie_want::MovieWantHandler;
+use kobbler_jobs::handlers::tv_want::TvWantHandler;
 use serde_json::{Value, json};
 use tokio_util::sync::CancellationToken;
 use uuid::Uuid;

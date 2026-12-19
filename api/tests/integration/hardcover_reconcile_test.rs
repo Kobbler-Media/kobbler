@@ -7,8 +7,8 @@
 use std::collections::HashMap;
 
 use crate::common::*;
-use api::tracking::HardcoverAuthorProvider;
-use api::tracking::reconcile::{self, Remote};
+use kobbler_acquire::tracking::reconcile::Remote;
+use kobbler_acquire::tracking::{HardcoverAuthorProvider, reconcile};
 use kobbler_db::repositories::provider_reconcile::EntityKind;
 use serde_json::{Value, json};
 use sqlx::PgPool;

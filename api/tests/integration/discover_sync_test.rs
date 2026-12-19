@@ -5,8 +5,8 @@
 //! but unconfigured — this must not be treated as a real failure.
 
 use crate::common::*;
-use api::jobs::handlers::discover_sync::DiscoverSyncHandler;
-use api::queue::worker::JobHandler;
+use kobbler_db::queue::worker::JobHandler;
+use kobbler_jobs::handlers::discover_sync::DiscoverSyncHandler;
 use serde_json::json;
 use tokio_util::sync::CancellationToken;
 use uuid::Uuid;

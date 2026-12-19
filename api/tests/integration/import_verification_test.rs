@@ -6,7 +6,7 @@
 
 use crate::common::audiobooks::{Audio, write_audio};
 use crate::common::*;
-use api::jobs::handlers::library_verify::LibraryVerifyHandler;
+use kobbler_jobs::handlers::library_verify::LibraryVerifyHandler;
 use serde_json::{Value, json};
 use uuid::Uuid;
 use wiremock::matchers::{method, path, path_regex};
@@ -456,7 +456,7 @@ async fn library_verification_lists_files_that_disagree() {
 /// it writes such files in the wild ("Unknown" where there is no author).
 #[tokio::test]
 async fn other_formats_are_read_too() {
-    use api::wanted::verify::{Expected, Inspector, Verdict, inspect, judge};
+    use kobbler_acquire::wanted::verify::{Expected, Inspector, Verdict, inspect, judge};
 
     let dir = tempfile::tempdir().unwrap();
     let chapter = chapter_xhtml("One", &["Copyright Bob Mortimer 2025."]);

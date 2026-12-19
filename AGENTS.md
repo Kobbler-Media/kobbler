@@ -48,31 +48,63 @@ If `config/kobbler.toml` is missing, the API writes one from `FileConfig::defaul
 
 ## Nav sync (4 places)
 
-New pages need: `Sidebar.svelte`, `MobileMenu.svelte`, `search_index.rs` → `get_static_pages()`,
+New pages need: `Sidebar.svelte`, `MobileMenu.svelte`, `crates/search/src/static_pages.rs` → `get_static_pages()`,
 `CommandPalette/registry.ts`. Bump `SEARCH_SCHEMA_VERSION` if search fields changed.
 
 ## Patterns
 
 - Tests in `api/tests/integration/`, one test binary: add a module and its `mod` line in `main.rs`, never a new top-level `api/tests/*.rs`. Filter with `cargo test --test integration <module>::`. Happy path + error + auth.
 - Bug fixes are test-first: a failing test that reproduces the bug, then the fix.
-- INSERT/UPDATE/DELETE via `api/src/repositories/`.
-- Jobs via `api/src/jobs/handlers/`, not `tokio::spawn`. Use `enqueue_with_context()` for UI visibility.
-- HTTP via `crate::http::new_client()`.
+- INSERT/UPDATE/DELETE via `crates/db/src/repositories/`.
+- Jobs via `crates/jobs/src/handlers/`, not `tokio::spawn`. Use `enqueue_with_context()` for UI visibility.
+- HTTP via `kobbler_core::http::new_client()`.
 - sqlx: prefer `query!`/`query_as!` macros. Runtime `sqlx::query()` only for dynamic SQL.
-- Backup: new tables → update `api/src/backup.rs` `BACKUP_TABLES`.
+- Backup: new tables → update `crates/acquire/src/backup.rs` `BACKUP_TABLES`.
 - Schema changes: update frontend types in `web/src/lib/types.ts` and `client.ts` together.
 - Frontend: `svelte-check` zero warnings.
 - Comments are for non-obvious *why*, not for restating what the code does.
 
 ## Layout
 
-- `api/` — Axum backend (`src/routes/`, `src/repositories/`, `src/jobs/`, `migrations/`, `tests/`).
+- `api/` — the server binary: router, NATS workers and startup, plus the integration tests.
+- `crates/` — the backend itself, in layers (below).
 - `kobo-proxy/` — Kobo sync protocol proxy.
 - `libs/stk-client/` — shared client crate.
 - `web/` — SvelteKit frontend.
 - `plugins/calibre/send_to_kobbler/` — Calibre "Send to Kobbler" plugin (Python).
 - `docker/`, `docker-compose*.yml` — service definitions, including the optional GPU sidecars.
 - `scripts/` — dev/ops helpers.
+
+### Backend crates
+
+Each crate may use only the ones above it; cargo rejects a cycle. Crates on the same line build
+side by side.
+
+| Crate | Holds |
+|---|---|
+| `core` | config, shared types and events, HTTP client, GPU lock, small helpers. No database. |
+| `db` | `repositories/`, `migrations/`, the job queue (`queue`), types that queries return |
+| `metadata` | TMDB, Hardcover and other providers, sidecars, ebook files, enrichment, LLM client |
+| `media` | ffmpeg, streaming decisions, skip detection, analysis cache, TTS, audiobooks |
+| `livetv` | tuners, guide, recording, IPTV sources |
+| `search` | search backends and indexing, settings catalogue, Discover and For You lists |
+| `acquire` | wanting and finding things: kobload, watcher, trackers, Plex, Kobo, notifications, backup |
+| `app` | `AppState`, request auth, and operations that need them: playback, live sessions, ingest, deletion |
+| `catalog` (library and wanting endpoints), `jobs` (job handlers) | |
+| `chatbot` (assistant and its endpoints), `routes` (every other endpoint) | |
+| `fixtures` | test data several crates share; dev-dependency only |
+
+- Code goes in the highest crate that has what it needs. Something two crates need goes in the
+  nearest crate below both, not in a re-export.
+- Below `app`, take the pool, publisher or config as arguments. `AppState` starts at `app`.
+- A job's payload type sits with whoever enqueues it, in `db::queue::payloads` if that is below `jobs`.
+- A type and its trait impls must share a crate (`IntoResponse for X` lives beside `X`).
+- Versions and features of every dependency live in the root `[workspace.dependencies]`; crates
+  write `name.workspace = true`. A feature added in one crate alone rebuilds shared dependencies.
+- Run cargo with `--workspace`, not `-p`: unchanged crates are free, while `-p` selects different
+  dependency features and builds another copy of them.
+- Past about 50k lines a crate is worth splitting: compile memory follows crate size.
+- New crates log under their own name, so filter with `RUST_LOG=kobbler=debug` (a prefix), not `api=`.
 
 ## Related projects
 

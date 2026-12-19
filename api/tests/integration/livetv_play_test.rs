@@ -1,7 +1,8 @@
 use crate::common::*;
-use api::live_sessions::livetv as live_session;
-use api::livetv::tuner_lease::{self, HolderKind, LeaseRequest, TunerLeases};
+use kobbler_app::live_sessions::livetv as live_session;
 use kobbler_db::repositories::{livetv_channels, livetv_tuners};
+use kobbler_livetv::livetv::tuner_lease;
+use kobbler_livetv::livetv::tuner_lease::{HolderKind, LeaseRequest, TunerLeases};
 use reqwest::StatusCode;
 use serde_json::{Value, json};
 use time::OffsetDateTime;
@@ -1319,7 +1320,9 @@ async fn asap_playback_against_a_real_hdhomerun() {
     let tuner: Value = resp.json();
     let tuner_id = Uuid::parse_str(tuner["id"].as_str().unwrap()).unwrap();
 
-    let entries = api::livetv::hdhomerun::lineup(&base_url).await.unwrap();
+    let entries = kobbler_livetv::livetv::hdhomerun::lineup(&base_url)
+        .await
+        .unwrap();
     let entry = entries
         .iter()
         .find(|e| e.lcn() == Some(lcn))
@@ -1328,17 +1331,17 @@ async fn asap_playback_against_a_real_hdhomerun() {
 
     // 1. Raw TS: TTFB plus one GOP and nothing else.
     {
-        let candidate = api::livetv::tuner_source::SourceCandidate {
+        let candidate = kobbler_livetv::livetv::tuner_source::SourceCandidate {
             channel_id: channel,
             name: format!("LCN {lcn}"),
             url: live_session::tuner_stream_url(&base_url, lcn),
             frequency: entry.frequency,
         };
         let t0 = std::time::Instant::now();
-        let opened = api::livetv::tuner_source::open_first(
+        let opened = kobbler_livetv::livetv::tuner_source::open_first(
             &kobbler_core::http::new_client(),
             &[candidate],
-            api::livetv::tuner_source::FIRST_BYTE_DEADLINE,
+            kobbler_livetv::livetv::tuner_source::FIRST_BYTE_DEADLINE,
             &tokio_util::sync::CancellationToken::new(),
         )
         .await

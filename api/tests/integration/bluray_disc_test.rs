@@ -3,8 +3,8 @@
 
 use crate::common::bluray::{NO_DISCDB, movie_file, probe, unpack_folder, unpack_image};
 use crate::common::server::TestServer;
-use api::jobs::handlers::media_root_scan::MediaRootScanHandler;
-use api::queue::worker::JobHandler;
+use kobbler_db::queue::worker::JobHandler;
+use kobbler_jobs::handlers::media_root_scan::MediaRootScanHandler;
 use serde_json::json;
 use std::sync::Arc;
 use std::sync::atomic::AtomicBool;
@@ -130,7 +130,7 @@ async fn probing_a_disc_names_its_titles_from_thediscdb() {
     let discdb = MockServer::start().await;
     let dir = tempfile::tempdir().unwrap();
     unpack_folder(dir.path());
-    let hash = api::bluray::Disc::open(dir.path())
+    let hash = kobbler_media::bluray::Disc::open(dir.path())
         .unwrap()
         .scan()
         .unwrap()

@@ -1,5 +1,5 @@
 use crate::common::*;
-use api::queue::worker::JobHandler;
+use kobbler_db::queue::worker::JobHandler;
 use std::path::PathBuf;
 use tokio_util::sync::CancellationToken;
 use uuid::Uuid;
@@ -52,7 +52,7 @@ async fn test_thumbnail_orphan_cleanup() {
     assert!(orphan_dir.exists());
 
     // Run orphan cleanup
-    let handler = api::jobs::handlers::orphan_cleanup::OrphanCleanupHandler::new(
+    let handler = kobbler_jobs::handlers::orphan_cleanup::OrphanCleanupHandler::new(
         server.pool.clone(),
         storage_root.clone(),
         server.runtime_config.clone(),
@@ -116,7 +116,7 @@ async fn test_subtitle_cache_orphan_cleanup() {
     let orphan_id = Uuid::now_v7();
     let orphan_dir = create_uuid_dir(sub_base.to_str().unwrap(), orphan_id).await;
 
-    let handler = api::jobs::handlers::orphan_cleanup::OrphanCleanupHandler::new(
+    let handler = kobbler_jobs::handlers::orphan_cleanup::OrphanCleanupHandler::new(
         server.pool.clone(),
         storage_root.clone(),
         server.runtime_config.clone(),
@@ -160,7 +160,7 @@ async fn test_stale_transcode_cleanup() {
     let fresh_id = Uuid::now_v7();
     let fresh_dir = create_uuid_dir(tc_base.to_str().unwrap(), fresh_id).await;
 
-    let handler = api::jobs::handlers::orphan_cleanup::OrphanCleanupHandler::new(
+    let handler = kobbler_jobs::handlers::orphan_cleanup::OrphanCleanupHandler::new(
         server.pool.clone(),
         storage_root.clone(),
         server.runtime_config.clone(),

@@ -10,7 +10,7 @@ env:
   SQLX_OFFLINE: "true"
 
 # koblibs is consumed as a sibling checkout, not from crates.io or npm:
-# api/Cargo.toml resolves it via sibling `path = "../../koblibs/<crate>"` deps,
+# Cargo.toml resolves it via sibling `path = "../koblibs/<crate>"` deps,
 # and web/package.json via `"@koblibs/ui": "file:../../koblibs"`. Both need it
 # laid out beside this repo, so every job checks out two repositories.
 jobs:
@@ -52,7 +52,7 @@ jobs:
         run: cargo fmt --all -- --check
       - name: clippy
         working-directory: kobbler
-        run: cargo clippy --all-targets --all-features -- -D warnings
+        run: cargo clippy --workspace --all-targets --all-features -- -D warnings
       - name: start test backing services (postgres, nats, meilisearch)
         working-directory: kobbler
         run: docker compose -f docker-compose.test.yml up -d --wait
@@ -83,7 +83,7 @@ jobs:
             -e NATS_URL_TEST=nats://localhost:4223 \
             -e MEILI_URL_TEST=http://localhost:7701 \
             -v "$HOME/.cargo:/cargo" -v "$GITHUB_WORKSPACE:/w" -w /w/kobbler \
-            kobbler-tools:latest cargo test --all-features
+            kobbler-tools:latest cargo test --workspace --lib --bins --tests --all-features
       - name: backtrace of a crashed test binary
         if: failure()
         run: |

@@ -3,25 +3,22 @@
 //! The transport is a fake that records every `post`/`edit`. Nothing here talks to
 //! Google, and the coalescing window is injected so no test waits fifteen seconds.
 
-use std::sync::Arc;
-use std::sync::Mutex;
+use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
 use crate::common::*;
-use api::chatbot::transport::{
-    Capabilities, ChatConfigField, ChatError, ChatTransport, ChatTransportInfo, Inbound, OutMessage,
-};
-use api::chatbot::watches::{Clock, TransportSource, WatchDispatcher, run_subscriber};
 use async_trait::async_trait;
 use axum::http::HeaderMap;
+use kobbler_chatbot::transport::{
+    Capabilities, ChatConfigField, ChatError, ChatTransport, ChatTransportInfo, Inbound, OutMessage,
+};
+use kobbler_chatbot::watches::{Clock, TransportSource, WatchDispatcher, run_subscriber};
 use kobbler_core::events::LibraryEvent;
 use kobbler_core::notification_types::NotificationTrigger;
 use kobbler_db::notification_prefs as prefs;
-use kobbler_db::repositories::chat_notification_prefs;
 use kobbler_db::repositories::chat_notification_prefs::ChatNotificationPrefs;
-use kobbler_db::repositories::chat_watches;
-use kobbler_db::repositories::chat_watches::Target;
-use kobbler_db::repositories::chat_watches::{EntityKind, NewWatch};
+use kobbler_db::repositories::chat_watches::{EntityKind, NewWatch, Target};
+use kobbler_db::repositories::{chat_notification_prefs, chat_watches};
 use serde_json::json;
 use sqlx::PgPool;
 use time::{Duration as TimeDuration, OffsetDateTime, Time, UtcOffset};

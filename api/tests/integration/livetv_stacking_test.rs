@@ -5,8 +5,9 @@ use std::collections::BTreeSet;
 use std::time::Duration;
 
 use crate::common::*;
-use api::livetv::tuner_source::{self, OpenError, SourceCandidate};
 use kobbler_db::repositories::{livetv_channels, livetv_guide, livetv_tuners};
+use kobbler_livetv::livetv::tuner_source;
+use kobbler_livetv::livetv::tuner_source::{OpenError, SourceCandidate};
 use reqwest::StatusCode;
 use serde_json::{Value, json};
 use time::OffsetDateTime;

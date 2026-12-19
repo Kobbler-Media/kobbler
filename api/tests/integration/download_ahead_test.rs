@@ -4,8 +4,8 @@
 use crate::common::debrid_rig::*;
 use crate::common::debrid_upstream::{Hole, HoleAnswer, UpstreamPlan, WholeBody};
 use crate::common::*;
-use api::jobs::handlers::debrid_download_ahead::DebridDownloadAheadHandler;
-use api::queue::worker::JobHandler;
+use kobbler_db::queue::worker::JobHandler;
+use kobbler_jobs::handlers::debrid_download_ahead::DebridDownloadAheadHandler;
 use reqwest::StatusCode;
 use serde_json::{Value, json};
 use std::time::Duration;
@@ -214,7 +214,7 @@ async fn admin(server: &TestServer) -> Uuid {
         .unwrap()
 }
 
-async fn run_ahead(rig: &Rig, episode: Uuid) -> Result<Value, api::queue::JobError> {
+async fn run_ahead(rig: &Rig, episode: Uuid) -> Result<Value, kobbler_db::queue::JobError> {
     DebridDownloadAheadHandler::new(rig.server.app_state.clone())
         .execute(
             Uuid::now_v7(),

@@ -14,7 +14,7 @@
 //!      after a VACUUM.
 
 use crate::common::*;
-use api::media_root_resolve::{ResolveContext, link_to_library};
+use kobbler_acquire::media_root_resolve::{ResolveContext, link_to_library};
 use kobbler_db::db::DbPool;
 use kobbler_db::repositories::{
     media_root_files, media_roots, movies, people, tv_episodes, tv_seasons, tv_shows,
@@ -414,10 +414,10 @@ async fn find_existing_tv_show_is_stable_when_titles_collide() {
     backdate(pool, "tv_shows", older, 400).await;
 
     let first =
-        api::jobs::handlers::media_root_match::find_existing_tv_show(pool, "The Office", None)
+        kobbler_jobs::handlers::media_root_match::find_existing_tv_show(pool, "The Office", None)
             .await;
     let second =
-        api::jobs::handlers::media_root_match::find_existing_tv_show(pool, "the office", None)
+        kobbler_jobs::handlers::media_root_match::find_existing_tv_show(pool, "the office", None)
             .await;
 
     assert_eq!(

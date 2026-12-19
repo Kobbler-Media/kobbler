@@ -11,10 +11,11 @@
 //! No Meili, no LLM, no GPU — these are postgres joins.
 
 use crate::common::*;
-use api::chatbot::tools::dispatch::{self, Ctx};
-use api::chatbot::tools::read::ToolOutcome;
-use api::request_auth::AuthUser;
-use api::state::AppState;
+use kobbler_app::request_auth::AuthUser;
+use kobbler_app::state::AppState;
+use kobbler_chatbot::tools::dispatch;
+use kobbler_chatbot::tools::dispatch::Ctx;
+use kobbler_chatbot::tools::read::ToolOutcome;
 use kobbler_db::repositories::chat_sessions;
 use kobbler_db::repositories::chat_sessions::NewSession;
 use serde_json::{Value, json};
@@ -710,7 +711,7 @@ async fn a_dismissed_credit_is_gone_from_the_titles_cast_too() {
 /// friction with nothing behind it.
 #[tokio::test]
 async fn both_tools_are_open_to_a_viewer_and_need_no_confirmation() {
-    use api::chatbot::tools::{Role, Tool};
+    use kobbler_chatbot::tools::{Role, Tool};
 
     assert_eq!(Tool::PersonCredits.required_role(), Role::Any);
     assert_eq!(Tool::CastOf.required_role(), Role::Any);

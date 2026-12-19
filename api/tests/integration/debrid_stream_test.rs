@@ -255,7 +255,7 @@ async fn test_stream_play_serves_raw_mkv_for_direct_play_session() {
     // now preserves DirectPlay instead of downgrading to Remux.
     server.app_state.playback_sessions.insert(
         session_id,
-        api::streaming::session::PlaybackSession::test_direct_play(
+        kobbler_media::streaming::session::PlaybackSession::test_direct_play(
             session_id,
             user_row,
             cache_file.to_path_buf(),
@@ -346,7 +346,7 @@ async fn test_master_playlist_returns_503_not_409_when_probe_pending() {
     // empty — this is the state right after session creation, before the
     // background probe has stamped session state.
     let session_id = Uuid::now_v7();
-    let mut session = api::streaming::session::PlaybackSession::test_direct_play(
+    let mut session = kobbler_media::streaming::session::PlaybackSession::test_direct_play(
         session_id,
         user_row,
         std::path::PathBuf::new(),
@@ -397,8 +397,9 @@ async fn test_master_playlist_serves_200_when_file_path_set_but_transcode_pendin
     std::fs::write(&file_path, b"not actually video data").unwrap();
 
     let session_id = Uuid::now_v7();
-    let session =
-        api::streaming::session::PlaybackSession::test_direct_play(session_id, user_row, file_path);
+    let session = kobbler_media::streaming::session::PlaybackSession::test_direct_play(
+        session_id, user_row, file_path,
+    );
     // transcode = None, decision defaulted by test_direct_play; the master
     // playlist handler only requires file_path to be non-empty.
     server

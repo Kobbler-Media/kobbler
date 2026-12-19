@@ -10,7 +10,7 @@
 //! stream and dispatched `ended` — exactly the wrong UX for an error).
 
 use crate::common::*;
-use api::streaming::session::{PlaybackSession, SessionError};
+use kobbler_media::streaming::session::{PlaybackSession, SessionError};
 use reqwest::StatusCode;
 use uuid::Uuid;
 

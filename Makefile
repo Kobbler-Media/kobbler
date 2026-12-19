@@ -33,10 +33,10 @@ check: check-web check-web-v2 check-plugin sqlx-check
 build: build-api build-web build-web-v2
 
 fmt-api:
-	cargo fmt --manifest-path api/Cargo.toml
+	cargo fmt --all
 
 lint-api:
-	SQLX_OFFLINE=true cargo clippy --manifest-path api/Cargo.toml --all-targets -- -D warnings
+	SQLX_OFFLINE=true cargo clippy --workspace --all-targets -- -D warnings
 
 # Verify .sqlx cache matches code. If stale, run: make sqlx-prepare
 # `-- --all-targets` so test-only query macros (api/tests/) are included; without
@@ -54,13 +54,15 @@ sqlx-prepare: test-db-up sqlx-migrate
 
 # Apply migrations to the test database
 sqlx-migrate: test-db-up
-	DATABASE_URL=postgres://kobbler:kobbler@localhost:5433/kobbler_test cargo sqlx migrate run --source api/migrations
+	DATABASE_URL=postgres://kobbler:kobbler@localhost:5433/kobbler_test cargo sqlx migrate run --source crates/db/migrations
 
 # No RUSTFLAGS anywhere here: .cargo/config.toml sets the tokio cfg for every cargo run,
 # and a step with flags of its own is a separate build of the whole dependency tree.
+# Always --workspace, never -p: picking crates picks features, and a different feature set is
+# another build of the dependencies. An unchanged crate costs nothing.
 # Warnings are denied by lint-api, whose clippy pass covers rustc's warnings too.
 build-api:
-	SQLX_OFFLINE=true cargo build --manifest-path api/Cargo.toml
+	SQLX_OFFLINE=true cargo build --workspace
 
 fmt-web:
 	npm --prefix web run format
@@ -109,12 +111,13 @@ test-db-up:
 test-db-down:
 	docker compose -f docker-compose.test.yml down
 
+# Examples are left to clippy: `cargo test` would link each one, a full-size binary apiece.
 test-api: test-db-up
 	@RUN_ID="$$(date +%s)_$$$$" && \
 	DATABASE_URL_TEST=postgres://kobbler:kobbler@localhost:5433/kobbler_test \
 	NATS_URL_TEST=nats://localhost:4223 \
 	TEST_RUN_ID="$$RUN_ID" \
-	cargo test --manifest-path api/Cargo.toml -- --test-threads=4
+	cargo test --workspace --lib --bins --tests -- --test-threads=4
 
 # Maintainer target: publishes the release images. Needs push rights on the
 # registry (`docker login ghcr.io`). Same variable docker-compose.yml uses, so

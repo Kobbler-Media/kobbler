@@ -1,8 +1,7 @@
 //! Which voices a cast needs, and which of those it has no one has touched.
 
 use crate::cast_rules::pool;
-use crate::repositories::book_cast_vetting::CastVoice;
-use crate::repositories::book_cast_vetting::VettingCharacter;
+use crate::repositories::book_cast_vetting::{CastVoice, VettingCharacter};
 use serde_json::Value;
 use std::collections::HashSet;
 use uuid::Uuid;

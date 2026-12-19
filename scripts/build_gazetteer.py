@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Rebuild the sport-want gazetteer from GeoNames.
 
-Writes api/src/sport_want/data/{countries,cities}.tsv. Run it now and then to
+Writes crates/acquire/src/sport_want/data/{countries,cities}.tsv. Run it now and then to
 pick up renamed places; the output is committed, so builds never fetch it.
 
     python3 scripts/build_gazetteer.py
@@ -14,7 +14,7 @@ import urllib.request
 import zipfile
 
 DUMP = "https://download.geonames.org/export/dump/"
-OUT = pathlib.Path(__file__).resolve().parent.parent / "api/src/sport_want/data"
+OUT = pathlib.Path(__file__).resolve().parent.parent / "crates/acquire/src/sport_want/data"
 ATTRIBUTION = "# GeoNames (https://www.geonames.org), CC BY 4.0. Built by scripts/build_gazetteer.py.\n"
 
 

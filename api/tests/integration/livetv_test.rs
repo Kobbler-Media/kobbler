@@ -1,6 +1,6 @@
 use crate::common::*;
-use api::livetv::{classify, guide_sync, hdhomerun};
 use kobbler_db::repositories::{livetv_channels, livetv_guide, livetv_recordings, livetv_tuners};
+use kobbler_livetv::livetv::{classify, guide_sync, hdhomerun};
 use reqwest::StatusCode;
 use serde_json::{Value, json};
 use time::OffsetDateTime;

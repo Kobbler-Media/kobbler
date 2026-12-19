@@ -3,8 +3,8 @@
 //! way every time, and patterns left under another key are removed.
 
 use crate::common::*;
-use api::jobs::handlers::book_want::BookWantHandler;
-use api::jobs::handlers::book_want_check::BookWantCheckHandler;
+use kobbler_jobs::handlers::book_want::BookWantHandler;
+use kobbler_jobs::handlers::book_want_check::BookWantCheckHandler;
 use serde_json::{Value, json};
 use uuid::Uuid;
 use wiremock::matchers::{method, path};
@@ -164,7 +164,7 @@ async fn patterns_under_a_stale_key_are_removed() {
     assert_eq!(deleted, vec![both.to_string()]);
 }
 
-async fn process(server: &TestServer, handler: &dyn api::queue::worker::JobHandler) {
+async fn process(server: &TestServer, handler: &dyn kobbler_db::queue::worker::JobHandler) {
     if handler.job_type() == "book_want_check" {
         handler
             .execute(
@@ -189,7 +189,7 @@ fn book_want(server: &TestServer) -> BookWantHandler {
 }
 
 async fn enqueue_book_want(server: &TestServer, book_id: Uuid) {
-    api::queue::enqueue(
+    kobbler_db::queue::enqueue(
         &server.pool,
         &server.nats_publisher,
         "book_want",
@@ -235,7 +235,8 @@ async fn an_acquired_book_confirms_each_of_its_keys() {
         .await;
     let both = book(&server.pool, "Mistborn", "both", "wanted").await;
 
-    api::wanted::on_book_acquired(&server.runtime_config, &server.library_events, both).await;
+    kobbler_acquire::wanted::on_book_acquired(&server.runtime_config, &server.library_events, both)
+        .await;
 
     let confirmed: Vec<String> = kobload
         .received_requests()

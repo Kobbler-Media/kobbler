@@ -1,10 +1,10 @@
 //! Tests for movie and TV want job handlers.
 
 use crate::common::*;
-use api::jobs::handlers::movie_want::MovieWantHandler;
-use api::jobs::handlers::tv_want::TvWantHandler;
-use api::queue::worker::JobHandler;
+use kobbler_db::queue::worker::JobHandler;
 use kobbler_db::repositories::{movies, tv_episodes, tv_shows};
+use kobbler_jobs::handlers::movie_want::MovieWantHandler;
+use kobbler_jobs::handlers::tv_want::TvWantHandler;
 use reqwest::StatusCode;
 use serde_json::{Value, json};
 use time::Duration;
@@ -182,7 +182,7 @@ fn build_tv_episode_media_want(
     season_identifier: &str,
     episode_identifier: &str,
 ) -> nats_jobs::MediaWant {
-    let identifiers = api::wanted::tv_identifiers::tv_identifiers(&show.identifiers);
+    let identifiers = kobbler_acquire::wanted::tv_identifiers::tv_identifiers(&show.identifiers);
 
     nats_jobs::MediaWant::TvEpisode {
         runtime_minutes: None,
@@ -206,7 +206,7 @@ fn build_tv_season_media_want(
     show: &tv_shows::TvShowRow,
     season_identifier: &str,
 ) -> nats_jobs::MediaWant {
-    let identifiers = api::wanted::tv_identifiers::tv_identifiers(&show.identifiers);
+    let identifiers = kobbler_acquire::wanted::tv_identifiers::tv_identifiers(&show.identifiers);
 
     nats_jobs::MediaWant::TvSeason {
         show_name: show.title.clone(),

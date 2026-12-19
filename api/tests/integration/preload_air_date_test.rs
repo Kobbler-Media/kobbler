@@ -8,7 +8,7 @@ use crate::debrid_outcomes_test::{
     SessionSeed, admin_id, insert_session, kobload_server, mount_search, option, outcome_path,
     requests_to,
 };
-use api::jobs::handlers::debrid_prewarm::DebridPrewarmHandler;
+use kobbler_jobs::handlers::debrid_prewarm::DebridPrewarmHandler;
 use reqwest::StatusCode;
 use serde_json::json;
 use uuid::Uuid;
@@ -281,7 +281,7 @@ async fn both_preloads_search_only_when_the_next_release_is_plausible() {
     for case in CASES {
         let episodes = show(&server, case).await;
 
-        api::download_ahead::consider(&server.app_state, user, episodes[WATCHING]).await;
+        kobbler_app::download_ahead::consider(&server.app_state, user, episodes[WATCHING]).await;
         let grabbed = &episodes[NEXT..];
         let mut queued = 0;
         for episode in grabbed {

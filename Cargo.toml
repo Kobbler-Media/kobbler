@@ -13,6 +13,17 @@ license = "AGPL-3.0-only"
 [workspace.dependencies]
 kobbler-core = { path = "crates/core" }
 kobbler-db = { path = "crates/db" }
+kobbler-metadata = { path = "crates/metadata" }
+kobbler-media = { path = "crates/media" }
+kobbler-livetv = { path = "crates/livetv" }
+kobbler-search = { path = "crates/search" }
+kobbler-acquire = { path = "crates/acquire" }
+kobbler-app = { path = "crates/app" }
+kobbler-catalog = { path = "crates/catalog" }
+kobbler-jobs = { path = "crates/jobs" }
+kobbler-chatbot = { path = "crates/chatbot" }
+kobbler-routes = { path = "crates/routes" }
+kobbler-fixtures = { path = "crates/fixtures" }
 axum = { version = "0.8.9", features = ["json", "ws", "multipart"] }
 serde = { version = "1.0.229", features = ["derive"] }
 serde_json = "1.0.154"

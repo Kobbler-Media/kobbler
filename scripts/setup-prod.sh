@@ -38,7 +38,7 @@ NATS_TOKEN=${nats_token}
 # KOBBLER_API_PORT=6766
 # KOBBLER_WEB_PORT=5173
 # KOBBLER_PROXY_PORT=6767
-# RUST_LOG=info,api=info,tower_http=info
+# RUST_LOG=info,tower_http=info
 EOF
     echo "  Created .env"
 fi

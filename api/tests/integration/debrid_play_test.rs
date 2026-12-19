@@ -1,7 +1,7 @@
 use crate::common::debrid_rig::*;
 use crate::common::debrid_upstream::{Upstream, UpstreamPlan, WholeBody};
 use crate::common::*;
-use api::queue::worker::JobHandler;
+use kobbler_db::queue::worker::JobHandler;
 use reqwest::StatusCode;
 use serde_json::{Value, json};
 use std::path::PathBuf;
@@ -312,7 +312,7 @@ async fn the_index_a_session_sees_does_not_change_under_it() {
         .playback_sessions
         .get_mut(&session_id)
         .unwrap()
-        .subtitle_files = vec![api::streaming::session::SubtitleFile {
+        .subtitle_files = vec![kobbler_media::streaming::session::SubtitleFile {
         track_id: Uuid::new_v4(),
         stream_index: 2,
         codec: "subrip".into(),
@@ -385,7 +385,7 @@ async fn processing_a_deleted_session_is_a_no_op() {
     let dir = tempfile::tempdir().unwrap();
     let file = dir.path().join("film.mkv");
     std::fs::write(&file, noise(4096)).unwrap();
-    let handler = api::jobs::handlers::debrid_process::DebridProcessHandler::new(
+    let handler = kobbler_jobs::handlers::debrid_process::DebridProcessHandler::new(
         server.pool.clone(),
         server.nats_publisher.clone(),
         server.runtime_config.clone(),
@@ -418,7 +418,7 @@ async fn thumbnails_for_a_session_that_is_gone_say_so() {
 
     let dir = tempfile::tempdir().unwrap();
     let live = Uuid::now_v7();
-    let mut session = api::streaming::session::PlaybackSession::test_direct_play(
+    let mut session = kobbler_media::streaming::session::PlaybackSession::test_direct_play(
         live,
         Uuid::now_v7(),
         dir.path().join("film.mkv"),

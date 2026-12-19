@@ -2,8 +2,8 @@
 //! have seen, routed to the library when it holds them.
 
 use crate::common::*;
-use api::jobs::handlers::discover_sync::DiscoverSyncHandler;
-use api::queue::worker::JobHandler;
+use kobbler_db::queue::worker::JobHandler;
+use kobbler_jobs::handlers::discover_sync::DiscoverSyncHandler;
 use serde_json::{Value, json};
 use std::collections::BTreeSet;
 use tokio_util::sync::CancellationToken;
@@ -403,7 +403,7 @@ async fn an_excluded_title_is_never_a_seed() {
         BTreeSet::from(["101", "102", "103", "104", "105", "106"].map(String::from))
     );
     assert!(shelf.iter().all(|i| i["because"] == json!(["Mine"])));
-    let history = api::for_you::history(&server.pool, viewer_id)
+    let history = kobbler_search::for_you::history(&server.pool, viewer_id)
         .await
         .unwrap();
     assert!(history.iter().all(|h| h.tmdb_id != "200"));

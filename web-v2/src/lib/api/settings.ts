@@ -286,7 +286,7 @@ export async function updateSyncProvider(
 
 // Book Linking
 
-// Sonarr and Radarr import (api/src/routes/admin/migration.rs)
+// Sonarr and Radarr import (crates/routes/src/admin/migration.rs)
 
 // types.ts's MigrationPreviewItem predates will_want and the import_status union.
 export interface MigrationCandidate {

@@ -5,13 +5,13 @@
 //! of `test_%` first, or the next run's stale-database sweep drops it).
 
 use crate::common::*;
-use api::book_cast::{bible, quotes};
-use api::jobs::handlers::book_cast_bible::BookCastBibleHandler;
-use api::jobs::handlers::book_cast_chapters::BookCastChaptersHandler;
-use api::jobs::handlers::book_cast_voices::BookCastVoicesHandler;
-use api::jobs::handlers::ebook_extract::EbookExtractHandler;
-use api::queue::worker::JobHandler;
+use kobbler_db::queue::worker::JobHandler;
 use kobbler_db::repositories::{book_casts, ebook_segments};
+use kobbler_jobs::handlers::book_cast_bible::BookCastBibleHandler;
+use kobbler_jobs::handlers::book_cast_chapters::BookCastChaptersHandler;
+use kobbler_jobs::handlers::book_cast_voices::BookCastVoicesHandler;
+use kobbler_jobs::handlers::ebook_extract::EbookExtractHandler;
+use kobbler_media::book_cast::{bible, quotes};
 use serde_json::{Value, json};
 use sqlx::PgPool;
 use std::collections::HashMap;
@@ -28,8 +28,13 @@ fn env(name: &str) -> String {
 async fn fresh_cast(server: &TestServer) -> Uuid {
     let book_id = create_book(server, "Live Cast").await;
     upload_epub(server, book_id, std::fs::read(env("CAST_EPUB")).unwrap()).await;
-    api::queue::enqueue_ebook_extract(&server.pool, &server.nats_publisher, book_id, "Live Cast")
-        .await;
+    kobbler_db::queue::enqueue_ebook_extract(
+        &server.pool,
+        &server.nats_publisher,
+        book_id,
+        "Live Cast",
+    )
+    .await;
     server
         .process_pending_jobs(&EbookExtractHandler::new(
             server.pool.clone(),

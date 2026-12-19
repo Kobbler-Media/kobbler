@@ -18,15 +18,15 @@
 //! is a non-deferred outcome is the tight regression guard.
 
 use crate::common::*;
-use api::jobs::handlers::skip_detect::SkipDetectHandler;
-use api::media_cache::episode_cache::{MediaKind, episode_cache_dir};
-use api::media_cache::writers::{
+use kobbler_core::runtime_config::RuntimeConfigUpdate;
+use kobbler_db::queue::worker::JobHandler;
+use kobbler_db::repositories::{tv_episode_files, video_chapters};
+use kobbler_jobs::handlers::skip_detect::SkipDetectHandler;
+use kobbler_media::media_cache::episode_cache::{MediaKind, episode_cache_dir};
+use kobbler_media::media_cache::writers::{
     ArtefactInfo, new_manifest_at, write_manifest_at, write_sidecar_at,
 };
-use api::media_cache::{Branch, PIPELINE_VERSION};
-use api::queue::worker::JobHandler;
-use kobbler_core::runtime_config::RuntimeConfigUpdate;
-use kobbler_db::repositories::{tv_episode_files, video_chapters};
+use kobbler_media::media_cache::{Branch, PIPELINE_VERSION};
 use serde_json::json;
 use sqlx::PgPool;
 use tokio_util::sync::CancellationToken;
@@ -299,7 +299,7 @@ async fn two_episode_v2_run_passes_sibling_gate() {
 /// Mark one episode's cache as carrying embeddings from `model`.
 fn set_embeddings_model(storage_root: &str, file_id: Uuid, model: &str) {
     let dir = episode_cache_dir(storage_root, &MediaKind::TvFile { file_id });
-    let mut m = api::media_cache::readers::read_manifest_at(&dir).expect("manifest");
+    let mut m = kobbler_media::media_cache::readers::read_manifest_at(&dir).expect("manifest");
     let mut params = serde_json::Map::new();
     params.insert("model".into(), json!(model));
     m.artefacts.set(
@@ -377,7 +377,11 @@ async fn embeddings_from_another_model_are_re_embedded_before_detection() {
         file_ids[0],
         "google/siglip2-so400m-patch16-naflex",
     );
-    set_embeddings_model(&storage_root, file_ids[1], api::embedding::EMBED_MODEL);
+    set_embeddings_model(
+        &storage_root,
+        file_ids[1],
+        kobbler_media::embedding::EMBED_MODEL,
+    );
 
     let result = run(&handler, file_ids[0]).await;
 
@@ -407,16 +411,20 @@ async fn current_model_embeddings_and_failed_attempts_do_not_defer() {
     let server = TestServer::start_api_only().await;
     let (handler, file_ids) = vision_season(&server).await;
     let storage_root = server.storage_root();
-    set_embeddings_model(&storage_root, file_ids[0], api::embedding::EMBED_MODEL);
+    set_embeddings_model(
+        &storage_root,
+        file_ids[0],
+        kobbler_media::embedding::EMBED_MODEL,
+    );
     let dir = episode_cache_dir(
         &storage_root,
         &MediaKind::TvFile {
             file_id: file_ids[1],
         },
     );
-    let mut m = api::media_cache::readers::read_manifest_at(&dir).unwrap();
+    let mut m = kobbler_media::media_cache::readers::read_manifest_at(&dir).unwrap();
     let mut params = serde_json::Map::new();
-    params.insert("model".into(), json!(api::embedding::EMBED_MODEL));
+    params.insert("model".into(), json!(kobbler_media::embedding::EMBED_MODEL));
     params.insert("error".into(), json!("vision service not healthy"));
     m.artefacts.set(
         Branch::Embeddings,
@@ -447,7 +455,11 @@ async fn a_re_embed_that_did_not_take_is_not_retried() {
         file_ids[0],
         "google/siglip2-so400m-patch16-naflex",
     );
-    set_embeddings_model(&storage_root, file_ids[1], api::embedding::EMBED_MODEL);
+    set_embeddings_model(
+        &storage_root,
+        file_ids[1],
+        kobbler_media::embedding::EMBED_MODEL,
+    );
     sqlx::query(
         "INSERT INTO job_status (id, job_type, status, payload, completed_at)
          VALUES ($1, 'media_analyze', 'completed', $2, NOW())",

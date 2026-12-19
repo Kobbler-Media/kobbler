@@ -1,0 +1,51 @@
+[package]
+name = "kobbler-app"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+publish = false
+
+[lib]
+doctest = false
+
+[dependencies]
+anyhow.workspace = true
+async-stream.workspace = true
+axum.workspace = true
+bytes.workspace = true
+dashmap.workspace = true
+flate2.workspace = true
+futures.workspace = true
+futures-util.workspace = true
+hex.workspace = true
+kob-audio-norm.workspace = true
+kob-ebook.workspace = true
+kob-ffmpeg.workspace = true
+kobbler-acquire.workspace = true
+kobbler-core.workspace = true
+kobbler-db.workspace = true
+kobbler-livetv.workspace = true
+kobbler-media.workspace = true
+kobbler-metadata.workspace = true
+kobbler-search.workspace = true
+nats-jobs.workspace = true
+regex.workspace = true
+reqwest.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+sha2.workspace = true
+sqlx.workspace = true
+tempfile.workspace = true
+thiserror.workspace = true
+time.workspace = true
+tokio.workspace = true
+tokio-stream.workspace = true
+tokio-util.workspace = true
+tracing.workspace = true
+url.workspace = true
+urlencoding.workspace = true
+uuid.workspace = true
+
+[lints]
+workspace = true

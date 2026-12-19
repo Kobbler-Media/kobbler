@@ -1,7 +1,7 @@
 //! Tests for I/O-heavy job mutual exclusion between audiobook_transcribe and
 //! media_extract.
 
-use api::jobs::handlers::audiobook_transcribe::AudiobookTranscribePayload;
+use kobbler_jobs::handlers::audiobook_transcribe::AudiobookTranscribePayload;
 use serde_json::json;
 use std::sync::Arc;
 use tokio::sync::Semaphore;

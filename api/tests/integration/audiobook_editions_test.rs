@@ -1,11 +1,11 @@
 use crate::common::audiobooks::*;
 use crate::common::*;
-use api::jobs::handlers::audiobook_chapter_repair::AudiobookChapterRepairHandler;
-use api::jobs::handlers::audiobook_probe::AudiobookProbeHandler;
-use api::queue::worker::JobHandler;
-use api::watcher::{FileMode, IngestOptions, process_queue_item};
+use kobbler_acquire::watcher::{FileMode, IngestOptions, process_queue_item};
+use kobbler_db::queue::worker::JobHandler;
 use kobbler_db::repositories::media_root_files;
 use kobbler_db::repositories::media_root_files::MediaRootFileInput;
+use kobbler_jobs::handlers::audiobook_chapter_repair::AudiobookChapterRepairHandler;
+use kobbler_jobs::handlers::audiobook_probe::AudiobookProbeHandler;
 use reqwest::StatusCode;
 use serde_json::{Value, json};
 use std::sync::Arc;

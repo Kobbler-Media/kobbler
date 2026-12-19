@@ -98,6 +98,7 @@ services:
       # Note: Cargo.lock intentionally NOT mounted - use image's lock file
       # to avoid stale git dependency issues. Rebuild image for dep changes.
       - ./api:/app/api
+      - ./crates:/app/crates
       - ./.sqlx:/app/.sqlx:ro
       - ./kobo-proxy:/app/kobo-proxy
       - ${KOBLIBS_DIR:-../koblibs}:/koblibs

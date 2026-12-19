@@ -1,8 +1,8 @@
 //! A Plex Media Server and plex.tv on one mock: three Home users, one library per token.
 
 use super::*;
-use api::jobs::handlers::plex_sync::PlexSyncHandler;
-use api::queue::worker::JobHandler;
+use kobbler_db::queue::worker::JobHandler;
+use kobbler_jobs::handlers::plex_sync::PlexSyncHandler;
 use serde_json::{Value, json};
 use tokio_util::sync::CancellationToken;
 use uuid::Uuid;

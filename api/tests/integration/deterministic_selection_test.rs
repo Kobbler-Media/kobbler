@@ -4,9 +4,9 @@
 //! second author, a second show directory, a second file — and pins the choice.
 
 use crate::common::*;
-use api::media_cache::PIPELINE_VERSION;
-use api::media_cache::episode_cache::{MediaKind, episode_cache_dir};
 use kobbler_db::repositories::tv_episode_files;
+use kobbler_media::media_cache::PIPELINE_VERSION;
+use kobbler_media::media_cache::episode_cache::{MediaKind, episode_cache_dir};
 use reqwest::StatusCode;
 use serde_json::{Value, json};
 use sqlx::PgPool;
@@ -120,7 +120,7 @@ async fn book_enrichment_searches_for_the_primary_author() {
     let server = TestServer::start_api_only().await;
     let book_id = co_authored_book(&server, "Enrich Me").await;
 
-    let author = api::jobs::handlers::book_enrich::primary_author_name(&server.pool, book_id)
+    let author = kobbler_jobs::handlers::book_enrich::primary_author_name(&server.pool, book_id)
         .await
         .expect("author lookup");
 
@@ -269,9 +269,11 @@ async fn tvshow_nfo_lands_in_one_directory_for_a_split_show() {
     // The show-level pass and the per-episode pass must agree on the show
     // directory, or each writes its own tvshow.nfo and the media player reads
     // whichever it finds first.
-    api::sidecar::write_back::write_tvshow_sidecars(&server.pool, show.show_id).await;
-    api::sidecar::write_back::write_episode_sidecar(&server.pool, show.first_episode).await;
-    api::sidecar::write_back::write_episode_sidecar(&server.pool, show.second_episode).await;
+    kobbler_metadata::sidecar::write_back::write_tvshow_sidecars(&server.pool, show.show_id).await;
+    kobbler_metadata::sidecar::write_back::write_episode_sidecar(&server.pool, show.first_episode)
+        .await;
+    kobbler_metadata::sidecar::write_back::write_episode_sidecar(&server.pool, show.second_episode)
+        .await;
 
     assert_eq!(
         count_files(show.root.path(), "tvshow.nfo"),
@@ -299,8 +301,13 @@ async fn show_poster_lands_next_to_the_tvshow_nfo() {
     std::fs::create_dir_all(cached.parent().unwrap()).unwrap();
     std::fs::write(&cached, b"jpegbytes").unwrap();
 
-    api::sidecar::write_back::write_tvshow_sidecars(&server.pool, show.show_id).await;
-    api::sidecar::write_back::write_tvshow_images(&server.pool, &storage_root, show.show_id).await;
+    kobbler_metadata::sidecar::write_back::write_tvshow_sidecars(&server.pool, show.show_id).await;
+    kobbler_metadata::sidecar::write_back::write_tvshow_images(
+        &server.pool,
+        &storage_root,
+        show.show_id,
+    )
+    .await;
 
     assert_eq!(count_files(show.root.path(), "poster.jpg"), 1);
     assert!(
@@ -562,7 +569,7 @@ async fn season_cache_lookup_uses_the_newest_file() {
     )
     .await
     .unwrap();
-    let files = api::skip_detect::cache_detect::season_episode_files(
+    let files = kobbler_media::skip_detect::cache_detect::season_episode_files(
         &server.pool,
         &storage.path().to_string_lossy(),
         &streamed,

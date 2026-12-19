@@ -10,8 +10,9 @@
 
 use std::path::{Path, PathBuf};
 
-use api::skip_detect::tv::find_per_episode_vhash;
-use api::skip_detect::vhash::{self, FrameDescriptor};
+use kobbler_media::skip_detect::tv::find_per_episode_vhash;
+use kobbler_media::skip_detect::vhash;
+use kobbler_media::skip_detect::vhash::FrameDescriptor;
 
 const MIN_MATCH_DURATION: f64 = 15.0;
 

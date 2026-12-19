@@ -31,8 +31,12 @@ async fn art_is_fetched_once_and_served_from_disk() {
     let src = format!("{}/t/p/w1280/x.jpg", mock.uri());
     let storage = server.storage_root();
 
-    let first = api::discover_art::cached_art(&storage, &src).await.unwrap();
-    let second = api::discover_art::cached_art(&storage, &src).await.unwrap();
+    let first = kobbler_metadata::discover_art::cached_art(&storage, &src)
+        .await
+        .unwrap();
+    let second = kobbler_metadata::discover_art::cached_art(&storage, &src)
+        .await
+        .unwrap();
     assert_eq!(first, minimal_jpeg());
     assert_eq!(second, first);
 }

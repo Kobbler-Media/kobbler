@@ -13,11 +13,11 @@
 //! No LLM, no GPU, no network beyond a wiremock standing in for Kobload.
 
 use crate::common::*;
-use api::chatbot::tools::act;
-use api::chatbot::tools::dispatch::{self, Ctx};
-use api::chatbot::tools::read::ToolOutcome;
-use api::request_auth::AuthUser;
-use api::state::AppState;
+use kobbler_app::request_auth::AuthUser;
+use kobbler_app::state::AppState;
+use kobbler_chatbot::tools::dispatch::Ctx;
+use kobbler_chatbot::tools::read::ToolOutcome;
+use kobbler_chatbot::tools::{act, dispatch};
 use kobbler_db::repositories::chat_sessions;
 use kobbler_db::repositories::chat_sessions::NewSession;
 use reqwest::StatusCode;
@@ -279,8 +279,8 @@ fn release(title: &str, hash: &str, seeders: i64) -> Value {
 /// dropping the slot — which it has done before.
 #[test]
 fn british_series_numbering_resolves_to_a_season() {
-    use api::chatbot::resolve::MediaTypeHint;
-    use api::chatbot::resolve::phrasing;
+    use kobbler_chatbot::resolve::MediaTypeHint;
+    use kobbler_chatbot::resolve::phrasing;
 
     for query in [
         "series 3 of someShow",
@@ -438,7 +438,7 @@ async fn a_timed_mute_sets_an_end_rather_than_disabling() {
 /// model will find.
 #[test]
 fn the_prefs_schema_is_the_one_the_prefs_module_publishes() {
-    use api::chatbot::tools::Tool;
+    use kobbler_chatbot::tools::Tool;
 
     let schema = Tool::SetNotificationPrefs.schema();
     assert_eq!(

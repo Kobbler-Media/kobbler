@@ -14,14 +14,13 @@
 //! never one more.
 
 use crate::common::*;
-use api::chatbot::tools::dispatch::{self, Ctx};
-use api::chatbot::tools::read::ToolOutcome;
-use api::chatbot::tools::{Role, Tool};
-use api::request_auth::AuthUser;
-use api::state::AppState;
-use kobbler_db::repositories::chat_sessions;
+use kobbler_app::request_auth::AuthUser;
+use kobbler_app::state::AppState;
+use kobbler_chatbot::tools::dispatch::Ctx;
+use kobbler_chatbot::tools::read::ToolOutcome;
+use kobbler_chatbot::tools::{Role, Tool, dispatch};
 use kobbler_db::repositories::chat_sessions::NewSession;
-use kobbler_db::repositories::{livetv_channels, livetv_guide, livetv_tuners};
+use kobbler_db::repositories::{chat_sessions, livetv_channels, livetv_guide, livetv_tuners};
 use serde_json::{Value, json};
 use time::{Duration, OffsetDateTime};
 use uuid::Uuid;

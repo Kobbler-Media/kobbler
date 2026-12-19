@@ -51,7 +51,7 @@ async fn test_recent_failure_count_returns_correct_count() {
     let payload = json!({"book_id": book_id});
 
     // No failures yet
-    let count = api::queue::recent_failure_count(
+    let count = kobbler_db::queue::recent_failure_count(
         &server.pool,
         "audiobook_transcribe",
         "book_id",
@@ -66,7 +66,7 @@ async fn test_recent_failure_count_returns_correct_count() {
     insert_failed_job(&server.pool, "audiobook_transcribe", payload.clone()).await;
     insert_failed_job(&server.pool, "audiobook_transcribe", payload.clone()).await;
 
-    let count = api::queue::recent_failure_count(
+    let count = kobbler_db::queue::recent_failure_count(
         &server.pool,
         "audiobook_transcribe",
         "book_id",
@@ -80,7 +80,7 @@ async fn test_recent_failure_count_returns_correct_count() {
     // Add a 3rd
     insert_failed_job(&server.pool, "audiobook_transcribe", payload.clone()).await;
 
-    let count = api::queue::recent_failure_count(
+    let count = kobbler_db::queue::recent_failure_count(
         &server.pool,
         "audiobook_transcribe",
         "book_id",
@@ -104,7 +104,7 @@ async fn test_recent_failure_count_respects_time_window() {
     insert_failed_job_hours_ago(&server.pool, "audiobook_transcribe", payload.clone(), 25).await;
 
     // Should be 0 — all failures are outside the 24-hour window
-    let count = api::queue::recent_failure_count(
+    let count = kobbler_db::queue::recent_failure_count(
         &server.pool,
         "audiobook_transcribe",
         "book_id",
@@ -118,7 +118,7 @@ async fn test_recent_failure_count_respects_time_window() {
     // Add 1 recent failure
     insert_failed_job(&server.pool, "audiobook_transcribe", payload.clone()).await;
 
-    let count = api::queue::recent_failure_count(
+    let count = kobbler_db::queue::recent_failure_count(
         &server.pool,
         "audiobook_transcribe",
         "book_id",
@@ -154,7 +154,7 @@ async fn test_recent_failure_count_isolates_by_payload() {
     )
     .await;
 
-    let count_a = api::queue::recent_failure_count(
+    let count_a = kobbler_db::queue::recent_failure_count(
         &server.pool,
         "audiobook_transcribe",
         "book_id",
@@ -165,7 +165,7 @@ async fn test_recent_failure_count_isolates_by_payload() {
     .unwrap();
     assert_eq!(count_a, 3);
 
-    let count_b = api::queue::recent_failure_count(
+    let count_b = kobbler_db::queue::recent_failure_count(
         &server.pool,
         "audiobook_transcribe",
         "book_id",

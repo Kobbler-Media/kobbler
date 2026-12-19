@@ -32,7 +32,7 @@ describe('moreSections', () => {
 			['/profile', '/calendar'],
 			['/manage/downloads', '/manage/sort', '/manage/health', '/settings']
 		],
-		// Live TV answers 403 on a kids profile (api/src/kids.rs).
+		// Live TV answers 403 on a kids profile (crates/db/src/kids.rs).
 		[
 			'kids',
 			{ canManage: false, isAdmin: false, isKids: true },

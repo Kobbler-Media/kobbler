@@ -1339,7 +1339,7 @@ function pcm16ToAudioBuffer(ctx: AudioContext, pcm: ArrayBuffer, sampleRate: num
  * JS-side sentence split mirroring the Rust `split_sentences`: paragraph
  * breaks first, then sentence-end punctuation followed by whitespace, with
  * short trailing fragments merged back into the sentence before them. Kept in
- * step with `api/src/tts/mod.rs` so both sides cut the passage the same way.
+ * step with `crates/media/src/tts/mod.rs` so both sides cut the passage the same way.
  */
 function splitPassageSentences(text: string): string[] {
   const out: string[] = [];

@@ -7,10 +7,10 @@
 //! also the order of their UUIDv7 ids.
 
 use crate::common::*;
-use api::media_cache::episode_cache::{MediaKind, episode_cache_dir};
-use api::media_cache::writers::{new_manifest_at, write_manifest_at};
-use api::skip_detect::cache_detect::season_episode_files;
 use kobbler_db::repositories::{debrid_files, tv_episode_files};
+use kobbler_media::media_cache::episode_cache::{MediaKind, episode_cache_dir};
+use kobbler_media::media_cache::writers::{new_manifest_at, write_manifest_at};
+use kobbler_media::skip_detect::cache_detect::season_episode_files;
 use serde_json::json;
 use sqlx::PgPool;
 use uuid::Uuid;
@@ -148,9 +148,9 @@ async fn debrid_season_episode_files_are_in_episode_order() {
 /// Chapter titles are evidence for detection; a debrid sibling's come from its download.
 #[tokio::test]
 async fn season_chapters_come_from_library_files_and_debrid_downloads_alike() {
-    use api::skip_detect::cache_detect::season_chapters;
-    use api::skip_detect::tv::EpisodeFile;
     use kobbler_db::media_types::ChapterResponse;
+    use kobbler_media::skip_detect::cache_detect::season_chapters;
+    use kobbler_media::skip_detect::tv::EpisodeFile;
     let server = TestServer::start_api_only().await;
     let (episode_ids, file_ids) = seed_reversed_season(&server.pool, 2).await;
     sqlx::query(

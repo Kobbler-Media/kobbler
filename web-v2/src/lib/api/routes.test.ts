@@ -5,7 +5,8 @@ import { readdirSync, readFileSync, statSync } from 'node:fs';
 import { join } from 'node:path';
 import { afterAll, describe, expect, it, vi } from 'vitest';
 
-const API_SRC = join(import.meta.dirname, '../../../../api/src');
+const REPO = join(import.meta.dirname, '../../../..');
+const RUST_SRC = [join(REPO, 'api/src'), join(REPO, 'crates')];
 
 interface Route {
 	method: string;
@@ -23,7 +24,7 @@ function rustFiles(dir: string): string[] {
 function loadRoutes(): Route[] {
 	const routes: Route[] = [];
 	const prefixes = [''];
-	const sources = rustFiles(API_SRC).map((f) => readFileSync(f, 'utf8'));
+	const sources = RUST_SRC.flatMap(rustFiles).map((f) => readFileSync(f, 'utf8'));
 	for (const src of sources) {
 		for (const m of src.matchAll(/\.nest\(\s*"([^"]+)"/g)) prefixes.push(m[1]);
 	}

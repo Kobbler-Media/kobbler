@@ -4,8 +4,8 @@
 use crate::common::debrid_rig::*;
 use crate::common::debrid_upstream::UpstreamPlan;
 use crate::common::*;
-use api::jobs::handlers::debrid_download_ahead::DebridDownloadAheadHandler;
-use api::queue::worker::JobHandler;
+use kobbler_db::queue::worker::JobHandler;
+use kobbler_jobs::handlers::debrid_download_ahead::DebridDownloadAheadHandler;
 use serde_json::{Value, json};
 use std::path::{Path, PathBuf};
 use std::time::Duration;

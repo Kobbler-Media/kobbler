@@ -1,10 +1,10 @@
 use super::TestServer;
-use api::jobs::handlers::media_analyze::MediaAnalyzeHandler;
-use api::jobs::handlers::media_analyze_backfill::MediaAnalyzeBackfillHandler;
-use api::jobs::handlers::media_integrity_check::MediaIntegrityCheckHandler;
-use api::jobs::handlers::track_loudness_fill::TrackLoudnessFillHandler;
-use api::queue::MediaRootIoGate;
+use kobbler_db::queue::MediaRootIoGate;
 use kobbler_db::repositories::{movie_files, tv_episode_files};
+use kobbler_jobs::handlers::media_analyze::MediaAnalyzeHandler;
+use kobbler_jobs::handlers::media_analyze_backfill::MediaAnalyzeBackfillHandler;
+use kobbler_jobs::handlers::media_integrity_check::MediaIntegrityCheckHandler;
+use kobbler_jobs::handlers::track_loudness_fill::TrackLoudnessFillHandler;
 use serde_json::{Value, json};
 use std::path::Path;
 use std::sync::Arc;

@@ -11,7 +11,7 @@ export const MOVIE_FILTERS: { id: MovieFilter; label: string }[] = [
 	{ id: 'wanted', label: 'Wanted' }
 ];
 
-/** Server-side orders; the storage ones mirror StorageSort in api/src/repositories/storage_usage.rs. */
+/** Server-side orders; the storage ones mirror StorageSort in crates/db/src/repositories/storage_usage.rs. */
 export const MOVIE_SORTS = [
 	{ value: 'title', label: 'A to Z' },
 	{ value: 'created_at', label: 'Recently added' },

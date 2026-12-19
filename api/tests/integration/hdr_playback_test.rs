@@ -7,9 +7,9 @@ use crate::common::debrid_rig::*;
 use crate::common::debrid_upstream::UpstreamPlan;
 use crate::common::iptv_rig::iptv_channel;
 use crate::common::*;
-use api::jobs::handlers::offline_export::OfflineExportHandler;
-use api::streaming::offline_export::export_file;
 use kobbler_db::repositories::{movie_files, tv_episode_files};
+use kobbler_jobs::handlers::offline_export::OfflineExportHandler;
+use kobbler_media::streaming::offline_export::export_file;
 use serde_json::{Value, json};
 use std::path::{Path, PathBuf};
 use std::time::Duration;
@@ -172,10 +172,15 @@ async fn seed_file(
         .unwrap(),
     };
     if probed {
-        api::ffmpeg::persist::probe_and_persist(&server.pool, file_id, &path, media.as_str())
-            .await
-            .unwrap()
-            .expect("probe");
+        kobbler_media::ffmpeg::persist::probe_and_persist(
+            &server.pool,
+            file_id,
+            &path,
+            media.as_str(),
+        )
+        .await
+        .unwrap()
+        .expect("probe");
     }
     (file_id, path)
 }

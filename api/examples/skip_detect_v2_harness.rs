@@ -6,15 +6,15 @@
 //!      uses for video files (chromaprint + silence + black_frames + vhash +
 //!      loudness + embed_src).
 //!   2. JPEG frames from the embed_src branch are sent to the vision service
-//!      via `api::embedding::EmbeddingClient::embed_images` — the same
+//!      via `kobbler_media::embedding::EmbeddingClient::embed_images` — the same
 //!      client prod uses, same batching (4 images per request, 4 in flight).
 //!   3. Embeddings are l2-normalised and fp16-packed via
-//!      `api::media_cache::embeddings::{l2_normalise, pack_fp16}` — identical
+//!      `kobbler_media::media_cache::embeddings::{l2_normalise, pack_fp16}` — identical
 //!      to `media_analyze::embed_frames_inline` — then written to the
 //!      `Branch::Embeddings` sidecar. Manifest params (dim, count, fps, dtype,
 //!      model, image_tokens, width, start_time_secs, attempted_at) match prod
 //!      byte for byte.
-//!   4. `api::skip_detect::cache_detect::detect_season_from_cache_with_chapters`
+//!   4. `kobbler_media::skip_detect::cache_detect::detect_season_from_cache_with_chapters`
 //!      runs over the cache — the same function the prod handler wraps — so
 //!      `cache.embeddings` is populated and vision-driven signals
 //!      (`credit_text_score`, `visual_score`) land on every candidate.
@@ -46,29 +46,30 @@ use std::path::{Path, PathBuf};
 use std::sync::Arc;
 use std::time::Instant;
 
-use api::embedding::{EMBED_DIM, EMBED_MODEL, EmbeddingClient, IMAGE_TOKENS};
-use api::media_cache::embeddings::{l2_normalise, pack_fp16};
-use api::media_cache::episode_cache::{
-    MediaKind, episode_cache_dir, read_manifest as read_episode_manifest,
-};
-use api::media_cache::writers::{
-    ArtefactInfo, BlackGap, Loudness, Manifest, SilenceGap, new_manifest_at, write_manifest_at,
-    write_sidecar_at,
-};
-use api::media_cache::{self, Branch, PIPELINE_VERSION};
-use api::skip_detect::cache_detect::{
-    EpisodeDiagnostics, MatchDiag, detect_season_from_cache_with_chapters,
-};
-use api::skip_detect::tv::EpisodeFile;
-use api::skip_detect::{
-    AudioProfile, Candidate, DetectedSegment, SegmentType, extract_duration_secs,
-};
 use kob_ffmpeg::single_pass::{
     BlackFramesParams, ChromaprintParams, EmbedSrcParams, SilenceParams, SinglePassRequest,
     SinglePassResult, VhashParams, run_single_pass,
 };
 use kob_ffmpeg::thumbnails::JpegFrame;
 use kobbler_db::repositories::skip_detect_candidates::CandidateRow;
+use kobbler_media::embedding::{EMBED_DIM, EMBED_MODEL, EmbeddingClient, IMAGE_TOKENS};
+use kobbler_media::media_cache;
+use kobbler_media::media_cache::embeddings::{l2_normalise, pack_fp16};
+use kobbler_media::media_cache::episode_cache::{
+    MediaKind, episode_cache_dir, read_manifest as read_episode_manifest,
+};
+use kobbler_media::media_cache::writers::{
+    ArtefactInfo, BlackGap, Loudness, Manifest, SilenceGap, new_manifest_at, write_manifest_at,
+    write_sidecar_at,
+};
+use kobbler_media::media_cache::{Branch, PIPELINE_VERSION};
+use kobbler_media::skip_detect::cache_detect::{
+    EpisodeDiagnostics, MatchDiag, detect_season_from_cache_with_chapters,
+};
+use kobbler_media::skip_detect::tv::EpisodeFile;
+use kobbler_media::skip_detect::{
+    AudioProfile, Candidate, DetectedSegment, SegmentType, extract_duration_secs,
+};
 use serde_json::json;
 use tokio::sync::Semaphore;
 use uuid::Uuid;
@@ -350,7 +351,7 @@ fn print_help() {
 fn setup_tracing() {
     use tracing_subscriber::{EnvFilter, fmt};
     let filter = EnvFilter::try_from_default_env()
-        .unwrap_or_else(|_| EnvFilter::new("warn,api::skip_detect=info"));
+        .unwrap_or_else(|_| EnvFilter::new("warn,kobbler_media::skip_detect=info"));
     fmt().with_env_filter(filter).with_target(false).init();
 }
 
@@ -485,7 +486,7 @@ impl EpisodePlan {
 // ─────────────────────────────────────────────────────────────────────────────
 
 /// Embedding frame-grab metadata recorded in the manifest. Mirrors the private
-/// constants in `kobbler/api/src/jobs/handlers/media_analyze.rs` so the
+/// constants in `kobbler/crates/jobs/src/handlers/media_analyze.rs` so the
 /// on-disk embeddings sidecar is byte-for-byte what prod writes.
 const EMBED_FPS: f64 = 1.0;
 const EMBED_WIDTH: i32 = 768;
@@ -784,20 +785,22 @@ fn persist_sidecars(
     // Vhash — serialize via the canonical serializer.
     if let Some(descriptors) = result.vhash.take() {
         let frame_count = descriptors.len();
-        let frame_descs: Vec<api::skip_detect::primitives::vhash_align::FrameDescriptor> =
+        let frame_descs: Vec<kobbler_media::skip_detect::primitives::vhash_align::FrameDescriptor> =
             descriptors
                 .into_iter()
                 .map(|d| {
                     let quantized =
-                        api::skip_detect::primitives::vhash_align::quantize_descriptor(&d.data);
-                    api::skip_detect::primitives::vhash_align::FrameDescriptor {
+                        kobbler_media::skip_detect::primitives::vhash_align::quantize_descriptor(
+                            &d.data,
+                        );
+                    kobbler_media::skip_detect::primitives::vhash_align::FrameDescriptor {
                         timestamp: d.timestamp_secs,
                         values: d.data,
                         quantized,
                     }
                 })
                 .collect();
-        let bytes = api::skip_detect::vhash::serialize_descriptors(&frame_descs);
+        let bytes = kobbler_media::skip_detect::vhash::serialize_descriptors(&frame_descs);
         write_sidecar_at(cache_dir, Branch::Vhash, &bytes)?;
         let mut params = serde_json::Map::new();
         params.insert("intermediate_width".into(), 64.into());
@@ -1186,7 +1189,7 @@ fn print_season_summary(
 
 // ─────────────────────────────────────────────────────────────────────────────
 // Prod-parity output — what would have landed in skip_detect_candidates.
-// Mirrors `kobbler/api/src/jobs/handlers/skip_detect.rs::candidate_rows_from_diag`
+// Mirrors `kobbler/crates/jobs/src/handlers/skip_detect.rs::candidate_rows_from_diag`
 // byte-for-byte so the harness print is the exact persistence shape prod writes.
 // ─────────────────────────────────────────────────────────────────────────────
 

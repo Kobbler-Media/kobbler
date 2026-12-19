@@ -520,7 +520,9 @@ pub async fn proxied_mkv_session(
     std::fs::write(&local, data.as_slice()).unwrap();
     server.app_state.playback_sessions.insert(
         session_id,
-        api::streaming::session::PlaybackSession::test_direct_play(session_id, user_id, local),
+        kobbler_media::streaming::session::PlaybackSession::test_direct_play(
+            session_id, user_id, local,
+        ),
     );
     (server, upstream, session_id, dir)
 }
@@ -592,8 +594,8 @@ pub async fn downloaded_session(
 }
 
 pub async fn process_download(server: &TestServer, session: Uuid, path: &std::path::Path) {
-    use api::queue::worker::JobHandler;
-    api::jobs::handlers::debrid_process::DebridProcessHandler::new(
+    use kobbler_db::queue::worker::JobHandler;
+    kobbler_jobs::handlers::debrid_process::DebridProcessHandler::new(
         server.pool.clone(),
         server.nats_publisher.clone(),
         server.runtime_config.clone(),

@@ -101,7 +101,7 @@ async fn test_events_stream_receives_job_events() {
 
     // Broadcast a job event
     let job_id = Uuid::new_v4();
-    let _ = server.job_events.send(api::queue::JobEvent {
+    let _ = server.job_events.send(kobbler_db::queue::JobEvent {
         job_id,
         job_type: "test_job".to_string(),
         status: "running".to_string(),
@@ -175,7 +175,7 @@ async fn test_events_stream_receives_multiple_event_types() {
         .send(kobbler_core::events::LibraryEvent::library_updated(Some(
             book_id,
         )));
-    let _ = server.job_events.send(api::queue::JobEvent {
+    let _ = server.job_events.send(kobbler_db::queue::JobEvent {
         job_id,
         job_type: "multi_test".to_string(),
         status: "completed".to_string(),

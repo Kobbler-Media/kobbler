@@ -395,7 +395,7 @@ async fn kids_profile_gets_kids_discover_shelves_and_safe_recent_titles() {
 /// Search hits are filtered after the index answers: the index knows nothing of profiles.
 #[tokio::test]
 async fn kids_search_filter_drops_blocked_titles() {
-    use api::search::{MovieDocument, SearchHit, UnifiedSearchResponse};
+    use kobbler_search::search::{MovieDocument, SearchHit, UnifiedSearchResponse};
 
     let server = TestServer::start_api_only().await;
     let toy = seed_movie(&server, "Zebracorn Toybox", Some("G"), &[], None).await;
@@ -426,7 +426,7 @@ async fn kids_search_filter_drops_blocked_titles() {
         ],
     };
 
-    api::search::kids::filter_search(&server.pool, &mut response)
+    kobbler_search::search::kids::filter_search(&server.pool, &mut response)
         .await
         .unwrap();
 
@@ -682,9 +682,9 @@ async fn kids_inbox_only_hears_about_titles_it_can_open() {
     let gore = seed_movie(&server, "Gorefest", Some("R"), &[], None).await;
     let toy = seed_movie(&server, "Toybox", Some("G"), &[], None).await;
     for (id, title) in [(gore, "Gorefest"), (toy, "Toybox")] {
-        api::notifications::in_app::notify_household(
+        kobbler_acquire::notifications::in_app::notify_household(
             &server.pool,
-            &api::notifications::in_app::InAppNotification {
+            &kobbler_acquire::notifications::in_app::InAppNotification {
                 trigger: NotificationTrigger::OnImport,
                 title: "Movie available".into(),
                 message: format!("{title} is now available"),
@@ -722,9 +722,9 @@ async fn household_inbox_skips_grabs_and_failures() {
     let server = TestServer::start_api_only().await;
     let toy = seed_movie(&server, "Toybox", Some("G"), &[], None).await;
     for trigger in [NotificationTrigger::OnGrab, NotificationTrigger::OnFailed] {
-        api::notifications::in_app::notify_household(
+        kobbler_acquire::notifications::in_app::notify_household(
             &server.pool,
-            &api::notifications::in_app::InAppNotification {
+            &kobbler_acquire::notifications::in_app::InAppNotification {
                 trigger,
                 title: "Download Started".into(),
                 message: "Toybox grabbed".into(),

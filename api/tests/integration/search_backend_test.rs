@@ -1,4 +1,4 @@
-use api::search::{
+use kobbler_search::search::{
     BookDocument, BookSearchFilters, LivetvGuideDocument, LivetvGuideSearchFilters, MeiliState,
     SearchBackend, SearchBackendChoice, SearchError, SqlFallbackBackend,
 };

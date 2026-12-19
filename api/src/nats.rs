@@ -15,121 +15,121 @@ use kobbler_db::repositories::{
     tv_seasons as seasons_repo, wanted_attempts as wanted_attempts_repo,
 };
 
-use crate::chatbot::jobs::chat_cleanup::ChatCleanupHandler;
-use crate::chatbot::jobs::chat_watch_cleanup::ChatWatchCleanupHandler;
-use crate::jobs::handlers::art_warm::ArtWarmHandler;
-use crate::jobs::handlers::audiobook_chapter_repair::AudiobookChapterRepairHandler;
-use crate::jobs::handlers::audiobook_convert::AudiobookConvertHandler;
-use crate::jobs::handlers::audiobook_probe::AudiobookProbeHandler;
-use crate::jobs::handlers::audiobook_transcribe::AudiobookTranscribeHandler;
-use crate::jobs::handlers::author_sync::{AuthorEnrichHandler, AuthorSyncCheckHandler};
-use crate::jobs::handlers::book_cast_approve::BookCastApproveHandler;
-use crate::jobs::handlers::book_cast_bible::BookCastBibleHandler;
-use crate::jobs::handlers::book_cast_chapters::BookCastChaptersHandler;
-use crate::jobs::handlers::book_cast_render::BookCastRenderHandler;
-use crate::jobs::handlers::book_cast_suggest::BookCastSuggestHandler;
-use crate::jobs::handlers::book_cast_voices::BookCastVoicesHandler;
-use crate::jobs::handlers::book_enrich::BookEnrichHandler;
-use crate::jobs::handlers::book_want::BookWantHandler;
-use crate::jobs::handlers::book_want_check::BookWantCheckHandler;
-use crate::jobs::handlers::chapter_detect::ChapterDetectHandler;
-use crate::jobs::handlers::chapter_redetect::ChapterRedetectHandler;
-use crate::jobs::handlers::chat_turn_log_cleanup::ChatTurnLogCleanupHandler;
-use crate::jobs::handlers::cross_format_sync::CrossFormatSyncHandler;
-use crate::jobs::handlers::database_cleanup::DatabaseCleanupHandler;
-use crate::jobs::handlers::debrid_cache_cleanup::DebridCacheCleanupHandler;
-use crate::jobs::handlers::debrid_download_ahead::DebridDownloadAheadHandler;
-use crate::jobs::handlers::debrid_keep::DebridKeepHandler;
-use crate::jobs::handlers::debrid_new_episode_watch::DebridNewEpisodeWatchHandler;
-use crate::jobs::handlers::debrid_prewarm::DebridPrewarmHandler;
-use crate::jobs::handlers::debrid_process::DebridProcessHandler;
-use crate::jobs::handlers::discover_sync::DiscoverSyncHandler;
-use crate::jobs::handlers::ebook_extract::EbookExtractHandler;
-use crate::jobs::handlers::ebook_repair::EbookRepairHandler;
-use crate::jobs::handlers::enrich_audiobook::EnrichAudiobookHandler;
-use crate::jobs::handlers::entity_write_images::EntityWriteImagesHandler;
-use crate::jobs::handlers::episode_cache_gc::EpisodeCacheGcHandler;
-use crate::jobs::handlers::episode_cache_migrate::EpisodeCacheMigrateHandler;
-use crate::jobs::handlers::episode_want_check::EpisodeWantCheckHandler;
-use crate::jobs::handlers::file_availability::FileAvailabilityHandler;
-use crate::jobs::handlers::forced_subtitle_check::ForcedSubtitleCheckHandler;
-use crate::jobs::handlers::format_conversion::FormatConversionHandler;
-use crate::jobs::handlers::hardcover_pull::HardcoverPullHandler;
-use crate::jobs::handlers::hardcover_reconcile::HardcoverReconcileHandler;
-use crate::jobs::handlers::iptv_epg_cleanup::IptvEpgCleanupHandler;
-use crate::jobs::handlers::iptv_health_check::IptvHealthCheckHandler;
-use crate::jobs::handlers::iptv_org_refresh::IptvOrgRefreshHandler;
-use crate::jobs::handlers::iptv_record::IptvRecordHandler;
-use crate::jobs::handlers::iptv_recording_scheduler::IptvRecordingSchedulerHandler;
-use crate::jobs::handlers::iptv_sync::IptvSyncHandler;
-use crate::jobs::handlers::iptv_sync_check::IptvSyncCheckHandler;
-use crate::jobs::handlers::job_cleanup::JobCleanupHandler;
-use crate::jobs::handlers::kepub_check::KepubCheckHandler;
-use crate::jobs::handlers::keyframe_backfill::KeyframeBackfillHandler;
-use crate::jobs::handlers::kindle_delivery::KindleDeliveryHandler;
-use crate::jobs::handlers::kobload_ingest::KobloadIngestHandler;
-use crate::jobs::handlers::library_verify::LibraryVerifyHandler;
-use crate::jobs::handlers::livetv_ad_detect::LivetvAdDetectHandler;
-use crate::jobs::handlers::livetv_affinity::LivetvAffinityHandler;
-use crate::jobs::handlers::livetv_guide_sync::LivetvGuideSyncHandler;
-use crate::jobs::handlers::livetv_record::LivetvRecordHandler;
-use crate::jobs::handlers::livetv_recording_scheduler::LivetvRecordingSchedulerHandler;
-use crate::jobs::handlers::livetv_retention::LivetvRetentionHandler;
-use crate::jobs::handlers::livetv_scan::LivetvScanHandler;
-use crate::jobs::handlers::media_analyze::MediaAnalyzeHandler;
-use crate::jobs::handlers::media_analyze_backfill::MediaAnalyzeBackfillHandler;
-use crate::jobs::handlers::media_extract::MediaExtractHandler;
-use crate::jobs::handlers::media_integrity_check::MediaIntegrityCheckHandler;
-use crate::jobs::handlers::media_probe::MediaProbeHandler;
-use crate::jobs::handlers::media_root_backfill::MediaRootBackfillHandler;
-use crate::jobs::handlers::media_root_book_convert::MediaRootBookConvertHandler;
-use crate::jobs::handlers::media_root_bulk_resolve::MediaRootBulkResolveHandler;
-use crate::jobs::handlers::media_root_delete::MediaRootDeleteHandler;
-use crate::jobs::handlers::media_root_enrich::MediaRootEnrichHandler;
-use crate::jobs::handlers::media_root_interpret::MediaRootInterpretHandler;
-use crate::jobs::handlers::media_root_match::MediaRootMatchHandler;
-use crate::jobs::handlers::media_root_reorganize::MediaRootReorganizeHandler;
-use crate::jobs::handlers::media_root_scan::MediaRootScanHandler;
-use crate::jobs::handlers::media_root_scan_check::MediaRootScanCheckHandler;
-use crate::jobs::handlers::media_root_write_images::MediaRootWriteImagesHandler;
-use crate::jobs::handlers::media_root_write_sidecars::MediaRootWriteSidecarsHandler;
-use crate::jobs::handlers::metadata_extraction::MetadataExtractionHandler;
-use crate::jobs::handlers::metadata_write::MetadataWriteHandler;
-use crate::jobs::handlers::migration_episode_reconcile::MigrationEpisodeReconcileHandler;
-use crate::jobs::handlers::movie_enrich::MovieEnrichHandler;
-use crate::jobs::handlers::movie_want::MovieWantHandler;
-use crate::jobs::handlers::movie_want_check::MovieWantCheckHandler;
-use crate::jobs::handlers::notification_send::NotificationSendHandler;
-use crate::jobs::handlers::offline_export::OfflineExportHandler;
-use crate::jobs::handlers::offline_export_gc::OfflineExportGcHandler;
-use crate::jobs::handlers::orphan_cleanup::OrphanCleanupHandler;
-use crate::jobs::handlers::person_enrich::PersonEnrichHandler;
-use crate::jobs::handlers::person_sync::PersonSyncCheckHandler;
-use crate::jobs::handlers::playback_session_expiry::PlaybackSessionExpiryHandler;
-use crate::jobs::handlers::proxy_log_cleanup::ProxyLogCleanupHandler;
-use crate::jobs::handlers::reader_pack::ReaderPackHandler;
-use crate::jobs::handlers::search_index::{SearchIndexHandler, SearchReindexHandler};
-use crate::jobs::handlers::search_vectors::SearchVectorsHandler;
-use crate::jobs::handlers::series_enrich::{SeriesEnrichHandler, SeriesSyncCheckHandler};
-use crate::jobs::handlers::session_cleanup::SessionCleanupHandler;
-use crate::jobs::handlers::sidecar_rewrite::SidecarRewriteHandler;
-use crate::jobs::handlers::skip_detect::SkipDetectHandler;
-use crate::jobs::handlers::sport_event_dedupe::SportEventDedupeHandler;
-use crate::jobs::handlers::sports_enrich::SportsLeagueEnrichHandler;
-use crate::jobs::handlers::sports_monitor::SportsMonitorHandler;
-use crate::jobs::handlers::sports_want::SportsWantHandler;
-use crate::jobs::handlers::subtitle_search::SubtitleSearchHandler;
-use crate::jobs::handlers::sync_provider::SyncProviderHandler;
-use crate::jobs::handlers::temp_file_cleanup::TempFileCleanupHandler;
-use crate::jobs::handlers::track_loudness_fill::TrackLoudnessFillHandler;
-use crate::jobs::handlers::transcribe_backfill::TranscribeBackfillHandler;
-use crate::jobs::handlers::transcribe_refresh::TranscribeRefreshHandler;
-use crate::jobs::handlers::tv_monitor::TvMonitorHandler;
-use crate::jobs::handlers::tv_show_enrich::TvShowEnrichHandler;
-use crate::jobs::handlers::tv_want::TvWantHandler;
-use crate::queue::worker::JobHandler;
 use event_consumer::{EventConsumer, consume_events};
+use kobbler_chatbot::jobs::chat_cleanup::ChatCleanupHandler;
+use kobbler_chatbot::jobs::chat_watch_cleanup::ChatWatchCleanupHandler;
 use kobbler_core::runtime_config::RuntimeConfigManager;
+use kobbler_db::queue::worker::JobHandler;
+use kobbler_jobs::handlers::art_warm::ArtWarmHandler;
+use kobbler_jobs::handlers::audiobook_chapter_repair::AudiobookChapterRepairHandler;
+use kobbler_jobs::handlers::audiobook_convert::AudiobookConvertHandler;
+use kobbler_jobs::handlers::audiobook_probe::AudiobookProbeHandler;
+use kobbler_jobs::handlers::audiobook_transcribe::AudiobookTranscribeHandler;
+use kobbler_jobs::handlers::author_sync::{AuthorEnrichHandler, AuthorSyncCheckHandler};
+use kobbler_jobs::handlers::book_cast_approve::BookCastApproveHandler;
+use kobbler_jobs::handlers::book_cast_bible::BookCastBibleHandler;
+use kobbler_jobs::handlers::book_cast_chapters::BookCastChaptersHandler;
+use kobbler_jobs::handlers::book_cast_render::BookCastRenderHandler;
+use kobbler_jobs::handlers::book_cast_suggest::BookCastSuggestHandler;
+use kobbler_jobs::handlers::book_cast_voices::BookCastVoicesHandler;
+use kobbler_jobs::handlers::book_enrich::BookEnrichHandler;
+use kobbler_jobs::handlers::book_want::BookWantHandler;
+use kobbler_jobs::handlers::book_want_check::BookWantCheckHandler;
+use kobbler_jobs::handlers::chapter_detect::ChapterDetectHandler;
+use kobbler_jobs::handlers::chapter_redetect::ChapterRedetectHandler;
+use kobbler_jobs::handlers::chat_turn_log_cleanup::ChatTurnLogCleanupHandler;
+use kobbler_jobs::handlers::cross_format_sync::CrossFormatSyncHandler;
+use kobbler_jobs::handlers::database_cleanup::DatabaseCleanupHandler;
+use kobbler_jobs::handlers::debrid_cache_cleanup::DebridCacheCleanupHandler;
+use kobbler_jobs::handlers::debrid_download_ahead::DebridDownloadAheadHandler;
+use kobbler_jobs::handlers::debrid_keep::DebridKeepHandler;
+use kobbler_jobs::handlers::debrid_new_episode_watch::DebridNewEpisodeWatchHandler;
+use kobbler_jobs::handlers::debrid_prewarm::DebridPrewarmHandler;
+use kobbler_jobs::handlers::debrid_process::DebridProcessHandler;
+use kobbler_jobs::handlers::discover_sync::DiscoverSyncHandler;
+use kobbler_jobs::handlers::ebook_extract::EbookExtractHandler;
+use kobbler_jobs::handlers::ebook_repair::EbookRepairHandler;
+use kobbler_jobs::handlers::enrich_audiobook::EnrichAudiobookHandler;
+use kobbler_jobs::handlers::entity_write_images::EntityWriteImagesHandler;
+use kobbler_jobs::handlers::episode_cache_gc::EpisodeCacheGcHandler;
+use kobbler_jobs::handlers::episode_cache_migrate::EpisodeCacheMigrateHandler;
+use kobbler_jobs::handlers::episode_want_check::EpisodeWantCheckHandler;
+use kobbler_jobs::handlers::file_availability::FileAvailabilityHandler;
+use kobbler_jobs::handlers::forced_subtitle_check::ForcedSubtitleCheckHandler;
+use kobbler_jobs::handlers::format_conversion::FormatConversionHandler;
+use kobbler_jobs::handlers::hardcover_pull::HardcoverPullHandler;
+use kobbler_jobs::handlers::hardcover_reconcile::HardcoverReconcileHandler;
+use kobbler_jobs::handlers::iptv_epg_cleanup::IptvEpgCleanupHandler;
+use kobbler_jobs::handlers::iptv_health_check::IptvHealthCheckHandler;
+use kobbler_jobs::handlers::iptv_org_refresh::IptvOrgRefreshHandler;
+use kobbler_jobs::handlers::iptv_record::IptvRecordHandler;
+use kobbler_jobs::handlers::iptv_recording_scheduler::IptvRecordingSchedulerHandler;
+use kobbler_jobs::handlers::iptv_sync::IptvSyncHandler;
+use kobbler_jobs::handlers::iptv_sync_check::IptvSyncCheckHandler;
+use kobbler_jobs::handlers::job_cleanup::JobCleanupHandler;
+use kobbler_jobs::handlers::kepub_check::KepubCheckHandler;
+use kobbler_jobs::handlers::keyframe_backfill::KeyframeBackfillHandler;
+use kobbler_jobs::handlers::kindle_delivery::KindleDeliveryHandler;
+use kobbler_jobs::handlers::kobload_ingest::KobloadIngestHandler;
+use kobbler_jobs::handlers::library_verify::LibraryVerifyHandler;
+use kobbler_jobs::handlers::livetv_ad_detect::LivetvAdDetectHandler;
+use kobbler_jobs::handlers::livetv_affinity::LivetvAffinityHandler;
+use kobbler_jobs::handlers::livetv_guide_sync::LivetvGuideSyncHandler;
+use kobbler_jobs::handlers::livetv_record::LivetvRecordHandler;
+use kobbler_jobs::handlers::livetv_recording_scheduler::LivetvRecordingSchedulerHandler;
+use kobbler_jobs::handlers::livetv_retention::LivetvRetentionHandler;
+use kobbler_jobs::handlers::livetv_scan::LivetvScanHandler;
+use kobbler_jobs::handlers::media_analyze::MediaAnalyzeHandler;
+use kobbler_jobs::handlers::media_analyze_backfill::MediaAnalyzeBackfillHandler;
+use kobbler_jobs::handlers::media_extract::MediaExtractHandler;
+use kobbler_jobs::handlers::media_integrity_check::MediaIntegrityCheckHandler;
+use kobbler_jobs::handlers::media_probe::MediaProbeHandler;
+use kobbler_jobs::handlers::media_root_backfill::MediaRootBackfillHandler;
+use kobbler_jobs::handlers::media_root_book_convert::MediaRootBookConvertHandler;
+use kobbler_jobs::handlers::media_root_bulk_resolve::MediaRootBulkResolveHandler;
+use kobbler_jobs::handlers::media_root_delete::MediaRootDeleteHandler;
+use kobbler_jobs::handlers::media_root_enrich::MediaRootEnrichHandler;
+use kobbler_jobs::handlers::media_root_interpret::MediaRootInterpretHandler;
+use kobbler_jobs::handlers::media_root_match::MediaRootMatchHandler;
+use kobbler_jobs::handlers::media_root_reorganize::MediaRootReorganizeHandler;
+use kobbler_jobs::handlers::media_root_scan::MediaRootScanHandler;
+use kobbler_jobs::handlers::media_root_scan_check::MediaRootScanCheckHandler;
+use kobbler_jobs::handlers::media_root_write_images::MediaRootWriteImagesHandler;
+use kobbler_jobs::handlers::media_root_write_sidecars::MediaRootWriteSidecarsHandler;
+use kobbler_jobs::handlers::metadata_extraction::MetadataExtractionHandler;
+use kobbler_jobs::handlers::metadata_write::MetadataWriteHandler;
+use kobbler_jobs::handlers::migration_episode_reconcile::MigrationEpisodeReconcileHandler;
+use kobbler_jobs::handlers::movie_enrich::MovieEnrichHandler;
+use kobbler_jobs::handlers::movie_want::MovieWantHandler;
+use kobbler_jobs::handlers::movie_want_check::MovieWantCheckHandler;
+use kobbler_jobs::handlers::notification_send::NotificationSendHandler;
+use kobbler_jobs::handlers::offline_export::OfflineExportHandler;
+use kobbler_jobs::handlers::offline_export_gc::OfflineExportGcHandler;
+use kobbler_jobs::handlers::orphan_cleanup::OrphanCleanupHandler;
+use kobbler_jobs::handlers::person_enrich::PersonEnrichHandler;
+use kobbler_jobs::handlers::person_sync::PersonSyncCheckHandler;
+use kobbler_jobs::handlers::playback_session_expiry::PlaybackSessionExpiryHandler;
+use kobbler_jobs::handlers::proxy_log_cleanup::ProxyLogCleanupHandler;
+use kobbler_jobs::handlers::reader_pack::ReaderPackHandler;
+use kobbler_jobs::handlers::search_index::{SearchIndexHandler, SearchReindexHandler};
+use kobbler_jobs::handlers::search_vectors::SearchVectorsHandler;
+use kobbler_jobs::handlers::series_enrich::{SeriesEnrichHandler, SeriesSyncCheckHandler};
+use kobbler_jobs::handlers::session_cleanup::SessionCleanupHandler;
+use kobbler_jobs::handlers::sidecar_rewrite::SidecarRewriteHandler;
+use kobbler_jobs::handlers::skip_detect::SkipDetectHandler;
+use kobbler_jobs::handlers::sport_event_dedupe::SportEventDedupeHandler;
+use kobbler_jobs::handlers::sports_enrich::SportsLeagueEnrichHandler;
+use kobbler_jobs::handlers::sports_monitor::SportsMonitorHandler;
+use kobbler_jobs::handlers::sports_want::SportsWantHandler;
+use kobbler_jobs::handlers::subtitle_search::SubtitleSearchHandler;
+use kobbler_jobs::handlers::sync_provider::SyncProviderHandler;
+use kobbler_jobs::handlers::temp_file_cleanup::TempFileCleanupHandler;
+use kobbler_jobs::handlers::track_loudness_fill::TrackLoudnessFillHandler;
+use kobbler_jobs::handlers::transcribe_backfill::TranscribeBackfillHandler;
+use kobbler_jobs::handlers::transcribe_refresh::TranscribeRefreshHandler;
+use kobbler_jobs::handlers::tv_monitor::TvMonitorHandler;
+use kobbler_jobs::handlers::tv_show_enrich::TvShowEnrichHandler;
+use kobbler_jobs::handlers::tv_want::TvWantHandler;
 
 /// Adapter to use Kobbler's JobHandler trait with nats-jobs.
 struct HandlerAdapter<H: JobHandler> {
@@ -162,7 +162,7 @@ impl<H: JobHandler + 'static> NatsJobHandler for HandlerAdapter<H> {
             .execute(job_id, payload, cancel)
             .await
             .map_err(|e| match e {
-                crate::queue::JobError::Cancelled => nats_jobs::JobError::Cancelled,
+                kobbler_db::queue::JobError::Cancelled => nats_jobs::JobError::Cancelled,
                 e if e.is_retryable() => nats_jobs::JobError::retryable(e.to_string()),
                 e => nats_jobs::JobError::permanent(e.to_string()),
             })
@@ -184,11 +184,11 @@ pub async fn start_nats_worker(
     pool: PgPool,
     storage_root: String,
     library_events: tokio::sync::broadcast::Sender<kobbler_core::events::LibraryEvent>,
-    job_events: tokio::sync::broadcast::Sender<crate::queue::JobEvent>,
+    job_events: tokio::sync::broadcast::Sender<kobbler_db::queue::JobEvent>,
     ingest_queue_events: tokio::sync::broadcast::Sender<kobbler_core::events::IngestQueueEvent>,
     runtime_config: RuntimeConfigManager,
-    search: std::sync::Arc<dyn crate::search::SearchBackend>,
-    app_state: crate::state::AppState,
+    search: std::sync::Arc<dyn kobbler_search::search::SearchBackend>,
+    app_state: kobbler_app::state::AppState,
     shutdown_rx: watch::Receiver<bool>,
     cancel_registry: nats_jobs::CancelRegistry,
 ) {
@@ -200,7 +200,7 @@ pub async fn start_nats_worker(
     let job_events_cb = job_events.clone();
     let status_callback: nats_jobs::StatusCallback =
         std::sync::Arc::new(move |change: nats_jobs::JobStatusChange| {
-            let _ = job_events_cb.send(crate::queue::JobEvent {
+            let _ = job_events_cb.send(kobbler_db::queue::JobEvent {
                 job_id: change.job_id,
                 job_type: change.job_type,
                 status: change.status.to_string(),
@@ -463,27 +463,27 @@ pub async fn start_nats_worker(
         storage_root.clone(),
     )));
     worker.register_handler(HandlerAdapter::new(
-        crate::jobs::handlers::tmdb_titles_sync::TmdbTitlesSyncHandler::new(
+        kobbler_jobs::handlers::tmdb_titles_sync::TmdbTitlesSyncHandler::new(
             pool.clone(),
-            crate::tmdb_titles::export::EXPORTS_URL.to_string(),
-            crate::tmdb_titles::export::ExportLimits::default(),
+            kobbler_metadata::tmdb_titles::export::EXPORTS_URL.to_string(),
+            kobbler_metadata::tmdb_titles::export::ExportLimits::default(),
         ),
     ));
     worker.register_handler(HandlerAdapter::new(
-        crate::jobs::handlers::hardcover_titles_sync::HardcoverTitlesSyncHandler::new(
+        kobbler_jobs::handlers::hardcover_titles_sync::HardcoverTitlesSyncHandler::new(
             pool.clone(),
             runtime_config.clone(),
-            crate::hardcover_titles::SyncPlan::default(),
+            kobbler_metadata::hardcover_titles::SyncPlan::default(),
         ),
     ));
     worker.register_handler(HandlerAdapter::new(
-        crate::jobs::handlers::plex_sync::PlexSyncHandler::new(
+        kobbler_jobs::handlers::plex_sync::PlexSyncHandler::new(
             pool.clone(),
             nats_publisher.clone(),
         ),
     ));
     worker.register_handler(HandlerAdapter::new(
-        crate::jobs::handlers::stremio_sync::StremioSyncHandler::new(
+        kobbler_jobs::handlers::stremio_sync::StremioSyncHandler::new(
             pool.clone(),
             app_state.config.stremio_api_url.clone(),
         ),
@@ -1065,7 +1065,7 @@ pub async fn start_scheduler(nats: NatsClient, shutdown_rx: watch::Receiver<bool
         ScheduledJob::new(
             "search-vectors",
             "kobbler",
-            crate::jobs::handlers::search_vectors::JOB_TYPE,
+            kobbler_db::queue::payloads::SEARCH_VECTORS_JOB,
             std::time::Duration::from_secs(6 * 3600),
         )
         .run_immediately(),
@@ -1579,7 +1579,7 @@ async fn handle_watch_matched(
         "Processing watch matched event"
     );
 
-    let parsed_id = crate::wanted::book_source::entity_id(&event.source_id);
+    let parsed_id = kobbler_acquire::wanted::book_source::entity_id(&event.source_id);
 
     // Only the book path currently produces wanted_attempt rows via watch match.
     // Movie/tv_episode/tv_season watch matches get their attempt rows from the
@@ -1695,7 +1695,7 @@ async fn handle_want_response(
         "Processing want response event"
     );
 
-    let Some(source_uuid) = crate::wanted::book_source::entity_id(source_id) else {
+    let Some(source_uuid) = kobbler_acquire::wanted::book_source::entity_id(source_id) else {
         tracing::warn!(source_id = %source_id, "Invalid UUID in want response source_id");
         return Ok(());
     };
@@ -2134,7 +2134,7 @@ async fn handle_ingest_ready(
         .and_then(|v| v.as_str())
         .and_then(|s| uuid::Uuid::parse_str(s).ok());
     let display = if let Some(eid) = download_entity_id {
-        crate::queue::fetch_job_display(pool, "download", eid).await
+        kobbler_db::queue::fetch_job_display(pool, "download", eid).await
     } else {
         None
     };
@@ -2145,7 +2145,8 @@ async fn handle_ingest_ready(
         display,
     };
 
-    match crate::queue::enqueue(pool, nats_publisher, "kobload_ingest", job_payload, context).await
+    match kobbler_db::queue::enqueue(pool, nats_publisher, "kobload_ingest", job_payload, context)
+        .await
     {
         Ok(job_id) => {
             info!(job_id = %job_id, "Enqueued kobload_ingest job");
@@ -2199,7 +2200,8 @@ async fn handle_watch_pattern_deleted(
         "Processing watch pattern deleted event"
     );
 
-    let Some(source_uuid) = crate::wanted::book_source::entity_id(&event.source_id) else {
+    let Some(source_uuid) = kobbler_acquire::wanted::book_source::entity_id(&event.source_id)
+    else {
         tracing::warn!(
             source_id = %event.source_id,
             "Invalid UUID in watch pattern deleted source_id"
@@ -2258,7 +2260,7 @@ async fn handle_watch_pattern_deleted(
         _ => {
             // Default: treat as book
             if let Ok(Some(book)) = books_repo::get_wanted_metadata(pool, source_uuid).await
-                && !crate::wanted::book_source::is_current_source(
+                && !kobbler_acquire::wanted::book_source::is_current_source(
                     source_uuid,
                     &book.want_format,
                     &event.source_id,

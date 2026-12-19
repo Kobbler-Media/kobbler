@@ -20,7 +20,7 @@ your-workspace/
   koblibs/
 ```
 
-`api/Cargo.toml` depends on each koblibs crate via a sibling `path = "../../koblibs/<crate>"`
+The workspace `Cargo.toml` depends on each koblibs crate via a sibling `path = "../koblibs/<crate>"`
 entry, and `web/package.json` resolves `@koblibs/ui` the same way (`file:../../koblibs`) — both
 need the sibling checkout above to resolve at all. Docker builds instead take koblibs as an
 `additional_contexts` build context, pointed at `${KOBLIBS_DIR:-../koblibs}`; set `KOBLIBS_DIR` if
@@ -69,7 +69,7 @@ Backend tests live in `api/tests/integration/` and run against a real Postgres, 
 by `make test-db-up`. Cover the happy path, the error path, and auth.
 
 They compile into one test binary. Add a module there and declare it in `main.rs`; a new top-level
-file under `api/tests/` would be its own binary linking the whole `api` crate again. Run one module
+file under `api/tests/` would be its own binary linking the whole app again. Run one module
 with `cargo test --test integration <module>::`.
 
 **Bug fixes are test-first.** Write a test that reproduces the bug and watch it fail, then fix it,
@@ -85,12 +85,12 @@ Keep tests fast: share fixtures, use table-driven cases for variations, avoid re
   If code needs a comment to be readable, refactor it instead.
 - No backwards-compatibility shims or commented-out code. Delete what you replace; git remembers.
 - Keep files small and single-purpose. Check for an existing helper before adding a new one.
-- Database writes go through `api/src/repositories/`. Background work goes through
-  `api/src/jobs/handlers/`, not `tokio::spawn`. HTTP clients come from `crate::http::new_client()`.
+- Database writes go through `crates/db/src/repositories/`. Background work goes through
+  `crates/jobs/src/handlers/`, not `tokio::spawn`. HTTP clients come from `kobbler_core::http::new_client()`.
 - Schema changes touch the frontend types in `web/src/lib/types.ts` and `client.ts` together.
-- New tables need an entry in `BACKUP_TABLES` in `api/src/backup.rs`.
+- New tables need an entry in `BACKUP_TABLES` in `crates/acquire/src/backup.rs`.
 - New pages need registering in four places: `Sidebar.svelte`, `MobileMenu.svelte`,
-  `get_static_pages()` in `search_index.rs`, and `CommandPalette/registry.ts`.
+  `get_static_pages()` in `crates/search/src/static_pages.rs`, and `CommandPalette/registry.ts`.
 
 `AGENTS.md` holds the same conventions in condensed form for coding agents. Machine-specific notes
 belong in `CLAUDE.local.md` / `AGENTS.local.md`, which are gitignored.
@@ -106,7 +106,7 @@ belong in `CLAUDE.local.md` / `AGENTS.local.md`, which are gitignored.
 
 `config/kobbler.toml` is untracked instance state — never commit it. When you add a config key, add
 it to `config/kobbler.toml.example` with a comment and a default that matches the code default in
-`api/src/file_config.rs`. The template must describe a working standalone install: anything needing
+`crates/core/src/file_config.rs`. The template must describe a working standalone install: anything needing
 an optional service defaults to off.
 
 ## Licensing

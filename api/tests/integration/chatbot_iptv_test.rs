@@ -9,11 +9,11 @@
 //! No LLM, no GPU, no Meili, no network. Everything here is Postgres and clocks.
 
 use crate::common::*;
-use api::chatbot::tools::Tool;
-use api::chatbot::tools::dispatch::{self, Ctx};
-use api::chatbot::tools::read::ToolOutcome;
-use api::request_auth::AuthUser;
-use api::state::AppState;
+use kobbler_app::request_auth::AuthUser;
+use kobbler_app::state::AppState;
+use kobbler_chatbot::tools::dispatch::Ctx;
+use kobbler_chatbot::tools::read::ToolOutcome;
+use kobbler_chatbot::tools::{Tool, dispatch};
 use kobbler_db::repositories::chat_sessions;
 use kobbler_db::repositories::chat_sessions::NewSession;
 use serde_json::{Value, json};
@@ -218,7 +218,7 @@ fn every_variant_is_advertised_dispatched_and_described() {
 /// Reading the guide is free; recording is not.
 #[test]
 fn whats_on_is_open_and_record_this_is_not() {
-    use api::chatbot::tools::Role;
+    use kobbler_chatbot::tools::Role;
     assert_eq!(Tool::WhatsOn.required_role(), Role::Any);
     assert_eq!(Tool::RecordThis.required_role(), Role::Contributor);
 }

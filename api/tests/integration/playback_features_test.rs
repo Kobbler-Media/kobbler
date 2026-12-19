@@ -95,7 +95,7 @@ async fn test_delete_nonexistent_bookmark() {
 #[tokio::test]
 async fn test_probe_result_chapter_types() {
     // Verify that the re-exported ChapterInfo type from kob-ffmpeg works correctly
-    use api::ffmpeg::probe::{ChapterInfo, FormatInfo, ProbeResult};
+    use kobbler_media::ffmpeg::probe::{ChapterInfo, FormatInfo, ProbeResult};
 
     let result = ProbeResult {
         format: FormatInfo {
@@ -141,7 +141,7 @@ async fn test_probe_result_chapter_types() {
 
 #[tokio::test]
 async fn test_vtt_generation() {
-    use api::ffmpeg::transcode::{ThumbnailResult, generate_thumbnails_vtt};
+    use kobbler_media::ffmpeg::transcode::{ThumbnailResult, generate_thumbnails_vtt};
 
     // Timestamps reflect actual capture times (may differ from ideal grid)
     let result = ThumbnailResult {

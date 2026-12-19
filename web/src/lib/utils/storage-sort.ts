@@ -1,6 +1,6 @@
 import { formatCalendarDate, formatSize } from '#lib/utils/format.js';
 
-/** Mirrors StorageSort in api/src/repositories/storage_usage.rs. */
+/** Mirrors StorageSort in crates/db/src/repositories/storage_usage.rs. */
 export const STORAGE_SORTS = [
   { value: 'size_desc', label: 'Largest' },
   { value: 'size_asc', label: 'Smallest' },

@@ -4,9 +4,9 @@
 use crate::common::debrid_rig::*;
 use crate::common::*;
 use crate::dashboard_test::{get_discover, mark_watched};
-use api::jobs::handlers::debrid_download_ahead::DebridDownloadAheadHandler;
-use api::jobs::handlers::debrid_new_episode_watch::DebridNewEpisodeWatchHandler;
-use api::queue::worker::JobHandler;
+use kobbler_db::queue::worker::JobHandler;
+use kobbler_jobs::handlers::debrid_download_ahead::DebridDownloadAheadHandler;
+use kobbler_jobs::handlers::debrid_new_episode_watch::DebridNewEpisodeWatchHandler;
 use serde_json::{Value, json};
 use tokio_util::sync::CancellationToken;
 use uuid::Uuid;

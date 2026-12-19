@@ -1,10 +1,10 @@
 use std::sync::Arc;
 
 use crate::common::*;
-use api::jobs::handlers::ebook_extract::EbookExtractHandler;
-use api::queue::worker::JobHandler;
+use kobbler_db::queue::worker::JobHandler;
 use kobbler_db::repositories::cross_format_sync;
 use kobbler_db::repositories::cross_format_sync::SyncPointInput;
+use kobbler_jobs::handlers::ebook_extract::EbookExtractHandler;
 use serde_json::{Value, json};
 use tokio::sync::Semaphore;
 use tokio_util::sync::CancellationToken;
@@ -246,7 +246,7 @@ async fn the_boot_sweep_re_extracts_only_books_with_legacy_positions() {
     segment(&server, legacy, "/6/2!/4/2").await;
     segment(&server, current, "epubcfi(/6/2!/4/4/1:0)").await;
 
-    api::jobs::handlers::reader_pack::ReaderPackHandler::new(
+    kobbler_jobs::handlers::reader_pack::ReaderPackHandler::new(
         server.pool.clone(),
         server.storage_root(),
         server.nats_publisher.clone(),

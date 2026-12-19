@@ -9,6 +9,7 @@ WORKDIR /app
 COPY Cargo.toml Cargo.lock ./
 COPY .sqlx ./.sqlx
 COPY api ./api
+COPY crates ./crates
 COPY kobo-proxy ./kobo-proxy
 COPY libs ./libs
 

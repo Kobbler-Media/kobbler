@@ -4,8 +4,8 @@
 use crate::common::debrid_rig::*;
 use crate::common::debrid_upstream::{UpstreamPlan, WholeBody};
 use crate::common::*;
-use api::jobs::handlers::debrid_download_ahead::DebridDownloadAheadHandler;
-use api::queue::worker::JobHandler;
+use kobbler_db::queue::worker::JobHandler;
+use kobbler_jobs::handlers::debrid_download_ahead::DebridDownloadAheadHandler;
 use serde_json::{Value, json};
 use std::time::Duration;
 use tokio_util::sync::CancellationToken;
@@ -50,7 +50,7 @@ async fn trickling_rig(data: &[u8]) -> Rig {
 
 struct Ahead {
     episode: Uuid,
-    job: tokio::task::JoinHandle<api::queue::JobResult<Value>>,
+    job: tokio::task::JoinHandle<kobbler_db::queue::JobResult<Value>>,
 }
 
 async fn start_ahead(rig: &Rig) -> Ahead {

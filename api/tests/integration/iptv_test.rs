@@ -162,7 +162,7 @@ async fn test_iptv_unmatched_empty() {
 
 #[test]
 fn test_normalize_stream_name() {
-    use api::iptv::normalization::normalize_stream_name;
+    use kobbler_livetv::iptv::normalization::normalize_stream_name;
 
     let result = normalize_stream_name("UK: BBC ONE (FHD)");
     assert_eq!(result.normalized_name, "bbc one");
@@ -187,7 +187,7 @@ fn test_normalize_stream_name() {
 
 #[test]
 fn test_quality_priority() {
-    use api::iptv::quality::compute_priority;
+    use kobbler_livetv::iptv::quality::compute_priority;
 
     assert!(compute_priority("4k") < compute_priority("fhd"));
     assert!(compute_priority("fhd") < compute_priority("hd"));
@@ -837,7 +837,7 @@ async fn test_iptv_source_provider_name() {
 
 #[test]
 fn test_derive_category() {
-    use api::iptv::matching::derive_category;
+    use kobbler_livetv::iptv::matching::derive_category;
 
     // 24/7 prefix
     assert_eq!(derive_category("24/7: SEINFELD", None), Some("24/7".into()));
@@ -1043,7 +1043,7 @@ async fn test_iptv_epg_reindex_pages_through_live_entries() {
     let mut seen = Vec::new();
     let mut after = None;
     loop {
-        let page = api::search::fetch_iptv_epg_docs_page(&server.pool, after, 2)
+        let page = kobbler_search::search::fetch_iptv_epg_docs_page(&server.pool, after, 2)
             .await
             .unwrap();
         assert!(page.len() <= 2, "page exceeded its limit: {}", page.len());
@@ -1061,10 +1061,12 @@ async fn test_iptv_epg_reindex_pages_through_live_entries() {
         live
     );
 
-    let indexed =
-        api::search::reindex_iptv_epg(&api::search::SqlFallbackBackend::new(), &server.pool)
-            .await
-            .unwrap();
+    let indexed = kobbler_search::search::reindex_iptv_epg(
+        &kobbler_search::search::SqlFallbackBackend::new(),
+        &server.pool,
+    )
+    .await
+    .unwrap();
     assert_eq!(indexed, 5);
 }
 

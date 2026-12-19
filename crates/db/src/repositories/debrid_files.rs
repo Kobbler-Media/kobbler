@@ -1,6 +1,5 @@
 use super::Result;
-use crate::media_types::ChapterResponse;
-use crate::media_types::ChapterSkipSegment;
+use crate::media_types::{ChapterResponse, ChapterSkipSegment};
 use kobbler_core::corruption::CorruptRange;
 use sqlx::{Executor, PgPool, Postgres};
 use uuid::Uuid;

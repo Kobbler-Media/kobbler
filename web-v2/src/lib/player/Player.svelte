@@ -417,7 +417,7 @@
 		stopCountdown?.();
 	}
 
-	// Cross-device handoff (api/src/watch_handoff.rs): paused here and carried on
+	// Cross-device handoff (crates/app/src/watch_handoff.rs): paused here and carried on
 	// elsewhere, offer to follow rather than save a stale position over it.
 	function considerHandoff(p: WatchProgress) {
 		if (casting || offer) return;

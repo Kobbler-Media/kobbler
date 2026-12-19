@@ -3,8 +3,8 @@
 
 use crate::common::analyze::*;
 use crate::common::*;
-use api::media_cache::episode_cache::{MediaKind, read_manifest};
-use api::queue::worker::JobHandler;
+use kobbler_db::queue::worker::JobHandler;
+use kobbler_media::media_cache::episode_cache::{MediaKind, read_manifest};
 use serde_json::{Value, json};
 use std::path::{Path, PathBuf};
 use std::time::{Duration, SystemTime};

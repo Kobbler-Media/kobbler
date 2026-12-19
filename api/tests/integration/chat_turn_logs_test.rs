@@ -1,7 +1,7 @@
 //! Chat turn log recording, the admin viewer and its privacy split.
 
 use crate::common::*;
-use api::chatbot::logs::{TRANSPORT_GOOGLE_CHAT, TRANSPORT_WEB, TurnLog};
+use kobbler_chatbot::logs::{TRANSPORT_GOOGLE_CHAT, TRANSPORT_WEB, TurnLog};
 use kobbler_db::repositories::chat_turn_logs;
 use reqwest::StatusCode;
 use serde_json::{Value, json};

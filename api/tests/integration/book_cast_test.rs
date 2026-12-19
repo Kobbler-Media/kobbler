@@ -3,10 +3,10 @@
 //! then designs the voices, and the routes read the cast back.
 
 use crate::common::*;
-use api::jobs::handlers::book_cast_bible::BookCastBibleHandler;
-use api::jobs::handlers::book_cast_chapters::BookCastChaptersHandler;
-use api::jobs::handlers::book_cast_voices::BookCastVoicesHandler;
-use api::jobs::handlers::ebook_extract::EbookExtractHandler;
+use kobbler_jobs::handlers::book_cast_bible::BookCastBibleHandler;
+use kobbler_jobs::handlers::book_cast_chapters::BookCastChaptersHandler;
+use kobbler_jobs::handlers::book_cast_voices::BookCastVoicesHandler;
+use kobbler_jobs::handlers::ebook_extract::EbookExtractHandler;
 use reqwest::StatusCode;
 use serde_json::{Value, json};
 use std::sync::Arc;
@@ -200,8 +200,13 @@ async fn rig_of(resident: Resident, book: &[(&str, &[&str])]) -> Rig {
         ),
     )
     .await;
-    api::queue::enqueue_ebook_extract(&server.pool, &server.nats_publisher, book_id, "Cast Test")
-        .await;
+    kobbler_db::queue::enqueue_ebook_extract(
+        &server.pool,
+        &server.nats_publisher,
+        book_id,
+        "Cast Test",
+    )
+    .await;
     server
         .process_pending_jobs(&EbookExtractHandler::new(
             server.pool.clone(),
@@ -1089,7 +1094,7 @@ async fn cancelling_a_pass_stops_it_waiting_out_a_retry() {
     };
     let run = tokio::time::timeout(
         Duration::from_secs(10),
-        api::queue::worker::JobHandler::execute(
+        kobbler_db::queue::worker::JobHandler::execute(
             &handler,
             Uuid::now_v7(),
             json!({"book_id": rig.book_id}),
@@ -1098,7 +1103,7 @@ async fn cancelling_a_pass_stops_it_waiting_out_a_retry() {
     );
     let (ran, ()) = tokio::join!(run, stop);
     assert!(
-        matches!(ran, Ok(Err(api::queue::JobError::Cancelled))),
+        matches!(ran, Ok(Err(kobbler_db::queue::JobError::Cancelled))),
         "{ran:?}"
     );
 }

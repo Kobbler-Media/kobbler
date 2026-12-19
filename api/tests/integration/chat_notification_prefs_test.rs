@@ -4,10 +4,9 @@
 
 use crate::common::*;
 use kobbler_core::notification_types::NotificationTrigger;
-use kobbler_db::notification_prefs::Tz;
 use kobbler_db::notification_prefs::{
-    MuteDuration, PrefAction, PrefTrigger, SetNotificationPrefs, Zone, apply_at, in_quiet_hours,
-    parse_wall_clock, resolve_mute_until, should_notify,
+    MuteDuration, PrefAction, PrefTrigger, SetNotificationPrefs, Tz, Zone, apply_at,
+    in_quiet_hours, parse_wall_clock, resolve_mute_until, should_notify,
 };
 use kobbler_db::repositories::chat_notification_prefs;
 use kobbler_db::repositories::chat_notification_prefs::ChatNotificationPrefs;

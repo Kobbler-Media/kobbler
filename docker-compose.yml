@@ -99,7 +99,7 @@ services:
       CONFIG_PATH: /config/kobbler.toml
       ADMIN_EMAIL: ${ADMIN_EMAIL:-admin@localhost}
       ADMIN_PASSWORD: ${ADMIN_PASSWORD:-}
-      RUST_LOG: ${RUST_LOG:-info,api=info,tower_http=info}
+      RUST_LOG: ${RUST_LOG:-info,tower_http=info}
       KOBBLER_HTTP_TRACE: ${KOBBLER_HTTP_TRACE:-0}
       # Conversion tools; empty = search PATH. The native kob-ebook pipeline
       # handles EPUB/MOBI/AZW3 in-process — ebook-convert is only the fallback

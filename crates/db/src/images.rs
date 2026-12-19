@@ -686,6 +686,15 @@ pub async fn load_book_cover(
     Some(bytes)
 }
 
+/// An image associated with a movie or TV show.
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct MediaImage {
+    pub url: String,
+    pub image_type: String,
+    pub width: Option<u32>,
+    pub height: Option<u32>,
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -782,13 +791,4 @@ mod tests {
         let svg = b"<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"100\" height=\"100\"><circle cx=\"50\" cy=\"50\" r=\"40\"/></svg>";
         assert!(validate_image(svg).is_ok());
     }
-}
-
-/// An image associated with a movie or TV show.
-#[derive(Debug, Clone, Serialize, Deserialize)]
-pub struct MediaImage {
-    pub url: String,
-    pub image_type: String,
-    pub width: Option<u32>,
-    pub height: Option<u32>,
 }

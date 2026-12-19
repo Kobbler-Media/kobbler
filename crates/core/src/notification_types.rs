@@ -155,31 +155,6 @@ fn resolution_label(width: Option<i32>, height: Option<i32>) -> Option<String> {
     Some(label.to_string())
 }
 
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn quality_is_resolution_and_hdr() {
-        let f = FileDetails {
-            release_name: "x".into(),
-            width: Some(1920),
-            height: Some(800),
-            hdr: Some("HDR10".into()),
-        };
-        assert_eq!(f.quality().as_deref(), Some("1080p HDR10"));
-    }
-
-    #[test]
-    fn nothing_known_means_no_quality() {
-        let f = FileDetails {
-            release_name: "x".into(),
-            ..Default::default()
-        };
-        assert_eq!(f.quality(), None);
-    }
-}
-
 impl NotificationPayload {
     /// The link to hand an agent that opens it outside the app, or None when
     /// no public URL is configured — a relative path is not openable there.
@@ -230,4 +205,29 @@ pub struct NotificationAgentInfo {
     pub description: &'static str,
     pub supported_triggers: &'static [NotificationTrigger],
     pub config_fields: &'static [NotificationConfigField],
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn quality_is_resolution_and_hdr() {
+        let f = FileDetails {
+            release_name: "x".into(),
+            width: Some(1920),
+            height: Some(800),
+            hdr: Some("HDR10".into()),
+        };
+        assert_eq!(f.quality().as_deref(), Some("1080p HDR10"));
+    }
+
+    #[test]
+    fn nothing_known_means_no_quality() {
+        let f = FileDetails {
+            release_name: "x".into(),
+            ..Default::default()
+        };
+        assert_eq!(f.quality(), None);
+    }
 }

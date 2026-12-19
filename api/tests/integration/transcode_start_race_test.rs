@@ -132,7 +132,7 @@ struct Settled {
     variant_runs: Vec<(PathBuf, BTreeSet<u32>)>,
 }
 
-fn run_generations(t: &api::ffmpeg::transcode::TranscodeProcess) -> BTreeSet<u32> {
+fn run_generations(t: &kobbler_media::ffmpeg::transcode::TranscodeProcess) -> BTreeSet<u32> {
     t.update_segments();
     t.runs().into_iter().map(|r| r.generation).collect()
 }

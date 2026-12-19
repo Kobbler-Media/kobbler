@@ -10,10 +10,12 @@ use std::time::Instant;
 #[tokio::test]
 #[ignore]
 async fn test_matching_pipeline_with_real_data() {
-    use api::iptv::iptv_org::IptvOrgDatabase;
-    use api::iptv::matching;
-    use api::iptv::normalization::{detect_language_from_category, normalize_stream_name};
-    use api::iptv::xtream::XtreamStream;
+    use kobbler_livetv::iptv::iptv_org::IptvOrgDatabase;
+    use kobbler_livetv::iptv::matching;
+    use kobbler_livetv::iptv::normalization::{
+        detect_language_from_category, normalize_stream_name,
+    };
+    use kobbler_livetv::iptv::xtream::XtreamStream;
 
     let fixture_dir = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/fixtures");
     let streams_path = fixture_dir.join("streams.json");
@@ -275,7 +277,7 @@ async fn test_matching_pipeline_with_real_data() {
     let epg_path = fixture_dir.join("epg.xml");
     if epg_path.exists() {
         let epg_start = Instant::now();
-        let epg_synced = api::iptv::epg::sync_epg_from_file(&server.pool, &epg_path)
+        let epg_synced = kobbler_livetv::iptv::epg::sync_epg_from_file(&server.pool, &epg_path)
             .await
             .expect("EPG sync should succeed");
         let epg_time = epg_start.elapsed();

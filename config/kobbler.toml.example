@@ -15,7 +15,7 @@
 # the template first is still worth it: you get this file's comments, which the
 # generated one does not have.
 #
-# Values below match the code defaults in `api/src/file_config.rs`, so this
+# Values below match the code defaults in `crates/core/src/file_config.rs`, so this
 # file describes a working standalone install with no optional services.
 # Anything marked CHANGEME only matters once you opt into that feature.
 

@@ -6,9 +6,9 @@ use std::collections::HashMap;
 use std::sync::Arc;
 
 use crate::common::*;
-use api::jobs::handlers::ebook_extract::EbookExtractHandler;
 use kobbler_db::repositories::book_casts;
 use kobbler_db::repositories::book_casts::{CastChapter, CastLine, CastState};
+use kobbler_jobs::handlers::ebook_extract::EbookExtractHandler;
 use reqwest::StatusCode;
 use serde_json::{Value, json};
 use tokio::sync::Semaphore;
@@ -120,8 +120,13 @@ pub(crate) async fn rig_with(chapters: &[(&str, &[&str])]) -> Rig {
         ),
     )
     .await;
-    api::queue::enqueue_ebook_extract(&server.pool, &server.nats_publisher, book_id, "Vetting")
-        .await;
+    kobbler_db::queue::enqueue_ebook_extract(
+        &server.pool,
+        &server.nats_publisher,
+        book_id,
+        "Vetting",
+    )
+    .await;
     server
         .process_pending_jobs(&EbookExtractHandler::new(
             server.pool.clone(),
@@ -270,7 +275,7 @@ impl Rig {
     }
 
     pub(crate) async fn seed(&self) {
-        api::book_cast_vetting::seed::seed(
+        kobbler_app::book_cast_vetting::seed::seed(
             &self.server.pool,
             &self.server.runtime_config,
             &self.server.storage_root(),
@@ -1251,7 +1256,7 @@ async fn a_merge_keeps_an_edit_made_to_the_absorbed_after_it_was_read() {
         rig.book_id,
         survivor.id,
         absorbed.id,
-        api::book_cast::POOL_BELOW,
+        kobbler_media::book_cast::POOL_BELOW,
     )
     .await
     .unwrap();

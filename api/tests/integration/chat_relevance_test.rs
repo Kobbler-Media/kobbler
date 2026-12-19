@@ -3,7 +3,9 @@
 //! signal must be absent from every result.
 
 use crate::common::*;
-use api::notifications::relevance::{Entity, chat_recipients, classify, interested_users};
+use kobbler_acquire::notifications::relevance::{
+    Entity, chat_recipients, classify, interested_users,
+};
 use kobbler_core::notification_types::NotificationTrigger;
 use kobbler_db::repositories::{chat_identities, chat_notification_prefs, notification_agents};
 use serde_json::json;
@@ -587,8 +589,8 @@ async fn global_agent_fan_out_ignores_relevance() {
 // Production wiring: what the chat agent actually does with one event
 // ============================================================================
 
-use api::notifications::google_chat::{delivery_targets, normalise_user};
-use api::notifications::relevance::{ChatDelivery, any_identity_bound, chat_delivery};
+use kobbler_acquire::notifications::google_chat::{delivery_targets, normalise_user};
+use kobbler_acquire::notifications::relevance::{ChatDelivery, any_identity_bound, chat_delivery};
 
 const CHAT: &str = "google_chat";
 

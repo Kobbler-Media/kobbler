@@ -1,0 +1,64 @@
+[package]
+name = "kobbler-acquire"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+publish = false
+
+[lib]
+doctest = false
+
+[dependencies]
+aes-gcm.workspace = true
+async-trait.workspace = true
+base64.workspace = true
+chrono.workspace = true
+csv.workspace = true
+flate2.workspace = true
+futures.workspace = true
+futures-util.workspace = true
+hex.workspace = true
+hkdf.workspace = true
+image.workspace = true
+isolang.workspace = true
+jsonwebtoken.workspace = true
+kob-ebook.workspace = true
+kob-ffmpeg.workspace = true
+kob-normalize.workspace = true
+kobbler-core.workspace = true
+kobbler-db.workspace = true
+kobbler-media.workspace = true
+kobbler-metadata.workspace = true
+kobbler-search.workspace = true
+libc.workspace = true
+nats-jobs.workspace = true
+nix.workspace = true
+notify.workspace = true
+notify-debouncer-mini.workspace = true
+p256.workspace = true
+percent-encoding.workspace = true
+rand.workspace = true
+reqwest.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+sha2.workspace = true
+sqlx.workspace = true
+tar.workspace = true
+tempfile.workspace = true
+thiserror.workspace = true
+time.workspace = true
+tokio.workspace = true
+tracing.workspace = true
+unicode-normalization.workspace = true
+url.workspace = true
+urlencoding.workspace = true
+uuid.workspace = true
+xxhash-rust.workspace = true
+zip.workspace = true
+
+[dev-dependencies]
+kobbler-fixtures.workspace = true
+
+[lints]
+workspace = true

@@ -5,8 +5,7 @@
 use crate::common::*;
 use kobbler_db::repositories::{movie_files, tv_episode_files};
 use reqwest::StatusCode;
-use serde_json::json as sj;
-use serde_json::{Value, json};
+use serde_json::{Value, json as sj, json};
 use sqlx::PgPool;
 use uuid::Uuid;
 

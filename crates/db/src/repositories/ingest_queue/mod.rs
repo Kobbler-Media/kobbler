@@ -5,8 +5,7 @@
 //! - `queries`: List and query operations
 //! - `waiting`: what still needs a decision, and how it is grouped and counted
 
-use serde::Deserialize;
-use serde::Serialize;
+use serde::{Deserialize, Serialize};
 use sqlx::prelude::FromRow;
 
 mod crud;

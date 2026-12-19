@@ -1,5 +1,5 @@
 use crate::common::*;
-use api::streaming::session::PlaybackSession;
+use kobbler_media::streaming::session::PlaybackSession;
 use reqwest::StatusCode;
 use serde_json::Value;
 use std::path::PathBuf;

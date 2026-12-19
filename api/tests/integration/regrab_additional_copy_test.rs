@@ -6,11 +6,11 @@
 //! the download all the way to the linking step, that says "keep the old one".
 
 use crate::common::*;
-use api::jobs::handlers::movie_want::MovieWantPayload;
-use api::jobs::handlers::sports_want::SportsWantPayload;
-use api::jobs::handlers::tv_want::TvWantPayload;
 use kobbler_core::file_link_mode::{FileLinkMode, tag_metadata};
 use kobbler_db::repositories::{movie_files, tv_episode_files};
+use kobbler_jobs::handlers::movie_want::MovieWantPayload;
+use kobbler_jobs::handlers::sports_want::SportsWantPayload;
+use kobbler_jobs::handlers::tv_want::TvWantPayload;
 use serde_json::{Value, json};
 use sqlx::PgPool;
 use uuid::Uuid;

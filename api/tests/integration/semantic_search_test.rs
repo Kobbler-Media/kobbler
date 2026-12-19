@@ -12,15 +12,15 @@
 use std::sync::Arc;
 
 use crate::common::*;
-use api::jobs::handlers::search_vectors::SearchVectorsHandler;
-use api::search::{MeiliState, SearchBackend};
+use kobbler_jobs::handlers::search_vectors::SearchVectorsHandler;
+use kobbler_search::search::{MeiliState, SearchBackend};
 use reqwest::StatusCode;
 use serde_json::{Value, json};
 use uuid::Uuid;
 use wiremock::matchers::{body_string_contains, method, path, path_regex};
 use wiremock::{Mock, MockServer, Request, Respond, ResponseTemplate};
 
-const DIMS: usize = api::embedding::EMBED_DIM;
+const DIMS: usize = kobbler_media::embedding::EMBED_DIM;
 
 // =============================================================================
 // Harness
@@ -719,7 +719,7 @@ async fn summaries_are_embedded_as_titled_documents() {
             .await
             .unwrap();
     assert_eq!(kind, "description");
-    assert_eq!(model, api::embedding::EMBED_MODEL);
+    assert_eq!(model, kobbler_media::embedding::EMBED_MODEL);
 
     let writes = requests(&rig.meili).await;
     let docs = writes
@@ -841,12 +841,12 @@ async fn a_later_run_only_embeds_what_is_new() {
     embedder_embeds_images(&rig.embedder).await;
     let added = movie_with_cached_poster(&rig.server, "Gravity").await;
     rig.server.app_state.search.set_semantic_enabled(true);
-    api::queue::enqueue(
+    kobbler_db::queue::enqueue(
         &rig.server.pool,
         &rig.server.nats_publisher,
         "search_vectors",
         json!({}),
-        api::queue::JobContext::new("scheduled"),
+        kobbler_db::queue::JobContext::new("scheduled"),
     )
     .await
     .unwrap();
@@ -923,12 +923,12 @@ async fn turning_it_off_removes_the_embedder_then_the_vectors() {
 async fn a_run_with_nothing_to_change_writes_nothing() {
     let rig = rig().await;
     meili_accepts_writes(&rig.meili, false).await;
-    api::queue::enqueue(
+    kobbler_db::queue::enqueue(
         &rig.server.pool,
         &rig.server.nats_publisher,
         "search_vectors",
         json!({}),
-        api::queue::JobContext::new("scheduled"),
+        kobbler_db::queue::JobContext::new("scheduled"),
     )
     .await
     .unwrap();

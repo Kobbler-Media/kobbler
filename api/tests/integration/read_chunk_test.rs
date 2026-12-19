@@ -1,5 +1,5 @@
-use api::streaming::byte_range::{FILE_CHUNK, file_stream};
 use futures::StreamExt;
+use kobbler_media::streaming::byte_range::{FILE_CHUNK, file_stream};
 use std::path::Path;
 
 #[tokio::test]

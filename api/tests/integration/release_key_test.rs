@@ -5,9 +5,9 @@
 use crate::common::debrid_rig::*;
 use crate::common::debrid_upstream::{Seen, UpstreamPlan, WholeBody};
 use crate::common::*;
-use api::jobs::handlers::debrid_download_ahead::DebridDownloadAheadHandler;
-use api::jobs::handlers::debrid_keep::DebridKeepHandler;
-use api::queue::worker::JobHandler;
+use kobbler_db::queue::worker::JobHandler;
+use kobbler_jobs::handlers::debrid_download_ahead::DebridDownloadAheadHandler;
+use kobbler_jobs::handlers::debrid_keep::DebridKeepHandler;
 use reqwest::StatusCode;
 use serde_json::{Value, json};
 use std::time::Duration;
@@ -336,7 +336,7 @@ async fn kobload_warm_ready_events_reach_clients_by_release_key() {
             .mount(&rig.kobload)
             .await;
         let (tx, mut rx) = tokio::sync::broadcast::channel(8);
-        let bridge = tokio::spawn(api::kobload_bridge::run_kobload_bridge(
+        let bridge = tokio::spawn(kobbler_acquire::kobload_bridge::run_kobload_bridge(
             rig.server.runtime_config.clone(),
             tx,
         ));

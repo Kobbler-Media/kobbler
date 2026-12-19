@@ -1,12 +1,10 @@
 //! Tests for the unified search endpoint (command palette backend).
 
 use crate::common::*;
-use api::search::{
+use kobbler_search::search::{
     fetch_all_author_docs, fetch_all_book_docs, fetch_all_genre_docs, fetch_all_movie_docs,
-    fetch_all_series_docs, fetch_all_tv_show_docs,
-};
-use api::search::{
-    index_author, index_book, index_movie, index_series, index_tv_show, index_tv_show_children,
+    fetch_all_series_docs, fetch_all_tv_show_docs, index_author, index_book, index_movie,
+    index_series, index_tv_show, index_tv_show_children,
 };
 use reqwest::StatusCode;
 use serde_json::Value;
@@ -851,8 +849,10 @@ async fn test_fetch_all_tv_show_docs_carry_kind() {
 async fn test_search_hits_tell_sports_leagues_from_tv_shows() {
     let url =
         std::env::var("MEILI_URL_TEST").unwrap_or_else(|_| "http://localhost:7701".to_string());
-    let meili = std::sync::Arc::new(api::search::MeiliState::new(&url, "test-master-key").unwrap());
-    api::search::SearchBackend::init_indexes(meili.as_ref())
+    let meili = std::sync::Arc::new(
+        kobbler_search::search::MeiliState::new(&url, "test-master-key").unwrap(),
+    );
+    kobbler_search::search::SearchBackend::init_indexes(meili.as_ref())
         .await
         .unwrap();
     let server = TestServer::start_api_only_with_search(meili.clone()).await;

@@ -3,8 +3,8 @@
 //! the file it was measured against.
 
 use crate::common::*;
-use api::jobs::handlers::movie_want_check::MovieWantCheckHandler;
-use api::queue::worker::JobHandler;
+use kobbler_db::queue::worker::JobHandler;
+use kobbler_jobs::handlers::movie_want_check::MovieWantCheckHandler;
 use serde_json::{Value, json};
 use uuid::Uuid;
 use wiremock::matchers::{method, path};

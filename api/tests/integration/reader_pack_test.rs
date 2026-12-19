@@ -247,8 +247,8 @@ async fn kobo_and_app_share_one_position() {
 
 #[tokio::test]
 async fn the_sweep_builds_missing_packs_and_clears_those_of_deleted_files() {
-    use api::jobs::handlers::reader_pack::ReaderPackHandler;
-    use api::queue::worker::JobHandler;
+    use kobbler_db::queue::worker::JobHandler;
+    use kobbler_jobs::handlers::reader_pack::ReaderPackHandler;
     use std::sync::Arc;
 
     let server = TestServer::start_api_only().await;

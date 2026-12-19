@@ -1,8 +1,8 @@
-use api::watchdog::{
+use chrono::{DateTime, Utc};
+use kobbler_acquire::watchdog::{
     IncidentLog, LongPoll, PollTracker, Probe, StallEvent, StallMonitor, build_runtime, exit_now,
     remote_wake_latency,
 };
-use chrono::{DateTime, Utc};
 use std::ffi::CString;
 use std::io::Read;
 use std::os::unix::ffi::OsStrExt;

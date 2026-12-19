@@ -4,8 +4,8 @@
 
 use crate::common::stremio_mock::*;
 use crate::common::*;
-use api::jobs::handlers::stremio_sync::StremioSyncHandler;
-use api::queue::worker::JobHandler;
+use kobbler_db::queue::worker::JobHandler;
+use kobbler_jobs::handlers::stremio_sync::StremioSyncHandler;
 use reqwest::StatusCode;
 use serde_json::{Value, json};
 use std::collections::BTreeSet;

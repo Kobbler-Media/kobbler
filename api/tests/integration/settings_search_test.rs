@@ -9,8 +9,8 @@ use std::sync::Arc;
 async fn meili_server() -> TestServer {
     let url =
         std::env::var("MEILI_URL_TEST").unwrap_or_else(|_| "http://localhost:7701".to_string());
-    let meili = Arc::new(api::search::MeiliState::new(&url, "test-master-key").unwrap());
-    api::search::SearchBackend::init_indexes(meili.as_ref())
+    let meili = Arc::new(kobbler_search::search::MeiliState::new(&url, "test-master-key").unwrap());
+    kobbler_search::search::SearchBackend::init_indexes(meili.as_ref())
         .await
         .unwrap();
     TestServer::start_api_only_with_search(meili).await
@@ -111,7 +111,7 @@ async fn every_catalogue_field_is_a_config_key_the_settings_page_can_read() {
     let resp = server.admin_client().get("/api/v1/admin/config").await;
     resp.assert_ok();
     let config: Value = resp.json();
-    for doc in api::settings_catalog::documents() {
+    for doc in kobbler_search::settings_catalog::documents() {
         if let Some(key) = &doc.key {
             assert!(config.get(key).is_some(), "{key} is not a config key");
         }

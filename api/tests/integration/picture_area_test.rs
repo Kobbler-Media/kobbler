@@ -1,6 +1,6 @@
 use crate::common::analyze::*;
 use crate::common::*;
-use api::queue::worker::JobHandler;
+use kobbler_db::queue::worker::JobHandler;
 use serde_json::{Value, json};
 use std::path::Path;
 use tokio_util::sync::CancellationToken;
@@ -40,7 +40,7 @@ fn write_letterboxed_trickplay(dir: &Path) {
 async fn an_analysed_file_gets_only_the_missing_bar_check_and_its_session_reports_it() {
     let server = TestServer::start_api_only().await;
     let file_id = seed_analyzable_movie(&server, 2).await;
-    write_letterboxed_trickplay(&api::media_cache::trickplay_dir(
+    write_letterboxed_trickplay(&kobbler_media::media_cache::trickplay_dir(
         &server.storage_root(),
         file_id,
     ));

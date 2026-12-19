@@ -1,6 +1,6 @@
 use crate::common::analyze::*;
 use crate::common::*;
-use api::queue::worker::JobHandler;
+use kobbler_db::queue::worker::JobHandler;
 use serde_json::json;
 use tokio_util::sync::CancellationToken;
 use uuid::Uuid;

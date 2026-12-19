@@ -1,6 +1,6 @@
 use crate::common::audiobooks::{Audio, write_audio};
 use crate::common::*;
-use api::watcher::{FileMode, IngestOptions, process_queue_item};
+use kobbler_acquire::watcher::{FileMode, IngestOptions, process_queue_item};
 use serde_json::{Value, json};
 use std::io::Write;
 use std::path::Path;

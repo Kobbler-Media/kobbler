@@ -1,5 +1,5 @@
 //! Direct-LLM e2e as a `cargo test` target: the same scenarios the deployed
-//! binary runs (`api/src/bin/chatbot_e2e.rs`), see `api/src/chatbot/e2e.rs`
+//! binary runs (`api/src/bin/chatbot_e2e.rs`), see `crates/chatbot/src/e2e.rs`
 //! for what is exercised.
 //!
 //! Skipped unless `CHATBOT_E2E=1`, so `make` and CI never hit a live model:
@@ -11,8 +11,8 @@
 //! The model comes from `config/kobbler.toml` (override the path with
 //! `CHATBOT_E2E_CONFIG`), so the test asks the same model the bot would use.
 
-use api::chatbot::e2e;
-use api::llm;
+use kobbler_chatbot::e2e;
+use kobbler_metadata::llm;
 
 #[tokio::test]
 async fn the_chatbot_behaves_on_the_configured_model() {

@@ -25,7 +25,7 @@ async fn main() {
             std::process::exit(2);
         }
     };
-    let cfg = match api::llm::resolve(&file.to_runtime_config()) {
+    let cfg = match kobbler_metadata::llm::resolve(&file.to_runtime_config()) {
         Ok(c) => c,
         Err(e) => {
             eprintln!("chat LLM is not configured: {e}");
@@ -38,7 +38,7 @@ async fn main() {
         if cfg.is_koblem { "koblem" } else { "external" }
     );
 
-    let results = api::chatbot::e2e::run_all(&cfg).await;
+    let results = kobbler_chatbot::e2e::run_all(&cfg).await;
     let mut failed = 0;
     for r in &results {
         println!("[{}] {}", if r.passed { "PASS" } else { "FAIL" }, r.name);

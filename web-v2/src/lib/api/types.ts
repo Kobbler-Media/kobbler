@@ -245,7 +245,7 @@ export type ChatForgetResult = {
 /**
  * Which kinds of media a library-wide maintenance pass should walk.
  *
- * Mirrors `MediaScope` in `api/src/types.rs`. Omitting it means every kind the
+ * Mirrors `MediaScope` in `crates/core/src/types.rs`. Omitting it means every kind the
  * pass handles.
  */
 export type MediaScope = 'movie' | 'episode' | 'audiobook';

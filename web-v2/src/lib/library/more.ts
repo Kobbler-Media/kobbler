@@ -46,7 +46,7 @@ const LIVE_TV: MoreSection = {
  *  gated exactly like src/lib/shell/AccountMenu.svelte. */
 export function moreSections(r: Role): MoreSection[] {
 	const sections: MoreSection[] = [
-		// Live TV answers 403 on a kids profile (api/src/kids.rs).
+		// Live TV answers 403 on a kids profile (crates/db/src/kids.rs).
 		...(r.isKids ? [] : [LIVE_TV]),
 		{
 			title: 'Yours',

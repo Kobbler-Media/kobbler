@@ -4,9 +4,9 @@
 use crate::common::debrid_rig::*;
 use crate::common::*;
 use crate::dashboard_test::mark_watched;
-use api::jobs::handlers::debrid_download_ahead::DebridDownloadAheadHandler;
-use api::jobs::handlers::debrid_new_episode_watch::DebridNewEpisodeWatchHandler;
-use api::queue::worker::JobHandler;
+use kobbler_db::queue::worker::JobHandler;
+use kobbler_jobs::handlers::debrid_download_ahead::DebridDownloadAheadHandler;
+use kobbler_jobs::handlers::debrid_new_episode_watch::DebridNewEpisodeWatchHandler;
 use serde_json::{Value, json};
 use tokio_util::sync::CancellationToken;
 use uuid::Uuid;
@@ -246,7 +246,7 @@ async fn both_queue_paths_share_one_retry_policy() {
     for case in CASES {
         let (current, next) = caught_up(&server, case.aired_days_ago).await;
         seed_job(&server, next, case.last).await;
-        api::download_ahead::consider(&server.app_state, user, current).await;
+        kobbler_app::download_ahead::consider(&server.app_state, user, current).await;
         assert_eq!(
             jobs_for(&server, next).await > 1,
             case.mid_watch_queues,
@@ -357,7 +357,7 @@ async fn the_mid_watch_preload_waits_for_the_early_release_window() {
             queues.then_some(next),
             "{label}"
         );
-        api::download_ahead::consider(&server.app_state, user, current).await;
+        kobbler_app::download_ahead::consider(&server.app_state, user, current).await;
         assert_eq!(jobs_for(&server, next).await > 0, queues, "{label}");
     }
 }

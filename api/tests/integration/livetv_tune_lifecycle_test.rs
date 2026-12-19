@@ -18,7 +18,7 @@ use serde_json::{Value, json};
 use uuid::Uuid;
 
 use crate::common::*;
-use api::live_sessions::livetv as live_session;
+use kobbler_app::live_sessions::livetv as live_session;
 use kobbler_db::repositories::{livetv_channels, livetv_tuners};
 
 const CLIP: &[u8] = include_bytes!("../fixtures/livetv/clip.ts");

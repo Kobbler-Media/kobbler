@@ -279,10 +279,10 @@ async fn enriching_a_title_records_its_original_language() {
     .await
     .unwrap();
 
-    api::enrich::movie::enrich_movie(&server.pool, movie, false)
+    kobbler_metadata::enrich::movie::enrich_movie(&server.pool, movie, false)
         .await
         .unwrap();
-    api::enrich::tv_show::enrich_tv_show(&server.pool, show, false)
+    kobbler_metadata::enrich::tv_show::enrich_tv_show(&server.pool, show, false)
         .await
         .unwrap();
 

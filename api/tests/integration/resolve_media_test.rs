@@ -1,7 +1,7 @@
 //! The phrasing table is the specification for `chatbot::resolve`.
 //!
 //! Expected refs are written with `@FIXTURE_NAME` placeholders that
-//! `api::chatbot::resolve::fixture::data` expands to the fixture library's
+//! `kobbler_chatbot::resolve::fixture::data` expands to the fixture library's
 //! UUIDs, so the table stays readable while asserting exact refs.
 //!
 //! Everything here runs against in-memory fixtures: no Meili, no Postgres, no
@@ -9,9 +9,8 @@
 
 use std::str::FromStr;
 
-use api::chatbot::resolve::fixture::data;
-use api::chatbot::resolve::fixture::{FixtureIndex, FixtureProviders, FixtureStore};
-use api::chatbot::resolve::{
+use kobbler_chatbot::resolve::fixture::{FixtureIndex, FixtureProviders, FixtureStore, data};
+use kobbler_chatbot::resolve::{
     MediaKind, MediaRef, MediaTypeHint, ProviderScope, Resolution, ResolveContext, ResolveRequest,
     WantFormat, resolve_media,
 };
@@ -530,7 +529,7 @@ fn media_ref(raw: &str) -> MediaRef {
     MediaRef::from_str(&expanded).unwrap_or_else(|e| panic!("bad ref {expanded}: {e}"))
 }
 
-fn run(case: &Case) -> api::chatbot::resolve::Candidates {
+fn run(case: &Case) -> kobbler_chatbot::resolve::Candidates {
     let index = FixtureIndex::new();
     let providers = FixtureProviders;
     let watched: Vec<Uuid> = case.watched.iter().map(|n| fixture_uuid(n)).collect();
@@ -567,7 +566,7 @@ fn run(case: &Case) -> api::chatbot::resolve::Candidates {
         .expect("resolve")
 }
 
-fn describe(out: &api::chatbot::resolve::Candidates) -> String {
+fn describe(out: &kobbler_chatbot::resolve::Candidates) -> String {
     format!(
         "{:?} {:?}",
         out.resolution,
@@ -710,7 +709,7 @@ fn every_expected_ref_round_trips() {
 /// all, and it must not be returned, ranked or offered as a pick.
 mod partial_index {
     use super::*;
-    use api::chatbot::resolve::index::IndexHits;
+    use kobbler_chatbot::resolve::index::IndexHits;
 
     fn seasons_only() -> IndexHits {
         let mut corpus = data::corpus();
@@ -719,7 +718,7 @@ mod partial_index {
         corpus
     }
 
-    fn resolve(season: Option<i32>, query: &str) -> api::chatbot::resolve::Candidates {
+    fn resolve(season: Option<i32>, query: &str) -> kobbler_chatbot::resolve::Candidates {
         let index = FixtureIndex::with_corpus(seasons_only());
         let providers = FixtureProviders;
         let store = FixtureStore::new();

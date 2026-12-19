@@ -134,8 +134,8 @@ async fn a_usenet_session_plays_caches_from_its_cache_url_and_is_processed() {
         }
     })
     .await;
-    use api::queue::worker::JobHandler as _;
-    let handler = api::jobs::handlers::debrid_process::DebridProcessHandler::new(
+    use kobbler_db::queue::worker::JobHandler as _;
+    let handler = kobbler_jobs::handlers::debrid_process::DebridProcessHandler::new(
         rig.server.pool.clone(),
         rig.server.nats_publisher.clone(),
         rig.server.runtime_config.clone(),

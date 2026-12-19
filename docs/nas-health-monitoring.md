@@ -105,7 +105,7 @@ line — the banner will appear within 60s.
 ## Tuning
 
 The threshold (`5 reconnects/hour`), window (`1 hour`), and poll interval
-(`60s`) are currently hardcoded in `api/src/nas_health.rs`. If you find
+(`60s`) are currently hardcoded in `crates/core/src/nas_health.rs`. If you find
 yourself with a noisier NAS that naturally drops a session occasionally,
 bump `DEGRADED_THRESHOLD` in that file rather than disabling the whole
 feature — a higher threshold still catches real contention.
@@ -126,8 +126,8 @@ they're harmless once nothing's reading them.
 
 ## Related
 
-- `api/src/nas_health.rs` — the monitor itself.
-- `api/src/routes/jobs_concurrency.rs::get_nas_health` — the
+- `crates/core/src/nas_health.rs` — the monitor itself.
+- `crates/routes/src/jobs_concurrency.rs::get_nas_health` — the
   `/api/v1/admin/system/nas-health` endpoint.
 - `web/src/routes/dashboard/+page.svelte` — dashboard banner (polls every
   60s, stops if the endpoint reports `disabled`).

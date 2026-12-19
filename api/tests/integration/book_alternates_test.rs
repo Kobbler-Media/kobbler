@@ -5,8 +5,8 @@
 //! Kobload can tell "Dune Messiah" from "Dune".
 
 use crate::common::*;
-use api::jobs::handlers::book_want::BookWantHandler;
-use api::queue::worker::JobHandler;
+use kobbler_db::queue::worker::JobHandler;
+use kobbler_jobs::handlers::book_want::BookWantHandler;
 use serde_json::{Value, json};
 use uuid::Uuid;
 use wiremock::matchers::{body_string_contains, method, path};
