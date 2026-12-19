@@ -19,9 +19,10 @@ use crate::AppState;
 use crate::LibraryEvent;
 use crate::file_link_mode::{AcquireQuery, FileLinkMode};
 use crate::images::{ImageEntry, endpoint_url, source_url};
-use crate::jobs::{self, JobContext};
 use crate::kobload::CreateDownloadRequest as KobloadDownloadRequest;
 use crate::library_delete::{FileFate, Outcome, delete_title};
+use crate::queue as jobs;
+use crate::queue::JobContext;
 use crate::repositories::storage_usage::{LibraryKind, StorageUsage};
 use crate::repositories::{
     PaginationDirection, media_roots, storage_usage, tv_episode_files, tv_episodes, tv_seasons,
@@ -631,7 +632,7 @@ pub async fn create_league(
 
     // Enqueue async enrichment from TheSportsDB if identifier present
     if has_provider_id {
-        let display = crate::jobs::fetch_job_display(&state.pool, "tv_show", id).await;
+        let display = crate::queue::fetch_job_display(&state.pool, "tv_show", id).await;
         let context = JobContext::for_entity(
             "tv_show",
             id,
@@ -830,7 +831,7 @@ pub async fn refresh_metadata(
         .and_then(|v| v.as_str())
         .ok_or_else(|| AppError::BadRequest("League has no TheSportsDB identifier".into()))?;
 
-    let display = crate::jobs::fetch_job_display(&state.pool, "tv_show", id).await;
+    let display = crate::queue::fetch_job_display(&state.pool, "tv_show", id).await;
     let context = JobContext::for_entity(
         "tv_show",
         id,

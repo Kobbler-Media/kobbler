@@ -6,8 +6,8 @@
 use std::collections::{HashMap, HashSet};
 
 use crate::jobs::worker::JobHandler;
-use crate::jobs::{JobError, JobResult};
 use crate::kobload::KobloadClient;
+use crate::queue::{JobError, JobResult};
 use crate::repositories::books;
 use crate::runtime_config::RuntimeConfigManager;
 use crate::wanted::SOURCE_SYSTEM;
@@ -139,14 +139,19 @@ impl JobHandler for BookWantCheckHandler {
         let mut already_queued = 0;
         for book_id in wanted.keys() {
             nats_jobs::check_cancelled(&cancel)?;
-            if crate::jobs::has_active_job(&self.pool, "book_want", "book_id", &book_id.to_string())
-                .await
-                .unwrap_or(false)
+            if crate::queue::has_active_job(
+                &self.pool,
+                "book_want",
+                "book_id",
+                &book_id.to_string(),
+            )
+            .await
+            .unwrap_or(false)
             {
                 already_queued += 1;
                 continue;
             }
-            match crate::jobs::enqueue_routine(
+            match crate::queue::enqueue_routine(
                 &self.pool,
                 &self.nats_publisher,
                 "book_want",

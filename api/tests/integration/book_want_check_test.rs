@@ -188,7 +188,7 @@ fn book_want(server: &TestServer) -> BookWantHandler {
 }
 
 async fn enqueue_book_want(server: &TestServer, book_id: Uuid) {
-    api::jobs::enqueue(
+    api::queue::enqueue(
         &server.pool,
         &server.nats_publisher,
         "book_want",

@@ -358,7 +358,7 @@ async fn apply(
                 repo::repoint(&mut *tx, kind, id, PROVIDER, canonical).await?;
                 repo::clear_flag(&mut *tx, kind, id, PROVIDER).await?;
                 tx.commit().await?;
-                crate::jobs::enqueue_book_index(pool, nats, target).await;
+                crate::queue::enqueue_book_index(pool, nats, target).await;
                 report.merged += 1;
                 report.books_removed += 1;
             }
@@ -415,7 +415,7 @@ async fn delete(
             series::delete(&mut *tx, id).await?;
             let removed = repo::delete_unanchored_books(&mut *tx, &members).await?;
             tx.commit().await?;
-            crate::jobs::enqueue_series_index(pool, nats, id).await;
+            crate::queue::enqueue_series_index(pool, nats, id).await;
             (members, removed)
         }
         EntityKind::Author => {
@@ -424,7 +424,7 @@ async fn delete(
             let removed = repo::delete_discovered_books_without_user_data(&mut *tx, id).await?;
             authors::delete(&mut *tx, id).await?;
             tx.commit().await?;
-            crate::jobs::enqueue_author_index(pool, nats, id).await;
+            crate::queue::enqueue_author_index(pool, nats, id).await;
             (linked, removed)
         }
     };
@@ -432,7 +432,7 @@ async fn delete(
     let mut touched: HashSet<Uuid> = affected.into_iter().collect();
     touched.extend(removed.iter().copied());
     for book_id in touched {
-        crate::jobs::enqueue_book_index(pool, nats, book_id).await;
+        crate::queue::enqueue_book_index(pool, nats, book_id).await;
     }
     Ok(removed.len())
 }
@@ -472,17 +472,17 @@ async fn merge(
 
     match kind {
         EntityKind::Series => {
-            crate::jobs::enqueue_series_index(pool, nats, from).await;
-            crate::jobs::enqueue_series_index(pool, nats, to).await;
+            crate::queue::enqueue_series_index(pool, nats, from).await;
+            crate::queue::enqueue_series_index(pool, nats, to).await;
         }
         EntityKind::Author => {
-            crate::jobs::enqueue_author_index(pool, nats, from).await;
-            crate::jobs::enqueue_author_index(pool, nats, to).await;
+            crate::queue::enqueue_author_index(pool, nats, from).await;
+            crate::queue::enqueue_author_index(pool, nats, to).await;
         }
         EntityKind::Book => {}
     }
     for book_id in affected {
-        crate::jobs::enqueue_book_index(pool, nats, book_id).await;
+        crate::queue::enqueue_book_index(pool, nats, book_id).await;
     }
     Ok(())
 }

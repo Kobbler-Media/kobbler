@@ -4,11 +4,11 @@
 //! re-measuring never queues ahead of a new import's analysis.
 
 use crate::jobs::worker::JobHandler;
-use crate::jobs::{JobError, JobResult, MediaRootIoGate};
+use crate::loudness::PlaybackLoudness;
 use crate::media_cache;
+use crate::queue::{JobError, JobResult, MediaRootIoGate};
 use crate::repositories::file_loudness::{self, FileKind};
 use crate::repositories::{media_roots, movie_files};
-use crate::streaming::loudness::PlaybackLoudness;
 use async_trait::async_trait;
 use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
@@ -117,7 +117,7 @@ impl JobHandler for TrackLoudnessFillHandler {
         let db = |e: crate::repositories::RepositoryError| {
             JobError::ExecutionFailed(format!("DB error: {e}"))
         };
-        let _file_lock = crate::jobs::file_lock::lock_file(file_id).await;
+        let _file_lock = crate::queue::file_lock::lock_file(file_id).await;
 
         if !self.has_gap(kind, file_id).await? {
             return Ok(json!({"status": "no_gap", "file_id": file_id}));

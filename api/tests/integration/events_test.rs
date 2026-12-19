@@ -99,7 +99,7 @@ async fn test_events_stream_receives_job_events() {
 
     // Broadcast a job event
     let job_id = Uuid::new_v4();
-    let _ = server.job_events.send(api::jobs::JobEvent {
+    let _ = server.job_events.send(api::queue::JobEvent {
         job_id,
         job_type: "test_job".to_string(),
         status: "running".to_string(),
@@ -137,10 +137,12 @@ async fn test_events_stream_receives_ingest_queue_events() {
 
     // Broadcast an ingest queue event
     let item_id = Uuid::new_v4();
-    let _ = server.ingest_queue_events.send(api::IngestQueueEvent {
-        item_id,
-        status: "processing".to_string(),
-    });
+    let _ = server
+        .ingest_queue_events
+        .send(api::events::IngestQueueEvent {
+            item_id,
+            status: "processing".to_string(),
+        });
 
     let (event_name, data) = next_event(&mut es, 2000)
         .await
@@ -169,7 +171,7 @@ async fn test_events_stream_receives_multiple_event_types() {
     let _ = server
         .library_events
         .send(api::LibraryEvent::library_updated(Some(book_id)));
-    let _ = server.job_events.send(api::jobs::JobEvent {
+    let _ = server.job_events.send(api::queue::JobEvent {
         job_id,
         job_type: "multi_test".to_string(),
         status: "completed".to_string(),
@@ -183,10 +185,12 @@ async fn test_events_stream_receives_multiple_event_types() {
         created_at: time::OffsetDateTime::now_utc(),
         scheduled: false,
     });
-    let _ = server.ingest_queue_events.send(api::IngestQueueEvent {
-        item_id,
-        status: "done".to_string(),
-    });
+    let _ = server
+        .ingest_queue_events
+        .send(api::events::IngestQueueEvent {
+            item_id,
+            status: "done".to_string(),
+        });
 
     // Collect all three events (order may vary due to stream merging)
     let mut received = Vec::new();

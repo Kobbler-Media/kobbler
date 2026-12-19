@@ -24,9 +24,10 @@ use std::time::{Duration, Instant};
 use serde_json::Value;
 use tracing::warn;
 
-use super::{ChatTransport, Choice, Choices, LinkStyle, OutMessage, Target};
+use super::{ChatTransport, Choice, Choices, LinkStyle, OutMessage};
 use crate::chatbot::events::{Source, TurnEvent, TurnReceiver};
 use crate::chatbot::watches::COALESCE_WINDOW;
+use crate::repositories::chat_watches::Target;
 
 /// Buttons on one answer. Discord allows five to a row and five rows — but
 /// twenty-five taps is a catalogue, not a question. Five matches what the

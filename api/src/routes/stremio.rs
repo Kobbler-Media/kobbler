@@ -241,8 +241,9 @@ pub(super) async fn arrange(
     }
     (on_disk, warm)
 }
+use crate::release_dates;
 use crate::repositories::listed_lengths;
-use crate::video_metadata::{VideoProviderRegistry, release_dates};
+use crate::video_metadata::VideoProviderRegistry;
 
 // =============================================================================
 // Stremio Protocol Types

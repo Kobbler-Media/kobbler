@@ -1,3 +1,4 @@
+use crate::repositories::hardcover_titles::{MostReadBook, MostReadTitle};
 use async_trait::async_trait;
 use serde::{Deserialize, Serialize};
 use serde_json::json;
@@ -1355,41 +1356,6 @@ query MostReadTitles($offset: Int!, $limit: Int!) {
 }
 "#;
 
-#[derive(Debug, Clone, PartialEq)]
-pub struct MostReadTitle {
-    pub id: i32,
-    pub title: String,
-    pub author: Option<String>,
-    pub users_count: i32,
-}
-
-impl MostReadTitle {
-    /// A null contribution is how Hardcover marks the plain author on most books.
-    fn from_book(book: MostReadBook) -> Option<Self> {
-        let title = book.title?.trim().to_string();
-        if title.is_empty() {
-            return None;
-        }
-        let author = book
-            .contributions
-            .into_iter()
-            .find(|c| {
-                c.contribution
-                    .as_deref()
-                    .is_none_or(|role| role == "Author")
-            })
-            .and_then(|c| c.author)
-            .map(|a| a.name.trim().to_string())
-            .filter(|name| !name.is_empty());
-        Some(Self {
-            id: book.id,
-            title,
-            author,
-            users_count: book.users_count.unwrap_or(0),
-        })
-    }
-}
-
 #[derive(Debug, Deserialize)]
 struct MostReadResponse {
     data: Option<MostReadData>,
@@ -1399,26 +1365,6 @@ struct MostReadResponse {
 #[derive(Debug, Deserialize)]
 struct MostReadData {
     books: Vec<MostReadBook>,
-}
-
-#[derive(Debug, Deserialize)]
-struct MostReadBook {
-    id: i32,
-    title: Option<String>,
-    users_count: Option<i32>,
-    #[serde(default)]
-    contributions: Vec<MostReadContribution>,
-}
-
-#[derive(Debug, Deserialize)]
-struct MostReadContribution {
-    contribution: Option<String>,
-    author: Option<MostReadAuthor>,
-}
-
-#[derive(Debug, Deserialize)]
-struct MostReadAuthor {
-    name: String,
 }
 
 // -- Popular books types --

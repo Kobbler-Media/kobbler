@@ -12,8 +12,8 @@ use tokio_util::sync::CancellationToken;
 use tracing::{info, warn};
 use uuid::Uuid;
 
-use crate::jobs::JobResult;
 use crate::jobs::worker::JobHandler;
+use crate::queue::JobResult;
 use crate::repositories::{audiobook_transcripts, cross_format_sync, ebook_segments};
 use crate::sync::align::{self, AudioSegment, EbookTextSegment};
 
@@ -105,7 +105,7 @@ impl JobHandler for CrossFormatSyncHandler {
         let sync_points =
             tokio::task::spawn_blocking(move || align::align_texts(&audio_input, &ebook_input, 3))
                 .await
-                .map_err(|e| crate::jobs::JobError::ExecutionFailed(format!("Join error: {e}")))?;
+                .map_err(|e| crate::queue::JobError::ExecutionFailed(format!("Join error: {e}")))?;
 
         info!(
             "Found {} sync points for book {}",

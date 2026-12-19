@@ -9,7 +9,7 @@ use uuid::Uuid;
 
 use crate::AppState;
 use crate::jobs::worker::JobHandler;
-use crate::jobs::{JobError, JobResult};
+use crate::queue::{JobError, JobResult};
 use crate::repositories::offline_exports;
 use crate::streaming::decision::aac_encoder;
 use crate::streaming::offline_export::{

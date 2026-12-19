@@ -13,7 +13,7 @@ use crate::AppState;
 use crate::book_cast_render::unapproved;
 use crate::book_cast_vetting::takes::approve_step;
 use crate::jobs::worker::JobHandler;
-use crate::jobs::{JobError, JobResult};
+use crate::queue::{JobError, JobResult};
 use crate::repositories::book_cast_vetting as vetting;
 use crate::repositories::book_casts::{self, BookCast, CastState};
 
@@ -83,7 +83,7 @@ impl JobHandler for BookCastApproveHandler {
                 .await
                 .map_err(|e| JobError::ExecutionFailed(format!("approving {name}: {e}")))?;
             let progress = ((n + 1) * 100 / todo.len()) as i32;
-            let _ = crate::jobs::update_progress(
+            let _ = crate::queue::update_progress(
                 pool,
                 &self.state.job_events,
                 job_id,

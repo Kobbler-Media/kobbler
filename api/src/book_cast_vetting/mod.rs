@@ -4,7 +4,6 @@
 pub mod auditions;
 pub mod clips;
 pub mod error;
-pub mod pool;
 pub mod read_along;
 pub mod seed;
 pub mod steps;
@@ -13,7 +12,6 @@ pub mod takes;
 use std::collections::HashMap;
 
 use serde::Serialize;
-use serde_json::Value;
 use uuid::Uuid;
 
 use crate::book_cast::quotes;
@@ -22,10 +20,6 @@ use crate::repositories::book_casts::{CastChapter, CastLine};
 use crate::repositories::user_voice_presets::UserVoicePreset;
 use crate::tts::TtsParams;
 use crate::tts::timeline::Voice;
-
-pub const NARRATOR_NAME: &str = "Narrator";
-pub const DEFAULT_NARRATOR_VOICE: &str = "A clear, warm audiobook narrator with a neutral accent, \
-     reading at a steady, unhurried pace with gentle expression.";
 
 /// The voice description a delivery cue rides on when a take is rendered
 /// from the description rather than an approved clone.
@@ -100,21 +94,6 @@ pub fn voice_for<'a>(
         .iter()
         .filter(|v| v.character_id == speaker.id && v.from_chapter <= chapter_index)
         .max_by_key(|v| v.from_chapter)
-}
-
-pub fn arc_steps(bible: &Value) -> Vec<(i32, String)> {
-    bible["arc"]
-        .as_array()
-        .map(|steps| {
-            steps
-                .iter()
-                .filter_map(|s| {
-                    let from = i32::try_from(s["from_chapter"].as_i64()?).ok()?;
-                    (from > 0).then(|| (from, s["voice"].as_str().unwrap_or("").to_string()))
-                })
-                .collect()
-        })
-        .unwrap_or_default()
 }
 
 pub fn line_text<'a>(texts: &'a HashMap<i32, String>, line: &CastLine) -> Option<&'a str> {

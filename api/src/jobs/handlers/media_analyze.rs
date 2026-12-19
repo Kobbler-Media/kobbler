@@ -23,22 +23,23 @@
 //! (including `embeddings.bin` when vision is configured) is durable.
 
 use crate::RuntimeConfigManager;
+use crate::enrichment_config::PipelineMode;
 use crate::gpu::GpuLock;
 use crate::jobs::worker::JobHandler;
-use crate::jobs::{JobError, JobResult, MediaRootIoGate, PhaseTimings};
+use crate::loudness::TrackLoudness;
 use crate::media_cache::analyze::{AnalyzeInputs, run_analysis};
 use crate::media_cache::embeddings::{embed_frames, embeddings_failure, ready_vision_gpu};
-use crate::media_cache::picture_area::{self, PictureArea};
+use crate::media_cache::picture_area;
 use crate::media_cache::writers::{ArtefactInfo, Manifest, write_manifest_at_async};
 use crate::media_cache::{self, Branch, PIPELINE_VERSION};
+use crate::media_types::MediaType;
+use crate::media_types::PictureArea;
+use crate::queue::{JobError, JobResult, MediaRootIoGate, PhaseTimings};
 use crate::repositories::file_loudness::FileKind;
 use crate::repositories::media_cache_runs::{self, TriggeredBy};
 use crate::repositories::{
     audiobook_files, file_loudness, media_roots, movie_files, tv_episode_files,
 };
-use crate::skip_detect::PipelineMode;
-use crate::streaming::loudness::TrackLoudness;
-use crate::streaming::session::MediaType;
 use async_trait::async_trait;
 use kob_ffmpeg::single_pass::BranchId;
 use nats_jobs::Publisher;
@@ -408,8 +409,8 @@ impl MediaAnalyzeHandler {
         }
 
         // Chain skip_detect regardless — audio + visual + (optionally) credit-text.
-        let context = crate::jobs::JobContext::new("skip detect (post-supplement)");
-        if let Err(e) = crate::jobs::enqueue_routine(
+        let context = crate::queue::JobContext::new("skip detect (post-supplement)");
+        if let Err(e) = crate::queue::enqueue_routine(
             &self.pool,
             &self.publisher,
             "skip_detect",
@@ -501,7 +502,7 @@ impl JobHandler for MediaAnalyzeHandler {
 
         // See media_probe: one pass over a given file at a time, queued rather
         // than dropped.
-        let _file_lock = crate::jobs::file_lock::lock_file(payload.file_id).await;
+        let _file_lock = crate::queue::file_lock::lock_file(payload.file_id).await;
 
         if payload.gaps_only {
             let area = self.check_picture(&payload).await;
@@ -780,7 +781,7 @@ impl JobHandler for MediaAnalyzeHandler {
                 return self
                     .run_embeddings_supplement(
                         payload,
-                        crate::bluray::media_input(&full_path, disc_playlist),
+                        crate::media_types::media_input(&full_path, disc_playlist),
                         used_spool,
                         known_duration,
                         supplement_manifest,
@@ -833,8 +834,8 @@ impl JobHandler for MediaAnalyzeHandler {
             // If embeddings.bin is already present, skip straight to skip_detect;
             // otherwise fall back to the audio/visual path (no credit-text).
             if let Some(run_id) = short_run_id {
-                let context = crate::jobs::JobContext::new("skip detect (warm cache rerun)");
-                if let Err(e) = crate::jobs::enqueue_routine(
+                let context = crate::queue::JobContext::new("skip detect (warm cache rerun)");
+                if let Err(e) = crate::queue::enqueue_routine(
                     &self.pool,
                     &self.publisher,
                     "skip_detect",
@@ -956,7 +957,7 @@ impl JobHandler for MediaAnalyzeHandler {
         let started = Instant::now();
         let mut outcome = run_analysis(
             AnalyzeInputs {
-                input_path: crate::bluray::media_input(&full_path, disc_playlist),
+                input_path: crate::media_types::media_input(&full_path, disc_playlist),
                 cache_dir: cache_dir.clone(),
                 trickplay_dir: trickplay_dir.clone(),
                 is_video,
@@ -1191,7 +1192,7 @@ impl JobHandler for MediaAnalyzeHandler {
             };
 
             let already_queued = match season_id {
-                Some(sid) => crate::jobs::has_active_job(
+                Some(sid) => crate::queue::has_active_job(
                     &self.pool,
                     "skip_detect",
                     "season_id",
@@ -1209,8 +1210,8 @@ impl JobHandler for MediaAnalyzeHandler {
                     "skip_detect already queued for this season — not enqueueing again"
                 );
             } else {
-                let context = crate::jobs::JobContext::new(label);
-                if let Err(e) = crate::jobs::enqueue_routine(
+                let context = crate::queue::JobContext::new(label);
+                if let Err(e) = crate::queue::enqueue_routine(
                     &self.pool,
                     &self.publisher,
                     "skip_detect",

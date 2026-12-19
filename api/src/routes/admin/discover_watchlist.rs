@@ -6,7 +6,8 @@ use uuid::Uuid;
 use super::discover::{DiscoverShowSpec, enqueue_show_enrich, ensure_discover_show};
 use crate::AppState;
 use crate::LibraryEvent;
-use crate::jobs::{self, JobContext};
+use crate::queue as jobs;
+use crate::queue::JobContext;
 use crate::repositories::{media_roots, movies, watchlist};
 use crate::routes::AuthUser;
 

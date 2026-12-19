@@ -1,6 +1,6 @@
 use crate::jobs::worker::JobHandler;
-use crate::jobs::{JobError, JobResult};
 use crate::livetv::{guide_sync, series_rules};
+use crate::queue::{JobError, JobResult};
 use crate::repositories::livetv_tuners;
 use crate::search::{self, SearchBackend};
 use async_trait::async_trait;

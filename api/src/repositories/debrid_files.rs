@@ -1,7 +1,7 @@
 use super::Result;
 use crate::corruption::CorruptRange;
-use crate::ffmpeg::persist::ChapterSkipSegment;
-use crate::routes::admin::streaming::ChapterResponse;
+use crate::media_types::ChapterResponse;
+use crate::media_types::ChapterSkipSegment;
 use sqlx::{Executor, PgPool, Postgres};
 use uuid::Uuid;
 

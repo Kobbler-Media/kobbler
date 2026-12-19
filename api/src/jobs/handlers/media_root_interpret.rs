@@ -7,8 +7,8 @@
 use crate::RuntimeConfigManager;
 use crate::convert::EbookMeta;
 use crate::jobs::worker::JobHandler;
-use crate::jobs::{JobContext, JobResult};
 use crate::media_interpreter::{InterpretItem, MediaInterpreter};
+use crate::queue::{JobContext, JobResult};
 use crate::repositories::{media_root_files, media_roots};
 use crate::sidecar::SidecarMetadata;
 use async_trait::async_trait;
@@ -1327,14 +1327,14 @@ impl JobHandler for MediaRootInterpretHandler {
 
         // Enqueue matching if we interpreted any files
         if interpreted > 0 {
-            let display = crate::jobs::fetch_job_display(&self.pool, "media_root", root.id).await;
+            let display = crate::queue::fetch_job_display(&self.pool, "media_root", root.id).await;
             let context = JobContext::for_entity(
                 "media_root",
                 root.id,
                 format!("Matching {} files in '{}'", interpreted, root.name),
             )
             .with_display_opt(display);
-            if let Err(e) = crate::jobs::enqueue_routine(
+            if let Err(e) = crate::queue::enqueue_routine(
                 &self.pool,
                 &self.nats,
                 "media_root_match",
@@ -1350,14 +1350,14 @@ impl JobHandler for MediaRootInterpretHandler {
         // If more pending files remain, enqueue another interpret batch
         let remaining = media_root_files::get_pending(&self.pool, root.id, 1).await?;
         if !remaining.is_empty() {
-            let display = crate::jobs::fetch_job_display(&self.pool, "media_root", root.id).await;
+            let display = crate::queue::fetch_job_display(&self.pool, "media_root", root.id).await;
             let context = JobContext::for_entity(
                 "media_root",
                 root.id,
                 format!("Interpreting more files in '{}'", root.name),
             )
             .with_display_opt(display);
-            let _ = crate::jobs::enqueue_routine(
+            let _ = crate::queue::enqueue_routine(
                 &self.pool,
                 &self.nats,
                 "media_root_interpret",

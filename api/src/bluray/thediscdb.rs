@@ -1,7 +1,8 @@
 //! TheDiscDB (thediscdb.com, data MIT-licensed) maps a disc's content hash to
 //! what each title on it is. One query per disc, at scan time.
 
-use super::classify::{KnownSource, KnownTitle, TitleKind};
+use super::classify::{KnownSource, KnownTitle};
+use crate::repositories::disc_titles::TitleKind;
 use serde::Deserialize;
 use serde_json::json;
 

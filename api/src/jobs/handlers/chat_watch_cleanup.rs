@@ -5,8 +5,8 @@
 //! silence this whole feature exists to avoid.
 
 use crate::chatbot::watches::WatchDispatcher;
-use crate::jobs::JobResult;
 use crate::jobs::worker::JobHandler;
+use crate::queue::JobResult;
 use async_trait::async_trait;
 use serde_json::{Value, json};
 use sqlx::PgPool;

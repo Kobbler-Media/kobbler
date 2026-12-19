@@ -119,7 +119,7 @@ pub(crate) async fn rig_with(chapters: &[(&str, &[&str])]) -> Rig {
         ),
     )
     .await;
-    api::jobs::enqueue_ebook_extract(&server.pool, &server.nats_publisher, book_id, "Vetting")
+    api::queue::enqueue_ebook_extract(&server.pool, &server.nats_publisher, book_id, "Vetting")
         .await;
     server
         .process_pending_jobs(&EbookExtractHandler::new(

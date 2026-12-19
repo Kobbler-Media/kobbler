@@ -6,8 +6,8 @@
 //! Optionally also processes review/ambiguous files using their top match candidate.
 
 use crate::jobs::worker::JobHandler;
-use crate::jobs::{JobError, JobResult};
 use crate::media_root_naming::{self, NamingContext};
+use crate::queue::{JobError, JobResult};
 use crate::repositories::media_root_files::{self, MediaRootFileRow};
 use crate::repositories::media_roots;
 use async_trait::async_trait;

@@ -287,11 +287,14 @@ pub async fn announce_file(
         FileKind::Movie => ("movie_file", "movie", "movie"),
         FileKind::Episode => ("tv_episode_file", "episode", "tv_episode"),
     };
-    let display = crate::jobs::fetch_job_display(&state.pool, entity_type, file_id).await;
-    let context =
-        crate::jobs::JobContext::for_entity(entity_type, file_id, "Probing media file".to_string())
-            .with_display_opt(display);
-    let _ = crate::jobs::enqueue(
+    let display = crate::queue::fetch_job_display(&state.pool, entity_type, file_id).await;
+    let context = crate::queue::JobContext::for_entity(
+        entity_type,
+        file_id,
+        "Probing media file".to_string(),
+    )
+    .with_display_opt(display);
+    let _ = crate::queue::enqueue(
         &state.pool,
         state.nats.publisher(),
         "media_probe",

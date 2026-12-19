@@ -1,3 +1,4 @@
+use crate::repositories::stremio_history::Identity;
 use serde_json::json;
 use sqlx::PgPool;
 use time::{Date, OffsetDateTime};
@@ -9,14 +10,6 @@ use crate::video_metadata::{SeasonDetails, VideoProviderError, VideoProviderRegi
 
 const CACHE_PROVIDER: &str = "stremio";
 const IMDB_MAP_TTL: time::Duration = time::Duration::days(30);
-
-pub struct Identity {
-    pub tmdb_id: String,
-    pub title: String,
-    pub year: Option<i32>,
-    pub poster_url: Option<String>,
-    pub content_rating: Option<String>,
-}
 
 pub struct Resolver {
     pool: PgPool,

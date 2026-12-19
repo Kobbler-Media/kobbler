@@ -5,14 +5,13 @@
 //! - Job status is tracked in `job_status` table for UI queries
 //! - Handlers implement the JobHandler trait for job execution
 
+pub mod connection;
 pub mod file_lock;
-pub mod handlers;
 pub mod media_root_io_gate;
 pub mod timings;
-pub mod worker;
 
-pub use media_root_io_gate::MediaRootIoGate;
-pub use timings::PhaseTimings;
+pub use crate::queue::media_root_io_gate::MediaRootIoGate;
+pub use crate::queue::timings::PhaseTimings;
 
 use crate::repositories::job_status;
 use nats_jobs::{JobStatusDb, Publisher};
@@ -793,7 +792,14 @@ pub async fn enqueue_book_cast_suggest(
         format!("Working out who says {name}'s lines"),
     )
     .with_display_opt(display);
-    enqueue(pool, nats, handlers::SUGGEST_JOB, payload, context).await
+    enqueue(
+        pool,
+        nats,
+        crate::jobs::handlers::SUGGEST_JOB,
+        payload,
+        context,
+    )
+    .await
 }
 
 // =============================================================================

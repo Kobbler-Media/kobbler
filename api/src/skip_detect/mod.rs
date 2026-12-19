@@ -16,6 +16,7 @@ pub mod tv;
 pub mod vhash;
 pub mod vision;
 
+use crate::enrichment_config::PipelineMode;
 use serde::{Deserialize, Serialize};
 use uuid::Uuid;
 
@@ -168,25 +169,6 @@ pub struct PipelineConfig {
     pub vision_service_url: Option<String>,
     pub reuse_sprites: bool,
     pub storage_root: String,
-}
-
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum PipelineMode {
-    Off,
-    Audio,
-    Full,
-}
-
-impl std::str::FromStr for PipelineMode {
-    type Err = std::convert::Infallible;
-
-    fn from_str(s: &str) -> Result<Self, Self::Err> {
-        Ok(match s {
-            "audio" => Self::Audio,
-            "full" => Self::Full,
-            _ => Self::Off,
-        })
-    }
 }
 
 // Thresholds — matching layer

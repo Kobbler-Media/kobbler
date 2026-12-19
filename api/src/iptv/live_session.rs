@@ -16,13 +16,14 @@ use uuid::Uuid;
 
 use crate::AppState;
 use crate::ffmpeg::transcode::TranscodeProcess;
+use crate::media_types::MediaType;
 use crate::repositories;
 use crate::streaming::decision::{
     self, AudioTrackMeta, ClientCapabilities, FileMeta, PlaybackDecision, PlaybackMethod,
     ViewerPrefs,
 };
 use crate::streaming::segment_cache::SegmentCache;
-use crate::streaming::session::{MediaType, PlaybackSession};
+use crate::streaming::session::PlaybackSession;
 
 use super::provider_tracker;
 

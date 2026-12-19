@@ -7,7 +7,7 @@
 use crate::RuntimeConfigManager;
 use crate::ffmpeg::{persist, probe};
 use crate::jobs::worker::JobHandler;
-use crate::jobs::{JobError, JobResult};
+use crate::queue::{JobError, JobResult};
 use crate::repositories::{movie_files, tv_episode_files};
 use async_trait::async_trait;
 use nats_jobs::Publisher;
@@ -114,7 +114,7 @@ impl JobHandler for MediaProbeHandler {
         // and two passes over the same file write the same cache directory.
         // Queued, not dropped: a later pass is usually the one that sees the
         // finished download.
-        let _file_lock = crate::jobs::file_lock::lock_file(payload.file_id).await;
+        let _file_lock = crate::queue::file_lock::lock_file(payload.file_id).await;
 
         info!(
             job_id = %job_id,
@@ -266,8 +266,8 @@ impl JobHandler for MediaProbeHandler {
                         file_id: payload.file_id,
                         media_type: payload.media_type.clone(),
                     };
-                    let context = crate::jobs::JobContext::new("Extracting keyframes & subtitles");
-                    if let Err(e) = crate::jobs::enqueue_routine(
+                    let context = crate::queue::JobContext::new("Extracting keyframes & subtitles");
+                    if let Err(e) = crate::queue::enqueue_routine(
                         &self.pool,
                         &self.publisher,
                         "media_extract",
@@ -295,8 +295,9 @@ impl JobHandler for MediaProbeHandler {
                             triggered_by: "auto_ingest".to_string(),
                             gaps_only: false,
                         };
-                        let context = crate::jobs::JobContext::new("Analyzing media (single-pass)");
-                        if let Err(e) = crate::jobs::enqueue_routine(
+                        let context =
+                            crate::queue::JobContext::new("Analyzing media (single-pass)");
+                        if let Err(e) = crate::queue::enqueue_routine(
                             &self.pool,
                             &self.publisher,
                             "media_analyze",

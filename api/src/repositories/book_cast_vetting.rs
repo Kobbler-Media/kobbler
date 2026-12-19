@@ -140,7 +140,7 @@ where
         "#,
         book_id,
         Uuid::now_v7(),
-        crate::book_cast_vetting::NARRATOR_NAME
+        crate::repositories::book_cast_vetting::NARRATOR_NAME
     )
     .execute(exec)
     .await?;
@@ -767,3 +767,5 @@ pub async fn update_character(
     tx.commit().await?;
     Ok(())
 }
+
+pub const NARRATOR_NAME: &str = "Narrator";

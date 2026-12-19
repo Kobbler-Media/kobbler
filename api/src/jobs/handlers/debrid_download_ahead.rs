@@ -11,7 +11,7 @@ use uuid::Uuid;
 use crate::AppState;
 use crate::download_ahead::DOWNLOAD_AHEAD_JOB;
 use crate::jobs::worker::JobHandler;
-use crate::jobs::{JobError, JobResult};
+use crate::queue::{JobError, JobResult};
 use crate::repositories::debrid_cache_files::{self as cache_files, CacheRelease};
 use crate::repositories::listed_lengths;
 use crate::routes::admin::debrid_errors::StreamFailure;

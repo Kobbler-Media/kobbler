@@ -376,7 +376,7 @@ where
         "#,
         user_id,
         kids_only,
-        crate::download_ahead::NEW_EPISODE_WAIT_DAYS,
+        crate::repositories::dashboard::NEW_EPISODE_WAIT_DAYS,
     )
     .fetch_all(exec)
     .await
@@ -691,3 +691,8 @@ where
     .await?;
     Ok(rows)
 }
+
+/// How long after a debrid episode airs Up Next holds it back for a download, and the
+/// new-episode watch keeps looking for one: releases trickle in over the first day or
+/// two, and past a week nothing usable is coming.
+pub const NEW_EPISODE_WAIT_DAYS: i32 = 7;

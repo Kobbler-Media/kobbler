@@ -3,7 +3,8 @@ use std::collections::HashMap;
 use serde::Deserialize;
 use serde_json::{Value, json};
 
-use super::chapters::{self, CharacterNote, same_name};
+use super::chapters::{self, CharacterNote};
+use crate::cast_rules::carry::same_name;
 use crate::repositories::book_casts::{CastChapter, CastLine, NewCharacter};
 
 const RECHECK_MAX: usize = 400;

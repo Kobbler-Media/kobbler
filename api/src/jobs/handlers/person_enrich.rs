@@ -2,7 +2,7 @@
 
 use crate::images::{ImageEntry, ImageMap};
 use crate::jobs::worker::JobHandler;
-use crate::jobs::{JobError, JobResult};
+use crate::queue::{JobError, JobResult};
 use crate::repositories::people;
 use crate::video_metadata::{VideoProviderRegistry, types::VideoCapability};
 use async_trait::async_trait;

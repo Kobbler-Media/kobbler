@@ -1,7 +1,7 @@
 //! Search index job handler for indexing entities to search backends.
 
 use crate::jobs::worker::JobHandler;
-use crate::jobs::{JobError, JobResult};
+use crate::queue::{JobError, JobResult};
 use crate::search::{self, CommandDocument, PageDocument, SearchBackend};
 use async_trait::async_trait;
 use serde::{Deserialize, Serialize};

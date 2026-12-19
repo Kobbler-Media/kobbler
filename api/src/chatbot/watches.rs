@@ -32,7 +32,7 @@ use time::OffsetDateTime;
 
 use super::transport::{ChatTransport, ChatTransportRegistry, OutMessage, config};
 use crate::events::LibraryEvent;
-use crate::notifications::prefs;
+use crate::notification_prefs as prefs;
 use crate::repositories::chat_notification_prefs;
 use crate::repositories::chat_watches::{self, ChatWatch};
 

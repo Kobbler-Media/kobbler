@@ -1,5 +1,5 @@
 use crate::jobs::worker::JobHandler;
-use crate::jobs::{JobError, JobResult};
+use crate::queue::{JobError, JobResult};
 use crate::repositories::livetv_recordings;
 use async_trait::async_trait;
 use nats_jobs::Publisher;

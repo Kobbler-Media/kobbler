@@ -171,7 +171,7 @@ pub async fn start(
         Ok(false) => return fail(StatusCode::CONFLICT, "the cast is already rendering"),
         Err(e) => return internal(e),
     }
-    match crate::jobs::enqueue_book_cast(&state.pool, state.nats.publisher(), RENDER_JOB, book_id)
+    match crate::queue::enqueue_book_cast(&state.pool, state.nats.publisher(), RENDER_JOB, book_id)
         .await
     {
         Ok(job_id) => (

@@ -2,12 +2,10 @@
 
 use crate::AppState;
 use crate::repositories::ingest_queue;
+use crate::repositories::ingest_queue::{IngestQueueItem, IngestQueueStatus};
+use crate::repositories::series::AuthorRef;
 use crate::routes::AuthUser;
-use crate::routes::library::types::AuthorRef;
-use crate::watcher::{
-    FileMode, IngestEntitlements, IngestOptions, IngestQueueItem, IngestQueueStatus,
-    process_queue_item,
-};
+use crate::watcher::{FileMode, IngestEntitlements, IngestOptions, process_queue_item};
 use axum::{
     Json as AxumJson,
     extract::{Json, Path, State},
@@ -453,10 +451,12 @@ pub async fn approve_ingest_item(
         }
     };
 
-    let _ = state.ingest_queue_events.send(crate::IngestQueueEvent {
-        item_id: id,
-        status: "approved".to_string(),
-    });
+    let _ = state
+        .ingest_queue_events
+        .send(crate::events::IngestQueueEvent {
+            item_id: id,
+            status: "approved".to_string(),
+        });
 
     AxumJson(ApproveResponse { book_id }).into_response()
 }

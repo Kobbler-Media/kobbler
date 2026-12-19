@@ -3,8 +3,8 @@
 //! Periodic check that enqueues `media_root_scan` jobs for all enabled
 //! media roots. Runs every 5 minutes via the NATS scheduler.
 
-use crate::jobs::JobResult;
 use crate::jobs::worker::JobHandler;
+use crate::queue::JobResult;
 use crate::repositories::{deferred_ingests, media_roots};
 use async_trait::async_trait;
 use nats_jobs::Publisher;
@@ -130,7 +130,7 @@ impl JobHandler for MediaRootScanCheckHandler {
 
             // Check for active scan or interpretation
             let root_id_str = root.id.to_string();
-            match crate::jobs::has_active_job(
+            match crate::queue::has_active_job(
                 &self.pool,
                 "media_root_scan",
                 "media_root_id",
@@ -159,7 +159,7 @@ impl JobHandler for MediaRootScanCheckHandler {
 
             // Also skip if interpretation is still running — no point re-scanning
             // while the pipeline is processing the previous scan's results
-            match crate::jobs::has_active_job(
+            match crate::queue::has_active_job(
                 &self.pool,
                 "media_root_interpret",
                 "media_root_id",
@@ -205,7 +205,7 @@ impl JobHandler for MediaRootScanCheckHandler {
             }
 
             // Cancel any pending single-file scans — the full scan supersedes them
-            if let Err(e) = crate::jobs::cancel_pending_jobs_with_field(
+            if let Err(e) = crate::queue::cancel_pending_jobs_with_field(
                 &self.pool,
                 "media_root_scan",
                 "media_root_id",
@@ -221,7 +221,7 @@ impl JobHandler for MediaRootScanCheckHandler {
                 );
             }
 
-            let display = crate::jobs::fetch_job_display(&self.pool, "media_root", root.id).await;
+            let display = crate::queue::fetch_job_display(&self.pool, "media_root", root.id).await;
             let context = nats_jobs::JobContext::for_entity(
                 "media_root",
                 root.id,
@@ -229,7 +229,7 @@ impl JobHandler for MediaRootScanCheckHandler {
             )
             .with_display_opt(display);
 
-            match crate::jobs::enqueue_routine(
+            match crate::queue::enqueue_routine(
                 &self.pool,
                 &self.nats_publisher,
                 "media_root_scan",
@@ -285,14 +285,14 @@ impl JobHandler for MediaRootScanCheckHandler {
             );
             for d in deferred {
                 let display =
-                    crate::jobs::fetch_job_display(&self.pool, "media_root", root.id).await;
+                    crate::queue::fetch_job_display(&self.pool, "media_root", root.id).await;
                 let context = nats_jobs::JobContext::for_entity(
                     "media_root",
                     root.id,
                     format!("Retrying deferred ingest for download {}", d.download_id),
                 )
                 .with_display_opt(display);
-                match crate::jobs::enqueue(
+                match crate::queue::enqueue(
                     &self.pool,
                     &self.nats_publisher,
                     "kobload_ingest",

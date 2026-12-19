@@ -420,7 +420,7 @@ where
     Ok(rows
         .into_iter()
         .map(|r| AiringRow {
-            channel_name: crate::livetv::classify::display_name(
+            channel_name: crate::repositories::livetv_channels::display_name(
                 r.display_name.as_deref(),
                 r.scan_name.as_deref(),
                 r.callsign.as_deref(),

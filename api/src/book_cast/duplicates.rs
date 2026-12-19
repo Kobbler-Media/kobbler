@@ -7,9 +7,9 @@ use serde::Serialize;
 use serde_json::Value;
 use uuid::Uuid;
 
-use super::chapters::same_name;
 use super::words::mentions;
-use crate::book_cast_vetting::seed::pool_bucket;
+use crate::cast_rules::carry::same_name;
+use crate::cast_rules::seeding::pool_bucket;
 use crate::repositories::book_cast_vetting::VettingCharacter;
 use crate::repositories::book_casts::CastLine;
 

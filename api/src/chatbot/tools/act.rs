@@ -403,7 +403,7 @@ async fn register_watch(
     let Ok(Some(session)) = session_address(ctx).await else {
         return false;
     };
-    let target = crate::chatbot::transport::Target {
+    let target = crate::repositories::chat_watches::Target {
         transport: session.0,
         space: session.1,
         thread: session.2,
@@ -1823,11 +1823,11 @@ async fn show_of_episode(state: &AppState, media_ref: &MediaRef) -> Option<Uuid>
 /// The one act tool a `viewer` may call: muting yourself needs no privilege.
 ///
 /// The wording, the relative durations and the quiet-hours arithmetic all live in
-/// [`crate::notifications::prefs`], which is also what reads the row back when a
+/// [`crate::notification_prefs`], which is also what reads the row back when a
 /// notification is about to fire. Two implementations of "is she muted" is how
 /// the bot ends up talking at 2am.
 pub async fn set_notification_prefs(ctx: &Ctx<'_>, args: &Value) -> ToolOutcome {
-    use crate::notifications::prefs;
+    use crate::notification_prefs as prefs;
 
     let request: prefs::SetNotificationPrefs = match serde_json::from_value(args.clone()) {
         Ok(r) => r,

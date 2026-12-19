@@ -5,8 +5,7 @@ use time::OffsetDateTime;
 use uuid::Uuid;
 
 use super::{Result, book_cast_vetting};
-use crate::book_cast::carry;
-use crate::book_cast_vetting::seed;
+use crate::cast_rules::carry;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
 #[serde(rename_all = "lowercase")]
@@ -431,7 +430,9 @@ pub async fn replace_characters(
     )
     .execute(&mut *tx)
     .await?;
-    for (character_id, from_chapter) in seed::untouched(&old, &old_voices, &off) {
+    for (character_id, from_chapter) in
+        crate::cast_rules::seeding::untouched(&old, &old_voices, &off)
+    {
         book_cast_vetting::delete_voice(&mut *tx, character_id, from_chapter).await?;
     }
     for r in reattributed {

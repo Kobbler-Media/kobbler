@@ -10,7 +10,9 @@ use tracing::{error, warn};
 use uuid::Uuid;
 
 use crate::AppState;
-use crate::jobs::{self, JobContext};
+use crate::media_types::MediaType;
+use crate::queue as jobs;
+use crate::queue::JobContext;
 use crate::repositories::offline_exports::{self, OfflineExport};
 use crate::repositories::{movie_files, tv_episode_files};
 use crate::routes::AuthUser;
@@ -18,7 +20,6 @@ use crate::routes::admin::streaming::{load_playable_file, preferred_file_id};
 use crate::streaming::byte_range::file_response;
 use crate::streaming::decision::{self, ClientCapabilities, FileMeta, ViewerPrefs};
 use crate::streaming::offline_export::{ExportPlan, Quality, export_file};
-use crate::streaming::session::MediaType;
 
 #[derive(Debug, Deserialize)]
 pub struct CreateExportRequest {
@@ -96,7 +97,7 @@ pub async fn create_export(
 
     let file_id = preferred_file_id(&state, media_type, media_id).await?;
     let (path, meta) = load_playable_file(&state, media_type, file_id, true, None).await?;
-    let input_path = crate::bluray::media_input(&path, meta.disc.map(|d| d.playlist));
+    let input_path = crate::media_types::media_input(&path, meta.disc.map(|d| d.playlist));
 
     let config = state.runtime_config.get().await;
     let language = decision::audio_language_pref(

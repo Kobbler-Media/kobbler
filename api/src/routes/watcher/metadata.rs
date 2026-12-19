@@ -2,8 +2,8 @@
 
 use crate::AppState;
 use crate::repositories::ingest_queue;
+use crate::repositories::ingest_queue::IngestQueueItem;
 use crate::routes::AuthUser;
-use crate::watcher::IngestQueueItem;
 use axum::{
     Json as AxumJson,
     extract::{Path, State},

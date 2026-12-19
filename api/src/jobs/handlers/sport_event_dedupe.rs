@@ -10,7 +10,7 @@
 //! its natural-key identifier, re-running is a no-op.
 
 use crate::jobs::worker::JobHandler;
-use crate::jobs::{JobError, JobResult};
+use crate::queue::{JobError, JobResult};
 use crate::video_metadata::thesportsdb::sport_episode_identifier;
 use async_trait::async_trait;
 use serde_json::{Value, json};

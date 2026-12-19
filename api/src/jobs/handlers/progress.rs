@@ -1,7 +1,7 @@
 use sqlx::PgPool;
 use uuid::Uuid;
 
-pub(super) type JobEvents = tokio::sync::broadcast::Sender<crate::jobs::JobEvent>;
+pub(super) type JobEvents = tokio::sync::broadcast::Sender<crate::queue::JobEvent>;
 
 /// How far a job has got, for the jobs page and the page of the item it works on. A failed update only costs the bar a step.
 pub(super) struct Progress<'a> {
@@ -17,7 +17,7 @@ impl Progress<'_> {
             return;
         }
         let percent = (done.min(total) * 100 / total) as i32;
-        let _ = crate::jobs::update_progress(
+        let _ = crate::queue::update_progress(
             self.pool,
             self.events,
             self.job_id,

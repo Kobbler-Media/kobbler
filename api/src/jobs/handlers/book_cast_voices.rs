@@ -18,7 +18,7 @@ use crate::book_cast::voices::{self, needs_design};
 use crate::book_cast::{LLM_RETRY, llm};
 use crate::book_cast_vetting::seed;
 use crate::jobs::worker::JobHandler;
-use crate::jobs::{JobError, JobResult};
+use crate::queue::{JobError, JobResult};
 use crate::repositories::book_cast_vetting::VettingCharacter;
 use crate::repositories::book_casts::{self, BookCast, CastState, Run};
 use crate::repositories::{book_cast_vetting, ebook_segments};

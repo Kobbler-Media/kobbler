@@ -6,8 +6,8 @@
 //! Reports progress via SSE so the UI can show "Adding... (X/N)".
 
 use crate::jobs::worker::JobHandler;
-use crate::jobs::{JobError, JobEvent, update_progress};
 use crate::media_root_resolve::{self, FileWithCandidate, ResolveContext};
+use crate::queue::{JobError, JobEvent, update_progress};
 use crate::repositories::{media_root_files, media_roots};
 use crate::search::{self, SearchBackend};
 use async_trait::async_trait;

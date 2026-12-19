@@ -10,7 +10,7 @@ use tracing::error;
 use uuid::Uuid;
 
 use crate::AppState;
-use crate::jobs::JobContext;
+use crate::queue::JobContext;
 use crate::repositories::{debrid_cache_files as cache_files, debrid_keeps};
 use crate::routes::AuthUser;
 use crate::routes::admin::debrid_stream::session_owner;
@@ -71,7 +71,7 @@ async fn start(
 ) -> crate::repositories::Result<Option<debrid_keeps::Keep>> {
     if debrid_keeps::begin(&state.pool, session_id).await? {
         let _ = cache_files::set_pinned_for_session(&state.pool, session_id, true).await;
-        let job = crate::jobs::enqueue(
+        let job = crate::queue::enqueue(
             &state.pool,
             state.nats.publisher(),
             KEEP_JOB,

@@ -1,4 +1,4 @@
-use crate::jobs::{JobContext, JobResult};
+use crate::queue::{JobContext, JobResult};
 use crate::repositories::audiobook_transcripts::StaleBook;
 use nats_jobs::Publisher;
 use serde_json::json;
@@ -36,7 +36,7 @@ pub async fn enqueue_batch(
         if budget_seconds <= 0.0 {
             break;
         }
-        if crate::jobs::recent_failure_count(
+        if crate::queue::recent_failure_count(
             pool,
             "audiobook_transcribe",
             "book_id",
@@ -51,10 +51,10 @@ pub async fn enqueue_batch(
             continue;
         }
 
-        let display = crate::jobs::fetch_job_display(pool, "book", book.id).await;
+        let display = crate::queue::fetch_job_display(pool, "book", book.id).await;
         let context = JobContext::for_entity("book", book.id, format!("{label}: {}", book.title))
             .with_display_opt(display);
-        match crate::jobs::enqueue_routine(
+        match crate::queue::enqueue_routine(
             pool,
             publisher,
             "audiobook_transcribe",

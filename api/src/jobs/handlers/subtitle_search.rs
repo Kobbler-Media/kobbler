@@ -4,7 +4,7 @@
 //! results for UI display or automatic download.
 
 use crate::jobs::worker::JobHandler;
-use crate::jobs::{JobError, JobResult};
+use crate::queue::{JobError, JobResult};
 use crate::repositories::{
     movie_files, movies, tv_episode_files, tv_episodes, tv_seasons, tv_shows,
 };

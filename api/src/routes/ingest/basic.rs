@@ -1,6 +1,6 @@
 use crate::AppState;
 use crate::events::LibraryEvent;
-use crate::jobs;
+use crate::queue as jobs;
 use crate::repositories::{
     authors, book_files, books, entitlements, genres, ingest_events, series,
 };

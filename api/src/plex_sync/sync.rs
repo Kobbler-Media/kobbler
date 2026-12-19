@@ -9,7 +9,8 @@ use uuid::Uuid;
 
 use super::catalogue::Catalogue;
 use super::client::{EPISODE, Item, MOVIE, PlexServer, SHOW};
-use super::reconcile::{Observed, WatchState, reconcile};
+use super::reconcile::{Observed, reconcile};
+use crate::repositories::plex_sync::WatchState;
 use crate::repositories::plex_sync::{self, Link, Server, Title};
 
 #[derive(Debug, Default, Serialize)]
@@ -331,7 +332,7 @@ async fn plex_titles(
 
 async fn reindex(pool: &PgPool, publisher: &Publisher, outcome: &LinkOutcome) {
     for id in &outcome.changed_movies {
-        crate::jobs::enqueue_movie_index(pool, publisher, *id).await;
+        crate::queue::enqueue_movie_index(pool, publisher, *id).await;
     }
     if outcome.changed_episodes.is_empty() {
         return;
@@ -339,7 +340,7 @@ async fn reindex(pool: &PgPool, publisher: &Publisher, outcome: &LinkOutcome) {
     match plex_sync::show_ids_for_episodes(pool, &outcome.changed_episodes).await {
         Ok(shows) => {
             for id in shows {
-                crate::jobs::enqueue_tv_show_index(pool, publisher, id).await;
+                crate::queue::enqueue_tv_show_index(pool, publisher, id).await;
             }
         }
         Err(e) => warn!("Plex sync: finding shows to reindex: {e}"),

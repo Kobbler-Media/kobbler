@@ -4,8 +4,8 @@
 //! Segments are stored in the `ebook_segments` table keyed by the reader
 //! file's `book_file_id`.
 
-use crate::jobs::JobResult;
 use crate::jobs::worker::JobHandler;
+use crate::queue::JobResult;
 use crate::reader_pack;
 use crate::repositories::{audiobook_transcripts, ebook_segments};
 use crate::search::SearchBackend;
@@ -70,7 +70,7 @@ impl JobHandler for EbookExtractHandler {
         nats_jobs::check_cancelled(&cancel)?;
         let _fs_permit =
             self.fs_semaphore.acquire().await.map_err(|_| {
-                crate::jobs::JobError::ExecutionFailed("FS semaphore closed".into())
+                crate::queue::JobError::ExecutionFailed("FS semaphore closed".into())
             })?;
         let payload: EbookExtractPayload = serde_json::from_value(payload)?;
         let book_id = payload.book_id;
@@ -93,14 +93,14 @@ impl JobHandler for EbookExtractHandler {
         let pack = reader_pack::ensure(&self.storage_root, &file)
             .await
             .map_err(|e| {
-                crate::jobs::JobError::ExecutionFailed(format!("EPUB extraction failed: {e}"))
+                crate::queue::JobError::ExecutionFailed(format!("EPUB extraction failed: {e}"))
             })?;
         let segments =
             tokio::task::spawn_blocking(move || reader_pack::segments::text_segments(&pack))
                 .await
-                .map_err(|e| crate::jobs::JobError::ExecutionFailed(format!("Join error: {e}")))?
+                .map_err(|e| crate::queue::JobError::ExecutionFailed(format!("Join error: {e}")))?
                 .map_err(|e| {
-                    crate::jobs::JobError::ExecutionFailed(format!("EPUB extraction failed: {e}"))
+                    crate::queue::JobError::ExecutionFailed(format!("EPUB extraction failed: {e}"))
                 })?;
 
         let segment_count = segments.len();
@@ -146,7 +146,7 @@ impl JobHandler for EbookExtractHandler {
                 .await
                 .unwrap_or(false)
         {
-            crate::jobs::enqueue_cross_format_sync(
+            crate::queue::enqueue_cross_format_sync(
                 &self.pool,
                 &self.nats_publisher,
                 book_id,

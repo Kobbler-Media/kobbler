@@ -1,7 +1,7 @@
 //! Retention sweep for `chat_turn_logs`.
 
 use crate::jobs::worker::JobHandler;
-use crate::jobs::{JobError, JobResult};
+use crate::queue::{JobError, JobResult};
 use crate::repositories::chat_turn_logs;
 use async_trait::async_trait;
 use serde::{Deserialize, Serialize};

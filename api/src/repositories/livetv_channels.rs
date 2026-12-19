@@ -667,7 +667,7 @@ where
         .map(|r| {
             (
                 r.id,
-                crate::livetv::classify::display_name(
+                crate::repositories::livetv_channels::display_name(
                     r.display_name.as_deref(),
                     r.scan_name.as_deref(),
                     r.callsign.as_deref(),
@@ -676,4 +676,18 @@ where
             )
         })
         .collect())
+}
+
+pub fn display_name(
+    display_name: Option<&str>,
+    scan_name: Option<&str>,
+    callsign: Option<&str>,
+) -> String {
+    [display_name, scan_name, callsign]
+        .into_iter()
+        .flatten()
+        .map(str::trim)
+        .find(|s| !s.is_empty())
+        .unwrap_or("Unknown")
+        .to_string()
 }

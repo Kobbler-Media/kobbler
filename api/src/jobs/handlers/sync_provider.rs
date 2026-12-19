@@ -2,8 +2,8 @@
 //!
 //! Syncs reading activity to external providers (Hardcover, etc.).
 
-use crate::jobs::JobError;
 use crate::jobs::worker::JobHandler;
+use crate::queue::JobError;
 use crate::repositories::{books, devices, sync_log, user_sync_providers};
 use crate::sync_providers::{SyncAction, SyncProviderRegistry};
 use async_trait::async_trait;
@@ -318,7 +318,7 @@ pub async fn queue_sync_job_for_user(
     provider_id: &str,
     action: SyncAction,
 ) -> Result<Uuid, JobError> {
-    let display = crate::jobs::fetch_job_display(pool, "book", book_id).await;
+    let display = crate::queue::fetch_job_display(pool, "book", book_id).await;
     let context = nats_jobs::JobContext::for_entity(
         "book",
         book_id,
@@ -333,7 +333,7 @@ pub async fn queue_sync_job_for_user(
         user_id,
     };
 
-    crate::jobs::enqueue(
+    crate::queue::enqueue(
         pool,
         nats,
         "sync_provider",

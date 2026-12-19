@@ -1,3 +1,4 @@
+use crate::images::MediaImage;
 use serde::{Deserialize, Serialize};
 
 // ============================================================================
@@ -218,15 +219,6 @@ pub struct CrewMember {
     pub external_id: Option<String>,
 }
 
-/// An image associated with a movie or TV show.
-#[derive(Debug, Clone, Serialize, Deserialize)]
-pub struct MediaImage {
-    pub url: String,
-    pub image_type: String,
-    pub width: Option<u32>,
-    pub height: Option<u32>,
-}
-
 /// External identifiers for a movie or TV show.
 #[derive(Debug, Clone, Default, Serialize, Deserialize)]
 pub struct VideoIdentifiers {
@@ -262,7 +254,7 @@ pub struct MovieDetails {
     pub content_rating: Option<String>,
     pub release_date: Option<String>,
     #[serde(default, skip_serializing_if = "std::collections::BTreeMap::is_empty")]
-    pub release_dates_by_region: super::release_dates::ReleaseDatesByRegion,
+    pub release_dates_by_region: crate::release_dates::ReleaseDatesByRegion,
     pub cast: Vec<CastMember>,
     pub crew: Vec<CrewMember>,
     pub images: Vec<MediaImage>,

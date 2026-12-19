@@ -602,7 +602,7 @@ mod tests {
         // (AEDT +11 in January, AEST +10 in July).
         let summer = at(2026, Month::January, 15, 8);
         let winter = at(2026, Month::July, 16, 9);
-        let zone = crate::notifications::prefs::Zone::parse("Australia/Melbourne").unwrap();
+        let zone = crate::notification_prefs::Zone::parse("Australia/Melbourne").unwrap();
 
         let rows = roll_up(
             &[

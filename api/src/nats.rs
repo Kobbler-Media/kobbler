@@ -3,8 +3,8 @@
 mod event_consumer;
 
 use nats_jobs::{
-    JobHandler as NatsJobHandler, JobStatusDb, NatsClient, NatsConfig, Publisher, ScheduledJob,
-    Scheduler, WorkerConfig,
+    JobHandler as NatsJobHandler, JobStatusDb, NatsClient, Publisher, ScheduledJob, Scheduler,
+    WorkerConfig,
 };
 use sqlx::PgPool;
 use tokio::sync::watch;
@@ -17,163 +17,42 @@ use crate::repositories::{
 
 use crate::RuntimeConfigManager;
 use crate::jobs::handlers::{
-    ArtWarmHandler,
-    AudiobookChapterRepairHandler,
-    AudiobookConvertHandler,
-    AudiobookProbeHandler,
-    AudiobookTranscribeHandler,
-    AuthorEnrichHandler,
-    AuthorSyncCheckHandler,
-    BookCastApproveHandler,
-    BookCastBibleHandler,
-    BookCastChaptersHandler,
-    BookCastRenderHandler,
-    BookCastSuggestHandler,
-    BookCastVoicesHandler,
-    BookEnrichHandler,
-    BookWantCheckHandler,
-    BookWantHandler,
-    ChapterDetectHandler,
-    ChapterRedetectHandler,
-    ChatCleanupHandler,
-    ChatTurnLogCleanupHandler,
-    ChatWatchCleanupHandler,
-    CrossFormatSyncHandler,
-    DatabaseCleanupHandler,
-    DebridCacheCleanupHandler,
-    DebridDownloadAheadHandler,
-    DebridKeepHandler,
-    DebridNewEpisodeWatchHandler,
-    DebridPrewarmHandler,
-    DebridProcessHandler,
-    DiscoverSyncHandler,
-    EbookExtractHandler,
-    EbookRepairHandler,
-    EnrichAudiobookHandler,
-    EntityWriteImagesHandler,
-    EpisodeCacheGcHandler,
-    EpisodeCacheMigrateHandler,
-    EpisodeWantCheckHandler,
-    FileAvailabilityHandler,
-    ForcedSubtitleCheckHandler,
-    FormatConversionHandler,
-    HardcoverPullHandler,
-    HardcoverReconcileHandler,
-    IptvEpgCleanupHandler,
-    IptvHealthCheckHandler,
-    IptvOrgRefreshHandler,
-    IptvRecordHandler,
-    IptvRecordingSchedulerHandler,
-    IptvSyncCheckHandler,
-    // IPTV handlers
-    IptvSyncHandler,
-    JobCleanupHandler,
-    KepubCheckHandler,
-    KeyframeBackfillHandler,
-    KindleDeliveryHandler,
-    KobloadIngestHandler,
-    LibraryVerifyHandler,
-    LivetvAdDetectHandler,
-    LivetvAffinityHandler,
-    LivetvGuideSyncHandler,
-    LivetvRecordHandler,
-    LivetvRecordingSchedulerHandler,
-    LivetvRetentionHandler,
-    LivetvScanHandler,
-    MediaAnalyzeBackfillHandler,
-    MediaAnalyzeHandler,
-    MediaExtractHandler,
-    MediaIntegrityCheckHandler,
-    MediaProbeHandler,
-    MediaRootBackfillHandler,
-    MediaRootBookConvertHandler,
-    MediaRootBulkResolveHandler,
-    MediaRootDeleteHandler,
-    MediaRootEnrichHandler,
-    MediaRootInterpretHandler,
-    MediaRootMatchHandler,
-    MediaRootReorganizeHandler,
-    MediaRootScanCheckHandler,
-    MediaRootScanHandler,
-    MediaRootWriteImagesHandler,
-    MediaRootWriteSidecarsHandler,
-    MetadataExtractionHandler,
-    MetadataWriteHandler,
-    MigrationEpisodeReconcileHandler,
-    MovieEnrichHandler,
-    MovieWantCheckHandler,
-    MovieWantHandler,
-    NotificationSendHandler,
-    OfflineExportGcHandler,
-    OfflineExportHandler,
-    OrphanCleanupHandler,
-    PersonEnrichHandler,
-    PersonSyncCheckHandler,
-    PlaybackSessionExpiryHandler,
-    ProxyLogCleanupHandler,
-    ReaderPackHandler,
-    SearchIndexHandler,
-    SearchReindexHandler,
-    SearchVectorsHandler,
-    SeriesEnrichHandler,
-    SeriesSyncCheckHandler,
-    SessionCleanupHandler,
-    SidecarRewriteHandler,
-    SkipDetectHandler,
-    SportEventDedupeHandler,
-    SportsLeagueEnrichHandler,
-    SportsMonitorHandler,
-    SportsWantHandler,
-    SubtitleSearchHandler,
-    SyncProviderHandler,
-    TempFileCleanupHandler,
-    TrackLoudnessFillHandler,
-    TranscribeBackfillHandler,
-    TranscribeRefreshHandler,
-    TvMonitorHandler,
-    TvShowEnrichHandler,
+    ArtWarmHandler, AudiobookChapterRepairHandler, AudiobookConvertHandler, AudiobookProbeHandler,
+    AudiobookTranscribeHandler, AuthorEnrichHandler, AuthorSyncCheckHandler,
+    BookCastApproveHandler, BookCastBibleHandler, BookCastChaptersHandler, BookCastRenderHandler,
+    BookCastSuggestHandler, BookCastVoicesHandler, BookEnrichHandler, BookWantCheckHandler,
+    BookWantHandler, ChapterDetectHandler, ChapterRedetectHandler, ChatCleanupHandler,
+    ChatTurnLogCleanupHandler, ChatWatchCleanupHandler, CrossFormatSyncHandler,
+    DatabaseCleanupHandler, DebridCacheCleanupHandler, DebridDownloadAheadHandler,
+    DebridKeepHandler, DebridNewEpisodeWatchHandler, DebridPrewarmHandler, DebridProcessHandler,
+    DiscoverSyncHandler, EbookExtractHandler, EbookRepairHandler, EnrichAudiobookHandler,
+    EntityWriteImagesHandler, EpisodeCacheGcHandler, EpisodeCacheMigrateHandler,
+    EpisodeWantCheckHandler, FileAvailabilityHandler, ForcedSubtitleCheckHandler,
+    FormatConversionHandler, HardcoverPullHandler, HardcoverReconcileHandler,
+    IptvEpgCleanupHandler, IptvHealthCheckHandler, IptvOrgRefreshHandler, IptvRecordHandler,
+    IptvRecordingSchedulerHandler, IptvSyncCheckHandler, IptvSyncHandler, JobCleanupHandler,
+    KepubCheckHandler, KeyframeBackfillHandler, KindleDeliveryHandler, KobloadIngestHandler,
+    LibraryVerifyHandler, LivetvAdDetectHandler, LivetvAffinityHandler, LivetvGuideSyncHandler,
+    LivetvRecordHandler, LivetvRecordingSchedulerHandler, LivetvRetentionHandler,
+    LivetvScanHandler, MediaAnalyzeBackfillHandler, MediaAnalyzeHandler, MediaExtractHandler,
+    MediaIntegrityCheckHandler, MediaProbeHandler, MediaRootBackfillHandler,
+    MediaRootBookConvertHandler, MediaRootBulkResolveHandler, MediaRootDeleteHandler,
+    MediaRootEnrichHandler, MediaRootInterpretHandler, MediaRootMatchHandler,
+    MediaRootReorganizeHandler, MediaRootScanCheckHandler, MediaRootScanHandler,
+    MediaRootWriteImagesHandler, MediaRootWriteSidecarsHandler, MetadataExtractionHandler,
+    MetadataWriteHandler, MigrationEpisodeReconcileHandler, MovieEnrichHandler,
+    MovieWantCheckHandler, MovieWantHandler, NotificationSendHandler, OfflineExportGcHandler,
+    OfflineExportHandler, OrphanCleanupHandler, PersonEnrichHandler, PersonSyncCheckHandler,
+    PlaybackSessionExpiryHandler, ProxyLogCleanupHandler, ReaderPackHandler, SearchIndexHandler,
+    SearchReindexHandler, SearchVectorsHandler, SeriesEnrichHandler, SeriesSyncCheckHandler,
+    SessionCleanupHandler, SidecarRewriteHandler, SkipDetectHandler, SportEventDedupeHandler,
+    SportsLeagueEnrichHandler, SportsMonitorHandler, SportsWantHandler, SubtitleSearchHandler,
+    SyncProviderHandler, TempFileCleanupHandler, TrackLoudnessFillHandler,
+    TranscribeBackfillHandler, TranscribeRefreshHandler, TvMonitorHandler, TvShowEnrichHandler,
     TvWantHandler,
 };
 use crate::jobs::worker::JobHandler;
 use event_consumer::{EventConsumer, consume_events};
-
-/// NATS state for the application (required).
-#[derive(Clone)]
-pub struct NatsState {
-    /// The NATS client.
-    pub client: NatsClient,
-    /// Publisher for enqueuing jobs and publishing events.
-    publisher: Publisher,
-}
-
-impl NatsState {
-    /// Create a new NATS state.
-    pub fn new(client: NatsClient) -> Self {
-        let publisher = Publisher::new(client.clone(), "kobbler");
-        Self { client, publisher }
-    }
-
-    /// Get the publisher for enqueuing jobs.
-    pub fn publisher(&self) -> &Publisher {
-        &self.publisher
-    }
-}
-
-/// Initialize NATS connection (required for startup).
-pub async fn init_nats() -> Result<NatsClient, String> {
-    let config = NatsConfig::from_env("kobbler");
-
-    match NatsClient::try_connect(&config).await {
-        Some(client) => {
-            info!("Connected to NATS at {}", config.url);
-            Ok(client)
-        }
-        None => Err(format!(
-            "Failed to connect to NATS at {}. NATS is required for job processing.",
-            config.url
-        )),
-    }
-}
 
 /// Adapter to use Kobbler's JobHandler trait with nats-jobs.
 struct HandlerAdapter<H: JobHandler> {
@@ -206,7 +85,7 @@ impl<H: JobHandler + 'static> NatsJobHandler for HandlerAdapter<H> {
             .execute(job_id, payload, cancel)
             .await
             .map_err(|e| match e {
-                crate::jobs::JobError::Cancelled => nats_jobs::JobError::Cancelled,
+                crate::queue::JobError::Cancelled => nats_jobs::JobError::Cancelled,
                 e if e.is_retryable() => nats_jobs::JobError::retryable(e.to_string()),
                 e => nats_jobs::JobError::permanent(e.to_string()),
             })
@@ -228,8 +107,8 @@ pub async fn start_nats_worker(
     pool: PgPool,
     storage_root: String,
     library_events: tokio::sync::broadcast::Sender<crate::LibraryEvent>,
-    job_events: tokio::sync::broadcast::Sender<crate::jobs::JobEvent>,
-    ingest_queue_events: tokio::sync::broadcast::Sender<crate::IngestQueueEvent>,
+    job_events: tokio::sync::broadcast::Sender<crate::queue::JobEvent>,
+    ingest_queue_events: tokio::sync::broadcast::Sender<crate::events::IngestQueueEvent>,
     runtime_config: RuntimeConfigManager,
     search: std::sync::Arc<dyn crate::search::SearchBackend>,
     app_state: crate::AppState,
@@ -244,7 +123,7 @@ pub async fn start_nats_worker(
     let job_events_cb = job_events.clone();
     let status_callback: nats_jobs::StatusCallback =
         std::sync::Arc::new(move |change: nats_jobs::JobStatusChange| {
-            let _ = job_events_cb.send(crate::jobs::JobEvent {
+            let _ = job_events_cb.send(crate::queue::JobEvent {
                 job_id: change.job_id,
                 job_type: change.job_type,
                 status: change.status.to_string(),
@@ -2169,7 +2048,7 @@ async fn handle_ingest_ready(
         .and_then(|v| v.as_str())
         .and_then(|s| uuid::Uuid::parse_str(s).ok());
     let display = if let Some(eid) = download_entity_id {
-        crate::jobs::fetch_job_display(pool, "download", eid).await
+        crate::queue::fetch_job_display(pool, "download", eid).await
     } else {
         None
     };
@@ -2180,7 +2059,8 @@ async fn handle_ingest_ready(
         display,
     };
 
-    match crate::jobs::enqueue(pool, nats_publisher, "kobload_ingest", job_payload, context).await {
+    match crate::queue::enqueue(pool, nats_publisher, "kobload_ingest", job_payload, context).await
+    {
         Ok(job_id) => {
             info!(job_id = %job_id, "Enqueued kobload_ingest job");
         }

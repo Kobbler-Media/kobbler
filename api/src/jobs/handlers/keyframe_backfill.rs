@@ -6,7 +6,7 @@
 //!   media_extract directly, which does only the parts that are missing
 
 use crate::jobs::worker::JobHandler;
-use crate::jobs::{JobError, JobResult};
+use crate::queue::{JobError, JobResult};
 use crate::repositories::{movie_files, subtitle_tracks, tv_episode_files};
 use async_trait::async_trait;
 use kob_ffmpeg::subtitles::TEXT_CODECS;
@@ -160,11 +160,11 @@ async fn enqueue_probe(
     media_type: &str,
 ) -> (usize, usize, usize) {
     if let Ok(true) =
-        crate::jobs::has_active_job(pool, "media_probe", "file_id", &file_id.to_string()).await
+        crate::queue::has_active_job(pool, "media_probe", "file_id", &file_id.to_string()).await
     {
         return (0, 1, 0);
     }
-    if crate::jobs::recent_failure_count(pool, "media_probe", "file_id", &file_id.to_string(), 24)
+    if crate::queue::recent_failure_count(pool, "media_probe", "file_id", &file_id.to_string(), 24)
         .await
         .unwrap_or(0)
         >= 3
@@ -175,8 +175,8 @@ async fn enqueue_probe(
         file_id,
         media_type: media_type.to_string(),
     };
-    let context = crate::jobs::JobContext::new("Media backfill: probe");
-    match crate::jobs::enqueue_routine(
+    let context = crate::queue::JobContext::new("Media backfill: probe");
+    match crate::queue::enqueue_routine(
         pool,
         publisher,
         "media_probe",
@@ -201,13 +201,19 @@ async fn enqueue_extract(
     media_type: &str,
 ) -> (usize, usize, usize) {
     if let Ok(true) =
-        crate::jobs::has_active_job(pool, "media_extract", "file_id", &file_id.to_string()).await
+        crate::queue::has_active_job(pool, "media_extract", "file_id", &file_id.to_string()).await
     {
         return (0, 1, 0);
     }
-    if crate::jobs::recent_failure_count(pool, "media_extract", "file_id", &file_id.to_string(), 24)
-        .await
-        .unwrap_or(0)
+    if crate::queue::recent_failure_count(
+        pool,
+        "media_extract",
+        "file_id",
+        &file_id.to_string(),
+        24,
+    )
+    .await
+    .unwrap_or(0)
         >= 3
     {
         return (0, 0, 1);
@@ -216,8 +222,8 @@ async fn enqueue_extract(
         file_id,
         media_type: media_type.to_string(),
     };
-    let context = crate::jobs::JobContext::new("Media backfill: extract");
-    match crate::jobs::enqueue_routine(
+    let context = crate::queue::JobContext::new("Media backfill: extract");
+    match crate::queue::enqueue_routine(
         pool,
         publisher,
         "media_extract",

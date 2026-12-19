@@ -376,14 +376,14 @@ pub async fn create_person(
 
     // Auto-enrich if person has a TMDB ID
     if has_tmdb_id {
-        let display = crate::jobs::fetch_job_display(&state.pool, "person", id).await;
+        let display = crate::queue::fetch_job_display(&state.pool, "person", id).await;
         let context = nats_jobs::JobContext::for_entity(
             "person",
             id,
             "Enriching newly created person".to_string(),
         )
         .with_display_opt(display);
-        if let Err(e) = crate::jobs::enqueue(
+        if let Err(e) = crate::queue::enqueue(
             &state.pool,
             state.nats.publisher(),
             "person_enrich",
@@ -1181,14 +1181,14 @@ pub async fn want_credit(
                 .await
                 .map_err(|e| AppError::Internal(format!("Failed to set want status: {e}")))?;
 
-            let display = crate::jobs::fetch_job_display(&state.pool, "movie", movie_id).await;
+            let display = crate::queue::fetch_job_display(&state.pool, "movie", movie_id).await;
             let context = nats_jobs::JobContext::for_entity(
                 "movie",
                 movie_id,
                 "Wanting movie from person filmography".to_string(),
             )
             .with_display_opt(display);
-            if let Err(e) = crate::jobs::enqueue(
+            if let Err(e) = crate::queue::enqueue(
                 &state.pool,
                 state.nats.publisher(),
                 "movie_want",
@@ -1222,14 +1222,14 @@ pub async fn want_credit(
             .await
             .map_err(|e| AppError::Internal(format!("Failed to upsert TV show: {e}")))?;
 
-            let display = crate::jobs::fetch_job_display(&state.pool, "tv_show", show_id).await;
+            let display = crate::queue::fetch_job_display(&state.pool, "tv_show", show_id).await;
             let context = nats_jobs::JobContext::for_entity(
                 "tv_show",
                 show_id,
                 "Wanting TV show from person filmography".to_string(),
             )
             .with_display_opt(display);
-            if let Err(e) = crate::jobs::enqueue(
+            if let Err(e) = crate::queue::enqueue(
                 &state.pool,
                 state.nats.publisher(),
                 "tv_show_enrich",
@@ -1355,14 +1355,14 @@ pub async fn set_person_auto_want(
     // Starting to want brings the person's credits up to date at once rather
     // than at the next scheduled sync.
     if person.auto_want_mode == "none" && body.auto_want_mode != "none" {
-        let display = crate::jobs::fetch_job_display(&state.pool, "person", id).await;
+        let display = crate::queue::fetch_job_display(&state.pool, "person", id).await;
         let context = nats_jobs::JobContext::for_entity(
             "person",
             id,
             "Enriching person after their films were wanted".to_string(),
         )
         .with_display_opt(display);
-        if let Err(e) = crate::jobs::enqueue(
+        if let Err(e) = crate::queue::enqueue(
             &state.pool,
             state.nats.publisher(),
             "person_enrich",
@@ -1396,14 +1396,14 @@ pub async fn refresh_person(
         .map_err(|e| AppError::Internal(format!("Failed to get person: {e}")))?
         .ok_or_else(|| AppError::NotFound("Person not found".into()))?;
 
-    let display = crate::jobs::fetch_job_display(&state.pool, "person", id).await;
+    let display = crate::queue::fetch_job_display(&state.pool, "person", id).await;
     let context = nats_jobs::JobContext::for_entity(
         "person",
         id,
         format!("Enriching person: {}", person.name),
     )
     .with_display_opt(display);
-    if let Err(e) = crate::jobs::enqueue(
+    if let Err(e) = crate::queue::enqueue(
         &state.pool,
         state.nats.publisher(),
         "person_enrich",

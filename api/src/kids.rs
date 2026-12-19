@@ -5,20 +5,13 @@
 
 use axum::{
     Json,
-    body::Body,
-    extract::{Request, State},
     http::StatusCode,
-    middleware::Next,
     response::{IntoResponse, Response},
 };
 use serde_json::json;
 use sqlx::PgPool;
 use std::collections::HashSet;
 use uuid::Uuid;
-
-use crate::AppState;
-use crate::routes::{extract_bearer, extract_session_cookie, require_auth_token};
-use crate::search::{SearchHit, UnifiedSearchResponse};
 
 /// `alias` is the movies or tv_shows row in scope of the query the predicate goes into.
 pub fn allowed_sql(alias: &str) -> String {
@@ -236,43 +229,6 @@ pub async fn discover_titles_allowed(
     Ok(rows.into_iter().collect())
 }
 
-/// Drops every hit a Kids profile may not open: movies and shows (and their seasons and
-/// episodes) by the rule, and live channels and guide entries outright.
-pub async fn filter_search(
-    pool: &PgPool,
-    response: &mut UnifiedSearchResponse,
-) -> sqlx::Result<()> {
-    let hits = response.top_hits.iter().chain(response.remaining.iter());
-    let parse = |id: &str| Uuid::parse_str(id).ok();
-    let mut movie_ids = Vec::new();
-    let mut show_ids = Vec::new();
-    for hit in hits {
-        match hit {
-            SearchHit::Movie(m) => movie_ids.extend(parse(&m.id)),
-            SearchHit::TvShow(s) => show_ids.extend(parse(&s.id)),
-            SearchHit::TvSeason(s) => show_ids.extend(parse(&s.show_id)),
-            SearchHit::TvEpisode(e) => show_ids.extend(parse(&e.show_id)),
-            _ => {}
-        }
-    }
-    let movies = allowed_movie_ids(pool, &movie_ids).await?;
-    let shows = allowed_show_ids(pool, &show_ids).await?;
-    let keep = |hit: &SearchHit| match hit {
-        SearchHit::Movie(m) => parse(&m.id).is_some_and(|id| movies.contains(&id)),
-        SearchHit::TvShow(s) => parse(&s.id).is_some_and(|id| shows.contains(&id)),
-        SearchHit::TvSeason(s) => parse(&s.show_id).is_some_and(|id| shows.contains(&id)),
-        SearchHit::TvEpisode(e) => parse(&e.show_id).is_some_and(|id| shows.contains(&id)),
-        SearchHit::IptvChannel(_)
-        | SearchHit::IptvEpg(_)
-        | SearchHit::LivetvChannel(_)
-        | SearchHit::LivetvGuide(_) => false,
-        _ => true,
-    };
-    response.top_hits.retain(keep);
-    response.remaining.retain(keep);
-    Ok(())
-}
-
 /// Books carry no rating and are open to Kids profiles; a notification about nothing in
 /// particular is too. Anything else unknown is not.
 pub async fn entity_allowed(
@@ -286,67 +242,5 @@ pub async fn entity_allowed(
         (Some("episode"), Some(id)) => episode_allowed(pool, id).await,
         (Some("book"), _) | (None, None) => Ok(true),
         _ => Ok(false),
-    }
-}
-
-/// Surfaces with no per-title rating to judge by: live channels, sports, chat, raw
-/// provider metadata search (any title TMDB knows), and the library activity log. Prefixes, so every sub-route is covered.
-const KIDS_BLOCKED_PREFIXES: &[&str] = &[
-    "/api/v1/admin/livetv",
-    "/api/v1/admin/iptv",
-    "/api/v1/admin/chat",
-    "/api/v1/chat",
-    "/api/v1/admin/video-metadata",
-    "/api/v1/library/activity",
-    "/api/v1/admin/sports",
-];
-
-fn kids_blocked(path: &str) -> bool {
-    KIDS_BLOCKED_PREFIXES.iter().any(|prefix| {
-        path.strip_prefix(prefix)
-            .is_some_and(|rest| rest.is_empty() || rest.starts_with('/'))
-    })
-}
-
-pub async fn deny_kids_surfaces(
-    State(state): State<AppState>,
-    request: Request<Body>,
-    next: Next,
-) -> Response {
-    if kids_blocked(request.uri().path()) {
-        let token = extract_bearer(request.headers())
-            .or_else(|| extract_session_cookie(request.headers()))
-            .unwrap_or_default();
-        if let Some((_, _, true)) = require_auth_token(&state, &token).await {
-            return (StatusCode::FORBIDDEN, "not available on a Kids profile").into_response();
-        }
-    }
-    next.run(request).await
-}
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn blocks_every_live_and_chat_route_and_nothing_else() {
-        for path in [
-            "/api/v1/admin/livetv/channels",
-            "/api/v1/admin/iptv/channels/42/play",
-            "/api/v1/admin/chat/completions",
-            "/api/v1/chat/inbound",
-            "/api/v1/admin/video-metadata/search/movies",
-            "/api/v1/library/activity",
-        ] {
-            assert!(kids_blocked(path), "{path}");
-        }
-        for path in [
-            "/api/v1/admin/movies",
-            "/api/v1/admin/tv/shows",
-            "/api/v1/admin/chatter",
-            "/api/v1/admin/me",
-        ] {
-            assert!(!kids_blocked(path), "{path}");
-        }
     }
 }

@@ -18,7 +18,7 @@ use crate::AppState;
 use crate::events::LibraryEvent;
 use crate::file_link_mode::FileLinkMode;
 use crate::jobs::worker::JobHandler;
-use crate::jobs::{JobError, JobResult};
+use crate::queue::{JobError, JobResult};
 use crate::repositories::{
     debrid_cache_files as cache_files, debrid_keeps, movie_files, movies, tv_episode_files,
     tv_episodes, tv_seasons,

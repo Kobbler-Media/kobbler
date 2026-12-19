@@ -11,7 +11,7 @@ use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
 use uuid::Uuid;
 
-use super::chapters::same_name;
+use crate::cast_rules::carry::same_name;
 use crate::repositories::book_cast_vetting::VettingCharacter;
 use crate::repositories::book_casts::{CastChapter, CastLine};
 

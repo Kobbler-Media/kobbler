@@ -199,7 +199,7 @@ async fn rig_of(resident: Resident, book: &[(&str, &[&str])]) -> Rig {
         ),
     )
     .await;
-    api::jobs::enqueue_ebook_extract(&server.pool, &server.nats_publisher, book_id, "Cast Test")
+    api::queue::enqueue_ebook_extract(&server.pool, &server.nats_publisher, book_id, "Cast Test")
         .await;
     server
         .process_pending_jobs(&EbookExtractHandler::new(
@@ -1027,7 +1027,7 @@ async fn a_cast_takes_names_other_books_and_the_owners_own_presets_already_hold(
     for (name, cast_book) in [
         ("Pooled neutral adult", Some(earlier)),
         ("Pooled male child", Some(earlier)),
-        (api::book_cast_vetting::NARRATOR_NAME, None),
+        (api::repositories::book_cast_vetting::NARRATOR_NAME, None),
     ] {
         sqlx::query(
             "INSERT INTO user_voice_presets (user_id, name, cast_book_id) VALUES ($1, $2, $3)",
@@ -1094,7 +1094,7 @@ async fn cancelling_a_pass_stops_it_waiting_out_a_retry() {
     );
     let (ran, ()) = tokio::join!(run, stop);
     assert!(
-        matches!(ran, Ok(Err(api::jobs::JobError::Cancelled))),
+        matches!(ran, Ok(Err(api::queue::JobError::Cancelled))),
         "{ran:?}"
     );
 }

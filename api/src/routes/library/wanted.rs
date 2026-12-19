@@ -11,7 +11,7 @@ use uuid::Uuid;
 use crate::AppState;
 use crate::events::LibraryEvent;
 use crate::file_link_mode::AcquireQuery;
-use crate::jobs::{JobContext, enqueue};
+use crate::queue::{JobContext, enqueue};
 use crate::repositories::books;
 use crate::routes::AuthUser;
 
@@ -88,7 +88,7 @@ async fn enqueue_book_want_job(
         "book_want",
         json!({ "book_id": book_id, "user_id": user_id, "manual": manual }),
         {
-            let display = crate::jobs::fetch_job_display(&state.pool, "book", book_id).await;
+            let display = crate::queue::fetch_job_display(&state.pool, "book", book_id).await;
             JobContext::for_entity("book", book_id, format!("Searching for: {}", title))
                 .with_display_opt(display)
         },

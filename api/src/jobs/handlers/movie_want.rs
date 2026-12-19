@@ -7,7 +7,7 @@
 use crate::LibraryEvent;
 use crate::file_link_mode::FileLinkMode;
 use crate::jobs::worker::JobHandler;
-use crate::jobs::{JobError, JobResult};
+use crate::queue::{JobError, JobResult};
 use crate::repositories::{listed_lengths, movie_files, movies};
 use crate::runtime_config::RuntimeConfigManager;
 use async_trait::async_trait;

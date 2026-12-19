@@ -1,10 +1,10 @@
 use async_trait::async_trait;
 
-use super::types::{
-    ConfigFieldType, NotificationAgentInfo, NotificationConfigField, NotificationTrigger,
-};
 use super::{NotificationAgent, NotificationAgentFactory, NotificationError, NotificationPayload};
 use crate::google::service_account::{CHAT_BOT_SCOPE, ServiceAccountKey, TokenCache};
+use crate::notification_types::{
+    ConfigFieldType, NotificationAgentInfo, NotificationConfigField, NotificationTrigger,
+};
 use crate::notifications::relevance::ChatRecipient;
 use uuid::Uuid;
 
@@ -447,7 +447,7 @@ async fn check_status(
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::notifications::types::NotificationTrigger;
+    use crate::notification_types::NotificationTrigger;
 
     fn payload(url: Option<&str>) -> NotificationPayload {
         with_base(url, None)

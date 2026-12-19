@@ -6,7 +6,7 @@
 
 use crate::AppState;
 use crate::jobs::worker::JobHandler;
-use crate::jobs::{JobError, JobResult};
+use crate::queue::{JobError, JobResult};
 use crate::repositories::deferred_ingests;
 use crate::routes::ingest::{IngestOutcome, KobloadCallbackRequest, process_kobload_ingest};
 use async_trait::async_trait;

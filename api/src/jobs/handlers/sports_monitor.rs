@@ -7,7 +7,7 @@
 
 use crate::LibraryEvent;
 use crate::jobs::worker::JobHandler;
-use crate::jobs::{JobError, JobResult};
+use crate::queue::{JobError, JobResult};
 use crate::repositories::{tv_episodes, tv_seasons, tv_shows};
 use crate::video_metadata::VideoProviderRegistry;
 use async_trait::async_trait;

@@ -6,10 +6,11 @@
 //! events pass through immediately. An idle-flush mechanism preserves
 //! snappy feel for individual user actions.
 
+use crate::AppState;
+use crate::events::IngestQueueEvent;
 use crate::events::LibraryEvent;
-use crate::jobs::JobEvent;
+use crate::queue::JobEvent;
 use crate::routes::AuthUser;
-use crate::{AppState, IngestQueueEvent};
 use axum::extract::State;
 use axum::response::sse::{Event, KeepAlive, Sse};
 use std::collections::HashMap;

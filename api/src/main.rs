@@ -166,14 +166,14 @@ async fn run(tracker: Arc<PollTracker>) {
     };
 
     // Initialize NATS (required for job processing)
-    let nats_client = match nats::init_nats().await {
+    let nats_client = match api::queue::connection::init_nats().await {
         Ok(client) => client,
         Err(err) => {
             error!("{err}");
             return;
         }
     };
-    let nats_state = nats::NatsState::new(nats_client.clone());
+    let nats_state = api::queue::connection::NatsState::new(nats_client.clone());
 
     // Initialize MeiliSearch + reindex check and detect hardware acceleration concurrently
     let rt_config = runtime_config.get().await;
@@ -361,10 +361,10 @@ async fn run(tracker: Arc<PollTracker>) {
     // One-shot, idempotent merge of duplicate sport-event rows (two TheSportsDB
     // event IDs for one race). Safe to run every boot — a no-op once canonicalized.
     {
-        use api::jobs::JobContext;
+        use api::queue::JobContext;
         let publisher = state.nats.publisher();
         let context = JobContext::new("Sport-event dedup on startup");
-        if let Err(e) = api::jobs::enqueue(
+        if let Err(e) = api::queue::enqueue(
             &pool,
             publisher,
             "sport_event_dedupe",
@@ -382,9 +382,9 @@ async fn run(tracker: Arc<PollTracker>) {
     // Build reader packs for books that predate them or this pack generation.
     // Idempotent: a no-op once every book's current pack exists.
     {
-        use api::jobs::JobContext;
+        use api::queue::JobContext;
         let context = JobContext::new("Preparing books for the app reader");
-        if let Err(e) = api::jobs::enqueue(
+        if let Err(e) = api::queue::enqueue(
             &pool,
             state.nats.publisher(),
             "reader_pack",
@@ -399,10 +399,10 @@ async fn run(tracker: Arc<PollTracker>) {
 
     // Trigger automatic reindex if needed (after workers are running)
     if needs_reindex {
-        use api::jobs::JobContext;
+        use api::queue::JobContext;
         let publisher = state.nats.publisher();
         let context = JobContext::new("Automatic search reindex on startup");
-        if let Err(e) = api::jobs::enqueue(
+        if let Err(e) = api::queue::enqueue(
             &pool,
             publisher,
             "search_reindex",
@@ -518,29 +518,29 @@ async fn run(tracker: Arc<PollTracker>) {
             api::events::run_subscriber("search indexing", rx, async move |event| {
                 match event {
                     LibraryEvent::LibraryUpdated { book_id: Some(id) } => {
-                        api::jobs::enqueue_book_index(&pool_clone, &nats_publisher, id).await;
+                        api::queue::enqueue_book_index(&pool_clone, &nats_publisher, id).await;
                     }
                     LibraryEvent::AuthorUpdated { author_id } => {
-                        api::jobs::enqueue_author_index(&pool_clone, &nats_publisher, author_id)
+                        api::queue::enqueue_author_index(&pool_clone, &nats_publisher, author_id)
                             .await;
                     }
                     LibraryEvent::SeriesUpdated { series_id } => {
-                        api::jobs::enqueue_series_index(&pool_clone, &nats_publisher, series_id)
+                        api::queue::enqueue_series_index(&pool_clone, &nats_publisher, series_id)
                             .await;
                     }
                     LibraryEvent::MovieUpdated { movie_id } => {
-                        api::jobs::enqueue_movie_index(&pool_clone, &nats_publisher, movie_id)
+                        api::queue::enqueue_movie_index(&pool_clone, &nats_publisher, movie_id)
                             .await;
                     }
                     LibraryEvent::TvShowUpdated { show_id } => {
-                        api::jobs::enqueue_tv_show_index(&pool_clone, &nats_publisher, show_id)
+                        api::queue::enqueue_tv_show_index(&pool_clone, &nats_publisher, show_id)
                             .await;
 
                         // Cascade: reindex all seasons and episodes for this show
                         // (show title may have changed, which affects their display_title).
                         // One batched job, not one job per child: a long-running show
                         // otherwise bursts hundreds of single-document writes at Meilisearch.
-                        api::jobs::enqueue_tv_show_children_index(
+                        api::queue::enqueue_tv_show_children_index(
                             &pool_clone,
                             &nats_publisher,
                             show_id,
@@ -548,11 +548,15 @@ async fn run(tracker: Arc<PollTracker>) {
                         .await;
                     }
                     LibraryEvent::TvSeasonUpdated { season_id } => {
-                        api::jobs::enqueue_tv_season_index(&pool_clone, &nats_publisher, season_id)
-                            .await;
+                        api::queue::enqueue_tv_season_index(
+                            &pool_clone,
+                            &nats_publisher,
+                            season_id,
+                        )
+                        .await;
                     }
                     LibraryEvent::TvEpisodeUpdated { episode_id } => {
-                        api::jobs::enqueue_tv_episode_index(
+                        api::queue::enqueue_tv_episode_index(
                             &pool_clone,
                             &nats_publisher,
                             episode_id,
@@ -708,12 +712,12 @@ async fn run(tracker: Arc<PollTracker>) {
                             "agent_id": agent.id,
                             "payload": payload,
                         });
-                        let context = api::jobs::JobContext::new(format!(
+                        let context = api::queue::JobContext::new(format!(
                             "Sending {} notification to {}",
                             trigger_str.as_str().unwrap_or("unknown"),
                             agent.name
                         ));
-                        if let Err(e) = api::jobs::enqueue_routine(
+                        if let Err(e) = api::queue::enqueue_routine(
                             &pool_clone,
                             &nats_publisher,
                             "notification_send",
@@ -843,8 +847,8 @@ async fn run(tracker: Arc<PollTracker>) {
                             dir: dir.to_string_lossy().to_string(),
                         };
                         let context =
-                            api::jobs::JobContext::new("Cleaning up expired playback session");
-                        if let Err(e) = api::jobs::enqueue_routine(
+                            api::queue::JobContext::new("Cleaning up expired playback session");
+                        if let Err(e) = api::queue::enqueue_routine(
                             &reaper_pool,
                             &reaper_nats,
                             "session_cleanup",

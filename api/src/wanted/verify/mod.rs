@@ -80,7 +80,7 @@ pub async fn reject_release(
         tracing::warn!(error = %e, %book_id, "Failed to record the rejected release");
     }
     let _ = books::set_want_status(pool, book_id, "wanted").await;
-    if let Err(e) = crate::jobs::enqueue(
+    if let Err(e) = crate::queue::enqueue(
         pool,
         nats,
         "book_want",

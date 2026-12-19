@@ -234,7 +234,7 @@ impl WatcherService {
 
                 // Skip if there's already an active scan for this media root
                 let media_root_id_str = media_root_id.to_string();
-                match crate::jobs::has_active_job(
+                match crate::queue::has_active_job(
                     &pool,
                     "media_root_scan",
                     "media_root_id",
@@ -280,7 +280,7 @@ impl WatcherService {
                     )
                 } else {
                     // Full directory scan supersedes any pending single-file scans
-                    if let Err(e) = crate::jobs::cancel_pending_jobs_with_field(
+                    if let Err(e) = crate::queue::cancel_pending_jobs_with_field(
                         &pool,
                         "media_root_scan",
                         "media_root_id",
@@ -305,12 +305,12 @@ impl WatcherService {
                 };
 
                 let display =
-                    crate::jobs::fetch_job_display(&pool, "media_root", media_root_id).await;
+                    crate::queue::fetch_job_display(&pool, "media_root", media_root_id).await;
                 let context =
                     nats_jobs::JobContext::for_entity("media_root", media_root_id, description)
                         .with_display_opt(display);
 
-                match crate::jobs::enqueue_routine(
+                match crate::queue::enqueue_routine(
                     &pool,
                     &nats,
                     "media_root_scan",

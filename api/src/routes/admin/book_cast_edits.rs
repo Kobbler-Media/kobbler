@@ -13,7 +13,7 @@ use super::book_cast::{fail, internal, vetting_cast};
 use super::book_cast_voices::reseed;
 use crate::AppState;
 use crate::book_cast::POOL_BELOW;
-use crate::book_cast::chapters::same_name;
+use crate::cast_rules::carry::same_name;
 use crate::repositories::RepositoryError;
 use crate::repositories::book_cast_vetting::{
     self as vetting, CharacterEdit, LineRef, NameTo, Said, SpeakerTo, Split, VettingCharacter,

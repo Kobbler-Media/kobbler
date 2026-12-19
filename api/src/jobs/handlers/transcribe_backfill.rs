@@ -8,7 +8,7 @@ use super::transcribe_batch::enqueue_batch;
 use crate::RuntimeConfigManager;
 use crate::enrichment_config::stt_config_tag;
 use crate::jobs::worker::JobHandler;
-use crate::jobs::{JobError, JobResult};
+use crate::queue::{JobError, JobResult};
 use crate::repositories::audiobook_transcripts;
 use async_trait::async_trait;
 use nats_jobs::Publisher;
@@ -71,7 +71,7 @@ impl JobHandler for TranscribeBackfillHandler {
             return Ok(json!({"status": "skipped", "reason": "transcription_not_automatic"}));
         }
 
-        if crate::jobs::has_active_jobs_of_type(&self.pool, "audiobook_transcribe").await? {
+        if crate::queue::has_active_jobs_of_type(&self.pool, "audiobook_transcribe").await? {
             info!("Transcribe backfill waiting for queued transcriptions to finish");
             return Ok(json!({"status": "queue_busy", "enqueued": 0}));
         }

@@ -6,7 +6,7 @@
 
 use crate::convert::EbookFormat;
 use crate::jobs::worker::JobHandler;
-use crate::jobs::{JobContext, JobError, JobResult};
+use crate::queue::{JobContext, JobError, JobResult};
 use crate::repositories::{
     external_subtitles, media_root_dir_mtimes, media_root_files, media_roots, movie_files,
     tv_episode_files,
@@ -263,14 +263,14 @@ impl JobHandler for MediaRootScanHandler {
         // If there are new/pending files, enqueue interpretation
         let pending = media_root_files::get_pending(&self.pool, root.id, 1).await?;
         if !pending.is_empty() {
-            let display = crate::jobs::fetch_job_display(&self.pool, "media_root", root.id).await;
+            let display = crate::queue::fetch_job_display(&self.pool, "media_root", root.id).await;
             let context = JobContext::for_entity(
                 "media_root",
                 root.id,
                 format!("Interpreting files in '{}'", root.name),
             )
             .with_display_opt(display);
-            if let Err(e) = crate::jobs::enqueue_routine(
+            if let Err(e) = crate::queue::enqueue_routine(
                 &self.pool,
                 &self.nats,
                 "media_root_interpret",
@@ -317,14 +317,14 @@ impl JobHandler for MediaRootScanHandler {
                 updated = walk.updated_files,
                 "Scan batch complete, re-enqueueing for remaining files"
             );
-            let display = crate::jobs::fetch_job_display(&self.pool, "media_root", root.id).await;
+            let display = crate::queue::fetch_job_display(&self.pool, "media_root", root.id).await;
             let context = JobContext::for_entity(
                 "media_root",
                 root.id,
                 format!("Continuing scan of '{}'", root.name),
             )
             .with_display_opt(display);
-            if let Err(e) = crate::jobs::enqueue_routine(
+            if let Err(e) = crate::queue::enqueue_routine(
                 &self.pool,
                 &self.nats,
                 "media_root_scan",

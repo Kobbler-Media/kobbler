@@ -22,7 +22,7 @@ use time::{Duration, OffsetDateTime, UtcOffset};
 use uuid::Uuid;
 
 use crate::AppState;
-use crate::notifications::prefs::server_local_offset;
+use crate::notification_prefs::server_local_offset;
 use crate::repositories::iptv_epg;
 use crate::repositories::iptv_recordings::{self, CreateRecording};
 

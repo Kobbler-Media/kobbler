@@ -2,9 +2,10 @@
 //! (a scope film inside 1920x1080, 4:3 inside 16:9) read from the trickplay thumbnails the
 //! analyze pipeline already wrote, so nothing is decoded for it.
 
+use crate::media_types::MediaType;
+use crate::media_types::PictureArea;
 use crate::repositories::file_pictures::{self, PictureCheckFile};
 use crate::repositories::{episode_skip_segments, movie_skip_segments};
-use crate::streaming::session::MediaType;
 use image::GrayImage;
 use std::path::Path;
 use uuid::Uuid;
@@ -23,24 +24,6 @@ const BAR_PERCENTILE: f64 = 0.1;
 /// Thinner than this is the edge of the encode, not a bar.
 const MIN_BAR: f64 = 0.02;
 const MIN_FRAMES: usize = 12;
-
-/// Fractions of the frame, so they hold at any resolution the file is played at.
-#[derive(Debug, Clone, Copy, PartialEq, serde::Serialize, serde::Deserialize)]
-pub struct PictureArea {
-    pub x: f64,
-    pub y: f64,
-    pub width: f64,
-    pub height: f64,
-}
-
-impl PictureArea {
-    pub const FULL: PictureArea = PictureArea {
-        x: 0.0,
-        y: 0.0,
-        width: 1.0,
-        height: 1.0,
-    };
-}
 
 const SAMPLES: usize = 24;
 /// Clear of most cold opens, title cards and credits, which a sample cannot be told from.

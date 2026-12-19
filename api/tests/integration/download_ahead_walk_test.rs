@@ -5,9 +5,9 @@
 use crate::common::debrid_rig::*;
 use crate::common::debrid_upstream::UpstreamPlan;
 use crate::common::*;
-use api::jobs::JobResult;
 use api::jobs::handlers::DebridDownloadAheadHandler;
 use api::jobs::worker::JobHandler;
+use api::queue::JobResult;
 use reqwest::StatusCode;
 use serde_json::{Value, json};
 use std::collections::HashSet;

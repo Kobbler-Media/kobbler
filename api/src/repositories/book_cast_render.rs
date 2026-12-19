@@ -1,10 +1,12 @@
+use serde::Deserialize;
 use serde::Serialize;
 use sqlx::types::Json;
 use sqlx::{Executor, Postgres};
+use std::collections::BTreeMap;
 use uuid::Uuid;
 
 use super::Result;
-use crate::book_cast_render::fingerprint::Fingerprint;
+
 use crate::repositories::book_casts::CastState;
 
 pub struct RenderedChapter {
@@ -140,4 +142,11 @@ where
     )
     .fetch_optional(exec)
     .await?)
+}
+
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
+pub struct Fingerprint {
+    pub lines: String,
+    /// By the character whose voice reads.
+    pub voices: BTreeMap<Uuid, String>,
 }

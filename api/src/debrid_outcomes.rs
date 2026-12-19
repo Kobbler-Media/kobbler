@@ -3,7 +3,7 @@ use tracing::{debug, warn};
 use uuid::Uuid;
 
 use crate::AppState;
-use crate::jobs::JobContext;
+use crate::queue::JobContext;
 use crate::repositories::debrid_new_episodes;
 use crate::repositories::debrid_stream_sessions::{self as sessions, PlayedRelease};
 use crate::routes::helpers::build_kobload_client;
@@ -101,7 +101,7 @@ async fn queue_prewarm(state: &AppState, user_id: Uuid, after: Uuid) {
             return;
         }
     };
-    if let Err(e) = crate::jobs::enqueue(
+    if let Err(e) = crate::queue::enqueue(
         &state.pool,
         state.nats.publisher(),
         PREWARM_JOB,

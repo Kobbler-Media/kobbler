@@ -50,7 +50,7 @@ async fn trickling_rig(data: &[u8]) -> Rig {
 
 struct Ahead {
     episode: Uuid,
-    job: tokio::task::JoinHandle<api::jobs::JobResult<Value>>,
+    job: tokio::task::JoinHandle<api::queue::JobResult<Value>>,
 }
 
 async fn start_ahead(rig: &Rig) -> Ahead {

@@ -2,8 +2,8 @@
 //! debrid files, per file for audiobooks.
 
 use super::Result;
-use crate::streaming::loudness::{PlaybackLoudness, TrackLoudness};
-use crate::streaming::session::MediaType;
+use crate::loudness::{PlaybackLoudness, TrackLoudness};
+use crate::media_types::MediaType;
 use serde::{Deserialize, Serialize};
 use sqlx::PgPool;
 use sqlx::types::Json;

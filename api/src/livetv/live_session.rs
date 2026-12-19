@@ -199,7 +199,7 @@ pub fn tuner_stream_url(base_url: &str, lcn: i32) -> String {
 fn candidate(row: &livetv_channels::ChannelRow, base_url: &str, lcn: i32) -> SourceCandidate {
     SourceCandidate {
         channel_id: row.id,
-        name: super::classify::display_name(
+        name: crate::repositories::livetv_channels::display_name(
             row.display_name.as_deref(),
             row.scan_name.as_deref(),
             row.callsign.as_deref(),

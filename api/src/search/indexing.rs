@@ -1776,7 +1776,7 @@ fn livetv_channel_doc(r: &sqlx::postgres::PgRow) -> LivetvChannelDocument {
     let id: Uuid = r.get("id");
     LivetvChannelDocument {
         id: id.to_string(),
-        name: crate::livetv::classify::display_name(
+        name: crate::repositories::livetv_channels::display_name(
             display_name.as_deref(),
             scan_name.as_deref(),
             callsign.as_deref(),

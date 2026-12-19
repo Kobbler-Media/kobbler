@@ -5,7 +5,7 @@ use super::transcribe_batch::enqueue_batch;
 use crate::RuntimeConfigManager;
 use crate::enrichment_config::stt_config_tag;
 use crate::jobs::worker::JobHandler;
-use crate::jobs::{JobError, JobEvent, JobResult, update_progress};
+use crate::queue::{JobError, JobEvent, JobResult, update_progress};
 use crate::repositories::audiobook_transcripts;
 use async_trait::async_trait;
 use nats_jobs::Publisher;
@@ -46,7 +46,7 @@ impl TranscribeRefreshHandler {
     }
 
     async fn stop(&self, cancel: &CancellationToken) -> JobResult<Value> {
-        crate::jobs::cancel_pending_jobs_with_field(
+        crate::queue::cancel_pending_jobs_with_field(
             &self.pool,
             "audiobook_transcribe",
             "outdated",
@@ -59,7 +59,7 @@ impl TranscribeRefreshHandler {
     }
 
     async fn drained(&self, cancel: &CancellationToken) -> JobResult<bool> {
-        while crate::jobs::has_active_jobs_of_type(&self.pool, "audiobook_transcribe").await? {
+        while crate::queue::has_active_jobs_of_type(&self.pool, "audiobook_transcribe").await? {
             tokio::select! {
                 _ = cancel.cancelled() => return Ok(false),
                 _ = tokio::time::sleep(DRAIN_POLL) => {}

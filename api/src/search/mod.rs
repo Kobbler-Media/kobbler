@@ -2,6 +2,7 @@
 
 mod backend;
 mod indexing;
+pub mod kids;
 mod meili;
 mod selection;
 pub mod semantic;

@@ -35,7 +35,7 @@ use super::writers::{
     write_sidecar_at,
 };
 use super::{Branch, PIPELINE_VERSION};
-use crate::jobs::{JobError, JobResult};
+use crate::queue::{JobError, JobResult};
 use crate::skip_detect::primitives::vhash_align::{FrameDescriptor, quantize_descriptor};
 
 /// embed_src JPEG width — must match the vision server's expected input.

@@ -13,7 +13,7 @@
 use crate::chatbot::llm::{self, LlmConfig};
 use crate::chatbot::memory::{self, IDLE_MINUTES};
 use crate::jobs::worker::JobHandler;
-use crate::jobs::{JobError, JobResult};
+use crate::queue::{JobError, JobResult};
 use crate::repositories::chat_memory as memory_repo;
 use crate::repositories::chat_memory::{MESSAGE_RETENTION_DAYS, SUMMARY_RETENTION_DAYS};
 use crate::runtime_config::RuntimeConfigManager;

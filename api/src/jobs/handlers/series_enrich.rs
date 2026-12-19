@@ -5,7 +5,7 @@
 
 use crate::images::{self, ImageEntry, ImageType};
 use crate::jobs::worker::JobHandler;
-use crate::jobs::{JobError, JobResult};
+use crate::queue::{JobError, JobResult};
 use crate::repositories::{
     authors, book_series, books, metadata_providers,
     provider_reconcile::{self, EntityKind},
@@ -440,7 +440,7 @@ impl JobHandler for SeriesEnrichHandler {
                         "Removed books Hardcover no longer lists in this series"
                     );
                     for book_id in removed {
-                        crate::jobs::enqueue_book_index(&self.pool, &self.nats_publisher, book_id)
+                        crate::queue::enqueue_book_index(&self.pool, &self.nats_publisher, book_id)
                             .await;
                     }
                 }

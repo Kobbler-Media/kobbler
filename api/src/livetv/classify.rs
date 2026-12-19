@@ -79,20 +79,6 @@ pub fn classify(entry: &LineupEntry, has_guide: bool) -> Classification {
     }
 }
 
-pub fn display_name(
-    display_name: Option<&str>,
-    scan_name: Option<&str>,
-    callsign: Option<&str>,
-) -> String {
-    [display_name, scan_name, callsign]
-        .into_iter()
-        .flatten()
-        .map(str::trim)
-        .find(|s| !s.is_empty())
-        .unwrap_or("Unknown")
-        .to_string()
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;

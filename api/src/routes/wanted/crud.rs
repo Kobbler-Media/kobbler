@@ -184,7 +184,7 @@ pub async fn create_wanted(
         let _ = authors::link_book(&state.pool, id, aid).await;
     }
 
-    if let Err(e) = crate::jobs::enqueue(
+    if let Err(e) = crate::queue::enqueue(
         &state.pool,
         state.nats.publisher(),
         "book_want",

@@ -11,7 +11,7 @@ use tracing::info;
 use uuid::Uuid;
 
 use crate::book_cast::llm::LlmError;
-use crate::jobs::{JobError, JobResult};
+use crate::queue::{JobError, JobResult};
 use crate::repositories::book_casts::{self, BookCast, CastState, Run};
 
 #[derive(Debug, Deserialize)]
@@ -49,7 +49,7 @@ where
                 return Ok(superseded());
             }
             if let Some((nats, job)) = next.job {
-                crate::jobs::enqueue_book_cast(pool, nats, job, book_id).await?;
+                crate::queue::enqueue_book_cast(pool, nats, job, book_id).await?;
             }
             info!(book_id = %book_id, state = this.as_str(), %result, "Book cast pass complete");
             Ok(result)

@@ -2,9 +2,10 @@ use std::collections::HashSet;
 
 use tokio_util::sync::CancellationToken;
 
-use super::TitleMedia;
-use crate::jobs::JobResult;
-use crate::video_metadata::tmdb::{TmdbProvider, TmdbTitle};
+use crate::queue::JobResult;
+use crate::repositories::tmdb_titles::TitleMedia;
+use crate::repositories::tmdb_titles::TmdbTitle;
+use crate::video_metadata::tmdb::TmdbProvider;
 
 /// 20 results a page: each sweep reaches the 5,000 most popular titles, so a full pass is
 /// 4 sweeps × 250 = 1,000 requests a week, against the exports' 125,000 rows.

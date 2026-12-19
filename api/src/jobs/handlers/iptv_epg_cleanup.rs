@@ -4,7 +4,7 @@
 //! than 1 day.
 
 use crate::jobs::worker::JobHandler;
-use crate::jobs::{JobError, JobResult};
+use crate::queue::{JobError, JobResult};
 use crate::repositories::iptv_epg;
 use async_trait::async_trait;
 use serde_json::{Value, json};

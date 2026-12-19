@@ -5,7 +5,7 @@
 //! jobs with `forced_only: true` and `auto_download: true`.
 
 use crate::jobs::worker::JobHandler;
-use crate::jobs::{JobResult, enqueue_routine};
+use crate::queue::{JobResult, enqueue_routine};
 use crate::repositories::subtitle_providers;
 use async_trait::async_trait;
 use nats_jobs::{JobContext, Publisher};
@@ -76,7 +76,7 @@ impl JobHandler for ForcedSubtitleCheckHandler {
             };
 
             // Check for already-active subtitle_search job
-            match crate::jobs::has_active_job(
+            match crate::queue::has_active_job(
                 &self.pool,
                 "subtitle_search",
                 payload_key,
@@ -127,7 +127,8 @@ impl JobHandler for ForcedSubtitleCheckHandler {
             };
 
             let display =
-                crate::jobs::fetch_job_display(&self.pool, entity_type, candidate.content_id).await;
+                crate::queue::fetch_job_display(&self.pool, entity_type, candidate.content_id)
+                    .await;
             let context = JobContext::for_entity(
                 entity_type,
                 candidate.content_id,

@@ -17,7 +17,7 @@ use crate::notifications::{
 };
 use crate::repositories::{notification_agents, webpush_subscriptions};
 use crate::routes::AuthUser;
-use crate::{AppState, jobs};
+use crate::{AppState, queue as jobs};
 
 // =============================================================================
 // Response Types
@@ -383,7 +383,7 @@ pub async fn test_agent(
         "payload": payload,
     });
 
-    let display = crate::jobs::fetch_job_display(&state.pool, "notification_agent", id).await;
+    let display = crate::queue::fetch_job_display(&state.pool, "notification_agent", id).await;
     let context = jobs::JobContext::for_entity(
         "notification_agent",
         id,

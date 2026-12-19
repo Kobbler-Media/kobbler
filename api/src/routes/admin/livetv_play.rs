@@ -111,7 +111,7 @@ fn lease_response(info: &LeaseInfo, channel_name: String) -> LeaseResponse {
 
 async fn channel_name(state: &AppState, channel_id: Uuid) -> String {
     match livetv_channels::get_by_id(&state.pool, channel_id).await {
-        Ok(Some(row)) => crate::livetv::classify::display_name(
+        Ok(Some(row)) => crate::repositories::livetv_channels::display_name(
             row.display_name.as_deref(),
             row.scan_name.as_deref(),
             row.callsign.as_deref(),

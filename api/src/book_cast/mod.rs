@@ -3,7 +3,6 @@
 //! batches, voiced once the cast is vetted.
 
 pub mod bible;
-pub mod carry;
 pub mod chapters;
 pub mod duplicates;
 pub mod eta;

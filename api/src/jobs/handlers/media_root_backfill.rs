@@ -5,7 +5,7 @@
 //! directly as 'added', bypassing the scan→interpret→match pipeline.
 
 use crate::jobs::worker::JobHandler;
-use crate::jobs::{JobError, JobResult};
+use crate::queue::{JobError, JobResult};
 use crate::repositories::{media_root_files, media_roots};
 use async_trait::async_trait;
 use serde::{Deserialize, Serialize};

@@ -5,7 +5,9 @@
 //! not a message next March.
 
 use super::Result;
-use crate::chatbot::transport::Target;
+use serde::Deserialize;
+use serde::Serialize;
+
 use sqlx::{Executor, Postgres};
 use std::time::Duration;
 use time::OffsetDateTime;
@@ -530,4 +532,13 @@ where
     .await?;
 
     Ok(rows.into_iter().filter_map(Row::into_watch).collect())
+}
+
+/// Where a message goes. `space` plus `thread` is the conversation key everywhere.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Target {
+    pub transport: String,
+    pub space: String,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub thread: Option<String>,
 }

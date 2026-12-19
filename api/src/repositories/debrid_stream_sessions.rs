@@ -1,5 +1,5 @@
 use super::Result;
-use crate::streaming::loudness::TrackLoudness;
+use crate::loudness::TrackLoudness;
 use sqlx::types::Json;
 use sqlx::{Executor, Postgres};
 use uuid::Uuid;

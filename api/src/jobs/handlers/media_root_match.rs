@@ -6,10 +6,10 @@
 //! - Books: Uses ProviderRegistry (Hardcover, OpenLibrary, Google Books)
 
 use crate::jobs::worker::JobHandler;
-use crate::jobs::{JobContext, JobError, JobResult};
 use crate::media_interpreter::InterpretResult;
 use crate::metadata::similarity::{fuzzy_match, strip_punctuation};
 use crate::metadata::{MetadataQuery, ProviderRegistry};
+use crate::queue::{JobContext, JobError, JobResult};
 use crate::repositories::{
     audiobook_files, authors, book_files, book_series, books, media_root_files, media_roots,
     movies, series, tv_episode_files, tv_episodes, tv_seasons, tv_shows,
@@ -144,14 +144,15 @@ impl JobHandler for MediaRootMatchHandler {
                 "book" => "book_id",
                 _ => continue,
             };
-            let display = crate::jobs::fetch_job_display(&self.pool, entity_type, *entity_id).await;
+            let display =
+                crate::queue::fetch_job_display(&self.pool, entity_type, *entity_id).await;
             let context = JobContext::for_entity(
                 *entity_type,
                 *entity_id,
                 format!("Enriching metadata for '{}'", title),
             )
             .with_display_opt(display);
-            let _ = crate::jobs::enqueue(
+            let _ = crate::queue::enqueue(
                 &self.pool,
                 &self.nats,
                 job_type,
@@ -165,27 +166,27 @@ impl JobHandler for MediaRootMatchHandler {
         for (entity_type, entity_id, _title) in &match_result.created_entities {
             match *entity_type {
                 "book" => {
-                    crate::jobs::enqueue_book_index(&self.pool, &self.nats, *entity_id).await;
+                    crate::queue::enqueue_book_index(&self.pool, &self.nats, *entity_id).await;
                     // Also index the book's authors and series
                     if let Ok(author_ids) =
                         authors::get_book_author_ids(&self.pool, *entity_id).await
                     {
                         for author_id in author_ids {
-                            crate::jobs::enqueue_author_index(&self.pool, &self.nats, author_id)
+                            crate::queue::enqueue_author_index(&self.pool, &self.nats, author_id)
                                 .await;
                         }
                     }
                     if let Ok(Some((sid, _, _))) =
                         book_series::get_primary(&self.pool, *entity_id).await
                     {
-                        crate::jobs::enqueue_series_index(&self.pool, &self.nats, sid).await;
+                        crate::queue::enqueue_series_index(&self.pool, &self.nats, sid).await;
                     }
                 }
                 "movie" => {
-                    crate::jobs::enqueue_movie_index(&self.pool, &self.nats, *entity_id).await;
+                    crate::queue::enqueue_movie_index(&self.pool, &self.nats, *entity_id).await;
                 }
                 "tv_show" => {
-                    crate::jobs::enqueue_tv_show_index(&self.pool, &self.nats, *entity_id).await;
+                    crate::queue::enqueue_tv_show_index(&self.pool, &self.nats, *entity_id).await;
                 }
                 _ => {}
             }
@@ -193,14 +194,14 @@ impl JobHandler for MediaRootMatchHandler {
 
         // Also enqueue media_root_enrich as catch-up orchestrator
         if added > 0 {
-            let display = crate::jobs::fetch_job_display(&self.pool, "media_root", root.id).await;
+            let display = crate::queue::fetch_job_display(&self.pool, "media_root", root.id).await;
             let context = JobContext::for_entity(
                 "media_root",
                 root.id,
                 format!("Enriching metadata for '{}'", root.name),
             )
             .with_display_opt(display);
-            let _ = crate::jobs::enqueue_routine(
+            let _ = crate::queue::enqueue_routine(
                 &self.pool,
                 &self.nats,
                 "media_root_enrich",
@@ -227,14 +228,14 @@ impl JobHandler for MediaRootMatchHandler {
         // If more identified files remain, enqueue another match batch
         let remaining = media_root_files::get_identified(&self.pool, root.id, 1).await?;
         if !remaining.is_empty() {
-            let display = crate::jobs::fetch_job_display(&self.pool, "media_root", root.id).await;
+            let display = crate::queue::fetch_job_display(&self.pool, "media_root", root.id).await;
             let context = JobContext::for_entity(
                 "media_root",
                 root.id,
                 format!("Matching more files in '{}'", root.name),
             )
             .with_display_opt(display);
-            let _ = crate::jobs::enqueue_routine(
+            let _ = crate::queue::enqueue_routine(
                 &self.pool,
                 &self.nats,
                 "media_root_match",
@@ -1647,14 +1648,14 @@ async fn match_book_files(
                     }
                     // Enqueue audiobook probe if any audio files were added
                     if has_audio {
-                        let display = crate::jobs::fetch_job_display(pool, "book", book_id).await;
+                        let display = crate::queue::fetch_job_display(pool, "book", book_id).await;
                         let probe_context = JobContext::for_entity(
                             "book",
                             book_id,
                             format!("Probing audiobook '{}'", top.title),
                         )
                         .with_display_opt(display);
-                        let _ = crate::jobs::enqueue(
+                        let _ = crate::queue::enqueue(
                             pool,
                             nats,
                             "audiobook_probe",
@@ -2228,10 +2229,10 @@ async fn enqueue_media_probe(pool: &PgPool, nats: &Publisher, file_id: Uuid, med
     } else {
         "tv_episode_file"
     };
-    let display = crate::jobs::fetch_job_display(pool, entity_type, file_id).await;
+    let display = crate::queue::fetch_job_display(pool, entity_type, file_id).await;
     let context = JobContext::for_entity(entity_type, file_id, "Probing media file".to_string())
         .with_display_opt(display);
-    let _ = crate::jobs::enqueue(
+    let _ = crate::queue::enqueue(
         pool,
         nats,
         "media_probe",

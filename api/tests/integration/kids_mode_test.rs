@@ -426,7 +426,7 @@ async fn kids_search_filter_drops_blocked_titles() {
         ],
     };
 
-    api::kids::filter_search(&server.pool, &mut response)
+    api::search::kids::filter_search(&server.pool, &mut response)
         .await
         .unwrap();
 

@@ -10,7 +10,8 @@
 //! Optionally chains to orphan_cleanup for filesystem cleanup.
 
 use crate::jobs::worker::JobHandler;
-use crate::jobs::{self, JobContext, JobError, JobResult};
+use crate::queue as jobs;
+use crate::queue::{JobContext, JobError, JobResult};
 use crate::repositories::{
     authors, books, genres, movies, people, playback_tokens, series, tv_shows, wanted_attempts,
 };

@@ -2,7 +2,8 @@ use serde::Deserialize;
 use serde_json::{Value, json};
 
 use super::bible::spread;
-use super::chapters::{self, same_name};
+use super::chapters;
+use crate::cast_rules::carry::same_name;
 use crate::repositories::book_cast_vetting::VettingCharacter;
 use crate::repositories::book_casts::CastChapter;
 

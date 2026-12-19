@@ -4,7 +4,7 @@
 //! `iptv_sync` jobs for any that are overdue for a sync.
 
 use crate::jobs::worker::JobHandler;
-use crate::jobs::{JobError, JobResult};
+use crate::queue::{JobError, JobResult};
 use crate::repositories::iptv_providers;
 use async_trait::async_trait;
 use nats_jobs::Publisher;

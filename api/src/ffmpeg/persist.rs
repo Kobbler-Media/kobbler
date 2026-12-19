@@ -4,6 +4,7 @@
 //! and the media_probe background job to populate video metadata and track records.
 
 use crate::ffmpeg::probe::{self, ChapterInfo, ProbeResult};
+use crate::media_types::ChapterSkipSegment;
 use crate::repositories::{
     audio_tracks, episode_skip_segments, movie_files, movie_skip_segments, subtitle_tracks,
     tv_episode_files, video_chapters,
@@ -259,14 +260,6 @@ async fn persist_chapters(
     {
         warn!(error = %e, "Failed to insert video chapters from ffprobe");
     }
-}
-
-/// A skip segment detected from chapter titles.
-#[derive(Debug, Clone, serde::Serialize, serde::Deserialize)]
-pub struct ChapterSkipSegment {
-    pub segment_type: String,
-    pub start_seconds: f64,
-    pub end_seconds: f64,
 }
 
 /// What a file's chapter titles mark for detection to fall back on. A movie keeps only

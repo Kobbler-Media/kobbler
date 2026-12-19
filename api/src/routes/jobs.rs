@@ -1,7 +1,8 @@
 //! Job queue API routes.
 
 use crate::AppState;
-use crate::jobs::{self, JobStatusRow};
+use crate::queue as jobs;
+use crate::queue::JobStatusRow;
 use crate::routes::AuthUser;
 use axum::Json;
 use axum::extract::{Path, Query, State};
@@ -295,7 +296,7 @@ pub async fn retry_job(
 
     // Build context from original job, updating description to indicate retry
     let display = match (&job.entity_type, job.entity_id) {
-        (Some(et), Some(eid)) => crate::jobs::fetch_job_display(&state.pool, et, eid).await,
+        (Some(et), Some(eid)) => crate::queue::fetch_job_display(&state.pool, et, eid).await,
         _ => job.display.clone(),
     };
     let context = nats_jobs::JobContext {

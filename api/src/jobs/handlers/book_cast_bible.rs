@@ -15,11 +15,12 @@ use uuid::Uuid;
 
 use super::book_cast_stage::{self, Next, job_error, superseded};
 use super::progress::{JobEvents, Progress};
-use crate::book_cast::chapters::{self, CharacterNote, is_nobody, same_name};
+use crate::book_cast::chapters::{self, CharacterNote, is_nobody};
 use crate::book_cast::resolve::Speaker;
 use crate::book_cast::{LLM_RETRY, POOL_BELOW, bible, llm, resolve};
-use crate::jobs::JobResult;
+use crate::cast_rules::carry::same_name;
 use crate::jobs::worker::JobHandler;
+use crate::queue::JobResult;
 use crate::repositories::book_casts::{self, CastState, NewCharacter, Reattribution, Run};
 use crate::repositories::ebook_segments;
 use crate::runtime_config::RuntimeConfigManager;

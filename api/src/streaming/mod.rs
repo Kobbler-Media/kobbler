@@ -15,7 +15,6 @@ pub mod download_meter;
 pub mod failure_reason;
 pub mod feed;
 pub mod language;
-pub mod loudness;
 pub mod mpegts;
 pub mod offline_export;
 pub mod persist;

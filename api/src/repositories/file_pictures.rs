@@ -1,8 +1,8 @@
 //! The picture area `media_cache::picture_area` finds inside movie and episode files.
 
 use super::Result;
-use crate::media_cache::picture_area::PictureArea;
-use crate::streaming::session::MediaType;
+use crate::media_types::MediaType;
+use crate::media_types::PictureArea;
 use sqlx::PgPool;
 use uuid::Uuid;
 

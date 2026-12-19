@@ -13,7 +13,7 @@ use tracing::info;
 use uuid::Uuid;
 
 use crate::jobs::worker::JobHandler;
-use crate::jobs::{JobError, JobResult};
+use crate::queue::{JobError, JobResult};
 use crate::repositories::metadata_providers;
 use crate::repositories::provider_reconcile::{self as repo, EntityKind};
 use crate::tracking::HardcoverAuthorProvider;

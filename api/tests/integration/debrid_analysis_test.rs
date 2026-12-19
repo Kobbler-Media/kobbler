@@ -686,12 +686,12 @@ fn stage_movie_cache(dir: &Path) {
     .unwrap();
 }
 
-fn end_credits_chapters() -> Vec<api::routes::admin::streaming::ChapterResponse> {
+fn end_credits_chapters() -> Vec<api::media_types::ChapterResponse> {
     [("Movie", 0.0, 5500.0), ("End Credits", 5500.0, MOVIE_SECS)]
         .into_iter()
         .enumerate()
         .map(
-            |(n, (title, start, end))| api::routes::admin::streaming::ChapterResponse {
+            |(n, (title, start, end))| api::media_types::ChapterResponse {
                 index: n as i32,
                 title: Some(title.to_string()),
                 start_seconds: start,

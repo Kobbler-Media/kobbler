@@ -14,6 +14,7 @@ pub mod bluray;
 pub mod book_cast;
 pub mod book_cast_render;
 pub mod book_cast_vetting;
+pub mod cast_rules;
 pub mod chatbot;
 pub mod config;
 pub mod convert;
@@ -47,19 +48,25 @@ pub mod kobo_handler;
 pub mod library_delete;
 pub mod library_edits;
 pub mod livetv;
+pub mod loudness;
 pub mod media_cache;
 pub mod media_interpreter;
 pub mod media_root_identity;
 pub mod media_root_naming;
 pub mod media_root_resolve;
+pub mod media_types;
 pub mod metadata;
 pub mod nas_health;
 pub mod nats;
+pub mod notification_prefs;
+pub mod notification_types;
 pub mod notifications;
 pub mod plex_sync;
 pub mod process;
+pub mod queue;
 pub mod rate_limit;
 pub mod reader_pack;
+pub mod release_dates;
 pub mod repositories;
 pub mod routes;
 pub mod runtime_config;
@@ -92,6 +99,7 @@ pub mod watchdog;
 pub mod watcher;
 pub mod xml_text;
 
+use crate::events::IngestQueueEvent;
 pub use config::Config;
 pub use db::DbPool;
 pub use events::LibraryEvent;
@@ -153,9 +161,9 @@ pub struct AppState {
     pub config: Arc<Config>,
     pub runtime_config: RuntimeConfigManager,
     pub library_events: broadcast::Sender<events::LibraryEvent>,
-    pub job_events: broadcast::Sender<jobs::JobEvent>,
+    pub job_events: broadcast::Sender<crate::queue::JobEvent>,
     pub ingest_queue_events: broadcast::Sender<IngestQueueEvent>,
-    pub nats: nats::NatsState,
+    pub nats: crate::queue::connection::NatsState,
     pub search: Arc<dyn search::SearchBackend>,
     pub playback_sessions: Arc<dashmap::DashMap<uuid::Uuid, streaming::session::PlaybackSession>>,
     pub cue_trim_cache: Arc<ffmpeg::mkv_cue_cache::CueTrimCache>,
@@ -200,17 +208,10 @@ pub struct AppState {
     pub initial_scan_complete: Arc<AtomicBool>,
     /// Per-media-root concurrency gate for heavy NAS IO (thumbnails, skip detect,
     /// extract). Configured via `media_roots.max_concurrent_io`.
-    pub media_root_io_gate: jobs::MediaRootIoGate,
+    pub media_root_io_gate: crate::queue::MediaRootIoGate,
     /// Optional CIFS contention monitor. Always-on struct, but only polls when
     /// `config.nas_health_monitoring` is true.
     pub nas_health: nas_health::NasHealthMonitor,
-}
-
-/// Event emitted when ingest queue items change status.
-#[derive(Debug, Clone, serde::Serialize)]
-pub struct IngestQueueEvent {
-    pub item_id: uuid::Uuid,
-    pub status: String,
 }
 
 /// Create the API router with the given state.
@@ -2469,7 +2470,7 @@ pub fn create_router(state: AppState) -> Router {
         )
         .layer(axum::middleware::from_fn_with_state(
             state.clone(),
-            kids::deny_kids_surfaces,
+            crate::routes::kids_guard::deny_kids_surfaces,
         ))
         .layer(axum::middleware::from_fn_with_state(
             state.clone(),
@@ -2584,7 +2585,7 @@ pub fn create_app_state(
     pool: DbPool,
     config: Config,
     runtime_config: RuntimeConfigManager,
-    nats_state: nats::NatsState,
+    nats_state: crate::queue::connection::NatsState,
     search_backend: Arc<dyn search::SearchBackend>,
     hw_accel: ffmpeg::detect::HwAccel,
     encoder_caps: ffmpeg::detect::EncoderCaps,
@@ -2676,7 +2677,7 @@ pub fn create_app_state(
         lock
     };
     let livetv_pool = pool.clone();
-    let media_root_io_gate = jobs::MediaRootIoGate::new(pool.clone());
+    let media_root_io_gate = crate::queue::MediaRootIoGate::new(pool.clone());
     let nas_health_monitor = nas_health::NasHealthMonitor::new();
     nas_health_monitor.clone().spawn(
         config.nas_health_monitoring,

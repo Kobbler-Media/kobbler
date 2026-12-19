@@ -278,7 +278,7 @@ pub async fn update_user(
         .map(|z| Some(z.trim()).filter(|z| !z.is_empty()));
     // An unparseable zone is refused rather than stored — see `Zone::parse`.
     if let Some(Some(name)) = timezone
-        && let Err(e) = crate::notifications::prefs::Zone::parse(name)
+        && let Err(e) = crate::notification_prefs::Zone::parse(name)
     {
         return (StatusCode::BAD_REQUEST, e.to_string()).into_response();
     }

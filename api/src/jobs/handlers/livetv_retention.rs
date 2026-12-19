@@ -1,7 +1,7 @@
 use crate::AppState;
-use crate::jobs::JobResult;
 use crate::jobs::worker::JobHandler;
 use crate::livetv::{recorder, retention};
+use crate::queue::JobResult;
 use crate::repositories::{
     livetv_ad_fingerprints, livetv_recordings, movie_files, tv_episode_files,
 };

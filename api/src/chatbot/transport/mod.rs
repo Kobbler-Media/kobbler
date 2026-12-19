@@ -11,6 +11,7 @@ pub mod google_chat;
 pub mod turn;
 pub mod web;
 
+use crate::repositories::chat_watches::Target;
 use std::collections::HashMap;
 
 use async_trait::async_trait;
@@ -82,15 +83,6 @@ pub enum ChatError {
     NotConfigured(String),
     #[error("transport request failed: {0}")]
     Transport(String),
-}
-
-/// Where a message goes. `space` plus `thread` is the conversation key everywhere.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
-pub struct Target {
-    pub transport: String,
-    pub space: String,
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub thread: Option<String>,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]

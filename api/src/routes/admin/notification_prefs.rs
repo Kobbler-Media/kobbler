@@ -1,6 +1,6 @@
 //! The current user's chat notification preferences.
 //!
-//! Everything here goes through [`crate::notifications::prefs`], the same entry
+//! Everything here goes through [`crate::notification_prefs`], the same entry
 //! the `set_notification_prefs` chat tool uses. Two implementations of "is she
 //! muted" is how the bot ends up talking at 2 am, so this module owns no
 //! preference logic of its own — it is a view over [`prefs::apply`].
@@ -12,14 +12,10 @@ use axum::{Json, extract::State, http::StatusCode, response::IntoResponse};
 use serde::Serialize;
 use time::OffsetDateTime;
 
-use crate::{
-    AppState,
-    notifications::{
-        NotificationTrigger,
-        prefs::{self, PrefUpdate, PrefsError, SetNotificationPrefs, Zone},
-    },
-    routes::AuthUser,
-};
+use crate::notification_prefs::{PrefUpdate, PrefsError, SetNotificationPrefs, Zone};
+use crate::notifications::NotificationTrigger;
+use crate::routes::AuthUser;
+use crate::{AppState, notification_prefs as prefs};
 
 #[derive(Debug, Serialize)]
 pub struct NotificationPrefsResponse {

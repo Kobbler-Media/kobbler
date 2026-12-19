@@ -1,10 +1,11 @@
 //! A disc's first look: which titles it has, what they are, and the probe of
 //! the one that plays as the movie.
 
-use super::classify::{self, TitleKind};
+use super::classify;
 use super::thediscdb;
 use crate::ffmpeg::probe::ProbeResult;
 use crate::repositories::disc_titles;
+use crate::repositories::disc_titles::TitleKind;
 use sqlx::PgPool;
 use std::path::Path;
 use tracing::{info, warn};

@@ -2,8 +2,8 @@
 //!
 //! Periodically fetches user's book data from sync providers and updates local state.
 
-use crate::jobs::JobError;
 use crate::jobs::worker::JobHandler;
+use crate::queue::JobError;
 use crate::repositories::{devices, reading_states, user_sync_providers};
 use crate::sync_providers::SyncProviderRegistry;
 use async_trait::async_trait;

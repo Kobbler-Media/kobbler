@@ -456,8 +456,8 @@ impl Tool {
             // `notifications::prefs`'s vocabulary, and a second copy of the enum
             // is how the tool starts accepting words the logic cannot apply.
             Tool::SetNotificationPrefs => (
-                crate::notifications::prefs::tool_description(),
-                crate::notifications::prefs::tool_parameters(),
+                crate::notification_prefs::tool_description(),
+                crate::notification_prefs::tool_parameters(),
             ),
             Tool::Recommend => (
                 "Suggest something to watch or read from a mood, a vibe or a comparison: \

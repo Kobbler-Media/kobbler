@@ -23,6 +23,8 @@ use crate::images::{self, ImageEntry, endpoint_url};
 use crate::kids::Title;
 use crate::kobload::CreateDownloadRequest as KobloadDownloadRequest;
 use crate::library_delete::{FileFate, Outcome, delete_title};
+use crate::release_dates;
+use crate::release_dates::RegionalReleaseDates;
 use crate::repositories::storage_usage::{LibraryKind, StorageUsage};
 use crate::repositories::{
     PaginationDirection, audio_tracks, external_subtitles, listed_lengths, media_roots,
@@ -35,7 +37,6 @@ use crate::routes::library::list_page::ListPage;
 use crate::routes::library::types::PaginatedResponse;
 use crate::routes::{AuthUser, PlaybackAuth};
 use crate::streaming::language::{Named, named};
-use crate::video_metadata::release_dates::{self, RegionalReleaseDates};
 
 // =============================================================================
 // Error Type
@@ -997,14 +998,14 @@ pub async fn add_movie_file(
     crate::repositories::cleanup_replaced_files(&replaced).await;
 
     // Enqueue media probe job to populate video metadata via ffprobe
-    let probe_display = crate::jobs::fetch_job_display(&state.pool, "movie_file", file_id).await;
-    let probe_context = crate::jobs::JobContext::for_entity(
+    let probe_display = crate::queue::fetch_job_display(&state.pool, "movie_file", file_id).await;
+    let probe_context = crate::queue::JobContext::for_entity(
         "movie_file",
         file_id,
         "Probing media file".to_string(),
     )
     .with_display_opt(probe_display);
-    let _ = crate::jobs::enqueue(
+    let _ = crate::queue::enqueue(
         &state.pool,
         state.nats.publisher(),
         "media_probe",
@@ -1269,7 +1270,7 @@ pub async fn update_watch_state(
         .map_err(|e| AppError::Internal(format!("Failed to update watch state: {e}")))?;
 
     // Re-index movie in search (watched/rating changed)
-    crate::jobs::enqueue_movie_index(&state.pool, state.nats.publisher(), id).await;
+    crate::queue::enqueue_movie_index(&state.pool, state.nats.publisher(), id).await;
 
     Ok(Json(json!({ "id": ws_id })))
 }
@@ -1316,7 +1317,7 @@ pub async fn update_position(
         let _ = movie_watch_states::upsert(&state.pool, input).await;
 
         // Re-index movie in search
-        crate::jobs::enqueue_movie_index(&state.pool, state.nats.publisher(), id).await;
+        crate::queue::enqueue_movie_index(&state.pool, state.nats.publisher(), id).await;
     } else if extent.is_some() {
         // Seeking back out of the ending: if auto-watched, reset to unwatched so it
         // re-appears in dashboard "in progress".
@@ -1333,7 +1334,7 @@ pub async fn update_position(
             };
             let _ = movie_watch_states::upsert(&state.pool, input).await;
 
-            crate::jobs::enqueue_movie_index(&state.pool, state.nats.publisher(), id).await;
+            crate::queue::enqueue_movie_index(&state.pool, state.nats.publisher(), id).await;
         }
     }
 
@@ -2082,7 +2083,7 @@ pub async fn run_media_analyze_movie(
         }
     };
 
-    let display = crate::jobs::fetch_job_display(&state.pool, "movie", movie_id).await;
+    let display = crate::queue::fetch_job_display(&state.pool, "movie", movie_id).await;
     let mut enqueued = 0u32;
     let mut run_ids = Vec::with_capacity(files.len());
 
@@ -2097,7 +2098,7 @@ pub async fn run_media_analyze_movie(
             triggered_by: "manual".to_string(),
             gaps_only: false,
         };
-        let analyze_ctx = crate::jobs::JobContext::for_entity(
+        let analyze_ctx = crate::queue::JobContext::for_entity(
             "movie",
             movie_id,
             "Media analyze + skip-detect".to_string(),
@@ -2105,7 +2106,7 @@ pub async fn run_media_analyze_movie(
         .with_display_opt(display.clone());
         // media_analyze embeds frames inline and chains skip_detect itself
         // once the cache is durable — don't enqueue skip_detect in parallel.
-        if let Err(e) = crate::jobs::enqueue(
+        if let Err(e) = crate::queue::enqueue(
             &state.pool,
             state.nats.publisher(),
             "media_analyze",

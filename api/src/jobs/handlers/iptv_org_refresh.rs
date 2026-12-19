@@ -6,7 +6,7 @@
 use crate::iptv::iptv_org::IptvOrgDatabase;
 use crate::iptv::normalization;
 use crate::jobs::worker::JobHandler;
-use crate::jobs::{JobError, JobResult};
+use crate::queue::{JobError, JobResult};
 use crate::repositories::{iptv_channel_aliases, iptv_channels};
 use async_trait::async_trait;
 use serde_json::{Value, json};

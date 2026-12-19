@@ -20,7 +20,8 @@ pub async fn probe_playlist(disc: &Path, playlist: i32) -> Result<ProbeResult, P
     let parsed = tokio::task::spawn_blocking(move || Disc::open(&path)?.playlist(number))
         .await
         .map_err(|e| DiscError::Io(std::io::Error::other(e)))??;
-    let probe = crate::ffmpeg::probe::probe(&super::media_input(disc, Some(playlist))).await?;
+    let probe =
+        crate::ffmpeg::probe::probe(&crate::media_types::media_input(disc, Some(playlist))).await?;
     Ok(enrich(probe, &parsed))
 }
 

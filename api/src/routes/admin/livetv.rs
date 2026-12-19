@@ -230,7 +230,7 @@ pub(crate) fn channel_response(
         kind: row.kind.clone(),
         region: row.region.clone(),
         network: row.network.clone(),
-        name: classify::display_name(
+        name: crate::repositories::livetv_channels::display_name(
             row.display_name.as_deref(),
             row.scan_name.as_deref(),
             row.callsign.as_deref(),
@@ -529,12 +529,12 @@ pub async fn delete_tuner(
 }
 
 async fn enqueue_scan(state: &AppState, tuner_id: Uuid) -> Result<Uuid, AppError> {
-    crate::jobs::enqueue(
+    crate::queue::enqueue(
         &state.pool,
         state.nats.publisher(),
         "livetv_scan",
         json!({ "tuner_id": tuner_id }),
-        crate::jobs::JobContext::for_entity("livetv_tuner", tuner_id, "Scan Live TV tuner lineup"),
+        crate::queue::JobContext::for_entity("livetv_tuner", tuner_id, "Scan Live TV tuner lineup"),
     )
     .await
     .map_err(|e| AppError::Internal(format!("Failed to enqueue scan: {e}")))
@@ -562,12 +562,12 @@ pub async fn guide_sync_tuner(
     if livetv_tuners::get_by_id(&state.pool, id).await?.is_none() {
         return Err(AppError::NotFound("Tuner not found".to_string()));
     }
-    let job_id = crate::jobs::enqueue(
+    let job_id = crate::queue::enqueue(
         &state.pool,
         state.nats.publisher(),
         "livetv_guide_sync",
         json!({ "tuner_id": id }),
-        crate::jobs::JobContext::for_entity("livetv_tuner", id, "Sync Live TV guide"),
+        crate::queue::JobContext::for_entity("livetv_tuner", id, "Sync Live TV guide"),
     )
     .await
     .map_err(|e| AppError::Internal(format!("Failed to enqueue guide sync: {e}")))?;

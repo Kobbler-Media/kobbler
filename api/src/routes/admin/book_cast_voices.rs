@@ -15,7 +15,7 @@ use crate::AppState;
 use crate::book_cast_vetting::error::{PRESET_GONE, VettingError};
 use crate::book_cast_vetting::steps::{self, Step};
 use crate::book_cast_vetting::takes::{self, ApproveRequest, TakeRequest};
-use crate::book_cast_vetting::{self, auditions, clips, seed};
+use crate::book_cast_vetting::{auditions, clips, seed};
 use crate::jobs::handlers::APPROVE_JOB;
 use crate::repositories::book_cast_vetting::{self as vetting, VettingCharacter};
 use crate::repositories::book_casts::BookCast;
@@ -219,7 +219,7 @@ pub async fn approve_all(
         Ok(None) => {}
         Err(e) => return internal(e),
     }
-    match crate::jobs::enqueue_book_cast(&state.pool, state.nats.publisher(), APPROVE_JOB, book_id)
+    match crate::queue::enqueue_book_cast(&state.pool, state.nats.publisher(), APPROVE_JOB, book_id)
         .await
     {
         Ok(job_id) => (
@@ -368,7 +368,7 @@ pub async fn add_voice_change(
         .as_array()
         .cloned()
         .unwrap_or_default();
-    if book_cast_vetting::arc_steps(&character.bible)
+    if crate::cast_rules::seeding::arc_steps(&character.bible)
         .iter()
         .any(|(from, _)| *from == req.from_chapter)
     {

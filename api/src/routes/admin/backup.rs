@@ -12,7 +12,8 @@ use serde::{Deserialize, Serialize};
 use std::path::Path as StdPath;
 use time::OffsetDateTime;
 
-use crate::jobs::{self, JobContext};
+use crate::queue as jobs;
+use crate::queue::JobContext;
 use crate::repositories;
 use crate::routes::AuthUser;
 use crate::{AppState, backup};

@@ -59,12 +59,12 @@ pub async fn update_config(
                     true => "Building summary and artwork vectors for semantic search",
                     false => "Removing semantic search vectors",
                 };
-                if let Err(e) = crate::jobs::enqueue(
+                if let Err(e) = crate::queue::enqueue(
                     &state.pool,
                     state.nats.publisher(),
                     crate::jobs::handlers::search_vectors::JOB_TYPE,
                     serde_json::json!({}),
-                    crate::jobs::JobContext::new(description),
+                    crate::queue::JobContext::new(description),
                 )
                 .await
                 {

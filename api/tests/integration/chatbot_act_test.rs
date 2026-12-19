@@ -442,11 +442,11 @@ fn the_prefs_schema_is_the_one_the_prefs_module_publishes() {
     let schema = Tool::SetNotificationPrefs.schema();
     assert_eq!(
         schema["function"]["parameters"],
-        api::notifications::prefs::tool_parameters()
+        api::notification_prefs::tool_parameters()
     );
     assert_eq!(
         schema["function"]["description"],
-        json!(api::notifications::prefs::tool_description())
+        json!(api::notification_prefs::tool_description())
     );
 }
 

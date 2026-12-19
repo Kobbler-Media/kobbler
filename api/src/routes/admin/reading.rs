@@ -336,7 +336,7 @@ pub async fn update_reading_data(
     }
 
     // Re-index book in search (reading_progress may have changed)
-    crate::jobs::enqueue_book_index(&state.pool, state.nats.publisher(), book_id).await;
+    crate::queue::enqueue_book_index(&state.pool, state.nats.publisher(), book_id).await;
 
     StatusCode::NO_CONTENT.into_response()
 }

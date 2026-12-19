@@ -9,13 +9,14 @@ use std::time::Duration;
 
 use crate::common::*;
 use api::chatbot::transport::{
-    Capabilities, ChatConfigField, ChatError, ChatTransport, ChatTransportInfo, Inbound,
-    OutMessage, Target,
+    Capabilities, ChatConfigField, ChatError, ChatTransport, ChatTransportInfo, Inbound, OutMessage,
 };
 use api::chatbot::watches::{Clock, TransportSource, WatchDispatcher, run_subscriber};
 use api::events::LibraryEvent;
-use api::notifications::{NotificationTrigger, prefs};
+use api::notification_prefs as prefs;
+use api::notifications::NotificationTrigger;
 use api::repositories::chat_notification_prefs::{self, ChatNotificationPrefs};
+use api::repositories::chat_watches::Target;
 use api::repositories::chat_watches::{self, EntityKind, NewWatch};
 use async_trait::async_trait;
 use axum::http::HeaderMap;

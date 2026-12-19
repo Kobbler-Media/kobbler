@@ -7,9 +7,9 @@ use tracing::info;
 use uuid::Uuid;
 
 use crate::hardcover_titles::{self, SyncPlan};
-use crate::jobs::JobResult;
 use crate::jobs::worker::JobHandler;
 use crate::metadata::hardcover::HardcoverProvider;
+use crate::queue::JobResult;
 use crate::repositories::{hardcover_titles as repo, metadata_providers};
 use crate::runtime_config::RuntimeConfigManager;
 

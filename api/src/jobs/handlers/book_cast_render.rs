@@ -19,13 +19,14 @@ use uuid::Uuid;
 
 use crate::AppState;
 use crate::book_cast_render::casting::{Casting, CastingError};
-use crate::book_cast_render::fingerprint::{self, Fingerprint};
+use crate::book_cast_render::fingerprint;
 use crate::book_cast_render::{
     Rendered, chapter, chapter_file, m4b, script, status, unapproved, work_dir,
 };
 use crate::book_cast_vetting::voice_for;
 use crate::jobs::worker::JobHandler;
-use crate::jobs::{JobError, JobResult};
+use crate::queue::{JobError, JobResult};
+use crate::repositories::book_cast_render::Fingerprint;
 use crate::repositories::book_cast_render::{self as repo, RenderedChapter};
 use crate::repositories::book_cast_vetting as vetting;
 use crate::repositories::book_casts::{self, BookCast, CastState};
@@ -176,7 +177,7 @@ impl BookCastRenderHandler {
                 repo::save_rendered(pool, book_id, &saved).await?;
                 done.insert(ch.chapter_index, duration_ms);
                 let progress = ((done.len() - kept) * 100 / (total + 1)) as i32;
-                let _ = crate::jobs::update_progress(
+                let _ = crate::queue::update_progress(
                     pool,
                     &self.state.job_events,
                     job_id,

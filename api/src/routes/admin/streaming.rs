@@ -4,6 +4,7 @@
 //! direct play with HTTP range requests. Uses Plex-style segment caching:
 //! segments are kept across seeks and served from cache when possible.
 
+use crate::media_types::ChapterResponse;
 use axum::{
     Json,
     body::Body,
@@ -25,6 +26,8 @@ use crate::ffmpeg::mkv_cue_cache::{CueTrimPolicy, patch_for_local_file, patched_
 use crate::ffmpeg::mkv_splice::IndexPatch;
 use crate::ffmpeg::transcode::{self, AudioMode, TranscodeArgs, VideoMode};
 use crate::jobs::handlers::SessionCleanupPayload;
+use crate::loudness::{PlaybackLoudness, TrackLoudness};
+use crate::media_types::MediaType;
 use crate::repositories::{
     audio_tracks, episode_skip_segments, iptv_recordings, movie_files, movie_skip_segments,
     subtitle_tracks, tv_episode_files, video_chapters,
@@ -39,12 +42,11 @@ use crate::streaming::decision::{
 };
 use crate::streaming::failure_reason;
 use crate::streaming::feed::FeedStatus;
-use crate::streaming::loudness::{PlaybackLoudness, TrackLoudness};
 use crate::streaming::persist::Progress;
 use crate::streaming::presumed_audio;
 use crate::streaming::segment_cache::SegmentCache;
 use crate::streaming::session::{
-    MediaType, PendingSegmentRequest, PlaybackSession, SessionError, SubtitleFile,
+    PendingSegmentRequest, PlaybackSession, SessionError, SubtitleFile,
 };
 use crate::streaming::subtitle;
 use crate::streaming::variant::{self, QualityVariant, VariantSpec};
@@ -245,15 +247,7 @@ pub struct SessionResponse {
     /// Where the picture sits inside the frame when the encode has bars baked in, as
     /// fractions of it: what a client keys an aspect choice on, rather than the frame.
     #[serde(skip_serializing_if = "Option::is_none")]
-    pub picture: Option<crate::media_cache::picture_area::PictureArea>,
-}
-
-#[derive(Debug, Clone, Serialize, Deserialize)]
-pub struct ChapterResponse {
-    pub index: i32,
-    pub title: Option<String>,
-    pub start_seconds: f64,
-    pub end_seconds: f64,
+    pub picture: Option<crate::media_types::PictureArea>,
 }
 
 #[derive(Debug, Clone, Serialize)]
@@ -535,7 +529,7 @@ pub(crate) async fn open_file_session(
         req.disc_playlist,
     )
     .await?;
-    let media_input = crate::bluray::media_input(&full_path, disc.map(|d| d.playlist));
+    let media_input = crate::media_types::media_input(&full_path, disc.map(|d| d.playlist));
     let main_title = disc.is_none_or(|d| d.main);
 
     // Resolve preferred audio/subtitle from language settings when the client
@@ -3088,8 +3082,8 @@ pub async fn decode_error(
             other: true,
         };
         tokio::spawn(async move {
+            use crate::media_types::MediaType;
             use crate::repositories::{movie_files, tv_episode_files};
-            use crate::streaming::session::MediaType;
             let res = match (debrid_download, media_type) {
                 // A debrid session's file_id is its own id; the range belongs to its download.
                 (Some(path), _) => {
@@ -3619,7 +3613,7 @@ pub fn audio_track_response(
         language: a.language.clone(),
         title: a.title.clone(),
         is_default,
-        loudness: crate::streaming::loudness::of_track(loudness, a.stream_index),
+        loudness: crate::loudness::of_track(loudness, a.stream_index),
     }
 }
 
@@ -4287,8 +4281,8 @@ async fn enqueue_session_cleanup(state: &AppState, dir: &std::path::Path) {
     let payload = SessionCleanupPayload {
         dir: dir.to_string_lossy().to_string(),
     };
-    let context = crate::jobs::JobContext::new("Cleaning up playback session");
-    if let Err(e) = crate::jobs::enqueue_routine(
+    let context = crate::queue::JobContext::new("Cleaning up playback session");
+    if let Err(e) = crate::queue::enqueue_routine(
         &state.pool,
         state.nats.publisher(),
         "session_cleanup",
@@ -4936,8 +4930,8 @@ pub async fn trigger_enrichment_backfill(
         media_type,
     } = body.map(|Json(b)| b).unwrap_or_default();
     let scope = media_type.map(|m| m.as_str()).unwrap_or("all media");
-    let context = crate::jobs::JobContext::new(format!("Manual media-cache backfill: {scope}"));
-    match crate::jobs::enqueue(
+    let context = crate::queue::JobContext::new(format!("Manual media-cache backfill: {scope}"));
+    match crate::queue::enqueue(
         &state.pool,
         state.nats.publisher(),
         "media_analyze_backfill",
@@ -4986,12 +4980,12 @@ pub async fn run_integrity_check(
         return e.into_response();
     }
     let req = body.map(|Json(b)| b).unwrap_or_default();
-    let context = crate::jobs::JobContext::new(if req.stamp_only {
+    let context = crate::queue::JobContext::new(if req.stamp_only {
         "Media integrity check (stamp only)"
     } else {
         "Media integrity check (deep)"
     });
-    match crate::jobs::enqueue(
+    match crate::queue::enqueue(
         &state.pool,
         state.nats.publisher(),
         "media_integrity_check",
@@ -5117,8 +5111,8 @@ pub async fn rerun_skip_detect(
     let mut queued = 0usize;
     let mut failed = 0usize;
     for (season_id, file_id) in &seasons {
-        let context = crate::jobs::JobContext::new(label.as_str());
-        if let Err(e) = crate::jobs::enqueue_routine(
+        let context = crate::queue::JobContext::new(label.as_str());
+        if let Err(e) = crate::queue::enqueue_routine(
             &state.pool,
             state.nats.publisher(),
             "skip_detect",
@@ -5142,8 +5136,8 @@ pub async fn rerun_skip_detect(
         }
     }
     for file_id in &movies {
-        let context = crate::jobs::JobContext::new(label.as_str());
-        if let Err(e) = crate::jobs::enqueue_routine(
+        let context = crate::queue::JobContext::new(label.as_str());
+        if let Err(e) = crate::queue::enqueue_routine(
             &state.pool,
             state.nats.publisher(),
             "skip_detect",

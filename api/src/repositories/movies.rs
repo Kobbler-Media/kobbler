@@ -3,7 +3,7 @@
 use super::storage_usage::{LibraryKind, StorageSort};
 use super::{PaginationDirection, Result, normalize_video_rating};
 use crate::images::ImageMap;
-use crate::video_metadata::release_dates::ReleaseDatesByRegion;
+use crate::release_dates::ReleaseDatesByRegion;
 use serde_json::Value;
 use sqlx::{Executor, PgPool, Postgres, Row};
 use time::OffsetDateTime;

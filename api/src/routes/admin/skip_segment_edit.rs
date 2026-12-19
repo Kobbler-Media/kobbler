@@ -14,12 +14,12 @@ use serde::Deserialize;
 use serde_json::json;
 use uuid::Uuid;
 
+use crate::media_types::MediaType;
 use crate::repositories::{
     episode_skip_segments, movie_files, movie_skip_segments, tv_episode_files,
 };
 use crate::routes::AuthUser;
 use crate::routes::admin::streaming::load_skip_segments;
-use crate::streaming::session::MediaType;
 use crate::{AppState, LibraryEvent};
 
 // The tables' CHECK constraints: movies have no intros or recaps.

@@ -705,11 +705,11 @@ pub async fn retry_download(
     };
 
     // Queue a new search job for this book
-    let display = crate::jobs::fetch_job_display(&state.pool, "book", book_id).await;
+    let display = crate::queue::fetch_job_display(&state.pool, "book", book_id).await;
     let context =
         nats_jobs::JobContext::for_entity("book", book_id, "Retrying download search".to_string())
             .with_display_opt(display);
-    match crate::jobs::enqueue(
+    match crate::queue::enqueue(
         &state.pool,
         state.nats.publisher(),
         "search_wanted_book",
@@ -1219,7 +1219,7 @@ pub async fn replace_file(
         "book" => {
             // `format` limits the search to the ebook, and lets it run although
             // the book may still hold its audiobook.
-            let _ = crate::jobs::enqueue(
+            let _ = crate::queue::enqueue(
                 &state.pool,
                 nats,
                 "book_want",

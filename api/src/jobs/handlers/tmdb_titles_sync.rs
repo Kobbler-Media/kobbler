@@ -6,11 +6,12 @@ use tokio_util::sync::CancellationToken;
 use tracing::{info, warn};
 use uuid::Uuid;
 
-use crate::jobs::JobResult;
 use crate::jobs::worker::JobHandler;
+use crate::queue::JobResult;
+use crate::repositories::tmdb_titles::TitleMedia;
 use crate::repositories::{tmdb_titles, video_metadata_providers};
 use crate::tmdb_titles::export::{self, ExportLimits};
-use crate::tmdb_titles::{TitleMedia, localize};
+use crate::tmdb_titles::localize;
 use crate::video_metadata::tmdb::TmdbProvider;
 
 const LOCALIZE_EVERY: Duration = Duration::days(7);

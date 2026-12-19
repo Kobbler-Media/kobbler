@@ -10,8 +10,8 @@ use crate::LibraryEvent;
 use crate::images::ImageEntry;
 use crate::jobs::handlers::auto_want;
 use crate::jobs::worker::JobHandler;
-use crate::jobs::{JobError, JobResult};
 use crate::kobload::KobloadClient;
+use crate::queue::{JobError, JobResult};
 use crate::repositories::{listed_lengths, tv_episodes, tv_seasons, tv_shows};
 use crate::runtime_config::RuntimeConfigManager;
 use crate::video_metadata::{

@@ -13,7 +13,7 @@ use uuid::Uuid;
 
 use super::editions::{self, Action, EditionFile, Plan, Release, Sibling};
 use super::probe::{self, AudioProbeResult};
-use crate::jobs::JobContext;
+use crate::queue::JobContext;
 use crate::repositories::Result;
 use crate::repositories::audiobook_editions::{self, AudioPosition};
 use crate::repositories::{audiobook_files, audiobook_transcripts, books};
@@ -316,13 +316,13 @@ pub async fn follow_up(
     settled: &Settled,
     job_type: &str,
 ) {
-    crate::jobs::enqueue_book_index(pool, nats, book_id).await;
+    crate::queue::enqueue_book_index(pool, nats, book_id).await;
     for book in settled.other_books() {
-        crate::jobs::enqueue_book_index(pool, nats, book).await;
+        crate::queue::enqueue_book_index(pool, nats, book).await;
         let context = JobContext::for_entity("book", book, "Settling audiobook edition")
-            .with_display_opt(crate::jobs::fetch_job_display(pool, "book", book).await);
+            .with_display_opt(crate::queue::fetch_job_display(pool, "book", book).await);
         if let Err(e) =
-            crate::jobs::enqueue(pool, nats, job_type, json!({ "book_id": book }), context).await
+            crate::queue::enqueue(pool, nats, job_type, json!({ "book_id": book }), context).await
         {
             tracing::warn!(error = %e, book_id = %book, "failed to enqueue follow-up for edition");
         }

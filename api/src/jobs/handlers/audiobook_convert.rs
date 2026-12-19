@@ -5,7 +5,7 @@
 
 use crate::audio::convert::{create_mp3z, split_to_mp3_chapters};
 use crate::jobs::worker::JobHandler;
-use crate::jobs::{JobError, JobResult};
+use crate::queue::{JobError, JobResult};
 use crate::repositories::{audiobook_chapters, book_files};
 use async_trait::async_trait;
 use serde::{Deserialize, Serialize};

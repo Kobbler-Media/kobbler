@@ -7,9 +7,10 @@ use tokio_util::sync::CancellationToken;
 use uuid::Uuid;
 
 use crate::AppState;
-use crate::download_ahead::{self, DOWNLOAD_AHEAD_JOB, NEW_EPISODE_WAIT_DAYS};
-use crate::jobs::JobResult;
+use crate::download_ahead::{self, DOWNLOAD_AHEAD_JOB};
 use crate::jobs::worker::JobHandler;
+use crate::queue::JobResult;
+use crate::repositories::dashboard::NEW_EPISODE_WAIT_DAYS;
 use crate::repositories::debrid_new_episodes;
 use crate::routes::helpers::build_kobload_client;
 

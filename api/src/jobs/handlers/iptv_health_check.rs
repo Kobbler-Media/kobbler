@@ -6,7 +6,7 @@
 
 use crate::iptv::health;
 use crate::jobs::worker::JobHandler;
-use crate::jobs::{JobError, JobResult};
+use crate::queue::{JobError, JobResult};
 use async_trait::async_trait;
 use serde_json::{Value, json};
 use sqlx::PgPool;

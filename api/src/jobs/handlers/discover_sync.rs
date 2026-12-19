@@ -10,8 +10,8 @@ use tokio_util::sync::CancellationToken;
 use tracing::{info, warn};
 use uuid::Uuid;
 
-use crate::jobs::JobResult;
 use crate::jobs::worker::JobHandler;
+use crate::queue::JobResult;
 use crate::repositories::{metadata_cache, video_metadata_providers};
 use crate::runtime_config::RuntimeConfigManager;
 use crate::video_metadata::tmdb::DiscoverQuery;

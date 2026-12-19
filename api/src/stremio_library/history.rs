@@ -1,23 +1,10 @@
 //! What a Stremio library item says has been watched. Stremio keeps a position marker per series
 //! rather than a list of episodes, so everything before the marker counts as watched.
 
-use time::OffsetDateTime;
+use crate::repositories::stremio_history::HistoryEntry;
 
 use super::client::LibraryItem;
 use super::progress::parse_video_id;
-
-#[derive(Debug, Clone)]
-pub struct HistoryEntry {
-    pub stremio_id: String,
-    pub media_type: &'static str,
-    pub name: String,
-    pub season: Option<i32>,
-    pub episode: Option<i32>,
-    pub marker_watched: bool,
-    pub watched: bool,
-    pub position_ms: i64,
-    pub last_watched: OffsetDateTime,
-}
 
 pub fn entry(item: &LibraryItem) -> Option<HistoryEntry> {
     if !item.id.starts_with("tt") {

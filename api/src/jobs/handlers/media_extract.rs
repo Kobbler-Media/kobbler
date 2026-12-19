@@ -7,7 +7,7 @@
 use crate::RuntimeConfigManager;
 use crate::ffmpeg::{mkv_cues, probe, transcode};
 use crate::jobs::worker::JobHandler;
-use crate::jobs::{JobError, JobResult, MediaRootIoGate};
+use crate::queue::{JobError, JobResult, MediaRootIoGate};
 use crate::repositories::{media_roots, movie_files, subtitle_tracks, tv_episode_files};
 use crate::streaming::subtitle;
 use crate::streaming::subtitle_insight::{WINDOW_SECS, analyse_extracted};

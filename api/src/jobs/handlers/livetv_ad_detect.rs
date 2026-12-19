@@ -7,9 +7,9 @@ use std::path::{Path, PathBuf};
 
 use crate::AppState;
 use crate::jobs::worker::JobHandler;
-use crate::jobs::{JobError, JobResult};
 use crate::livetv::ad_detect::{self, bank, blocks, teletext, vision_signal};
 use crate::livetv::recorder;
+use crate::queue::{JobError, JobResult};
 use crate::repositories::{livetv_ad_breaks, livetv_ad_fingerprints, livetv_recordings};
 use crate::skip_detect::primitives::fingerprint_match::Fingerprint;
 use async_trait::async_trait;

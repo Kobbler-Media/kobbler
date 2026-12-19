@@ -65,7 +65,7 @@ pub async fn replace_audiobook(
 
     // `format` limits the search to the audio, and lets it run although the
     // book may still hold its ebook.
-    if let Err(e) = crate::jobs::enqueue(
+    if let Err(e) = crate::queue::enqueue(
         &state.pool,
         state.nats.publisher(),
         "book_want",

@@ -214,7 +214,7 @@ async fn admin(server: &TestServer) -> Uuid {
         .unwrap()
 }
 
-async fn run_ahead(rig: &Rig, episode: Uuid) -> Result<Value, api::jobs::JobError> {
+async fn run_ahead(rig: &Rig, episode: Uuid) -> Result<Value, api::queue::JobError> {
     DebridDownloadAheadHandler::new(rig.server.app_state.clone())
         .execute(
             Uuid::now_v7(),

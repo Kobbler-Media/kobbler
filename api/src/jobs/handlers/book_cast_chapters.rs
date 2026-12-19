@@ -14,12 +14,13 @@ use uuid::Uuid;
 
 use super::book_cast_stage::{self, Next, job_error, superseded};
 use super::progress::{JobEvents, Progress};
-use crate::book_cast::chapters::{self, Chapter, CharacterNote, NOT_SPEECH, is_nobody, same_name};
+use crate::book_cast::chapters::{self, Chapter, CharacterNote, NOT_SPEECH, is_nobody};
 use crate::book_cast::quotes::{self, QuoteStyle};
 use crate::book_cast::{LLM_RETRY, WINDOW_CHARS, llm};
+use crate::cast_rules::carry::same_name;
 use crate::chatbot::llm::LlmConfig;
 use crate::jobs::worker::JobHandler;
-use crate::jobs::{JobError, JobResult};
+use crate::queue::{JobError, JobResult};
 use crate::repositories::book_casts::{self, CastChapter, CastLine, CastState, Run};
 use crate::repositories::ebook_segments;
 use crate::runtime_config::RuntimeConfigManager;

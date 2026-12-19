@@ -4,8 +4,6 @@ use time::OffsetDateTime;
 use uuid::Uuid;
 
 use super::Result;
-use crate::stremio_library::history::HistoryEntry;
-use crate::stremio_library::resolve::Identity;
 
 #[derive(Debug, Serialize)]
 pub struct HistoryRow {
@@ -389,4 +387,25 @@ async fn account_for(pool: &PgPool, user_id: Uuid) -> Result<Option<Uuid>> {
     )
     .fetch_optional(pool)
     .await?)
+}
+
+#[derive(Debug, Clone)]
+pub struct HistoryEntry {
+    pub stremio_id: String,
+    pub media_type: &'static str,
+    pub name: String,
+    pub season: Option<i32>,
+    pub episode: Option<i32>,
+    pub marker_watched: bool,
+    pub watched: bool,
+    pub position_ms: i64,
+    pub last_watched: OffsetDateTime,
+}
+
+pub struct Identity {
+    pub tmdb_id: String,
+    pub title: String,
+    pub year: Option<i32>,
+    pub poster_url: Option<String>,
+    pub content_rating: Option<String>,
 }

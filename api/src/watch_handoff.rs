@@ -16,6 +16,7 @@
 
 use crate::AppState;
 use crate::events::LibraryEvent;
+use crate::events::{HandoffEpisode, WatchProgress};
 use crate::watch_completion::PlaybackExtent;
 use serde::{Deserialize, Serialize};
 use time::OffsetDateTime;
@@ -53,40 +54,6 @@ impl PlaybackClient {
             .filter(|s| !s.is_empty())
             .map(|s| s.chars().take(MAX_LABEL_LEN).collect())
     }
-}
-
-/// Enough about an episode for a player to switch to it without asking first.
-#[derive(Debug, Clone, Serialize)]
-pub struct HandoffEpisode {
-    pub show_title: String,
-    pub title: Option<String>,
-    pub season_identifier: String,
-    pub episode_identifier: String,
-    pub still_url: Option<String>,
-    /// First available local file, or null for an episode only streamed via debrid.
-    pub file_id: Option<Uuid>,
-}
-
-/// The newest position a device saved for one show or movie.
-#[derive(Debug, Clone, Serialize)]
-pub struct WatchProgress {
-    /// `"episode"` or `"movie"`.
-    pub media_type: String,
-    pub media_id: Uuid,
-    /// The show for an episode, the movie itself for a movie. Players match on this: a
-    /// device three episodes ahead is still the same show.
-    pub scope_id: Uuid,
-    pub position_seconds: i32,
-    pub duration_seconds: Option<f64>,
-    pub watched: bool,
-    pub client_id: String,
-    pub client_label: Option<String>,
-    #[serde(with = "time::serde::rfc3339")]
-    pub saved_at: OffsetDateTime,
-    #[serde(skip_serializing_if = "Option::is_none")]
-    pub episode: Option<HandoffEpisode>,
-    #[serde(skip_serializing_if = "Option::is_none")]
-    pub movie_title: Option<String>,
 }
 
 /// Last save per (user, scope). Bounded by users × titles they have played on a

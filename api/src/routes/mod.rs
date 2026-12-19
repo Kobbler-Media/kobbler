@@ -6,6 +6,7 @@ pub(crate) mod helpers;
 pub mod ingest;
 pub mod jobs;
 pub mod jobs_concurrency;
+pub mod kids_guard;
 pub mod library;
 pub mod metadata;
 pub mod plex_webhook;

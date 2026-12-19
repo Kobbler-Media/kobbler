@@ -3,9 +3,9 @@
 //! Extracts the core "create entity + link file" logic so both the HTTP
 //! resolve routes and the NATS bulk-resolve job can call the same code.
 
-use crate::jobs::JobContext;
 use crate::media_interpreter::InterpretResult;
 use crate::media_root_identity::{candidate_identifiers, upsert_key};
+use crate::queue::JobContext;
 use crate::repositories::{
     audiobook_files, authors, book_files, books, media_root_files, movie_files, movies,
     tv_episode_files, tv_episodes, tv_seasons, tv_shows,
@@ -195,14 +195,14 @@ pub async fn resolve_tv(
     crate::repositories::cleanup_replaced_files(&replaced).await;
 
     // Enqueue media probe job to populate video metadata via ffprobe
-    let display = crate::jobs::fetch_job_display(ctx.pool, "tv_episode_file", ep_file_id).await;
+    let display = crate::queue::fetch_job_display(ctx.pool, "tv_episode_file", ep_file_id).await;
     let probe_context = JobContext::for_entity(
         "tv_episode_file",
         ep_file_id,
         "Probing media file".to_string(),
     )
     .with_display_opt(display);
-    let _ = crate::jobs::enqueue(
+    let _ = crate::queue::enqueue(
         ctx.pool,
         ctx.nats,
         "media_probe",
@@ -217,14 +217,14 @@ pub async fn resolve_tv(
     let _ = search::index_media_root_file(ctx.search, ctx.pool, file_id).await;
 
     // Enqueue enrichment and search index jobs (skip if already running)
-    if !crate::jobs::has_active_job(ctx.pool, "tv_show_enrich", "show_id", &show_id.to_string())
+    if !crate::queue::has_active_job(ctx.pool, "tv_show_enrich", "show_id", &show_id.to_string())
         .await
         .unwrap_or(false)
     {
-        let display = crate::jobs::fetch_job_display(ctx.pool, "tv_show", show_id).await;
+        let display = crate::queue::fetch_job_display(ctx.pool, "tv_show", show_id).await;
         let context = JobContext::for_entity("tv_show", show_id, format!("Enriching '{}'", title))
             .with_display_opt(display);
-        let _ = crate::jobs::enqueue(
+        let _ = crate::queue::enqueue(
             ctx.pool,
             ctx.nats,
             "tv_show_enrich",
@@ -232,7 +232,7 @@ pub async fn resolve_tv(
             context,
         )
         .await;
-        crate::jobs::enqueue_tv_show_index(ctx.pool, ctx.nats, show_id).await;
+        crate::queue::enqueue_tv_show_index(ctx.pool, ctx.nats, show_id).await;
     }
 
     Ok(ResolveOutcome {
@@ -389,7 +389,7 @@ pub async fn resolve_sport(
     };
 
     // Enqueue enrichment so TheSportsDB populates full season/episode data (skip if already running)
-    if !crate::jobs::has_active_job(
+    if !crate::queue::has_active_job(
         ctx.pool,
         "sports_league_enrich",
         "show_id",
@@ -398,11 +398,11 @@ pub async fn resolve_sport(
     .await
     .unwrap_or(false)
     {
-        let display = crate::jobs::fetch_job_display(ctx.pool, "tv_show", show_id).await;
+        let display = crate::queue::fetch_job_display(ctx.pool, "tv_show", show_id).await;
         let context =
             JobContext::for_entity("tv_show", show_id, format!("Enriching '{league_name}'"))
                 .with_display_opt(display);
-        let _ = crate::jobs::enqueue(
+        let _ = crate::queue::enqueue(
             ctx.pool,
             ctx.nats,
             "sports_league_enrich",
@@ -452,14 +452,14 @@ pub async fn resolve_sport(
     crate::repositories::cleanup_replaced_files(&replaced).await;
 
     // Enqueue media probe
-    let display = crate::jobs::fetch_job_display(ctx.pool, "tv_episode_file", ep_file_id).await;
+    let display = crate::queue::fetch_job_display(ctx.pool, "tv_episode_file", ep_file_id).await;
     let probe_context = JobContext::for_entity(
         "tv_episode_file",
         ep_file_id,
         "Probing media file".to_string(),
     )
     .with_display_opt(display);
-    let _ = crate::jobs::enqueue(
+    let _ = crate::queue::enqueue(
         ctx.pool,
         ctx.nats,
         "media_probe",
@@ -473,7 +473,7 @@ pub async fn resolve_sport(
     let _ = search::index_media_root_file(ctx.search, ctx.pool, file_id).await;
 
     // Enqueue search index for the show (skip if enrichment already running — it will reindex)
-    if !crate::jobs::has_active_job(
+    if !crate::queue::has_active_job(
         ctx.pool,
         "sports_league_enrich",
         "show_id",
@@ -482,7 +482,7 @@ pub async fn resolve_sport(
     .await
     .unwrap_or(false)
     {
-        crate::jobs::enqueue_tv_show_index(ctx.pool, ctx.nats, show_id).await;
+        crate::queue::enqueue_tv_show_index(ctx.pool, ctx.nats, show_id).await;
     }
 
     Ok(ResolveOutcome {
@@ -569,14 +569,14 @@ pub async fn resolve_movie(
     crate::repositories::cleanup_replaced_files(&replaced).await;
 
     // Enqueue media probe job to populate video metadata via ffprobe
-    let display = crate::jobs::fetch_job_display(ctx.pool, "movie_file", movie_file_id).await;
+    let display = crate::queue::fetch_job_display(ctx.pool, "movie_file", movie_file_id).await;
     let probe_context = JobContext::for_entity(
         "movie_file",
         movie_file_id,
         "Probing media file".to_string(),
     )
     .with_display_opt(display);
-    let _ = crate::jobs::enqueue(
+    let _ = crate::queue::enqueue(
         ctx.pool,
         ctx.nats,
         "media_probe",
@@ -591,14 +591,14 @@ pub async fn resolve_movie(
     let _ = search::index_media_root_file(ctx.search, ctx.pool, file_id).await;
 
     // Enqueue enrichment and search index jobs (skip if already running)
-    if !crate::jobs::has_active_job(ctx.pool, "movie_enrich", "movie_id", &movie_id.to_string())
+    if !crate::queue::has_active_job(ctx.pool, "movie_enrich", "movie_id", &movie_id.to_string())
         .await
         .unwrap_or(false)
     {
-        let display = crate::jobs::fetch_job_display(ctx.pool, "movie", movie_id).await;
+        let display = crate::queue::fetch_job_display(ctx.pool, "movie", movie_id).await;
         let context = JobContext::for_entity("movie", movie_id, format!("Enriching '{}'", title))
             .with_display_opt(display);
-        let _ = crate::jobs::enqueue(
+        let _ = crate::queue::enqueue(
             ctx.pool,
             ctx.nats,
             "movie_enrich",
@@ -606,7 +606,7 @@ pub async fn resolve_movie(
             context,
         )
         .await;
-        crate::jobs::enqueue_movie_index(ctx.pool, ctx.nats, movie_id).await;
+        crate::queue::enqueue_movie_index(ctx.pool, ctx.nats, movie_id).await;
     }
 
     Ok(ResolveOutcome {
@@ -732,7 +732,7 @@ pub async fn resolve_book(
         .await;
 
         // Enqueue probe job to extract duration, codec info, and chapters
-        crate::jobs::enqueue_audiobook_probe(ctx.pool, ctx.nats, book_id, &title).await;
+        crate::queue::enqueue_audiobook_probe(ctx.pool, ctx.nats, book_id, &title).await;
     } else {
         let file_input = book_files::BookFileInput {
             book_id,
@@ -754,14 +754,14 @@ pub async fn resolve_book(
     let _ = search::index_media_root_file(ctx.search, ctx.pool, file_id).await;
 
     // Enqueue enrichment (handles full metadata, series, covers, etc.) — skip if already running
-    if !crate::jobs::has_active_job(ctx.pool, "book_enrich", "book_id", &book_id.to_string())
+    if !crate::queue::has_active_job(ctx.pool, "book_enrich", "book_id", &book_id.to_string())
         .await
         .unwrap_or(false)
     {
-        let display = crate::jobs::fetch_job_display(ctx.pool, "book", book_id).await;
+        let display = crate::queue::fetch_job_display(ctx.pool, "book", book_id).await;
         let context = JobContext::for_entity("book", book_id, format!("Enriching '{}'", title))
             .with_display_opt(display);
-        let _ = crate::jobs::enqueue(
+        let _ = crate::queue::enqueue(
             ctx.pool,
             ctx.nats,
             "book_enrich",
@@ -769,8 +769,8 @@ pub async fn resolve_book(
             context,
         )
         .await;
-        crate::jobs::enqueue_book_index(ctx.pool, ctx.nats, book_id).await;
-        crate::jobs::enqueue_reader_pack(ctx.pool, ctx.nats, book_id).await;
+        crate::queue::enqueue_book_index(ctx.pool, ctx.nats, book_id).await;
+        crate::queue::enqueue_reader_pack(ctx.pool, ctx.nats, book_id).await;
     }
 
     Ok(ResolveOutcome {
@@ -887,10 +887,10 @@ pub async fn resolve_tv_group(
     let _ = search::batch_index_media_root_files(ctx.search, ctx.pool, &search_file_ids).await;
 
     // 5. ONE enrichment job for the whole show
-    let display = crate::jobs::fetch_job_display(ctx.pool, "tv_show", show_id).await;
+    let display = crate::queue::fetch_job_display(ctx.pool, "tv_show", show_id).await;
     let context = JobContext::for_entity("tv_show", show_id, format!("Enriching '{}'", title))
         .with_display_opt(display);
-    let _ = crate::jobs::enqueue(
+    let _ = crate::queue::enqueue(
         ctx.pool,
         ctx.nats,
         "tv_show_enrich",
@@ -898,7 +898,7 @@ pub async fn resolve_tv_group(
         context,
     )
     .await;
-    crate::jobs::enqueue_tv_show_index(ctx.pool, ctx.nats, show_id).await;
+    crate::queue::enqueue_tv_show_index(ctx.pool, ctx.nats, show_id).await;
 
     results
 }
@@ -1003,14 +1003,14 @@ async fn resolve_tv_file_in_group(
     crate::repositories::cleanup_replaced_files(&replaced).await;
 
     // Enqueue probe immediately so probes start while we're still processing
-    let display = crate::jobs::fetch_job_display(ctx.pool, "tv_episode_file", ep_file_id).await;
+    let display = crate::queue::fetch_job_display(ctx.pool, "tv_episode_file", ep_file_id).await;
     let probe_context = JobContext::for_entity(
         "tv_episode_file",
         ep_file_id,
         "Probing media file".to_string(),
     )
     .with_display_opt(display);
-    let _ = crate::jobs::enqueue(
+    let _ = crate::queue::enqueue(
         ctx.pool,
         ctx.nats,
         "media_probe",
@@ -1128,10 +1128,10 @@ pub async fn resolve_sport_group(
     let _ = search::batch_index_media_root_files(ctx.search, ctx.pool, &search_file_ids).await;
 
     // 5. ONE enrichment job
-    let display = crate::jobs::fetch_job_display(ctx.pool, "tv_show", show_id).await;
+    let display = crate::queue::fetch_job_display(ctx.pool, "tv_show", show_id).await;
     let context = JobContext::for_entity("tv_show", show_id, format!("Enriching '{league_name}'"))
         .with_display_opt(display);
-    let _ = crate::jobs::enqueue(
+    let _ = crate::queue::enqueue(
         ctx.pool,
         ctx.nats,
         "sports_league_enrich",
@@ -1290,14 +1290,14 @@ async fn resolve_sport_file_in_group(
     crate::repositories::cleanup_replaced_files(&replaced).await;
 
     // Enqueue probe
-    let display = crate::jobs::fetch_job_display(ctx.pool, "tv_episode_file", ep_file_id).await;
+    let display = crate::queue::fetch_job_display(ctx.pool, "tv_episode_file", ep_file_id).await;
     let probe_context = JobContext::for_entity(
         "tv_episode_file",
         ep_file_id,
         "Probing media file".to_string(),
     )
     .with_display_opt(display);
-    let _ = crate::jobs::enqueue(
+    let _ = crate::queue::enqueue(
         ctx.pool,
         ctx.nats,
         "media_probe",
@@ -1412,14 +1412,14 @@ pub async fn resolve_movie_group(
 
                 // Enqueue probe
                 let display =
-                    crate::jobs::fetch_job_display(ctx.pool, "movie_file", movie_file_id).await;
+                    crate::queue::fetch_job_display(ctx.pool, "movie_file", movie_file_id).await;
                 let probe_context = JobContext::for_entity(
                     "movie_file",
                     movie_file_id,
                     "Probing media file".to_string(),
                 )
                 .with_display_opt(display);
-                let _ = crate::jobs::enqueue(
+                let _ = crate::queue::enqueue(
                     ctx.pool,
                     ctx.nats,
                     "media_probe",
@@ -1454,10 +1454,10 @@ pub async fn resolve_movie_group(
     let _ = search::batch_index_media_root_files(ctx.search, ctx.pool, &search_file_ids).await;
 
     // 4. ONE enrichment job
-    let display = crate::jobs::fetch_job_display(ctx.pool, "movie", movie_id).await;
+    let display = crate::queue::fetch_job_display(ctx.pool, "movie", movie_id).await;
     let context = JobContext::for_entity("movie", movie_id, format!("Enriching '{}'", title))
         .with_display_opt(display);
-    let _ = crate::jobs::enqueue(
+    let _ = crate::queue::enqueue(
         ctx.pool,
         ctx.nats,
         "movie_enrich",
@@ -1465,7 +1465,7 @@ pub async fn resolve_movie_group(
         context,
     )
     .await;
-    crate::jobs::enqueue_movie_index(ctx.pool, ctx.nats, movie_id).await;
+    crate::queue::enqueue_movie_index(ctx.pool, ctx.nats, movie_id).await;
 
     results
 }
@@ -1676,17 +1676,17 @@ pub async fn resolve_book_group(
         tracing::warn!(book_id = %book_id, error = %e, "Failed to reindex audiobook file order");
     }
     if has_audio {
-        crate::jobs::enqueue_audiobook_probe(ctx.pool, ctx.nats, book_id, &title).await;
+        crate::queue::enqueue_audiobook_probe(ctx.pool, ctx.nats, book_id, &title).await;
     }
 
     // 5. Auto-sync entitlements ONCE
     crate::auto_sync::create_auto_sync_entitlements(ctx.pool, ctx.nats, book_id).await;
 
     // 6. ONE enrichment job
-    let display = crate::jobs::fetch_job_display(ctx.pool, "book", book_id).await;
+    let display = crate::queue::fetch_job_display(ctx.pool, "book", book_id).await;
     let context = JobContext::for_entity("book", book_id, format!("Enriching '{}'", title))
         .with_display_opt(display);
-    let _ = crate::jobs::enqueue(
+    let _ = crate::queue::enqueue(
         ctx.pool,
         ctx.nats,
         "book_enrich",
@@ -1694,8 +1694,8 @@ pub async fn resolve_book_group(
         context,
     )
     .await;
-    crate::jobs::enqueue_book_index(ctx.pool, ctx.nats, book_id).await;
-    crate::jobs::enqueue_reader_pack(ctx.pool, ctx.nats, book_id).await;
+    crate::queue::enqueue_book_index(ctx.pool, ctx.nats, book_id).await;
+    crate::queue::enqueue_reader_pack(ctx.pool, ctx.nats, book_id).await;
 
     results
 }
@@ -1770,7 +1770,7 @@ async fn link_to_book(
         )
         .await;
 
-        crate::jobs::enqueue_audiobook_probe(ctx.pool, ctx.nats, book_id, &title).await;
+        crate::queue::enqueue_audiobook_probe(ctx.pool, ctx.nats, book_id, &title).await;
     } else {
         let file_input = book_files::BookFileInput {
             book_id,
@@ -1790,8 +1790,8 @@ async fn link_to_book(
     let _ = media_root_files::set_added(ctx.pool, file_id, "book", book_id).await;
     // Sidecars written by enrichment job after full metadata is available
     let _ = search::index_media_root_file(ctx.search, ctx.pool, file_id).await;
-    crate::jobs::enqueue_book_index(ctx.pool, ctx.nats, book_id).await;
-    crate::jobs::enqueue_reader_pack(ctx.pool, ctx.nats, book_id).await;
+    crate::queue::enqueue_book_index(ctx.pool, ctx.nats, book_id).await;
+    crate::queue::enqueue_reader_pack(ctx.pool, ctx.nats, book_id).await;
 
     Ok(ResolveOutcome {
         entity_type: "book".to_string(),
@@ -1862,14 +1862,14 @@ async fn link_to_movie(
     crate::repositories::cleanup_replaced_files(&replaced).await;
 
     // Enqueue media probe
-    let display = crate::jobs::fetch_job_display(ctx.pool, "movie_file", movie_file_id).await;
+    let display = crate::queue::fetch_job_display(ctx.pool, "movie_file", movie_file_id).await;
     let probe_context = JobContext::for_entity(
         "movie_file",
         movie_file_id,
         "Probing media file".to_string(),
     )
     .with_display_opt(display);
-    let _ = crate::jobs::enqueue(
+    let _ = crate::queue::enqueue(
         ctx.pool,
         ctx.nats,
         "media_probe",
@@ -1882,7 +1882,7 @@ async fn link_to_movie(
     let _ = media_root_files::set_added(ctx.pool, file_id, "movie", movie_id).await;
     // Sidecars written by enrichment job after full metadata is available
     let _ = search::index_media_root_file(ctx.search, ctx.pool, file_id).await;
-    crate::jobs::enqueue_movie_index(ctx.pool, ctx.nats, movie_id).await;
+    crate::queue::enqueue_movie_index(ctx.pool, ctx.nats, movie_id).await;
 
     Ok(ResolveOutcome {
         entity_type: "movie".to_string(),
@@ -1945,14 +1945,14 @@ async fn link_to_tv_episode(
     crate::repositories::cleanup_replaced_files(&replaced).await;
 
     // Enqueue media probe
-    let display = crate::jobs::fetch_job_display(ctx.pool, "tv_episode_file", ep_file_id).await;
+    let display = crate::queue::fetch_job_display(ctx.pool, "tv_episode_file", ep_file_id).await;
     let probe_context = JobContext::for_entity(
         "tv_episode_file",
         ep_file_id,
         "Probing media file".to_string(),
     )
     .with_display_opt(display);
-    let _ = crate::jobs::enqueue(
+    let _ = crate::queue::enqueue(
         ctx.pool,
         ctx.nats,
         "media_probe",

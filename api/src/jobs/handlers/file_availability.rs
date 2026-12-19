@@ -2,8 +2,8 @@
 //!
 //! Checks if book files exist on disk and updates their availability status.
 
-use crate::jobs::JobError;
 use crate::jobs::worker::JobHandler;
+use crate::queue::JobError;
 use crate::repositories::{audiobook_files, book_files};
 use async_trait::async_trait;
 use serde::{Deserialize, Serialize};

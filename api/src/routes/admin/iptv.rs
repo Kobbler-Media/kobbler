@@ -885,12 +885,12 @@ pub async fn sync_provider(
         .map_err(|e| AppError::Internal(e.to_string()))?
         .ok_or_else(|| AppError::NotFound(format!("Provider {id} not found")))?;
 
-    let context = crate::jobs::JobContext::for_entity(
+    let context = crate::queue::JobContext::for_entity(
         "iptv_provider",
         id,
         format!("Syncing IPTV provider: {}", provider.name),
     );
-    match crate::jobs::enqueue(
+    match crate::queue::enqueue(
         &state.pool,
         state.nats.publisher(),
         "iptv_sync",
@@ -1199,8 +1199,8 @@ pub async fn cleanup_channels(
 ) -> Result<impl IntoResponse, AppError> {
     require_admin(&user)?;
 
-    let context = crate::jobs::JobContext::new("Cleaning up orphaned IPTV channels");
-    match crate::jobs::enqueue(
+    let context = crate::queue::JobContext::new("Cleaning up orphaned IPTV channels");
+    match crate::queue::enqueue(
         &state.pool,
         state.nats.publisher(),
         "iptv_channel_cleanup",
@@ -1226,8 +1226,8 @@ pub async fn rematch_channels(
     require_contributor(&user)?;
 
     let context =
-        crate::jobs::JobContext::new("Re-matching IPTV channels against provider streams");
-    match crate::jobs::enqueue(
+        crate::queue::JobContext::new("Re-matching IPTV channels against provider streams");
+    match crate::queue::enqueue(
         &state.pool,
         state.nats.publisher(),
         "iptv_rematch",

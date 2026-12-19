@@ -202,7 +202,7 @@ pub async fn apply_author_metadata(
                 .await
                 .ok()
                 .flatten();
-            let display = crate::jobs::fetch_job_display(&state.pool, "author", author_id).await;
+            let display = crate::queue::fetch_job_display(&state.pool, "author", author_id).await;
             let context = nats_jobs::JobContext::for_entity(
                 "author",
                 author_id,
@@ -212,7 +212,7 @@ pub async fn apply_author_metadata(
                 ),
             )
             .with_display_opt(display);
-            if let Err(e) = crate::jobs::enqueue(
+            if let Err(e) = crate::queue::enqueue(
                 &state.pool,
                 state.nats.publisher(),
                 "author_enrich",
@@ -387,7 +387,7 @@ pub async fn apply_series_metadata(
             );
 
             // Auto-trigger series enrichment to fetch all books
-            let display = crate::jobs::fetch_job_display(&state.pool, "series", series_id).await;
+            let display = crate::queue::fetch_job_display(&state.pool, "series", series_id).await;
             let context = nats_jobs::JobContext::for_entity(
                 "series",
                 series_id,
@@ -397,7 +397,7 @@ pub async fn apply_series_metadata(
                 ),
             )
             .with_display_opt(display);
-            if let Err(e) = crate::jobs::enqueue(
+            if let Err(e) = crate::queue::enqueue(
                 &state.pool,
                 state.nats.publisher(),
                 "series_enrich",

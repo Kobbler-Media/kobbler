@@ -5,7 +5,7 @@
 //! - Returning chapter lists for audiobook files
 //! - Getting and saving audiobook playback positions
 
-use crate::streaming::loudness::PlaybackLoudness;
+use crate::loudness::PlaybackLoudness;
 use axum::{
     extract::{Json, Path, Query, State},
     http::{HeaderMap, StatusCode, header},
@@ -19,8 +19,9 @@ use uuid::Uuid;
 use crate::AppState;
 use crate::audio::auto_chapters;
 use crate::enrichment_config::stt_config_tag;
-use crate::jobs::{self, JobContext};
 use crate::metadata::audnexus;
+use crate::queue as jobs;
+use crate::queue::JobContext;
 use crate::reader_pack;
 use crate::repositories::audiobook_chapters::ChapterInput;
 use crate::repositories::{
@@ -811,7 +812,7 @@ pub async fn probe_audio_files(
         Err(_) => return (StatusCode::BAD_REQUEST, "invalid book id").into_response(),
     };
 
-    let display = crate::jobs::fetch_job_display(&state.pool, "book", book_id).await;
+    let display = crate::queue::fetch_job_display(&state.pool, "book", book_id).await;
     let context = JobContext::for_entity("book", book_id, "Probing audiobook files")
         .with_display_opt(display);
     match jobs::enqueue(
@@ -1238,7 +1239,7 @@ pub async fn detect_silence_chapters_endpoint(
         .flatten()
         .unwrap_or_else(|| book_id.to_string());
 
-    let display = crate::jobs::fetch_job_display(&state.pool, "book", book_id).await;
+    let display = crate::queue::fetch_job_display(&state.pool, "book", book_id).await;
     let context = jobs::JobContext::for_entity(
         "book",
         book_id,

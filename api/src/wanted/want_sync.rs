@@ -50,13 +50,13 @@ pub async fn queue(
     context: JobContext,
 ) -> bool {
     let (field, id) = key;
-    if crate::jobs::has_active_job(pool, job_type, field, &id.to_string())
+    if crate::queue::has_active_job(pool, job_type, field, &id.to_string())
         .await
         .unwrap_or(false)
     {
         return false;
     }
-    match crate::jobs::enqueue_routine(pool, publisher, job_type, payload, context).await {
+    match crate::queue::enqueue_routine(pool, publisher, job_type, payload, context).await {
         Ok(_) => true,
         Err(e) => {
             warn!(job_type, id = %id, error = %e, "Failed to queue want");

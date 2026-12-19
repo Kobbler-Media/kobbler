@@ -168,7 +168,7 @@ pub async fn on_now(
         })
         .collect();
 
-    let zone = crate::notifications::prefs::zone_for_user(&state.pool, user.user_id).await;
+    let zone = crate::notification_prefs::zone_for_user(&state.pool, user.user_id).await;
     let local = now.to_offset(zone.offset_at(now));
     let weekday = affinity::weekday_index(local.weekday());
     let hour = local.hour() as i16;
@@ -419,7 +419,7 @@ const USUAL_LIMIT: usize = 12;
 async fn usual_airings<'a>(
     state: &AppState,
     user_id: Uuid,
-    zone: &crate::notifications::prefs::Zone,
+    zone: &crate::notification_prefs::Zone,
     local_now: OffsetDateTime,
     now: OffsetDateTime,
     candidates: &[(&'a livetv_channels::ChannelRow, &'a livetv_guide::GuideRow)],

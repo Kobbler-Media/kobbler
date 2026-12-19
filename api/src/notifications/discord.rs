@@ -30,11 +30,11 @@
 
 use async_trait::async_trait;
 
-use super::types::{
-    ConfigFieldType, NotificationAgentInfo, NotificationConfigField, NotificationTrigger,
-};
 use super::{NotificationAgent, NotificationAgentFactory, NotificationError, NotificationPayload};
 use crate::chatbot::transport::discord::API_BASE;
+use crate::notification_types::{
+    ConfigFieldType, NotificationAgentInfo, NotificationConfigField, NotificationTrigger,
+};
 use crate::repositories::discord;
 use sqlx::PgPool;
 use uuid::Uuid;
@@ -537,7 +537,7 @@ async fn service_error(response: reqwest::Response) -> NotificationError {
 
 fn today() -> time::Date {
     time::OffsetDateTime::now_utc()
-        .to_offset(super::prefs::server_local_offset())
+        .to_offset(crate::notification_prefs::server_local_offset())
         .date()
 }
 
@@ -835,7 +835,7 @@ mod tests {
 
     #[tokio::test]
     async fn system_notices_go_to_their_own_channel_when_one_is_set() {
-        use NotificationTrigger::*;
+        use crate::notification_types::NotificationTrigger::*;
         let cases = [
             (OnGrab, "releases"),
             (OnImport, "releases"),

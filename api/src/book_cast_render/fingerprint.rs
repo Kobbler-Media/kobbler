@@ -2,10 +2,11 @@
 //! with what the cast says now: each voice reading in it, as the engine is
 //! asked for it, and who says which line how.
 
+use crate::repositories::book_cast_render::Fingerprint;
 use std::collections::{BTreeMap, HashMap};
 use std::iter::once;
 
-use serde::{Deserialize, Serialize};
+use serde::Serialize;
 use serde_json::json;
 use sha2::{Digest, Sha256};
 use uuid::Uuid;
@@ -14,13 +15,6 @@ use crate::book_cast_vetting::{speaking, voice_for};
 use crate::repositories::book_cast_vetting::{CastVoice, VettingCharacter};
 use crate::repositories::book_casts::CastLine;
 use crate::repositories::user_voice_presets::UserVoicePreset;
-
-#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
-pub struct Fingerprint {
-    pub lines: String,
-    /// By the character whose voice reads.
-    pub voices: BTreeMap<Uuid, String>,
-}
 
 pub struct Cast<'a> {
     pub characters: &'a [VettingCharacter],

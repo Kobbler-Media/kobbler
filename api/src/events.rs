@@ -1,4 +1,5 @@
 use serde::Serialize;
+use time::OffsetDateTime;
 use uuid::Uuid;
 
 #[derive(Clone, Serialize)]
@@ -117,7 +118,7 @@ pub enum LibraryEvent {
         #[serde(skip)]
         user_id: Uuid,
         #[serde(flatten)]
-        progress: Box<crate::watch_handoff::WatchProgress>,
+        progress: Box<crate::events::WatchProgress>,
     },
 }
 
@@ -297,4 +298,45 @@ pub async fn run_subscriber<F>(
             }
         }
     }
+}
+
+/// The newest position a device saved for one show or movie.
+#[derive(Debug, Clone, Serialize)]
+pub struct WatchProgress {
+    /// `"episode"` or `"movie"`.
+    pub media_type: String,
+    pub media_id: Uuid,
+    /// The show for an episode, the movie itself for a movie. Players match on this: a
+    /// device three episodes ahead is still the same show.
+    pub scope_id: Uuid,
+    pub position_seconds: i32,
+    pub duration_seconds: Option<f64>,
+    pub watched: bool,
+    pub client_id: String,
+    pub client_label: Option<String>,
+    #[serde(with = "time::serde::rfc3339")]
+    pub saved_at: OffsetDateTime,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub episode: Option<HandoffEpisode>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub movie_title: Option<String>,
+}
+
+/// Enough about an episode for a player to switch to it without asking first.
+#[derive(Debug, Clone, Serialize)]
+pub struct HandoffEpisode {
+    pub show_title: String,
+    pub title: Option<String>,
+    pub season_identifier: String,
+    pub episode_identifier: String,
+    pub still_url: Option<String>,
+    /// First available local file, or null for an episode only streamed via debrid.
+    pub file_id: Option<Uuid>,
+}
+
+/// Event emitted when ingest queue items change status.
+#[derive(Debug, Clone, serde::Serialize)]
+pub struct IngestQueueEvent {
+    pub item_id: uuid::Uuid,
+    pub status: String,
 }

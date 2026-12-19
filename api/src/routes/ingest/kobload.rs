@@ -738,7 +738,7 @@ pub async fn kobload_ingest(
             });
 
             let display =
-                crate::jobs::fetch_job_display(&state.pool, "download", download_id).await;
+                crate::queue::fetch_job_display(&state.pool, "download", download_id).await;
             let context = nats_jobs::JobContext {
                 description: format!("Ingesting download {}", download_id),
                 entity_type: Some("download".to_string()),
@@ -746,7 +746,7 @@ pub async fn kobload_ingest(
                 display,
             };
 
-            match crate::jobs::enqueue(
+            match crate::queue::enqueue(
                 &state.pool,
                 state.nats.publisher(),
                 "kobload_ingest",
@@ -1687,7 +1687,7 @@ async fn ingest_single_book(
 
         // For manual mode, trigger metadata extraction for each file
         if ingest_mode == IngestMode::Manual {
-            let display = crate::jobs::fetch_job_display(&state.pool, "ingest", ingest_id).await;
+            let display = crate::queue::fetch_job_display(&state.pool, "ingest", ingest_id).await;
             let context = nats_jobs::JobContext::for_entity(
                 "ingest",
                 ingest_id,
@@ -1700,7 +1700,7 @@ async fn ingest_single_book(
                 ),
             )
             .with_display_opt(display);
-            let _ = crate::jobs::enqueue(
+            let _ = crate::queue::enqueue(
                 &state.pool,
                 state.nats.publisher(),
                 "metadata_extraction",
@@ -1832,7 +1832,7 @@ async fn ingest_single_book(
                             .ok()
                             .flatten()
                             .unwrap_or_default();
-                        crate::jobs::enqueue_audiobook_probe(
+                        crate::queue::enqueue_audiobook_probe(
                             &pool,
                             &nats_publisher,
                             created_book_id,
@@ -3714,15 +3714,15 @@ async fn ingest_tv_season(
         // hops only fire from media_probe.
         {
             let probe_display =
-                crate::jobs::fetch_job_display(&state.pool, "tv_episode_file", episode_file_id)
+                crate::queue::fetch_job_display(&state.pool, "tv_episode_file", episode_file_id)
                     .await;
-            let probe_context = crate::jobs::JobContext::for_entity(
+            let probe_context = crate::queue::JobContext::for_entity(
                 "tv_episode_file",
                 episode_file_id,
                 "Probing media file".to_string(),
             )
             .with_display_opt(probe_display);
-            let _ = crate::jobs::enqueue(
+            let _ = crate::queue::enqueue(
                 &state.pool,
                 state.nats.publisher(),
                 "media_probe",

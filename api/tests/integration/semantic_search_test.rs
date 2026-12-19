@@ -841,12 +841,12 @@ async fn a_later_run_only_embeds_what_is_new() {
     embedder_embeds_images(&rig.embedder).await;
     let added = movie_with_cached_poster(&rig.server, "Gravity").await;
     rig.server.app_state.search.set_semantic_enabled(true);
-    api::jobs::enqueue(
+    api::queue::enqueue(
         &rig.server.pool,
         &rig.server.nats_publisher,
         "search_vectors",
         json!({}),
-        api::jobs::JobContext::new("scheduled"),
+        api::queue::JobContext::new("scheduled"),
     )
     .await
     .unwrap();
@@ -923,12 +923,12 @@ async fn turning_it_off_removes_the_embedder_then_the_vectors() {
 async fn a_run_with_nothing_to_change_writes_nothing() {
     let rig = rig().await;
     meili_accepts_writes(&rig.meili, false).await;
-    api::jobs::enqueue(
+    api::queue::enqueue(
         &rig.server.pool,
         &rig.server.nats_publisher,
         "search_vectors",
         json!({}),
-        api::jobs::JobContext::new("scheduled"),
+        api::queue::JobContext::new("scheduled"),
     )
     .await
     .unwrap();

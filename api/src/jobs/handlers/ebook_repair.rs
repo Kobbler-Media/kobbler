@@ -42,7 +42,7 @@
 
 use crate::convert::{ConversionPipeline, conversion_regressed, epub_defects};
 use crate::jobs::worker::JobHandler;
-use crate::jobs::{JobContext, JobError, JobResult};
+use crate::queue::{JobContext, JobError, JobResult};
 use crate::repositories::{book_files, books, ebook_segments, media_root_files};
 use async_trait::async_trait;
 use nats_jobs::Publisher;
@@ -246,7 +246,7 @@ impl EbookRepairHandler {
                     *book_id,
                     format!("Re-converting ebook: {title}"),
                 );
-                if let Err(e) = crate::jobs::enqueue(
+                if let Err(e) = crate::queue::enqueue(
                     &self.pool,
                     &self.nats_publisher,
                     "ebook_repair",
@@ -371,7 +371,7 @@ impl EbookRepairHandler {
         }
 
         if !repaired.is_empty() {
-            crate::jobs::enqueue_reader_pack(&self.pool, &self.nats_publisher, book_id).await;
+            crate::queue::enqueue_reader_pack(&self.pool, &self.nats_publisher, book_id).await;
         }
 
         // The text index was built from bytes that have just been replaced.
@@ -380,7 +380,7 @@ impl EbookRepairHandler {
                 .await
                 .unwrap_or_default()
                 .unwrap_or_default();
-            crate::jobs::enqueue_ebook_extract(&self.pool, &self.nats_publisher, book_id, &title)
+            crate::queue::enqueue_ebook_extract(&self.pool, &self.nats_publisher, book_id, &title)
                 .await;
         }
 

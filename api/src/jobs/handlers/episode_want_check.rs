@@ -4,7 +4,7 @@
 //! settle to none.
 
 use crate::jobs::worker::JobHandler;
-use crate::jobs::{JobError, JobResult};
+use crate::queue::{JobError, JobResult};
 use crate::runtime_config::RuntimeConfigManager;
 use crate::wanted::episode_sync;
 use crate::wanted::want_sync::kobload_source_ids;

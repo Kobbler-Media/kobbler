@@ -20,10 +20,11 @@ use crate::AppState;
 use crate::LibraryEvent;
 use crate::file_link_mode::{AcquireQuery, FileLinkMode};
 use crate::images::{self, ImageEntry, endpoint_url, source_url};
-use crate::jobs::{self, JobContext};
 use crate::kids::Title;
 use crate::kobload::CreateDownloadRequest as KobloadDownloadRequest;
 use crate::library_delete::{FileFate, Outcome, delete_title};
+use crate::queue as jobs;
+use crate::queue::JobContext;
 use crate::repositories::storage_usage::{LibraryKind, StorageUsage};
 use crate::repositories::{
     PaginationDirection, audio_tracks, debrid_new_episodes, external_subtitles, listed_lengths,
@@ -751,7 +752,7 @@ pub async fn create_show(
 
     // Enqueue async enrichment if provider identifier present
     if provider_info.is_some() {
-        let display = crate::jobs::fetch_job_display(&state.pool, "tv_show", id).await;
+        let display = crate::queue::fetch_job_display(&state.pool, "tv_show", id).await;
         let context = JobContext::for_entity(
             "tv_show",
             id,
@@ -1110,7 +1111,7 @@ pub async fn refresh_metadata(
         .and_then(|v| v.as_str())
         .ok_or_else(|| AppError::BadRequest("Show has no TMDB identifier".into()))?;
 
-    let display = crate::jobs::fetch_job_display(&state.pool, "tv_show", id).await;
+    let display = crate::queue::fetch_job_display(&state.pool, "tv_show", id).await;
     let context = JobContext::for_entity(
         "tv_show",
         id,
@@ -1792,14 +1793,14 @@ pub async fn add_episode_file(
 
     // Enqueue media probe job to populate video metadata via ffprobe
     let probe_display =
-        crate::jobs::fetch_job_display(&state.pool, "tv_episode_file", file_id).await;
-    let probe_context = crate::jobs::JobContext::for_entity(
+        crate::queue::fetch_job_display(&state.pool, "tv_episode_file", file_id).await;
+    let probe_context = crate::queue::JobContext::for_entity(
         "tv_episode_file",
         file_id,
         "Probing media file".to_string(),
     )
     .with_display_opt(probe_display);
-    let _ = crate::jobs::enqueue(
+    let _ = crate::queue::enqueue(
         &state.pool,
         state.nats.publisher(),
         "media_probe",
@@ -2002,7 +2003,7 @@ pub async fn update_watch_state(
     .fetch_optional(&state.pool)
     .await
     {
-        crate::jobs::enqueue_tv_show_index(&state.pool, state.nats.publisher(), show_id).await;
+        crate::queue::enqueue_tv_show_index(&state.pool, state.nats.publisher(), show_id).await;
     }
 
     Ok(Json(json!({ "id": ws_id })))
@@ -2037,7 +2038,7 @@ pub async fn bulk_update_show_watch_state(
 
     let count = affected_episode_ids.len();
 
-    crate::jobs::enqueue_tv_show_index(&state.pool, state.nats.publisher(), id).await;
+    crate::queue::enqueue_tv_show_index(&state.pool, state.nats.publisher(), id).await;
 
     info!(show_id = %id, user_id = %user_id, watched = body.watched, count, "Bulk updated show watch state");
 
@@ -2081,7 +2082,7 @@ pub async fn mark_earlier_episodes_watched(
     .map_err(|e| AppError::Internal(format!("Failed to bulk update watch states: {e}")))?;
 
     let count = affected_episode_ids.len();
-    crate::jobs::enqueue_tv_show_index(&state.pool, state.nats.publisher(), season.show_id).await;
+    crate::queue::enqueue_tv_show_index(&state.pool, state.nats.publisher(), season.show_id).await;
     info!(episode_id = %id, user_id = %user_id, count, "Marked earlier episodes watched");
 
     Ok(Json(json!({ "updated_count": count })))
@@ -2117,7 +2118,7 @@ pub async fn bulk_update_season_watch_state(
 
     let count = affected_episode_ids.len();
 
-    crate::jobs::enqueue_tv_show_index(&state.pool, state.nats.publisher(), season.show_id).await;
+    crate::queue::enqueue_tv_show_index(&state.pool, state.nats.publisher(), season.show_id).await;
 
     info!(season_id = %id, user_id = %user_id, watched = body.watched, count, "Bulk updated season watch state");
 
@@ -2177,7 +2178,7 @@ pub async fn update_episode_position(
         .fetch_optional(&state.pool)
         .await
         {
-            crate::jobs::enqueue_tv_show_index(&state.pool, state.nats.publisher(), show_id)
+            crate::queue::enqueue_tv_show_index(&state.pool, state.nats.publisher(), show_id)
                 .await;
         }
     } else if extent.is_some() {
@@ -2203,7 +2204,7 @@ pub async fn update_episode_position(
             .fetch_optional(&state.pool)
             .await
             {
-                crate::jobs::enqueue_tv_show_index(
+                crate::queue::enqueue_tv_show_index(
                     &state.pool,
                     state.nats.publisher(),
                     show_id,
@@ -4082,7 +4083,7 @@ async fn enqueue_v2_for_files(
 ) -> (u32, Vec<Uuid>) {
     let mut enqueued = 0u32;
     let mut run_ids = Vec::with_capacity(file_ids.len());
-    let display = crate::jobs::fetch_job_display(&state.pool, entity_type, entity_id).await;
+    let display = crate::queue::fetch_job_display(&state.pool, entity_type, entity_id).await;
 
     for file_id in file_ids {
         let run_id = Uuid::now_v7();
@@ -4105,7 +4106,7 @@ async fn enqueue_v2_for_files(
         // inline (no more generate_embeddings hop) and chains skip_detect
         // once the cache is durable — enqueueing skip_detect in parallel
         // would race the sidecar writes and bail on first run.
-        if let Err(e) = crate::jobs::enqueue(
+        if let Err(e) = crate::queue::enqueue(
             &state.pool,
             state.nats.publisher(),
             "media_analyze",

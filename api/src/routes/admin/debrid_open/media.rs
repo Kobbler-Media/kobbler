@@ -6,7 +6,7 @@ use tracing::{error, info, warn};
 use uuid::Uuid;
 
 use crate::AppState;
-use crate::jobs::JobContext;
+use crate::queue::JobContext;
 use crate::repositories::{movies, tv_episodes, tv_seasons, tv_shows};
 use crate::routes::admin::debrid_stream::StreamResolveBody;
 
@@ -109,16 +109,16 @@ async fn enqueue_stream_enrich(state: &AppState, entity_type: &str, entity_id: U
         return;
     };
 
-    if crate::jobs::has_active_job(&state.pool, job_type, payload_key, &entity_id.to_string())
+    if crate::queue::has_active_job(&state.pool, job_type, payload_key, &entity_id.to_string())
         .await
         .unwrap_or(false)
     {
         return;
     }
-    let display = crate::jobs::fetch_job_display(&state.pool, entity_type, entity_id).await;
+    let display = crate::queue::fetch_job_display(&state.pool, entity_type, entity_id).await;
     let context = JobContext::for_entity(entity_type, entity_id, format!("Enriching '{title}'"))
         .with_display_opt(display);
-    if let Err(e) = crate::jobs::enqueue(
+    if let Err(e) = crate::queue::enqueue(
         &state.pool,
         state.nats.publisher(),
         job_type,

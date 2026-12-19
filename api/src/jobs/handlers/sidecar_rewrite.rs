@@ -5,7 +5,8 @@
 //! sidecars). For movies and books, sidecars are written directly.
 
 use crate::jobs::worker::JobHandler;
-use crate::jobs::{self, JobError, JobResult};
+use crate::queue as jobs;
+use crate::queue::{JobError, JobResult};
 use crate::sidecar::write_back;
 use async_trait::async_trait;
 use nats_jobs::Publisher;
@@ -63,7 +64,7 @@ impl JobHandler for SidecarRewriteHandler {
 
         let mut tv_enqueued = 0u64;
         for show_id in &show_ids {
-            let display = crate::jobs::fetch_job_display(&self.pool, "tv_show", *show_id).await;
+            let display = crate::queue::fetch_job_display(&self.pool, "tv_show", *show_id).await;
             let context = nats_jobs::JobContext::for_entity(
                 "tv_show",
                 *show_id,

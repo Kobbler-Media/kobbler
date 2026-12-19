@@ -5,7 +5,7 @@
 use crate::RuntimeConfigManager;
 use crate::blob_storage::BlobStorage;
 use crate::jobs::worker::JobHandler;
-use crate::jobs::{JobError, JobResult};
+use crate::queue::{JobError, JobResult};
 use crate::repositories::proxy_logs;
 use async_trait::async_trait;
 use serde_json::{Value, json};

@@ -83,13 +83,13 @@ fn handler(server: &TestServer, plan: SyncPlan) -> HardcoverTitlesSyncHandler {
     HardcoverTitlesSyncHandler::new(server.pool.clone(), server.runtime_config.clone(), plan)
 }
 
-async fn run_with(server: &TestServer, plan: SyncPlan) -> Result<Value, api::jobs::JobError> {
+async fn run_with(server: &TestServer, plan: SyncPlan) -> Result<Value, api::queue::JobError> {
     handler(server, plan)
         .execute(Uuid::now_v7(), json!({}), CancellationToken::new())
         .await
 }
 
-async fn run(server: &TestServer) -> Result<Value, api::jobs::JobError> {
+async fn run(server: &TestServer) -> Result<Value, api::queue::JobError> {
     run_with(server, PLAN).await
 }
 
@@ -264,7 +264,7 @@ async fn sync_waits_for_its_off_peak_window() {
     let server = TestServer::start_api_only().await;
     let mock = MockServer::start().await;
     configure_mock(&server, &mock).await;
-    let now = api::notifications::prefs::Zone::ServerLocal.local_time(OffsetDateTime::now_utc());
+    let now = api::notification_prefs::Zone::ServerLocal.local_time(OffsetDateTime::now_utc());
     let plan = SyncPlan {
         off_peak: OffPeak {
             from: now + Duration::hours(3),

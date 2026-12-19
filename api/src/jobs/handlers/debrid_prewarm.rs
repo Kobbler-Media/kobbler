@@ -11,7 +11,7 @@ use uuid::Uuid;
 use crate::AppState;
 use crate::debrid_outcomes::PREWARM_JOB;
 use crate::jobs::worker::JobHandler;
-use crate::jobs::{JobError, JobResult};
+use crate::queue::{JobError, JobResult};
 use crate::routes::admin::stream_search_request::{self, SearchTarget};
 use crate::routes::helpers::build_kobload_client;
 

@@ -7,7 +7,7 @@ use crate::images::{self, ImageType};
 use crate::iptv::iptv_org::IptvOrgDatabase;
 use crate::iptv::sync;
 use crate::jobs::worker::JobHandler;
-use crate::jobs::{JobError, JobResult};
+use crate::queue::{JobError, JobResult};
 use crate::repositories;
 use crate::search::{self, SearchBackend};
 use async_trait::async_trait;

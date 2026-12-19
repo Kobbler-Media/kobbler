@@ -23,7 +23,7 @@ use uuid::Uuid;
 use crate::embedding::{EMBED_MODEL, EmbedTask, EmbeddingClient};
 use crate::images::{self, ImageEntry, ImageType};
 use crate::jobs::worker::JobHandler;
-use crate::jobs::{JobError, JobResult};
+use crate::queue::{JobError, JobResult};
 use crate::repositories::search_embeddings::{self, EmbeddedKind, StaleEmbedding, VectorKind};
 use crate::runtime_config::RuntimeConfigManager;
 use crate::search::{self, SearchBackend, semantic};

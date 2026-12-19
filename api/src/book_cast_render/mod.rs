@@ -14,10 +14,11 @@ use serde::Serialize;
 use uuid::Uuid;
 
 use crate::book_cast::quotes;
+use crate::repositories::book_cast_render::Fingerprint;
 use crate::repositories::book_cast_render::RenderedChapter;
 use crate::repositories::book_cast_vetting::{CastVoice, VettingCharacter};
 use crate::repositories::book_casts::{CastChapter, CastLine};
-use fingerprint::{Fingerprint, Stale};
+use fingerprint::Stale;
 
 pub fn work_dir(storage_root: &str, book_id: Uuid) -> PathBuf {
     PathBuf::from(storage_root)

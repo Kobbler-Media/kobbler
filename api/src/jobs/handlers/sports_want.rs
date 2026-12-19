@@ -6,7 +6,7 @@
 use crate::LibraryEvent;
 use crate::file_link_mode::FileLinkMode;
 use crate::jobs::worker::JobHandler;
-use crate::jobs::{JobError, JobResult};
+use crate::queue::{JobError, JobResult};
 use crate::repositories::{tv_episode_files, tv_episodes, tv_seasons, tv_shows};
 use crate::runtime_config::RuntimeConfigManager;
 use crate::sport_want::{EventWant, event_want};

@@ -5,7 +5,7 @@
 //! After deletion, cleans up orphaned entities and the search index.
 
 use crate::jobs::worker::JobHandler;
-use crate::jobs::{JobError, JobResult};
+use crate::queue::{JobError, JobResult};
 use crate::repositories::{
     authors, books, genres, media_roots, movies, people, series, tv_episodes, tv_shows,
     wanted_attempts,

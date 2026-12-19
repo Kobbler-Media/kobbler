@@ -164,6 +164,6 @@ async fn convert_to_epub(state: &AppState, book_id: Uuid) -> Option<()> {
         source_format = %source.format,
         "on-demand EPUB conversion succeeded"
     );
-    crate::jobs::enqueue_reader_pack(&state.pool, state.nats.publisher(), book_id).await;
+    crate::queue::enqueue_reader_pack(&state.pool, state.nats.publisher(), book_id).await;
     Some(())
 }

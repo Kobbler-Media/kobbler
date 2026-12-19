@@ -4,6 +4,10 @@
 //! - `crud`: Create, update, delete operations
 //! - `queries`: Complex queries for sync and enrichment
 
+use serde::Deserialize;
+use serde::Serialize;
+use uuid::Uuid;
+
 mod crud;
 mod queries;
 
@@ -64,4 +68,12 @@ pub fn normalize_name(value: Option<String>) -> Option<String> {
             Some(trimmed.to_string())
         }
     })
+}
+
+/// Author reference with ID and name paired together.
+/// For pending authors (ingest items not yet approved), `id` is `None`.
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct AuthorRef {
+    pub id: Option<Uuid>,
+    pub name: String,
 }

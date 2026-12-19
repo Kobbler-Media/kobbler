@@ -31,8 +31,9 @@ use serde_json::{Value, json};
 
 use super::{
     Capabilities, ChatConfigField, ChatError, ChatTransport, ChatTransportFactory,
-    ChatTransportInfo, Choices, ConfigFieldType, Inbound, OutMessage, Target,
+    ChatTransportInfo, Choices, ConfigFieldType, Inbound, OutMessage,
 };
+use crate::repositories::chat_watches::Target;
 
 pub const TRANSPORT_ID: &str = "discord";
 pub const API_BASE: &str = "https://discord.com/api/v10";

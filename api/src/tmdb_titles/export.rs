@@ -1,3 +1,4 @@
+use crate::repositories::tmdb_titles::ExportTitle;
 use std::cmp::{Ordering, Reverse};
 use std::collections::BinaryHeap;
 
@@ -9,8 +10,8 @@ use tokio::io::{AsyncBufReadExt, BufReader};
 use tokio_util::io::StreamReader;
 use tokio_util::sync::CancellationToken;
 
-use super::TitleMedia;
-use crate::jobs::{JobError, JobResult};
+use crate::queue::{JobError, JobResult};
+use crate::repositories::tmdb_titles::TitleMedia;
 
 pub const EXPORTS_URL: &str = "https://files.tmdb.org/p/exports";
 
@@ -39,13 +40,6 @@ impl ExportLimits {
             TitleMedia::Tv => self.tv,
         }
     }
-}
-
-#[derive(Debug, Clone)]
-pub struct ExportTitle {
-    pub tmdb_id: i32,
-    pub original_title: String,
-    pub popularity: f32,
 }
 
 #[derive(Deserialize)]

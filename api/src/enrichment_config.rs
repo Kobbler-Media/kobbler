@@ -5,7 +5,7 @@
 //! stored tags against the current config to decide whether re-runs are needed.
 
 use crate::runtime_config::RuntimeConfig;
-use crate::skip_detect::PipelineMode;
+
 use std::collections::hash_map::DefaultHasher;
 use std::hash::{Hash, Hasher};
 
@@ -98,5 +98,24 @@ mod tests {
             stt_config_tag_inner(&Some("http://stt:8880".into()), Some("  ")),
             stt_config_tag_inner(&Some("http://stt:8880".into()), None)
         );
+    }
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum PipelineMode {
+    Off,
+    Audio,
+    Full,
+}
+
+impl std::str::FromStr for PipelineMode {
+    type Err = std::convert::Infallible;
+
+    fn from_str(s: &str) -> Result<Self, Self::Err> {
+        Ok(match s {
+            "audio" => Self::Audio,
+            "full" => Self::Full,
+            _ => Self::Off,
+        })
     }
 }

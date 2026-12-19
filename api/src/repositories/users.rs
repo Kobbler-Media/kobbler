@@ -124,7 +124,7 @@ where
 }
 
 /// A user's IANA timezone name, if they have set one. `None` means "use the
-/// server's zone" — see [`crate::notifications::prefs::Zone`].
+/// server's zone" — see [`crate::notification_prefs::Zone`].
 pub async fn get_timezone<'e, E>(exec: E, id: Uuid) -> Result<Option<String>>
 where
     E: Executor<'e, Database = Postgres>,

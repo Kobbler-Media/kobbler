@@ -55,7 +55,7 @@ pub async fn search(
     {
         Ok(mut result) => {
             if auth.is_kids
-                && let Err(e) = crate::kids::filter_search(&state.pool, &mut result).await
+                && let Err(e) = crate::search::kids::filter_search(&state.pool, &mut result).await
             {
                 tracing::error!(error = %e, "Kids search filter failed");
                 return StatusCode::INTERNAL_SERVER_ERROR.into_response();
@@ -235,7 +235,7 @@ pub async fn trigger_reindex(
     if let Err(e) = auth.require_admin() {
         return e.into_response();
     }
-    use crate::jobs::JobContext;
+    use crate::queue::JobContext;
 
     let payload = body.map(|b| b.0).unwrap_or_default();
     let description = if let Some(types) = &payload.entity_types {
@@ -244,7 +244,7 @@ pub async fn trigger_reindex(
         "Rebuilding search indexes".to_string()
     };
     let context = JobContext::new(description);
-    match crate::jobs::enqueue(
+    match crate::queue::enqueue(
         &state.pool,
         state.nats.publisher(),
         "search_reindex",

@@ -12,7 +12,7 @@ use uuid::Uuid;
 
 use crate::images::{self, ImageType};
 use crate::jobs::worker::JobHandler;
-use crate::jobs::{JobError, JobResult};
+use crate::queue::{JobError, JobResult};
 
 pub struct ArtWarmHandler {
     pool: PgPool,

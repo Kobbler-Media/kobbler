@@ -27,7 +27,7 @@ fn env(name: &str) -> String {
 async fn fresh_cast(server: &TestServer) -> Uuid {
     let book_id = create_book(server, "Live Cast").await;
     upload_epub(server, book_id, std::fs::read(env("CAST_EPUB")).unwrap()).await;
-    api::jobs::enqueue_ebook_extract(&server.pool, &server.nats_publisher, book_id, "Live Cast")
+    api::queue::enqueue_ebook_extract(&server.pool, &server.nats_publisher, book_id, "Live Cast")
         .await;
     server
         .process_pending_jobs(&EbookExtractHandler::new(

@@ -15,7 +15,7 @@ use time::OffsetDateTime;
 use uuid::Uuid;
 
 use super::NotificationTrigger;
-use super::prefs;
+use crate::notification_prefs as prefs;
 use crate::repositories::chat_identities::ChatIdentity;
 use crate::repositories::chat_notification_prefs;
 

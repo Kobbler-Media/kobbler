@@ -113,12 +113,12 @@ async fn run_gc(server: &TestServer) {
 }
 
 async fn enqueue_gc(server: &TestServer) {
-    api::jobs::enqueue(
+    api::queue::enqueue(
         &server.pool,
         &server.nats_publisher,
         "offline_export_gc",
         json!({}),
-        api::jobs::JobContext::new("test gc"),
+        api::queue::JobContext::new("test gc"),
     )
     .await
     .unwrap();

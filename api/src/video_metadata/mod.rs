@@ -4,7 +4,6 @@ pub mod merge;
 mod omdb;
 pub mod original_language;
 pub mod pulselive;
-pub mod release_dates;
 pub mod thesportsdb;
 pub mod tmdb;
 mod tvdb;

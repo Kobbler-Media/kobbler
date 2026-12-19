@@ -21,8 +21,8 @@ use tokio::sync::Semaphore;
 use tokio_util::sync::CancellationToken;
 use uuid::Uuid;
 
-use crate::jobs::JobResult;
 use crate::jobs::worker::JobHandler;
+use crate::queue::JobResult;
 use crate::reader_pack;
 use crate::repositories::{book_files, ebook_segments};
 use nats_jobs::Publisher;
@@ -74,18 +74,18 @@ impl ReaderPackHandler {
                 continue;
             };
             if !reader_pack::is_built(&self.storage_root, &file).await {
-                crate::jobs::enqueue_reader_pack(&self.pool, &self.nats_publisher, book_id).await;
+                crate::queue::enqueue_reader_pack(&self.pool, &self.nats_publisher, book_id).await;
                 queued += 1;
             }
         }
         let legacy = ebook_segments::books_with_legacy_cfis(&self.pool).await?;
         for (book_id, title) in &legacy {
-            crate::jobs::enqueue_ebook_extract(&self.pool, &self.nats_publisher, *book_id, title)
+            crate::queue::enqueue_ebook_extract(&self.pool, &self.nats_publisher, *book_id, title)
                 .await;
         }
         let removed = reader_pack::remove_orphans(&self.pool, &self.storage_root)
             .await
-            .map_err(|e| crate::jobs::JobError::ExecutionFailed(e.to_string()))?;
+            .map_err(|e| crate::queue::JobError::ExecutionFailed(e.to_string()))?;
         info!(
             books = books.len(),
             queued,
@@ -138,11 +138,11 @@ impl JobHandler for ReaderPackHandler {
         }
         let _fs_permit =
             self.fs_semaphore.acquire().await.map_err(|_| {
-                crate::jobs::JobError::ExecutionFailed("FS semaphore closed".into())
+                crate::queue::JobError::ExecutionFailed("FS semaphore closed".into())
             })?;
         reader_pack::ensure(&self.storage_root, &file)
             .await
-            .map_err(|e| crate::jobs::JobError::ExecutionFailed(e.to_string()))?;
+            .map_err(|e| crate::queue::JobError::ExecutionFailed(e.to_string()))?;
         Ok(json!({"status": "built", "file_id": file.id, "format": file.format}))
     }
 }

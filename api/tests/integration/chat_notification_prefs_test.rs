@@ -3,12 +3,12 @@
 //! where a naive `BETWEEN` gets it backwards.
 
 use crate::common::*;
-use api::notifications::NotificationTrigger;
-use api::notifications::prefs::Tz;
-use api::notifications::prefs::{
+use api::notification_prefs::Tz;
+use api::notification_prefs::{
     MuteDuration, PrefAction, PrefTrigger, SetNotificationPrefs, Zone, apply_at, in_quiet_hours,
     parse_wall_clock, resolve_mute_until, should_notify,
 };
+use api::notifications::NotificationTrigger;
 use api::repositories::chat_notification_prefs::{self, ChatNotificationPrefs};
 use reqwest::StatusCode;
 use serde_json::{Value, json};
@@ -511,7 +511,7 @@ fn an_unset_zone_falls_back_to_the_server() {
     let now = OffsetDateTime::now_utc();
     assert_eq!(
         Zone::ServerLocal.local_time(now),
-        now.to_offset(api::notifications::prefs::server_local_offset())
+        now.to_offset(api::notification_prefs::server_local_offset())
             .time(),
         "the fallback is exactly the server clock the old code used"
     );
@@ -549,7 +549,7 @@ fn the_resolved_zone_is_said_out_loud() {
 
     let prefs = nightly(Uuid::now_v7());
     assert!(
-        api::notifications::prefs::describe(&prefs, &london, summer).contains("Europe/London"),
+        api::notification_prefs::describe(&prefs, &london, summer).contains("Europe/London"),
         "status reads the zone back"
     );
 }

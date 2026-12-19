@@ -10,18 +10,18 @@ use uuid::Uuid;
 use super::{OpenMode, Opened, SessionRow, audio_language, register};
 use crate::AppState;
 use crate::debrid_outcomes::StreamRelease;
+use crate::media_types::ChapterResponse;
+use crate::media_types::MediaType;
 use crate::repositories::debrid_cache_files::{self as cache_files, CachedFile};
 use crate::routes::admin::debrid_stream::StreamResolveBody;
-use crate::routes::admin::streaming::{
-    ChapterResponse, SessionResponse, build_audio_responses, progressive_url,
-};
+use crate::routes::admin::streaming::{SessionResponse, build_audio_responses, progressive_url};
 use crate::runtime_config::RuntimeConfig;
 use crate::streaming::decision::{
     AudioMode, AudioTrackMeta, FileMeta, PlaybackDecision, PlaybackMethod, VideoMode, ViewerPrefs,
 };
 use crate::streaming::download_meter::DownloadMeter;
 use crate::streaming::feed::StreamFeed;
-use crate::streaming::session::{MediaType, PlaybackSession};
+use crate::streaming::session::PlaybackSession;
 
 /// A release already complete on disk plays without asking kobload or the debrid host
 /// for anything.

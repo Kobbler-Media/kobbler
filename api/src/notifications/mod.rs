@@ -1,10 +1,7 @@
-pub mod types;
-
 pub mod discord;
 pub mod google_chat;
 pub mod in_app;
 mod plex;
-pub mod prefs;
 mod pushover;
 pub mod relevance;
 mod webpush;
@@ -13,7 +10,7 @@ use std::collections::HashMap;
 
 use async_trait::async_trait;
 
-pub use types::{
+pub use crate::notification_types::{
     ConfigFieldType, FileDetails, ItemDetails, NotificationAgentInfo, NotificationConfigField,
     NotificationPayload, NotificationTrigger,
 };
@@ -188,7 +185,7 @@ pub struct ResolvedEntity {
     /// The show's year, for disambiguating thread names ("Show (1990)").
     pub show_year: Option<i32>,
     /// Title, date, summary and artwork, for a single episode or movie.
-    pub details: Option<types::ItemDetails>,
+    pub details: Option<crate::notification_types::ItemDetails>,
 }
 
 /// An episode title worth showing: not blank, and not a placeholder like
@@ -213,7 +210,7 @@ fn file_details(
     release_title: Option<String>,
     hdr_format: Option<String>,
     is_hdr: Option<bool>,
-) -> Option<types::FileDetails> {
+) -> Option<crate::notification_types::FileDetails> {
     let path = path?;
     let release_name = non_empty(release_title).unwrap_or_else(|| {
         std::path::Path::new(&path)
@@ -221,7 +218,7 @@ fn file_details(
             .map(|n| n.to_string_lossy().into_owned())
             .unwrap_or(path)
     });
-    Some(types::FileDetails {
+    Some(crate::notification_types::FileDetails {
         release_name,
         width,
         height,
@@ -482,7 +479,7 @@ pub async fn resolve_entity(pool: &sqlx::PgPool, id: Uuid) -> Option<ResolvedEnt
 pub async fn notify_agents(
     pool: &sqlx::PgPool,
     publisher: &nats_jobs::Publisher,
-    payload: &types::NotificationPayload,
+    payload: &crate::notification_types::NotificationPayload,
 ) {
     let agents = match crate::repositories::notification_agents::list_enabled(pool).await {
         Ok(a) => a,
@@ -506,8 +503,8 @@ pub async fn notify_agents(
         if !subscribed {
             continue;
         }
-        let context = crate::jobs::JobContext::new(format!("Notifying {}", agent.name));
-        if let Err(e) = crate::jobs::enqueue_routine(
+        let context = crate::queue::JobContext::new(format!("Notifying {}", agent.name));
+        if let Err(e) = crate::queue::enqueue_routine(
             pool,
             publisher,
             "notification_send",

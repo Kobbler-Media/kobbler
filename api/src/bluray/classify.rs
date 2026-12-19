@@ -3,42 +3,10 @@
 //! longest distinct title is the film and the rest of any length are extras.
 
 use super::mpls::Playlist;
+use crate::repositories::disc_titles::{Title, TitleKind};
 
 /// Warnings, logos and menu loops sit under this; real extras rarely do.
 const MIN_EXTRA_SECS: f64 = 60.0;
-
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum TitleKind {
-    Main,
-    Extra,
-    DeletedScene,
-    Trailer,
-}
-
-impl TitleKind {
-    pub fn as_str(self) -> &'static str {
-        match self {
-            Self::Main => "main",
-            Self::Extra => "extra",
-            Self::DeletedScene => "deleted_scene",
-            Self::Trailer => "trailer",
-        }
-    }
-
-    pub fn parse(s: &str) -> Option<Self> {
-        [Self::Main, Self::Extra, Self::DeletedScene, Self::Trailer]
-            .into_iter()
-            .find(|k| k.as_str() == s)
-    }
-}
-
-#[derive(Debug, Clone, PartialEq)]
-pub struct Title {
-    pub playlist: u32,
-    pub kind: TitleKind,
-    pub name: Option<String>,
-    pub duration_secs: f64,
-}
 
 /// A title as TheDiscDB lists it: by playlist, or by the clips it plays.
 #[derive(Debug, Clone, PartialEq)]

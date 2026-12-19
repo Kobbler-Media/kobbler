@@ -24,23 +24,24 @@
 //! `media_analyze` re-enqueues us.
 
 use crate::RuntimeConfigManager;
+use crate::enrichment_config::PipelineMode;
 use crate::enrichment_config::skip_detect_config_tag;
 use crate::ffmpeg::persist::chapter_fallback_segments;
 use crate::ffmpeg::probe::ChapterInfo;
 use crate::jobs::worker::JobHandler;
-use crate::jobs::{JobError, JobResult};
 use crate::media_cache;
+use crate::queue::{JobError, JobResult};
 use crate::repositories::{
     episode_skip_segments, media_cache_runs, movie_files, movie_skip_segments,
     skip_detect_candidates::{self, CandidateRow, Scope},
     tv_episode_files, video_chapters,
 };
+use crate::skip_detect::DetectedSegment;
 use crate::skip_detect::cache_detect::{
     EpisodeDiagnostics, MovieHandle, detect_movie_from_cache, detect_season_from_cache,
 };
 use crate::skip_detect::diagnostics;
 use crate::skip_detect::tv::EpisodeFile;
-use crate::skip_detect::{DetectedSegment, PipelineMode};
 use async_trait::async_trait;
 use nats_jobs::Publisher;
 use serde::{Deserialize, Serialize};
@@ -105,8 +106,8 @@ impl SkipDetectHandler {
     /// first watch, however long the file has been sitting detected.
     async fn announce_segments(&self, file_id: Uuid, media_type: &str) {
         let kind = match media_type {
-            "episode" => crate::streaming::session::MediaType::Episode,
-            "movie" => crate::streaming::session::MediaType::Movie,
+            "episode" => crate::media_types::MediaType::Episode,
+            "movie" => crate::media_types::MediaType::Movie,
             _ => return,
         };
         let segments =
@@ -574,7 +575,7 @@ async fn run_episode(
     // 5) Per-episode chapter-sourced segments.
     let mut chapter_by_file: std::collections::HashMap<
         Uuid,
-        Vec<crate::ffmpeg::persist::ChapterSkipSegment>,
+        Vec<crate::media_types::ChapterSkipSegment>,
     > = std::collections::HashMap::new();
     for ep in &episodes {
         chapter_by_file.insert(
@@ -689,7 +690,7 @@ async fn request_embeddings(
     let mut queued = 0;
     for file_id in file_ids {
         let fid = file_id.to_string();
-        if let Ok(true) = crate::jobs::has_active_job(pool, "media_analyze", "file_id", &fid).await
+        if let Ok(true) = crate::queue::has_active_job(pool, "media_analyze", "file_id", &fid).await
         {
             queued += 1;
             continue;
@@ -706,8 +707,8 @@ async fn request_embeddings(
             triggered_by: "backfill".to_string(),
             gaps_only: false,
         };
-        let context = crate::jobs::JobContext::new("Re-embed frames for skip detection");
-        match crate::jobs::enqueue_routine(
+        let context = crate::queue::JobContext::new("Re-embed frames for skip detection");
+        match crate::queue::enqueue_routine(
             pool,
             publisher,
             "media_analyze",
@@ -794,7 +795,7 @@ async fn load_chapter_segments(
     pool: &PgPool,
     file_id: Uuid,
     media_type: &str,
-) -> Vec<crate::ffmpeg::persist::ChapterSkipSegment> {
+) -> Vec<crate::media_types::ChapterSkipSegment> {
     let chapters = if media_type == "movie" {
         video_chapters::list_by_movie_file(pool, file_id).await
     } else {
@@ -819,8 +820,8 @@ async fn load_chapter_segments(
 /// left two segments of one type, which the player shows as two markers.
 fn chapter_segments_to_persist<'a>(
     detected: &'a [DetectedSegment],
-    chapter_segs: &'a [crate::ffmpeg::persist::ChapterSkipSegment],
-) -> impl Iterator<Item = &'a crate::ffmpeg::persist::ChapterSkipSegment> + 'a {
+    chapter_segs: &'a [crate::media_types::ChapterSkipSegment],
+) -> impl Iterator<Item = &'a crate::media_types::ChapterSkipSegment> + 'a {
     chapter_segs.iter().filter(move |cs| {
         !detected
             .iter()
@@ -832,7 +833,7 @@ async fn persist_episode_segments(
     pool: &PgPool,
     file_id: Uuid,
     segments: &[DetectedSegment],
-    chapter_segs: &[crate::ffmpeg::persist::ChapterSkipSegment],
+    chapter_segs: &[crate::media_types::ChapterSkipSegment],
     config_tag: &str,
 ) -> (usize, usize) {
     // Wipe prior auto-detected rows for this file before inserting fresh.
@@ -912,7 +913,7 @@ async fn persist_movie_segments(
     pool: &PgPool,
     file_id: Uuid,
     segments: &[DetectedSegment],
-    chapter_segs: &[crate::ffmpeg::persist::ChapterSkipSegment],
+    chapter_segs: &[crate::media_types::ChapterSkipSegment],
     config_tag: &str,
 ) -> (usize, usize) {
     if let Err(e) = movie_skip_segments::delete_auto_detected(pool, &[file_id]).await {
@@ -1170,7 +1171,7 @@ mod tests {
     /// library carried a chapter intro beside a detected one the same way.
     #[test]
     fn detected_segment_supersedes_the_chapter_of_its_type() {
-        use crate::ffmpeg::persist::ChapterSkipSegment;
+        use crate::media_types::ChapterSkipSegment;
         use crate::skip_detect::SegmentType;
         let detected = [DetectedSegment {
             segment_type: SegmentType::Credits,

@@ -3,8 +3,8 @@
 use nats_jobs::Publisher;
 use sqlx::PgPool;
 
-use crate::jobs::JobError;
 use crate::jobs::worker::JobHandler;
+use crate::queue::JobError;
 use crate::repositories::people;
 use crate::video_metadata::{VideoProviderRegistry, types::VideoCapability};
 use tokio_util::sync::CancellationToken;
@@ -181,7 +181,7 @@ impl JobHandler for PersonSyncCheckHandler {
                                 )
                                 .await;
                                 let display =
-                                    crate::jobs::fetch_job_display(&self.pool, "movie", movie_id)
+                                    crate::queue::fetch_job_display(&self.pool, "movie", movie_id)
                                         .await;
                                 let context = nats_jobs::JobContext::for_entity(
                                     "movie",
@@ -189,7 +189,7 @@ impl JobHandler for PersonSyncCheckHandler {
                                     format!("Auto-want: {}", credit.title),
                                 )
                                 .with_display_opt(display);
-                                let _ = crate::jobs::enqueue(
+                                let _ = crate::queue::enqueue(
                                     &self.pool,
                                     &self.publisher,
                                     "movie_want",
@@ -218,7 +218,7 @@ impl JobHandler for PersonSyncCheckHandler {
                             if let Ok(show_id) = show_id {
                                 // Enqueue TV show enrichment (which handles wanting episodes)
                                 let display =
-                                    crate::jobs::fetch_job_display(&self.pool, "tv_show", show_id)
+                                    crate::queue::fetch_job_display(&self.pool, "tv_show", show_id)
                                         .await;
                                 let context = nats_jobs::JobContext::for_entity(
                                     "tv_show",
@@ -226,7 +226,7 @@ impl JobHandler for PersonSyncCheckHandler {
                                     format!("Auto-want: {}", credit.title),
                                 )
                                 .with_display_opt(display);
-                                let _ = crate::jobs::enqueue(
+                                let _ = crate::queue::enqueue(
                                     &self.pool,
                                     &self.publisher,
                                     "tv_show_enrich",

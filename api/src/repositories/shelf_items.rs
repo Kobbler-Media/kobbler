@@ -1,6 +1,8 @@
 //! Shelf items repository operations.
 
 use super::Result;
+use serde::Deserialize;
+use serde::Serialize;
 use sqlx::{Executor, Postgres};
 use uuid::Uuid;
 
@@ -67,7 +69,7 @@ pub async fn list_shelves_for_books<'e, E>(
     exec: E,
     user_id: Uuid,
     book_ids: &[Uuid],
-) -> Result<std::collections::HashMap<Uuid, Vec<crate::routes::library::types::ShelfRef>>>
+) -> Result<std::collections::HashMap<Uuid, Vec<crate::repositories::shelf_items::ShelfRef>>>
 where
     E: Executor<'e, Database = Postgres>,
 {
@@ -91,7 +93,7 @@ where
     .fetch_all(exec)
     .await?;
 
-    let mut map: HashMap<Uuid, Vec<crate::routes::library::types::ShelfRef>> = HashMap::new();
+    let mut map: HashMap<Uuid, Vec<crate::repositories::shelf_items::ShelfRef>> = HashMap::new();
     for row in rows {
         use sqlx::Row;
         let book_id: Uuid = row.get("book_id");
@@ -99,11 +101,18 @@ where
         let shelf_name: String = row.get("shelf_name");
         map.entry(book_id)
             .or_default()
-            .push(crate::routes::library::types::ShelfRef {
+            .push(crate::repositories::shelf_items::ShelfRef {
                 id: shelf_id,
                 name: shelf_name,
             });
     }
 
     Ok(map)
+}
+
+/// Shelf reference with ID and name for book-level shelf membership.
+#[derive(Debug, Clone, Serialize, Deserialize, Default)]
+pub struct ShelfRef {
+    pub id: Uuid,
+    pub name: String,
 }

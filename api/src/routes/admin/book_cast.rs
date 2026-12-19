@@ -165,7 +165,7 @@ pub async fn start(
             Err(r) => return r,
         },
     };
-    match crate::jobs::enqueue_book_cast(&state.pool, state.nats.publisher(), job, book_id).await {
+    match crate::queue::enqueue_book_cast(&state.pool, state.nats.publisher(), job, book_id).await {
         Ok(job_id) => (
             StatusCode::ACCEPTED,
             Json(json!({"job_id": job_id, "job_type": job})),
@@ -690,7 +690,7 @@ pub async fn suggest(
         );
     }
     let payload = json!({"book_id": book_id, "character_id": character_id, "lines": req.lines});
-    match crate::jobs::enqueue_book_cast_suggest(
+    match crate::queue::enqueue_book_cast_suggest(
         &state.pool,
         state.nats.publisher(),
         book_id,

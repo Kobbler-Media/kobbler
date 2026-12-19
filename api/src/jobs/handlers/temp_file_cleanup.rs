@@ -10,7 +10,7 @@
 //!    so a job that starts between scan and check will block deletion)
 
 use crate::jobs::worker::JobHandler;
-use crate::jobs::{JobError, JobResult};
+use crate::queue::{JobError, JobResult};
 use crate::repositories::media_roots;
 use async_trait::async_trait;
 use serde_json::{Value, json};

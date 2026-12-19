@@ -125,7 +125,7 @@ pub struct ListFilters {
 pub async fn list_with_filters<'e, E>(
     exec: E,
     filters: ListFilters,
-) -> Result<Vec<crate::watcher::IngestQueueItem>>
+) -> Result<Vec<crate::repositories::ingest_queue::IngestQueueItem>>
 where
     E: Executor<'e, Database = Postgres>,
 {
@@ -147,9 +147,9 @@ where
                    ORDER BY b.created_at DESC"#
             );
             Ok(
-                sqlx::query_as::<_, crate::watcher::IngestQueueItem>(sqlx::AssertSqlSafe(
-                    query.as_str(),
-                ))
+                sqlx::query_as::<_, crate::repositories::ingest_queue::IngestQueueItem>(
+                    sqlx::AssertSqlSafe(query.as_str()),
+                )
                 .bind(&status)
                 .bind(&search_pattern)
                 .fetch_all(exec)
@@ -168,9 +168,9 @@ where
                    ORDER BY b.created_at DESC"#
             );
             Ok(
-                sqlx::query_as::<_, crate::watcher::IngestQueueItem>(sqlx::AssertSqlSafe(
-                    query.as_str(),
-                ))
+                sqlx::query_as::<_, crate::repositories::ingest_queue::IngestQueueItem>(
+                    sqlx::AssertSqlSafe(query.as_str()),
+                )
                 .bind(&status)
                 .fetch_all(exec)
                 .await?,
@@ -189,9 +189,9 @@ where
                    ORDER BY b.created_at DESC"#
             );
             Ok(
-                sqlx::query_as::<_, crate::watcher::IngestQueueItem>(sqlx::AssertSqlSafe(
-                    query.as_str(),
-                ))
+                sqlx::query_as::<_, crate::repositories::ingest_queue::IngestQueueItem>(
+                    sqlx::AssertSqlSafe(query.as_str()),
+                )
                 .bind(&search_pattern)
                 .fetch_all(exec)
                 .await?,
@@ -208,9 +208,9 @@ where
                    ORDER BY b.created_at DESC"#
             );
             Ok(
-                sqlx::query_as::<_, crate::watcher::IngestQueueItem>(sqlx::AssertSqlSafe(
-                    query.as_str(),
-                ))
+                sqlx::query_as::<_, crate::repositories::ingest_queue::IngestQueueItem>(
+                    sqlx::AssertSqlSafe(query.as_str()),
+                )
                 .fetch_all(exec)
                 .await?,
             )
@@ -223,7 +223,7 @@ where
 pub async fn get_by_id_full<'e, E>(
     exec: E,
     id: Uuid,
-) -> Result<Option<crate::watcher::IngestQueueItem>>
+) -> Result<Option<crate::repositories::ingest_queue::IngestQueueItem>>
 where
     E: Executor<'e, Database = Postgres>,
 {
@@ -236,10 +236,12 @@ where
            WHERE b.id = $1 AND b.ingest_status IS NOT NULL"#
     );
     Ok(
-        sqlx::query_as::<_, crate::watcher::IngestQueueItem>(sqlx::AssertSqlSafe(query.as_str()))
-            .bind(id)
-            .fetch_optional(exec)
-            .await?,
+        sqlx::query_as::<_, crate::repositories::ingest_queue::IngestQueueItem>(
+            sqlx::AssertSqlSafe(query.as_str()),
+        )
+        .bind(id)
+        .fetch_optional(exec)
+        .await?,
     )
 }
 

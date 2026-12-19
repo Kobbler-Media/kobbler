@@ -6,7 +6,7 @@
 //! wants, including an upgrade watch whose file is gone.
 
 use crate::jobs::worker::JobHandler;
-use crate::jobs::{JobError, JobResult};
+use crate::queue::{JobError, JobResult};
 use crate::repositories::movies;
 use crate::runtime_config::RuntimeConfigManager;
 use crate::wanted::movie_sync::{self, should_have_pattern};

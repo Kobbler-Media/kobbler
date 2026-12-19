@@ -7,7 +7,7 @@ use sqlx::{Executor, Postgres};
 use uuid::Uuid;
 
 use super::Result;
-use crate::video_metadata::release_dates::{ReleaseDatesByRegion, home_release};
+use crate::release_dates::{ReleaseDatesByRegion, home_release};
 
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub struct FilmListing {

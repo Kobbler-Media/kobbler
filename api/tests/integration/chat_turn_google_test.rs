@@ -19,8 +19,9 @@ use api::chatbot::events::{self, Source, TurnEvent, TurnSender};
 use api::chatbot::transport::turn::{CANCEL_PREFIX, CONFIRM_PREFIX, PICK_PREFIX, ThreadSink};
 use api::chatbot::transport::{
     Capabilities, ChatConfigField, ChatError, ChatTransport, ChatTransportInfo, Inbound, LinkStyle,
-    OutMessage, Target,
+    OutMessage,
 };
+use api::repositories::chat_watches::Target;
 use async_trait::async_trait;
 use axum::http::HeaderMap;
 use reqwest::StatusCode;

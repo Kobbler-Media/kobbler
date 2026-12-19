@@ -1,5 +1,7 @@
 //! Shared types for library routes.
 
+use crate::repositories::series::AuthorRef;
+use crate::repositories::shelf_items::ShelfRef;
 use serde::{Deserialize, Serialize};
 use time::OffsetDateTime;
 use uuid::Uuid;
@@ -109,21 +111,6 @@ pub struct AvailableLettersQuery {
 pub struct AvailableLettersResponse {
     /// Letters that have at least one book (A-Z, #)
     pub letters: Vec<String>,
-}
-
-/// Author reference with ID and name paired together.
-/// For pending authors (ingest items not yet approved), `id` is `None`.
-#[derive(Debug, Clone, Serialize, Deserialize)]
-pub struct AuthorRef {
-    pub id: Option<Uuid>,
-    pub name: String,
-}
-
-/// Shelf reference with ID and name for book-level shelf membership.
-#[derive(Debug, Clone, Serialize, Deserialize, Default)]
-pub struct ShelfRef {
-    pub id: Uuid,
-    pub name: String,
 }
 
 #[derive(Serialize)]

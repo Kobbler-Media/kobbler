@@ -5,7 +5,7 @@
 
 use crate::convert::EbookMeta;
 use crate::jobs::worker::JobHandler;
-use crate::jobs::{JobError, JobEvent, update_progress};
+use crate::queue::{JobError, JobEvent, update_progress};
 use crate::repositories::{authors, ingest_queue};
 use crate::runtime_config::RuntimeConfigManager;
 use async_trait::async_trait;
@@ -32,7 +32,7 @@ const MAX_CONCURRENT_EXTRACTIONS: usize = 4;
 pub struct MetadataExtractionHandler {
     pool: PgPool,
     job_events: broadcast::Sender<JobEvent>,
-    ingest_queue_events: broadcast::Sender<crate::IngestQueueEvent>,
+    ingest_queue_events: broadcast::Sender<crate::events::IngestQueueEvent>,
     runtime_config: RuntimeConfigManager,
 }
 
@@ -40,7 +40,7 @@ impl MetadataExtractionHandler {
     pub fn new(
         pool: PgPool,
         job_events: broadcast::Sender<JobEvent>,
-        ingest_queue_events: broadcast::Sender<crate::IngestQueueEvent>,
+        ingest_queue_events: broadcast::Sender<crate::events::IngestQueueEvent>,
         runtime_config: RuntimeConfigManager,
     ) -> Self {
         Self {
@@ -171,7 +171,7 @@ impl JobHandler for MetadataExtractionHandler {
                 }
 
                 // Notify ingest queue listeners that this item changed status
-                let _ = ingest_queue_events.send(crate::IngestQueueEvent {
+                let _ = ingest_queue_events.send(crate::events::IngestQueueEvent {
                     item_id: queue_id,
                     status: "pending".to_string(),
                 });

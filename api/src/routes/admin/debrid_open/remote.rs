@@ -222,7 +222,7 @@ pub(super) async fn open(
         crate::streaming::session::PlaybackSession {
             id: session_id,
             user_id,
-            media_type: crate::streaming::session::MediaType::Movie,
+            media_type: crate::media_types::MediaType::Movie,
             file_id: session_id,
             file_path: PathBuf::new(),
             disc: None,

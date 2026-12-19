@@ -148,7 +148,7 @@ async fn debrid_season_episode_files_are_in_episode_order() {
 /// Chapter titles are evidence for detection; a debrid sibling's come from its download.
 #[tokio::test]
 async fn season_chapters_come_from_library_files_and_debrid_downloads_alike() {
-    use api::routes::admin::streaming::ChapterResponse;
+    use api::media_types::ChapterResponse;
     use api::skip_detect::cache_detect::season_chapters;
     use api::skip_detect::tv::EpisodeFile;
     let server = TestServer::start_api_only().await;

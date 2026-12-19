@@ -1,6 +1,6 @@
 use crate::jobs::worker::JobHandler;
-use crate::jobs::{JobError, JobResult};
 use crate::livetv::affinity::{self, WatchFact};
+use crate::queue::{JobError, JobResult};
 use crate::repositories::{livetv_affinity, livetv_watch_events};
 use async_trait::async_trait;
 use serde_json::{Value, json};
@@ -43,7 +43,7 @@ impl LivetvAffinityHandler {
             })
             .collect();
 
-        let zone = crate::notifications::prefs::zone_for_user(&self.pool, user_id).await;
+        let zone = crate::notification_prefs::zone_for_user(&self.pool, user_id).await;
         let rows = affinity::roll_up(&facts, |t| zone.offset_at(t));
 
         let mut tx = self.pool.begin().await?;

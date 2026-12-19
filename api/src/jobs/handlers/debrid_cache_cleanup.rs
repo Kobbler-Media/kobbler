@@ -5,8 +5,8 @@
 //! 2. Evict LRU files if total cache exceeds size limit
 //! 3. Forget evicted files on every session that pointed at them
 
-use crate::jobs::JobResult;
 use crate::jobs::worker::JobHandler;
+use crate::queue::JobResult;
 use crate::repositories::debrid_cache_files as cache_files;
 use async_trait::async_trait;
 use serde_json::Value;
@@ -75,7 +75,7 @@ impl JobHandler for DebridCacheCleanupHandler {
         cancel: CancellationToken,
     ) -> JobResult<Value> {
         let retryable = |e: crate::repositories::RepositoryError| {
-            crate::jobs::JobError::Retryable(e.to_string())
+            crate::queue::JobError::Retryable(e.to_string())
         };
         let expired = cache_files::expired(&self.pool).await.map_err(retryable)?;
 

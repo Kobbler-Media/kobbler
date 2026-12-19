@@ -9,7 +9,6 @@ use std::iter::once;
 
 use uuid::Uuid;
 
-use super::chapters::same_name;
 use crate::repositories::book_casts::NewCharacter;
 
 pub struct Known {
@@ -183,4 +182,20 @@ mod tests {
             assert_eq!(got, want, "{why}");
         }
     }
+}
+
+/// Names compare as the model writes them back, which is not always as it read
+/// them: case, curly or straight apostrophes and stray spaces all vary.
+pub fn same_name(a: &str, b: &str) -> bool {
+    let key = |s: &str| -> String {
+        s.chars()
+            .filter(|c| !c.is_whitespace())
+            .map(|c| match c {
+                '\u{2018}' | '\u{2019}' | '`' | '\u{b4}' => '\'',
+                c => c,
+            })
+            .flat_map(char::to_lowercase)
+            .collect()
+    };
+    key(a) == key(b)
 }

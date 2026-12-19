@@ -4,8 +4,8 @@
 //! has nothing in memory to reap, so its row and segments wait here for the same idle
 //! limit the reaper would have applied.
 
-use crate::jobs::JobResult;
 use crate::jobs::worker::JobHandler;
+use crate::queue::JobResult;
 use crate::repositories::playback_sessions;
 use crate::streaming::persist::VOD_IDLE_TTL;
 use async_trait::async_trait;

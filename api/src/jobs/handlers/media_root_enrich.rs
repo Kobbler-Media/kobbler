@@ -6,7 +6,7 @@
 //! this handler catches anything the match phase missed.
 
 use crate::jobs::worker::JobHandler;
-use crate::jobs::{JobContext, JobResult};
+use crate::queue::{JobContext, JobResult};
 use crate::repositories::media_roots;
 use async_trait::async_trait;
 use nats_jobs::Publisher;
@@ -84,14 +84,14 @@ impl JobHandler for MediaRootEnrichHandler {
 
                 // For book roots, enqueue KEPUB conversion after enrichment
                 let display =
-                    crate::jobs::fetch_job_display(&self.pool, "media_root", root.id).await;
+                    crate::queue::fetch_job_display(&self.pool, "media_root", root.id).await;
                 let context = JobContext::for_entity(
                     "media_root",
                     root.id,
                     format!("Converting books to KEPUB for '{}'", root.name),
                 )
                 .with_display_opt(display);
-                let _ = crate::jobs::enqueue_routine(
+                let _ = crate::queue::enqueue_routine(
                     &self.pool,
                     &self.nats,
                     "media_root_book_convert",
@@ -132,7 +132,7 @@ impl MediaRootEnrichHandler {
 
         let mut count = 0u64;
         for (show_id, title) in rows {
-            if crate::jobs::has_active_job(
+            if crate::queue::has_active_job(
                 &self.pool,
                 "tv_show_enrich",
                 "show_id",
@@ -143,14 +143,14 @@ impl MediaRootEnrichHandler {
             {
                 continue;
             }
-            let display = crate::jobs::fetch_job_display(&self.pool, "tv_show", show_id).await;
+            let display = crate::queue::fetch_job_display(&self.pool, "tv_show", show_id).await;
             let context = JobContext::for_entity(
                 "tv_show",
                 show_id,
                 format!("Enriching metadata for '{}'", title),
             )
             .with_display_opt(display);
-            match crate::jobs::enqueue(
+            match crate::queue::enqueue(
                 &self.pool,
                 &self.nats,
                 "tv_show_enrich",
@@ -187,7 +187,7 @@ impl MediaRootEnrichHandler {
 
         let mut count = 0u64;
         for (movie_id, title) in rows {
-            if crate::jobs::has_active_job(
+            if crate::queue::has_active_job(
                 &self.pool,
                 "movie_enrich",
                 "movie_id",
@@ -198,14 +198,14 @@ impl MediaRootEnrichHandler {
             {
                 continue;
             }
-            let display = crate::jobs::fetch_job_display(&self.pool, "movie", movie_id).await;
+            let display = crate::queue::fetch_job_display(&self.pool, "movie", movie_id).await;
             let context = JobContext::for_entity(
                 "movie",
                 movie_id,
                 format!("Enriching metadata for '{}'", title),
             )
             .with_display_opt(display);
-            match crate::jobs::enqueue(
+            match crate::queue::enqueue(
                 &self.pool,
                 &self.nats,
                 "movie_enrich",
@@ -241,7 +241,7 @@ impl MediaRootEnrichHandler {
 
         let mut count = 0u64;
         for (book_id, title) in rows {
-            if crate::jobs::has_active_job(
+            if crate::queue::has_active_job(
                 &self.pool,
                 "book_enrich",
                 "book_id",
@@ -252,14 +252,14 @@ impl MediaRootEnrichHandler {
             {
                 continue;
             }
-            let display = crate::jobs::fetch_job_display(&self.pool, "book", book_id).await;
+            let display = crate::queue::fetch_job_display(&self.pool, "book", book_id).await;
             let context = JobContext::for_entity(
                 "book",
                 book_id,
                 format!("Enriching metadata for '{}'", title),
             )
             .with_display_opt(display);
-            match crate::jobs::enqueue(
+            match crate::queue::enqueue(
                 &self.pool,
                 &self.nats,
                 "book_enrich",

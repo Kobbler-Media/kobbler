@@ -339,11 +339,14 @@ pub async fn update_cover_and_set_pending(
 }
 
 /// Get an ingest queue item by ID.
-pub async fn get_by_id<'e, E>(exec: E, id: Uuid) -> Result<Option<crate::watcher::IngestQueueItem>>
+pub async fn get_by_id<'e, E>(
+    exec: E,
+    id: Uuid,
+) -> Result<Option<crate::repositories::ingest_queue::IngestQueueItem>>
 where
     E: Executor<'e, Database = Postgres>,
 {
-    let item: Option<crate::watcher::IngestQueueItem> = sqlx::query_as(
+    let item: Option<crate::repositories::ingest_queue::IngestQueueItem> = sqlx::query_as(
         r#"
         SELECT
             b.id, bis.file_path, bis.file_name, bis.file_size,

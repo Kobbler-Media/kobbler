@@ -319,7 +319,7 @@ pub async fn update_timezone(
         .map(str::trim)
         .filter(|z| !z.is_empty());
     if let Some(name) = raw
-        && let Err(e) = crate::notifications::prefs::Zone::parse(name)
+        && let Err(e) = crate::notification_prefs::Zone::parse(name)
     {
         return (StatusCode::BAD_REQUEST, e.to_string()).into_response();
     }

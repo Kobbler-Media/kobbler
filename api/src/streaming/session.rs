@@ -6,6 +6,7 @@
 use crate::ffmpeg::cue_gate::CueGate;
 use crate::ffmpeg::detect::HwAccel;
 use crate::ffmpeg::transcode::TranscodeProcess;
+use crate::media_types::MediaType;
 use crate::streaming::decision::{AudioTrackMeta, FileMeta, PlaybackDecision};
 use crate::streaming::download_meter::DownloadMeter;
 use crate::streaming::feed::StreamFeed;
@@ -16,25 +17,6 @@ use std::path::{Path, PathBuf};
 use std::sync::Arc;
 use std::time::Instant;
 use uuid::Uuid;
-
-/// Type of media being played.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
-#[serde(rename_all = "snake_case")]
-pub enum MediaType {
-    Movie,
-    Episode,
-    Recording,
-}
-
-impl MediaType {
-    pub fn as_str(self) -> &'static str {
-        match self {
-            MediaType::Movie => "movie",
-            MediaType::Episode => "episode",
-            MediaType::Recording => "recording",
-        }
-    }
-}
 
 /// A terminal playback error surfaced to the client. The `code` is a stable
 /// snake_case identifier the frontend switches on; `message` is human-readable
@@ -136,7 +118,7 @@ pub struct PlaybackSession {
     /// Debrid sessions only, once probed: what the decision was made from, so a repeat
     /// resolve can tell whether this session plays what it would be given.
     pub file_meta: Option<FileMeta>,
-    pub audio_loudness: Vec<crate::streaming::loudness::TrackLoudness>,
+    pub audio_loudness: Vec<crate::loudness::TrackLoudness>,
     /// Debrid sessions only: the audio track the viewer's language preference picks, once
     /// the probe has listed the tracks. `None` when no track matches.
     pub preferred_audio_index: Option<i32>,
@@ -152,7 +134,7 @@ pub struct PlaybackSession {
     /// generations as the playhead approaches each range.
     pub corrupt_ranges: Vec<crate::corruption::CorruptRange>,
     /// A debrid stream's chapters, from its probe; a library file's are in the DB.
-    pub chapters: Vec<crate::routes::admin::streaming::ChapterResponse>,
+    pub chapters: Vec<crate::media_types::ChapterResponse>,
     /// Set of corrupt-range start timestamps for which an overlay generation
     /// has already been spawned this session (avoids re-spawning on every
     /// playlist request). Identifying ranges by their start timestamp is
@@ -252,7 +234,7 @@ impl PlaybackSession {
     /// The session's base directory (containing gen_N/ subdirs and subtitles).
     /// What ffmpeg opens for this session.
     pub fn media_input(&self) -> PathBuf {
-        crate::bluray::media_input(&self.file_path, self.disc.map(|d| d.playlist))
+        crate::media_types::media_input(&self.file_path, self.disc.map(|d| d.playlist))
     }
 
     pub fn segment_dir(&self) -> &Path {

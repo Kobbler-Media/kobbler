@@ -234,7 +234,7 @@ pub struct SeriesListFilter {
     pub limit: i64,
 }
 
-use crate::routes::library::types::AuthorRef;
+use crate::repositories::series::AuthorRef;
 
 /// Series summary row for listing.
 #[derive(Debug)]

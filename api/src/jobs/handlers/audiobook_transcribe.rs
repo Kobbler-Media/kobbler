@@ -7,8 +7,8 @@ use crate::RuntimeConfigManager;
 use crate::audio::stt;
 use crate::enrichment_config::stt_config_tag;
 use crate::gpu::GpuLock;
-use crate::jobs::JobResult;
 use crate::jobs::worker::JobHandler;
+use crate::queue::JobResult;
 use crate::repositories::audiobook_transcripts::{TranscriptSegmentInput, TranscriptState};
 use crate::repositories::{audiobook_files, audiobook_transcripts, ebook_segments};
 use crate::search::SearchBackend;
@@ -118,7 +118,7 @@ impl JobHandler for AudiobookTranscribeHandler {
         let stt_service_url = match effective_url.as_deref().filter(|u| !u.is_empty()) {
             Some(url) => url.to_string(),
             None => {
-                return Err(crate::jobs::JobError::ExecutionFailed(
+                return Err(crate::queue::JobError::ExecutionFailed(
                     "STT service not configured (stt_service_url is empty)".to_string(),
                 ));
             }
@@ -304,7 +304,7 @@ impl JobHandler for AudiobookTranscribeHandler {
                 .await
                 .unwrap_or(false)
             {
-                crate::jobs::enqueue_cross_format_sync(
+                crate::queue::enqueue_cross_format_sync(
                     &self.pool,
                     &self.nats_publisher,
                     book_id,
@@ -314,7 +314,7 @@ impl JobHandler for AudiobookTranscribeHandler {
             }
 
             // Trigger chapter detection from transcript analysis
-            crate::jobs::enqueue_chapter_detect(&self.pool, &self.nats_publisher, book_id, "auto")
+            crate::queue::enqueue_chapter_detect(&self.pool, &self.nats_publisher, book_id, "auto")
                 .await;
         }
 
@@ -324,9 +324,9 @@ impl JobHandler for AudiobookTranscribeHandler {
             // window), retry the whole job — the audio is fine, the service
             // wasn't. Otherwise the files are genuinely undecodable: permanent.
             if had_transient_failure {
-                return Err(crate::jobs::JobError::Retryable(msg));
+                return Err(crate::queue::JobError::Retryable(msg));
             }
-            return Err(crate::jobs::JobError::ExecutionFailed(msg));
+            return Err(crate::queue::JobError::ExecutionFailed(msg));
         }
 
         Ok(json!({

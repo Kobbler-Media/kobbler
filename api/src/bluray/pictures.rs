@@ -13,7 +13,7 @@ pub async fn check_extras(
     disc: &Path,
 ) -> crate::repositories::Result<()> {
     for title in disc_titles::list_needing_picture(pool, movie_file_id).await? {
-        let source = super::media_input(disc, Some(title.playlist));
+        let source = crate::media_types::media_input(disc, Some(title.playlist));
         let area =
             picture_area::check_source(&source.to_string_lossy(), title.duration_seconds).await;
         disc_titles::record_picture(pool, movie_file_id, title.playlist, area).await?;

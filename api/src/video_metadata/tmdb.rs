@@ -1,17 +1,19 @@
+use crate::repositories::tmdb_titles::TmdbTitle;
 use async_trait::async_trait;
 use serde::{Deserialize, Serialize};
 
-use super::release_dates;
 use super::types::{
-    CastMember, CrewMember, EpisodeCredits, EpisodeDetails, MediaImage, MovieResult,
-    PersonCombinedCredits, PersonCreditCast, PersonCreditCrew, PersonProviderDetails,
-    SeasonSummary, TvShowResult, VideoCapability, VideoCapabilitySet, VideoConfigField,
-    VideoConfigFieldType, VideoIdentifiers, VideoProviderInfo,
+    CastMember, CrewMember, EpisodeCredits, EpisodeDetails, MovieResult, PersonCombinedCredits,
+    PersonCreditCast, PersonCreditCrew, PersonProviderDetails, SeasonSummary, TvShowResult,
+    VideoCapability, VideoCapabilitySet, VideoConfigField, VideoConfigFieldType, VideoIdentifiers,
+    VideoProviderInfo,
 };
 use super::{
     MovieDetails, MovieQuery, Revalidated, SeasonDetails, TvQuery, TvShowDetails,
     VideoMetadataProvider, VideoProviderError, VideoProviderFactory,
 };
+use crate::images::MediaImage;
+use crate::release_dates;
 
 // ============================================================================
 // Provider Info
@@ -1462,17 +1464,6 @@ pub struct TmdbTitlePage {
     #[serde(default)]
     pub total_pages: u32,
     pub results: Vec<TmdbTitle>,
-}
-
-#[derive(Debug, Clone, Deserialize)]
-pub struct TmdbTitle {
-    pub id: i32,
-    #[serde(alias = "name")]
-    pub title: String,
-    #[serde(alias = "original_name")]
-    pub original_title: String,
-    #[serde(default)]
-    pub popularity: f32,
 }
 
 #[derive(Deserialize)]

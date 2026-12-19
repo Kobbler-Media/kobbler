@@ -6,8 +6,8 @@ use std::collections::HashMap;
 use serde::Serialize;
 use uuid::Uuid;
 
-use super::chapters::same_name;
 use super::words::mentions;
+use crate::cast_rules::carry::same_name;
 use crate::repositories::book_cast_vetting::VettingCharacter;
 use crate::repositories::book_casts::CastLine;
 

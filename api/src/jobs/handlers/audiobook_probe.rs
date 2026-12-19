@@ -9,7 +9,7 @@ use crate::audio::book_chapters::{self, Silence};
 use crate::audio::book_editions;
 use crate::audio::{probe, repair};
 use crate::jobs::worker::JobHandler;
-use crate::jobs::{JobError, JobResult};
+use crate::queue::{JobError, JobResult};
 use crate::repositories::{audiobook_files, books};
 use async_trait::async_trait;
 use nats_jobs::Publisher;
@@ -231,8 +231,8 @@ impl JobHandler for AudiobookProbeHandler {
                     "file_id": file.id,
                     "book_id": book_id,
                 });
-                let context = crate::jobs::JobContext::new("Audio enrichment: peaks & LUFS");
-                if let Err(e) = crate::jobs::enqueue_routine(
+                let context = crate::queue::JobContext::new("Audio enrichment: peaks & LUFS");
+                if let Err(e) = crate::queue::enqueue_routine(
                     &self.pool,
                     &self.nats_publisher,
                     "enrich_audiobook",
@@ -262,7 +262,7 @@ impl JobHandler for AudiobookProbeHandler {
                 .ok()
                 .flatten()
                 .unwrap_or_else(|| book_id.to_string());
-            crate::jobs::enqueue_audiobook_transcribe(
+            crate::queue::enqueue_audiobook_transcribe(
                 &self.pool,
                 &self.nats_publisher,
                 book_id,

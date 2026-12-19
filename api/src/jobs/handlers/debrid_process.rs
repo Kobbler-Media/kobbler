@@ -12,26 +12,28 @@
 
 use crate::RuntimeConfigManager;
 use crate::debrid_outcomes::StreamRelease;
+use crate::enrichment_config::PipelineMode;
 use crate::enrichment_config::skip_detect_config_tag;
-use crate::ffmpeg::persist::{ChapterSkipSegment, chapter_fallback_segments};
+use crate::ffmpeg::persist::chapter_fallback_segments;
 use crate::ffmpeg::probe;
 use crate::gpu::GpuLock;
 use crate::jobs::worker::JobHandler;
-use crate::jobs::{JobError, JobResult};
 use crate::media_cache::analyze::{AnalyzeInputs, run_analysis};
 use crate::media_cache::embeddings::{embed_frames, ready_vision_gpu};
 use crate::media_cache::episode_cache::{MediaKind, episode_cache_dir};
 use crate::media_cache::writers::write_manifest_at_async;
+use crate::media_types::ChapterResponse;
+use crate::media_types::ChapterSkipSegment;
+use crate::queue::{JobError, JobResult};
 use crate::repositories::debrid_files::{self, DebridFile};
 use crate::repositories::debrid_stream_sessions;
 use crate::repositories::skip_detect_candidates::{self, Scope};
 use crate::routes::admin::debrid_open;
-use crate::routes::admin::streaming::ChapterResponse;
 use crate::skip_detect::cache_detect::{
     EpisodeDiagnostics, MovieHandle, detect_movie_from_cache, detect_season_from_cache,
     season_episode_files,
 };
-use crate::skip_detect::{DetectedSegment, PipelineMode, diagnostics};
+use crate::skip_detect::{DetectedSegment, diagnostics};
 use async_trait::async_trait;
 use nats_jobs::Publisher;
 use serde::{Deserialize, Serialize};
@@ -126,12 +128,12 @@ pub async fn enqueue(pool: &PgPool, publisher: &Publisher, session_id: Uuid, cac
         "session_id": session_id,
         "cache_path": cache_path_str,
     });
-    let context = crate::jobs::JobContext::for_entity(
+    let context = crate::queue::JobContext::for_entity(
         "debrid_session",
         session_id,
         "Processing cached debrid stream",
     );
-    if let Err(e) = crate::jobs::enqueue(pool, publisher, "debrid_process", payload, context).await
+    if let Err(e) = crate::queue::enqueue(pool, publisher, "debrid_process", payload, context).await
     {
         tracing::error!(session_id = %session_id, error = %e, "Failed to enqueue debrid_process job");
     }

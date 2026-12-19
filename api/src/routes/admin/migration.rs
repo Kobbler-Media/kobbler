@@ -12,7 +12,8 @@ use tracing::{info, warn};
 use uuid::Uuid;
 
 use crate::AppState;
-use crate::jobs::{self, JobContext};
+use crate::queue as jobs;
+use crate::queue::JobContext;
 use crate::repositories::{media_root_files, movies, tv_shows};
 use crate::routes::AuthUser;
 use crate::runtime_config::RuntimeConfigUpdate;
@@ -679,7 +680,7 @@ async fn import_radarr(
 
         match movies::upsert_by_provider(&state.pool, "tmdb", &tmdb_id, input).await {
             Ok(id) => {
-                let display = crate::jobs::fetch_job_display(&state.pool, "movie", id).await;
+                let display = crate::queue::fetch_job_display(&state.pool, "movie", id).await;
                 let context =
                     JobContext::for_entity("movie", id, format!("Enriching '{}'", movie.title))
                         .with_display_opt(display);
@@ -701,7 +702,7 @@ async fn import_radarr(
                         warn!(movie_id = %id, error = %e, "Failed to set movie want status");
                     }
                     let want_display =
-                        crate::jobs::fetch_job_display(&state.pool, "movie", id).await;
+                        crate::queue::fetch_job_display(&state.pool, "movie", id).await;
                     let want_context = JobContext::for_entity(
                         "movie",
                         id,
@@ -880,7 +881,7 @@ async fn import_sonarr(
 
         match tv_shows::upsert_by_provider(&state.pool, "tmdb", &tmdb_id, input).await {
             Ok(id) => {
-                let display = crate::jobs::fetch_job_display(&state.pool, "tv_show", id).await;
+                let display = crate::queue::fetch_job_display(&state.pool, "tv_show", id).await;
                 let context =
                     JobContext::for_entity("tv_show", id, format!("Enriching '{}'", show.title))
                         .with_display_opt(display);
@@ -896,7 +897,7 @@ async fn import_sonarr(
                     warn!(error = %e, "Failed to enqueue tv_show_enrich job");
                 }
 
-                let ep_display = crate::jobs::fetch_job_display(&state.pool, "tv_show", id).await;
+                let ep_display = crate::queue::fetch_job_display(&state.pool, "tv_show", id).await;
                 let ep_context = JobContext::for_entity(
                     "tv_show",
                     id,
@@ -1010,7 +1011,7 @@ async fn resolve_matching_review_files(
 
     let count = matching_ids.len();
     let payload = json!({ "file_ids": matching_ids, "link_to_library": true });
-    let display = crate::jobs::fetch_job_display(&state.pool, "media_root", root_id).await;
+    let display = crate::queue::fetch_job_display(&state.pool, "media_root", root_id).await;
     let context = JobContext::for_entity(
         "media_root",
         root_id,

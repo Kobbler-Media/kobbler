@@ -14,13 +14,13 @@
 
 use crate::RuntimeConfigManager;
 use crate::jobs::worker::JobHandler;
-use crate::jobs::{JobError, JobResult};
 use crate::media_cache::PIPELINE_VERSION;
+use crate::media_types::MediaType;
+use crate::queue::{JobError, JobResult};
 use crate::repositories::file_loudness::FileKind;
 use crate::repositories::{
     audiobook_files, file_loudness, file_pictures, movie_files, tv_episode_files,
 };
-use crate::streaming::session::MediaType;
 use crate::types::MediaScope;
 use async_trait::async_trait;
 use nats_jobs::Publisher;
@@ -278,10 +278,10 @@ async fn enqueue_loudness_fill(
     file_id: Uuid,
 ) -> BackfillEnqueue {
     let fid = file_id.to_string();
-    if let Ok(true) = crate::jobs::has_active_job(pool, LOUDNESS_JOB, "file_id", &fid).await {
+    if let Ok(true) = crate::queue::has_active_job(pool, LOUDNESS_JOB, "file_id", &fid).await {
         return BackfillEnqueue::Skipped;
     }
-    if crate::jobs::recent_failure_count(pool, LOUDNESS_JOB, "file_id", &fid, 24)
+    if crate::queue::recent_failure_count(pool, LOUDNESS_JOB, "file_id", &fid, 24)
         .await
         .unwrap_or(0)
         >= GAP_FAILURES_PER_DAY
@@ -289,12 +289,12 @@ async fn enqueue_loudness_fill(
         return BackfillEnqueue::Skipped;
     }
     let payload = TrackLoudnessFillPayload { kind, file_id };
-    match crate::jobs::enqueue_routine(
+    match crate::queue::enqueue_routine(
         pool,
         publisher,
         LOUDNESS_JOB,
         serde_json::to_value(&payload).unwrap_or_default(),
-        crate::jobs::JobContext::new("Backfill: loudness"),
+        crate::queue::JobContext::new("Backfill: loudness"),
     )
     .await
     {
@@ -319,7 +319,7 @@ pub(super) async fn enqueue_media_analyze(
     gaps_only: bool,
 ) -> BackfillEnqueue {
     let fid = file_id.to_string();
-    if let Ok(true) = crate::jobs::has_active_job(pool, "media_analyze", "file_id", &fid).await {
+    if let Ok(true) = crate::queue::has_active_job(pool, "media_analyze", "file_id", &fid).await {
         return BackfillEnqueue::Skipped;
     }
     let payload = MediaAnalyzePayload {
@@ -330,12 +330,12 @@ pub(super) async fn enqueue_media_analyze(
         triggered_by: "backfill".to_string(),
         gaps_only,
     };
-    let context = crate::jobs::JobContext::new(if gaps_only {
+    let context = crate::queue::JobContext::new(if gaps_only {
         "Backfill: media analyze (missing checks)"
     } else {
         "Backfill: media analyze"
     });
-    if crate::jobs::enqueue_routine(
+    if crate::queue::enqueue_routine(
         pool,
         publisher,
         "media_analyze",

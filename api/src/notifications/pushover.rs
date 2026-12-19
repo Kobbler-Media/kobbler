@@ -1,9 +1,9 @@
 use async_trait::async_trait;
 
-use super::types::{
+use super::{NotificationAgent, NotificationAgentFactory, NotificationError, NotificationPayload};
+use crate::notification_types::{
     ConfigFieldType, NotificationAgentInfo, NotificationConfigField, NotificationTrigger,
 };
-use super::{NotificationAgent, NotificationAgentFactory, NotificationError, NotificationPayload};
 use uuid::Uuid;
 
 // ============================================================================

@@ -9,7 +9,7 @@
 
 use crate::images::ImageEntry;
 use crate::jobs::worker::JobHandler;
-use crate::jobs::{JobError, JobResult};
+use crate::queue::{JobError, JobResult};
 use crate::repositories::{
     authors::{self, AuthorRefreshInput, AuthorSyncInfo},
     book_series,
@@ -450,7 +450,7 @@ impl AuthorSyncCheckHandler {
             Ok(deleted) if !deleted.is_empty() => {
                 info!(deleted = deleted.len(), author_id = %author.id, "Cleaned up stale discovered books");
                 for book_id in deleted {
-                    crate::jobs::enqueue_book_index(&self.pool, &self.nats_publisher, book_id)
+                    crate::queue::enqueue_book_index(&self.pool, &self.nats_publisher, book_id)
                         .await;
                 }
             }
@@ -854,7 +854,7 @@ impl AuthorEnrichHandler {
             Ok(deleted) if !deleted.is_empty() => {
                 info!(deleted = deleted.len(), author_id = %author_id, "Cleaned up stale discovered books");
                 for book_id in deleted {
-                    crate::jobs::enqueue_book_index(&self.pool, &self.nats_publisher, book_id)
+                    crate::queue::enqueue_book_index(&self.pool, &self.nats_publisher, book_id)
                         .await;
                 }
             }

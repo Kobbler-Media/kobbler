@@ -1,8 +1,8 @@
 //! The titles listed for a Blu-ray movie file: its main feature and extras.
 
 use super::Result;
-use crate::bluray::classify::{Title, TitleKind};
-use crate::media_cache::picture_area::PictureArea;
+
+use crate::media_types::PictureArea;
 use sqlx::PgPool;
 use uuid::Uuid;
 
@@ -153,4 +153,37 @@ pub async fn picture(
             height: r.picture_height?,
         })
     }))
+}
+
+#[derive(Debug, Clone, PartialEq)]
+pub struct Title {
+    pub playlist: u32,
+    pub kind: TitleKind,
+    pub name: Option<String>,
+    pub duration_secs: f64,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum TitleKind {
+    Main,
+    Extra,
+    DeletedScene,
+    Trailer,
+}
+
+impl TitleKind {
+    pub fn as_str(self) -> &'static str {
+        match self {
+            Self::Main => "main",
+            Self::Extra => "extra",
+            Self::DeletedScene => "deleted_scene",
+            Self::Trailer => "trailer",
+        }
+    }
+
+    pub fn parse(s: &str) -> Option<Self> {
+        [Self::Main, Self::Extra, Self::DeletedScene, Self::Trailer]
+            .into_iter()
+            .find(|k| k.as_str() == s)
+    }
 }

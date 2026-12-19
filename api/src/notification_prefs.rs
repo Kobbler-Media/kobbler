@@ -26,7 +26,7 @@ use sqlx::PgPool;
 use time::{Duration, OffsetDateTime, Time, UtcOffset};
 use uuid::Uuid;
 
-use super::NotificationTrigger;
+use crate::notifications::NotificationTrigger;
 use crate::repositories::{
     chat_notification_prefs::{self, ChatNotificationPrefs},
     users,

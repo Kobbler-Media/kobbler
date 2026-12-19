@@ -1,7 +1,7 @@
 use super::basic::{record_event, validate_path_segment};
 use crate::AppState;
 use crate::events::LibraryEvent;
-use crate::jobs;
+use crate::queue as jobs;
 use crate::repositories::{authors, book_files, books, series};
 use crate::routes::IngestAuth;
 use axum::{

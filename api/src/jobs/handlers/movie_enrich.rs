@@ -5,7 +5,7 @@
 
 use crate::images::{self, ImageEntry};
 use crate::jobs::worker::JobHandler;
-use crate::jobs::{JobContext, JobError, JobResult};
+use crate::queue::{JobContext, JobError, JobResult};
 use crate::repositories::{movies, original_language, people};
 use crate::video_metadata::{VideoProviderRegistry, types::VideoCapability};
 use async_trait::async_trait;
@@ -95,14 +95,14 @@ impl JobHandler for MovieEnrichHandler {
         crate::sidecar::write_back::write_movie_sidecars(&self.pool, payload.movie_id).await;
 
         // Enqueue image download as separate job so metadata appears in UI immediately
-        let display = crate::jobs::fetch_job_display(&self.pool, "movie", payload.movie_id).await;
+        let display = crate::queue::fetch_job_display(&self.pool, "movie", payload.movie_id).await;
         let img_context = JobContext::for_entity(
             "movie",
             payload.movie_id,
             "Downloading movie images".to_string(),
         )
         .with_display_opt(display);
-        let _ = crate::jobs::enqueue(
+        let _ = crate::queue::enqueue(
             &self.pool,
             &self.nats,
             "entity_write_images",

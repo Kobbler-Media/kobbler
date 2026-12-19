@@ -46,7 +46,7 @@ async fn test_list_jobs_with_pagination() {
 
     // Enqueue some jobs via NATS
     for i in 0..5 {
-        api::jobs::enqueue(
+        api::queue::enqueue(
             &server.pool,
             &server.nats_publisher,
             "test_job",
@@ -84,7 +84,7 @@ async fn test_list_jobs_with_status_filter() {
     let server = TestServer::start_api_only().await;
 
     // Enqueue a job
-    let job_id = api::jobs::enqueue(
+    let job_id = api::queue::enqueue(
         &server.pool,
         &server.nats_publisher,
         "test_job",
@@ -102,7 +102,7 @@ async fn test_list_jobs_with_status_filter() {
         .unwrap();
 
     // Enqueue another that stays pending
-    api::jobs::enqueue(
+    api::queue::enqueue(
         &server.pool,
         &server.nats_publisher,
         "test_job",
@@ -137,7 +137,7 @@ async fn test_list_jobs_with_status_filter() {
 async fn test_list_jobs_with_job_type_filter() {
     let server = TestServer::start_api_only().await;
 
-    api::jobs::enqueue(
+    api::queue::enqueue(
         &server.pool,
         &server.nats_publisher,
         "type_a",
@@ -146,7 +146,7 @@ async fn test_list_jobs_with_job_type_filter() {
     )
     .await
     .unwrap();
-    api::jobs::enqueue(
+    api::queue::enqueue(
         &server.pool,
         &server.nats_publisher,
         "type_b",
@@ -155,7 +155,7 @@ async fn test_list_jobs_with_job_type_filter() {
     )
     .await
     .unwrap();
-    api::jobs::enqueue(
+    api::queue::enqueue(
         &server.pool,
         &server.nats_publisher,
         "type_a",
@@ -190,7 +190,7 @@ async fn test_list_jobs_with_job_type_filter() {
 async fn test_get_job() {
     let server = TestServer::start_api_only().await;
 
-    let job_id = api::jobs::enqueue(
+    let job_id = api::queue::enqueue(
         &server.pool,
         &server.nats_publisher,
         "test_job",
@@ -239,7 +239,7 @@ async fn test_running_count() {
     assert_eq!(json["count"].as_i64().unwrap(), 0);
 
     // Add some jobs
-    let job1 = api::jobs::enqueue(
+    let job1 = api::queue::enqueue(
         &server.pool,
         &server.nats_publisher,
         "test",
@@ -248,7 +248,7 @@ async fn test_running_count() {
     )
     .await
     .unwrap();
-    let job2 = api::jobs::enqueue(
+    let job2 = api::queue::enqueue(
         &server.pool,
         &server.nats_publisher,
         "test",
@@ -257,7 +257,7 @@ async fn test_running_count() {
     )
     .await
     .unwrap();
-    api::jobs::enqueue(
+    api::queue::enqueue(
         &server.pool,
         &server.nats_publisher,
         "test",
@@ -294,7 +294,7 @@ async fn test_running_count() {
 async fn test_job_has_timestamps() {
     let server = TestServer::start_api_only().await;
 
-    let job_id = api::jobs::enqueue(
+    let job_id = api::queue::enqueue(
         &server.pool,
         &server.nats_publisher,
         "test_job",
@@ -320,7 +320,7 @@ async fn test_job_has_timestamps() {
 async fn test_job_result_and_error() {
     let server = TestServer::start_api_only().await;
 
-    let job_id = api::jobs::enqueue(
+    let job_id = api::queue::enqueue(
         &server.pool,
         &server.nats_publisher,
         "test_job",
@@ -356,7 +356,7 @@ async fn test_job_result_and_error() {
     );
 
     // Test with error
-    let job_id2 = api::jobs::enqueue(
+    let job_id2 = api::queue::enqueue(
         &server.pool,
         &server.nats_publisher,
         "test_job",
@@ -392,7 +392,7 @@ async fn test_job_counts() {
 
     // Add jobs with various statuses
     // job1 stays pending (not updated)
-    let _job1 = api::jobs::enqueue(
+    let _job1 = api::queue::enqueue(
         &server.pool,
         &server.nats_publisher,
         "test",
@@ -402,7 +402,7 @@ async fn test_job_counts() {
     .await
     .unwrap();
 
-    let job2 = api::jobs::enqueue(
+    let job2 = api::queue::enqueue(
         &server.pool,
         &server.nats_publisher,
         "test",
@@ -412,7 +412,7 @@ async fn test_job_counts() {
     .await
     .unwrap();
 
-    let job3 = api::jobs::enqueue(
+    let job3 = api::queue::enqueue(
         &server.pool,
         &server.nats_publisher,
         "test",
@@ -449,7 +449,7 @@ async fn test_retry_job() {
     let server = TestServer::start_api_only().await;
 
     // Create a failed job
-    let job_id = api::jobs::enqueue(
+    let job_id = api::queue::enqueue(
         &server.pool,
         &server.nats_publisher,
         "test_job",
@@ -495,7 +495,7 @@ async fn test_retry_job_not_failed() {
     let server = TestServer::start_api_only().await;
 
     // Create a pending job (not failed)
-    let job_id = api::jobs::enqueue(
+    let job_id = api::queue::enqueue(
         &server.pool,
         &server.nats_publisher,
         "test_job",
@@ -533,7 +533,7 @@ async fn test_job_with_context() {
 
     // Create a job with entity context
     let entity_id = Uuid::new_v4();
-    let job_id = api::jobs::enqueue(
+    let job_id = api::queue::enqueue(
         &server.pool,
         &server.nats_publisher,
         "test_job",
@@ -565,7 +565,7 @@ async fn test_retry_job_preserves_context() {
     let entity_id = Uuid::new_v4();
 
     // Create a failed job with context
-    let job_id = api::jobs::enqueue(
+    let job_id = api::queue::enqueue(
         &server.pool,
         &server.nats_publisher,
         "test_job",
@@ -629,7 +629,7 @@ async fn test_series_sync_check_enqueues_jobs_for_due_series() {
     .unwrap();
 
     // Enqueue the series_sync_check job (simulating the scheduler)
-    api::jobs::enqueue(
+    api::queue::enqueue(
         &server.pool,
         &server.nats_publisher,
         "series_sync_check",
@@ -761,7 +761,7 @@ async fn test_series_enrich_updates_refresh_timestamps() {
     );
 
     // Enqueue a series_enrich job
-    let job_id = api::jobs::enqueue(
+    let job_id = api::queue::enqueue(
         &server.pool,
         &server.nats_publisher,
         "series_enrich",
@@ -808,7 +808,7 @@ async fn test_fetch_job_display_for_book() {
         .await;
     resp.assert_success();
 
-    let display = api::jobs::fetch_job_display(&server.pool, "book", book_id).await;
+    let display = api::queue::fetch_job_display(&server.pool, "book", book_id).await;
     assert!(
         display.is_some(),
         "display should be Some for existing book"
@@ -827,7 +827,7 @@ async fn test_fetch_job_display_for_book() {
 async fn test_fetch_job_display_for_unknown_entity() {
     let server = TestServer::start_api_only().await;
 
-    let display = api::jobs::fetch_job_display(&server.pool, "book", Uuid::new_v4()).await;
+    let display = api::queue::fetch_job_display(&server.pool, "book", Uuid::new_v4()).await;
     assert!(
         display.is_none(),
         "display should be None for non-existent entity"
@@ -839,7 +839,7 @@ async fn test_fetch_job_display_for_unknown_type() {
     let server = TestServer::start_api_only().await;
 
     let display =
-        api::jobs::fetch_job_display(&server.pool, "nonexistent_type", Uuid::new_v4()).await;
+        api::queue::fetch_job_display(&server.pool, "nonexistent_type", Uuid::new_v4()).await;
     assert!(
         display.is_none(),
         "display should be None for unknown entity type"
@@ -865,10 +865,10 @@ async fn test_job_display_in_api_response() {
     resp.assert_success();
 
     // Enqueue a job with display populated via the helper
-    let display = api::jobs::fetch_job_display(&server.pool, "book", book_id).await;
+    let display = api::queue::fetch_job_display(&server.pool, "book", book_id).await;
     let context = nats_jobs::JobContext::for_entity("book", book_id, "Testing display")
         .with_display_opt(display);
-    let job_id = api::jobs::enqueue(
+    let job_id = api::queue::enqueue(
         &server.pool,
         &server.nats_publisher,
         "test_display_job",
@@ -903,7 +903,7 @@ async fn test_job_display_null_without_entity() {
 
     // Enqueue a job with plain context (no entity, no display)
     let context = nats_jobs::JobContext::new("Simple job without entity");
-    let job_id = api::jobs::enqueue(
+    let job_id = api::queue::enqueue(
         &server.pool,
         &server.nats_publisher,
         "test_no_display",
@@ -945,7 +945,7 @@ async fn test_search_index_enqueue_skips_while_pending() {
 
     // A burst of updates for one show leaves a single pending job.
     for _ in 0..3 {
-        api::jobs::enqueue_tv_show_index(&server.pool, &server.nats_publisher, show_id).await;
+        api::queue::enqueue_tv_show_index(&server.pool, &server.nats_publisher, show_id).await;
     }
     assert_eq!(
         count_search_index_jobs(&server, "tv_show", show_id).await,
@@ -953,7 +953,7 @@ async fn test_search_index_enqueue_skips_while_pending() {
     );
 
     // The children job is a different entity_type and is not swallowed by the show job.
-    api::jobs::enqueue_tv_show_children_index(&server.pool, &server.nats_publisher, show_id).await;
+    api::queue::enqueue_tv_show_children_index(&server.pool, &server.nats_publisher, show_id).await;
     assert_eq!(
         count_search_index_jobs(&server, "tv_show_children", show_id).await,
         1
@@ -968,7 +968,7 @@ async fn test_search_index_enqueue_skips_while_pending() {
     .execute(&server.pool)
     .await
     .unwrap();
-    api::jobs::enqueue_tv_show_index(&server.pool, &server.nats_publisher, show_id).await;
+    api::queue::enqueue_tv_show_index(&server.pool, &server.nats_publisher, show_id).await;
     assert_eq!(
         count_search_index_jobs(&server, "tv_show", show_id).await,
         2

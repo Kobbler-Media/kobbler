@@ -77,7 +77,7 @@ pub struct MovieFileRow {
 impl MovieFileRow {
     /// What ffmpeg opens: the file, or the disc's main playlist.
     pub fn media_input(&self) -> std::path::PathBuf {
-        crate::bluray::media_input(std::path::Path::new(&self.file_path), self.disc_playlist)
+        crate::media_types::media_input(std::path::Path::new(&self.file_path), self.disc_playlist)
     }
 }
 

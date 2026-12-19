@@ -938,14 +938,14 @@ pub async fn update_book(
             .unwrap_or(false);
 
         if has_ebook {
-            let display = crate::jobs::fetch_job_display(&state.pool, "book", book_id).await;
+            let display = crate::queue::fetch_job_display(&state.pool, "book", book_id).await;
             let context = nats_jobs::JobContext::for_entity(
                 "book",
                 book_id,
                 format!("Writing metadata to '{}'", title),
             )
             .with_display_opt(display);
-            if let Err(e) = crate::jobs::enqueue(
+            if let Err(e) = crate::queue::enqueue(
                 &state.pool,
                 state.nats.publisher(),
                 "metadata_write",
@@ -1674,7 +1674,7 @@ pub async fn create_book(
     }
 
     if payload.want
-        && let Err(e) = crate::jobs::enqueue(
+        && let Err(e) = crate::queue::enqueue(
             &state.pool,
             state.nats.publisher(),
             "book_want",

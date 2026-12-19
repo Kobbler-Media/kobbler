@@ -196,22 +196,6 @@ pub const MAX_TOKENS: u32 = 16_384;
 pub const NOT_SPEECH: &str = "not_speech";
 pub const UNKNOWN: &str = "unknown";
 
-/// Names compare as the model writes them back, which is not always as it read
-/// them: case, curly or straight apostrophes and stray spaces all vary.
-pub fn same_name(a: &str, b: &str) -> bool {
-    let key = |s: &str| -> String {
-        s.chars()
-            .filter(|c| !c.is_whitespace())
-            .map(|c| match c {
-                '\u{2018}' | '\u{2019}' | '`' | '\u{b4}' => '\'',
-                c => c,
-            })
-            .flat_map(char::to_lowercase)
-            .collect()
-    };
-    key(a) == key(b)
-}
-
 /// The speaker answers that name no one: a character by these names is the model echoing its options.
 pub fn is_nobody(name: &str) -> bool {
     let name = name.trim();

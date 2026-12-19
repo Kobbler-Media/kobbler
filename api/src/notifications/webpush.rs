@@ -2,8 +2,10 @@ use async_trait::async_trait;
 use base64::{Engine as _, engine::general_purpose::URL_SAFE_NO_PAD};
 use serde::Deserialize;
 
-use super::types::{NotificationAgentInfo, NotificationConfigField, NotificationTrigger};
 use super::{NotificationAgent, NotificationAgentFactory, NotificationError, NotificationPayload};
+use crate::notification_types::{
+    NotificationAgentInfo, NotificationConfigField, NotificationTrigger,
+};
 use uuid::Uuid;
 
 // ============================================================================

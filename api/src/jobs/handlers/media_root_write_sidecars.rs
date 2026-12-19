@@ -5,7 +5,7 @@
 //! shared builders in `sidecar::write_back` for metadata construction and merge.
 
 use crate::jobs::worker::JobHandler;
-use crate::jobs::{JobError, JobResult};
+use crate::queue::{JobError, JobResult};
 use crate::repositories::{media_root_files, media_roots};
 use crate::sidecar::SidecarFormat;
 use crate::sidecar::write_back;

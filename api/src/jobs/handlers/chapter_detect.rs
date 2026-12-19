@@ -5,8 +5,8 @@
 //! leaves the book as it was.
 
 use crate::audio::book_chapters::{self, Transcript};
-use crate::jobs::JobResult;
 use crate::jobs::worker::JobHandler;
+use crate::queue::JobResult;
 use crate::repositories::{audiobook_chapters, audiobook_files};
 use crate::search::SearchBackend;
 use async_trait::async_trait;

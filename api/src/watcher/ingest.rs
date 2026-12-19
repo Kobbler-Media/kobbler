@@ -1,8 +1,9 @@
-use super::{FileMode, IngestQueueItem};
+use super::FileMode;
 use crate::DbPool;
 use crate::convert::{ConversionPipeline, EbookFormat};
 use crate::events::LibraryEvent;
 use crate::media_root_naming::{self, NamingContext};
+use crate::repositories::ingest_queue::IngestQueueItem;
 use crate::repositories::{
     audiobook_chapters, audiobook_files, authors, book_files, books, entitlements, genres,
     ingest_queue, media_root_files, media_roots, series,
@@ -450,7 +451,7 @@ impl Ingest<'_> {
         }
 
         self.register_in_media_root(placement, &kepub_path).await;
-        crate::jobs::enqueue_metadata_write(self.pool, self.nats, self.book_id, &self.title())
+        crate::queue::enqueue_metadata_write(self.pool, self.nats, self.book_id, &self.title())
             .await;
         Ok(())
     }
@@ -645,10 +646,10 @@ impl Ingest<'_> {
         let transcribe = self.runtime_config.get().await.transcript_mode == "auto";
         match kind {
             MediaKind::Audiobook => {
-                crate::jobs::enqueue_audiobook_probe(self.pool, self.nats, self.book_id, &title)
+                crate::queue::enqueue_audiobook_probe(self.pool, self.nats, self.book_id, &title)
                     .await;
                 if transcribe {
-                    crate::jobs::enqueue_audiobook_transcribe(
+                    crate::queue::enqueue_audiobook_transcribe(
                         self.pool,
                         self.nats,
                         self.book_id,
@@ -658,9 +659,9 @@ impl Ingest<'_> {
                 }
             }
             MediaKind::Ebook => {
-                crate::jobs::enqueue_reader_pack(self.pool, self.nats, self.book_id).await;
+                crate::queue::enqueue_reader_pack(self.pool, self.nats, self.book_id).await;
                 if transcribe {
-                    crate::jobs::enqueue_ebook_extract(self.pool, self.nats, self.book_id, &title)
+                    crate::queue::enqueue_ebook_extract(self.pool, self.nats, self.book_id, &title)
                         .await;
                 }
             }

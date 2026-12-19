@@ -4,14 +4,15 @@ use std::sync::Arc;
 use tokio::sync::RwLock;
 
 use super::types::{
-    CastMember, EpisodeDetails, MediaImage, MovieResult, SeasonSummary, TvShowResult,
-    VideoCapability, VideoCapabilitySet, VideoConfigField, VideoConfigFieldType, VideoIdentifiers,
+    CastMember, EpisodeDetails, MovieResult, SeasonSummary, TvShowResult, VideoCapability,
+    VideoCapabilitySet, VideoConfigField, VideoConfigFieldType, VideoIdentifiers,
     VideoProviderInfo,
 };
 use super::{
     MovieDetails, MovieQuery, SeasonDetails, TvQuery, TvShowDetails, VideoMetadataProvider,
     VideoProviderError, VideoProviderFactory,
 };
+use crate::images::MediaImage;
 
 // ============================================================================
 // Provider Info

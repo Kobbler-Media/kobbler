@@ -53,7 +53,7 @@ pub async fn prepare(
     let index = Path::new(storage_root)
         .join("audio_mp4_index")
         .join(file_id.to_string());
-    let _lock = crate::jobs::file_lock::lock_file(file_id).await;
+    let _lock = crate::queue::file_lock::lock_file(file_id).await;
     let stamp = store::stamp(source).await?;
     if let Some(fresh) = store::load(&index, stamp).await {
         return Ok(fresh);

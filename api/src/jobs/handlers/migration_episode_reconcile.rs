@@ -7,7 +7,7 @@
 
 use crate::jobs::handlers::auto_want;
 use crate::jobs::worker::JobHandler;
-use crate::jobs::{JobError, JobResult};
+use crate::queue::{JobError, JobResult};
 use crate::repositories::{tv_seasons, tv_shows};
 use crate::tv_numbering::{Numbered, match_episodes};
 use async_trait::async_trait;

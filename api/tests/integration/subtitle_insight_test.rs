@@ -1,9 +1,9 @@
 use crate::common::debrid_rig::*;
 use crate::common::debrid_upstream::UpstreamPlan;
 use crate::common::*;
-use api::jobs::MediaRootIoGate;
 use api::jobs::handlers::{KeyframeBackfillHandler, MediaExtractHandler};
 use api::jobs::worker::JobHandler;
+use api::queue::MediaRootIoGate;
 use api::repositories::{movie_files, subtitle_tracks};
 use serde_json::{Value, json};
 use std::path::Path;

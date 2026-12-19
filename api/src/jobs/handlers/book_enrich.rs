@@ -9,8 +9,8 @@
 use crate::convert::EbookMeta;
 use crate::images::{self, ImageEntry, ImageMap, ImageType};
 use crate::jobs::worker::JobHandler;
-use crate::jobs::{JobError, JobResult};
 use crate::metadata::{MetadataQuery, ProviderRegistry};
+use crate::queue::{JobError, JobResult};
 use crate::repositories::{
     audiobook_chapters, audiobook_files, authors, book_files, book_series, books, media_root_files,
     metadata_providers, series,
@@ -432,14 +432,14 @@ impl BookEnrichHandler {
 
                     if has_hc_id {
                         let display =
-                            crate::jobs::fetch_job_display(&self.pool, "series", series_id).await;
-                        let context = crate::jobs::JobContext::for_entity(
+                            crate::queue::fetch_job_display(&self.pool, "series", series_id).await;
+                        let context = crate::queue::JobContext::for_entity(
                             "series",
                             series_id,
                             format!("Enriching series '{}'", si.name),
                         )
                         .with_display_opt(display);
-                        let _ = crate::jobs::enqueue(
+                        let _ = crate::queue::enqueue(
                             &self.pool,
                             &self.nats,
                             "series_enrich",
@@ -513,14 +513,14 @@ impl BookEnrichHandler {
 
                 if has_hc_id {
                     let display =
-                        crate::jobs::fetch_job_display(&self.pool, "series", series_id).await;
-                    let context = crate::jobs::JobContext::for_entity(
+                        crate::queue::fetch_job_display(&self.pool, "series", series_id).await;
+                    let context = crate::queue::JobContext::for_entity(
                         "series",
                         series_id,
                         format!("Enriching series '{}'", series_name),
                     )
                     .with_display_opt(display);
-                    if let Err(e) = crate::jobs::enqueue(
+                    if let Err(e) = crate::queue::enqueue(
                         &self.pool,
                         &self.nats,
                         "series_enrich",

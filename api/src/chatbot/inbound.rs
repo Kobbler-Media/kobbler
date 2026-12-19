@@ -14,9 +14,10 @@ use crate::chatbot::run::{self, Turn};
 use crate::chatbot::tools::read;
 use crate::chatbot::transport::turn::{ThreadSink, choice_reply};
 use crate::chatbot::transport::{
-    ChatError, ChatTransport, ChatTransportRegistry, EventKind, Inbound, OutMessage, Target, config,
+    ChatError, ChatTransport, ChatTransportRegistry, EventKind, Inbound, OutMessage, config,
 };
 use crate::chatbot::{events, store};
+use crate::repositories::chat_watches::Target;
 
 const UNMAPPED_REPLY: &str =
     "You're not set up to use this yet. Ask whoever runs the library to add your chat address.";

@@ -18,7 +18,7 @@
 //! caught up.
 
 use crate::jobs::worker::JobHandler;
-use crate::jobs::{JobContext, JobResult};
+use crate::queue::{JobContext, JobResult};
 use crate::repositories::entitlements;
 use async_trait::async_trait;
 use nats_jobs::Publisher;
@@ -77,7 +77,7 @@ impl JobHandler for KepubCheckHandler {
             // A book whose conversion keeps failing must not be retried every
             // few minutes forever — it would bury the job list and pin a
             // worker on a file that is never going to convert.
-            let recent_failures = crate::jobs::recent_failure_count(
+            let recent_failures = crate::queue::recent_failure_count(
                 &self.pool,
                 "format_conversion",
                 "book_id",
@@ -90,12 +90,12 @@ impl JobHandler for KepubCheckHandler {
                 continue;
             }
 
-            let display = crate::jobs::fetch_job_display(&self.pool, "book", book_id).await;
+            let display = crate::queue::fetch_job_display(&self.pool, "book", book_id).await;
             let context =
                 JobContext::for_entity("book", book_id, format!("Building KEPUB: {title}"))
                     .with_display_opt(display);
 
-            if let Err(e) = crate::jobs::enqueue(
+            if let Err(e) = crate::queue::enqueue(
                 &self.pool,
                 &self.nats,
                 "format_conversion",

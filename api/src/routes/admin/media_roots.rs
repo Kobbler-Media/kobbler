@@ -1,9 +1,9 @@
 //! Admin routes for media root management.
 
 use crate::AppState;
-use crate::jobs::JobContext;
 use crate::media_root_identity::CandidateExtras;
 use crate::media_root_resolve::{self, ResolveContext};
+use crate::queue::JobContext;
 use crate::repositories::{deferred_ingests, job_status, media_root_files, media_roots};
 use crate::routes::AuthUser;
 use crate::search;
@@ -380,14 +380,14 @@ pub async fn create_media_root(
             // Fire-and-forget: enqueue an initial scan so the user doesn't wait for the 5-min check
             let root = media_roots::get_by_id(&state.pool, id).await.ok().flatten();
             if let Some(r) = &root {
-                let display = crate::jobs::fetch_job_display(&state.pool, "media_root", id).await;
+                let display = crate::queue::fetch_job_display(&state.pool, "media_root", id).await;
                 let context = JobContext::for_entity(
                     "media_root",
                     id,
                     format!("Initial scan of '{}'", r.name),
                 )
                 .with_display_opt(display);
-                if let Err(e) = crate::jobs::enqueue(
+                if let Err(e) = crate::queue::enqueue(
                     &state.pool,
                     state.nats.publisher(),
                     "media_root_scan",
@@ -495,7 +495,7 @@ pub async fn delete_media_root(
         tracing::warn!(error = %e, "Failed to cancel pending jobs for media root");
     }
 
-    let display = crate::jobs::fetch_job_display(&state.pool, "media_root", id).await;
+    let display = crate::queue::fetch_job_display(&state.pool, "media_root", id).await;
     let context = JobContext::for_entity(
         "media_root",
         id,
@@ -503,7 +503,7 @@ pub async fn delete_media_root(
     )
     .with_display_opt(display);
 
-    match crate::jobs::enqueue(
+    match crate::queue::enqueue(
         &state.pool,
         state.nats.publisher(),
         "media_root_delete",
@@ -572,7 +572,7 @@ pub async fn trigger_scan(
     // Cancel any pending scans for this root (both full and single-file).
     // Use media_root_id as the required_field — it's always present, so this
     // matches all pending scan jobs for this root.
-    let _ = crate::jobs::cancel_pending_jobs_with_field(
+    let _ = crate::queue::cancel_pending_jobs_with_field(
         &state.pool,
         "media_root_scan",
         "media_root_id",
@@ -581,7 +581,7 @@ pub async fn trigger_scan(
     )
     .await;
 
-    let display = crate::jobs::fetch_job_display(&state.pool, "media_root", id).await;
+    let display = crate::queue::fetch_job_display(&state.pool, "media_root", id).await;
     let context = JobContext::for_entity(
         "media_root",
         id,
@@ -589,7 +589,7 @@ pub async fn trigger_scan(
     )
     .with_display_opt(display);
 
-    match crate::jobs::enqueue(
+    match crate::queue::enqueue(
         &state.pool,
         state.nats.publisher(),
         "media_root_scan",
@@ -1080,7 +1080,7 @@ pub async fn bulk_resolve(
     let payload = json!({
         "file_ids": body.file_ids,
     });
-    let display = crate::jobs::fetch_job_display(&state.pool, "media_root", Uuid::nil()).await;
+    let display = crate::queue::fetch_job_display(&state.pool, "media_root", Uuid::nil()).await;
     let context = JobContext::for_entity(
         "media_root",
         Uuid::nil(),
@@ -1092,7 +1092,7 @@ pub async fn bulk_resolve(
     )
     .with_display_opt(display);
 
-    match crate::jobs::enqueue_with_event(
+    match crate::queue::enqueue_with_event(
         &state.pool,
         state.nats.publisher(),
         &state.job_events,
@@ -1201,7 +1201,7 @@ pub async fn match_to_library(
 
     let count = matching_ids.len();
     let payload = json!({ "file_ids": matching_ids, "link_to_library": true });
-    let display = crate::jobs::fetch_job_display(&state.pool, "media_root", root_id).await;
+    let display = crate::queue::fetch_job_display(&state.pool, "media_root", root_id).await;
     let context = JobContext::for_entity(
         "media_root",
         root_id,
@@ -1212,7 +1212,7 @@ pub async fn match_to_library(
     )
     .with_display_opt(display);
 
-    match crate::jobs::enqueue_with_event(
+    match crate::queue::enqueue_with_event(
         &state.pool,
         state.nats.publisher(),
         &state.job_events,
@@ -1264,7 +1264,7 @@ pub async fn bulk_manual_resolve(
         "file_ids": body.file_ids,
         "candidate": candidate,
     });
-    let display = crate::jobs::fetch_job_display(&state.pool, "media_root", Uuid::nil()).await;
+    let display = crate::queue::fetch_job_display(&state.pool, "media_root", Uuid::nil()).await;
     let context = JobContext::for_entity(
         "media_root",
         Uuid::nil(),
@@ -1277,7 +1277,7 @@ pub async fn bulk_manual_resolve(
     )
     .with_display_opt(display);
 
-    match crate::jobs::enqueue_with_event(
+    match crate::queue::enqueue_with_event(
         &state.pool,
         state.nats.publisher(),
         &state.job_events,
@@ -1352,7 +1352,7 @@ pub async fn trigger_reorganize(
         Err(e) => return (StatusCode::INTERNAL_SERVER_ERROR, e.to_string()).into_response(),
     };
 
-    let display = crate::jobs::fetch_job_display(&state.pool, "media_root", id).await;
+    let display = crate::queue::fetch_job_display(&state.pool, "media_root", id).await;
     let context = JobContext::for_entity(
         "media_root",
         id,
@@ -1368,7 +1368,7 @@ pub async fn trigger_reorganize(
     )
     .with_display_opt(display);
 
-    match crate::jobs::enqueue(
+    match crate::queue::enqueue(
         &state.pool,
         state.nats.publisher(),
         "media_root_reorganize",
@@ -1405,7 +1405,7 @@ pub async fn trigger_backfill(
         Err(e) => return (StatusCode::INTERNAL_SERVER_ERROR, e.to_string()).into_response(),
     };
 
-    let display = crate::jobs::fetch_job_display(&state.pool, "media_root", id).await;
+    let display = crate::queue::fetch_job_display(&state.pool, "media_root", id).await;
     let context = JobContext::for_entity(
         "media_root",
         id,
@@ -1413,7 +1413,7 @@ pub async fn trigger_backfill(
     )
     .with_display_opt(display);
 
-    match crate::jobs::enqueue(
+    match crate::queue::enqueue(
         &state.pool,
         state.nats.publisher(),
         "media_root_backfill",
@@ -1442,7 +1442,7 @@ pub async fn trigger_write_sidecars(
         Err(e) => return (StatusCode::INTERNAL_SERVER_ERROR, e.to_string()).into_response(),
     };
 
-    let display = crate::jobs::fetch_job_display(&state.pool, "media_root", id).await;
+    let display = crate::queue::fetch_job_display(&state.pool, "media_root", id).await;
     let context = JobContext::for_entity(
         "media_root",
         id,
@@ -1450,7 +1450,7 @@ pub async fn trigger_write_sidecars(
     )
     .with_display_opt(display);
 
-    match crate::jobs::enqueue(
+    match crate::queue::enqueue(
         &state.pool,
         state.nats.publisher(),
         "media_root_write_sidecars",
@@ -1479,7 +1479,7 @@ pub async fn trigger_sidecar_rewrite(
 
     let context = JobContext::new("Rewriting all sidecar files");
 
-    match crate::jobs::enqueue(
+    match crate::queue::enqueue(
         &state.pool,
         state.nats.publisher(),
         "sidecar_rewrite",
@@ -1509,7 +1509,7 @@ pub async fn trigger_write_images(
         Err(e) => return (StatusCode::INTERNAL_SERVER_ERROR, e.to_string()).into_response(),
     };
 
-    let display = crate::jobs::fetch_job_display(&state.pool, "media_root", id).await;
+    let display = crate::queue::fetch_job_display(&state.pool, "media_root", id).await;
     let context = JobContext::for_entity(
         "media_root",
         id,
@@ -1517,7 +1517,7 @@ pub async fn trigger_write_images(
     )
     .with_display_opt(display);
 
-    match crate::jobs::enqueue(
+    match crate::queue::enqueue(
         &state.pool,
         state.nats.publisher(),
         "media_root_write_images",
@@ -1723,14 +1723,14 @@ pub async fn reinterpret_media_root(
         };
 
     if count > 0 {
-        let display = crate::jobs::fetch_job_display(&state.pool, "media_root", root_id).await;
+        let display = crate::queue::fetch_job_display(&state.pool, "media_root", root_id).await;
         let context = JobContext::for_entity(
             "media_root",
             root_id,
             format!("Re-interpreting {} files in '{}'", count, root.name),
         )
         .with_display_opt(display);
-        if let Err(e) = crate::jobs::enqueue(
+        if let Err(e) = crate::queue::enqueue(
             &state.pool,
             state.nats.publisher(),
             "media_root_interpret",

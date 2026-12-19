@@ -1,10 +1,8 @@
+use serde::Deserialize;
 use sqlx::PgPool;
 use time::{Date, OffsetDateTime};
 
 use super::Result;
-use crate::tmdb_titles::TitleMedia;
-use crate::tmdb_titles::export::ExportTitle;
-use crate::video_metadata::tmdb::TmdbTitle;
 
 pub struct SyncState {
     pub export_date: Option<Date>,
@@ -124,4 +122,39 @@ pub async fn apply_english_titles(
     }
     tx.commit().await?;
     Ok(())
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum TitleMedia {
+    Movie,
+    Tv,
+}
+
+impl TitleMedia {
+    pub const ALL: [Self; 2] = [Self::Movie, Self::Tv];
+
+    pub fn as_str(self) -> &'static str {
+        match self {
+            Self::Movie => "movie",
+            Self::Tv => "tv",
+        }
+    }
+}
+
+#[derive(Debug, Clone)]
+pub struct ExportTitle {
+    pub tmdb_id: i32,
+    pub original_title: String,
+    pub popularity: f32,
+}
+
+#[derive(Debug, Clone, Deserialize)]
+pub struct TmdbTitle {
+    pub id: i32,
+    #[serde(alias = "name")]
+    pub title: String,
+    #[serde(alias = "original_name")]
+    pub original_title: String,
+    #[serde(default)]
+    pub popularity: f32,
 }

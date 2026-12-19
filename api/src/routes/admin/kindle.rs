@@ -3,7 +3,8 @@
 //! OAuth flow, target device management, and delivery triggers.
 
 use crate::AppState;
-use crate::jobs::{self, JobContext};
+use crate::queue as jobs;
+use crate::queue::JobContext;
 use crate::repositories::kindle;
 use crate::routes::AuthUser;
 use axum::Json;
@@ -313,7 +314,7 @@ pub async fn send_to_kindle(
     Path(book_id): Path<Uuid>,
     Json(req): Json<SendToKindleRequest>,
 ) -> impl IntoResponse {
-    let display = crate::jobs::fetch_job_display(&state.pool, "book", book_id).await;
+    let display = crate::queue::fetch_job_display(&state.pool, "book", book_id).await;
     let context = JobContext::for_entity(
         "book",
         book_id,
@@ -396,7 +397,7 @@ pub async fn trigger_kindle_delivery_if_needed(
         _ => return,
     };
 
-    let display = crate::jobs::fetch_job_display(pool, "book", book_id).await;
+    let display = crate::queue::fetch_job_display(pool, "book", book_id).await;
     for target in targets {
         let target_name = target
             .device_name
@@ -432,7 +433,7 @@ pub async fn trigger_kindle_delivery_all_devices(pool: &DbPool, nats: &Publisher
         }
     };
 
-    let display = crate::jobs::fetch_job_display(pool, "book", book_id).await;
+    let display = crate::queue::fetch_job_display(pool, "book", book_id).await;
     for target in targets {
         let target_name = target
             .device_name

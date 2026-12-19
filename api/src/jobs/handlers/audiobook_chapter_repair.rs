@@ -17,7 +17,7 @@
 use crate::audio::book_chapters::{self, Silence};
 use crate::audio::book_editions;
 use crate::jobs::worker::JobHandler;
-use crate::jobs::{JobContext, JobResult};
+use crate::queue::{JobContext, JobResult};
 use crate::repositories::audiobook_files;
 use crate::search::SearchBackend;
 use async_trait::async_trait;
@@ -91,9 +91,9 @@ impl AudiobookChapterRepairHandler {
                 format!("Repairing chapters: {}", book.title),
             )
             .with_display_opt(
-                crate::jobs::fetch_job_display(&self.pool, "book", book.book_id).await,
+                crate::queue::fetch_job_display(&self.pool, "book", book.book_id).await,
             );
-            if let Err(e) = crate::jobs::enqueue(
+            if let Err(e) = crate::queue::enqueue(
                 &self.pool,
                 &self.nats_publisher,
                 "audiobook_chapter_repair",
