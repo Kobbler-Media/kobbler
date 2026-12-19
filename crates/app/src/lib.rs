@@ -9,6 +9,7 @@ pub mod live_sessions;
 pub mod playback;
 pub mod reader_pack;
 pub mod request_auth;
+pub mod router;
 pub mod speech;
 pub mod state;
 pub mod stremio_library;

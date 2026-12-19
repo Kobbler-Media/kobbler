@@ -14,6 +14,7 @@ pub mod metadata;
 pub mod movies;
 pub mod people;
 pub mod replace_audiobook;
+pub mod router;
 pub mod sports;
 pub mod stream_keep;
 pub mod tv;

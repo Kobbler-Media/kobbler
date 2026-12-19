@@ -280,7 +280,8 @@ mod tests {
     use super::*;
 
     fn test_data_dir() -> std::path::PathBuf {
-        std::path::PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../api/tests/fixtures/sidecar-images")
+        std::path::PathBuf::from(env!("CARGO_MANIFEST_DIR"))
+            .join("../../api/tests/fixtures/sidecar-images")
     }
 
     #[tokio::test]

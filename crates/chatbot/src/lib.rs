@@ -8,6 +8,7 @@ pub mod logs;
 pub mod memory;
 pub mod prompt;
 pub mod resolve;
+pub mod router;
 pub mod run;
 pub mod store;
 pub mod tools;

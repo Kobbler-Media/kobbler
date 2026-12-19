@@ -8,6 +8,7 @@ pub mod kids_guard;
 pub mod kobo_handler;
 pub mod plex_webhook;
 pub mod providers;
+pub mod router;
 pub mod stremio;
 pub mod stremio_listing;
 pub mod stremio_media;
