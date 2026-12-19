@@ -10,14 +10,19 @@ autotests = false
 [lib]
 name = "api"
 path = "src/lib.rs"
+# Unit tests live in the crates; each target left testable here is a full-size binary with none in it.
+test = false
+doctest = false
 
 [[bin]]
 name = "api"
 path = "src/main.rs"
+test = false
 
 [[bin]]
 name = "chatbot_e2e"
 path = "src/bin/chatbot_e2e.rs"
+test = false
 
 [[test]]
 name = "integration"

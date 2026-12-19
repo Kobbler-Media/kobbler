@@ -117,7 +117,7 @@ test-api: test-db-up
 	DATABASE_URL_TEST=postgres://kobbler:kobbler@localhost:5433/kobbler_test \
 	NATS_URL_TEST=nats://localhost:4223 \
 	TEST_RUN_ID="$$RUN_ID" \
-	cargo test --workspace --lib --bins --tests -- --test-threads=4
+	cargo test --workspace --tests -- --test-threads=4
 
 # Maintainer target: publishes the release images. Needs push rights on the
 # registry (`docker login ghcr.io`). Same variable docker-compose.yml uses, so

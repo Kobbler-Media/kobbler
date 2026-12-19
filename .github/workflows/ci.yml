@@ -83,7 +83,7 @@ jobs:
             -e NATS_URL_TEST=nats://localhost:4223 \
             -e MEILI_URL_TEST=http://localhost:7701 \
             -v "$HOME/.cargo:/cargo" -v "$GITHUB_WORKSPACE:/w" -w /w/kobbler \
-            kobbler-tools:latest cargo test --workspace --lib --bins --tests --all-features
+            kobbler-tools:latest cargo test --workspace --tests --all-features
       - name: backtrace of a crashed test binary
         if: failure()
         run: |
