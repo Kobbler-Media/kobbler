@@ -670,10 +670,10 @@ fn transcode_dimensions(facts: &StreamFacts, cap: i64) -> (u32, u32) {
 /// and emptied when the feeder stops so a segmenter waiting on input sees the end of it.
 type SegmenterSink = Arc<std::sync::Mutex<Option<std::sync::mpsc::Sender<Vec<u8>>>>>;
 
-/// A broadcast that jumps its timestamps back — a programme change, a splice — makes the
-/// muxer refuse the next packet and the segmenter die. It is restarted into the same
-/// directory, where the DVR playlist is appended to behind a discontinuity, so the buffer
-/// carries on. One that keeps dying is not a glitch and takes the tune down.
+/// A broadcast that jumps its timestamps back by more than a second makes the muxer refuse
+/// the next packet and the segmenter die. It is restarted into the same directory, where
+/// the DVR playlist is appended to behind a discontinuity, so the buffer carries on. One
+/// that keeps dying is not a glitch and takes the tune down.
 const SEGMENTER_RESTARTS: usize = 3;
 const SEGMENTER_RESTART_WINDOW: Duration = Duration::from_secs(60);
 

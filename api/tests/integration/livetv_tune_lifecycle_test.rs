@@ -22,12 +22,16 @@ use api::livetv::live_session;
 use api::repositories::{livetv_channels, livetv_tuners};
 
 const CLIP: &[u8] = include_bytes!("../fixtures/livetv/clip.ts");
+/// Six seconds of H.264/AC-3 whose audio frames straddle PES packets, so a tune opens
+/// with half a frame and the demuxer timestamps the two after it alike.
+const MID_FRAME: &[u8] = include_bytes!("../fixtures/livetv/mid_frame.ts");
 
 #[derive(Clone, Copy, PartialEq)]
 enum Signal {
     None,
     Clip,
     ClipThenJumpBack,
+    MidFrame,
     Broadcast,
 }
 
@@ -49,8 +53,13 @@ async fn serve(State(signal): State<Arc<Mutex<Signal>>>) -> axum::response::Resp
         )
             .into_response();
     }
+    let clip = if signal == Signal::MidFrame {
+        MID_FRAME
+    } else {
+        CLIP
+    };
     let first = futures_util::stream::iter(
-        CLIP.chunks(8192)
+        clip.chunks(8192)
             .map(|c| Ok::<_, std::io::Error>(Bytes::copy_from_slice(c)))
             .collect::<Vec<_>>(),
     );
@@ -226,6 +235,27 @@ async fn a_tune_whose_source_gives_up_lets_go_of_the_tuner_and_is_never_rejoined
     })
     .await;
     assert_eq!(held_leases(&admin).await, 1);
+}
+
+#[tokio::test]
+async fn a_tune_that_lands_mid_audio_frame_fills_its_buffer_without_a_restart() {
+    let server = TestServer::start_api_only().await;
+    let ip = "127.0.0.31";
+    fake_device(ip, Signal::MidFrame).await;
+    let channel = channel_on(&server, ip).await;
+    let admin = server.admin_client();
+    let sid = open(&admin, channel).await;
+
+    // Dying at the first packet still flushes one segment.
+    eventually("segments past the first", 15, || async {
+        segments(&admin, &sid).await > 1
+    })
+    .await;
+    let playlist = TestClient::new(&server.api_url)
+        .get(&format!("/api/v1/admin/livetv/sessions/{sid}/stream.m3u8"))
+        .await;
+    playlist.assert_ok();
+    assert!(!playlist.text().contains("#EXT-X-DISCONTINUITY"));
 }
 
 #[tokio::test]
