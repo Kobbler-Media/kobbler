@@ -11,9 +11,9 @@ use serde::Deserialize;
 use serde_json::json;
 use uuid::Uuid;
 
+use crate::movies::AppError;
 use kobbler_app::request_auth::AuthUser;
 use kobbler_app::state::AppState;
-use kobbler_catalog::movies::AppError;
 use kobbler_db::repositories::{movies, people, tv_shows};
 use kobbler_metadata::video_metadata::types::{CastMember, CrewMember};
 

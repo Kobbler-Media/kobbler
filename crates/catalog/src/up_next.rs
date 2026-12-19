@@ -5,9 +5,9 @@ use axum::response::IntoResponse;
 use serde::Deserialize;
 use uuid::Uuid;
 
+use crate::watchlist::AppError;
 use kobbler_app::request_auth::AuthUser;
 use kobbler_app::state::AppState;
-use kobbler_catalog::watchlist::AppError;
 use kobbler_db::repositories::{
     movies, stremio_continue, tv_episodes, up_next_dismissals, watchlist,
 };

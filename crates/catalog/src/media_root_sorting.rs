@@ -103,7 +103,7 @@ pub struct PlaceEpisodesRequest {
     pub title: String,
     #[serde(
         default,
-        deserialize_with = "kobbler_catalog::media_roots::deserialize_year_flexible"
+        deserialize_with = "crate::media_roots::deserialize_year_flexible"
     )]
     pub year: Option<i32>,
     #[serde(flatten)]

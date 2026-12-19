@@ -22,7 +22,6 @@ hex.workspace = true
 kob-ebook.workspace = true
 kobbler-acquire.workspace = true
 kobbler-app.workspace = true
-kobbler-catalog.workspace = true
 kobbler-core.workspace = true
 kobbler-db.workspace = true
 kobbler-livetv.workspace = true

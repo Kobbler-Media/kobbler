@@ -2752,7 +2752,6 @@ dependencies = [
  "kob-ebook",
  "kobbler-acquire",
  "kobbler-app",
- "kobbler-catalog",
  "kobbler-core",
  "kobbler-db",
  "kobbler-livetv",

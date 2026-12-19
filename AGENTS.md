@@ -66,7 +66,7 @@ New pages need: `Sidebar.svelte`, `MobileMenu.svelte`, `crates/search/src/static
 
 ## Layout
 
-- `api/` — the server binary: router, NATS workers and startup, plus the integration tests.
+- `api/` — the server binary: middleware, NATS workers and startup, plus the integration tests.
 - `crates/` — the backend itself, in layers (below).
 - `kobo-proxy/` — Kobo sync protocol proxy.
 - `libs/stk-client/` — shared client crate.
@@ -90,8 +90,8 @@ side by side.
 | `search` | search backends and indexing, settings catalogue, Discover and For You lists |
 | `acquire` | wanting and finding things: kobload, watcher, trackers, Plex, Kobo, notifications, backup |
 | `app` | `AppState`, request auth, and operations that need them: playback, live sessions, ingest, deletion |
-| `catalog` (library and wanting endpoints), `jobs` (job handlers) | |
-| `chatbot` (assistant and its endpoints), `routes` (every other endpoint) | |
+| `catalog` · `jobs` · `routes` | library and wanting endpoints · job handlers · every other endpoint |
+| `chatbot` | the assistant and its endpoints; calls `catalog` handlers |
 | `fixtures` | test data several crates share; dev-dependency only |
 
 - Code goes in the highest crate that has what it needs. Something two crates need goes in the
@@ -99,6 +99,8 @@ side by side.
 - Below `app`, take the pool, publisher or config as arguments. `AppState` starts at `app`.
 - A job's payload type sits with whoever enqueues it, in `db::queue::payloads` if that is below `jobs`.
 - A type and its trait impls must share a crate (`IntoResponse for X` lives beside `X`).
+- Each endpoint crate registers its own endpoints in `router.rs`; `api` only merges them. An async
+  body compiles where it is boxed, so routes listed in `api` would all compile there, one after another.
 - Versions and features of every dependency live in the root `[workspace.dependencies]`; crates
   write `name.workspace = true`. A feature added in one crate alone rebuilds shared dependencies.
 - Run cargo with `--workspace`, not `-p`: unchanged crates are free, while `-p` selects different
