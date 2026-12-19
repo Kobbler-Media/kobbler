@@ -78,6 +78,10 @@ pub(crate) async fn resolve(
         release_title: Some(body.release_title.clone()).filter(|t| !t.is_empty()),
         file_name: None,
         episode: super::episode::of_body(&state.pool, body).await,
+        runtime_minutes: match body.media_id.filter(|id| !id.is_nil()) {
+            Some(id) => super::episode::listed_minutes(&state.pool, &body.media_type, id).await,
+            None => None,
+        },
     };
     client.stream_resolve(&request).await.map_err(|e| {
         error!(error = %e, "stream resolve failed");

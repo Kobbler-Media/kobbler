@@ -12,7 +12,7 @@ use crate::jobs::handlers::auto_want;
 use crate::jobs::worker::JobHandler;
 use crate::jobs::{JobError, JobResult};
 use crate::kobload::KobloadClient;
-use crate::repositories::{tv_episodes, tv_seasons, tv_shows};
+use crate::repositories::{listed_lengths, tv_episodes, tv_seasons, tv_shows};
 use crate::runtime_config::RuntimeConfigManager;
 use crate::video_metadata::{
     SeasonDetails, TvShowDetails, VideoProviderRegistry, types::VideoCapability,
@@ -184,6 +184,27 @@ fn library_state_drifted(
         .map(|ep| ep.episode_identifier.clone())
         .collect();
     kobbler_ids != kobload_ids
+}
+
+/// A want sent before an episode had a listed length leaves kobload guessing at what is a
+/// fake.
+fn lengths_missing(
+    media_want: &nats_jobs::MediaWant,
+    episodes: &[tv_episodes::EpisodeRow],
+) -> bool {
+    let nats_jobs::MediaWant::TvSeason {
+        episodes_needed: Some(sent),
+        ..
+    } = media_want
+    else {
+        return false;
+    };
+    episodes.iter().any(|ep| {
+        listed_lengths::minutes(ep.runtime).is_some()
+            && sent
+                .iter()
+                .any(|s| s.episode == ep.episode_identifier && s.runtime_minutes.is_none())
+    })
 }
 
 impl TvMonitorHandler {
@@ -398,7 +419,10 @@ impl TvMonitorHandler {
             // the last pre-import state, and its backlog search re-grabbed episodes
             // already on disk. `refresh_only` below tells `tv_want` to push anyway
             // rather than take its own "nothing to do" early return.
-            if episodes.is_empty() || !library_state_drifted(media_want, &episodes) {
+            if !library_state_drifted(media_want, &episodes)
+                && !lengths_missing(media_want, &episodes)
+                || episodes.is_empty()
+            {
                 continue;
             }
 
@@ -418,7 +442,7 @@ impl TvMonitorHandler {
                     info!(
                         season_id = %season_id,
                         show_id = %season.show_id,
-                        "Library state drifted from kobload's pattern, re-sent want"
+                        "Kobload's pattern is out of date, re-sent want"
                     );
                 }
                 Err(e) => {
@@ -541,6 +565,7 @@ mod library_drift_tests {
             episodes_needed: Some(
                 all.iter()
                     .map(|ep| nats_jobs::EpisodeRef {
+                        runtime_minutes: None,
                         absolute: None,
                         season: "1".to_string(),
                         episode: ep.to_string(),
@@ -597,6 +622,23 @@ mod library_drift_tests {
         assert!(library_state_drifted(&media_want, &episodes));
     }
 
+    #[test]
+    fn a_length_learned_since_the_last_push_is_sent_once() {
+        let mut want = season_want(&[], &["1", "2"]);
+        let mut episodes = vec![episode("1", false), episode("2", false)];
+        assert!(!lengths_missing(&want, &episodes));
+        episodes[1].runtime = Some(48);
+        assert!(lengths_missing(&want, &episodes));
+        if let nats_jobs::MediaWant::TvSeason {
+            episodes_needed: Some(sent),
+            ..
+        } = &mut want
+        {
+            sent[1].runtime_minutes = Some(48);
+        }
+        assert!(!lengths_missing(&want, &episodes));
+    }
+
     /// The upgrade window is what `tv_want` consults to decide whether a season
     /// with nothing outstanding is still worth searching. The drift reconciler
     /// deliberately does not: it pushes `refresh_only` so a full season can still
@@ -628,6 +670,8 @@ mod library_drift_tests {
     #[test]
     fn ignores_wants_that_are_not_tv_seasons() {
         let media_want = nats_jobs::MediaWant::Movie {
+            home_release_date: None,
+            runtime_minutes: None,
             title: "Some Movie".to_string(),
             year: Some(2026),
             release_date: None,

@@ -16,7 +16,7 @@ use uuid::Uuid;
 
 use crate::AppState;
 use crate::repositories::{
-    auth_tokens, ingest_tokens, tv_episode_files, tv_episodes, tv_seasons, tv_shows,
+    auth_tokens, ingest_tokens, listed_lengths, tv_episode_files, tv_episodes, tv_seasons, tv_shows,
 };
 use crate::routes::extract_bearer;
 
@@ -342,6 +342,9 @@ async fn build_media_want(
     let absolutes = tv_episodes::absolute_numbers(&state.pool, show.id)
         .await
         .unwrap_or_default();
+    let runtimes = listed_lengths::episodes_of_show(&state.pool, show.id)
+        .await
+        .unwrap_or_default();
 
     // Build episodes_needed — same logic as tv_want.rs
     let mut episodes_needed = Vec::new();
@@ -363,6 +366,7 @@ async fn build_media_want(
             in_library,
             library_video_height,
             title: ep.title.clone(),
+            runtime_minutes: runtimes.get(&ep.id).copied(),
         });
     }
 

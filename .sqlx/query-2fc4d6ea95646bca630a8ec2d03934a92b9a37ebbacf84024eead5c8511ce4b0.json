@@ -1,0 +1,23 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT COALESCE(NULLIF(e.runtime, 0), sh.runtime)\n         FROM tv_episodes e\n         JOIN tv_seasons s ON s.id = e.season_id\n         JOIN tv_shows sh ON sh.id = s.show_id\n         WHERE e.id = $1",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "coalesce",
+        "type_info": "Int4",
+        "origin": "Expression"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Uuid"
+      ]
+    },
+    "nullable": [
+      null
+    ]
+  },
+  "hash": "2fc4d6ea95646bca630a8ec2d03934a92b9a37ebbacf84024eead5c8511ce4b0"
+}

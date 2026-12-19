@@ -13,6 +13,7 @@ use crate::download_ahead::DOWNLOAD_AHEAD_JOB;
 use crate::jobs::worker::JobHandler;
 use crate::jobs::{JobError, JobResult};
 use crate::repositories::debrid_cache_files::{self as cache_files, CacheRelease};
+use crate::repositories::listed_lengths;
 use crate::routes::admin::debrid_errors::StreamFailure;
 use crate::routes::admin::debrid_open::{SessionRow, VIDEO_CONTAINERS, episode, release_key};
 use crate::routes::admin::debrid_stream::StreamResolveBody;
@@ -186,6 +187,9 @@ async fn first_servable(state: &AppState, user_id: Uuid, episode_id: Uuid) -> Jo
         return Ok(Walked::Skipped("nothing streamable"));
     };
     let wanted = episode::of_media(&state.pool, "episode", episode_id).await;
+    let runtime_minutes = listed_lengths::episode(&state.pool, episode_id)
+        .await
+        .unwrap_or_default();
     let mut tried = TriedReleases::default();
     let mut refused = None;
     for _ in 0..MAX_ATTEMPTS {
@@ -208,6 +212,7 @@ async fn first_servable(state: &AppState, user_id: Uuid, episode_id: Uuid) -> Jo
                 release_title: Some(body.release_title.clone()).filter(|t| !t.is_empty()),
                 file_name: None,
                 episode: wanted,
+                runtime_minutes,
             })
             .await;
         let resolved = match resolved {

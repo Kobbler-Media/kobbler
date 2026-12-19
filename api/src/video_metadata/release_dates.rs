@@ -80,6 +80,16 @@ pub fn by_region<'a>(
     out
 }
 
+/// The earliest date a good copy can exist anywhere, as one release reaches every country.
+pub fn home_release(by_region: &ReleaseDatesByRegion) -> Option<String> {
+    by_region
+        .values()
+        .flat_map(|d| [&d.digital, &d.physical, &d.tv])
+        .flatten()
+        .min()
+        .cloned()
+}
+
 pub fn select(by_region: &ReleaseDatesByRegion, region: &str) -> Option<RegionalReleaseDates> {
     let (region, dates) = by_region
         .get_key_value(region.to_ascii_uppercase().as_str())
@@ -206,6 +216,29 @@ mod tests {
             if let Some(got) = got {
                 assert_eq!(&got.dates, &map[&got.region]);
             }
+        }
+    }
+
+    type HomeReleaseCase<'a> = (&'a [(&'a str, u8, &'a str)], Option<&'a str>);
+
+    #[test]
+    fn home_release_is_the_earliest_date_outside_cinemas() {
+        let cases: &[HomeReleaseCase] = &[
+            (
+                &[
+                    ("US", 3, "2024-01-15"),
+                    ("US", 5, "2024-06-01"),
+                    ("AU", 4, "2024-04-10"),
+                ],
+                Some("2024-04-10"),
+            ),
+            (&[("FR", 6, "2024-03-01")], Some("2024-03-01")),
+            (&[("US", 1, "2024-01-01"), ("US", 3, "2024-01-15")], None),
+            (&[], None),
+        ];
+        for &(entries, want) in cases {
+            let map = by_region(entries.iter().copied());
+            assert_eq!(home_release(&map).as_deref(), want, "{entries:?}");
         }
     }
 

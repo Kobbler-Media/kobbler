@@ -1,12 +1,12 @@
 //! Keeps a movie's want and its Kobload pattern in step.
 
-use nats_jobs::{JobContext, Publisher};
+use nats_jobs::{JobContext, MediaWant, Publisher};
 use serde_json::json;
 use sqlx::PgPool;
 use uuid::Uuid;
 
 use super::want_sync::{self, is_active};
-use crate::repositories::{movie_files, movies};
+use crate::repositories::{listed_lengths, movie_files, movies};
 
 pub fn should_have_pattern(want_status: &str, has_file: bool) -> bool {
     want_sync::should_have_pattern(want_status, has_file, "imported")
@@ -22,6 +22,22 @@ pub async fn queue_want(pool: &PgPool, publisher: &Publisher, movie_id: Uuid) ->
         JobContext::for_entity("movie", movie_id, "Wanting movie".to_string()),
     )
     .await
+}
+
+/// Home release dates are often announced after a film is wanted, and Kobload turns cams away
+/// by them.
+pub async fn listing_changed(pool: &PgPool, movie_id: Uuid, sent: &MediaWant) -> bool {
+    let MediaWant::Movie {
+        runtime_minutes,
+        home_release_date,
+        ..
+    } = sent
+    else {
+        return false;
+    };
+    listed_lengths::film(pool, movie_id).await.is_ok_and(|now| {
+        now.runtime_minutes != *runtime_minutes || now.home_release_date != *home_release_date
+    })
 }
 
 pub async fn drop_pattern(publisher: &Publisher, movie_id: Uuid) {

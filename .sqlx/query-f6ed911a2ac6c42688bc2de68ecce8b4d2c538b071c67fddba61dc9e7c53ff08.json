@@ -1,6 +1,6 @@
 {
   "db_name": "PostgreSQL",
-  "query": "\n        SELECT id, title, year, identifiers, alternate_titles, quality_profile_id, preferred_languages\n        FROM movies\n        WHERE identifiers->>'imdb_id' = $1\n        ",
+  "query": "\n        SELECT id, title, year, identifiers, alternate_titles, quality_profile_id, preferred_languages,\n               release_date\n        FROM movies\n        WHERE identifiers->>'imdb_id' = $1\n        ",
   "describe": {
     "columns": [
       {
@@ -79,6 +79,17 @@
             "name": "preferred_languages"
           }
         }
+      },
+      {
+        "ordinal": 7,
+        "name": "release_date",
+        "type_info": "Date",
+        "origin": {
+          "Table": {
+            "table": "movies",
+            "name": "release_date"
+          }
+        }
       }
     ],
     "parameters": {
@@ -93,8 +104,9 @@
       false,
       false,
       true,
+      true,
       true
     ]
   },
-  "hash": "fd692f817d5adbbf09b7313923b28eb396d75b1ad97a4da8d30c73bcbd51e120"
+  "hash": "f6ed911a2ac6c42688bc2de68ecce8b4d2c538b071c67fddba61dc9e7c53ff08"
 }

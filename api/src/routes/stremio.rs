@@ -241,7 +241,8 @@ pub(super) async fn arrange(
     }
     (on_disk, warm)
 }
-use crate::video_metadata::VideoProviderRegistry;
+use crate::repositories::listed_lengths;
+use crate::video_metadata::{VideoProviderRegistry, release_dates};
 
 // =============================================================================
 // Stremio Protocol Types
@@ -877,7 +878,8 @@ async fn build_movie_search(
 ) -> Result<nats_jobs::StreamSearchRequest, axum::response::Response> {
     let row = sqlx::query!(
         r#"
-        SELECT id, title, year, identifiers, alternate_titles, quality_profile_id, preferred_languages
+        SELECT id, title, year, identifiers, alternate_titles, quality_profile_id, preferred_languages,
+               release_date
         FROM movies
         WHERE identifiers->>'imdb_id' = $1
         "#,
@@ -910,10 +912,15 @@ async fn build_movie_search(
                     ..Default::default()
                 });
 
+        let listing = listed_lengths::film(&state.pool, movie.id)
+            .await
+            .unwrap_or_default();
         let media_want = nats_jobs::MediaWant::Movie {
             title: movie.title.clone(),
             year: movie.year.map(|y| y as u32),
-            release_date: None,
+            release_date: movie.release_date.map(|d| d.to_string()),
+            home_release_date: listing.home_release_date,
+            runtime_minutes: listing.runtime_minutes,
             identifiers: Some(identifiers),
             alternate_titles: crate::wanted::alternate_titles::alternate_titles(
                 &movie.title,
@@ -1007,6 +1014,12 @@ async fn build_series_search(
                     ..Default::default()
                 });
 
+        let runtime_minutes = match &ep {
+            Some(e) => listed_lengths::episode(&state.pool, e.id)
+                .await
+                .unwrap_or_default(),
+            None => None,
+        };
         let (season_premiere, absolute) = match &ep {
             Some(e) => (
                 crate::repositories::tv_seasons::premiere(&state.pool, e.season_id).await,
@@ -1032,6 +1045,7 @@ async fn build_series_search(
             ),
             episode_title: ep.as_ref().and_then(|e| e.title.clone()),
             season_premiere,
+            runtime_minutes,
             quality_profile_id: s.quality_profile_id,
             quality_overrides,
         };
@@ -1087,6 +1101,8 @@ async fn resolve_imdb_movie(
             title: details.title,
             year: details.year.map(|y| y as u32),
             release_date: details.release_date,
+            home_release_date: release_dates::home_release(&details.release_dates_by_region),
+            runtime_minutes: details.runtime.filter(|m| *m > 0),
             identifiers: Some(identifiers),
             alternate_titles,
             quality_profile_id: None,
@@ -1117,6 +1133,8 @@ async fn resolve_imdb_movie(
         };
 
         let media_want = nats_jobs::MediaWant::Movie {
+            home_release_date: None,
+            runtime_minutes: None,
             alternate_titles: crate::wanted::alternate_titles::alternate_titles(
                 &result.title,
                 Vec::<String>::new(),
@@ -1151,6 +1169,8 @@ async fn resolve_imdb_movie(
     };
 
     let media_want = nats_jobs::MediaWant::Movie {
+        home_release_date: None,
+        runtime_minutes: None,
         title: imdb_id.to_string(),
         year: None,
         release_date: None,
@@ -1201,7 +1221,7 @@ async fn resolve_imdb_tv_episode(
             crate::wanted::alternate_titles::alternate_titles(&show.title, &alternate_titles);
 
         // Try to get episode details for air date and title
-        let (episode_title, air_date, season_premiere) =
+        let (episode_title, air_date, runtime_minutes, season_premiere) =
             if let Ok(season) = registry.get_season("tmdb", tmdb_id, season_num).await {
                 let ep = season
                     .episodes
@@ -1210,6 +1230,7 @@ async fn resolve_imdb_tv_episode(
                 (
                     ep.and_then(|e| e.title.clone()),
                     ep.and_then(|e| e.air_date.clone()),
+                    ep.and_then(|e| e.runtime).filter(|m| *m > 0),
                     season
                         .episodes
                         .iter()
@@ -1219,7 +1240,7 @@ async fn resolve_imdb_tv_episode(
                         .filter(|_| season_num != 0),
                 )
             } else {
-                (None, None, None)
+                (None, None, None, None)
             };
 
         let identifiers = nats_jobs::TvIdentifiers {
@@ -1240,6 +1261,7 @@ async fn resolve_imdb_tv_episode(
             alternate_titles,
             episode_title,
             season_premiere,
+            runtime_minutes,
             quality_profile_id: None,
             quality_overrides: None,
         };
@@ -1268,6 +1290,7 @@ async fn resolve_imdb_tv_episode(
         };
 
         let media_want = nats_jobs::MediaWant::TvEpisode {
+            runtime_minutes: None,
             absolute: None,
             alternate_titles: crate::wanted::alternate_titles::alternate_titles(
                 &result.title,
@@ -1308,6 +1331,7 @@ async fn resolve_imdb_tv_episode(
         };
 
         let media_want = nats_jobs::MediaWant::TvEpisode {
+            runtime_minutes: None,
             absolute: None,
             alternate_titles: crate::wanted::alternate_titles::alternate_titles(
                 &result.title,
@@ -1350,6 +1374,7 @@ async fn resolve_imdb_tv_episode(
     };
 
     let media_want = nats_jobs::MediaWant::TvEpisode {
+        runtime_minutes: None,
         absolute: None,
         show_name: imdb_id.to_string(),
         season: season_str,

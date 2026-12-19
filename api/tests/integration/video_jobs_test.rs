@@ -161,6 +161,8 @@ fn build_movie_media_want(movie: &movies::MovieRow) -> nats_jobs::MediaWant {
     };
 
     nats_jobs::MediaWant::Movie {
+        home_release_date: None,
+        runtime_minutes: None,
         title: movie.title.clone(),
         year: movie.year.map(|y| y as u32),
         release_date: movie.release_date.map(|d| d.to_string()),
@@ -182,6 +184,7 @@ fn build_tv_episode_media_want(
     let identifiers = api::wanted::tv_identifiers::tv_identifiers(&show.identifiers);
 
     nats_jobs::MediaWant::TvEpisode {
+        runtime_minutes: None,
         absolute: None,
         show_name: show.title.clone(),
         season: season_identifier.to_string(),

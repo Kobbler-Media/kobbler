@@ -9,7 +9,7 @@ use crate::file_link_mode::FileLinkMode;
 use crate::jobs::handlers::auto_want;
 use crate::jobs::worker::JobHandler;
 use crate::jobs::{JobError, JobResult};
-use crate::repositories::{tv_episode_files, tv_episodes, tv_seasons, tv_shows};
+use crate::repositories::{listed_lengths, tv_episode_files, tv_episodes, tv_seasons, tv_shows};
 use crate::runtime_config::RuntimeConfigManager;
 use async_trait::async_trait;
 use nats_jobs::Publisher;
@@ -222,6 +222,9 @@ impl JobHandler for TvWantHandler {
             let absolutes = tv_episodes::absolute_numbers(&self.pool, payload.show_id)
                 .await
                 .unwrap_or_default();
+            let runtimes = listed_lengths::episodes_of_show(&self.pool, payload.show_id)
+                .await
+                .unwrap_or_default();
 
             // Kobload handles air_date filtering (with its air_date - 1 logic),
             // so we send all episodes and let kobload decide when to search.
@@ -254,6 +257,7 @@ impl JobHandler for TvWantHandler {
                     in_library,
                     library_video_height,
                     title: ep.title.clone(),
+                    runtime_minutes: runtimes.get(&ep.id).copied(),
                 });
                 episode_map.insert(ep.episode_identifier.clone(), ep.id);
             }
@@ -383,6 +387,9 @@ impl JobHandler for TvWantHandler {
             let absolutes = tv_episodes::absolute_numbers(&self.pool, payload.show_id)
                 .await
                 .unwrap_or_default();
+            let runtimes = listed_lengths::episodes_of_show(&self.pool, payload.show_id)
+                .await
+                .unwrap_or_default();
 
             // Kobload handles air_date filtering (with its air_date - 1 logic),
             // so we send all episodes and let kobload decide when to search.
@@ -415,6 +422,7 @@ impl JobHandler for TvWantHandler {
                     in_library,
                     library_video_height,
                     title: ep.title.clone(),
+                    runtime_minutes: runtimes.get(&ep.id).copied(),
                 });
                 episode_map.insert(ep.episode_identifier.clone(), ep.id);
                 // Only promote 'wanted' episodes to 'searching' — don't touch

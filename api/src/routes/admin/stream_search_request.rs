@@ -11,10 +11,10 @@ use uuid::Uuid;
 
 use crate::AppState;
 use crate::debrid_outcomes::{self, SearchPreference};
-use crate::repositories::{movies, tv_episodes, tv_seasons, tv_shows};
+use crate::repositories::{listed_lengths, movies, tv_episodes, tv_seasons, tv_shows};
 use crate::sport_want::{EventWant, event_want};
 use crate::streaming::decision::search_audio_languages;
-use crate::video_metadata::VideoProviderRegistry;
+use crate::video_metadata::{VideoProviderRegistry, release_dates};
 
 pub enum SearchTarget {
     Movie(Uuid),
@@ -110,12 +110,20 @@ async fn discover_request(
     episode: Option<u32>,
 ) -> Result<nats_jobs::StreamSearchRequest, axum::response::Response> {
     let registry = VideoProviderRegistry::new(state.pool.clone());
-    let known = match tmdb_id.as_deref() {
-        Some(id) if media_type == "tv" => registry.get_tv_alternate_titles(id, &title).await,
-        Some(id) => registry.get_movie_alternate_titles(id, &title).await,
-        None => Ok(Vec::new()),
-    }
-    .unwrap_or_default();
+    let (known, details) = match tmdb_id.as_deref() {
+        Some(id) if media_type == "tv" => {
+            (registry.get_tv_alternate_titles(id, &title).await, None)
+        }
+        Some(id) => {
+            let (known, details) = tokio::join!(
+                registry.get_movie_alternate_titles(id, &title),
+                registry.get_movie("tmdb", id),
+            );
+            (known, details.ok())
+        }
+        None => (Ok(Vec::new()), None),
+    };
+    let known = known.unwrap_or_default();
     let alternate_titles = crate::wanted::alternate_titles::alternate_titles(&title, &known);
     let media_want = if media_type == "tv" {
         let (Some(season), Some(episode)) = (season, episode) else {
@@ -128,6 +136,7 @@ async fn discover_request(
                 .into_response());
         };
         nats_jobs::MediaWant::TvEpisode {
+            runtime_minutes: None,
             absolute: None,
             show_name: title,
             season: season.to_string(),
@@ -150,7 +159,11 @@ async fn discover_request(
         nats_jobs::MediaWant::Movie {
             title,
             year: year.map(|y| y as u32),
-            release_date: None,
+            runtime_minutes: details.as_ref().and_then(|d| d.runtime).filter(|m| *m > 0),
+            home_release_date: details
+                .as_ref()
+                .and_then(|d| release_dates::home_release(&d.release_dates_by_region)),
+            release_date: details.and_then(|d| d.release_date),
             identifiers: Some(nats_jobs::MovieIdentifiers { tmdb_id, imdb_id }),
             alternate_titles,
             quality_profile_id: None,
@@ -207,7 +220,12 @@ async fn movie_request(
             .map(String::from),
     };
 
+    let listing = listed_lengths::film(&state.pool, movie_id)
+        .await
+        .unwrap_or_default();
     let media_want = nats_jobs::MediaWant::Movie {
+        home_release_date: listing.home_release_date,
+        runtime_minutes: listing.runtime_minutes,
         title: movie.title.clone(),
         year: movie.year.map(|y| y as u32),
         release_date: movie.release_date.map(|d| d.to_string()),
@@ -327,6 +345,9 @@ async fn episode_request(
             .ok()
             .and_then(|all| all.get(&episode.id).copied());
         nats_jobs::MediaWant::TvEpisode {
+            runtime_minutes: listed_lengths::episode(&state.pool, episode.id)
+                .await
+                .unwrap_or_default(),
             absolute,
             show_name: show.title.clone(),
             season: season.season_identifier,

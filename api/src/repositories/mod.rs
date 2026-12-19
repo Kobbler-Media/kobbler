@@ -78,6 +78,7 @@ pub mod iptv_watch_history;
 pub mod job_status;
 pub mod kindle;
 pub mod letters;
+pub mod listed_lengths;
 pub mod livetv_ad_breaks;
 pub mod livetv_ad_fingerprints;
 pub mod livetv_affinity;

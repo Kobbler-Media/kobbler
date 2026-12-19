@@ -26,9 +26,9 @@ use crate::kobload::CreateDownloadRequest as KobloadDownloadRequest;
 use crate::library_delete::{FileFate, Outcome, delete_title};
 use crate::repositories::storage_usage::{LibraryKind, StorageUsage};
 use crate::repositories::{
-    PaginationDirection, audio_tracks, debrid_new_episodes, external_subtitles, media_roots,
-    storage_usage, subtitle_tracks, tv_episode_files, tv_episodes, tv_seasons, tv_show_ratings,
-    tv_shows, tv_watch_states, wanted_attempts,
+    PaginationDirection, audio_tracks, debrid_new_episodes, external_subtitles, listed_lengths,
+    media_roots, storage_usage, subtitle_tracks, tv_episode_files, tv_episodes, tv_seasons,
+    tv_show_ratings, tv_shows, tv_watch_states, wanted_attempts,
 };
 use crate::routes::admin::file_copy::{EpisodeFileSummary, episode_file_summaries, release_title};
 use crate::routes::helpers::build_kobload_client;
@@ -3557,6 +3557,9 @@ pub async fn search_episode_releases(
             .ok()
             .and_then(|all| all.get(&episode.id).copied());
         nats_jobs::MediaWant::TvEpisode {
+            runtime_minutes: listed_lengths::episode(&state.pool, episode.id)
+                .await
+                .unwrap_or_default(),
             absolute,
             show_name: show.title.clone(),
             season: season.season_identifier.clone(),

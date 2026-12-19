@@ -8,7 +8,7 @@ use crate::LibraryEvent;
 use crate::file_link_mode::FileLinkMode;
 use crate::jobs::worker::JobHandler;
 use crate::jobs::{JobError, JobResult};
-use crate::repositories::{movie_files, movies};
+use crate::repositories::{listed_lengths, movie_files, movies};
 use crate::runtime_config::RuntimeConfigManager;
 use async_trait::async_trait;
 use nats_jobs::Publisher;
@@ -163,7 +163,12 @@ impl JobHandler for MovieWantHandler {
             (Some(false), None)
         };
 
+        let listing = listed_lengths::film(&self.pool, movie_id)
+            .await
+            .unwrap_or_default();
         let media_want = nats_jobs::MediaWant::Movie {
+            home_release_date: listing.home_release_date,
+            runtime_minutes: listing.runtime_minutes,
             title: movie_data.title.clone(),
             year: movie_data.year.map(|y| y as u32),
             release_date: movie_data.release_date.map(|d| d.to_string()),

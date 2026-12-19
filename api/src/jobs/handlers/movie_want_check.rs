@@ -1,8 +1,8 @@
 //! Daily reconcile of movie wants against Kobload. A wanted film without a
-//! file is sent again when Kobload holds no pattern for it or has not yet
-//! answered (the release-date guard in `movie_want` decides whether it
-//! searches yet). With Kobload's pattern list in hand it
-//! also settles a status Kobload no longer backs and drops a pattern nothing
+//! file is sent again when Kobload holds no pattern for it, has not yet
+//! answered or holds an old length or home release date (the release-date
+//! guard in `movie_want` decides whether it searches yet). With Kobload's
+//! pattern list in hand it also settles a status Kobload no longer backs and drops a pattern nothing
 //! wants, including an upgrade watch whose file is gone.
 
 use crate::jobs::worker::JobHandler;
@@ -10,7 +10,7 @@ use crate::jobs::{JobError, JobResult};
 use crate::repositories::movies;
 use crate::runtime_config::RuntimeConfigManager;
 use crate::wanted::movie_sync::{self, should_have_pattern};
-use crate::wanted::want_sync::{is_active, kobload_source_ids, still_unanswered};
+use crate::wanted::want_sync::{is_active, kobload_wants, still_unanswered};
 use async_trait::async_trait;
 use nats_jobs::Publisher;
 use serde_json::{Value, json};
@@ -57,8 +57,8 @@ impl JobHandler for MovieWantCheckHandler {
     ) -> JobResult<Value> {
         info!(job_id = %job_id, "Running movie want check");
 
-        let patterns = kobload_source_ids(&self.runtime_config).await;
-        let pattern_ids: Vec<Uuid> = patterns.iter().flatten().copied().collect();
+        let patterns = kobload_wants(&self.runtime_config).await;
+        let pattern_ids: Vec<Uuid> = patterns.iter().flat_map(|p| p.keys().copied()).collect();
         let rows = movies::want_sync_rows(&self.pool, &pattern_ids)
             .await
             .map_err(|e| JobError::ExecutionFailed(format!("Failed to query movie wants: {e}")))?;
@@ -67,9 +67,14 @@ impl JobHandler for MovieWantCheckHandler {
         for row in &rows {
             nats_jobs::check_cancelled(&cancel)?;
             let active = is_active(&row.want_status);
-            let has_pattern = patterns.as_ref().is_some_and(|p| p.contains(&row.id));
+            let pattern = patterns.as_ref().and_then(|p| p.get(&row.id));
+            let has_pattern = pattern.is_some();
             if active && !row.has_file {
-                if still_unanswered(&row.want_status) || !has_pattern {
+                let outdated = match pattern {
+                    Some(Some(sent)) => movie_sync::listing_changed(&self.pool, row.id, sent).await,
+                    _ => false,
+                };
+                if still_unanswered(&row.want_status) || !has_pattern || outdated {
                     resent += usize::from(
                         movie_sync::queue_want(&self.pool, &self.nats_publisher, row.id).await,
                     );

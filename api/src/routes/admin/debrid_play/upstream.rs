@@ -119,6 +119,12 @@ async fn re_resolve(
         release_title: Some(session.release_title.clone()).filter(|t| !t.is_empty()),
         file_name: Some(session.filename.clone()).filter(|f| !f.is_empty()),
         episode: episode::of_media(&state.pool, &session.media_type, session.media_id).await,
+        runtime_minutes: episode::listed_minutes(
+            &state.pool,
+            &session.media_type,
+            session.media_id,
+        )
+        .await,
     };
 
     let resolved = match client.stream_resolve(&resolve_req).await {

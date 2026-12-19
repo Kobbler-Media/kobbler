@@ -25,8 +25,8 @@ use crate::kobload::CreateDownloadRequest as KobloadDownloadRequest;
 use crate::library_delete::{FileFate, Outcome, delete_title};
 use crate::repositories::storage_usage::{LibraryKind, StorageUsage};
 use crate::repositories::{
-    PaginationDirection, audio_tracks, external_subtitles, media_roots, movie_files,
-    movie_watch_states, movies, storage_usage, subtitle_tracks, wanted_attempts,
+    PaginationDirection, audio_tracks, external_subtitles, listed_lengths, media_roots,
+    movie_files, movie_watch_states, movies, storage_usage, subtitle_tracks, wanted_attempts,
 };
 use crate::routes::admin::file_copy::{flatten_quality, release_title};
 use crate::routes::helpers::build_kobload_client;
@@ -1829,7 +1829,12 @@ pub async fn search_movie_releases(
             .map(String::from),
     };
 
+    let listing = listed_lengths::film(&state.pool, id)
+        .await
+        .unwrap_or_default();
     let media_want = nats_jobs::MediaWant::Movie {
+        home_release_date: listing.home_release_date,
+        runtime_minutes: listing.runtime_minutes,
         title: movie.title.clone(),
         year: movie.year.map(|y| y as u32),
         release_date: movie.release_date.map(|d| d.to_string()),

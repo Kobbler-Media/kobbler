@@ -2,9 +2,9 @@
 //! statuses mean "still wanted", when a pattern is still right, and how a want
 //! or a pattern drop is sent.
 
-use std::collections::HashSet;
+use std::collections::{HashMap, HashSet};
 
-use nats_jobs::{JobContext, Publisher};
+use nats_jobs::{JobContext, MediaWant, Publisher};
 use serde_json::{Value, json};
 use sqlx::PgPool;
 use tracing::warn;
@@ -80,12 +80,20 @@ pub async fn drop_pattern(publisher: &Publisher, source_id: String) {
 
 /// Every Kobload source id Kobbler holds, or `None` when Kobload cannot be listed.
 pub async fn kobload_source_ids(runtime_config: &RuntimeConfigManager) -> Option<HashSet<Uuid>> {
+    Some(kobload_wants(runtime_config).await?.into_keys().collect())
+}
+
+/// The want behind every Kobload pattern Kobbler holds, or `None` when Kobload cannot be
+/// listed.
+pub async fn kobload_wants(
+    runtime_config: &RuntimeConfigManager,
+) -> Option<HashMap<Uuid, Option<MediaWant>>> {
     let client = build_kobload_client(&runtime_config.get().await).ok()?;
     match client.list_watch_patterns(Some(SOURCE_SYSTEM)).await {
         Ok(patterns) => Some(
             patterns
-                .iter()
-                .filter_map(|p| p.source_id.parse().ok())
+                .into_iter()
+                .filter_map(|p| Some((p.source_id.parse().ok()?, p.media_want)))
                 .collect(),
         ),
         Err(e) => {

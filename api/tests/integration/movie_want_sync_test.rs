@@ -169,6 +169,49 @@ async fn the_check_resends_every_wanted_film_kobload_is_not_watching() {
     assert_eq!(wants_queued(&server, unwanted).await, 0);
 }
 
+/// Home release dates get announced while a film is already being looked for.
+#[tokio::test]
+async fn the_check_resends_a_film_whose_length_or_home_release_changed() {
+    let (server, kobload) = rig().await;
+    let mut films = Vec::new();
+    let mut patterns = Vec::new();
+    for (case, runtime, home, resent) in [
+        ("as sent", 120, "2026-10-01", 0),
+        ("new length", 125, "2026-10-01", 1),
+        ("new home release", 120, "2026-11-01", 1),
+    ] {
+        let id = movie(&server, "watching", false).await;
+        sqlx::query("UPDATE movies SET runtime = $2, release_dates = $3 WHERE id = $1")
+            .bind(id)
+            .bind(runtime)
+            .bind(json!({ "US": { "digital": home } }))
+            .execute(&server.pool)
+            .await
+            .unwrap();
+        let mut sent = pattern(id);
+        sent["media_want"] = json!({
+            "kind": "movie", "title": "Film", "runtime_minutes": 120,
+            "home_release_date": "2026-10-01",
+        });
+        patterns.push(sent);
+        films.push((case, id, resent));
+    }
+    Mock::given(method("GET"))
+        .and(path("/api/v1/watch"))
+        .respond_with(
+            ResponseTemplate::new(200)
+                .set_body_json(json!({ "items": patterns, "next_cursor": null })),
+        )
+        .mount(&kobload)
+        .await;
+
+    check(&server).await;
+
+    for (case, id, resent) in films {
+        assert_eq!(wants_queued(&server, id).await, resent, "{case}");
+    }
+}
+
 #[tokio::test]
 async fn the_check_settles_films_kobload_stopped_watching() {
     let (server, kobload) = rig().await;

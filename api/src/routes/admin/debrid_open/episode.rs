@@ -1,6 +1,7 @@
 use nats_jobs::StreamEpisode;
 use uuid::Uuid;
 
+use crate::repositories::listed_lengths;
 use crate::routes::admin::debrid_stream::StreamResolveBody;
 
 pub(crate) async fn of_body(
@@ -34,6 +35,23 @@ pub(crate) async fn of_media(
 ) -> Option<StreamEpisode> {
     match media_type {
         "episode" => numbers(pool, media_id).await,
+        _ => None,
+    }
+}
+
+pub(crate) async fn listed_minutes(
+    pool: &sqlx::PgPool,
+    media_type: &str,
+    media_id: Uuid,
+) -> Option<u32> {
+    match media_type {
+        "episode" => listed_lengths::episode(pool, media_id).await.ok()?,
+        "movie" => {
+            listed_lengths::film(pool, media_id)
+                .await
+                .ok()?
+                .runtime_minutes
+        }
         _ => None,
     }
 }
