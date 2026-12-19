@@ -12,13 +12,14 @@ use axum::{
     response::Response,
 };
 use serde::{Deserialize, Serialize};
+use std::time::Duration;
 use tracing::{info, warn};
 use uuid::Uuid;
 
 use super::streaming::{CreateSessionRequest, open_file_session};
 use crate::AppState;
 use crate::repositories::playback_sessions;
-use crate::streaming::persist::Progress;
+use crate::streaming::persist::{self, Progress};
 
 /// What opened the session, enough to open it again.
 #[derive(Debug, Serialize, Deserialize)]
@@ -126,6 +127,43 @@ pub async fn ensure_loaded(state: &AppState, session_id: Uuid) {
             forget(state, session_id).await;
         }
     }
+}
+
+/// Stop the transcodes of sessions unused for `idle` and drop them from memory, keeping
+/// their rows and segments: a player that was only paused finds its session rebuilt.
+pub async fn park_idle(state: &AppState, idle: Duration) {
+    let abandoned: Vec<Uuid> = state
+        .playback_sessions
+        .iter()
+        .filter(|s| s.is_abandoned_transcode(idle))
+        .map(|s| *s.key())
+        .collect();
+    for id in abandoned {
+        park(state, id, idle).await;
+    }
+}
+
+async fn park(state: &AppState, session_id: Uuid, idle: Duration) {
+    // A player coming back now waits for the old transcode to stop before its rebuild.
+    let _guard = RESTORING.lock().await;
+    if !matches!(
+        playback_sessions::get(&state.pool, session_id).await,
+        Ok(Some(_))
+    ) {
+        return;
+    }
+    if let Err(e) = persist::save(state, session_id).await {
+        warn!(session_id = %session_id, error = %e, "failed to save playback progress, not parking it");
+        return;
+    }
+    let Some((_, mut session)) = state
+        .playback_sessions
+        .remove_if(&session_id, |_, s| s.is_abandoned_transcode(idle))
+    else {
+        return;
+    };
+    session.kill_all_transcodes().await;
+    info!(session_id = %session_id, "parked abandoned playback session");
 }
 
 fn is_loaded(state: &AppState, session_id: Uuid) -> bool {

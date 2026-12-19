@@ -20,6 +20,10 @@ use uuid::Uuid;
 /// How long a session survives unused, in memory and in its row alike.
 pub const VOD_IDLE_TTL: Duration = Duration::from_secs(4 * 3600);
 
+/// How long a transcode runs on with nobody asking for it. Players heartbeat every two
+/// minutes at most, paused or not, so one this quiet is gone.
+pub const TRANSCODE_IDLE: Duration = Duration::from_secs(5 * 60);
+
 const SNAPSHOT_INTERVAL: Duration = Duration::from_secs(5);
 
 /// The idle clock is written only this often while nothing else changes; the expiry
@@ -162,6 +166,19 @@ pub async fn run_snapshots(state: AppState) {
         tick.tick().await;
         snapshot(&state, &mut written, false).await;
     }
+}
+
+/// Write one session's progress now.
+pub async fn save(state: &AppState, id: Uuid) -> crate::repositories::Result<()> {
+    let Some((progress, idle)) = state
+        .playback_sessions
+        .get(&id)
+        .map(|s| (Progress::of(&s), s.last_activity.elapsed()))
+    else {
+        return Ok(());
+    };
+    let progress = serde_json::to_value(progress).expect("progress is plain data");
+    playback_sessions::save_progress(&state.pool, id, &progress, idle.as_secs_f64()).await
 }
 
 /// Write every persisted session's progress now, changed or not.

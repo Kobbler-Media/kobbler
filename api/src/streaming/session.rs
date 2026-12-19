@@ -276,6 +276,11 @@ impl PlaybackSession {
         self.last_activity.elapsed() > max_idle
     }
 
+    /// A file transcode nobody has asked for in `idle`, which its row can rebuild.
+    pub fn is_abandoned_transcode(&self, idle: std::time::Duration) -> bool {
+        self.persisted && self.transcode.is_some() && self.is_expired(idle)
+    }
+
     /// Whether this session has ABR variants.
     pub fn is_abr(&self) -> bool {
         self.variants.as_ref().is_some_and(|v| !v.is_empty())

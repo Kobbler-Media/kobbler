@@ -5,6 +5,7 @@ use crate::common::*;
 use api::jobs::handlers::PlaybackSessionExpiryHandler;
 use api::jobs::worker::JobHandler;
 use api::repositories::movie_files;
+use api::routes::admin::session_restore::park_idle;
 use reqwest::StatusCode;
 use serde_json::{Value, json};
 use std::time::Duration;
@@ -148,6 +149,73 @@ async fn a_transcoded_session_keeps_its_playlist_and_segments_across_a_restart()
         .get(&format!("{}/status", base(id)))
         .await
         .assert_ok();
+}
+
+fn loaded(server: &TestServer, session_id: &str) -> bool {
+    server
+        .app_state
+        .playback_sessions
+        .contains_key(&session_id.parse().unwrap())
+}
+
+async fn transcode_started(server: &TestServer, session_id: &str) {
+    let id: Uuid = session_id.parse().unwrap();
+    for _ in 0..200 {
+        let started = server
+            .app_state
+            .playback_sessions
+            .get(&id)
+            .is_some_and(|s| s.transcode.is_some());
+        if started {
+            return;
+        }
+        tokio::time::sleep(Duration::from_millis(50)).await;
+    }
+    panic!("transcode never started");
+}
+
+// The app was killed or lost its network, so nothing ended the session.
+#[tokio::test]
+async fn an_abandoned_transcode_is_parked_and_picks_up_when_its_player_returns() {
+    let server = TestServer::start_api_only().await;
+    let file_id = seed_file(&server).await;
+    let client = server.api_client();
+
+    for finished_first in [false, true] {
+        let session = open(&server, file_id, json!({ "capabilities": hls_caps() })).await;
+        let id = session["session_id"].as_str().unwrap();
+        transcode_started(&server, id).await;
+        let before = if finished_first {
+            Some(finished_playlist(&server, id).await)
+        } else {
+            None
+        };
+
+        park_idle(&server.app_state, Duration::from_secs(60)).await;
+        assert!(loaded(&server, id), "parked while its player was active");
+
+        park_idle(&server.app_state, Duration::ZERO).await;
+        assert!(!loaded(&server, id), "finished_first={finished_first}");
+
+        let after = finished_playlist(&server, id).await;
+        if let Some(before) = before {
+            assert_eq!(after, before);
+        }
+        let uris = segment_uris(&after);
+        assert!(!uris.is_empty());
+        for uri in uris {
+            client.get(&format!("{}/{uri}", base(id))).await.assert_ok();
+        }
+    }
+}
+
+#[tokio::test]
+async fn a_direct_played_session_is_never_parked() {
+    let server = TestServer::start_api_only().await;
+    let file_id = seed_file(&server).await;
+    let session = open(&server, file_id, json!({ "capabilities": direct_caps() })).await;
+    park_idle(&server.app_state, Duration::ZERO).await;
+    assert!(loaded(&server, session["session_id"].as_str().unwrap()));
 }
 
 #[tokio::test]

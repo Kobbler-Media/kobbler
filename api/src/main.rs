@@ -775,6 +775,12 @@ async fn run(tracker: Arc<PollTracker>) {
 
                 api::routes::admin::stream_prewarm::sweep(&reaper_state).await;
 
+                api::routes::admin::session_restore::park_idle(
+                    &reaper_state,
+                    api::streaming::persist::TRANSCODE_IDLE,
+                )
+                .await;
+
                 // Stop downloads for idle debrid sessions (session stays alive for resume)
                 for entry in sessions.iter() {
                     let session = entry.value();
