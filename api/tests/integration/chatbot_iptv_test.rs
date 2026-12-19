@@ -9,11 +9,11 @@
 //! No LLM, no GPU, no Meili, no network. Everything here is Postgres and clocks.
 
 use crate::common::*;
-use api::AppState;
 use api::chatbot::tools::Tool;
 use api::chatbot::tools::dispatch::{self, Ctx};
 use api::chatbot::tools::read::ToolOutcome;
-use api::routes::AuthUser;
+use api::request_auth::AuthUser;
+use api::state::AppState;
 use kobbler_db::repositories::chat_sessions;
 use kobbler_db::repositories::chat_sessions::NewSession;
 use serde_json::{Value, json};

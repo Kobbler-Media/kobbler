@@ -11,8 +11,8 @@ use axum::{
 use serde::{Deserialize, Serialize};
 use uuid::Uuid;
 
-use crate::AppState;
-use crate::routes::AuthUser;
+use crate::request_auth::AuthUser;
+use crate::state::AppState;
 use crate::sync_providers::SyncProviderRegistry;
 use kobbler_db::repositories::{books, user_sync_providers};
 

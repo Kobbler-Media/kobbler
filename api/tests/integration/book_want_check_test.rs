@@ -3,7 +3,8 @@
 //! way every time, and patterns left under another key are removed.
 
 use crate::common::*;
-use api::jobs::handlers::{BookWantCheckHandler, BookWantHandler};
+use api::jobs::handlers::book_want::BookWantHandler;
+use api::jobs::handlers::book_want_check::BookWantCheckHandler;
 use serde_json::{Value, json};
 use uuid::Uuid;
 use wiremock::matchers::{method, path};
@@ -163,7 +164,7 @@ async fn patterns_under_a_stale_key_are_removed() {
     assert_eq!(deleted, vec![both.to_string()]);
 }
 
-async fn process(server: &TestServer, handler: &dyn api::jobs::worker::JobHandler) {
+async fn process(server: &TestServer, handler: &dyn api::queue::worker::JobHandler) {
     if handler.job_type() == "book_want_check" {
         handler
             .execute(

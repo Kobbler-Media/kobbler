@@ -12,14 +12,15 @@ use serde_json::{Value, json};
 use tracing::error;
 use uuid::Uuid;
 
-use crate::AppState;
 use crate::book_cast::suggest::{LineKey, MOST_LINES};
 use crate::book_cast::voices::needs_design;
 use crate::book_cast::{POOL_BELOW, chapters, eta};
 use crate::book_cast_render::work_dir;
 use crate::book_cast_vetting::{self, clips, line_context, line_text};
-use crate::jobs::handlers::{APPROVE_JOB, SUGGEST_JOB};
-use crate::routes::AuthUser;
+use crate::jobs::handlers::book_cast_approve::APPROVE_JOB;
+use crate::queue::SUGGEST_JOB;
+use crate::request_auth::AuthUser;
+use crate::state::AppState;
 use kobbler_db::repositories::book_cast_vetting as vetting;
 use kobbler_db::repositories::book_cast_vetting::VettingCharacter;
 use kobbler_db::repositories::book_casts;

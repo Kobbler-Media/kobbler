@@ -2,7 +2,7 @@
 //! from the current STT config, a day of audio at a time so the GPU keeps up.
 
 use super::transcribe_batch::enqueue_batch;
-use crate::jobs::worker::JobHandler;
+use crate::queue::worker::JobHandler;
 use crate::queue::{JobError, JobEvent, JobResult, update_progress};
 use async_trait::async_trait;
 use kobbler_core::enrichment_config::stt_config_tag;

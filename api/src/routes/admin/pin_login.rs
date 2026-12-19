@@ -7,8 +7,8 @@ use std::collections::HashMap;
 use tracing::error;
 
 use super::auth::generate_token;
-use crate::AppState;
-use crate::routes::AuthUser;
+use crate::request_auth::AuthUser;
+use crate::state::AppState;
 use kobbler_core::http;
 use kobbler_db::repositories;
 

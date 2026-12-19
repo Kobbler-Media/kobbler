@@ -4,7 +4,7 @@
 //! Splits M4B/audio into per-chapter MP3 files, then bundles into a ZIP.
 
 use crate::audio::convert::{create_mp3z, split_to_mp3_chapters};
-use crate::jobs::worker::JobHandler;
+use crate::queue::worker::JobHandler;
 use crate::queue::{JobError, JobResult};
 use async_trait::async_trait;
 use kobbler_db::repositories::{audiobook_chapters, book_files};

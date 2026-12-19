@@ -1,7 +1,8 @@
 use crate::common::audiobooks::*;
 use crate::common::*;
-use api::jobs::handlers::{AudiobookChapterRepairHandler, AudiobookProbeHandler};
-use api::jobs::worker::JobHandler;
+use api::jobs::handlers::audiobook_chapter_repair::AudiobookChapterRepairHandler;
+use api::jobs::handlers::audiobook_probe::AudiobookProbeHandler;
+use api::queue::worker::JobHandler;
 use api::watcher::{FileMode, IngestOptions, process_queue_item};
 use kobbler_db::repositories::media_root_files;
 use kobbler_db::repositories::media_root_files::MediaRootFileInput;

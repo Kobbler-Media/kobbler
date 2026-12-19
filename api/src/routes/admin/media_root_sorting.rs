@@ -11,9 +11,9 @@ use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
 use uuid::Uuid;
 
-use crate::AppState;
-use crate::routes::AuthUser;
+use crate::request_auth::AuthUser;
 use crate::search;
+use crate::state::AppState;
 use kobbler_db::media_root_identity::CandidateExtras;
 use kobbler_db::repositories::{media_root_files, media_root_inbox, media_roots};
 
@@ -105,7 +105,7 @@ pub struct PlaceEpisodesRequest {
     pub title: String,
     #[serde(
         default,
-        deserialize_with = "super::media_roots::deserialize_year_flexible"
+        deserialize_with = "crate::catalog::media_roots::deserialize_year_flexible"
     )]
     pub year: Option<i32>,
     #[serde(flatten)]

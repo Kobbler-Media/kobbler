@@ -22,7 +22,7 @@ use uuid::Uuid;
 use kobbler_db::repositories::chat_sessions;
 use kobbler_db::repositories::chat_sessions::{MessageRow, NewSession, SessionRow};
 
-use super::llm::{ChatMessage, ToolCall};
+use crate::llm::{ChatMessage, ToolCall};
 
 pub const TRANSPORT_WEB: &str = "web";
 

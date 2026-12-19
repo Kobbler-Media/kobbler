@@ -4,8 +4,8 @@
 //! timestamped text segments in the `audiobook_transcripts` table.
 
 use crate::audio::stt;
-use crate::jobs::worker::JobHandler;
 use crate::queue::JobResult;
+use crate::queue::worker::JobHandler;
 use crate::search::SearchBackend;
 use kobbler_core::enrichment_config::stt_config_tag;
 use kobbler_core::gpu::GpuLock;

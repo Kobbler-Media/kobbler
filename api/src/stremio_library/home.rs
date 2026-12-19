@@ -3,11 +3,11 @@ use serde_json::json;
 use time::OffsetDateTime;
 use uuid::Uuid;
 
+use crate::activity::format_episode_label;
 use crate::discover_art::art_url;
-use crate::jobs::handlers::discover_sync::DiscoverItem;
-use crate::routes::admin::dashboard::format_episode_label;
-use crate::routes::admin::discover::DiscoverItemWithStatus;
-use crate::routes::admin::library_status::{batch_movie_status, batch_tv_status};
+use crate::discover_items::DiscoverItem;
+use crate::discover_items::DiscoverItemWithStatus;
+use crate::library_status::{batch_movie_status, batch_tv_status};
 use kobbler_db::repositories::stremio_continue;
 use kobbler_db::repositories::stremio_continue::ContinueRow;
 

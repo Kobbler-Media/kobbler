@@ -1,7 +1,7 @@
 use crate::common::debrid_rig::*;
 use crate::common::debrid_upstream::{UpstreamPlan, WholeBody};
 use crate::common::*;
-use api::jobs::worker::JobHandler;
+use api::queue::worker::JobHandler;
 use reqwest::StatusCode;
 use serde_json::{Value, json};
 use std::time::Duration;
@@ -174,7 +174,7 @@ async fn orphaned_cache_entries_are_still_evicted_by_ttl_lru_and_size() {
     }
     rig.set_config(json!({ "debrid_cache_max_bytes": 1 })).await;
 
-    api::jobs::handlers::DebridCacheCleanupHandler::new(
+    api::jobs::handlers::debrid_cache_cleanup::DebridCacheCleanupHandler::new(
         rig.server.pool.clone(),
         std::sync::Arc::new(rig.server.runtime_config.clone()),
     )

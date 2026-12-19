@@ -1,6 +1,6 @@
 //! Retention sweep for `chat_turn_logs`.
 
-use crate::jobs::worker::JobHandler;
+use crate::queue::worker::JobHandler;
 use crate::queue::{JobError, JobResult};
 use async_trait::async_trait;
 use kobbler_db::repositories::chat_turn_logs;

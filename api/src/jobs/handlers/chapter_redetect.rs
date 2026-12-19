@@ -4,8 +4,8 @@
 //! chapter detection. Does not touch "transcript" or other chapter sources.
 
 use crate::audio::chapters;
-use crate::jobs::worker::JobHandler;
 use crate::queue::JobResult;
+use crate::queue::worker::JobHandler;
 use async_trait::async_trait;
 use kobbler_db::repositories::{audiobook_chapters, audiobook_files};
 use serde::{Deserialize, Serialize};

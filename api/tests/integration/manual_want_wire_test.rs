@@ -7,8 +7,9 @@
 //! forgotten `..` quietly turns a regrab into a no-op. So these read the message.
 
 use crate::common::*;
-use api::jobs::handlers::{MovieWantHandler, TvWantHandler};
-use api::jobs::worker::JobHandler;
+use api::jobs::handlers::movie_want::MovieWantHandler;
+use api::jobs::handlers::tv_want::TvWantHandler;
+use api::queue::worker::JobHandler;
 use serde_json::{Value, json};
 use tokio_util::sync::CancellationToken;
 use uuid::Uuid;

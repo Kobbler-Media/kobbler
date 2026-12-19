@@ -12,8 +12,9 @@ use tracing::error;
 use uuid::Uuid;
 
 use crate::notifications::{NotificationAgentRegistry, generate_vapid_keys};
-use crate::routes::AuthUser;
-use crate::{AppState, queue as jobs};
+use crate::queue as jobs;
+use crate::request_auth::AuthUser;
+use crate::state::AppState;
 use kobbler_core::notification_types::{
     ConfigFieldType, NotificationAgentInfo, NotificationConfigField, NotificationPayload,
     NotificationTrigger,

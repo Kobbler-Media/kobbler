@@ -3,7 +3,7 @@
 //! patterns nothing wants are dropped, and statuses Kobload no longer backs
 //! settle to none.
 
-use crate::jobs::worker::JobHandler;
+use crate::queue::worker::JobHandler;
 use crate::queue::{JobError, JobResult};
 use crate::wanted::episode_sync;
 use crate::wanted::want_sync::kobload_source_ids;

@@ -11,8 +11,8 @@ use serde::{Deserialize, Serialize};
 use time::OffsetDateTime;
 use uuid::Uuid;
 
-use crate::AppState;
-use crate::routes::AuthUser;
+use crate::request_auth::AuthUser;
+use crate::state::AppState;
 use crate::sync_providers::SyncAction;
 use kobbler_db::repositories;
 use kobbler_db::repositories::books::LibraryBookRow;
@@ -410,7 +410,7 @@ async fn queue_sync_for_providers(
                 .and_then(|v| v.as_str())
                 .unwrap_or(""),
         ) && provider.is_book_linked(&book.identifiers)
-            && let Err(e) = crate::jobs::handlers::queue_sync_job_for_user(
+            && let Err(e) = crate::sync_providers::enqueue::queue_sync_job_for_user(
                 &state.pool,
                 state.nats.publisher(),
                 Some(user_id),

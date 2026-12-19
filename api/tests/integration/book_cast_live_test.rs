@@ -6,10 +6,11 @@
 
 use crate::common::*;
 use api::book_cast::{bible, quotes};
-use api::jobs::handlers::{
-    BookCastBibleHandler, BookCastChaptersHandler, BookCastVoicesHandler, EbookExtractHandler,
-};
-use api::jobs::worker::JobHandler;
+use api::jobs::handlers::book_cast_bible::BookCastBibleHandler;
+use api::jobs::handlers::book_cast_chapters::BookCastChaptersHandler;
+use api::jobs::handlers::book_cast_voices::BookCastVoicesHandler;
+use api::jobs::handlers::ebook_extract::EbookExtractHandler;
+use api::queue::worker::JobHandler;
 use kobbler_db::repositories::{book_casts, ebook_segments};
 use serde_json::{Value, json};
 use sqlx::PgPool;

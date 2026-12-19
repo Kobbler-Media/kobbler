@@ -12,7 +12,7 @@
 //! `CHATBOT_E2E_CONFIG`), so the test asks the same model the bot would use.
 
 use api::chatbot::e2e;
-use api::chatbot::llm;
+use api::llm;
 
 #[tokio::test]
 async fn the_chatbot_behaves_on_the_configured_model() {

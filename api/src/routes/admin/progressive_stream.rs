@@ -1,10 +1,10 @@
 //! GET /api/v1/admin/playback/sessions/{id}/stream.ts — a transcoded session as one
 //! MPEG-TS response, for DLNA renderers. A seek is a new session at a new start_time.
 
-use super::streaming::{
+use crate::playback::streaming::{
     STALL_THRESHOLD, error_response, session_missing, session_pending_response, wait_out_restart,
 };
-use crate::AppState;
+use crate::state::AppState;
 use crate::streaming::decision::PlaybackMethod;
 use crate::streaming::{activity, dlna, mpegts};
 use axum::body::Body;

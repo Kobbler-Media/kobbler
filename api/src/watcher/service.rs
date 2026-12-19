@@ -219,8 +219,7 @@ impl WatcherService {
                 let media_files: Vec<PathBuf> = batch
                     .into_iter()
                     .filter(|p| {
-                        let is_media =
-                            crate::jobs::handlers::media_root_scan::is_media_file(p, &media_type);
+                        let is_media = crate::file_types::is_media_file(p, &media_type);
                         if !is_media {
                             trace!("Skipping non-media file event: {}", p.display());
                         }

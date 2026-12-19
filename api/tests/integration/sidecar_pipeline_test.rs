@@ -5,11 +5,12 @@
 //! correctly and drives matching/enrichment.
 
 use crate::common::*;
-use api::jobs::handlers::{
-    MediaRootEnrichHandler, MediaRootInterpretHandler, MediaRootMatchHandler, MediaRootScanHandler,
-    MediaRootWriteSidecarsHandler,
-};
-use api::jobs::worker::JobHandler;
+use api::jobs::handlers::media_root_enrich::MediaRootEnrichHandler;
+use api::jobs::handlers::media_root_interpret::MediaRootInterpretHandler;
+use api::jobs::handlers::media_root_match::MediaRootMatchHandler;
+use api::jobs::handlers::media_root_scan::MediaRootScanHandler;
+use api::jobs::handlers::media_root_write_sidecars::MediaRootWriteSidecarsHandler;
+use api::queue::worker::JobHandler;
 use kobbler_db::repositories::{media_root_files, movies, tv_shows};
 use serde_json::{Value, json};
 use tempfile::TempDir;
@@ -139,14 +140,14 @@ async fn run_enrich(server: &TestServer, root_id: Uuid) -> Value {
 
 /// Run per-movie enrichment directly (equivalent to what the job worker does).
 async fn run_movie_enrich(server: &TestServer, movie_id: Uuid) {
-    api::jobs::handlers::movie_enrich::enrich_movie(&server.pool, movie_id, false)
+    api::enrich::movie::enrich_movie(&server.pool, movie_id, false)
         .await
         .expect("Movie enrichment failed");
 }
 
 /// Run per-TV-show enrichment directly (equivalent to what the job worker does).
 async fn run_tv_show_enrich(server: &TestServer, show_id: Uuid) {
-    api::jobs::handlers::tv_show_enrich::enrich_tv_show(&server.pool, show_id, false)
+    api::enrich::tv_show::enrich_tv_show(&server.pool, show_id, false)
         .await
         .expect("TV show enrichment failed");
 }

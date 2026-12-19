@@ -3,8 +3,8 @@
 //! GET  /api/v1/admin/jobs/concurrency — list all configurable job types with effective concurrency
 //! PUT  /api/v1/admin/jobs/concurrency — update concurrency for a job type
 
-use crate::AppState;
-use crate::routes::AuthUser;
+use crate::request_auth::AuthUser;
+use crate::state::AppState;
 use axum::Json;
 use axum::extract::State;
 use axum::http::StatusCode;
@@ -168,7 +168,7 @@ struct JobConcurrencyResponse {
 
 /// GET /api/v1/admin/system/nas-health
 pub async fn get_nas_health(
-    axum::extract::State(state): axum::extract::State<crate::AppState>,
+    axum::extract::State(state): axum::extract::State<crate::state::AppState>,
     auth: AuthUser,
 ) -> axum::response::Response {
     use axum::response::IntoResponse;

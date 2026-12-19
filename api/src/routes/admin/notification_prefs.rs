@@ -12,8 +12,8 @@ use axum::{Json, extract::State, http::StatusCode, response::IntoResponse};
 use serde::Serialize;
 use time::OffsetDateTime;
 
-use crate::AppState;
-use crate::routes::AuthUser;
+use crate::request_auth::AuthUser;
+use crate::state::AppState;
 use kobbler_core::notification_types::NotificationTrigger;
 use kobbler_db::notification_prefs as prefs;
 use kobbler_db::notification_prefs::{PrefUpdate, PrefsError, SetNotificationPrefs, Zone};

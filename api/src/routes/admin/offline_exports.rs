@@ -9,11 +9,11 @@ use serde_json::json;
 use tracing::{error, warn};
 use uuid::Uuid;
 
-use crate::AppState;
+use crate::playback::streaming::{load_playable_file, preferred_file_id};
 use crate::queue as jobs;
 use crate::queue::JobContext;
-use crate::routes::AuthUser;
-use crate::routes::admin::streaming::{load_playable_file, preferred_file_id};
+use crate::request_auth::AuthUser;
+use crate::state::AppState;
 use crate::streaming::byte_range::file_response;
 use crate::streaming::decision::{self, ClientCapabilities, FileMeta, ViewerPrefs};
 use crate::streaming::offline_export::{ExportPlan, Quality, export_file};

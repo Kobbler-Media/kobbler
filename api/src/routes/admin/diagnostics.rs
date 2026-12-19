@@ -4,8 +4,8 @@
 //! handed, what the device is, which app build. A hard failure there used to
 //! leave no trace anywhere, so the only record of one was a screenshot.
 
-use crate::AppState;
-use crate::routes::AuthUser;
+use crate::request_auth::AuthUser;
+use crate::state::AppState;
 use axum::{Json, extract::State, http::StatusCode, response::IntoResponse};
 use kobbler_db::repositories::client_playback_reports;
 use serde::{Deserialize, Serialize};

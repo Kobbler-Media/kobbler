@@ -3,7 +3,7 @@
 //! Converts book files between formats (e.g., EPUB → KEPUB) based on device type needs.
 
 use crate::convert::ConversionPipeline;
-use crate::jobs::worker::JobHandler;
+use crate::queue::worker::JobHandler;
 use crate::queue::{JobError, JobResult};
 use async_trait::async_trait;
 use kobbler_db::repositories::book_files;

@@ -1,6 +1,6 @@
 use crate::common::*;
-use api::jobs::handlers::DiscoverSyncHandler;
-use api::jobs::worker::JobHandler;
+use api::jobs::handlers::discover_sync::DiscoverSyncHandler;
+use api::queue::worker::JobHandler;
 use reqwest::StatusCode;
 use serde_json::{Value, json};
 use tokio_util::sync::CancellationToken;

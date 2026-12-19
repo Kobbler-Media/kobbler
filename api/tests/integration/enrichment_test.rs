@@ -1,7 +1,7 @@
 //! Tests for per-entity enrichment job handlers and the media_root_enrich catch-up orchestrator.
 
 use crate::common::*;
-use api::jobs::worker::JobHandler;
+use api::queue::worker::JobHandler;
 use reqwest::StatusCode;
 use serde_json::{Value, json};
 use tokio_util::sync::CancellationToken;
@@ -49,8 +49,7 @@ async fn test_movie_enrich_missing_tmdb_id_returns_error() {
     let movie_id = create_movie(&server, "No TMDB Movie", None).await;
     let movie_uuid: Uuid = movie_id.parse().unwrap();
 
-    let result =
-        api::jobs::handlers::movie_enrich::enrich_movie(&server.pool, movie_uuid, false).await;
+    let result = api::enrich::movie::enrich_movie(&server.pool, movie_uuid, false).await;
 
     assert!(result.is_err(), "Should fail when movie has no provider ID");
     let err = result.unwrap_err().to_string();
@@ -91,8 +90,7 @@ async fn test_tv_show_enrich_missing_tmdb_id_returns_error() {
     let show_id = create_show(&server, "No TMDB Show", None).await;
     let show_uuid: Uuid = show_id.parse().unwrap();
 
-    let result =
-        api::jobs::handlers::tv_show_enrich::enrich_tv_show(&server.pool, show_uuid, false).await;
+    let result = api::enrich::tv_show::enrich_tv_show(&server.pool, show_uuid, false).await;
 
     assert!(result.is_err(), "Should fail when show has no provider ID");
     let err = result.unwrap_err().to_string();
@@ -164,13 +162,10 @@ async fn a_want_set_before_the_episodes_exist_is_applied_when_they_arrive() {
     let season_id = create_season(&server, &show_id, 1).await;
     let episode_id = create_episode(&server, &season_id, 1, "Pilot").await;
 
-    let wanted = api::jobs::handlers::auto_want::apply_show_auto_want(
-        &server.pool,
-        &server.nats_publisher,
-        show_uuid,
-    )
-    .await
-    .expect("applying the show's standing want");
+    let wanted =
+        api::auto_want::apply_show_auto_want(&server.pool, &server.nats_publisher, show_uuid)
+            .await
+            .expect("applying the show's standing want");
 
     assert_eq!(
         1, wanted,
@@ -192,7 +187,7 @@ async fn episodes_arriving_for_an_unwanted_show_are_left_alone() {
     let season_id = create_season(&server, &show_id, 1).await;
     let episode_id = create_episode(&server, &season_id, 1, "Pilot").await;
 
-    let wanted = api::jobs::handlers::auto_want::apply_show_auto_want(
+    let wanted = api::auto_want::apply_show_auto_want(
         &server.pool,
         &server.nats_publisher,
         show_id.parse().unwrap(),
@@ -324,7 +319,7 @@ async fn test_media_root_enrich_queries_unenriched_movies() {
     .unwrap();
 
     // Use the handler to check which movies would be enqueued
-    let handler = api::jobs::handlers::MediaRootEnrichHandler::new(
+    let handler = api::jobs::handlers::media_root_enrich::MediaRootEnrichHandler::new(
         server.pool.clone(),
         server.nats_publisher.clone(),
         "/tmp".to_string(),
@@ -394,7 +389,7 @@ async fn test_media_root_enrich_queries_unenriched_tv_shows() {
     .await
     .unwrap();
 
-    let handler = api::jobs::handlers::MediaRootEnrichHandler::new(
+    let handler = api::jobs::handlers::media_root_enrich::MediaRootEnrichHandler::new(
         server.pool.clone(),
         server.nats_publisher.clone(),
         "/tmp".to_string(),

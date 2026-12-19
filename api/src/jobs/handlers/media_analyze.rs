@@ -22,12 +22,13 @@
 //! show before/after deltas, then chains `skip_detect` once the cache
 //! (including `embeddings.bin` when vision is configured) is durable.
 
-use crate::jobs::worker::JobHandler;
 use crate::media_cache::analyze::{AnalyzeInputs, run_analysis};
 use crate::media_cache::embeddings::{embed_frames, embeddings_failure, ready_vision_gpu};
 use crate::media_cache::picture_area;
 use crate::media_cache::writers::{ArtefactInfo, Manifest, write_manifest_at_async};
 use crate::media_cache::{self, Branch, PIPELINE_VERSION};
+use crate::queue::payloads::MediaAnalyzePayload;
+use crate::queue::worker::JobHandler;
 use crate::queue::{JobError, JobResult, MediaRootIoGate, PhaseTimings};
 use async_trait::async_trait;
 use kob_ffmpeg::single_pass::BranchId;
@@ -44,7 +45,6 @@ use kobbler_db::repositories::{
     audiobook_files, file_loudness, media_roots, movie_files, tv_episode_files,
 };
 use nats_jobs::Publisher;
-use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
 use sqlx::PgPool;
 use std::path::{Path, PathBuf};
@@ -54,26 +54,6 @@ use tokio::sync::Semaphore;
 use tokio_util::sync::CancellationToken;
 use tracing::{debug, info, warn};
 use uuid::Uuid;
-
-#[derive(Debug, Deserialize, Serialize)]
-pub struct MediaAnalyzePayload {
-    pub file_id: Uuid,
-    /// "episode" | "movie" | "audiobook"
-    pub media_type: String,
-    #[serde(default)]
-    pub force_regen: bool,
-    /// Set by the manual-button flow so the UI can correlate the run row.
-    #[serde(default)]
-    pub run_id: Option<Uuid>,
-    /// "manual" | "auto_ingest" | "backfill". Required — every caller names
-    /// its source so we can segment run stats by trigger.
-    pub triggered_by: String,
-    /// Fill only the checks added after a file was analysed: the picture area, read from
-    /// the trickplay already on disk, and the downmix peak, from an audio-only decode.
-    /// No skip_detect behind it.
-    #[serde(default)]
-    pub gaps_only: bool,
-}
 
 pub struct MediaAnalyzeHandler {
     pool: PgPool,

@@ -2,14 +2,15 @@
 //! file stands in for it: once it reads well into the file, the episode it plays next is
 //! warmed for the play its autoplay will ask for.
 
+use crate::stremio_sessions::{Lead, Watch};
 use std::time::Duration;
 
 use axum::http::{HeaderMap, header};
 use tracing::info;
 use uuid::Uuid;
 
-use crate::AppState;
-use crate::routes::admin::stream_prewarm;
+use crate::playback::stream_prewarm;
+use crate::state::AppState;
 use nats_jobs::StreamOption;
 
 use crate::routes::stremio::{
@@ -27,19 +28,6 @@ const WARM_BEFORE: f64 = 0.95;
 const HELD_UNTOUCHED: Duration = Duration::from_secs(30 * 60);
 /// Stremio holds the next episode's listing for as long as the episode before it plays.
 const LEAD_KEPT: Duration = Duration::from_secs(6 * 3600);
-
-/// The stream a listing led with, which Stremio's autoplay will play.
-pub struct Lead {
-    option: StreamOption,
-    listed_at: std::time::Instant,
-}
-
-pub struct Watch {
-    user_id: Uuid,
-    stremio_id: String,
-    warming: bool,
-    prewarm: Option<Uuid>,
-}
 
 /// Note that Stremio plays a series episode through this session.
 pub(super) fn watching(

@@ -11,8 +11,8 @@
 //! whether anything was ingested.
 
 use crate::convert::{ConversionPipeline, EbookFormat};
-use crate::jobs::worker::JobHandler;
 use crate::queue::JobResult;
+use crate::queue::worker::JobHandler;
 use async_trait::async_trait;
 use kobbler_db::repositories::{book_files, entitlements, media_root_files, media_roots};
 use serde::{Deserialize, Serialize};

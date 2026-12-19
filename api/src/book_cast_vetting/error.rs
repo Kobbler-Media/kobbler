@@ -1,4 +1,4 @@
-use crate::routes::admin::tts::{ClipError, SampleError};
+use crate::speech::{ClipError, SampleError};
 use crate::tts::TtsError;
 use kobbler_db::repositories::RepositoryError;
 

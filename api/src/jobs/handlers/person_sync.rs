@@ -3,8 +3,8 @@
 use nats_jobs::Publisher;
 use sqlx::PgPool;
 
-use crate::jobs::worker::JobHandler;
 use crate::queue::JobError;
+use crate::queue::worker::JobHandler;
 use crate::video_metadata::{VideoProviderRegistry, types::VideoCapability};
 use kobbler_db::repositories::people;
 use tokio_util::sync::CancellationToken;

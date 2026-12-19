@@ -1,6 +1,6 @@
 use crate::common::*;
-use api::jobs::handlers::MediaRootReorganizeHandler;
-use api::jobs::worker::JobHandler;
+use api::jobs::handlers::media_root_reorganize::MediaRootReorganizeHandler;
+use api::queue::worker::JobHandler;
 use kobbler_db::repositories::media_root_files;
 use reqwest::StatusCode;
 use serde_json::{Value, json};

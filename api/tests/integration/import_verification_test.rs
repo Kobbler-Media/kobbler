@@ -6,7 +6,7 @@
 
 use crate::common::audiobooks::{Audio, write_audio};
 use crate::common::*;
-use api::jobs::handlers::LibraryVerifyHandler;
+use api::jobs::handlers::library_verify::LibraryVerifyHandler;
 use serde_json::{Value, json};
 use uuid::Uuid;
 use wiremock::matchers::{method, path, path_regex};

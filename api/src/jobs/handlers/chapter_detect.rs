@@ -5,8 +5,8 @@
 //! leaves the book as it was.
 
 use crate::audio::book_chapters::{self, Transcript};
-use crate::jobs::worker::JobHandler;
 use crate::queue::JobResult;
+use crate::queue::worker::JobHandler;
 use crate::search::SearchBackend;
 use async_trait::async_trait;
 use kobbler_db::repositories::{audiobook_chapters, audiobook_files};

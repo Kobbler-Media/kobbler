@@ -6,9 +6,9 @@
 //! events pass through immediately. An idle-flush mechanism preserves
 //! snappy feel for individual user actions.
 
-use crate::AppState;
 use crate::queue::JobEvent;
-use crate::routes::AuthUser;
+use crate::request_auth::AuthUser;
+use crate::state::AppState;
 use axum::extract::State;
 use axum::response::sse::{Event, KeepAlive, Sse};
 use kobbler_core::events::IngestQueueEvent;

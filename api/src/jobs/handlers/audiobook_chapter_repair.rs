@@ -16,7 +16,7 @@
 
 use crate::audio::book_chapters::{self, Silence};
 use crate::audio::book_editions;
-use crate::jobs::worker::JobHandler;
+use crate::queue::worker::JobHandler;
 use crate::queue::{JobContext, JobResult};
 use crate::search::SearchBackend;
 use async_trait::async_trait;

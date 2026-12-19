@@ -1,8 +1,10 @@
 //! Background job that syncs trending/popular content from TMDB
 //! into the metadata cache for the Discover page.
 
+use crate::discover_items::{
+    DISCOVER_PROVIDER, DiscoverItem, DiscoverSection, movie_to_discover_item, tv_to_discover_item,
+};
 use async_trait::async_trait;
-use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
 use sqlx::PgPool;
 use time::OffsetDateTime;
@@ -10,94 +12,14 @@ use tokio_util::sync::CancellationToken;
 use tracing::{info, warn};
 use uuid::Uuid;
 
-use crate::jobs::worker::JobHandler;
 use crate::queue::JobResult;
+use crate::queue::worker::JobHandler;
 use crate::video_metadata::tmdb::DiscoverQuery;
-use crate::video_metadata::types::MovieResult;
-use crate::video_metadata::types::TvShowResult;
 use kobbler_core::runtime_config::RuntimeConfigManager;
 use kobbler_db::repositories::{metadata_cache, video_metadata_providers};
 
-/// Cache provider type used for all discover lists.
-pub const DISCOVER_PROVIDER: &str = "discover";
-
 /// How long discover lists stay valid in the cache (6 hours).
 const CACHE_TTL_SECS: i64 = 6 * 3600;
-
-/// A section of discover content with metadata for display ordering.
-#[derive(Debug, Clone, Serialize, Deserialize)]
-pub struct DiscoverSection {
-    pub title: String,
-    pub section_key: String,
-    pub sort_order: i32,
-    /// Built from rating- and genre-filtered queries, and the only shelves a Kids profile gets.
-    #[serde(default)]
-    pub kids: bool,
-    pub items: Vec<DiscoverItem>,
-}
-
-/// Normalized item stored in the discover cache.
-#[derive(Debug, Clone, Serialize, Deserialize)]
-pub struct DiscoverItem {
-    pub provider: String,
-    pub provider_id: String,
-    pub media_type: String,
-    pub title: String,
-    #[serde(skip_serializing_if = "Option::is_none")]
-    pub year: Option<i32>,
-    #[serde(skip_serializing_if = "Option::is_none")]
-    pub description: Option<String>,
-    #[serde(skip_serializing_if = "Option::is_none")]
-    pub poster_url: Option<String>,
-    #[serde(skip_serializing_if = "Option::is_none")]
-    pub backdrop_url: Option<String>,
-    #[serde(default, skip_serializing_if = "Vec::is_empty")]
-    pub genres: Vec<String>,
-    #[serde(skip_serializing_if = "Option::is_none")]
-    pub rating: Option<f64>,
-    #[serde(skip_serializing_if = "Option::is_none")]
-    pub rating_count: Option<i32>,
-    #[serde(default, skip_serializing_if = "Vec::is_empty")]
-    pub authors: Vec<String>,
-    #[serde(default)]
-    pub identifiers: Value,
-}
-
-pub fn movie_to_discover_item(m: MovieResult) -> DiscoverItem {
-    DiscoverItem {
-        provider: "tmdb".into(),
-        provider_id: m.provider_id.clone(),
-        media_type: "movie".into(),
-        title: m.title,
-        year: m.year.map(|y| y as i32),
-        description: m.description,
-        poster_url: m.poster_url,
-        backdrop_url: m.backdrop_url,
-        genres: m.genres,
-        rating: m.rating,
-        rating_count: m.rating_count,
-        authors: vec![],
-        identifiers: serde_json::to_value(&m.identifiers).unwrap_or_default(),
-    }
-}
-
-pub fn tv_to_discover_item(s: TvShowResult) -> DiscoverItem {
-    DiscoverItem {
-        provider: "tmdb".into(),
-        provider_id: s.provider_id.clone(),
-        media_type: "tv".into(),
-        title: s.title,
-        year: s.year.map(|y| y as i32),
-        description: s.description,
-        poster_url: s.poster_url,
-        backdrop_url: s.backdrop_url,
-        genres: s.genres,
-        rating: s.rating,
-        rating_count: s.rating_count,
-        authors: vec![],
-        identifiers: serde_json::to_value(&s.identifiers).unwrap_or_default(),
-    }
-}
 
 /// Handler for periodic discover content sync.
 pub struct DiscoverSyncHandler {
@@ -403,6 +325,7 @@ impl JobHandler for DiscoverSyncHandler {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::video_metadata::types::{MovieResult, TvShowResult};
 
     #[test]
     fn discover_items_keep_the_backdrop() {

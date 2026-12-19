@@ -1,6 +1,6 @@
 use super::*;
-use api::jobs::handlers::StremioSyncHandler;
-use api::jobs::worker::JobHandler;
+use api::jobs::handlers::stremio_sync::StremioSyncHandler;
+use api::queue::worker::JobHandler;
 use serde_json::{Value, json};
 use time::{Duration, OffsetDateTime};
 use tokio_util::sync::CancellationToken;

@@ -10,9 +10,9 @@ use serde_json::json;
 use tracing::error;
 use uuid::Uuid;
 
-use super::tts::{SynthesizeRequest, ndjson, plan_synthesis};
-use crate::AppState;
-use crate::routes::{AuthUser, PlaybackAuth};
+use crate::request_auth::{AuthUser, PlaybackAuth};
+use crate::speech::{SynthesizeRequest, ndjson, plan_synthesis};
+use crate::state::AppState;
 
 /// POST /api/v1/admin/tts/cast — same body as synthesize, answered with `{id}`.
 pub async fn start(

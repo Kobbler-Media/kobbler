@@ -3,7 +3,7 @@
 //! Scheduled job (every 1 min) that checks for due recordings and enqueues
 //! `iptv_record` jobs for each one.
 
-use crate::jobs::worker::JobHandler;
+use crate::queue::worker::JobHandler;
 use crate::queue::{JobError, JobResult};
 use async_trait::async_trait;
 use kobbler_db::repositories::iptv_recordings;

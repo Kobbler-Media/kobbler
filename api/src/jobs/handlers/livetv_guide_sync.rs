@@ -1,5 +1,5 @@
-use crate::jobs::worker::JobHandler;
 use crate::livetv::{guide_sync, series_rules};
+use crate::queue::worker::JobHandler;
 use crate::queue::{JobError, JobResult};
 use crate::search::{self, SearchBackend};
 use async_trait::async_trait;

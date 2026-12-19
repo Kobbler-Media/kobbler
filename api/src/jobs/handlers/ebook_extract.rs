@@ -4,8 +4,8 @@
 //! Segments are stored in the `ebook_segments` table keyed by the reader
 //! file's `book_file_id`.
 
-use crate::jobs::worker::JobHandler;
 use crate::queue::JobResult;
+use crate::queue::worker::JobHandler;
 use crate::reader_pack;
 use crate::search::SearchBackend;
 use async_trait::async_trait;

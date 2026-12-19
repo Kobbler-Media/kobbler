@@ -9,7 +9,8 @@ use std::sync::atomic::{AtomicBool, Ordering};
 
 use crate::book_cast_vetting_test::{Rig, rig, voices};
 use crate::common::*;
-use api::jobs::handlers::{BookCastApproveHandler, BookCastRenderHandler};
+use api::jobs::handlers::book_cast_approve::BookCastApproveHandler;
+use api::jobs::handlers::book_cast_render::BookCastRenderHandler;
 use reqwest::StatusCode;
 use serde_json::{Value, json};
 use uuid::Uuid;

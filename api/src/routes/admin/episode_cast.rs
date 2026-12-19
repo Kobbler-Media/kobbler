@@ -18,8 +18,8 @@ use std::collections::{HashMap, HashSet};
 use tracing::warn;
 use uuid::Uuid;
 
-use crate::AppState;
-use crate::routes::AuthUser;
+use crate::request_auth::AuthUser;
+use crate::state::AppState;
 use crate::video_metadata::{VideoProviderRegistry, types::VideoCapability};
 use kobbler_db::images::ImageEntry;
 use kobbler_db::repositories::{people, tv_episode_cast, tv_episodes, tv_seasons, tv_shows};

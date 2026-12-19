@@ -4,8 +4,8 @@
 use axum::{Json, extract::State, http::StatusCode, response::IntoResponse};
 
 use super::watch_history::{AppError, TitleRef};
-use crate::AppState;
-use crate::routes::AuthUser;
+use crate::request_auth::AuthUser;
+use crate::state::AppState;
 use kobbler_db::repositories::for_you_dismissals;
 
 /// POST /api/v1/admin/discover/for-you/dismiss

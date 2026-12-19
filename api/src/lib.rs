@@ -2,53 +2,69 @@
 
 //! Kobbler API library - exposes modules for integration testing.
 
+pub mod activity;
 pub mod admin_bootstrap;
 pub mod audio;
 pub mod auto_sync;
+pub mod auto_want;
 pub mod backup;
 pub mod bluray;
 pub mod book_cast;
 pub mod book_cast_render;
 pub mod book_cast_vetting;
+pub mod catalog;
 pub mod chatbot;
 pub mod convert;
 pub mod debrid_outcomes;
 pub mod discover_art;
+pub mod discover_items;
 pub mod download_ahead;
 pub mod ebook;
 pub mod embedding;
+pub mod enrich;
 pub mod ffmpeg;
+pub mod file_availability;
+pub mod file_types;
 pub mod for_you;
 pub mod google;
 pub mod hardcover_titles;
 pub mod identify;
+pub mod ingest;
 pub mod iptv;
 pub mod jobs;
+pub mod kindle_delivery;
 pub mod kobload;
 pub mod kobload_bridge;
 pub mod kobo;
-pub mod kobo_handler;
 pub mod library_delete;
 pub mod library_edits;
+pub mod library_status;
+pub mod live_sessions;
 pub mod livetv;
+pub mod llm;
 pub mod media_cache;
 pub mod media_interpreter;
 pub mod media_root_resolve;
 pub mod metadata;
 pub mod nats;
 pub mod notifications;
+pub mod playback;
 pub mod plex_sync;
 pub mod queue;
 pub mod reader_pack;
+pub mod request_auth;
 pub mod routes;
 pub mod search;
 pub mod settings_catalog;
 pub mod sidecar;
 pub mod skip_detect;
 pub mod source_cache;
+pub mod speech;
 pub mod sport_want;
+pub mod state;
 pub mod streaming;
 pub mod stremio_library;
+pub mod stremio_sessions;
 pub mod subtitle_providers;
 pub mod sync_providers;
 pub mod tmdb_titles;
@@ -61,11 +77,12 @@ pub mod watch_handoff;
 pub mod watchdog;
 pub mod watcher;
 
+use crate::state::AppState;
 use kobbler_core::config::Config;
-use kobbler_core::events::IngestQueueEvent;
 use kobbler_core::runtime_config::RuntimeConfigManager;
 use kobbler_db::db::DbPool;
 
+use crate::speech as tts_routes;
 use axum::http::header::{ACCEPT, AUTHORIZATION, CONTENT_TYPE};
 use axum::http::{HeaderValue, Method};
 use axum::{
@@ -73,12 +90,21 @@ use axum::{
     extract::DefaultBodyLimit,
     routing::{delete, get, patch, post, put},
 };
+use catalog::calendar as calendar_routes;
+use catalog::dashboard as dashboard_routes;
+use catalog::discover as discover_routes;
+use catalog::media_roots as media_root_routes;
+use catalog::movies as movie_routes;
+use catalog::people as people_routes;
+use catalog::sports as sport_routes;
+use catalog::tv as tv_routes;
+use catalog::video_metadata as video_metadata_routes;
+use catalog::watchlist as watchlist_routes;
+use catalog::{library, metadata as metadata_routes, wanted as wanted_routes};
+use playback::debrid_stream as debrid_stream_routes;
+use playback::streaming as streaming_routes;
 use routes::admin::audiobook as audiobook_routes;
-use routes::admin::calendar as calendar_routes;
-use routes::admin::dashboard as dashboard_routes;
-use routes::admin::debrid_stream as debrid_stream_routes;
 use routes::admin::diagnostics as diagnostics_routes;
-use routes::admin::discover as discover_routes;
 use routes::admin::episode_cast as episode_cast_routes;
 use routes::admin::for_you as for_you_routes;
 use routes::admin::inbox as inbox_routes;
@@ -88,91 +114,22 @@ use routes::admin::livetv_play as livetv_play_routes;
 use routes::admin::livetv_recordings as livetv_recording_routes;
 use routes::admin::livetv_series_rules as livetv_rule_routes;
 use routes::admin::livetv_watch as livetv_watch_routes;
-use routes::admin::media_roots as media_root_routes;
-use routes::admin::movies as movie_routes;
 use routes::admin::notifications as notification_routes;
-use routes::admin::people as people_routes;
-use routes::admin::sports as sport_routes;
-use routes::admin::streaming as streaming_routes;
 use routes::admin::subtitle_providers as subtitle_provider_routes;
 use routes::admin::subtitles as subtitle_routes;
-use routes::admin::tts as tts_routes;
 use routes::admin::tts_cast as tts_cast_routes;
-use routes::admin::tv as tv_routes;
 use routes::admin::up_next as up_next_routes;
-use routes::admin::video_metadata as video_metadata_routes;
 use routes::admin::watch_history as watch_history_routes;
-use routes::admin::watchlist as watchlist_routes;
 use routes::providers::library as provider_library_routes;
 use routes::stremio as stremio_routes;
 use routes::{
-    admin, health, ingest, jobs as jobs_routes, jobs_concurrency, library,
-    metadata as metadata_routes, sync as sync_routes, wanted as wanted_routes,
+    admin, health, jobs as jobs_routes, jobs_concurrency, sync as sync_routes,
     watcher as watcher_routes,
 };
 use std::sync::Arc;
 use std::sync::atomic::AtomicBool;
 use tokio::sync::broadcast;
 use tower_http::cors::{Any, CorsLayer};
-
-#[derive(Clone)]
-pub struct AppState {
-    pub pool: DbPool,
-    pub config: Arc<Config>,
-    pub runtime_config: RuntimeConfigManager,
-    pub library_events: broadcast::Sender<kobbler_core::events::LibraryEvent>,
-    pub job_events: broadcast::Sender<crate::queue::JobEvent>,
-    pub ingest_queue_events: broadcast::Sender<IngestQueueEvent>,
-    pub nats: crate::queue::connection::NatsState,
-    pub search: Arc<dyn search::SearchBackend>,
-    pub playback_sessions: Arc<dashmap::DashMap<uuid::Uuid, streaming::session::PlaybackSession>>,
-    pub cue_trim_cache: Arc<ffmpeg::mkv_cue_cache::CueTrimCache>,
-    pub hw_accel: Arc<ffmpeg::detect::HwAccel>,
-    pub encoder_caps: Arc<ffmpeg::detect::EncoderCaps>,
-    pub decoder_caps: ffmpeg::detect::DecoderCaps,
-    /// Lazily-created GPU device context for hardware-accelerated decoding
-    /// (NVDEC/VAAPI). The underlying context (~100MB VRAM for CUDA) is only built
-    /// on first transcode and released after an idle grace period.
-    pub hw_device: Arc<kob_ffmpeg::hw::device::LazyHwDevice>,
-    /// VAAPI device for encoder fallback when primary accel is NVENC.
-    /// Created once at startup to avoid concurrent `cuCtxCreate` races.
-    pub vaapi_fallback_device: Option<kob_ffmpeg::hw::device::SharedHwDevice>,
-    pub session_gates: streaming::session_gate::SessionGates,
-    /// Last position each user's devices saved, per show/movie. See `watch_handoff`.
-    pub watch_handoffs: Arc<watch_handoff::HandoffStore>,
-    pub gpu_lock: kobbler_core::gpu::GpuLock,
-    pub login_limiter: Arc<kobbler_core::rate_limit::RateLimiter>,
-    pub cancel_registry: nats_jobs::CancelRegistry,
-    pub live_streams: Arc<dashmap::DashMap<uuid::Uuid, iptv::live_session::LiveStream>>,
-    /// Live TV tuner leases, tunes and viewing sessions. Separate from the IPTV
-    /// maps because the tuner is a LAN device with a hard 4-slot cap, not a pool
-    /// of interchangeable remote sources.
-    pub livetv: Arc<livetv::live_session::LivetvState>,
-    pub stremio_play_cache:
-        Arc<dashmap::DashMap<routes::stremio::PlayKey, routes::stremio::CachedStremioRedirect>>,
-    pub stremio_resolve_locks:
-        Arc<dashmap::DashMap<routes::stremio::PlayKey, std::sync::Arc<tokio::sync::Mutex<()>>>>,
-    /// Series episodes Stremio plays, by session, for warming the next one.
-    pub stremio_watches: Arc<dashmap::DashMap<uuid::Uuid, routes::stremio_next::Watch>>,
-    pub stremio_leads: Arc<dashmap::DashMap<(uuid::Uuid, String), routes::stremio_next::Lead>>,
-    pub debrid_session_index: Arc<crate::streaming::release_sessions::ReleaseSessions>,
-    /// Per-key locks for serializing debrid session creation.
-    pub debrid_resolve_locks: Arc<dashmap::DashMap<String, std::sync::Arc<tokio::sync::Mutex<()>>>>,
-    /// Instant Stream: debrid sessions warmed ahead of a Play press, until claimed.
-    pub stream_prewarms: Arc<routes::admin::stream_prewarm::PrewarmStore>,
-    pub downloads_ahead: Arc<download_ahead::DownloadsAhead>,
-    pub tts_casts: Arc<tts::cast::CastRenders>,
-    /// Set to true after the first media_root_scan completes a full scan.
-    /// Backfill handlers skip their work until this is set, preventing them
-    /// from queuing jobs for files that haven't been checked for deletion yet.
-    pub initial_scan_complete: Arc<AtomicBool>,
-    /// Per-media-root concurrency gate for heavy NAS IO (thumbnails, skip detect,
-    /// extract). Configured via `media_roots.max_concurrent_io`.
-    pub media_root_io_gate: crate::queue::MediaRootIoGate,
-    /// Optional CIFS contention monitor. Always-on struct, but only polls when
-    /// `config.nas_health_monitoring` is true.
-    pub nas_health: kobbler_core::nas_health::NasHealthMonitor,
-}
 
 /// Create the API router with the given state.
 /// This is extracted so tests can create a router without running the full server.
@@ -206,36 +163,36 @@ pub fn create_router(state: AppState) -> Router {
 
     Router::new()
         .route("/health", get(health::health))
-        .route("/api/v1/admin/login", post(admin::login))
-        .route("/api/v1/admin/me", get(admin::me))
-        .route("/api/v1/admin/auth/player-token", post(admin::player_token))
-        .route("/api/v1/admin/logout", post(admin::logout))
-        .route("/api/v1/admin/pin-login", post(admin::pin_login))
-        .route("/api/v1/admin/me/password", put(admin::change_password))
+        .route("/api/v1/admin/login", post(crate::routes::admin::auth::login))
+        .route("/api/v1/admin/me", get(crate::routes::admin::auth::me))
+        .route("/api/v1/admin/auth/player-token", post(crate::routes::admin::auth::player_token))
+        .route("/api/v1/admin/logout", post(crate::routes::admin::auth::logout))
+        .route("/api/v1/admin/pin-login", post(crate::routes::admin::pin_login::pin_login))
+        .route("/api/v1/admin/me/password", put(crate::routes::admin::auth::change_password))
         .route(
             "/api/v1/admin/me/avatar",
-            put(admin::upload_avatar).delete(admin::delete_avatar),
+            put(crate::routes::admin::auth::upload_avatar).delete(crate::routes::admin::auth::delete_avatar),
         )
         .route(
             "/api/v1/admin/me/display-name",
-            put(admin::update_display_name),
+            put(crate::routes::admin::auth::update_display_name),
         )
-        .route("/api/v1/admin/me/timezone", put(admin::update_timezone))
+        .route("/api/v1/admin/me/timezone", put(crate::routes::admin::auth::update_timezone))
         .route(
             "/api/v1/admin/me/notification-prefs",
-            get(admin::get_notification_prefs).put(admin::update_notification_prefs),
+            get(crate::routes::admin::notification_prefs::get_notification_prefs).put(crate::routes::admin::notification_prefs::update_notification_prefs),
         )
         .route(
             "/api/v1/admin/me/profile-pin",
-            put(admin::set_profile_pin).delete(admin::clear_profile_pin),
+            put(crate::routes::admin::auth::set_profile_pin).delete(crate::routes::admin::auth::clear_profile_pin),
         )
         .route(
             "/api/v1/admin/me/verify-pin",
-            post(admin::verify_profile_pin),
+            post(crate::routes::admin::auth::verify_profile_pin),
         )
         .route(
             "/api/v1/admin/users/{user_id}/avatar",
-            get(admin::get_avatar),
+            get(crate::routes::admin::auth::get_avatar),
         )
         .route("/api/v1/admin/calendar", get(calendar_routes::get_calendar))
         .route(
@@ -259,7 +216,7 @@ pub fn create_router(state: AppState) -> Router {
             "/api/v1/admin/discover",
             get(discover_routes::list_discover),
         )
-        .route(discover_art::ART_ROUTE, get(discover_art::serve))
+        .route(discover_art::ART_ROUTE, get(crate::routes::discover_art::serve))
         .route(
             "/api/v1/admin/discover/for-you/dismiss",
             post(for_you_routes::dismiss).delete(for_you_routes::undismiss),
@@ -298,7 +255,7 @@ pub fn create_router(state: AppState) -> Router {
         )
         .route(
             "/api/v1/admin/discover/watchlist",
-            post(routes::admin::discover_watchlist::add_discover_to_watchlist),
+            post(crate::catalog::discover_watchlist::add_discover_to_watchlist),
         )
         .route(
             "/api/v1/admin/discover/watch-providers",
@@ -306,126 +263,126 @@ pub fn create_router(state: AppState) -> Router {
         )
         .route(
             "/api/v1/admin/users",
-            get(admin::list_users).post(admin::create_user),
+            get(crate::routes::admin::users::list_users).post(crate::routes::admin::users::create_user),
         )
         .route(
             "/api/v1/admin/users/{user_id}",
-            patch(admin::update_user).delete(admin::delete_user),
+            patch(crate::routes::admin::users::update_user).delete(crate::routes::admin::users::delete_user),
         )
         .route(
             "/api/v1/admin/users/{user_id}/device-token",
-            post(admin::mint_device_token),
+            post(crate::routes::admin::users::mint_device_token),
         )
-        .route("/api/v1/admin/sessions", get(admin::list_sessions))
+        .route("/api/v1/admin/sessions", get(crate::routes::admin::sessions::list_sessions))
         .route(
             "/api/v1/admin/sessions/refresh",
-            post(admin::refresh_session),
+            post(crate::routes::admin::sessions::refresh_session),
         )
         .route(
             "/api/v1/admin/sessions/{session_id}",
-            delete(admin::revoke_session),
+            delete(crate::routes::admin::sessions::revoke_session),
         )
         .route(
             "/api/v1/admin/me/sync-providers",
-            get(admin::get_sync_providers),
+            get(crate::routes::admin::users::get_sync_providers),
         )
         .route(
             "/api/v1/admin/me/sync-providers/{provider_type}",
-            put(admin::update_sync_provider),
+            put(crate::routes::admin::users::update_sync_provider),
         )
         .route(
             "/api/v1/admin/devices",
-            get(admin::list_devices).post(admin::create_device),
+            get(crate::routes::admin::devices::list_devices).post(crate::routes::admin::devices::create_device),
         )
         .route(
             "/api/v1/admin/device-types",
-            get(admin::get_active_device_types),
+            get(crate::routes::admin::devices::get_active_device_types),
         )
         .route(
             "/api/v1/admin/devices/{device_id}/token",
-            post(admin::rotate_device_token),
+            post(crate::routes::admin::devices::rotate_device_token),
         )
         .route(
             "/api/v1/admin/devices/{device_id}/resync",
-            post(admin::resync_device),
+            post(crate::routes::admin::devices::resync_device),
         )
         .route(
             "/api/v1/admin/devices/{device_id}",
-            patch(admin::update_device).delete(admin::delete_device),
+            patch(crate::routes::admin::devices::update_device).delete(crate::routes::admin::devices::delete_device),
         )
         .route(
             "/api/v1/admin/devices/{device_id}/sync-providers/{provider_type}",
-            put(admin::update_device_sync_provider),
+            put(crate::routes::admin::devices::update_device_sync_provider),
         )
         .route(
             "/api/v1/admin/devices/{device_id}/books",
-            get(admin::list_device_books).post(admin::add_device_books),
+            get(crate::routes::admin::devices::list_device_books).post(crate::routes::admin::devices::add_device_books),
         )
         .route(
             "/api/v1/admin/devices/{device_id}/books/{book_id}",
-            delete(admin::remove_device_book),
+            delete(crate::routes::admin::devices::remove_device_book),
         )
         .route(
             "/api/v1/admin/devices/{device_id}/activity",
-            get(admin::get_device_activity),
+            get(crate::routes::admin::devices::get_device_activity),
         )
         .route(
             "/api/v1/admin/ingest-tokens",
-            get(admin::list_ingest_tokens).post(admin::create_ingest_token),
+            get(crate::routes::admin::tokens::list_ingest_tokens).post(crate::routes::admin::tokens::create_ingest_token),
         )
         .route(
             "/api/v1/admin/ingest-tokens/{token_id}",
-            patch(admin::update_ingest_token).delete(admin::delete_ingest_token),
+            patch(crate::routes::admin::tokens::update_ingest_token).delete(crate::routes::admin::tokens::delete_ingest_token),
         )
         .route(
             "/api/v1/admin/ingest-tokens/{token_id}/revoke",
-            post(admin::revoke_ingest_token),
+            post(crate::routes::admin::tokens::revoke_ingest_token),
         )
         .route(
             "/api/v1/admin/playback/tokens",
-            post(admin::create_playback_token),
+            post(crate::routes::admin::cast::create_playback_token),
         )
         .route(
             "/api/v1/admin/playback/tokens/{token}",
-            delete(admin::revoke_playback_token),
+            delete(crate::routes::admin::cast::revoke_playback_token),
         )
         .route(
             "/api/v1/admin/books/{book_id}/remove",
-            post(admin::remove_book_entitlements),
+            post(crate::routes::admin::devices::remove_book_entitlements),
         )
         .route(
             "/api/v1/admin/books/{book_id}/restore",
-            post(admin::restore_book_entitlements),
+            post(crate::routes::admin::devices::restore_book_entitlements),
         )
         // Book device sync (per-book entitlements)
         .route(
             "/api/v1/admin/books/{book_id}/devices",
-            get(admin::list_book_devices),
+            get(crate::routes::admin::devices::list_book_devices),
         )
         .route(
             "/api/v1/admin/books/{book_id}/devices/all",
-            post(admin::add_book_all_devices),
+            post(crate::routes::admin::devices::add_book_all_devices),
         )
         .route(
             "/api/v1/admin/books/{book_id}/devices/{device_id}",
-            post(admin::add_book_device).delete(admin::remove_book_device),
+            post(crate::routes::admin::devices::add_book_device).delete(crate::routes::admin::devices::remove_book_device),
         )
         // Web reader
         .route(
             "/api/v1/admin/books/{book_id}/file",
-            get(admin::download_book_file),
+            get(crate::routes::admin::reader::download_book_file),
         )
         .route(
             "/api/v1/admin/books/{book_id}/reader-pack",
-            get(admin::get_reader_pack_manifest),
+            get(crate::routes::admin::reader_pack::get_reader_pack_manifest),
         )
         .route(
             "/api/v1/admin/books/{book_id}/reader-pack/chapters/{chapter}",
-            get(admin::get_reader_pack_chapter),
+            get(crate::routes::admin::reader_pack::get_reader_pack_chapter),
         )
         .route(
             "/api/v1/admin/books/{book_id}/reader-pack/assets/{*asset}",
-            get(admin::get_reader_pack_asset),
+            get(crate::routes::admin::reader_pack::get_reader_pack_asset),
         )
         .route(
             "/api/v1/admin/books/{book_id}/cast",
@@ -526,7 +483,7 @@ pub fn create_router(state: AppState) -> Router {
         )
         .route(
             "/api/v1/admin/books/{book_id}/reader-progress",
-            get(admin::get_reader_progress).post(admin::save_reader_progress),
+            get(crate::routes::admin::reader::get_reader_progress).post(crate::routes::admin::reader::save_reader_progress),
         )
         // Audiobook files
         .route(
@@ -710,11 +667,11 @@ pub fn create_router(state: AppState) -> Router {
         // Reading status & rating
         .route(
             "/api/v1/admin/books/{book_id}/reading",
-            get(admin::get_reading_data).put(admin::update_reading_data),
+            get(crate::routes::admin::reading::get_reading_data).put(crate::routes::admin::reading::update_reading_data),
         )
         .route(
             "/api/v1/admin/books/{book_id}/reading/log-time",
-            post(admin::log_reading_time),
+            post(crate::routes::admin::reading::log_reading_time),
         )
         .route(
             "/api/v1/admin/books/{book_id}/move-to-media-root",
@@ -722,101 +679,101 @@ pub fn create_router(state: AppState) -> Router {
         )
         .route(
             "/api/v1/admin/proxy-logs",
-            get(admin::list_proxy_logs).delete(admin::clear_proxy_logs),
+            get(crate::routes::admin::proxy_logs::list_proxy_logs).delete(crate::routes::admin::proxy_logs::clear_proxy_logs),
         )
         .route(
             "/api/v1/admin/proxy-logs/export",
-            get(admin::export_proxy_logs),
+            get(crate::routes::admin::proxy_logs::export_proxy_logs),
         )
         .route(
             "/api/v1/admin/proxy-logs/{log_id}/blob",
-            get(admin::download_proxy_log_blob),
+            get(crate::routes::admin::proxy_logs::download_proxy_log_blob),
         )
-        .route("/api/v1/admin/uuid-resolve", get(admin::resolve_uuids))
+        .route("/api/v1/admin/uuid-resolve", get(crate::routes::admin::proxy_logs::resolve_uuids))
         .route(
             "/api/v1/admin/metadata-cache",
-            delete(admin::clear_metadata_cache),
+            delete(crate::routes::admin::backup::clear_metadata_cache),
         )
         .route(
             "/api/v1/admin/metadata-write-all",
-            post(admin::metadata_write_all),
+            post(crate::routes::admin::backup::metadata_write_all),
         )
         .route(
             "/api/v1/admin/library-cleanup",
-            post(admin::trigger_library_cleanup),
+            post(crate::routes::admin::backup::trigger_library_cleanup),
         )
         .route(
             "/api/v1/admin/config",
-            get(admin::get_config).patch(admin::update_config),
+            get(crate::routes::admin::config::get_config).patch(crate::routes::admin::config::update_config),
         )
         // Backup, restore, and maintenance
-        .route("/api/v1/admin/backup", get(admin::download_backup))
-        .route("/api/v1/admin/restore", post(admin::restore_backup))
+        .route("/api/v1/admin/backup", get(crate::routes::admin::backup::download_backup))
+        .route("/api/v1/admin/restore", post(crate::routes::admin::backup::restore_backup))
         .route(
             "/api/v1/admin/orphan-cleanup",
-            post(admin::trigger_orphan_cleanup),
+            post(crate::routes::admin::backup::trigger_orphan_cleanup),
         )
         // Recents (command palette frecency)
         .route(
             "/api/v1/admin/recents",
-            get(admin::list_recents)
-                .post(admin::record_recent)
-                .delete(admin::clear_recents),
+            get(crate::routes::admin::recents::list_recents)
+                .post(crate::routes::admin::recents::record_recent)
+                .delete(crate::routes::admin::recents::clear_recents),
         )
         // Search (command palette)
-        .route("/api/v1/admin/search", get(admin::search))
-        .route("/api/v1/admin/search/suggestions", get(admin::suggestions))
-        .route("/api/v1/admin/search/status", get(admin::search_status))
-        .route("/api/v1/admin/settings/search", get(admin::search_settings))
-        .route("/api/v1/admin/search/test", post(admin::test_connection))
-        .route("/api/v1/admin/search/reindex", post(admin::trigger_reindex))
-        .route("/api/v1/admin/search/sync-static", post(admin::sync_static))
+        .route("/api/v1/admin/search", get(crate::routes::admin::search::search))
+        .route("/api/v1/admin/search/suggestions", get(crate::routes::admin::search::suggestions))
+        .route("/api/v1/admin/search/status", get(crate::routes::admin::search::search_status))
+        .route("/api/v1/admin/settings/search", get(crate::routes::admin::search::search_settings))
+        .route("/api/v1/admin/search/test", post(crate::routes::admin::search::test_connection))
+        .route("/api/v1/admin/search/reindex", post(crate::routes::admin::search::trigger_reindex))
+        .route("/api/v1/admin/search/sync-static", post(crate::routes::admin::search::sync_static))
         // Chat (Meilisearch RAG proxy)
         .route(
             "/api/v1/admin/chat/completions",
-            post(admin::chat_completions),
+            post(crate::chatbot::http::chat::chat_completions),
         )
-        .route("/api/v1/admin/chat/status", get(admin::chat_status))
+        .route("/api/v1/admin/chat/status", get(crate::chatbot::http::chat::chat_status))
         // Chat identities (bot ↔ kobbler user bindings)
         .route(
             "/api/v1/admin/chat/identities",
-            get(admin::list_chat_identities).post(admin::create_chat_identity),
+            get(crate::chatbot::http::chat_identities::list_chat_identities).post(crate::chatbot::http::chat_identities::create_chat_identity),
         )
         .route(
             "/api/v1/admin/chat/identities/{identity_id}",
-            patch(admin::update_chat_identity).delete(admin::delete_chat_identity),
+            patch(crate::chatbot::http::chat_identities::update_chat_identity).delete(crate::chatbot::http::chat_identities::delete_chat_identity),
         )
         .route(
             "/api/v1/admin/chat/pairings/{pairing_id}",
-            delete(admin::reject_chat_pairing),
+            delete(crate::chatbot::http::chat_identities::reject_chat_pairing),
         )
         .route(
             "/api/v1/admin/chat/pairings/{pairing_id}/approve",
-            post(admin::approve_chat_pairing),
+            post(crate::chatbot::http::chat_identities::approve_chat_pairing),
         )
         // Chat bot webhook — unauthenticated, verified by the transport itself
         .route(
             "/api/v1/chat/{transport}/webhook",
-            post(routes::chat_webhook::chat_webhook),
+            post(crate::chatbot::http::webhook::chat_webhook),
         )
-        .route("/api/v1/admin/chat/logs", get(admin::list_chat_logs))
-        .route("/api/v1/admin/chat/logs/{log_id}", get(admin::get_chat_log))
+        .route("/api/v1/admin/chat/logs", get(crate::routes::admin::chat_logs::list_chat_logs))
+        .route("/api/v1/admin/chat/logs/{log_id}", get(crate::routes::admin::chat_logs::get_chat_log))
         // Chat memory — Tier 3 profile facts and session summaries, owner-scoped
         .route(
             "/api/v1/admin/chat/memory",
-            get(admin::get_chat_memory).delete(admin::forget_chat_memory),
+            get(crate::routes::admin::chat_memory::get_chat_memory).delete(crate::routes::admin::chat_memory::forget_chat_memory),
         )
         .route(
             "/api/v1/admin/chat/memory/users",
-            get(admin::list_chat_memory_users),
+            get(crate::routes::admin::chat_memory::list_chat_memory_users),
         )
         .route(
             "/api/v1/admin/chat/memory/facts",
-            post(admin::create_chat_fact),
+            post(crate::routes::admin::chat_memory::create_chat_fact),
         )
         .route(
             "/api/v1/admin/chat/memory/facts/{fact_id}",
-            patch(admin::update_chat_fact).delete(admin::delete_chat_fact),
+            patch(crate::routes::admin::chat_memory::update_chat_fact).delete(crate::routes::admin::chat_memory::delete_chat_fact),
         )
         .route(
             "/api/v1/admin/search/transcripts",
@@ -838,20 +795,20 @@ pub fn create_router(state: AppState) -> Router {
         // Dev snapshot (dev mode only)
         .route(
             "/api/v1/admin/dev/snapshot",
-            get(admin::get_dev_snapshot_status).delete(admin::delete_dev_snapshot),
+            get(crate::routes::admin::backup::get_dev_snapshot_status).delete(crate::routes::admin::backup::delete_dev_snapshot),
         )
         .route(
             "/api/v1/admin/dev/snapshot/save",
-            post(admin::save_dev_snapshot),
+            post(crate::routes::admin::backup::save_dev_snapshot),
         )
         // Filesystem browsing
         .route(
             "/api/v1/admin/filesystem/browse",
-            get(routes::admin::browse_directories),
+            get(crate::routes::admin::filesystem::browse_directories),
         )
         .route(
             "/api/v1/admin/filesystem/detect-media-type",
-            get(routes::admin::detect_media_type),
+            get(crate::routes::admin::filesystem::detect_media_type),
         )
         // Media roots
         .route(
@@ -978,7 +935,7 @@ pub fn create_router(state: AppState) -> Router {
         )
         .route(
             "/api/v1/admin/identify/search",
-            get(routes::admin::identify::search),
+            get(crate::catalog::identify::search),
         )
         // Unified event stream (SSE)
         .route("/api/v1/admin/events", get(routes::events::events_stream))
@@ -1072,7 +1029,7 @@ pub fn create_router(state: AppState) -> Router {
             "/api/v1/wanted/watch-callback/{token}",
             post(wanted_routes::watch_callback),
         )
-        .route("/api/v1/ingest/{token}", post(ingest::kobload_ingest))
+        .route("/api/v1/ingest/{token}", post(crate::ingest::kobload::kobload_ingest))
         .route(
             "/api/v1/admin/test-kobload",
             post(wanted_routes::test_kobload_connection),
@@ -1987,56 +1944,56 @@ pub fn create_router(state: AppState) -> Router {
             provider_library_routes::routes(),
         )
         // Kindle
-        .route("/api/v1/admin/kindle/oauth-url", get(admin::get_oauth_url))
+        .route("/api/v1/admin/kindle/oauth-url", get(crate::routes::admin::kindle::get_oauth_url))
         .route(
             "/api/v1/admin/kindle/oauth-complete",
-            post(admin::complete_oauth),
+            post(crate::routes::admin::kindle::complete_oauth),
         )
         .route(
             "/api/v1/admin/kindle/account",
-            get(admin::get_account).delete(admin::disconnect_account),
+            get(crate::routes::admin::kindle::get_account).delete(crate::routes::admin::kindle::disconnect_account),
         )
         .route(
             "/api/v1/admin/kindle/refresh-devices",
-            post(admin::refresh_devices),
+            post(crate::routes::admin::kindle::refresh_devices),
         )
         .route(
             "/api/v1/admin/kindle/targets/{target_id}",
-            patch(admin::update_target),
+            patch(crate::routes::admin::kindle::update_target),
         )
         .route(
             "/api/v1/admin/books/{book_id}/kindle",
-            post(admin::send_to_kindle),
+            post(crate::routes::admin::kindle::send_to_kindle),
         )
         .route(
             "/api/v1/admin/books/{book_id}/kindle/deliveries",
-            get(admin::get_book_deliveries),
+            get(crate::routes::admin::kindle::get_book_deliveries),
         )
         // Downloads (Kobload proxy)
-        .route("/api/v1/admin/downloads", get(admin::list_downloads))
+        .route("/api/v1/admin/downloads", get(crate::catalog::downloads::list_downloads))
         .route(
             "/api/v1/admin/downloads/{download_id}",
-            delete(admin::remove_download),
+            delete(crate::catalog::downloads::remove_download),
         )
         .route(
             "/api/v1/admin/downloads/{download_id}/cancel",
-            post(admin::cancel_download),
+            post(crate::catalog::downloads::cancel_download),
         )
         .route(
             "/api/v1/admin/downloads/{download_id}/retry",
-            post(admin::retry_download),
+            post(crate::catalog::downloads::retry_download),
         )
         .route(
             "/api/v1/admin/downloads/{download_id}/retry-callback",
-            post(admin::retry_callback),
+            post(crate::catalog::downloads::retry_callback),
         )
         .route(
             "/api/v1/admin/library/{media_type}/{entity_id}/reject-download",
-            post(admin::reject_download),
+            post(crate::catalog::downloads::reject_download),
         )
         .route(
             "/api/v1/admin/library/{media_type}/{entity_id}/replace",
-            post(admin::replace_file),
+            post(crate::catalog::downloads::replace_file),
         )
         // Playback / Streaming
         .route(
@@ -2099,31 +2056,31 @@ pub fn create_router(state: AppState) -> Router {
         )
         .route(
             "/api/v1/admin/stream/prewarm",
-            post(routes::admin::stream_prewarm::prewarm),
+            post(crate::playback::stream_prewarm::prewarm),
         )
         .route(
             "/api/v1/admin/stream/prewarm/{id}",
-            delete(routes::admin::stream_prewarm::release),
+            delete(crate::playback::stream_prewarm::release),
         )
         .route(
             "/api/v1/admin/stream/prewarm/{id}/claim",
-            post(routes::admin::stream_prewarm::claim),
+            post(crate::playback::stream_prewarm::claim),
         )
         .route(
             "/api/v1/admin/stream/prewarm/{id}/touch",
-            post(routes::admin::stream_prewarm::touch),
+            post(crate::playback::stream_prewarm::touch),
         )
         .route(
             "/api/v1/admin/stream/local",
-            get(routes::admin::stream_local::local_release),
+            get(crate::playback::stream_local::local_release),
         )
         .route(
             "/api/v1/admin/stream/{id}/keep",
-            post(routes::admin::stream_keep::keep).get(routes::admin::stream_keep::keep_status),
+            post(crate::catalog::stream_keep::keep).get(crate::catalog::stream_keep::keep_status),
         )
         .route(
             "/api/v1/admin/stream/{id}/play",
-            get(routes::admin::debrid_play::stream_play),
+            get(crate::playback::debrid_play::stream_play),
         )
         .route(
             "/api/v1/admin/stream/{id}/status",
@@ -2403,14 +2360,14 @@ pub fn create_router(state: AppState) -> Router {
         .route("/api/v1/library/devices", get(library::list_devices))
         .route("/api/v1/library/sync", post(library::sync_books))
         .route("/api/v1/library/stats", get(library::get_stats))
-        .route("/api/v1/books/{book_id}", put(ingest::upsert_book))
-        .route("/api/v1/books/{book_id}/cover", put(ingest::upload_cover))
+        .route("/api/v1/books/{book_id}", put(crate::ingest::basic::upsert_book))
+        .route("/api/v1/books/{book_id}/cover", put(crate::ingest::basic::upload_cover))
         .route(
             "/api/v1/books/{book_id}/files/{format}",
-            put(ingest::upload_file),
+            put(crate::ingest::basic::upload_file),
         )
-        .route("/api/v1/books/{book_id}/ingest", put(ingest::atomic_ingest))
-        .route("/api/v1/entitlements", post(ingest::create_entitlement))
+        .route("/api/v1/books/{book_id}/ingest", put(crate::ingest::atomic::atomic_ingest))
+        .route("/api/v1/entitlements", post(crate::ingest::basic::create_entitlement))
         // Stremio addon (public-facing, auth via path key)
         .route(
             "/stremio/{api_key}/manifest.json",
@@ -2502,7 +2459,7 @@ fn playback_session_routes(state: &AppState) -> Router<AppState> {
         )
         .route_layer(axum::middleware::from_fn_with_state(
             state.clone(),
-            routes::admin::session_restore::restore_on_miss,
+            crate::playback::session_restore::restore_on_miss,
         ))
 }
 
@@ -2668,9 +2625,9 @@ pub fn create_app_state(
         )),
         cancel_registry,
         live_streams: Arc::new(dashmap::DashMap::new()),
-        livetv: livetv::live_session::LivetvState::new(livetv::tuner_lease::TunerLeases::new(
-            livetv_pool,
-        )),
+        livetv: crate::live_sessions::livetv::LivetvState::new(
+            livetv::tuner_lease::TunerLeases::new(livetv_pool),
+        ),
         stremio_play_cache: Arc::new(dashmap::DashMap::new()),
         stremio_resolve_locks: Arc::new(dashmap::DashMap::new()),
         stremio_watches: Arc::default(),

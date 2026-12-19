@@ -8,7 +8,9 @@
 //! No signal is a property of the mux, not the service: every member on the same
 //! frequency fails the same way, so once one does the rest of that mux is skipped.
 
+use futures_util::Stream;
 use std::collections::HashSet;
+use std::pin::Pin;
 use std::sync::Mutex;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::time::Duration;
@@ -18,8 +20,6 @@ use futures_util::StreamExt;
 use tokio_util::sync::CancellationToken;
 use tracing::warn;
 use uuid::Uuid;
-
-use super::live_session::ByteStream;
 
 pub const FIRST_BYTE_DEADLINE: Duration = Duration::from_secs(5);
 
@@ -283,3 +283,5 @@ impl TuneHealth {
         self.failure.lock().ok().and_then(|f| f.clone())
     }
 }
+
+pub type ByteStream = Pin<Box<dyn Stream<Item = reqwest::Result<Bytes>> + Send>>;

@@ -117,7 +117,7 @@ impl ChatTransport for GoogleChatTransport {
             ));
         }
 
-        let token = crate::routes::extract_bearer(headers)
+        let token = crate::request_auth::extract_bearer(headers)
             .ok_or_else(|| ChatError::Unauthorized("missing bearer token".into()))?;
 
         let verifier = match self.jwk_base_url.as_deref() {

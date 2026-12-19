@@ -17,7 +17,7 @@
 //! Cheap to run: one indexed query, and nothing to do once the library has
 //! caught up.
 
-use crate::jobs::worker::JobHandler;
+use crate::queue::worker::JobHandler;
 use crate::queue::{JobContext, JobResult};
 use async_trait::async_trait;
 use kobbler_db::repositories::entitlements;

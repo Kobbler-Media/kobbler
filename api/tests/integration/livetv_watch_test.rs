@@ -1168,8 +1168,8 @@ async fn retention_candidates_come_back_newest_first_within_a_rule() {
 /// to the end must outrank one abandoned five minutes in, at equal counts.
 #[tokio::test]
 async fn the_rollup_turns_watch_events_into_grains_that_rank_by_completion() {
-    use api::jobs::handlers::LivetvAffinityHandler;
-    use api::jobs::worker::JobHandler;
+    use api::jobs::handlers::livetv_affinity::LivetvAffinityHandler;
+    use api::queue::worker::JobHandler;
     use kobbler_db::repositories::livetv_watch_events;
     use tokio_util::sync::CancellationToken;
 

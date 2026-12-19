@@ -1,8 +1,8 @@
 //! Handler for writing metadata to ebook files.
 
 use crate::convert::{EbookMeta, MetadataWrite};
-use crate::jobs::worker::JobHandler;
 use crate::queue::JobError;
+use crate::queue::worker::JobHandler;
 use async_trait::async_trait;
 use kobbler_db::repositories::{authors, book_files, books, series};
 use serde::{Deserialize, Serialize};

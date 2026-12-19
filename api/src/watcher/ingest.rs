@@ -631,7 +631,7 @@ impl Ingest<'_> {
                 warn!(device_id = %device_id, error = %e, "Failed to create device entitlement");
             }
             if kind == MediaKind::Ebook {
-                crate::routes::admin::trigger_kindle_delivery_if_needed(
+                crate::kindle_delivery::trigger_kindle_delivery_if_needed(
                     self.pool,
                     self.nats,
                     self.book_id,

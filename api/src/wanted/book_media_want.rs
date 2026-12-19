@@ -4,8 +4,8 @@ use sqlx::PgPool;
 use uuid::Uuid;
 
 use super::book_titles::{BookNames, BookRef, Lookup, book_names};
+use crate::file_types::{AUDIOBOOK_EXTENSIONS, EBOOK_EXTENSIONS};
 use crate::metadata::ProviderRegistry;
-use crate::routes::ingest::{AUDIOBOOK_EXTENSIONS, EBOOK_EXTENSIONS};
 
 pub struct WantedBook<'a> {
     pub id: Uuid,

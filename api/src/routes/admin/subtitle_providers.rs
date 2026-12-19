@@ -7,8 +7,8 @@ use axum::{
 use serde::Serialize;
 use uuid::Uuid;
 
-use crate::AppState;
-use crate::routes::AuthUser;
+use crate::request_auth::AuthUser;
+use crate::state::AppState;
 use crate::subtitle_providers::types::{SubtitleCapability, SubtitleConfigFieldType};
 use crate::subtitle_providers::{SubtitleProviderRegistry, UpdateSubtitleProviderRequest};
 use kobbler_core::secret_mask;

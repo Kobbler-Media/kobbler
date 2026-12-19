@@ -592,8 +592,8 @@ pub async fn downloaded_session(
 }
 
 pub async fn process_download(server: &TestServer, session: Uuid, path: &std::path::Path) {
-    use api::jobs::worker::JobHandler;
-    api::jobs::handlers::DebridProcessHandler::new(
+    use api::queue::worker::JobHandler;
+    api::jobs::handlers::debrid_process::DebridProcessHandler::new(
         server.pool.clone(),
         server.nats_publisher.clone(),
         server.runtime_config.clone(),

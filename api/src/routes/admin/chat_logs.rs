@@ -16,8 +16,8 @@ use serde_json::{Value, json};
 use time::{OffsetDateTime, format_description::well_known::Rfc3339};
 use uuid::Uuid;
 
-use crate::AppState;
-use crate::routes::AuthUser;
+use crate::request_auth::AuthUser;
+use crate::state::AppState;
 use kobbler_db::repositories::chat_turn_logs;
 use kobbler_db::repositories::chat_turn_logs::{
     ChatTurnLogContent, ChatTurnLogMetadata, ListFilters, TurnStage,

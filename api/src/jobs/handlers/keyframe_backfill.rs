@@ -5,7 +5,7 @@
 //! - Already-probed files missing keyframes, or with subtitle text not yet read →
 //!   media_extract directly, which does only the parts that are missing
 
-use crate::jobs::worker::JobHandler;
+use crate::queue::worker::JobHandler;
 use crate::queue::{JobError, JobResult};
 use async_trait::async_trait;
 use kob_ffmpeg::subtitles::TEXT_CODECS;
@@ -19,7 +19,8 @@ use tokio_util::sync::CancellationToken;
 use tracing::info;
 use uuid::Uuid;
 
-use super::{MediaExtractPayload, MediaProbePayload};
+use crate::jobs::handlers::media_extract::MediaExtractPayload;
+use crate::jobs::handlers::media_probe::MediaProbePayload;
 
 const SUBTITLE_CHECKS_PER_RUN: i64 = 500;
 

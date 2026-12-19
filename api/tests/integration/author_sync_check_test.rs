@@ -2,8 +2,8 @@
 //! every boot (see nats.rs's "author-sync-check" registration).
 
 use crate::common::*;
-use api::jobs::handlers::AuthorSyncCheckHandler;
-use api::jobs::worker::JobHandler;
+use api::jobs::handlers::author_sync::AuthorSyncCheckHandler;
+use api::queue::worker::JobHandler;
 use serde_json::json;
 use tokio_util::sync::CancellationToken;
 use uuid::Uuid;

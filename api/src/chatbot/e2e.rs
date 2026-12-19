@@ -14,9 +14,10 @@
 //! * `api/tests/integration/chatbot_llm_e2e.rs` — build-box `cargo test`, skipped unless
 //!   `CHATBOT_E2E=1` so `make` and CI never hit a live model.
 
-use crate::chatbot::llm::{self, ChatMessage, Completion, LlmConfig};
 use crate::chatbot::prompt;
 use crate::chatbot::tools;
+use crate::llm;
+use crate::llm::{ChatMessage, Completion, LlmConfig};
 use serde_json::{Value, json};
 
 /// A turn that needs more rounds than this is looping, not thinking.

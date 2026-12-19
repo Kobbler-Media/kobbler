@@ -17,7 +17,7 @@ use super::progress::{JobEvents, Progress};
 use crate::book_cast::voices::{self, needs_design};
 use crate::book_cast::{LLM_RETRY, llm};
 use crate::book_cast_vetting::seed;
-use crate::jobs::worker::JobHandler;
+use crate::queue::worker::JobHandler;
 use crate::queue::{JobError, JobResult};
 use kobbler_core::runtime_config::RuntimeConfigManager;
 use kobbler_db::repositories::book_cast_vetting::VettingCharacter;

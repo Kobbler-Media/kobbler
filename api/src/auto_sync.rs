@@ -40,7 +40,7 @@ pub async fn create_auto_sync_entitlements(
 
     // Trigger Kindle delivery for each device
     for &device_id in &device_ids {
-        crate::routes::admin::trigger_kindle_delivery_if_needed(pool, nats, book_id, device_id)
+        crate::kindle_delivery::trigger_kindle_delivery_if_needed(pool, nats, book_id, device_id)
             .await;
     }
 

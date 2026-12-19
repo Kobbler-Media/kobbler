@@ -7,7 +7,7 @@ use nats_jobs::{StreamEpisode, StreamGroup, StreamOption, StreamPlayback};
 use serde::Serialize;
 use serde_json::Value;
 
-use crate::routes::admin::stream_prewarm::warmable;
+use crate::playback::stream_prewarm::warmable;
 use crate::routes::stremio::resolution;
 
 /// Stremio fetches the next episode's listing as an episode starts and autoplays the first

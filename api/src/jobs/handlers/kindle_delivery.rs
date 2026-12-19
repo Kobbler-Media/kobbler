@@ -4,7 +4,7 @@
 //! Prefers MOBI format, triggers conversion from EPUB/other formats if needed.
 
 use crate::convert::ConversionPipeline;
-use crate::jobs::worker::JobHandler;
+use crate::queue::worker::JobHandler;
 use crate::queue::{JobError, JobResult};
 use async_trait::async_trait;
 use kobbler_db::repositories::{book_files, books, kindle};
@@ -229,7 +229,7 @@ impl JobHandler for KindleDeliveryHandler {
         );
 
         // Record activity (no AppState, call repository directly)
-        crate::routes::library::helpers::record_activity(
+        crate::activity::record_activity(
             &self.pool,
             "delivered",
             Some("book"),

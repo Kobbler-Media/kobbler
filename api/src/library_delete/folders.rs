@@ -7,8 +7,8 @@ use std::sync::LazyLock;
 
 use regex::Regex;
 
-use crate::AppState;
-use crate::routes::ingest::{AUDIOBOOK_EXTENSIONS, EBOOK_EXTENSIONS};
+use crate::file_types::{AUDIOBOOK_EXTENSIONS, EBOOK_EXTENSIONS};
+use crate::state::AppState;
 use kobbler_db::repositories::storage_usage::LibraryKind;
 use kobbler_db::repositories::{Result, media_root_files, media_roots};
 

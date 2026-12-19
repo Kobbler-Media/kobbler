@@ -1,9 +1,10 @@
 use crate::common::debrid_rig::*;
 use crate::common::debrid_upstream::UpstreamPlan;
 use crate::common::*;
-use api::jobs::handlers::{KeyframeBackfillHandler, MediaExtractHandler};
-use api::jobs::worker::JobHandler;
+use api::jobs::handlers::keyframe_backfill::KeyframeBackfillHandler;
+use api::jobs::handlers::media_extract::MediaExtractHandler;
 use api::queue::MediaRootIoGate;
+use api::queue::worker::JobHandler;
 use kobbler_db::repositories::{movie_files, subtitle_tracks};
 use serde_json::{Value, json};
 use std::path::Path;

@@ -5,8 +5,8 @@
 //! - Books: ebook-meta for embedded metadata, Kobload/LocalInterpreter for filename parsing
 
 use crate::convert::EbookMeta;
-use crate::jobs::worker::JobHandler;
 use crate::media_interpreter::{InterpretItem, MediaInterpreter};
+use crate::queue::worker::JobHandler;
 use crate::queue::{JobContext, JobResult};
 use crate::sidecar::SidecarMetadata;
 use async_trait::async_trait;

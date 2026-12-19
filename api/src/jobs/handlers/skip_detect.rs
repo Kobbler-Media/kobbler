@@ -25,8 +25,8 @@
 
 use crate::ffmpeg::persist::chapter_fallback_segments;
 use crate::ffmpeg::probe::ChapterInfo;
-use crate::jobs::worker::JobHandler;
 use crate::media_cache;
+use crate::queue::worker::JobHandler;
 use crate::queue::{JobError, JobResult};
 use crate::skip_detect::DetectedSegment;
 use crate::skip_detect::cache_detect::{
@@ -111,7 +111,7 @@ impl SkipDetectHandler {
             _ => return,
         };
         let segments =
-            crate::routes::admin::streaming::load_skip_segments(&self.pool, kind, file_id).await;
+            crate::playback::streaming::load_skip_segments(&self.pool, kind, file_id).await;
         if segments.is_empty() {
             return;
         }
@@ -699,7 +699,7 @@ async fn request_embeddings(
             warn!(file_id = %file_id, "skip_detect: re-embedding did not take; not retrying");
             continue;
         }
-        let payload = super::media_analyze::MediaAnalyzePayload {
+        let payload = crate::queue::payloads::MediaAnalyzePayload {
             file_id: *file_id,
             media_type: media_type.to_string(),
             force_regen: false,

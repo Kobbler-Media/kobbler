@@ -12,9 +12,9 @@ use std::collections::HashMap;
 use time::OffsetDateTime;
 use uuid::Uuid;
 
-use crate::AppState;
 use crate::livetv::recorder;
-use crate::routes::AuthUser;
+use crate::request_auth::AuthUser;
+use crate::state::AppState;
 use kobbler_core::events::LibraryEvent;
 use kobbler_db::repositories::{
     livetv_ad_breaks, livetv_channels, livetv_guide, livetv_recordings,

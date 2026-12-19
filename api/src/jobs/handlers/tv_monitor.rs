@@ -6,9 +6,9 @@
 //! its want re-applied each run from the air dates already stored, so "new
 //! episodes" are picked up as they air without refetching anything.
 
-use crate::jobs::handlers::auto_want;
-use crate::jobs::worker::JobHandler;
+use crate::auto_want;
 use crate::kobload::KobloadClient;
+use crate::queue::worker::JobHandler;
 use crate::queue::{JobError, JobResult};
 use crate::video_metadata::{
     SeasonDetails, TvShowDetails, VideoProviderRegistry, types::VideoCapability,

@@ -10,9 +10,9 @@ use axum::{
 use serde::{Deserialize, Serialize};
 use serde_json::json;
 
-use crate::AppState;
-use crate::routes::AuthUser;
-use crate::routes::admin::dashboard::format_episode_label;
+use crate::activity::format_episode_label;
+use crate::request_auth::AuthUser;
+use crate::state::AppState;
 use kobbler_db::repositories::stremio_history;
 use kobbler_db::repositories::stremio_history::HistoryRow;
 

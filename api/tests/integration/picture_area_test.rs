@@ -1,6 +1,6 @@
 use crate::common::analyze::*;
 use crate::common::*;
-use api::jobs::worker::JobHandler;
+use api::queue::worker::JobHandler;
 use serde_json::{Value, json};
 use std::path::Path;
 use tokio_util::sync::CancellationToken;

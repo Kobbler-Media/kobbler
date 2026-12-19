@@ -14,12 +14,12 @@
 //! The LLM is mocked. Nothing here depends on the GPU box.
 
 use crate::common::*;
-use api::chatbot::llm::{LlmConfig, ThinkingLevel};
+use api::chatbot::jobs::chat_cleanup::ChatCleanupHandler;
 use api::chatbot::memory;
 use api::chatbot::prompt;
 use api::chatbot::store::TRANSPORT_WEB;
-use api::jobs::handlers::ChatCleanupHandler;
-use api::jobs::worker::JobHandler;
+use api::llm::{LlmConfig, ThinkingLevel};
+use api::queue::worker::JobHandler;
 use kobbler_db::repositories::chat_memory;
 use kobbler_db::repositories::chat_profile_facts;
 use kobbler_db::repositories::chat_profile_facts::MAX_FACTS_PER_USER;

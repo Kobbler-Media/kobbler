@@ -413,8 +413,12 @@ async fn find_existing_tv_show_is_stable_when_titles_collide() {
     let older = seed_show(pool, "The Office", 2001, json!({"tmdb_id": "1000"})).await;
     backdate(pool, "tv_shows", older, 400).await;
 
-    let first = api::jobs::handlers::find_existing_tv_show(pool, "The Office", None).await;
-    let second = api::jobs::handlers::find_existing_tv_show(pool, "the office", None).await;
+    let first =
+        api::jobs::handlers::media_root_match::find_existing_tv_show(pool, "The Office", None)
+            .await;
+    let second =
+        api::jobs::handlers::media_root_match::find_existing_tv_show(pool, "the office", None)
+            .await;
 
     assert_eq!(
         first,

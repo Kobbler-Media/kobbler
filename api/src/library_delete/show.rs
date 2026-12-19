@@ -1,7 +1,7 @@
 use uuid::Uuid;
 
 use super::{FileFate, Outcome, files, forget_watchlist, record_deleted};
-use crate::AppState;
+use crate::state::AppState;
 use crate::wanted::episode_sync;
 use kobbler_core::events::LibraryEvent;
 use kobbler_db::repositories::storage_usage::LibraryKind;

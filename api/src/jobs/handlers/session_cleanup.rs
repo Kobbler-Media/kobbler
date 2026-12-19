@@ -4,20 +4,15 @@
 //! Enqueued when sessions are destroyed or reaped, avoiding blocking I/O
 //! on the request path.
 
-use crate::jobs::worker::JobHandler;
+use crate::queue::payloads::SessionCleanupPayload;
+use crate::queue::worker::JobHandler;
 use crate::queue::{JobError, JobResult};
 use async_trait::async_trait;
-use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
 use std::path::Path;
 use tokio_util::sync::CancellationToken;
 use tracing::{info, warn};
 use uuid::Uuid;
-
-#[derive(Debug, Serialize, Deserialize)]
-pub struct SessionCleanupPayload {
-    pub dir: String,
-}
 
 pub struct SessionCleanupHandler;
 

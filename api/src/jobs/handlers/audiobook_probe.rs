@@ -7,7 +7,7 @@
 use crate::audio::book_chapters::{self, Silence};
 use crate::audio::book_editions;
 use crate::audio::{probe, repair};
-use crate::jobs::worker::JobHandler;
+use crate::queue::worker::JobHandler;
 use crate::queue::{JobError, JobResult};
 use async_trait::async_trait;
 use kobbler_core::runtime_config::RuntimeConfigManager;

@@ -5,9 +5,9 @@ use sqlx::PgPool;
 use tokio_util::sync::CancellationToken;
 use uuid::Uuid;
 
-use crate::jobs::worker::JobHandler;
 use crate::plex_sync::sync::{Scope, sync};
 use crate::queue::JobResult;
+use crate::queue::worker::JobHandler;
 
 /// Payload `{"plex_account_id": n}` syncs that Plex account, `{"everyone": true}` everyone, and
 /// an empty one only the people who are due.

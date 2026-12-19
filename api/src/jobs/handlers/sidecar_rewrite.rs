@@ -4,8 +4,8 @@
 //! `tv_show_enrich` jobs (which populate episode-level identifiers and then write
 //! sidecars). For movies and books, sidecars are written directly.
 
-use crate::jobs::worker::JobHandler;
 use crate::queue as jobs;
+use crate::queue::worker::JobHandler;
 use crate::queue::{JobError, JobResult};
 use crate::sidecar::write_back;
 use async_trait::async_trait;

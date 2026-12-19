@@ -14,18 +14,18 @@ mod queries;
 mod waiting;
 
 // Re-export all CRUD operations
-pub use crate::repositories::ingest_queue::crud::{
+pub use crud::{
     UploadInput, approve, batch_reject, create, create_for_upload, delete, exists_by_path,
     get_by_id, get_cover, hash_exists, reject, restore, set_converting, set_error, update,
     update_cover, update_cover_and_set_pending, update_status, update_status_if_pending,
 };
 
 // Re-export query operations
-pub use crate::repositories::ingest_queue::queries::{
+pub use queries::{
     ExtractionItem, ListFilters, StatusCounts, get_by_id_full, get_status_counts, list_extracting,
     list_with_filters,
 };
-pub use crate::repositories::ingest_queue::waiting::{count_waiting_groups, group_key};
+pub use waiting::{count_waiting_groups, group_key};
 
 use super::Result;
 use serde_json::Value;

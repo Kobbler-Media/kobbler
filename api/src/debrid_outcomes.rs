@@ -2,9 +2,9 @@ use nats_jobs::{StreamOption, StreamOutcomeReport, StreamPlayback, StreamPrefere
 use tracing::{debug, warn};
 use uuid::Uuid;
 
-use crate::AppState;
+use crate::kobload::build_kobload_client;
 use crate::queue::JobContext;
-use crate::routes::helpers::build_kobload_client;
+use crate::state::AppState;
 use kobbler_db::repositories::debrid_new_episodes;
 use kobbler_db::repositories::debrid_stream_sessions as sessions;
 use kobbler_db::repositories::debrid_stream_sessions::PlayedRelease;

@@ -21,8 +21,8 @@ use tokio::sync::Semaphore;
 use tokio_util::sync::CancellationToken;
 use uuid::Uuid;
 
-use crate::jobs::worker::JobHandler;
 use crate::queue::JobResult;
+use crate::queue::worker::JobHandler;
 use crate::reader_pack;
 use kobbler_db::repositories::{book_files, ebook_segments};
 use nats_jobs::Publisher;

@@ -12,7 +12,7 @@
 use std::sync::Arc;
 
 use crate::common::*;
-use api::jobs::handlers::SearchVectorsHandler;
+use api::jobs::handlers::search_vectors::SearchVectorsHandler;
 use api::search::{MeiliState, SearchBackend};
 use reqwest::StatusCode;
 use serde_json::{Value, json};

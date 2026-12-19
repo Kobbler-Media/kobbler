@@ -5,7 +5,7 @@
 //! to avoid blocking the probe queue with I/O-heavy work.
 
 use crate::ffmpeg::{mkv_cues, probe, transcode};
-use crate::jobs::worker::JobHandler;
+use crate::queue::worker::JobHandler;
 use crate::queue::{JobError, JobResult, MediaRootIoGate};
 use crate::streaming::subtitle;
 use crate::streaming::subtitle_insight::{WINDOW_SECS, analyse_extracted};

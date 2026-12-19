@@ -6,8 +6,8 @@ use crate::common::library_want_rig::{
     LibraryWantRig, SHOW_IMDB_ID, library_movie, library_show, library_want_rig,
 };
 use crate::common::*;
-use api::jobs::handlers::MovieWantHandler;
-use api::jobs::worker::JobHandler;
+use api::jobs::handlers::movie_want::MovieWantHandler;
+use api::queue::worker::JobHandler;
 use serde_json::{Value, json};
 use tokio_util::sync::CancellationToken;
 use uuid::Uuid;

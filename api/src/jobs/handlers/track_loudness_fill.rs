@@ -3,8 +3,8 @@
 //! cheaper than re-running the whole single pass. Its own job type, so a library's worth of
 //! re-measuring never queues ahead of a new import's analysis.
 
-use crate::jobs::worker::JobHandler;
 use crate::media_cache;
+use crate::queue::worker::JobHandler;
 use crate::queue::{JobError, JobResult, MediaRootIoGate};
 use async_trait::async_trait;
 use kobbler_db::loudness::PlaybackLoudness;

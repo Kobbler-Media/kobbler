@@ -817,7 +817,7 @@ async fn record_activity_stores_the_user_when_it_has_one() {
     let server = TestServer::start_api_only().await;
     let user_id = create_user_with_role(&server, "her@test.com", ROLE_CONTRIBUTOR).await;
 
-    api::routes::library::helpers::record_activity(
+    api::activity::record_activity(
         &server.pool,
         "tested",
         None,
@@ -829,7 +829,7 @@ async fn record_activity_stores_the_user_when_it_has_one() {
         Some(user_id),
     )
     .await;
-    api::routes::library::helpers::record_activity(
+    api::activity::record_activity(
         &server.pool,
         "tested",
         None,

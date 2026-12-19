@@ -1,5 +1,5 @@
-use crate::jobs::worker::JobHandler;
 use crate::livetv::affinity::{self, WatchFact};
+use crate::queue::worker::JobHandler;
 use crate::queue::{JobError, JobResult};
 use async_trait::async_trait;
 use kobbler_db::repositories::{livetv_affinity, livetv_watch_events};

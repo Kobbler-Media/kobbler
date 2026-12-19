@@ -23,8 +23,9 @@ use kobbler_db::repositories::chat_profile_facts::{MAX_FACTS_PER_USER, valid_kin
 use kobbler_db::repositories::chat_sessions;
 use kobbler_db::repositories::chat_sessions::MessageRow;
 
-use super::llm::{self, ChatMessage, LlmConfig};
 use super::store::Step;
+use crate::llm;
+use crate::llm::{ChatMessage, LlmConfig};
 
 /// Idle before a session is considered over. Matches `store::IDLE`, so a session
 /// Tier 1 would still resume is never one Tier 2 has already closed.

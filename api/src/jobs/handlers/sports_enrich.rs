@@ -3,7 +3,7 @@
 //! Fetches full metadata from TheSportsDB for a single league, including
 //! seasons and events. Enqueued by create_league and refresh_metadata routes.
 
-use crate::jobs::worker::JobHandler;
+use crate::queue::worker::JobHandler;
 use crate::queue::{JobError, JobResult};
 use crate::video_metadata::VideoProviderRegistry;
 use async_trait::async_trait;

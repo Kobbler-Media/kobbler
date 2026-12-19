@@ -9,9 +9,11 @@ use axum::{
 use meilisearch_sdk::client::Client;
 use serde::{Deserialize, Serialize};
 
-use crate::AppState;
-use crate::jobs::handlers::{SearchReindexPayload, get_static_commands, get_static_pages};
-use crate::routes::AuthUser;
+use crate::jobs::handlers::search_index::{
+    SearchReindexPayload, get_static_commands, get_static_pages,
+};
+use crate::request_auth::AuthUser;
+use crate::state::AppState;
 use kobbler_db::repositories::search_suggestions;
 
 #[derive(Debug, Deserialize)]

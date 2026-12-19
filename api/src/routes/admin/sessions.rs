@@ -10,8 +10,8 @@ use serde::{Deserialize, Serialize};
 use time::OffsetDateTime;
 use uuid::Uuid;
 
-use crate::AppState;
-use crate::routes::AuthUser;
+use crate::request_auth::AuthUser;
+use crate::state::AppState;
 use kobbler_db::repositories;
 
 /// Matches the pin-login token lifetime, so a client that checks in keeps a full
@@ -57,14 +57,14 @@ pub struct RefreshSessionResponse {
 }
 
 fn current_token(headers: &HeaderMap) -> Option<String> {
-    crate::routes::extract_bearer(headers)
-        .or_else(|| crate::routes::extract_session_cookie(headers))
+    crate::request_auth::extract_bearer(headers)
+        .or_else(|| crate::request_auth::extract_session_cookie(headers))
 }
 
 /// Re-issue the session cookie alongside a slid expiry. The browser's own Max-Age is what
 /// actually logs a web user out, so extending only the database row would change nothing.
 fn refreshed_cookie(headers: &HeaderMap, token: &str) -> Option<HeaderValue> {
-    if crate::routes::extract_bearer(headers).is_some() {
+    if crate::request_auth::extract_bearer(headers).is_some() {
         return None;
     }
     let secure_suffix = if super::auth::is_https(headers) {

@@ -11,9 +11,9 @@ use axum::{
 };
 use uuid::Uuid;
 
-use crate::AppState;
 use crate::reader_pack::{self, LoadedPack, ReaderFile};
-use crate::routes::AuthUser;
+use crate::request_auth::AuthUser;
+use crate::state::AppState;
 
 async fn open_pack(
     state: &AppState,

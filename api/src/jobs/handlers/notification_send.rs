@@ -4,9 +4,9 @@
 //! For web push agents, injects all active subscriptions and VAPID keys into
 //! the agent config before sending.
 
-use crate::jobs::worker::JobHandler;
 use crate::notifications::relevance::{self, ChatDelivery};
 use crate::notifications::{NotificationAgentRegistry, google_chat};
+use crate::queue::worker::JobHandler;
 use crate::queue::{JobError, JobResult};
 use async_trait::async_trait;
 use kobbler_core::notification_types::{NotificationPayload, NotificationTrigger};

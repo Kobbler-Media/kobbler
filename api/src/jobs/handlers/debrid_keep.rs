@@ -14,13 +14,14 @@ use tokio_util::sync::CancellationToken;
 use tracing::{info, warn};
 use uuid::Uuid;
 
-use crate::AppState;
-use crate::jobs::worker::JobHandler;
+use crate::ingest::placement;
+use crate::ingest::placement::{FileKind, Placement};
+use crate::playback::cache_download;
+use crate::playback::debrid_play::{PlaySession, cache_ahead_url};
+use crate::queue::payloads::KEEP_JOB;
+use crate::queue::worker::JobHandler;
 use crate::queue::{JobError, JobResult};
-use crate::routes::admin::debrid_play::{PlaySession, cache_ahead_url};
-use crate::routes::admin::stream_keep::KEEP_JOB;
-use crate::routes::ingest::placement::{self, FileKind, Placement};
-use crate::streaming::cache_download;
+use crate::state::AppState;
 use crate::streaming::download_meter::DownloadMeter;
 use kobbler_core::events::LibraryEvent;
 use kobbler_core::file_link_mode::FileLinkMode;
@@ -245,10 +246,9 @@ async fn start_download(
                 resp.status()
             )
         })?;
-    if let Some(key) = crate::routes::admin::debrid_open::release_key(
-        session.release_key.as_deref(),
-        session.file_id,
-    ) {
+    if let Some(key) =
+        crate::playback::debrid_open::release_key(session.release_key.as_deref(), session.file_id)
+    {
         state.downloads_ahead.hand_over(&key).await;
     }
     let cancel = CancellationToken::new();

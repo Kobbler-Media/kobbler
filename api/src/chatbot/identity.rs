@@ -9,7 +9,7 @@ use sqlx::PgPool;
 use time::OffsetDateTime;
 use uuid::Uuid;
 
-use crate::routes::AuthUser;
+use crate::request_auth::AuthUser;
 use kobbler_db::repositories::chat_identities;
 use kobbler_db::repositories::chat_identities::{NewPairingCode, PairingCode};
 

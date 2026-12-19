@@ -1,8 +1,8 @@
 use super::TestServer;
-use api::jobs::handlers::{
-    MediaAnalyzeBackfillHandler, MediaAnalyzeHandler, MediaIntegrityCheckHandler,
-    TrackLoudnessFillHandler,
-};
+use api::jobs::handlers::media_analyze::MediaAnalyzeHandler;
+use api::jobs::handlers::media_analyze_backfill::MediaAnalyzeBackfillHandler;
+use api::jobs::handlers::media_integrity_check::MediaIntegrityCheckHandler;
+use api::jobs::handlers::track_loudness_fill::TrackLoudnessFillHandler;
 use api::queue::MediaRootIoGate;
 use kobbler_db::repositories::{movie_files, tv_episode_files};
 use serde_json::{Value, json};

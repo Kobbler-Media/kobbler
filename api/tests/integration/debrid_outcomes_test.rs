@@ -1,5 +1,5 @@
 use crate::common::*;
-use api::jobs::handlers::DebridPrewarmHandler;
+use api::jobs::handlers::debrid_prewarm::DebridPrewarmHandler;
 use reqwest::StatusCode;
 use serde_json::{Value, json};
 use std::time::Duration;

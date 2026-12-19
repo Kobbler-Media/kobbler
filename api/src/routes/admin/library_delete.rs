@@ -10,9 +10,9 @@ use serde::{Deserialize, Serialize};
 use serde_json::json;
 use uuid::Uuid;
 
-use crate::AppState;
 use crate::library_delete::{self, FileFate, Outcome, Reclaimed};
-use crate::routes::AuthUser;
+use crate::request_auth::AuthUser;
+use crate::state::AppState;
 use kobbler_db::repositories::storage_usage::LibraryKind;
 use kobbler_db::repositories::{RepositoryError, books};
 

@@ -7,9 +7,7 @@
 
 use serde_json::Value;
 
-use crate::AppState;
 use crate::chatbot::identity::{self, ChatPrincipal, ChatSender, PairingChallenge, Resolution};
-use crate::chatbot::llm::ChatMessage;
 use crate::chatbot::run::{self, Turn};
 use crate::chatbot::tools::read;
 use crate::chatbot::transport::turn::{ThreadSink, choice_reply};
@@ -17,6 +15,8 @@ use crate::chatbot::transport::{
     ChatError, ChatTransport, ChatTransportRegistry, EventKind, Inbound, OutMessage, config,
 };
 use crate::chatbot::{events, store};
+use crate::llm::ChatMessage;
+use crate::state::AppState;
 use kobbler_db::repositories::chat_watches::Target;
 
 const UNMAPPED_REPLY: &str =

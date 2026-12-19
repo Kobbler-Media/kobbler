@@ -3,8 +3,8 @@
 use axum::{Json, extract::State, http::StatusCode, response::IntoResponse};
 use tracing::{error, info, warn};
 
-use crate::AppState;
-use crate::routes::AuthUser;
+use crate::request_auth::AuthUser;
+use crate::state::AppState;
 use kobbler_core::runtime_config::RuntimeConfigUpdate;
 
 /// Koblem is wired for one specific hardware setup, down to GPU gating with no

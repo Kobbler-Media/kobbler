@@ -1,6 +1,6 @@
 //! Job cleanup handler for marking stale pending jobs as failed.
 
-use crate::jobs::worker::JobHandler;
+use crate::queue::worker::JobHandler;
 use crate::queue::{JobError, JobResult};
 use async_trait::async_trait;
 use nats_jobs::NatsClient;

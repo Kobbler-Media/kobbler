@@ -5,7 +5,7 @@
 //! transcript is merely outdated wait for a user-started `transcribe_refresh`.
 
 use super::transcribe_batch::enqueue_batch;
-use crate::jobs::worker::JobHandler;
+use crate::queue::worker::JobHandler;
 use crate::queue::{JobError, JobResult};
 use async_trait::async_trait;
 use kobbler_core::enrichment_config::stt_config_tag;

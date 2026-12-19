@@ -3,9 +3,10 @@
 //! then designs the voices, and the routes read the cast back.
 
 use crate::common::*;
-use api::jobs::handlers::{
-    BookCastBibleHandler, BookCastChaptersHandler, BookCastVoicesHandler, EbookExtractHandler,
-};
+use api::jobs::handlers::book_cast_bible::BookCastBibleHandler;
+use api::jobs::handlers::book_cast_chapters::BookCastChaptersHandler;
+use api::jobs::handlers::book_cast_voices::BookCastVoicesHandler;
+use api::jobs::handlers::ebook_extract::EbookExtractHandler;
 use reqwest::StatusCode;
 use serde_json::{Value, json};
 use std::sync::Arc;
@@ -1088,7 +1089,7 @@ async fn cancelling_a_pass_stops_it_waiting_out_a_retry() {
     };
     let run = tokio::time::timeout(
         Duration::from_secs(10),
-        api::jobs::worker::JobHandler::execute(
+        api::queue::worker::JobHandler::execute(
             &handler,
             Uuid::now_v7(),
             json!({"book_id": rig.book_id}),

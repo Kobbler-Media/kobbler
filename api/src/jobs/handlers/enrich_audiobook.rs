@@ -6,7 +6,7 @@
 
 use crate::audio::peaks;
 use crate::ffmpeg::transcode;
-use crate::jobs::worker::JobHandler;
+use crate::queue::worker::JobHandler;
 use crate::queue::{JobError, JobResult};
 use async_trait::async_trait;
 use kobbler_core::runtime_config::RuntimeConfigManager;

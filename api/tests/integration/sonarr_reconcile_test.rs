@@ -1,6 +1,6 @@
 use crate::common::*;
-use api::jobs::handlers::MigrationEpisodeReconcileHandler;
-use api::jobs::worker::JobHandler;
+use api::jobs::handlers::migration_episode_reconcile::MigrationEpisodeReconcileHandler;
+use api::queue::worker::JobHandler;
 use kobbler_db::repositories::{tv_episodes, tv_seasons, tv_shows};
 use serde_json::{Value, json};
 use time::macros::date;

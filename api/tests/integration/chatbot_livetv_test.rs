@@ -14,11 +14,11 @@
 //! never one more.
 
 use crate::common::*;
-use api::AppState;
 use api::chatbot::tools::dispatch::{self, Ctx};
 use api::chatbot::tools::read::ToolOutcome;
 use api::chatbot::tools::{Role, Tool};
-use api::routes::AuthUser;
+use api::request_auth::AuthUser;
+use api::state::AppState;
 use kobbler_db::repositories::chat_sessions;
 use kobbler_db::repositories::chat_sessions::NewSession;
 use kobbler_db::repositories::{livetv_channels, livetv_guide, livetv_tuners};

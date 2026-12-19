@@ -9,13 +9,13 @@ use serde_json::json;
 use tracing::error;
 use uuid::Uuid;
 
-use crate::AppState;
 use crate::debrid_outcomes;
 use crate::jobs::handlers::debrid_cache_cleanup;
-use crate::routes::admin::debrid_open;
-use crate::routes::admin::debrid_stream::session_owner;
-use crate::routes::helpers::build_kobload_client;
-use crate::routes::{AuthUser, PlaybackAuth};
+use crate::kobload::build_kobload_client;
+use crate::playback::debrid_open;
+use crate::playback::debrid_stream::session_owner;
+use crate::request_auth::{AuthUser, PlaybackAuth};
+use crate::state::AppState;
 use kobbler_db::repositories::debrid_stream_sessions;
 
 #[derive(Debug, Deserialize)]
@@ -59,7 +59,7 @@ pub async fn stream_outcome(
 #[derive(Debug, Deserialize, Serialize)]
 pub struct BadCopyBody {
     pub debrid_provider_id: Uuid,
-    #[serde(deserialize_with = "super::release_key_param::required")]
+    #[serde(deserialize_with = "crate::playback::release_key_param::required")]
     pub release_key: String,
     #[serde(default)]
     pub file_id: Option<i32>,

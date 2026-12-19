@@ -6,7 +6,6 @@ pub mod guide_sync;
 pub mod hdhomerun;
 pub mod keyframe_cache;
 pub mod library;
-pub mod live_session;
 pub mod matching;
 pub mod recorder;
 pub mod retention;

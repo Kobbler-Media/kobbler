@@ -24,6 +24,7 @@
 //! `notifications::discord`, which adds the announcements channel — one credential to
 //! rotate, and the assistant never posts anywhere it was not spoken to.
 
+use crate::notifications::discord::API_BASE;
 use async_trait::async_trait;
 use axum::http::HeaderMap;
 use serde::Deserialize;
@@ -36,7 +37,6 @@ use super::{
 use kobbler_db::repositories::chat_watches::Target;
 
 pub const TRANSPORT_ID: &str = "discord";
-pub const API_BASE: &str = "https://discord.com/api/v10";
 
 /// Discord's per-message ceiling. Content over this is rejected outright, not truncated.
 const MAX_CONTENT: usize = 2000;

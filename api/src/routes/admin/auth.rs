@@ -10,7 +10,7 @@ use rand::distr::{Alphanumeric, SampleString};
 use serde::{Deserialize, Serialize};
 use uuid::Uuid;
 
-use crate::AppState;
+use crate::state::AppState;
 use kobbler_core::auth;
 use kobbler_db::repositories;
 
@@ -122,10 +122,11 @@ pub struct PlayerTokenResponse {
 /// Cookie-only: a playback `?token=` also satisfies `AuthUser`, and must never be
 /// traded up for a full session.
 pub async fn player_token(State(state): State<AppState>, headers: HeaderMap) -> impl IntoResponse {
-    let Some(cookie) = crate::routes::extract_session_cookie(&headers) else {
+    let Some(cookie) = crate::request_auth::extract_session_cookie(&headers) else {
         return (StatusCode::UNAUTHORIZED, "session cookie required").into_response();
     };
-    let Some((user_id, _, _)) = crate::routes::require_auth_token(&state, &cookie).await else {
+    let Some((user_id, _, _)) = crate::request_auth::require_auth_token(&state, &cookie).await
+    else {
         return (StatusCode::UNAUTHORIZED, "invalid session").into_response();
     };
 
@@ -153,7 +154,10 @@ pub async fn player_token(State(state): State<AppState>, headers: HeaderMap) -> 
     .into_response()
 }
 
-pub async fn me(State(state): State<AppState>, auth: crate::routes::AuthUser) -> impl IntoResponse {
+pub async fn me(
+    State(state): State<AppState>,
+    auth: crate::request_auth::AuthUser,
+) -> impl IntoResponse {
     match repositories::users::get_by_id(&state.pool, auth.user_id).await {
         Ok(Some((id, email, role))) => {
             let avatar_url = avatar_url(&state.pool, id).await;
@@ -199,8 +203,8 @@ pub(super) async fn avatar_url(pool: &sqlx::PgPool, user_id: Uuid) -> Option<Str
 
 /// Log out by revoking the current session token.
 pub async fn logout(State(state): State<AppState>, headers: HeaderMap) -> impl IntoResponse {
-    let token = crate::routes::extract_bearer(&headers)
-        .or_else(|| crate::routes::extract_session_cookie(&headers));
+    let token = crate::request_auth::extract_bearer(&headers)
+        .or_else(|| crate::request_auth::extract_session_cookie(&headers));
 
     if let Some(token) = token {
         let _ = repositories::auth_tokens::revoke_by_token(&state.pool, &token).await;
@@ -225,7 +229,7 @@ pub struct ChangePasswordRequest {
 /// Change the current user's password.
 pub async fn change_password(
     State(state): State<AppState>,
-    auth: crate::routes::AuthUser,
+    auth: crate::request_auth::AuthUser,
     Json(payload): Json<ChangePasswordRequest>,
 ) -> impl IntoResponse {
     if payload.new_password.len() < 8 {
@@ -279,7 +283,7 @@ pub struct UpdateDisplayNameRequest {
 /// profile selector shows for them.
 pub async fn update_display_name(
     State(state): State<AppState>,
-    auth: crate::routes::AuthUser,
+    auth: crate::request_auth::AuthUser,
     AxumJson(payload): AxumJson<UpdateDisplayNameRequest>,
 ) -> impl IntoResponse {
     let name = payload
@@ -312,7 +316,7 @@ pub struct UpdateTimezoneRequest {
 /// notification at 2 am that nothing else reveals.
 pub async fn update_timezone(
     State(state): State<AppState>,
-    auth: crate::routes::AuthUser,
+    auth: crate::request_auth::AuthUser,
     AxumJson(payload): AxumJson<UpdateTimezoneRequest>,
 ) -> impl IntoResponse {
     let raw = payload
@@ -338,7 +342,7 @@ pub async fn update_timezone(
 /// Upload/replace the current user's avatar.
 pub async fn upload_avatar(
     State(state): State<AppState>,
-    auth: crate::routes::AuthUser,
+    auth: crate::request_auth::AuthUser,
     headers: HeaderMap,
     body: axum::body::Bytes,
 ) -> impl IntoResponse {
@@ -373,7 +377,7 @@ pub async fn upload_avatar(
 /// Serve a user's avatar image.
 pub async fn get_avatar(
     State(state): State<AppState>,
-    _auth: crate::routes::AuthUser,
+    _auth: crate::request_auth::AuthUser,
     axum::extract::Path(user_id): axum::extract::Path<Uuid>,
 ) -> impl IntoResponse {
     match repositories::users::get_avatar(&state.pool, user_id).await {
@@ -399,7 +403,7 @@ pub async fn get_avatar(
 /// Delete the current user's avatar.
 pub async fn delete_avatar(
     State(state): State<AppState>,
-    auth: crate::routes::AuthUser,
+    auth: crate::request_auth::AuthUser,
 ) -> impl IntoResponse {
     match repositories::users::delete_avatar(&state.pool, auth.user_id).await {
         Ok(_) => StatusCode::NO_CONTENT.into_response(),
@@ -435,7 +439,7 @@ fn validate_pin(pin: &str) -> Result<(), &'static str> {
 /// Set or replace the current user's profile PIN.
 pub async fn set_profile_pin(
     State(state): State<AppState>,
-    auth: crate::routes::AuthUser,
+    auth: crate::request_auth::AuthUser,
     Json(payload): Json<ProfilePinRequest>,
 ) -> impl IntoResponse {
     if let Err(msg) = validate_pin(&payload.pin) {
@@ -460,7 +464,7 @@ pub async fn set_profile_pin(
 /// Clear the current user's profile PIN.
 pub async fn clear_profile_pin(
     State(state): State<AppState>,
-    auth: crate::routes::AuthUser,
+    auth: crate::request_auth::AuthUser,
 ) -> impl IntoResponse {
     match repositories::users::clear_profile_pin(&state.pool, auth.user_id).await {
         Ok(_) => StatusCode::NO_CONTENT.into_response(),
@@ -476,7 +480,7 @@ pub async fn clear_profile_pin(
 /// Returns 204 on match, 401 on mismatch, 409 if no PIN is configured.
 pub async fn verify_profile_pin(
     State(state): State<AppState>,
-    auth: crate::routes::AuthUser,
+    auth: crate::request_auth::AuthUser,
     Json(payload): Json<ProfilePinRequest>,
 ) -> impl IntoResponse {
     let hash = match repositories::users::get_profile_pin_hash(&state.pool, auth.user_id).await {

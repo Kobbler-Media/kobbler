@@ -4,8 +4,8 @@
 
 use crate::common::stremio_mock::*;
 use crate::common::*;
-use api::jobs::handlers::StremioSyncHandler;
-use api::jobs::worker::JobHandler;
+use api::jobs::handlers::stremio_sync::StremioSyncHandler;
+use api::queue::worker::JobHandler;
 use reqwest::StatusCode;
 use serde_json::{Value, json};
 use std::collections::BTreeSet;

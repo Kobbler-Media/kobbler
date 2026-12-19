@@ -4,7 +4,7 @@
 //! using conventional filenames (poster.jpg, fanart.jpg, cover.jpg, etc.).
 //! Does not overwrite existing files.
 
-use crate::jobs::worker::JobHandler;
+use crate::queue::worker::JobHandler;
 use crate::queue::{JobError, JobResult};
 use crate::sidecar::images as sidecar_images;
 use async_trait::async_trait;

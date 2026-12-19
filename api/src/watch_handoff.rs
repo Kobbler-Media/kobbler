@@ -14,7 +14,7 @@
 //! In memory only: a restart forgets the last device, and the cost of that is a prompt
 //! not offered, never a position lost.
 
-use crate::AppState;
+use crate::state::AppState;
 use crate::watch_completion::PlaybackExtent;
 use kobbler_core::events::LibraryEvent;
 use kobbler_core::events::{HandoffEpisode, WatchProgress};

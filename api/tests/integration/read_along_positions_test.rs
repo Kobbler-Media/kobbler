@@ -1,8 +1,8 @@
 use std::sync::Arc;
 
 use crate::common::*;
-use api::jobs::handlers::EbookExtractHandler;
-use api::jobs::worker::JobHandler;
+use api::jobs::handlers::ebook_extract::EbookExtractHandler;
+use api::queue::worker::JobHandler;
 use kobbler_db::repositories::cross_format_sync;
 use kobbler_db::repositories::cross_format_sync::SyncPointInput;
 use serde_json::{Value, json};
@@ -246,7 +246,7 @@ async fn the_boot_sweep_re_extracts_only_books_with_legacy_positions() {
     segment(&server, legacy, "/6/2!/4/2").await;
     segment(&server, current, "epubcfi(/6/2!/4/4/1:0)").await;
 
-    api::jobs::handlers::ReaderPackHandler::new(
+    api::jobs::handlers::reader_pack::ReaderPackHandler::new(
         server.pool.clone(),
         server.storage_root(),
         server.nats_publisher.clone(),

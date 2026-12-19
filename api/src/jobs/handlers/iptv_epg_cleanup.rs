@@ -3,7 +3,7 @@
 //! Scheduled job (every 6 hours) that prunes expired EPG entries older
 //! than 1 day.
 
-use crate::jobs::worker::JobHandler;
+use crate::queue::worker::JobHandler;
 use crate::queue::{JobError, JobResult};
 use async_trait::async_trait;
 use kobbler_db::repositories::iptv_epg;

@@ -1,7 +1,7 @@
 #![recursion_limit = "512"]
 
 use api::admin_bootstrap::{self, Bootstrapped};
-use api::kobo_handler::{DatabaseLogger, KobblerHandler};
+use api::routes::kobo_handler::{DatabaseLogger, KobblerHandler};
 use api::search::{SearchBackend, SearchBackendChoice, SqlFallbackBackend};
 use api::watchdog::{self, IncidentLog, PollTracker, Watchdog};
 use api::watcher::{WatcherConfig, WatcherService};
@@ -338,7 +338,7 @@ async fn run(tracker: Arc<PollTracker>) {
         let state = state.clone();
         tokio::spawn(async move {
             let runtime = state.runtime_config.get().await;
-            let root = api::livetv::live_session::buffer_root(&state.config, &runtime);
+            let root = api::live_sessions::livetv::buffer_root(&state.config, &runtime);
             if let Err(e) = tokio::fs::create_dir_all(&root).await {
                 error!("Live TV buffer root {} is unusable: {e}", root.display());
                 return;
@@ -352,7 +352,7 @@ async fn run(tracker: Arc<PollTracker>) {
             if let Err(e) = api::livetv::recorder::reconcile_on_boot(&state.pool, publisher).await {
                 error!("Live TV recording reconcile failed: {e}");
             }
-            api::livetv::live_session::spawn_sweeper(state);
+            api::live_sessions::livetv::spawn_sweeper(state);
         });
     }
 
@@ -629,7 +629,7 @@ async fn run(tracker: Arc<PollTracker>) {
                             )),
                             _ => None,
                         });
-                        api::routes::library::helpers::record_activity(
+                        api::activity::record_activity(
                             &pool_clone,
                             kind,
                             entity_type.as_deref(),
@@ -638,7 +638,7 @@ async fn run(tracker: Arc<PollTracker>) {
                             None,
                             image_url.as_deref(),
                             url.as_deref(),
-                            api::routes::library::helpers::requester_of(
+                            api::activity::requester_of(
                                 &pool_clone,
                                 translated.entity_id,
                             )
@@ -766,7 +766,7 @@ async fn run(tracker: Arc<PollTracker>) {
         let reaper_state = state.clone();
         tokio::spawn(async move {
             let mut interval = tokio::time::interval(std::time::Duration::from_secs(30));
-            let max_idle_vod = api::streaming::persist::VOD_IDLE_TTL;
+            let max_idle_vod = api::playback::persist::VOD_IDLE_TTL;
             let max_idle_live = std::time::Duration::from_secs(30); // 30s for IPTV live
             let max_download_idle = std::time::Duration::from_secs(300); // 5 min for debrid downloads
             loop {
@@ -775,11 +775,11 @@ async fn run(tracker: Arc<PollTracker>) {
                 // Clean up stale provider connection counters
                 api::iptv::provider_tracker::cleanup_stale();
 
-                api::routes::admin::stream_prewarm::sweep(&reaper_state).await;
+                api::playback::stream_prewarm::sweep(&reaper_state).await;
 
-                api::routes::admin::session_restore::park_idle(
+                api::playback::session_restore::park_idle(
                     &reaper_state,
-                    api::streaming::persist::TRANSCODE_IDLE,
+                    api::playback::persist::TRANSCODE_IDLE,
                 )
                 .await;
 
@@ -844,7 +844,7 @@ async fn run(tracker: Arc<PollTracker>) {
                         let dir = session.segment_dir().to_path_buf();
                         session.kill_all_transcodes().await;
                         // Enqueue background cleanup job
-                        let payload = api::jobs::handlers::SessionCleanupPayload {
+                        let payload = api::queue::payloads::SessionCleanupPayload {
                             dir: dir.to_string_lossy().to_string(),
                         };
                         let context =
@@ -872,7 +872,7 @@ async fn run(tracker: Arc<PollTracker>) {
         info!("Playback session reaper started");
     }
 
-    tokio::spawn(api::streaming::persist::run_snapshots(state.clone()));
+    tokio::spawn(api::playback::persist::run_snapshots(state.clone()));
     {
         // A restart's sessions are rebuilt from their last snapshot; take one on the way out
         // so it is the position the player was at, not up to a snapshot interval before.
@@ -887,7 +887,7 @@ async fn run(tracker: Arc<PollTracker>) {
                 _ = term.recv() => {}
                 _ = tokio::signal::ctrl_c() => {}
             }
-            api::streaming::persist::flush(&state).await;
+            api::playback::persist::flush(&state).await;
             info!("Saved playback sessions, exiting");
             std::process::exit(0);
         });

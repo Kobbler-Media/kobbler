@@ -41,9 +41,9 @@
 use std::path::Path;
 
 use super::media_analyze_backfill::{BackfillEnqueue, enqueue_media_analyze};
-use crate::jobs::worker::JobHandler;
 use crate::media_cache::episode_cache::read_manifest;
 use crate::media_cache::integrity::{MIN_SAMPLE_SIZE, count_zero_blocks};
+use crate::queue::worker::JobHandler;
 use crate::queue::{JobError, JobResult};
 use async_trait::async_trait;
 use kobbler_core::runtime_config::RuntimeConfigManager;

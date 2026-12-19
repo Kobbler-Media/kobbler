@@ -12,7 +12,7 @@ use uuid::Uuid;
 use super::{speaking, voice_for};
 use crate::book_cast::page::{self, Book};
 use crate::book_cast::quotes;
-use crate::routes::admin::tts::preset_clip_path;
+use crate::speech::preset_clip_path;
 use crate::tts::timeline::{Passage, Route, Voice};
 use crate::tts::{self, TtsBackend};
 use kobbler_db::repositories::book_cast_vetting as vetting;

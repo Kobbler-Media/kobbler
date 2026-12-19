@@ -9,7 +9,7 @@
 //! 2. No `kobload_ingest` job is currently running (checked AFTER scanning,
 //!    so a job that starts between scan and check will block deletion)
 
-use crate::jobs::worker::JobHandler;
+use crate::queue::worker::JobHandler;
 use crate::queue::{JobError, JobResult};
 use async_trait::async_trait;
 use kobbler_db::repositories::media_roots;

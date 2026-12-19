@@ -11,7 +11,7 @@ use tracing::warn;
 use uuid::Uuid;
 
 use crate::book_cast_vetting::speaking;
-use crate::routes::admin::tts::preset_clip_path;
+use crate::speech::preset_clip_path;
 use crate::tts::timeline::Voice;
 use crate::tts::{self, TtsBackend};
 use kobbler_db::repositories::user_voice_presets::UserVoicePreset;

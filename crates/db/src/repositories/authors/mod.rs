@@ -8,14 +8,14 @@ mod crud;
 mod queries;
 
 // Re-export all CRUD operations
-pub use crate::repositories::authors::crud::{
+pub use crud::{
     AuthorRefreshInput, apply_metadata, bump_next_refresh, clear_book_authors, copy_book_links,
     delete, delete_orphaned, get_or_create, get_or_create_by_name, link_book, merge_identifiers,
     refresh_metadata, rename, set_auto_want_mode, unlink_all_books, update_metadata, upsert,
 };
 
 // Re-export query operations
-pub use crate::repositories::authors::queries::{
+pub use queries::{
     AuthorEnrichInfo, AuthorListFilter, AuthorSummaryRow, AuthorSyncInfo, SeriesWant,
     count_with_filters, find_by_name, get_book_author_ids, get_book_author_names, get_book_ids,
     get_by_id, get_first_for_book, get_for_enrich, get_image_url, get_name, get_series_want,

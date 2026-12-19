@@ -1,5 +1,5 @@
 use crate::common::*;
-use api::livetv::live_session;
+use api::live_sessions::livetv as live_session;
 use api::livetv::tuner_lease::{self, HolderKind, LeaseRequest, TunerLeases};
 use kobbler_db::repositories::{livetv_channels, livetv_tuners};
 use reqwest::StatusCode;

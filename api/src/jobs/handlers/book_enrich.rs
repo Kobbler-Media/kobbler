@@ -7,8 +7,8 @@
 //! Enqueued by media_root_match (on auto-add) and media_root_enrich (catch-up).
 
 use crate::convert::EbookMeta;
-use crate::jobs::worker::JobHandler;
 use crate::metadata::{MetadataQuery, ProviderRegistry};
+use crate::queue::worker::JobHandler;
 use crate::queue::{JobError, JobResult};
 use crate::sidecar::images::DiscoveredImage;
 use kobbler_db::images;

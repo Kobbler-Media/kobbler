@@ -13,10 +13,11 @@ use std::path::PathBuf;
 use time::OffsetDateTime;
 use uuid::Uuid;
 
-use crate::AppState;
-use crate::livetv::live_session::{self, SessionError};
+use crate::live_sessions::livetv as live_session;
+use crate::live_sessions::livetv::SessionError;
 use crate::livetv::tuner_lease::LeaseInfo;
-use crate::routes::{AuthUser, PlaybackAuth};
+use crate::request_auth::{AuthUser, PlaybackAuth};
+use crate::state::AppState;
 use crate::streaming::decision::ClientCapabilities;
 use kobbler_core::events::LibraryEvent;
 use kobbler_db::repositories::{

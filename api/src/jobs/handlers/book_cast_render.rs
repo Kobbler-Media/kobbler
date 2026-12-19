@@ -17,15 +17,15 @@ use tokio_util::sync::CancellationToken;
 use tracing::{info, warn};
 use uuid::Uuid;
 
-use crate::AppState;
 use crate::book_cast_render::casting::{Casting, CastingError};
 use crate::book_cast_render::fingerprint;
 use crate::book_cast_render::{
     Rendered, chapter, chapter_file, m4b, script, status, unapproved, work_dir,
 };
 use crate::book_cast_vetting::voice_for;
-use crate::jobs::worker::JobHandler;
+use crate::queue::worker::JobHandler;
 use crate::queue::{JobError, JobResult};
+use crate::state::AppState;
 use crate::tts::timeline::{Passage, Plan, Route};
 use crate::tts::{self, TtsBackend};
 use crate::watcher::{FileMode, IngestOptions};

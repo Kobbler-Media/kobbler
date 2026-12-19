@@ -5,8 +5,8 @@
 //! 2. Evict LRU files if total cache exceeds size limit
 //! 3. Forget evicted files on every session that pointed at them
 
-use crate::jobs::worker::JobHandler;
 use crate::queue::JobResult;
+use crate::queue::worker::JobHandler;
 use async_trait::async_trait;
 use kobbler_db::repositories::debrid_cache_files as cache_files;
 use serde_json::Value;
@@ -46,7 +46,7 @@ pub(crate) async fn remove_cache_entry(file_path: &str) -> bool {
     }
     // The sidecar carries probe results for *this* file. Left behind, it is
     // trusted verbatim if the same release is downloaded again later.
-    let sidecar = crate::routes::admin::debrid_stream::probe_sidecar_path(path);
+    let sidecar = crate::playback::debrid_stream::probe_sidecar_path(path);
     if let Err(e) = tokio::fs::remove_file(&sidecar).await
         && e.kind() != std::io::ErrorKind::NotFound
     {

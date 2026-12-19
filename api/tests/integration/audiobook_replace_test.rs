@@ -3,7 +3,7 @@
 
 use crate::common::audiobooks::*;
 use crate::common::*;
-use api::jobs::handlers::BookWantHandler;
+use api::jobs::handlers::book_want::BookWantHandler;
 use reqwest::StatusCode;
 use serde_json::{Value, json};
 use std::path::PathBuf;

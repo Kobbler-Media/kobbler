@@ -498,9 +498,9 @@ async fn agg_library_season(server: &TestServer) -> Vec<Uuid> {
         );
         files.push(file_id);
     }
-    use api::jobs::worker::JobHandler;
+    use api::queue::worker::JobHandler;
     let (library_events, _) = tokio::sync::broadcast::channel(16);
-    api::jobs::handlers::SkipDetectHandler::new(
+    api::jobs::handlers::skip_detect::SkipDetectHandler::new(
         server.pool.clone(),
         server.nats_publisher.clone(),
         server.runtime_config.clone(),
@@ -716,7 +716,7 @@ async fn chapter_agreement(server: &TestServer, column: &str, id: Uuid) -> Vec<O
 /// or a debrid download: an "End Credits" chapter where the picture fades out agrees.
 #[tokio::test]
 async fn a_movies_chapters_weigh_in_on_its_credits_in_the_library_and_from_debrid() {
-    use api::jobs::worker::JobHandler;
+    use api::queue::worker::JobHandler;
     use kobbler_db::repositories::{movie_files, video_chapters};
     let server = TestServer::start_api_only().await;
     analysis_off(&server).await;
@@ -764,7 +764,7 @@ async fn a_movies_chapters_weigh_in_on_its_credits_in_the_library_and_from_debri
         &MediaKind::Movie { movie_id: movie },
     ));
     let (library_events, _) = tokio::sync::broadcast::channel(16);
-    api::jobs::handlers::SkipDetectHandler::new(
+    api::jobs::handlers::skip_detect::SkipDetectHandler::new(
         server.pool.clone(),
         server.nats_publisher.clone(),
         server.runtime_config.clone(),

@@ -247,7 +247,7 @@ pub async fn build_sync_response(
         error!(error = %e, device_id = %device.device_id, "failed to record sync event");
     }
     let subtitle = format!("{} item{} synced", count, if count == 1 { "" } else { "s" });
-    crate::routes::library::helpers::record_activity(
+    crate::activity::record_activity(
         pool,
         "synced",
         Some("device"),

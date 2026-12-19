@@ -1,7 +1,7 @@
-use crate::AppState;
-use crate::jobs::worker::JobHandler;
 use crate::livetv::{recorder, retention};
 use crate::queue::JobResult;
+use crate::queue::worker::JobHandler;
+use crate::state::AppState;
 use async_trait::async_trait;
 use kobbler_db::repositories::{
     livetv_ad_fingerprints, livetv_recordings, movie_files, tv_episode_files,

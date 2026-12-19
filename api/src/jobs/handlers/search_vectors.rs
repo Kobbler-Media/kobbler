@@ -21,7 +21,7 @@ use tracing::{info, warn};
 use uuid::Uuid;
 
 use crate::embedding::{EMBED_MODEL, EmbedTask, EmbeddingClient};
-use crate::jobs::worker::JobHandler;
+use crate::queue::worker::JobHandler;
 use crate::queue::{JobError, JobResult};
 use crate::search::{self, SearchBackend, semantic};
 use kobbler_core::runtime_config::RuntimeConfigManager;

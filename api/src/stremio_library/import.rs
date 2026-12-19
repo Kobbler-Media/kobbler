@@ -4,8 +4,8 @@ use sqlx::PgPool;
 use tracing::warn;
 use uuid::Uuid;
 
-use crate::jobs::handlers::movie_enrich::enrich_movie;
-use crate::jobs::handlers::tv_show_enrich::enrich_tv_show;
+use crate::enrich::movie::enrich_movie;
+use crate::enrich::tv_show::enrich_tv_show;
 use kobbler_db::images::{ImageEntry, ImageMap};
 use kobbler_db::repositories::stremio_history;
 use kobbler_db::repositories::stremio_history::PendingImport;

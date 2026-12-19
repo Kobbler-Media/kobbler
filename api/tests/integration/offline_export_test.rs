@@ -1,5 +1,6 @@
 use crate::common::*;
-use api::jobs::handlers::{OfflineExportGcHandler, OfflineExportHandler};
+use api::jobs::handlers::offline_export::OfflineExportHandler;
+use api::jobs::handlers::offline_export_gc::OfflineExportGcHandler;
 use api::streaming::offline_export::export_dir;
 use kobbler_db::repositories::{movie_files, offline_exports};
 use reqwest::StatusCode;

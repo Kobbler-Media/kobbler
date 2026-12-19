@@ -3,8 +3,8 @@
 use axum::{Json, extract::State, http::StatusCode, response::IntoResponse};
 use serde::Deserialize;
 
-use crate::AppState;
-use crate::routes::AuthUser;
+use crate::request_auth::AuthUser;
+use crate::state::AppState;
 use kobbler_db::repositories::search_recents;
 
 /// GET /api/v1/admin/recents — list recent items for the authenticated user.

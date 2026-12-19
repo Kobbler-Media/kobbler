@@ -771,7 +771,8 @@ async fn test_status_progression_through_ingesting() {
 
     // Process the ingest job in a background task so we can observe status mid-flight
     let pool_clone = server.pool.clone();
-    let handler = api::jobs::handlers::KobloadIngestHandler::new(server.app_state.clone());
+    let handler =
+        api::jobs::handlers::kobload_ingest::KobloadIngestHandler::new(server.app_state.clone());
     let handle = tokio::spawn(async move {
         let rows: Vec<(Uuid, serde_json::Value)> = sqlx::query_as(
             "SELECT id, payload FROM job_status WHERE job_type = 'kobload_ingest' AND status = 'pending'",
@@ -780,7 +781,7 @@ async fn test_status_progression_through_ingesting() {
         .await
         .unwrap();
         for (job_id, payload) in rows {
-            use api::jobs::worker::JobHandler;
+            use api::queue::worker::JobHandler;
             let _ = handler
                 .execute(job_id, payload, tokio_util::sync::CancellationToken::new())
                 .await;
@@ -917,7 +918,7 @@ async fn ingest_report(
         return reports.join(",");
     }
 
-    use api::jobs::worker::JobHandler;
+    use api::queue::worker::JobHandler;
     use futures::StreamExt;
     let url = std::env::var("NATS_URL_TEST").unwrap_or_else(|_| "nats://localhost:4223".into());
     let nats = nats_jobs::NatsClient::connect(&nats_jobs::NatsConfig::new(&url, "ingest-report"))
@@ -928,7 +929,7 @@ async fn ingest_report(
         .subscribe("events.ingest.result")
         .await
         .unwrap();
-    api::jobs::handlers::KobloadIngestHandler::new(server.app_state.clone())
+    api::jobs::handlers::kobload_ingest::KobloadIngestHandler::new(server.app_state.clone())
         .execute(
             Uuid::now_v7(),
             json!({ "request": request, "response_mode": "nats" }),

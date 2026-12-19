@@ -9,8 +9,8 @@
 //!
 //! Optionally chains to orphan_cleanup for filesystem cleanup.
 
-use crate::jobs::worker::JobHandler;
 use crate::queue as jobs;
+use crate::queue::worker::JobHandler;
 use crate::queue::{JobContext, JobError, JobResult};
 use crate::search::SearchBackend;
 use async_trait::async_trait;

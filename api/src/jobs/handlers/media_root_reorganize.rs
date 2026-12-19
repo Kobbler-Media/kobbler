@@ -5,7 +5,7 @@
 //! and renames the file on disk + updates the DB if it differs.
 //! Optionally also processes review/ambiguous files using their top match candidate.
 
-use crate::jobs::worker::JobHandler;
+use crate::queue::worker::JobHandler;
 use crate::queue::{JobError, JobResult};
 use async_trait::async_trait;
 use kobbler_db::media_root_naming;

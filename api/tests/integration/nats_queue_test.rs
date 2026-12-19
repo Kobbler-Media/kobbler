@@ -9,7 +9,7 @@
 //! when tests run in parallel.
 
 use crate::common::*;
-use api::jobs::handlers::BookWantHandler;
+use api::jobs::handlers::book_want::BookWantHandler;
 use nats_jobs::{JobStatusDb, WorkerConfig};
 use serde_json::{Value, json};
 use tokio::sync::watch;
@@ -50,16 +50,16 @@ async fn wait_for_job_terminal(
 }
 
 /// Adapter matching the pattern in api/src/nats.rs for registering kobbler handlers.
-struct KobblerHandlerAdapter<H: api::jobs::worker::JobHandler>(H);
+struct KobblerHandlerAdapter<H: api::queue::worker::JobHandler>(H);
 
-impl<H: api::jobs::worker::JobHandler + 'static> KobblerHandlerAdapter<H> {
+impl<H: api::queue::worker::JobHandler + 'static> KobblerHandlerAdapter<H> {
     fn new(handler: H) -> Self {
         Self(handler)
     }
 }
 
 #[async_trait::async_trait]
-impl<H: api::jobs::worker::JobHandler + 'static> nats_jobs::JobHandler
+impl<H: api::queue::worker::JobHandler + 'static> nats_jobs::JobHandler
     for KobblerHandlerAdapter<H>
 {
     fn job_type(&self) -> &'static str {

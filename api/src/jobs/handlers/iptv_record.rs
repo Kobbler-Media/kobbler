@@ -9,12 +9,12 @@
 use std::path::{Path, PathBuf};
 
 use crate::iptv::health;
-use crate::iptv::live_session::is_connection_limit_error;
 use crate::iptv::provider_tracker;
 use crate::iptv::recording::{RecordingConfig, start_recording};
 use crate::iptv::xtream::XtreamClient;
-use crate::jobs::worker::JobHandler;
+use crate::live_sessions::iptv::is_connection_limit_error;
 use crate::media_cache::analyze::{AnalyzeInputs, run_analysis};
+use crate::queue::worker::JobHandler;
 use crate::queue::{JobError, JobResult};
 use async_trait::async_trait;
 use kobbler_db::repositories::{iptv_providers, iptv_recordings, iptv_sources};

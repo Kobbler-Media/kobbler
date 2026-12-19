@@ -5,7 +5,7 @@
 //! `tv_shows::list_due_for_refresh` (a league that wants something is due every
 //! run, since its fixtures move).
 
-use crate::jobs::worker::JobHandler;
+use crate::queue::worker::JobHandler;
 use crate::queue::{JobError, JobResult};
 use crate::video_metadata::VideoProviderRegistry;
 use async_trait::async_trait;

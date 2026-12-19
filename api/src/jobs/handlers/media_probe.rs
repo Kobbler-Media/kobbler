@@ -5,7 +5,7 @@
 //! enqueues a media_extract job for heavy I/O work (keyframes + subtitles).
 
 use crate::ffmpeg::{persist, probe};
-use crate::jobs::worker::JobHandler;
+use crate::queue::worker::JobHandler;
 use crate::queue::{JobError, JobResult};
 use async_trait::async_trait;
 use kobbler_core::runtime_config::RuntimeConfigManager;
@@ -21,8 +21,8 @@ use tokio_util::sync::CancellationToken;
 use tracing::{info, warn};
 use uuid::Uuid;
 
-use super::media_analyze::MediaAnalyzePayload;
 use super::media_extract::MediaExtractPayload;
+use crate::queue::payloads::MediaAnalyzePayload;
 
 /// Payload for media_probe jobs.
 #[derive(Debug, Deserialize, Serialize)]

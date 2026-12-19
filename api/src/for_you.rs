@@ -10,10 +10,8 @@ use sqlx::PgPool;
 use time::OffsetDateTime;
 use uuid::Uuid;
 
-use crate::jobs::handlers::discover_sync::{
-    DiscoverItem, movie_to_discover_item, tv_to_discover_item,
-};
-use crate::routes::admin::discover::{DiscoverItemWithStatus, attach_status};
+use crate::discover_items::{DiscoverItem, movie_to_discover_item, tv_to_discover_item};
+use crate::discover_items::{DiscoverItemWithStatus, attach_status};
 use crate::video_metadata::tmdb::{TmdbProvider, TmdbRelation};
 use kobbler_db::repositories;
 use kobbler_db::repositories::metadata_cache;

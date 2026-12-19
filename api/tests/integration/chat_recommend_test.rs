@@ -12,10 +12,10 @@
 //! Meili and the embedding service are wiremocks. No LLM, no GPU.
 
 use crate::common::*;
-use api::AppState;
 use api::chatbot::tools::dispatch::{self, Ctx};
 use api::chatbot::tools::read::ToolOutcome;
-use api::routes::AuthUser;
+use api::request_auth::AuthUser;
+use api::state::AppState;
 use kobbler_db::repositories::chat_sessions;
 use kobbler_db::repositories::chat_sessions::NewSession;
 use reqwest::StatusCode;

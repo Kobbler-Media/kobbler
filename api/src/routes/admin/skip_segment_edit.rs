@@ -14,9 +14,9 @@ use serde::Deserialize;
 use serde_json::json;
 use uuid::Uuid;
 
-use crate::AppState;
-use crate::routes::AuthUser;
-use crate::routes::admin::streaming::load_skip_segments;
+use crate::playback::streaming::load_skip_segments;
+use crate::request_auth::AuthUser;
+use crate::state::AppState;
 use kobbler_core::events::LibraryEvent;
 use kobbler_db::media_types::MediaType;
 use kobbler_db::repositories::{

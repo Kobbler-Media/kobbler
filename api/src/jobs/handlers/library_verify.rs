@@ -13,7 +13,7 @@ use tokio_util::sync::CancellationToken;
 use tracing::{info, warn};
 use uuid::Uuid;
 
-use crate::jobs::worker::JobHandler;
+use crate::queue::worker::JobHandler;
 use crate::queue::{JobError, JobEvent, JobResult, update_progress};
 use crate::wanted::verify::{Expected, Inspector, Verdict, inspect, judge};
 use kobbler_core::runtime_config::RuntimeConfigManager;

@@ -5,7 +5,7 @@
 //! scores are updated during playback (passive tracking).
 
 use crate::iptv::health;
-use crate::jobs::worker::JobHandler;
+use crate::queue::worker::JobHandler;
 use crate::queue::{JobError, JobResult};
 use async_trait::async_trait;
 use serde_json::{Value, json};

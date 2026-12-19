@@ -3,7 +3,7 @@
 //! Fetches all books in a series from the tracking provider and creates/updates
 //! book records for discovery.
 
-use crate::jobs::worker::JobHandler;
+use crate::queue::worker::JobHandler;
 use crate::queue::{JobError, JobResult};
 use crate::tracking::{CachedAuthorProvider, reconcile};
 use async_trait::async_trait;

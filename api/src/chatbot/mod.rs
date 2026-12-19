@@ -1,8 +1,9 @@
 pub mod e2e;
 pub mod events;
+pub mod http;
 pub mod identity;
 pub mod inbound;
-pub mod llm;
+pub mod jobs;
 pub mod logs;
 pub mod memory;
 pub mod prompt;

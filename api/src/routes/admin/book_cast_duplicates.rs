@@ -11,9 +11,9 @@ use serde_json::json;
 use uuid::Uuid;
 
 use super::book_cast::{fail, internal, vetting_cast};
-use crate::AppState;
 use crate::book_cast::duplicates;
-use crate::routes::AuthUser;
+use crate::request_auth::AuthUser;
+use crate::state::AppState;
 use kobbler_db::repositories::book_cast_triage as triage;
 use kobbler_db::repositories::book_cast_vetting as vetting;
 use kobbler_db::repositories::book_casts;

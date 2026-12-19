@@ -4,7 +4,7 @@
 //! metadata.opf) for entities that don't already have them on disk. Delegates to the
 //! shared builders in `sidecar::write_back` for metadata construction and merge.
 
-use crate::jobs::worker::JobHandler;
+use crate::queue::worker::JobHandler;
 use crate::queue::{JobError, JobResult};
 use crate::sidecar::SidecarFormat;
 use crate::sidecar::write_back;

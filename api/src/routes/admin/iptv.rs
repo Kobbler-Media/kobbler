@@ -16,8 +16,8 @@ use time::OffsetDateTime;
 use tracing::{info, warn};
 use uuid::Uuid;
 
-use crate::AppState;
-use crate::routes::{AuthUser, PlaybackAuth};
+use crate::request_auth::{AuthUser, PlaybackAuth};
+use crate::state::AppState;
 use axum::http::header::{CACHE_CONTROL, CONTENT_TYPE};
 use kobbler_db::images;
 use kobbler_db::images::ImageType;
@@ -2594,7 +2594,7 @@ pub struct IptvSessionResponse {
     pub direct_url: Option<String>,
     pub duration_seconds: f64,
     pub subtitles: Vec<()>,
-    pub audio_tracks: Vec<crate::routes::admin::streaming::AudioTrackResponse>,
+    pub audio_tracks: Vec<crate::playback::streaming::AudioTrackResponse>,
 }
 
 pub async fn create_iptv_session(
@@ -2604,7 +2604,7 @@ pub async fn create_iptv_session(
 ) -> Result<impl IntoResponse, AppError> {
     let capabilities = input.capabilities.unwrap_or_default();
 
-    let result = crate::iptv::live_session::create_live_session(
+    let result = crate::live_sessions::iptv::create_live_session(
         &state.pool,
         &state,
         input.channel_id,
@@ -2618,7 +2618,7 @@ pub async fn create_iptv_session(
     let audio_tracks = result
         .audio_tracks
         .iter()
-        .map(|a| crate::routes::admin::streaming::audio_track_response(a, a.is_default, &[]))
+        .map(|a| crate::playback::streaming::audio_track_response(a, a.is_default, &[]))
         .collect();
 
     Ok(Json(IptvSessionResponse {

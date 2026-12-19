@@ -1,7 +1,7 @@
 use tracing::warn;
 use uuid::Uuid;
 
-use crate::routes::admin::tts::preset_clip_path;
+use crate::speech::preset_clip_path;
 use crate::tts::{self, TtsBackend};
 use kobbler_core::runtime_config::RuntimeConfigManager;
 

@@ -14,9 +14,9 @@ use uuid::Uuid;
 
 use std::collections::HashMap;
 
-use crate::AppState;
-use crate::kobo_handler::entity_scan;
-use crate::routes::AuthUser;
+use crate::request_auth::AuthUser;
+use crate::routes::kobo_handler::entity_scan;
+use crate::state::AppState;
 use kobbler_core::blob_storage::BlobStorage;
 use kobbler_db::repositories;
 

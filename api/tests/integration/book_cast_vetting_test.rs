@@ -6,7 +6,7 @@ use std::collections::HashMap;
 use std::sync::Arc;
 
 use crate::common::*;
-use api::jobs::handlers::EbookExtractHandler;
+use api::jobs::handlers::ebook_extract::EbookExtractHandler;
 use kobbler_db::repositories::book_casts;
 use kobbler_db::repositories::book_casts::{CastChapter, CastLine, CastState};
 use reqwest::StatusCode;

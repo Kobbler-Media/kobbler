@@ -25,7 +25,7 @@ async fn main() {
             std::process::exit(2);
         }
     };
-    let cfg = match api::chatbot::llm::resolve(&file.to_runtime_config()) {
+    let cfg = match api::llm::resolve(&file.to_runtime_config()) {
         Ok(c) => c,
         Err(e) => {
             eprintln!("chat LLM is not configured: {e}");

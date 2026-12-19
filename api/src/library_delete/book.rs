@@ -3,7 +3,7 @@ use std::path::{Path, PathBuf};
 use uuid::Uuid;
 
 use super::{FileFate, Outcome, files, record_deleted};
-use crate::AppState;
+use crate::state::AppState;
 use kobbler_core::events::LibraryEvent;
 use kobbler_db::repositories::storage_usage::LibraryKind;
 use kobbler_db::repositories::{

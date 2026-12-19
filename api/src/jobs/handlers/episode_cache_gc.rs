@@ -13,9 +13,9 @@ use std::collections::HashSet;
 use std::path::Path;
 use std::path::PathBuf;
 
-use crate::jobs::worker::JobHandler;
 use crate::media_cache::MIN_SUPPORTED_PIPELINE_VERSION;
 use crate::media_cache::episode_cache::{MediaKind, read_manifest};
+use crate::queue::worker::JobHandler;
 use crate::queue::{JobError, JobResult};
 use async_trait::async_trait;
 use serde_json::{Value, json};

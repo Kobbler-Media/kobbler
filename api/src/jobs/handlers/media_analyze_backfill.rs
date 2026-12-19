@@ -12,8 +12,8 @@
 //! suggests — trickplay and loudness are two of eight branches, the rest being
 //! what skip detection reads, and each `media_analyze` chains a `skip_detect`.
 
-use crate::jobs::worker::JobHandler;
 use crate::media_cache::PIPELINE_VERSION;
+use crate::queue::worker::JobHandler;
 use crate::queue::{JobError, JobResult};
 use async_trait::async_trait;
 use kobbler_core::runtime_config::RuntimeConfigManager;
@@ -33,8 +33,8 @@ use tokio_util::sync::CancellationToken;
 use tracing::info;
 use uuid::Uuid;
 
-use super::media_analyze::MediaAnalyzePayload;
 use super::track_loudness_fill::{JOB_TYPE as LOUDNESS_JOB, TrackLoudnessFillPayload};
+use crate::queue::payloads::MediaAnalyzePayload;
 
 #[derive(Debug, Default, Deserialize)]
 pub struct MediaAnalyzeBackfillPayload {

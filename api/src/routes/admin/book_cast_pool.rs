@@ -12,8 +12,8 @@ use uuid::Uuid;
 
 use super::book_cast::{fail, internal, vetting_cast};
 use super::book_cast_voices::reseed;
-use crate::AppState;
-use crate::routes::AuthUser;
+use crate::request_auth::AuthUser;
+use crate::state::AppState;
 use kobbler_db::cast_rules::pool;
 use kobbler_db::repositories::RepositoryError;
 use kobbler_db::repositories::book_cast_pool;

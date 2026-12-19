@@ -4,7 +4,7 @@
 //! against a media root's path and creates missing `media_root_files` entries
 //! directly as 'added', bypassing the scan→interpret→match pipeline.
 
-use crate::jobs::worker::JobHandler;
+use crate::queue::worker::JobHandler;
 use crate::queue::{JobError, JobResult};
 use async_trait::async_trait;
 use kobbler_db::repositories::{media_root_files, media_roots};

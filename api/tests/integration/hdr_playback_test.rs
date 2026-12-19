@@ -7,7 +7,7 @@ use crate::common::debrid_rig::*;
 use crate::common::debrid_upstream::UpstreamPlan;
 use crate::common::iptv_rig::iptv_channel;
 use crate::common::*;
-use api::jobs::handlers::OfflineExportHandler;
+use api::jobs::handlers::offline_export::OfflineExportHandler;
 use api::streaming::offline_export::export_file;
 use kobbler_db::repositories::{movie_files, tv_episode_files};
 use serde_json::{Value, json};

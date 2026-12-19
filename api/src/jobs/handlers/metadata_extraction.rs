@@ -4,7 +4,7 @@
 //! Provides progress tracking for the UI to show "30/282 complete, 5 errors".
 
 use crate::convert::EbookMeta;
-use crate::jobs::worker::JobHandler;
+use crate::queue::worker::JobHandler;
 use crate::queue::{JobError, JobEvent, update_progress};
 use async_trait::async_trait;
 use kobbler_core::runtime_config::RuntimeConfigManager;

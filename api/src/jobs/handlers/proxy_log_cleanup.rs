@@ -2,7 +2,7 @@
 //!
 //! Cleans up old proxy logs and their associated blob files based on retention settings.
 
-use crate::jobs::worker::JobHandler;
+use crate::queue::worker::JobHandler;
 use crate::queue::{JobError, JobResult};
 use async_trait::async_trait;
 use kobbler_core::blob_storage::BlobStorage;

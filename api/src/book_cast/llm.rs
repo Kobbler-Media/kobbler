@@ -5,7 +5,8 @@ use serde_json::{Value, json};
 use tokio_util::sync::CancellationToken;
 use tracing::warn;
 
-use crate::chatbot::llm::{self, ChatMessage, LlmConfig, ThinkingLevel};
+use crate::llm;
+use crate::llm::{ChatMessage, LlmConfig, ThinkingLevel};
 use kobbler_core::runtime_config::RuntimeConfig;
 
 #[derive(Debug, thiserror::Error)]

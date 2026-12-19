@@ -11,10 +11,10 @@ use std::collections::{HashMap, HashSet};
 use tracing::{info, warn};
 use uuid::Uuid;
 
-use crate::AppState;
 use crate::queue as jobs;
 use crate::queue::JobContext;
-use crate::routes::AuthUser;
+use crate::request_auth::AuthUser;
+use crate::state::AppState;
 use kobbler_core::runtime_config::RuntimeConfigUpdate;
 use kobbler_db::repositories::{media_root_files, movies, tv_shows};
 

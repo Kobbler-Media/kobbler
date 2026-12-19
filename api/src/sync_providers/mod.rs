@@ -3,6 +3,7 @@
 //! This module provides a trait-based system for syncing reading activity
 //! to external services like Hardcover, StoryGraph, etc.
 
+pub mod enqueue;
 pub mod hardcover;
 pub mod types;
 

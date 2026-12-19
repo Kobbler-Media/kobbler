@@ -8,7 +8,7 @@ use crate::debrid_outcomes_test::{
     SessionSeed, admin_id, insert_session, kobload_server, mount_search, option, outcome_path,
     requests_to,
 };
-use api::jobs::handlers::DebridPrewarmHandler;
+use api::jobs::handlers::debrid_prewarm::DebridPrewarmHandler;
 use reqwest::StatusCode;
 use serde_json::json;
 use uuid::Uuid;

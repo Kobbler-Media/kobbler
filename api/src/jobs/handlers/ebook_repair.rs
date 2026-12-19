@@ -41,7 +41,7 @@
 //! their place in the book, so it happens when someone asks for it.
 
 use crate::convert::{ConversionPipeline, conversion_regressed, epub_defects};
-use crate::jobs::worker::JobHandler;
+use crate::queue::worker::JobHandler;
 use crate::queue::{JobContext, JobError, JobResult};
 use async_trait::async_trait;
 use kobbler_db::repositories::{book_files, books, ebook_segments, media_root_files};

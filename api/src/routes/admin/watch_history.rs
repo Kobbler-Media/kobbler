@@ -12,8 +12,8 @@ use serde_json::json;
 use time::OffsetDateTime;
 use uuid::Uuid;
 
-use crate::AppState;
-use crate::routes::AuthUser;
+use crate::request_auth::AuthUser;
+use crate::state::AppState;
 use kobbler_db::images::{ImageMap, endpoint_url};
 use kobbler_db::repositories::{movie_watch_states, tv_watch_states, watch_history};
 

@@ -9,10 +9,10 @@ use serde::Deserialize;
 use serde_json::json;
 use uuid::Uuid;
 
-use crate::AppState;
 use crate::plex_sync::client::{PlexError, PlexServer, PlexTv};
 use crate::plex_sync::sync::client_id;
-use crate::routes::AuthUser;
+use crate::request_auth::AuthUser;
+use crate::state::AppState;
 use kobbler_db::repositories::plex_sync;
 
 /// The owner's account on their own server is always 1; Home users keep their plex.tv id.

@@ -13,7 +13,7 @@ mod show;
 use serde::Serialize;
 use uuid::Uuid;
 
-use crate::AppState;
+use crate::state::AppState;
 use kobbler_db::repositories::storage_usage::LibraryKind;
 
 pub use book::is_stored_by_kobbler;
@@ -68,7 +68,7 @@ pub async fn delete_title(
 }
 
 async fn record_deleted(state: &AppState, user_id: Uuid, entity_type: &str, id: Uuid, title: &str) {
-    crate::routes::library::helpers::record_activity(
+    crate::activity::record_activity(
         &state.pool,
         "deleted",
         Some(entity_type),

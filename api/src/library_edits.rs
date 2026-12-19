@@ -10,8 +10,8 @@ use axum::{
     response::{IntoResponse, Response},
 };
 
-use crate::AppState;
-use crate::routes::{extract_bearer, extract_session_cookie, require_auth_token};
+use crate::request_auth::{extract_bearer, extract_session_cookie, require_auth_token};
+use crate::state::AppState;
 
 const LIBRARY_PREFIXES: &[&str] = &[
     "/api/v1/admin/movies",

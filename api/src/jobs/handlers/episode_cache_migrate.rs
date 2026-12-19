@@ -21,10 +21,10 @@
 
 use std::path::{Path, PathBuf};
 
-use crate::jobs::worker::JobHandler;
 use crate::media_cache::episode_cache::{MediaKind, episode_cache_dir};
 use crate::media_cache::writers::{Manifest, write_manifest_at};
 use crate::media_cache::{Branch, sidecar_filename};
+use crate::queue::worker::JobHandler;
 use crate::queue::{JobError, JobResult};
 use async_trait::async_trait;
 use chrono::Utc;

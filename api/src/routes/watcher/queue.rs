@@ -1,7 +1,7 @@
 //! Ingest queue CRUD and approve/reject operations.
 
-use crate::AppState;
-use crate::routes::AuthUser;
+use crate::request_auth::AuthUser;
+use crate::state::AppState;
 use crate::watcher::{FileMode, IngestEntitlements, IngestOptions, process_queue_item};
 use axum::{
     Json as AxumJson,

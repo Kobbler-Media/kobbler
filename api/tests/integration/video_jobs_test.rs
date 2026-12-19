@@ -1,8 +1,9 @@
 //! Tests for movie and TV want job handlers.
 
 use crate::common::*;
-use api::jobs::handlers::{MovieWantHandler, TvWantHandler};
-use api::jobs::worker::JobHandler;
+use api::jobs::handlers::movie_want::MovieWantHandler;
+use api::jobs::handlers::tv_want::TvWantHandler;
+use api::queue::worker::JobHandler;
 use kobbler_db::repositories::{movies, tv_episodes, tv_shows};
 use reqwest::StatusCode;
 use serde_json::{Value, json};

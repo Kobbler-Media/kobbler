@@ -15,10 +15,10 @@ use serde_json::{Value, json};
 use time::OffsetDateTime;
 use uuid::Uuid;
 
-use crate::AppState;
 use crate::chatbot::events::{Source, source_from_doc};
 use crate::chatbot::resolve;
 use crate::search::indexes;
+use crate::state::AppState;
 use kobbler_db::repositories::{chat_tools, dashboard};
 
 /// What one tool call produced.
@@ -593,7 +593,7 @@ pub async fn whats_downloading(state: &AppState, args: &Value) -> ToolOutcome {
     // The raw kobload name is a release string ("Some.Show.S24E07.1080p.WEB-DL...").
     // Reusing the downloads page's enrichment gives the library title instead, which
     // is the only form worth reading aloud in a chat message.
-    let enriched = crate::routes::admin::downloads::enrich_downloads(state, body).await;
+    let enriched = crate::catalog::downloads::enrich_downloads(state, body).await;
     let items: Vec<Value> = enriched
         .items
         .iter()

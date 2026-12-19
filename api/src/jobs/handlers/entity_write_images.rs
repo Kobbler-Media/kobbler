@@ -4,7 +4,7 @@
 //! Decoupled from enrichment so metadata appears in the UI immediately while
 //! images download asynchronously.
 
-use crate::jobs::worker::JobHandler;
+use crate::queue::worker::JobHandler;
 use crate::queue::{JobError, JobResult};
 use async_trait::async_trait;
 use serde::{Deserialize, Serialize};

@@ -3,7 +3,7 @@
 //! Similar to tv_want but constructs MediaWant::SportEvent for sport-specific
 //! search term generation (e.g., "MotoGP 2025 R01 Thailand Race").
 
-use crate::jobs::worker::JobHandler;
+use crate::queue::worker::JobHandler;
 use crate::queue::{JobError, JobResult};
 use crate::sport_want::{EventWant, event_want};
 use crate::video_metadata::VideoProviderRegistry;

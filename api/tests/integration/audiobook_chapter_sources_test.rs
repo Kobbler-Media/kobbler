@@ -1,7 +1,7 @@
 use crate::common::audiobooks::*;
 use crate::common::*;
-use api::jobs::handlers::ChapterDetectHandler;
-use api::jobs::worker::JobHandler;
+use api::jobs::handlers::chapter_detect::ChapterDetectHandler;
+use api::queue::worker::JobHandler;
 use serde_json::{Value, json};
 use tokio_util::sync::CancellationToken;
 use uuid::Uuid;

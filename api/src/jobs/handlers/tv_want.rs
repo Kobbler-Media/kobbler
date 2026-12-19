@@ -4,8 +4,8 @@
 //! It builds MediaWant::TvEpisode or MediaWant::TvSeason and enqueues want_request
 //! jobs to Kobload. Responses come back via events.want.response.kobbler subscriber.
 
-use crate::jobs::handlers::auto_want;
-use crate::jobs::worker::JobHandler;
+use crate::auto_want;
+use crate::queue::worker::JobHandler;
 use crate::queue::{JobError, JobResult};
 use async_trait::async_trait;
 use kobbler_core::events::LibraryEvent;

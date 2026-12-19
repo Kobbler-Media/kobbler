@@ -7,7 +7,7 @@
 //!   - Authors with identifiers->>'{provider}' for sync eligibility
 //!   - Books with is_in_library=FALSE for discovered books not yet owned
 
-use crate::jobs::worker::JobHandler;
+use crate::queue::worker::JobHandler;
 use crate::queue::{JobError, JobResult};
 use crate::tracking::{CachedAuthorProvider, reconcile};
 use async_trait::async_trait;

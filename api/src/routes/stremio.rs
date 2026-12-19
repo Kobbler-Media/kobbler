@@ -3,6 +3,7 @@
 //! Implements the Stremio addon protocol with API key auth embedded in the URL path.
 //! Routes: manifest, stream search, and play (resolve + redirect).
 
+use crate::stremio_sessions::{CachedStremioRedirect, PlayKey};
 use axum::{
     Json,
     extract::{Path, Query, State},
@@ -16,11 +17,11 @@ use uuid::Uuid;
 
 use nats_jobs::StreamOption;
 
-use crate::AppState;
-use crate::routes::helpers::build_kobload_client;
+use crate::kobload::build_kobload_client;
 use crate::routes::stremio_listing::{self, StremioStreamResponse};
 use crate::routes::stremio_media::{StremioMedia, media_of};
 use crate::routes::stremio_next;
+use crate::state::AppState;
 
 /// Per-phase wall-clock timings for a single Stremio stream request so we can
 /// see kobbler-side overhead vs the kobload round-trip at a glance.
@@ -55,22 +56,11 @@ impl StremioStreamTimings {
 
 const STREMIO_CACHE_TTL: std::time::Duration = std::time::Duration::from_secs(3600);
 
-/// An option id names a whole pack, so a play is cached per episode of it.
-pub type PlayKey = (String, Option<(i32, i32)>);
-
 fn play_key(option_id: &str, episode: Option<nats_jobs::StreamEpisode>) -> PlayKey {
     (
         option_id.to_string(),
         episode.map(|e| (e.season, e.episode)),
     )
-}
-
-pub struct CachedStremioRedirect {
-    pub session_id: Uuid,
-    pub redirect_url: String,
-    pub last_accessed_at: std::time::Instant,
-    pub option: StreamOption,
-    pub fallbacks: Vec<StreamOption>,
 }
 
 /// A live session a play of the option goes to.
@@ -198,7 +188,7 @@ async fn put_on_disk_first(
         (_, Some(episode)) => ("episode", episode),
         _ => return None,
     };
-    let local = crate::routes::admin::stream_local::local_option(state, target.0, target.1)
+    let local = crate::playback::stream_local::local_option(state, target.0, target.1)
         .await
         .ok()??;
     let local: StreamOption = serde_json::from_value(local).ok()?;
@@ -533,8 +523,8 @@ pub(super) fn resolve_body(
     option: &StreamOption,
     episode: Option<nats_jobs::StreamEpisode>,
     media: &StremioMedia,
-) -> crate::routes::admin::debrid_stream::StreamResolveBody {
-    let mut body = crate::routes::admin::debrid_stream::StreamResolveBody {
+) -> crate::playback::debrid_stream::StreamResolveBody {
+    let mut body = crate::playback::debrid_stream::StreamResolveBody {
         debrid_provider_id: Uuid::nil(),
         release_key: None,
         magnet_url: None,
@@ -551,7 +541,7 @@ pub(super) fn resolve_body(
         auto_create: media.auto_create.clone(),
         preferred_audio_language: None,
         preferred_audio_title: None,
-        delivery: crate::routes::admin::streaming::Delivery::Hls,
+        delivery: crate::playback::streaming::Delivery::Hls,
         episode,
         resolved: None,
     };
@@ -587,14 +577,14 @@ async fn try_resolve_option(
         ..
     } = ctx;
     let (state, episode) = (*state, *episode);
-    let auth = crate::routes::PlaybackAuth {
+    let auth = crate::request_auth::PlaybackAuth {
         user_id: *user_id,
         role: "admin".to_string(),
         is_kids: false,
     };
     let body = resolve_body(option, episode, &ctx.media);
     let resolve_resp =
-        crate::routes::admin::debrid_stream::stream_resolve(State(state.clone()), auth, Json(body))
+        crate::playback::debrid_stream::stream_resolve(State(state.clone()), auth, Json(body))
             .await
             .into_response();
 
@@ -657,7 +647,7 @@ async fn played_before(
         kobbler_db::repositories::stremio_plays::session_of(&state.pool, option_id, stremio_id?)
             .await
             .ok()??;
-    let option = crate::routes::admin::stream_local::session_option(state, session)
+    let option = crate::playback::stream_local::session_option(state, session)
         .await
         .ok()??;
     let mut option: StreamOption = serde_json::from_value(option).ok()?;
@@ -850,12 +840,12 @@ pub async fn stream_file(
 
     // stream_play scopes the session lookup to its owner; the session was
     // created under this key's user in try_resolve_option.
-    let auth = crate::routes::PlaybackAuth {
+    let auth = crate::request_auth::PlaybackAuth {
         user_id,
         role: "stremio".to_string(),
         is_kids: false,
     };
-    let resp = crate::routes::admin::debrid_play::stream_play(
+    let resp = crate::playback::debrid_play::stream_play(
         State(state.clone()),
         auth,
         axum::extract::Path(session_id),

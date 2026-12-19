@@ -4,10 +4,10 @@
 //! files, and sends the result back via NATS (`events.ingest.result`) or HTTP
 //! (`/api/v1/downloads/{id}/{imported,import-failed,import-deferred,import-retry}`).
 
-use crate::AppState;
-use crate::jobs::worker::JobHandler;
+use crate::ingest::kobload::{IngestOutcome, KobloadCallbackRequest, process_kobload_ingest};
+use crate::queue::worker::JobHandler;
 use crate::queue::{JobError, JobResult};
-use crate::routes::ingest::{IngestOutcome, KobloadCallbackRequest, process_kobload_ingest};
+use crate::state::AppState;
 use async_trait::async_trait;
 use kobbler_db::repositories::deferred_ingests;
 use nats_jobs::{IngestResultEvent, IngestResultStatus};

@@ -13,13 +13,13 @@
 use crate::debrid_outcomes::StreamRelease;
 use crate::ffmpeg::persist::chapter_fallback_segments;
 use crate::ffmpeg::probe;
-use crate::jobs::worker::JobHandler;
 use crate::media_cache::analyze::{AnalyzeInputs, run_analysis};
 use crate::media_cache::embeddings::{embed_frames, ready_vision_gpu};
 use crate::media_cache::episode_cache::{MediaKind, episode_cache_dir};
 use crate::media_cache::writers::write_manifest_at_async;
+use crate::playback::debrid_open;
+use crate::queue::worker::JobHandler;
 use crate::queue::{JobError, JobResult};
-use crate::routes::admin::debrid_open;
 use crate::skip_detect::cache_detect::{
     EpisodeDiagnostics, MovieHandle, detect_movie_from_cache, detect_season_from_cache,
     season_episode_files,
@@ -93,82 +93,6 @@ impl DebridProcessHandler {
             warn!(error = %e, %session_id, "failed to store debrid picture area");
         }
     }
-}
-
-/// Queue processing of the complete download at `cache_path`, once.
-pub async fn enqueue(pool: &PgPool, publisher: &Publisher, session_id: Uuid, cache_path: &Path) {
-    let cache_path_str = cache_path.to_string_lossy().to_string();
-    let already_queued: bool = sqlx::query_scalar(
-        r#"
-        SELECT EXISTS(
-            SELECT 1 FROM job_status
-            WHERE job_type = 'debrid_process'
-              AND status IN ('pending', 'running')
-              AND payload->>'cache_path' = $1
-        )
-        "#,
-    )
-    .bind(&cache_path_str)
-    .fetch_one(pool)
-    .await
-    .unwrap_or(false);
-    if already_queued {
-        info!(
-            session_id = %session_id,
-            path = %cache_path_str,
-            "Skipping debrid_process — job already queued for this file"
-        );
-        return;
-    }
-
-    info!(
-        session_id = %session_id,
-        path = %cache_path_str,
-        "Triggering processing pipeline for cached debrid file"
-    );
-    let payload = json!({
-        "session_id": session_id,
-        "cache_path": cache_path_str,
-    });
-    let context = crate::queue::JobContext::for_entity(
-        "debrid_session",
-        session_id,
-        "Processing cached debrid stream",
-    );
-    if let Err(e) = crate::queue::enqueue(pool, publisher, "debrid_process", payload, context).await
-    {
-        tracing::error!(session_id = %session_id, error = %e, "Failed to enqueue debrid_process job");
-    }
-}
-
-/// Whether the download at `cache_path` lacks any of what processing leaves now: its
-/// own seek thumbnails, a current analysis, and (with vision on) an embeddings attempt by
-/// today's model. `None` is a download never processed. Blocking: reads the disk.
-pub fn analysis_outdated(
-    storage_root: &str,
-    file: Option<Uuid>,
-    cache_path: &str,
-    vision: bool,
-) -> bool {
-    let Some(file_id) = file else {
-        return true;
-    };
-    let thumbnails = crate::media_cache::debrid_file_cache_dir(Path::new(cache_path))
-        .join("trickplay")
-        .join("thumbnails.vtt");
-    if !thumbnails.exists() {
-        return true;
-    }
-    let dir = episode_cache_dir(storage_root, &MediaKind::DebridFile { file_id });
-    let Some(manifest) = crate::media_cache::readers::read_manifest_at(&dir) else {
-        return true;
-    };
-    manifest.pipeline_version < crate::media_cache::PIPELINE_VERSION
-        || (vision
-            && manifest.artefacts.embeddings.as_ref().is_none_or(|info| {
-                crate::media_cache::readers::embeddings_model(info)
-                    != Some(crate::embedding::EMBED_MODEL)
-            }))
 }
 
 #[async_trait]

@@ -4,9 +4,9 @@
 //! has nothing in memory to reap, so its row and segments wait here for the same idle
 //! limit the reaper would have applied.
 
-use crate::jobs::worker::JobHandler;
+use crate::playback::persist::VOD_IDLE_TTL;
 use crate::queue::JobResult;
-use crate::streaming::persist::VOD_IDLE_TTL;
+use crate::queue::worker::JobHandler;
 use async_trait::async_trait;
 use kobbler_db::repositories::playback_sessions;
 use serde_json::{Value, json};

@@ -3,8 +3,8 @@
 //! Periodic check that enqueues `media_root_scan` jobs for all enabled
 //! media roots. Runs every 5 minutes via the NATS scheduler.
 
-use crate::jobs::worker::JobHandler;
 use crate::queue::JobResult;
+use crate::queue::worker::JobHandler;
 use async_trait::async_trait;
 use kobbler_db::repositories::{deferred_ingests, media_roots};
 use nats_jobs::Publisher;

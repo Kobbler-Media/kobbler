@@ -1,7 +1,7 @@
 //! Metadata extraction and cover operations.
 
-use crate::AppState;
-use crate::routes::AuthUser;
+use crate::request_auth::AuthUser;
+use crate::state::AppState;
 use axum::{
     Json as AxumJson,
     extract::{Path, State},

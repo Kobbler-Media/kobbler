@@ -4,7 +4,7 @@
 
 #[test]
 fn test_connection_limit_error_detection() {
-    use api::iptv::live_session::is_connection_limit_error;
+    use api::live_sessions::iptv::is_connection_limit_error;
 
     // Should detect HTTP 458
     assert!(is_connection_limit_error(
@@ -53,7 +53,7 @@ fn test_connection_limit_error_detection() {
 
 #[test]
 fn test_probe_result_to_meta_valid() {
-    use api::iptv::live_session::probe_result_to_meta;
+    use api::live_sessions::iptv::probe_result_to_meta;
     use kob_ffmpeg::probe::{AudioStream, FormatInfo, ProbeResult, SubtitleStream, VideoStream};
 
     let result = ProbeResult {
@@ -131,7 +131,7 @@ fn test_probe_result_to_meta_valid() {
 
 #[test]
 fn test_probe_result_to_meta_no_video() {
-    use api::iptv::live_session::probe_result_to_meta;
+    use api::live_sessions::iptv::probe_result_to_meta;
     use kob_ffmpeg::probe::{AudioStream, FormatInfo, ProbeResult};
 
     let result = ProbeResult {

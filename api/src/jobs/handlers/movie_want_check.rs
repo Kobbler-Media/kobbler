@@ -5,7 +5,7 @@
 //! pattern list in hand it also settles a status Kobload no longer backs and drops a pattern nothing
 //! wants, including an upgrade watch whose file is gone.
 
-use crate::jobs::worker::JobHandler;
+use crate::queue::worker::JobHandler;
 use crate::queue::{JobError, JobResult};
 use crate::wanted::movie_sync::{self, should_have_pattern};
 use crate::wanted::want_sync::{is_active, kobload_wants, still_unanswered};

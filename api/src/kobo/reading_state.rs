@@ -6,9 +6,9 @@ use sqlx::PgPool;
 use tracing::{debug, error};
 use uuid::Uuid;
 
-use crate::jobs::handlers::queue_sync_job;
 use crate::kobo::progress::is_meaningful_delta;
 use crate::sync_providers::SyncAction;
+use crate::sync_providers::enqueue::queue_sync_job;
 use nats_jobs::Publisher;
 
 use crate::kobo::types::{

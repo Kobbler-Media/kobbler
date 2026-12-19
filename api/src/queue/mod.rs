@@ -8,10 +8,12 @@
 pub mod connection;
 pub mod file_lock;
 pub mod media_root_io_gate;
+pub mod payloads;
 pub mod timings;
+pub mod worker;
 
-pub use crate::queue::media_root_io_gate::MediaRootIoGate;
-pub use crate::queue::timings::PhaseTimings;
+pub use media_root_io_gate::MediaRootIoGate;
+pub use timings::PhaseTimings;
 
 use kobbler_db::repositories::job_status;
 use nats_jobs::{JobStatusDb, Publisher};
@@ -792,14 +794,7 @@ pub async fn enqueue_book_cast_suggest(
         format!("Working out who says {name}'s lines"),
     )
     .with_display_opt(display);
-    enqueue(
-        pool,
-        nats,
-        crate::jobs::handlers::SUGGEST_JOB,
-        payload,
-        context,
-    )
-    .await
+    enqueue(pool, nats, crate::queue::SUGGEST_JOB, payload, context).await
 }
 
 // =============================================================================
@@ -1166,3 +1161,5 @@ pub async fn update_progress(
 
     Ok(())
 }
+
+pub const SUGGEST_JOB: &str = "book_cast_suggest";

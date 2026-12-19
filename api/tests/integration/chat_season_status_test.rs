@@ -16,10 +16,10 @@
 //! No Meili, no LLM, no GPU — these are postgres joins.
 
 use crate::common::*;
-use api::AppState;
 use api::chatbot::tools::dispatch::{self, Ctx};
 use api::chatbot::tools::read::ToolOutcome;
-use api::routes::AuthUser;
+use api::request_auth::AuthUser;
+use api::state::AppState;
 use kobbler_db::repositories::chat_sessions;
 use kobbler_db::repositories::chat_sessions::NewSession;
 use serde_json::{Value, json};

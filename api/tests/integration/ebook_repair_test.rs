@@ -5,8 +5,8 @@
 //! left the old row in place forever. The sweep must now flag both.
 
 use crate::common::*;
-use api::jobs::handlers::EbookRepairHandler;
-use api::jobs::worker::JobHandler;
+use api::jobs::handlers::ebook_repair::EbookRepairHandler;
+use api::queue::worker::JobHandler;
 use filetime::{FileTime, set_file_mtime};
 use kobbler_db::repositories::book_files;
 use serde_json::{Value, json};

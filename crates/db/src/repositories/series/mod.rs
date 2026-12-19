@@ -12,14 +12,14 @@ mod crud;
 mod queries;
 
 // Re-export all CRUD operations
-pub use crate::repositories::series::crud::{
+pub use crud::{
     SeriesRefreshInput, apply_metadata, bump_next_refresh, delete, delete_orphaned,
     get_or_create_by_name, get_or_create_with_author_overlap, merge_identifiers, refresh_metadata,
     rename, set_auto_want_mode, set_book_series, upsert,
 };
 
 // Re-export query operations
-pub use crate::repositories::series::queries::{
+pub use queries::{
     SeriesBookRow, SeriesEnrichmentInfo, SeriesListFilter, SeriesSummaryRow, SeriesSyncInfo,
     count_with_filters, exists, find_by_identifier, get_auto_want_mode, get_by_id,
     get_for_enrichment, get_image_url, get_name, list_books, list_due_for_refresh,

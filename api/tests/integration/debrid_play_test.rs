@@ -1,7 +1,7 @@
 use crate::common::debrid_rig::*;
 use crate::common::debrid_upstream::{Upstream, UpstreamPlan, WholeBody};
 use crate::common::*;
-use api::jobs::worker::JobHandler;
+use api::queue::worker::JobHandler;
 use reqwest::StatusCode;
 use serde_json::{Value, json};
 use std::path::PathBuf;
@@ -385,7 +385,7 @@ async fn processing_a_deleted_session_is_a_no_op() {
     let dir = tempfile::tempdir().unwrap();
     let file = dir.path().join("film.mkv");
     std::fs::write(&file, noise(4096)).unwrap();
-    let handler = api::jobs::handlers::DebridProcessHandler::new(
+    let handler = api::jobs::handlers::debrid_process::DebridProcessHandler::new(
         server.pool.clone(),
         server.nats_publisher.clone(),
         server.runtime_config.clone(),

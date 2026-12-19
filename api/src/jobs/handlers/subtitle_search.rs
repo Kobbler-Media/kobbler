@@ -3,7 +3,7 @@
 //! Searches enabled subtitle providers for a movie or episode, returning
 //! results for UI display or automatic download.
 
-use crate::jobs::worker::JobHandler;
+use crate::queue::worker::JobHandler;
 use crate::queue::{JobError, JobResult};
 use crate::subtitle_providers::{
     EpisodeSubtitleQuery, MovieSubtitleQuery, SubtitleProviderRegistry, SubtitleSearchResult,

@@ -1,6 +1,6 @@
 //! Person enrichment job handler — fetches detailed bio/dates from TMDB.
 
-use crate::jobs::worker::JobHandler;
+use crate::queue::worker::JobHandler;
 use crate::queue::{JobError, JobResult};
 use crate::video_metadata::{VideoProviderRegistry, types::VideoCapability};
 use async_trait::async_trait;

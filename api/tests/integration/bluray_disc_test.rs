@@ -3,8 +3,8 @@
 
 use crate::common::bluray::{NO_DISCDB, movie_file, probe, unpack_folder, unpack_image};
 use crate::common::server::TestServer;
-use api::jobs::handlers::MediaRootScanHandler;
-use api::jobs::worker::JobHandler;
+use api::jobs::handlers::media_root_scan::MediaRootScanHandler;
+use api::queue::worker::JobHandler;
 use serde_json::json;
 use std::sync::Arc;
 use std::sync::atomic::AtomicBool;

@@ -15,11 +15,11 @@ use chrono::Utc;
 use serde::Deserialize;
 use uuid::Uuid;
 
-use crate::AppState;
-use crate::jobs::handlers::queue_sync_job_for_user;
 use crate::reader_pack;
-use crate::routes::AuthUser;
+use crate::request_auth::AuthUser;
+use crate::state::AppState;
 use crate::sync_providers::SyncAction;
+use crate::sync_providers::enqueue::queue_sync_job_for_user;
 use kob_ebook::reader_pack::Position;
 use kobbler_db::repositories;
 use kobbler_db::repositories::{devices, reading_states, user_book_data};

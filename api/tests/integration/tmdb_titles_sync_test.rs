@@ -1,8 +1,8 @@
 use std::io::Write;
 
 use crate::common::*;
-use api::jobs::handlers::TmdbTitlesSyncHandler;
-use api::jobs::worker::JobHandler;
+use api::jobs::handlers::tmdb_titles_sync::TmdbTitlesSyncHandler;
+use api::queue::worker::JobHandler;
 use api::tmdb_titles::export::ExportLimits;
 use flate2::Compression;
 use flate2::write::GzEncoder;

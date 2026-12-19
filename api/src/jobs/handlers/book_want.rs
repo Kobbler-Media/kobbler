@@ -4,7 +4,7 @@
 //! It builds search patterns and enqueues a want_request job to Kobload.
 //! The response comes back via events.want.response.kobbler subscriber.
 
-use crate::jobs::worker::JobHandler;
+use crate::queue::worker::JobHandler;
 use crate::queue::{JobError, JobResult};
 use crate::wanted::SOURCE_SYSTEM;
 use async_trait::async_trait;

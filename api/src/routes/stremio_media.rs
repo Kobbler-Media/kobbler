@@ -4,9 +4,9 @@
 use serde_json::json;
 use uuid::Uuid;
 
-use crate::AppState;
-use crate::routes::admin::debrid_stream::AutoCreateMedia;
+use crate::playback::debrid_stream::AutoCreateMedia;
 use crate::routes::stremio::library_target;
+use crate::state::AppState;
 use crate::video_metadata::VideoProviderRegistry;
 
 pub(super) struct StremioMedia {

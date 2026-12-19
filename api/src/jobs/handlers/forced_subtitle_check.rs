@@ -4,7 +4,7 @@
 //! no forced subtitles (embedded or external), then enqueues `subtitle_search`
 //! jobs with `forced_only: true` and `auto_download: true`.
 
-use crate::jobs::worker::JobHandler;
+use crate::queue::worker::JobHandler;
 use crate::queue::{JobResult, enqueue_routine};
 use async_trait::async_trait;
 use kobbler_db::repositories::subtitle_providers;

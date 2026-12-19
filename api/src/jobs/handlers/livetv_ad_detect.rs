@@ -5,12 +5,12 @@
 
 use std::path::{Path, PathBuf};
 
-use crate::AppState;
-use crate::jobs::worker::JobHandler;
 use crate::livetv::ad_detect::{self, bank, blocks, teletext, vision_signal};
 use crate::livetv::recorder;
+use crate::queue::worker::JobHandler;
 use crate::queue::{JobError, JobResult};
 use crate::skip_detect::primitives::fingerprint_match::Fingerprint;
+use crate::state::AppState;
 use async_trait::async_trait;
 use kob_ffmpeg::single_pass::{
     BlackFramesParams, ChromaprintParams, SilenceParams, SinglePassRequest, TrickplayParams,

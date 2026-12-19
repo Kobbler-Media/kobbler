@@ -6,8 +6,8 @@ use tokio_util::sync::CancellationToken;
 use tracing::{info, warn};
 use uuid::Uuid;
 
-use crate::jobs::worker::JobHandler;
 use crate::queue::JobResult;
+use crate::queue::worker::JobHandler;
 use crate::tmdb_titles::export::{self, ExportLimits};
 use crate::tmdb_titles::localize;
 use crate::video_metadata::tmdb::TmdbProvider;

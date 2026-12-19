@@ -1,7 +1,7 @@
 use crate::common::debrid_rig::*;
 use crate::common::debrid_upstream::{UpstreamPlan, WholeBody};
 use crate::common::*;
-use api::jobs::handlers::DebridKeepHandler;
+use api::jobs::handlers::debrid_keep::DebridKeepHandler;
 use reqwest::StatusCode;
 use serde_json::{Value, json};
 use uuid::Uuid;

@@ -1,9 +1,9 @@
 //! Turns Kids profiles away from surfaces with no per-title rating.
 
-use crate::AppState;
-use crate::routes::extract_bearer;
-use crate::routes::extract_session_cookie;
-use crate::routes::require_auth_token;
+use crate::request_auth::extract_bearer;
+use crate::request_auth::extract_session_cookie;
+use crate::request_auth::require_auth_token;
+use crate::state::AppState;
 use axum::body::Body;
 use axum::extract::Request;
 use axum::extract::State;

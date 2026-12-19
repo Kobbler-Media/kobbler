@@ -18,13 +18,13 @@
 //! is a non-deferred outcome is the tight regression guard.
 
 use crate::common::*;
-use api::jobs::handlers::SkipDetectHandler;
-use api::jobs::worker::JobHandler;
+use api::jobs::handlers::skip_detect::SkipDetectHandler;
 use api::media_cache::episode_cache::{MediaKind, episode_cache_dir};
 use api::media_cache::writers::{
     ArtefactInfo, new_manifest_at, write_manifest_at, write_sidecar_at,
 };
 use api::media_cache::{Branch, PIPELINE_VERSION};
+use api::queue::worker::JobHandler;
 use kobbler_core::runtime_config::RuntimeConfigUpdate;
 use kobbler_db::repositories::{tv_episode_files, video_chapters};
 use serde_json::json;

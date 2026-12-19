@@ -8,7 +8,7 @@ use std::path::PathBuf;
 use crate::book_cast_render_test::{approve_all, id_of, render, start};
 use crate::book_cast_vetting_test::{Rig, rig};
 use crate::common::*;
-use api::jobs::handlers::BookCastApproveHandler;
+use api::jobs::handlers::book_cast_approve::BookCastApproveHandler;
 use kobbler_db::repositories::book_casts;
 use kobbler_db::repositories::book_casts::CastState;
 use reqwest::StatusCode;

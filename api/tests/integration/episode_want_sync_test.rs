@@ -4,8 +4,10 @@
 //! wants is dropped.
 
 use crate::common::*;
-use api::jobs::handlers::{BookWantCheckHandler, EpisodeWantCheckHandler, MediaRootDeleteHandler};
-use api::jobs::worker::JobHandler;
+use api::jobs::handlers::book_want_check::BookWantCheckHandler;
+use api::jobs::handlers::episode_want_check::EpisodeWantCheckHandler;
+use api::jobs::handlers::media_root_delete::MediaRootDeleteHandler;
+use api::queue::worker::JobHandler;
 use serde_json::{Value, json};
 use uuid::Uuid;
 use wiremock::matchers::{method, path};

@@ -3,7 +3,7 @@
 //! Scheduled job (every 5 min) that checks all providers and enqueues
 //! `iptv_sync` jobs for any that are overdue for a sync.
 
-use crate::jobs::worker::JobHandler;
+use crate::queue::worker::JobHandler;
 use crate::queue::{JobError, JobResult};
 use async_trait::async_trait;
 use kobbler_db::repositories::iptv_providers;

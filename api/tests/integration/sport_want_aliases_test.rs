@@ -5,9 +5,10 @@
 //! nothing here reaches Sportarr, pulselive or WorldSBK.
 
 use crate::common::*;
-use api::jobs::handlers::SportsWantHandler;
-use api::jobs::worker::JobHandler;
-use api::routes::admin::stream_search_request::{self, SearchTarget};
+use api::jobs::handlers::sports_want::SportsWantHandler;
+use api::playback::stream_search_request;
+use api::playback::stream_search_request::SearchTarget;
+use api::queue::worker::JobHandler;
 use api::video_metadata::worldsbk;
 use serde_json::{Value, json};
 use tokio_util::sync::CancellationToken;

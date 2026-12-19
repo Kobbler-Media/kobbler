@@ -16,9 +16,9 @@ use std::collections::{HashMap, HashSet};
 use time::OffsetDateTime;
 use uuid::Uuid;
 
-use crate::AppState;
 use crate::livetv::{affinity, series_rules};
-use crate::routes::AuthUser;
+use crate::request_auth::AuthUser;
+use crate::state::AppState;
 use kobbler_db::repositories::{
     livetv_affinity, livetv_channels, livetv_guide, livetv_recordings, livetv_tuners,
     livetv_watch_events,

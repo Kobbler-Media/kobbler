@@ -13,8 +13,8 @@ use rand::distr::{Alphanumeric, SampleString};
 use serde::{Deserialize, Serialize};
 use time::OffsetDateTime;
 
-use crate::AppState;
-use crate::routes::PlaybackAuth;
+use crate::request_auth::PlaybackAuth;
+use crate::state::AppState;
 use kobbler_db::repositories;
 
 #[derive(Deserialize)]

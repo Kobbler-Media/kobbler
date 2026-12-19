@@ -2,9 +2,9 @@
 //! find the session there again, playing on from what it already had.
 
 use crate::common::*;
-use api::jobs::handlers::PlaybackSessionExpiryHandler;
-use api::jobs::worker::JobHandler;
-use api::routes::admin::session_restore::park_idle;
+use api::jobs::handlers::playback_session_expiry::PlaybackSessionExpiryHandler;
+use api::playback::session_restore::park_idle;
+use api::queue::worker::JobHandler;
 use kobbler_db::repositories::movie_files;
 use reqwest::StatusCode;
 use serde_json::{Value, json};
@@ -73,7 +73,7 @@ fn base(session_id: &str) -> String {
 
 /// What a restart leaves behind: the rows and the segments on disk, nothing in memory.
 async fn restart(server: &TestServer) {
-    api::streaming::persist::flush(&server.app_state).await;
+    api::playback::persist::flush(&server.app_state).await;
     let ids: Vec<Uuid> = server
         .app_state
         .playback_sessions
@@ -110,7 +110,7 @@ fn segment_uris(playlist: &str) -> Vec<&str> {
 
 async fn stored_progress(server: &TestServer, session_id: &str) -> Value {
     let id: Uuid = session_id.parse().unwrap();
-    api::streaming::persist::flush(&server.app_state).await;
+    api::playback::persist::flush(&server.app_state).await;
     kobbler_db::repositories::playback_sessions::get(&server.pool, id)
         .await
         .unwrap()

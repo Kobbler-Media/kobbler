@@ -1,9 +1,9 @@
 //! Job queue API routes.
 
-use crate::AppState;
 use crate::queue as jobs;
 use crate::queue::JobStatusRow;
-use crate::routes::AuthUser;
+use crate::request_auth::AuthUser;
+use crate::state::AppState;
 use axum::Json;
 use axum::extract::{Path, Query, State};
 use axum::http::StatusCode;

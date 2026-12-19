@@ -2,8 +2,8 @@
 //! have seen, routed to the library when it holds them.
 
 use crate::common::*;
-use api::jobs::handlers::DiscoverSyncHandler;
-use api::jobs::worker::JobHandler;
+use api::jobs::handlers::discover_sync::DiscoverSyncHandler;
+use api::queue::worker::JobHandler;
 use serde_json::{Value, json};
 use std::collections::BTreeSet;
 use tokio_util::sync::CancellationToken;

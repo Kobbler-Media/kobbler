@@ -5,8 +5,9 @@
 use crate::common::debrid_rig::*;
 use crate::common::debrid_upstream::{Seen, UpstreamPlan, WholeBody};
 use crate::common::*;
-use api::jobs::handlers::{DebridDownloadAheadHandler, DebridKeepHandler};
-use api::jobs::worker::JobHandler;
+use api::jobs::handlers::debrid_download_ahead::DebridDownloadAheadHandler;
+use api::jobs::handlers::debrid_keep::DebridKeepHandler;
+use api::queue::worker::JobHandler;
 use reqwest::StatusCode;
 use serde_json::{Value, json};
 use std::time::Duration;

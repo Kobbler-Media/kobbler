@@ -5,7 +5,7 @@
 //! Primary enrichment happens via per-entity jobs enqueued from `media_root_match`;
 //! this handler catches anything the match phase missed.
 
-use crate::jobs::worker::JobHandler;
+use crate::queue::worker::JobHandler;
 use crate::queue::{JobContext, JobResult};
 use async_trait::async_trait;
 use kobbler_db::repositories::media_roots;

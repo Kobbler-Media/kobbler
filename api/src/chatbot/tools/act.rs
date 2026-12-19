@@ -27,8 +27,8 @@ use serde_json::{Value, json};
 use time::Duration;
 use uuid::Uuid;
 
-use crate::AppState;
 use crate::chatbot::resolve::{MediaKind, MediaRef, ProviderScope};
+use crate::state::AppState;
 use kobbler_core::file_link_mode::AcquireQuery;
 use kobbler_db::repositories::{
     chat_pending, chat_watches, movie_files, tv_episode_files, tv_episodes, tv_seasons, watchlist,
@@ -547,7 +547,7 @@ async fn perform_want(
         MediaRef::Local { kind, id } => match kind {
             MediaKind::Book => want_local_book(ctx, *id, &subject.label, acquire).await,
             MediaKind::Movie => {
-                let response = crate::routes::admin::movies::want_movie(
+                let response = crate::catalog::movies::want_movie(
                     State(state.clone()),
                     auth,
                     Path(*id),
@@ -595,7 +595,7 @@ async fn want_local_book(
     label: &str,
     acquire: AcquireQuery,
 ) -> ToolOutcome {
-    let response = crate::routes::library::want_book(
+    let response = crate::catalog::library::want_book(
         State(ctx.state.clone()),
         ctx.auth.clone(),
         Path(id),
@@ -619,7 +619,7 @@ async fn want_local_episode(
 ) -> ToolOutcome {
     let sports = is_sports(ctx.state, id).await;
     let response = match sports {
-        true => crate::routes::admin::sports::want_event(
+        true => crate::catalog::sports::want_event(
             State(ctx.state.clone()),
             ctx.auth.clone(),
             Path(id),
@@ -627,7 +627,7 @@ async fn want_local_episode(
         )
         .await
         .into_response(),
-        false => crate::routes::admin::tv::want_episode(
+        false => crate::catalog::tv::want_episode(
             State(ctx.state.clone()),
             ctx.auth.clone(),
             Path(id),
@@ -684,7 +684,7 @@ async fn want_local_season(ctx: &Ctx<'_>, season_id: Uuid, label: &str) -> ToolO
         );
     }
 
-    let response = crate::routes::admin::tv::want_season(
+    let response = crate::catalog::tv::want_season(
         State(ctx.state.clone()),
         ctx.auth.clone(),
         Path(season_id),
@@ -796,7 +796,7 @@ async fn want_whole_show(ctx: &Ctx<'_>, show_id: Uuid, label: &str) -> ToolOutco
         );
     }
 
-    let response = crate::routes::admin::tv::want_all_missing(
+    let response = crate::catalog::tv::want_all_missing(
         State(ctx.state.clone()),
         ctx.auth.clone(),
         Path(show_id),
@@ -827,7 +827,7 @@ async fn want_new_books(ctx: &Ctx<'_>, what: &str, id: Uuid, label: &str) -> Too
         Err(e) => return ToolOutcome::failed(format!("could not set that up: {e}")),
     };
     let response = match what {
-        "author" => crate::routes::library::set_author_auto_want(
+        "author" => crate::catalog::library::set_author_auto_want(
             State(ctx.state.clone()),
             ctx.auth.clone(),
             Path(id),
@@ -835,7 +835,7 @@ async fn want_new_books(ctx: &Ctx<'_>, what: &str, id: Uuid, label: &str) -> Too
         )
         .await
         .into_response(),
-        _ => crate::routes::library::set_series_auto_want(
+        _ => crate::catalog::library::set_series_auto_want(
             State(ctx.state.clone()),
             ctx.auth.clone(),
             Path(id),
@@ -941,7 +941,7 @@ async fn want_new_book(
         Ok(r) => r,
         Err(e) => return ToolOutcome::failed(format!("could not build that request: {e}")),
     };
-    let response = crate::routes::wanted::create_wanted(
+    let response = crate::catalog::wanted::create_wanted(
         State(ctx.state.clone()),
         ctx.auth.clone(),
         JsonBody(request),
@@ -990,7 +990,7 @@ async fn want_new_movie(
         Ok(r) => r,
         Err(e) => return ToolOutcome::failed(format!("could not build that request: {e}")),
     };
-    let response = crate::routes::admin::movies::create_movie(
+    let response = crate::catalog::movies::create_movie(
         State(ctx.state.clone()),
         ctx.auth.clone(),
         JsonBody(request),
@@ -1008,7 +1008,7 @@ async fn want_new_movie(
     else {
         return ToolOutcome::failed("the film was added but I could not read its id back");
     };
-    let response = crate::routes::admin::movies::want_movie(
+    let response = crate::catalog::movies::want_movie(
         State(ctx.state.clone()),
         ctx.auth.clone(),
         Path(movie_id),
@@ -1058,7 +1058,7 @@ async fn want_discover(
                 Ok(r) => r,
                 Err(e) => return ToolOutcome::failed(format!("could not build that request: {e}")),
             };
-            crate::routes::admin::discover::want_discover_episode(
+            crate::catalog::discover::want_discover_episode(
                 State(ctx.state.clone()),
                 ctx.auth.clone(),
                 JsonBody(request),
@@ -1071,7 +1071,7 @@ async fn want_discover(
                 Ok(r) => r,
                 Err(e) => return ToolOutcome::failed(format!("could not build that request: {e}")),
             };
-            crate::routes::admin::discover::want_discover_season(
+            crate::catalog::discover::want_discover_season(
                 State(ctx.state.clone()),
                 ctx.auth.clone(),
                 JsonBody(request),
@@ -1290,7 +1290,7 @@ async fn releases_for(ctx: &Ctx<'_>, media_ref: &MediaRef) -> Result<Vec<Value>,
     let state = ctx.state.clone();
     let auth = ctx.auth.clone();
     let response = match media_ref.kind() {
-        MediaKind::Book => crate::routes::wanted::search_releases(
+        MediaKind::Book => crate::catalog::wanted::search_releases(
             State(state),
             auth,
             Path(id),
@@ -1298,7 +1298,7 @@ async fn releases_for(ctx: &Ctx<'_>, media_ref: &MediaRef) -> Result<Vec<Value>,
         )
         .await
         .into_response(),
-        MediaKind::Movie => crate::routes::admin::movies::search_movie_releases(
+        MediaKind::Movie => crate::catalog::movies::search_movie_releases(
             State(state),
             auth,
             Path(id),
@@ -1307,7 +1307,7 @@ async fn releases_for(ctx: &Ctx<'_>, media_ref: &MediaRef) -> Result<Vec<Value>,
         .await
         .into_response(),
         MediaKind::Episode | MediaKind::SportsEvent => match is_sports(ctx.state, id).await {
-            true => crate::routes::admin::sports::search_event_releases(
+            true => crate::catalog::sports::search_event_releases(
                 State(state),
                 auth,
                 Path(id),
@@ -1315,7 +1315,7 @@ async fn releases_for(ctx: &Ctx<'_>, media_ref: &MediaRef) -> Result<Vec<Value>,
             )
             .await
             .into_response(),
-            false => crate::routes::admin::tv::search_episode_releases(
+            false => crate::catalog::tv::search_episode_releases(
                 State(state),
                 auth,
                 Path(id),
@@ -1540,7 +1540,7 @@ async fn blocklist_current_release(state: &AppState, kind: MediaKind, id: Uuid) 
 
     let mut blocked = false;
     for source_metadata in &metadata {
-        let entry = crate::routes::admin::downloads::build_rejection_entry(
+        let entry = crate::catalog::downloads::build_rejection_entry(
             Some(source_metadata),
             Some("chat_regrab"),
         );
@@ -1586,7 +1586,7 @@ async fn queue(ctx: &Ctx<'_>, subject: &Subject, release: &Value, source: &str) 
                 Ok(r) => r,
                 Err(e) => return ToolOutcome::failed(format!("that release is malformed: {e}")),
             };
-            crate::routes::wanted::queue_book_release(
+            crate::catalog::wanted::queue_book_release(
                 State(state),
                 auth,
                 Path(id),
@@ -1600,7 +1600,7 @@ async fn queue(ctx: &Ctx<'_>, subject: &Subject, release: &Value, source: &str) 
                 Ok(r) => r,
                 Err(e) => return ToolOutcome::failed(format!("that release is malformed: {e}")),
             };
-            crate::routes::admin::movies::queue_movie_release(
+            crate::catalog::movies::queue_movie_release(
                 State(state),
                 auth,
                 Path(id),
@@ -1617,7 +1617,7 @@ async fn queue(ctx: &Ctx<'_>, subject: &Subject, release: &Value, source: &str) 
                         return ToolOutcome::failed(format!("that release is malformed: {e}"));
                     }
                 };
-                crate::routes::admin::sports::queue_event_release(
+                crate::catalog::sports::queue_event_release(
                     State(state),
                     auth,
                     Path(id),
@@ -1633,7 +1633,7 @@ async fn queue(ctx: &Ctx<'_>, subject: &Subject, release: &Value, source: &str) 
                         return ToolOutcome::failed(format!("that release is malformed: {e}"));
                     }
                 };
-                crate::routes::admin::tv::queue_episode_release(
+                crate::catalog::tv::queue_episode_release(
                     State(state),
                     auth,
                     Path(id),
@@ -1724,7 +1724,7 @@ pub async fn cancel_download(ctx: &Ctx<'_>, args: &Value) -> ToolOutcome {
         return ToolOutcome::failed("that download has no id I can cancel with");
     };
 
-    let response = crate::routes::admin::cancel_download(
+    let response = crate::catalog::downloads::cancel_download(
         State(ctx.state.clone()),
         ctx.auth.clone(),
         Path(download_id),
@@ -1782,7 +1782,7 @@ pub async fn add_to_watchlist(ctx: &Ctx<'_>, args: &Value) -> ToolOutcome {
     if let Err(e) = watchlist::add(&ctx.state.pool, ctx.auth.user_id, media_type, id).await {
         return ToolOutcome::failed(format!("could not add that to your list: {e}"));
     }
-    crate::routes::library::helpers::record_activity_for_entity(
+    crate::activity::record_activity_for_entity(
         &ctx.state.pool,
         "watchlist_added",
         id,

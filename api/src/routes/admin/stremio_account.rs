@@ -4,8 +4,8 @@ use axum::{Json, extract::State, http::StatusCode, response::IntoResponse};
 use serde::Deserialize;
 use serde_json::json;
 
-use crate::AppState;
-use crate::routes::AuthUser;
+use crate::request_auth::AuthUser;
+use crate::state::AppState;
 use crate::stremio_library::client::{StremioClient, StremioError};
 use kobbler_db::repositories::stremio_accounts;
 

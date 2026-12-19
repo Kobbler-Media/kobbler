@@ -7,17 +7,10 @@ use std::collections::HashSet;
 use std::path::{Path, PathBuf};
 use std::time::{Duration, SystemTime};
 
-use axum::{
-    extract::{Query, State},
-    http::{HeaderMap, StatusCode},
-    response::{IntoResponse, Response},
-};
-use serde::Deserialize;
 use sha2::{Digest, Sha256};
 use tracing::debug;
 
-use crate::AppState;
-use kobbler_db::images::{ImageError, image_response, validate_image};
+use kobbler_db::images::{ImageError, validate_image};
 
 pub const ART_ROUTE: &str = "/api/v1/discover/art";
 
@@ -45,7 +38,7 @@ fn art_dir(storage_root: &str) -> PathBuf {
     Path::new(storage_root).join("images").join("discover")
 }
 
-fn art_key(src: &str) -> String {
+pub fn art_key(src: &str) -> String {
     hex::encode(Sha256::digest(src.as_bytes()))
 }
 
@@ -129,31 +122,6 @@ fn filetime_now(path: &Path) -> std::io::Result<()> {
         .append(true)
         .open(path)?
         .set_modified(SystemTime::now())
-}
-
-#[derive(Debug, Deserialize)]
-pub struct ArtQuery {
-    pub src: String,
-}
-
-/// GET /api/v1/discover/art?src=<TMDB image URL>
-///
-/// Public like the library's own image routes: an <img> tag carries no bearer token.
-pub async fn serve(
-    State(state): State<AppState>,
-    Query(query): Query<ArtQuery>,
-    headers: HeaderMap,
-) -> Response {
-    if !is_tmdb_art(&query.src) {
-        return (StatusCode::BAD_REQUEST, "not TMDB art").into_response();
-    }
-    match cached_art(&state.config.storage_root, &query.src).await {
-        Ok(bytes) => image_response(bytes, &art_key(&query.src), &headers),
-        Err(e) => {
-            debug!(src = %query.src, error = %e, "Discover art unavailable");
-            (StatusCode::BAD_GATEWAY, "art unavailable").into_response()
-        }
-    }
 }
 
 #[cfg(test)]

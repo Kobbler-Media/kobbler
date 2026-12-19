@@ -11,7 +11,7 @@ use tracing::warn;
 use uuid::Uuid;
 
 use super::SOURCE_SYSTEM;
-use crate::routes::helpers::build_kobload_client;
+use crate::kobload::build_kobload_client;
 use kobbler_core::runtime_config::RuntimeConfigManager;
 
 pub const ACTIVE_STATUSES: [&str; 6] = [

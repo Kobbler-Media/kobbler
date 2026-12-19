@@ -11,10 +11,10 @@ use time::OffsetDateTime;
 use tracing::warn;
 use uuid::Uuid;
 
-use crate::AppState;
 use crate::livetv::stacking::Stacks;
 use crate::livetv::{classify, hdhomerun};
-use crate::routes::AuthUser;
+use crate::request_auth::AuthUser;
+use crate::state::AppState;
 use kobbler_db::repositories::{livetv_channels, livetv_guide, livetv_recordings, livetv_tuners};
 
 pub enum AppError {

@@ -10,8 +10,8 @@ use serde::{Deserialize, Serialize};
 use serde_json::json;
 use uuid::Uuid;
 
-use crate::AppState;
-use crate::routes::AuthUser;
+use crate::request_auth::AuthUser;
+use crate::state::AppState;
 use crate::subtitle_providers::{
     EpisodeSubtitleQuery, MovieSubtitleQuery, SubtitleProviderRegistry,
     download::download_and_save_subtitle,

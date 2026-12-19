@@ -2,9 +2,9 @@ use axum::{Json, extract::State, http::StatusCode, response::IntoResponse};
 use serde::Deserialize;
 use uuid::Uuid;
 
-use super::watchlist::AppError;
-use crate::AppState;
-use crate::routes::AuthUser;
+use crate::catalog::watchlist::AppError;
+use crate::request_auth::AuthUser;
+use crate::state::AppState;
 use kobbler_db::repositories::{
     movies, stremio_continue, tv_episodes, up_next_dismissals, watchlist,
 };

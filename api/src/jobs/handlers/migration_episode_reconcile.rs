@@ -5,8 +5,8 @@
 //! as in-library. It also wants missing episodes that Sonarr has monitored,
 //! and enqueues `tv_want` jobs for the affected seasons.
 
-use crate::jobs::handlers::auto_want;
-use crate::jobs::worker::JobHandler;
+use crate::auto_want;
+use crate::queue::worker::JobHandler;
 use crate::queue::{JobError, JobResult};
 use async_trait::async_trait;
 use kobbler_core::tv_numbering::{Numbered, match_episodes};

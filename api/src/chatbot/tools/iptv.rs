@@ -21,7 +21,7 @@ use serde_json::{Value, json};
 use time::{Duration, OffsetDateTime, UtcOffset};
 use uuid::Uuid;
 
-use crate::AppState;
+use crate::state::AppState;
 use kobbler_db::notification_prefs::server_local_offset;
 use kobbler_db::repositories::iptv_epg;
 use kobbler_db::repositories::iptv_recordings;

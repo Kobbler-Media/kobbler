@@ -1235,7 +1235,7 @@ async fn capture_writes_hls_parts_and_a_resume_appends_against_a_real_hdhomerun(
             .trim()
     );
 
-    let url = api::livetv::live_session::tuner_stream_url(&base_url, lcn);
+    let url = api::live_sessions::livetv::tuner_stream_url(&base_url, lcn);
     let root = tempfile::tempdir().unwrap();
     let dir = root.path().join("recording");
 

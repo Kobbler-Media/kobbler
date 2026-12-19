@@ -16,13 +16,13 @@ use serde_json::json;
 use tracing::{error, warn};
 use uuid::Uuid;
 
-use crate::AppState;
 use crate::audio::auto_chapters;
 use crate::metadata::audnexus;
 use crate::queue as jobs;
 use crate::queue::JobContext;
 use crate::reader_pack;
-use crate::routes::{AuthUser, PlaybackAuth};
+use crate::request_auth::{AuthUser, PlaybackAuth};
+use crate::state::AppState;
 use crate::streaming::byte_range;
 use kobbler_core::enrichment_config::stt_config_tag;
 use kobbler_db::repositories::audiobook_chapters::ChapterInput;

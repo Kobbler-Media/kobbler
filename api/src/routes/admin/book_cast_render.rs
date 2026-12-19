@@ -12,11 +12,11 @@ use tracing::error;
 use uuid::Uuid;
 
 use super::book_cast::{RENDER_JOB, fail, internal, running};
-use crate::AppState;
 use crate::book_cast::eta;
 use crate::book_cast_render::fingerprint::{self, Stale};
 use crate::book_cast_render::{ChapterStatus, Rendered, status, unapproved, work_dir};
-use crate::routes::AuthUser;
+use crate::request_auth::AuthUser;
+use crate::state::AppState;
 use kobbler_db::repositories::book_cast_render as repo;
 use kobbler_db::repositories::book_cast_vetting as vetting;
 use kobbler_db::repositories::book_cast_vetting::{CastVoice, VettingCharacter};

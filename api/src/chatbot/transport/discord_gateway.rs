@@ -33,9 +33,9 @@ use twilight_model::id::marker::{ApplicationMarker, UserMarker};
 
 use super::discord::{DiscordTransport, TRANSPORT_ID};
 use super::{ChatTransport, EventKind, Inbound};
-use crate::AppState;
 use crate::chatbot::inbound::{self, Accepted};
 use crate::chatbot::transport::config;
+use crate::state::AppState;
 use kobbler_db::repositories::chat_watches::Target;
 
 /// How long to wait before looking again for a token that is not configured yet.

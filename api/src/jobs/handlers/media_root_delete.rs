@@ -4,7 +4,7 @@
 //! FK cascades handle child entities (seasons, episodes, files, entitlements, etc.).
 //! After deletion, cleans up orphaned entities and the search index.
 
-use crate::jobs::worker::JobHandler;
+use crate::queue::worker::JobHandler;
 use crate::queue::{JobError, JobResult};
 use crate::search::SearchBackend;
 use crate::wanted::{book_source, episode_sync, movie_sync};

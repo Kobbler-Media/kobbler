@@ -10,7 +10,7 @@ mod linking;
 mod queries;
 
 // Re-export all types
-pub use crate::repositories::books::crud::{
+pub use crud::{
     BookClears, BookIdentifierMatch, IngestBookInput, add_rejected_release,
     clear_auto_wanted_for_author, clear_auto_wanted_for_series, clear_fields,
     clear_rejected_releases, create_discovered_book, create_ingest_book, delete,
@@ -22,8 +22,8 @@ pub use crate::repositories::books::crud::{
     unwant_all_for_series, update, update_identifiers, upsert_library_book,
     want_all_pending_for_author, want_all_pending_for_series, want_format_again,
 };
-pub use crate::repositories::books::linking::{clear_authors, link_author, set_authors};
-pub use crate::repositories::books::queries::{
+pub use linking::{clear_authors, link_author, set_authors};
+pub use queries::{
     BookCursor, BookEditData, BookListFilter, BookSortField, BookSummary, BookSyncState,
     BookWantState, DiscoveredBookMatchInfo, ExistingBookInfo, IN_LIBRARY, KoboMetadataInfo,
     LibraryBookRow, MetadataWriteBookInfo, NOT_IN_LIBRARY, RecommendationRow, SearchTerm,
@@ -41,9 +41,7 @@ pub use crate::repositories::books::queries::{
 };
 
 // Re-export series-related operations from crud
-pub use crate::repositories::books::crud::{
-    clear_series_from_books, move_books_to_series, set_series, update_series_index,
-};
+pub use crud::{clear_series_from_books, move_books_to_series, set_series, update_series_index};
 
 use super::{RepositoryError, Result};
 use crate::images::ImageMap;

@@ -358,9 +358,12 @@ pub async fn resolve_sport(
         .await
         .map_err(|e| format!("Failed to list episodes: {e}"))?;
 
-    let episode_id = if let Some(id) =
-        crate::jobs::handlers::match_sport_episode(round, raw_session, event_title, &all_episodes)
-    {
+    let episode_id = if let Some(id) = crate::sport_want::episode_match::match_sport_episode(
+        round,
+        raw_session,
+        event_title,
+        &all_episodes,
+    ) {
         id
     } else {
         // No match — create a new episode from interpretation data
@@ -716,7 +719,7 @@ pub async fn resolve_book(
         .unwrap_or("unknown")
         .to_uppercase();
     let is_audio =
-        crate::routes::ingest::AUDIOBOOK_EXTENSIONS.contains(&format.to_lowercase().as_str());
+        crate::file_types::AUDIOBOOK_EXTENSIONS.contains(&format.to_lowercase().as_str());
     if is_audio {
         let _ = audiobook_files::upsert_by_path(
             ctx.pool,
@@ -1219,9 +1222,12 @@ async fn resolve_sport_file_in_group(
     }
     let all_episodes = episode_cache.get(&season_id).unwrap();
 
-    let episode_id = if let Some(id) =
-        crate::jobs::handlers::match_sport_episode(round, raw_session, event_title, all_episodes)
-    {
+    let episode_id = if let Some(id) = crate::sport_want::episode_match::match_sport_episode(
+        round,
+        raw_session,
+        event_title,
+        all_episodes,
+    ) {
         id
     } else {
         let ep_title = event_title
@@ -1611,7 +1617,7 @@ pub async fn resolve_book_group(
             .unwrap_or("unknown")
             .to_uppercase();
         let is_audio =
-            crate::routes::ingest::AUDIOBOOK_EXTENSIONS.contains(&format.to_lowercase().as_str());
+            crate::file_types::AUDIOBOOK_EXTENSIONS.contains(&format.to_lowercase().as_str());
 
         let file_ok = if is_audio {
             has_audio = true;
@@ -1755,7 +1761,7 @@ async fn link_to_book(
         .unwrap_or("unknown")
         .to_uppercase();
     let is_audio =
-        crate::routes::ingest::AUDIOBOOK_EXTENSIONS.contains(&format.to_lowercase().as_str());
+        crate::file_types::AUDIOBOOK_EXTENSIONS.contains(&format.to_lowercase().as_str());
     if is_audio {
         let _ = audiobook_files::upsert_by_path(
             ctx.pool,

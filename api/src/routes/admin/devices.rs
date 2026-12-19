@@ -11,8 +11,8 @@ use sqlx::PgPool;
 use time::OffsetDateTime;
 use uuid::Uuid;
 
-use crate::AppState;
-use crate::routes::AuthUser;
+use crate::request_auth::AuthUser;
+use crate::state::AppState;
 use kobbler_core::types::DeviceType;
 use kobbler_core::types::EntitlementScope;
 use kobbler_db::repositories;
@@ -654,7 +654,7 @@ pub async fn add_book_device(
     match result {
         Ok(_) => {
             // Trigger kindle delivery if this is a kindle device with targets
-            super::trigger_kindle_delivery_if_needed(
+            crate::kindle_delivery::trigger_kindle_delivery_if_needed(
                 &state.pool,
                 state.nats.publisher(),
                 book_id,

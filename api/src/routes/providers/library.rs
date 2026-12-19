@@ -14,8 +14,8 @@ use serde::{Deserialize, Serialize};
 use serde_json::json;
 use uuid::Uuid;
 
-use crate::AppState;
-use crate::routes::extract_bearer;
+use crate::request_auth::extract_bearer;
+use crate::state::AppState;
 use kobbler_db::repositories::{
     auth_tokens, ingest_tokens, listed_lengths, tv_episode_files, tv_episodes, tv_seasons, tv_shows,
 };

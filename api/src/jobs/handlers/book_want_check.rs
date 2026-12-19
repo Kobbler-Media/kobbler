@@ -5,8 +5,8 @@
 
 use std::collections::{HashMap, HashSet};
 
-use crate::jobs::worker::JobHandler;
 use crate::kobload::KobloadClient;
+use crate::queue::worker::JobHandler;
 use crate::queue::{JobError, JobResult};
 use crate::wanted::SOURCE_SYSTEM;
 use crate::wanted::{book_source, book_sync};

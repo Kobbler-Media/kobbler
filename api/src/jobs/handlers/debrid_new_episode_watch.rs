@@ -6,11 +6,11 @@ use serde_json::{Value, json};
 use tokio_util::sync::CancellationToken;
 use uuid::Uuid;
 
-use crate::AppState;
 use crate::download_ahead::{self, DOWNLOAD_AHEAD_JOB};
-use crate::jobs::worker::JobHandler;
+use crate::kobload::build_kobload_client;
 use crate::queue::JobResult;
-use crate::routes::helpers::build_kobload_client;
+use crate::queue::worker::JobHandler;
+use crate::state::AppState;
 use kobbler_db::repositories::dashboard::NEW_EPISODE_WAIT_DAYS;
 use kobbler_db::repositories::debrid_new_episodes;
 

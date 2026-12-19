@@ -9,8 +9,8 @@ use tokio_util::sync::CancellationToken;
 use tracing::warn;
 use uuid::Uuid;
 
-use crate::AppState;
-use crate::routes::helpers::build_kobload_client;
+use crate::kobload::build_kobload_client;
+use crate::state::AppState;
 use crate::streaming::download_lane::DownloadLane;
 use crate::streaming::download_meter::DownloadMeter;
 use kobbler_db::repositories::debrid_new_episodes;

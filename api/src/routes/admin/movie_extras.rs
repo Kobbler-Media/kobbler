@@ -1,7 +1,7 @@
 //! A movie's extras: the titles on its Blu-ray other than the film itself.
 
-use crate::AppState;
-use crate::routes::AuthUser;
+use crate::request_auth::AuthUser;
+use crate::state::AppState;
 use axum::Json;
 use axum::extract::{Path, State};
 use axum::http::StatusCode;

@@ -9,8 +9,8 @@ use serde_json::json;
 use tracing::error;
 use uuid::Uuid;
 
-use crate::AppState;
-use crate::routes::AuthUser;
+use crate::request_auth::AuthUser;
+use crate::state::AppState;
 use kobbler_db::repositories::audiobook_files;
 use kobbler_db::repositories::audiobook_files::Reorder;
 

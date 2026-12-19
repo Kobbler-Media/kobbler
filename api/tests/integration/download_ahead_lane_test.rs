@@ -4,8 +4,8 @@
 use crate::common::debrid_rig::*;
 use crate::common::debrid_upstream::{UpstreamPlan, WholeBody};
 use crate::common::*;
-use api::jobs::handlers::DebridDownloadAheadHandler;
-use api::jobs::worker::JobHandler;
+use api::jobs::handlers::debrid_download_ahead::DebridDownloadAheadHandler;
+use api::queue::worker::JobHandler;
 use serde_json::{Value, json};
 use std::time::Duration;
 use tokio_util::sync::CancellationToken;

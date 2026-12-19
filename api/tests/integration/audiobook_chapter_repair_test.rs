@@ -1,7 +1,8 @@
 use crate::common::audiobooks::*;
 use crate::common::*;
-use api::jobs::handlers::{AudiobookChapterRepairHandler, AudiobookProbeHandler};
-use api::jobs::worker::JobHandler;
+use api::jobs::handlers::audiobook_chapter_repair::AudiobookChapterRepairHandler;
+use api::jobs::handlers::audiobook_probe::AudiobookProbeHandler;
+use api::queue::worker::JobHandler;
 use reqwest::StatusCode;
 use serde_json::{Value, json};
 use std::sync::Arc;

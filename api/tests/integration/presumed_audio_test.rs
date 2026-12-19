@@ -279,10 +279,10 @@ async fn enriching_a_title_records_its_original_language() {
     .await
     .unwrap();
 
-    api::jobs::handlers::movie_enrich::enrich_movie(&server.pool, movie, false)
+    api::enrich::movie::enrich_movie(&server.pool, movie, false)
         .await
         .unwrap();
-    api::jobs::handlers::tv_show_enrich::enrich_tv_show(&server.pool, show, false)
+    api::enrich::tv_show::enrich_tv_show(&server.pool, show, false)
         .await
         .unwrap();
 

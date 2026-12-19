@@ -9,9 +9,9 @@ use futures::future::join_all;
 use serde::Serialize;
 use sqlx::PgPool;
 
+use crate::library_status::{batch_movie_status, batch_tv_status};
 use crate::metadata::types::Capability;
 use crate::metadata::{MetadataQuery, MetadataResult, ProviderRegistry};
-use crate::routes::admin::library_status::{batch_movie_status, batch_tv_status};
 use crate::video_metadata::types::{VideoCapability, VideoIdentifiers};
 use crate::video_metadata::{MovieQuery, TvQuery, VideoProviderRegistry};
 use merge::{Hit, Kind, Merged};

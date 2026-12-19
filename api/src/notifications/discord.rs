@@ -31,7 +31,7 @@
 use async_trait::async_trait;
 
 use super::{NotificationAgent, NotificationAgentFactory, NotificationError};
-use crate::chatbot::transport::discord::API_BASE;
+
 use kobbler_core::notification_types::NotificationPayload;
 use kobbler_core::notification_types::{
     ConfigFieldType, NotificationAgentInfo, NotificationConfigField, NotificationTrigger,
@@ -881,3 +881,5 @@ mod tests {
         assert!(matches!(err, NotificationError::ConfigMissing(_)));
     }
 }
+
+pub const API_BASE: &str = "https://discord.com/api/v10";

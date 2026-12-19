@@ -7,6 +7,7 @@
 
 mod aliases;
 mod enrich;
+pub mod episode_match;
 mod gazetteer;
 mod location;
 

@@ -15,42 +15,119 @@ use kobbler_db::repositories::{
     tv_seasons as seasons_repo, wanted_attempts as wanted_attempts_repo,
 };
 
-use crate::jobs::handlers::{
-    ArtWarmHandler, AudiobookChapterRepairHandler, AudiobookConvertHandler, AudiobookProbeHandler,
-    AudiobookTranscribeHandler, AuthorEnrichHandler, AuthorSyncCheckHandler,
-    BookCastApproveHandler, BookCastBibleHandler, BookCastChaptersHandler, BookCastRenderHandler,
-    BookCastSuggestHandler, BookCastVoicesHandler, BookEnrichHandler, BookWantCheckHandler,
-    BookWantHandler, ChapterDetectHandler, ChapterRedetectHandler, ChatCleanupHandler,
-    ChatTurnLogCleanupHandler, ChatWatchCleanupHandler, CrossFormatSyncHandler,
-    DatabaseCleanupHandler, DebridCacheCleanupHandler, DebridDownloadAheadHandler,
-    DebridKeepHandler, DebridNewEpisodeWatchHandler, DebridPrewarmHandler, DebridProcessHandler,
-    DiscoverSyncHandler, EbookExtractHandler, EbookRepairHandler, EnrichAudiobookHandler,
-    EntityWriteImagesHandler, EpisodeCacheGcHandler, EpisodeCacheMigrateHandler,
-    EpisodeWantCheckHandler, FileAvailabilityHandler, ForcedSubtitleCheckHandler,
-    FormatConversionHandler, HardcoverPullHandler, HardcoverReconcileHandler,
-    IptvEpgCleanupHandler, IptvHealthCheckHandler, IptvOrgRefreshHandler, IptvRecordHandler,
-    IptvRecordingSchedulerHandler, IptvSyncCheckHandler, IptvSyncHandler, JobCleanupHandler,
-    KepubCheckHandler, KeyframeBackfillHandler, KindleDeliveryHandler, KobloadIngestHandler,
-    LibraryVerifyHandler, LivetvAdDetectHandler, LivetvAffinityHandler, LivetvGuideSyncHandler,
-    LivetvRecordHandler, LivetvRecordingSchedulerHandler, LivetvRetentionHandler,
-    LivetvScanHandler, MediaAnalyzeBackfillHandler, MediaAnalyzeHandler, MediaExtractHandler,
-    MediaIntegrityCheckHandler, MediaProbeHandler, MediaRootBackfillHandler,
-    MediaRootBookConvertHandler, MediaRootBulkResolveHandler, MediaRootDeleteHandler,
-    MediaRootEnrichHandler, MediaRootInterpretHandler, MediaRootMatchHandler,
-    MediaRootReorganizeHandler, MediaRootScanCheckHandler, MediaRootScanHandler,
-    MediaRootWriteImagesHandler, MediaRootWriteSidecarsHandler, MetadataExtractionHandler,
-    MetadataWriteHandler, MigrationEpisodeReconcileHandler, MovieEnrichHandler,
-    MovieWantCheckHandler, MovieWantHandler, NotificationSendHandler, OfflineExportGcHandler,
-    OfflineExportHandler, OrphanCleanupHandler, PersonEnrichHandler, PersonSyncCheckHandler,
-    PlaybackSessionExpiryHandler, ProxyLogCleanupHandler, ReaderPackHandler, SearchIndexHandler,
-    SearchReindexHandler, SearchVectorsHandler, SeriesEnrichHandler, SeriesSyncCheckHandler,
-    SessionCleanupHandler, SidecarRewriteHandler, SkipDetectHandler, SportEventDedupeHandler,
-    SportsLeagueEnrichHandler, SportsMonitorHandler, SportsWantHandler, SubtitleSearchHandler,
-    SyncProviderHandler, TempFileCleanupHandler, TrackLoudnessFillHandler,
-    TranscribeBackfillHandler, TranscribeRefreshHandler, TvMonitorHandler, TvShowEnrichHandler,
-    TvWantHandler,
-};
-use crate::jobs::worker::JobHandler;
+use crate::chatbot::jobs::chat_cleanup::ChatCleanupHandler;
+use crate::chatbot::jobs::chat_watch_cleanup::ChatWatchCleanupHandler;
+use crate::jobs::handlers::art_warm::ArtWarmHandler;
+use crate::jobs::handlers::audiobook_chapter_repair::AudiobookChapterRepairHandler;
+use crate::jobs::handlers::audiobook_convert::AudiobookConvertHandler;
+use crate::jobs::handlers::audiobook_probe::AudiobookProbeHandler;
+use crate::jobs::handlers::audiobook_transcribe::AudiobookTranscribeHandler;
+use crate::jobs::handlers::author_sync::{AuthorEnrichHandler, AuthorSyncCheckHandler};
+use crate::jobs::handlers::book_cast_approve::BookCastApproveHandler;
+use crate::jobs::handlers::book_cast_bible::BookCastBibleHandler;
+use crate::jobs::handlers::book_cast_chapters::BookCastChaptersHandler;
+use crate::jobs::handlers::book_cast_render::BookCastRenderHandler;
+use crate::jobs::handlers::book_cast_suggest::BookCastSuggestHandler;
+use crate::jobs::handlers::book_cast_voices::BookCastVoicesHandler;
+use crate::jobs::handlers::book_enrich::BookEnrichHandler;
+use crate::jobs::handlers::book_want::BookWantHandler;
+use crate::jobs::handlers::book_want_check::BookWantCheckHandler;
+use crate::jobs::handlers::chapter_detect::ChapterDetectHandler;
+use crate::jobs::handlers::chapter_redetect::ChapterRedetectHandler;
+use crate::jobs::handlers::chat_turn_log_cleanup::ChatTurnLogCleanupHandler;
+use crate::jobs::handlers::cross_format_sync::CrossFormatSyncHandler;
+use crate::jobs::handlers::database_cleanup::DatabaseCleanupHandler;
+use crate::jobs::handlers::debrid_cache_cleanup::DebridCacheCleanupHandler;
+use crate::jobs::handlers::debrid_download_ahead::DebridDownloadAheadHandler;
+use crate::jobs::handlers::debrid_keep::DebridKeepHandler;
+use crate::jobs::handlers::debrid_new_episode_watch::DebridNewEpisodeWatchHandler;
+use crate::jobs::handlers::debrid_prewarm::DebridPrewarmHandler;
+use crate::jobs::handlers::debrid_process::DebridProcessHandler;
+use crate::jobs::handlers::discover_sync::DiscoverSyncHandler;
+use crate::jobs::handlers::ebook_extract::EbookExtractHandler;
+use crate::jobs::handlers::ebook_repair::EbookRepairHandler;
+use crate::jobs::handlers::enrich_audiobook::EnrichAudiobookHandler;
+use crate::jobs::handlers::entity_write_images::EntityWriteImagesHandler;
+use crate::jobs::handlers::episode_cache_gc::EpisodeCacheGcHandler;
+use crate::jobs::handlers::episode_cache_migrate::EpisodeCacheMigrateHandler;
+use crate::jobs::handlers::episode_want_check::EpisodeWantCheckHandler;
+use crate::jobs::handlers::file_availability::FileAvailabilityHandler;
+use crate::jobs::handlers::forced_subtitle_check::ForcedSubtitleCheckHandler;
+use crate::jobs::handlers::format_conversion::FormatConversionHandler;
+use crate::jobs::handlers::hardcover_pull::HardcoverPullHandler;
+use crate::jobs::handlers::hardcover_reconcile::HardcoverReconcileHandler;
+use crate::jobs::handlers::iptv_epg_cleanup::IptvEpgCleanupHandler;
+use crate::jobs::handlers::iptv_health_check::IptvHealthCheckHandler;
+use crate::jobs::handlers::iptv_org_refresh::IptvOrgRefreshHandler;
+use crate::jobs::handlers::iptv_record::IptvRecordHandler;
+use crate::jobs::handlers::iptv_recording_scheduler::IptvRecordingSchedulerHandler;
+use crate::jobs::handlers::iptv_sync::IptvSyncHandler;
+use crate::jobs::handlers::iptv_sync_check::IptvSyncCheckHandler;
+use crate::jobs::handlers::job_cleanup::JobCleanupHandler;
+use crate::jobs::handlers::kepub_check::KepubCheckHandler;
+use crate::jobs::handlers::keyframe_backfill::KeyframeBackfillHandler;
+use crate::jobs::handlers::kindle_delivery::KindleDeliveryHandler;
+use crate::jobs::handlers::kobload_ingest::KobloadIngestHandler;
+use crate::jobs::handlers::library_verify::LibraryVerifyHandler;
+use crate::jobs::handlers::livetv_ad_detect::LivetvAdDetectHandler;
+use crate::jobs::handlers::livetv_affinity::LivetvAffinityHandler;
+use crate::jobs::handlers::livetv_guide_sync::LivetvGuideSyncHandler;
+use crate::jobs::handlers::livetv_record::LivetvRecordHandler;
+use crate::jobs::handlers::livetv_recording_scheduler::LivetvRecordingSchedulerHandler;
+use crate::jobs::handlers::livetv_retention::LivetvRetentionHandler;
+use crate::jobs::handlers::livetv_scan::LivetvScanHandler;
+use crate::jobs::handlers::media_analyze::MediaAnalyzeHandler;
+use crate::jobs::handlers::media_analyze_backfill::MediaAnalyzeBackfillHandler;
+use crate::jobs::handlers::media_extract::MediaExtractHandler;
+use crate::jobs::handlers::media_integrity_check::MediaIntegrityCheckHandler;
+use crate::jobs::handlers::media_probe::MediaProbeHandler;
+use crate::jobs::handlers::media_root_backfill::MediaRootBackfillHandler;
+use crate::jobs::handlers::media_root_book_convert::MediaRootBookConvertHandler;
+use crate::jobs::handlers::media_root_bulk_resolve::MediaRootBulkResolveHandler;
+use crate::jobs::handlers::media_root_delete::MediaRootDeleteHandler;
+use crate::jobs::handlers::media_root_enrich::MediaRootEnrichHandler;
+use crate::jobs::handlers::media_root_interpret::MediaRootInterpretHandler;
+use crate::jobs::handlers::media_root_match::MediaRootMatchHandler;
+use crate::jobs::handlers::media_root_reorganize::MediaRootReorganizeHandler;
+use crate::jobs::handlers::media_root_scan::MediaRootScanHandler;
+use crate::jobs::handlers::media_root_scan_check::MediaRootScanCheckHandler;
+use crate::jobs::handlers::media_root_write_images::MediaRootWriteImagesHandler;
+use crate::jobs::handlers::media_root_write_sidecars::MediaRootWriteSidecarsHandler;
+use crate::jobs::handlers::metadata_extraction::MetadataExtractionHandler;
+use crate::jobs::handlers::metadata_write::MetadataWriteHandler;
+use crate::jobs::handlers::migration_episode_reconcile::MigrationEpisodeReconcileHandler;
+use crate::jobs::handlers::movie_enrich::MovieEnrichHandler;
+use crate::jobs::handlers::movie_want::MovieWantHandler;
+use crate::jobs::handlers::movie_want_check::MovieWantCheckHandler;
+use crate::jobs::handlers::notification_send::NotificationSendHandler;
+use crate::jobs::handlers::offline_export::OfflineExportHandler;
+use crate::jobs::handlers::offline_export_gc::OfflineExportGcHandler;
+use crate::jobs::handlers::orphan_cleanup::OrphanCleanupHandler;
+use crate::jobs::handlers::person_enrich::PersonEnrichHandler;
+use crate::jobs::handlers::person_sync::PersonSyncCheckHandler;
+use crate::jobs::handlers::playback_session_expiry::PlaybackSessionExpiryHandler;
+use crate::jobs::handlers::proxy_log_cleanup::ProxyLogCleanupHandler;
+use crate::jobs::handlers::reader_pack::ReaderPackHandler;
+use crate::jobs::handlers::search_index::{SearchIndexHandler, SearchReindexHandler};
+use crate::jobs::handlers::search_vectors::SearchVectorsHandler;
+use crate::jobs::handlers::series_enrich::{SeriesEnrichHandler, SeriesSyncCheckHandler};
+use crate::jobs::handlers::session_cleanup::SessionCleanupHandler;
+use crate::jobs::handlers::sidecar_rewrite::SidecarRewriteHandler;
+use crate::jobs::handlers::skip_detect::SkipDetectHandler;
+use crate::jobs::handlers::sport_event_dedupe::SportEventDedupeHandler;
+use crate::jobs::handlers::sports_enrich::SportsLeagueEnrichHandler;
+use crate::jobs::handlers::sports_monitor::SportsMonitorHandler;
+use crate::jobs::handlers::sports_want::SportsWantHandler;
+use crate::jobs::handlers::subtitle_search::SubtitleSearchHandler;
+use crate::jobs::handlers::sync_provider::SyncProviderHandler;
+use crate::jobs::handlers::temp_file_cleanup::TempFileCleanupHandler;
+use crate::jobs::handlers::track_loudness_fill::TrackLoudnessFillHandler;
+use crate::jobs::handlers::transcribe_backfill::TranscribeBackfillHandler;
+use crate::jobs::handlers::transcribe_refresh::TranscribeRefreshHandler;
+use crate::jobs::handlers::tv_monitor::TvMonitorHandler;
+use crate::jobs::handlers::tv_show_enrich::TvShowEnrichHandler;
+use crate::jobs::handlers::tv_want::TvWantHandler;
+use crate::queue::worker::JobHandler;
 use event_consumer::{EventConsumer, consume_events};
 use kobbler_core::runtime_config::RuntimeConfigManager;
 
@@ -111,7 +188,7 @@ pub async fn start_nats_worker(
     ingest_queue_events: tokio::sync::broadcast::Sender<kobbler_core::events::IngestQueueEvent>,
     runtime_config: RuntimeConfigManager,
     search: std::sync::Arc<dyn crate::search::SearchBackend>,
-    app_state: crate::AppState,
+    app_state: crate::state::AppState,
     shutdown_rx: watch::Receiver<bool>,
     cancel_registry: nats_jobs::CancelRegistry,
 ) {
@@ -386,24 +463,27 @@ pub async fn start_nats_worker(
         storage_root.clone(),
     )));
     worker.register_handler(HandlerAdapter::new(
-        crate::jobs::handlers::TmdbTitlesSyncHandler::new(
+        crate::jobs::handlers::tmdb_titles_sync::TmdbTitlesSyncHandler::new(
             pool.clone(),
             crate::tmdb_titles::export::EXPORTS_URL.to_string(),
             crate::tmdb_titles::export::ExportLimits::default(),
         ),
     ));
     worker.register_handler(HandlerAdapter::new(
-        crate::jobs::handlers::HardcoverTitlesSyncHandler::new(
+        crate::jobs::handlers::hardcover_titles_sync::HardcoverTitlesSyncHandler::new(
             pool.clone(),
             runtime_config.clone(),
             crate::hardcover_titles::SyncPlan::default(),
         ),
     ));
     worker.register_handler(HandlerAdapter::new(
-        crate::jobs::handlers::PlexSyncHandler::new(pool.clone(), nats_publisher.clone()),
+        crate::jobs::handlers::plex_sync::PlexSyncHandler::new(
+            pool.clone(),
+            nats_publisher.clone(),
+        ),
     ));
     worker.register_handler(HandlerAdapter::new(
-        crate::jobs::handlers::StremioSyncHandler::new(
+        crate::jobs::handlers::stremio_sync::StremioSyncHandler::new(
             pool.clone(),
             app_state.config.stremio_api_url.clone(),
         ),

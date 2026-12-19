@@ -201,7 +201,7 @@ async fn an_untouched_prewarm_expires_and_its_claim_is_gone() {
             .stream_prewarms
             .backdate(id, Duration::from_secs(6 * 60));
         if sweep {
-            api::routes::admin::stream_prewarm::sweep(state).await;
+            api::playback::stream_prewarm::sweep(state).await;
             assert!(!state.playback_sessions.contains_key(&session));
         }
         claim(&rig, id).await.assert_status(StatusCode::GONE);
