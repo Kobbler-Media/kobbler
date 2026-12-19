@@ -285,7 +285,7 @@ async fn respond(
         let complete = on_disk >= total;
         if complete {
             info!(session_id = %session.id, "serving from complete local cache");
-            let _ = cache_files::touch(&state.pool, &path.to_string_lossy()).await;
+            cache_files::touch_in_background(&state.pool, &path.to_string_lossy());
             if remux {
                 live.serving_from(FeedSource::Local);
                 return remux::remux_local_file(path, live.audio_stream).await;

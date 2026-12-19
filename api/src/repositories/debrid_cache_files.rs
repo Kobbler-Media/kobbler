@@ -98,6 +98,16 @@ where
     Ok(())
 }
 
+/// Records the use without making playback wait for the write.
+pub fn touch_in_background(pool: &PgPool, file_path: &str) {
+    let (pool, file_path) = (pool.clone(), file_path.to_owned());
+    tokio::spawn(async move {
+        if let Err(e) = touch(&pool, &file_path).await {
+            tracing::warn!(error = %e, path = %file_path, "failed to record cache file use");
+        }
+    });
+}
+
 pub async fn mark_complete<'e, E>(exec: E, file_path: &str) -> Result<()>
 where
     E: Executor<'e, Database = Postgres>,

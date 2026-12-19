@@ -80,7 +80,7 @@ pub(super) async fn open(
             .collect(),
         downloaded: true,
     };
-    let _ = cache_files::touch(&state.pool, &cached.file_path).await;
+    cache_files::touch_in_background(&state.pool, &cached.file_path);
 
     let duration = probe.format.duration_seconds.unwrap_or(0.0);
     let video = probe.video_streams.first();

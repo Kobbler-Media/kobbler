@@ -1165,6 +1165,12 @@ async fn session_owner(state: &AppState, session_id: Uuid) -> Option<Uuid> {
 /// Tear down an in-memory playback session: its transcodes, its debrid download and
 /// its dedup entry. A fully downloaded cache file stays on disk for the cache layer.
 pub(crate) async fn end_session(state: &AppState, session_id: Uuid) -> bool {
+    // A restart that has lifted the session out would put it back after it was ended.
+    let _gate = if state.playback_sessions.contains_key(&session_id) {
+        None
+    } else {
+        Some(state.session_gates.claim(session_id).await)
+    };
     let Some((_, mut session)) = state.playback_sessions.remove(&session_id) else {
         // Lost to a restart and never asked for since: only its row and segments remain.
         let Some(dir) = super::session_restore::forget(state, session_id).await else {
@@ -1410,6 +1416,7 @@ pub async fn status(
         Ok(id) => id,
         Err(_) => return (StatusCode::BAD_REQUEST, "bad session id").into_response(),
     };
+    wait_out_restart(&state, session_id).await;
 
     let (
         method,
@@ -1487,6 +1494,7 @@ pub async fn heartbeat(
         Err(_) => return StatusCode::BAD_REQUEST,
     };
 
+    wait_out_restart(&state, session_id).await;
     if let Some(mut session) = state.playback_sessions.get_mut(&session_id) {
         session.touch();
         // Keep debrid cache file alive during playback
@@ -3472,6 +3480,7 @@ pub async fn download_subtitle_to_session(
 
     // The session guard holds a DashMap shard write lock, which blocks any worker thread
     // that reaches the same shard, so it is never held across the file writes below.
+    wait_out_restart(&state, session_id).await;
     let sub_dir = match state.playback_sessions.get_mut(&session_id) {
         Some(mut s) => {
             s.touch();
@@ -3510,6 +3519,7 @@ pub async fn download_subtitle_to_session(
             .into_response();
     }
 
+    wait_out_restart(&state, session_id).await;
     let Some(mut session) = state.playback_sessions.get_mut(&session_id) else {
         let _ = tokio::fs::remove_file(&sub_path).await;
         return (StatusCode::NOT_FOUND, "session not found").into_response();
@@ -3979,6 +3989,7 @@ pub async fn direct_play(
         Err(_) => return (StatusCode::BAD_REQUEST, "invalid session_id").into_response(),
     };
 
+    wait_out_restart(&state, session_id).await;
     let (file_path, container, sidecars_available) = {
         let Some(mut session) = state.playback_sessions.get_mut(&session_id) else {
             return (StatusCode::NOT_FOUND, "session not found").into_response();
@@ -4121,6 +4132,7 @@ pub async fn serve_subtitle(
         .map(|(id, _)| id)
         .unwrap_or(&track_filename);
 
+    wait_out_restart(&state, session_id).await;
     let (sub_file, needs_extract, file_id, input_path) = {
         let Some(mut session) = state.playback_sessions.get_mut(&session_id) else {
             return (StatusCode::NOT_FOUND, "session not found").into_response();

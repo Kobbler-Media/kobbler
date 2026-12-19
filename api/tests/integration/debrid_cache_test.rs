@@ -39,14 +39,35 @@ async fn orphaned_download(rig: &Rig, release_key: &str) -> Value {
     body
 }
 
+/// The first session's picture scan reads the upstream when it starts before the download
+/// is done, and goes on past the session's end.
+async fn reads_once_quiet(rig: &Rig) -> (usize, usize) {
+    let reads = || (rig.upstream.whole_gets(), rig.upstream.ranges_seen().len());
+    let mut seen = reads();
+    loop {
+        tokio::time::sleep(Duration::from_millis(500)).await;
+        let now = reads();
+        if now == seen {
+            return now;
+        }
+        seen = now;
+    }
+}
+
 #[tokio::test]
 async fn a_finished_download_outlives_its_session_and_serves_the_next_one() {
-    let rig = Rig::start(UpstreamPlan::new(ITA_ENG_FIXTURE.to_vec()), "film.mkv").await;
+    let mut plan = UpstreamPlan::new(ITA_ENG_FIXTURE.to_vec());
+    plan.range_delay = Duration::from_millis(20);
+    plan.whole = WholeBody::Pause {
+        first: ITA_ENG_FIXTURE.len() / 2,
+        pause: Duration::from_millis(300),
+    };
+    let rig = Rig::start(plan, "film.mkv").await;
     let body = orphaned_download(&rig, "keephash").await;
 
     assert_eq!(cache_rows(&rig, "keephash").await, 1);
     assert!(rig.cache_file("keephash").exists());
-    let upstream_before = (rig.upstream.whole_gets(), rig.upstream.ranges_seen().len());
+    let upstream_before = reads_once_quiet(&rig).await;
 
     let second = session_id_of(&rig.resolve_with(&body).await);
     let played = play(&rig.server, second, "bytes=0-").await;

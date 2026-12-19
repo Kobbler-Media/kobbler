@@ -354,3 +354,48 @@ async fn a_seek_joins_a_debrid_start_still_launching() {
     assert_never_unavailable("debrid seek", &reads);
     assert_no_orphans("debrid seek", &settle(&rig.server, id).await, &[]);
 }
+
+/// Every restart lifts the session out of the map while FFmpeg starts. A request landing
+/// then has to see the session, not be told it never existed.
+#[tokio::test]
+async fn requests_during_a_restart_wait_for_the_session_to_come_back() {
+    let server = TestServer::start_api_only().await;
+    let file = seed_file(&server, &write_720p(&server)).await;
+    let subtitle = format!("subtitles/{}.vtt", Uuid::new_v4());
+    let mut turned_away = Vec::new();
+    for path in ["status", "heartbeat", "direct", &subtitle, ""] {
+        let id = open(&server, file).await;
+        settle(&server, id).await;
+        let state = &server.app_state;
+        let gate = state.session_gates.claim(id).await;
+        let (_, session) = state.playback_sessions.remove(&id).unwrap();
+
+        let client = server.admin_client();
+        let ending = path.is_empty();
+        let url = format!("{}/{path}", base(id));
+        let request = async {
+            if ending {
+                client.delete(&base(id)).await
+            } else {
+                client.get(&url).await
+            }
+        };
+        let restart = async {
+            tokio::time::sleep(Duration::from_millis(200)).await;
+            state.playback_sessions.insert(id, session);
+            drop(gate);
+        };
+        let (response, ()) = tokio::join!(request, restart);
+
+        let what = if ending { "DELETE" } else { path };
+        let body = response.text();
+        if body.contains("session not found") || (path != subtitle && !response.status.is_success())
+        {
+            turned_away.push(format!("{what}: {} {body}", response.status));
+        }
+        if ending && state.playback_sessions.contains_key(&id) {
+            turned_away.push("DELETE: the session outlived it".to_string());
+        }
+    }
+    assert!(turned_away.is_empty(), "{turned_away:#?}");
+}

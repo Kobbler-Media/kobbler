@@ -57,6 +57,37 @@ async fn an_open_ended_range_starts_from_the_growing_download() {
     );
 }
 
+/// Recording when a cached file was last used is bookkeeping: while that write is stuck
+/// behind a busy database, opening and reading the file go ahead.
+#[tokio::test]
+async fn a_cached_file_plays_while_its_last_use_cannot_be_recorded() {
+    let data = encoded_mkv("libx264", "aac");
+    let rig = Rig::start(UpstreamPlan::new(data.clone()), "film.mkv").await;
+    let movie = rig.movie().await;
+    rig.put_on_disk("busyhash", movie).await;
+
+    let mut busy = rig.server.pool.begin().await.unwrap();
+    sqlx::query("SELECT 1 FROM debrid_cache_files FOR UPDATE")
+        .execute(&mut *busy)
+        .await
+        .unwrap();
+    let within = Duration::from_secs(5);
+    let body = rig.resolve_body("busyhash", movie, direct_play_caps());
+    let opened = tokio::time::timeout(within, rig.resolve_with(&body))
+        .await
+        .expect("the open waited for the write");
+    let played = tokio::time::timeout(
+        within,
+        play(&rig.server, session_id_of(&opened), "bytes=0-"),
+    )
+    .await
+    .expect("the read waited for the write");
+    busy.rollback().await.unwrap();
+
+    assert_eq!(played.status, StatusCode::PARTIAL_CONTENT);
+    assert!(played.body == data);
+}
+
 #[tokio::test]
 async fn the_feed_reports_a_response_while_it_is_still_open() {
     let data = noise(2 * MB);
