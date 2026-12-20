@@ -4,14 +4,13 @@
 	import { asset } from '$app/paths';
 	import { chat } from '#lib/state/chat.svelte.js';
 	import { appLink } from '#lib/media/links.js';
+	import { route } from '#lib/shell/link.js';
+	import { QUESTIONS } from './start.js';
 
-	let { onnavigate }: { onnavigate: () => void } = $props();
+	let { onask, onnavigate }: { onask: (q: string) => void; onnavigate: (href: string) => void } =
+		$props();
 	const html = (md: string) => DOMPurify.sanitize(marked.parse(md, { async: false }) as string);
 	let log = $state<HTMLDivElement>();
-
-	$effect(() => {
-		void chat.checkAvailable();
-	});
 
 	$effect(() => {
 		void chat.messages.at(-1)?.content;
@@ -22,14 +21,24 @@
 <div class="ask" bind:this={log} aria-live="polite">
 	{#if chat.available === false}
 		<p class="hint">
-			Ask needs a chat model, and none is set up on this server yet. An admin can add one in
-			Settings under Search and AI.
+			Ask needs a chat model, and this server has none yet.
+			<a
+				href={route('/settings/[group]/[topic]', { group: 'search', topic: 'assistant' })}
+				onclick={(e) => {
+					e.preventDefault();
+					onnavigate(route('/settings/[group]/[topic]', { group: 'search', topic: 'assistant' }));
+				}}
+			>
+				Set one up in Settings
+			</a>
 		</p>
 	{:else if chat.messages.length === 0}
-		<p class="hint">
-			Ask about your library and what you've watched. "What should I watch tonight?" or "Which Dune
-			books do I have?"
-		</p>
+		<p class="hint">Ask about your library and what you've watched.</p>
+		<div class="questions">
+			{#each QUESTIONS as q (q)}
+				<button onclick={() => onask(q)}>{q}</button>
+			{/each}
+		</div>
 	{/if}
 	{#each chat.messages as m, i (i)}
 		{#if m.role === 'user'}
@@ -47,7 +56,14 @@
 					{#if m.sources?.length}
 						<div class="chips">
 							{#each m.sources as s (s.type + s.id)}
-								<a class="chip" href={appLink(s.url)} onclick={onnavigate}>
+								<a
+									class="chip"
+									href={appLink(s.url)}
+									onclick={(e) => {
+										e.preventDefault();
+										onnavigate(appLink(s.url));
+									}}
+								>
 									{#if s.coverUrl}<img src={s.coverUrl} alt="" />{/if}
 									<span>
 										<strong>{s.title}</strong>{#if s.year}<small>{s.year}</small>{/if}
@@ -61,6 +77,9 @@
 		{/if}
 	{/each}
 	{#if chat.error}<p class="err" role="alert">{chat.error}</p>{/if}
+	{#if chat.messages.length && !chat.streaming}
+		<button class="again" onclick={() => chat.clear()}>Start a new chat</button>
+	{/if}
 </div>
 
 <style>
@@ -69,12 +88,40 @@
 		flex-direction: column;
 		gap: 16px;
 		padding: 16px 20px;
+		flex: 1;
+		min-height: 0;
 		overflow-y: auto;
-		max-height: min(60vh, 560px);
+		overscroll-behavior: contain;
 	}
 	.hint {
 		color: var(--text-lo);
-		padding: 12px 0;
+		padding: 4px 0;
+	}
+	.hint a,
+	.again {
+		color: var(--action);
+		font-weight: 600;
+	}
+	.again {
+		align-self: center;
+		min-height: var(--hit);
+	}
+	.questions {
+		display: flex;
+		flex-direction: column;
+		align-items: flex-start;
+		gap: 8px;
+	}
+	.questions button {
+		min-height: var(--hit);
+		padding: 8px 16px;
+		border-radius: var(--pill);
+		background: var(--elev2);
+		text-align: left;
+		font-weight: 550;
+	}
+	.questions button:hover {
+		background: var(--elev3);
 	}
 	.user {
 		align-self: flex-end;

@@ -424,6 +424,8 @@ async fn kids_search_filter_drops_blocked_titles() {
             hit(toy, "Zebracorn Toybox"),
             hit(Uuid::new_v4(), "Not In Library"),
         ],
+        totals: [("movie".to_string(), 3)].into(),
+        ..Default::default()
     };
 
     kobbler_search::search::kids::filter_search(&server.pool, &mut response)
@@ -440,6 +442,10 @@ async fn kids_search_filter_drops_blocked_titles() {
         })
         .collect();
     assert_eq!(titles, vec!["Zebracorn Toybox".to_string()]);
+    assert!(
+        response.totals.is_empty(),
+        "a total gives away what is hidden"
+    );
 }
 
 async fn seed_episode(server: &TestServer, show_id: Uuid, air_date: time::Date) -> Uuid {

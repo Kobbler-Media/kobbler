@@ -373,11 +373,18 @@ pub async fn upload_avatar(
     }
 }
 
+/// The `v` that `avatar_url` carries changes with the picture, so that address never goes stale.
+#[derive(Deserialize)]
+pub struct AvatarVersion {
+    v: Option<String>,
+}
+
 /// Serve a user's avatar image.
 pub async fn get_avatar(
     State(state): State<AppState>,
     _auth: kobbler_app::request_auth::AuthUser,
     axum::extract::Path(user_id): axum::extract::Path<Uuid>,
+    axum::extract::Query(version): axum::extract::Query<AvatarVersion>,
 ) -> impl IntoResponse {
     match repositories::users::get_avatar(&state.pool, user_id).await {
         Ok(Some((data, content_type))) => {
@@ -387,7 +394,11 @@ pub async fn get_avatar(
             }
             headers.insert(
                 "Cache-Control",
-                HeaderValue::from_static("public, max-age=3600"),
+                HeaderValue::from_static(if version.v.is_some() {
+                    "public, max-age=31536000, immutable"
+                } else {
+                    "public, max-age=3600"
+                }),
             );
             (headers, data).into_response()
         }

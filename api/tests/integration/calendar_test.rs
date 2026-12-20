@@ -250,6 +250,53 @@ async fn test_calendar_book_link_uses_books_route() {
 }
 
 #[tokio::test]
+async fn only_titles_still_being_chased_are_on_the_calendar() {
+    let server = TestServer::start_api_only().await;
+    let pool = &server.pool;
+    let release = date!(2024 - 06 - 15);
+    let mut shown = Vec::new();
+    for (status, expected) in [
+        ("wanted", true),
+        ("watching", true),
+        ("search_failed", true),
+        ("pending", false),
+        ("skipped", false),
+        ("none", false),
+    ] {
+        let book = create_book(&server, &format!("Book {status}")).await;
+        sqlx::query("UPDATE books SET release_date = $1, want_status = $2 WHERE id = $3")
+            .bind(release)
+            .bind(status)
+            .bind(book)
+            .execute(pool)
+            .await
+            .unwrap();
+        shown.push((book.to_string(), status, expected));
+    }
+    for (status, expected) in [("watching", true), ("imported", false), ("none", false)] {
+        let movie = Uuid::now_v7();
+        sqlx::query(
+            "INSERT INTO movies (id, title, release_date, want_status) VALUES ($1, $2, $3, $4)",
+        )
+        .bind(movie)
+        .bind(format!("Film {status}"))
+        .bind(release)
+        .bind(status)
+        .execute(pool)
+        .await
+        .unwrap();
+        shown.push((movie.to_string(), status, expected));
+    }
+
+    let json = get_calendar(&server, "2024-06-01", "2024-07-01").await;
+    let items = json["items"].as_array().unwrap();
+    for (id, status, expected) in shown {
+        let found = items.iter().any(|i| i["id"] == id.as_str());
+        assert_eq!(found, expected, "want status {status}");
+    }
+}
+
+#[tokio::test]
 async fn a_watchlisted_movie_is_on_the_calendar_without_being_wanted() {
     let server = TestServer::start_api_only().await;
     let pool = &server.pool;
@@ -301,4 +348,76 @@ async fn a_watchlisted_movie_is_on_the_calendar_without_being_wanted() {
     assert!(on_calendar(
         &get_calendar(&server, "2026-12-01", "2027-01-01").await
     ));
+}
+
+#[tokio::test]
+async fn items_say_whether_they_are_held_and_seen_by_the_viewer() {
+    let server = TestServer::start_api_only().await;
+    let pool = &server.pool;
+    let admin = server.admin_client();
+    let other = create_user_client(&server, "viewer@test.local", "viewer").await;
+
+    let show = create_show(&server, "Dexter").await;
+    let season = create_season(pool, show, 1).await;
+    let seen = create_episode_with_air_date(pool, season, 1, date!(2026 - 01 - 10)).await;
+    let held = create_episode_with_air_date(pool, season, 2, date!(2026 - 01 - 11)).await;
+    let neither = create_episode_with_air_date(pool, season, 3, date!(2026 - 01 - 12)).await;
+    create_stub_episode_file(pool, held).await;
+
+    let movie = create_dated(
+        pool,
+        "INSERT INTO movies (id, title, release_date) VALUES ($1, 'Film', '2026-01-13')",
+    )
+    .await;
+    create_stub_movie_file(pool, movie).await;
+    let book = create_dated(pool, "INSERT INTO books (id, title, want_status, release_date) VALUES ($1, 'Book', 'wanted', '2026-01-14')").await;
+    create_stub_book_file(pool, book).await;
+
+    for path in [
+        format!("/api/v1/admin/tv/episodes/{seen}/watch-state"),
+        format!("/api/v1/admin/movies/{movie}/watch-state"),
+    ] {
+        admin
+            .put_json(&path, &json!({ "watched": true }))
+            .await
+            .assert_ok();
+    }
+    sqlx::query(
+        "INSERT INTO user_book_data (id, user_id, book_id, reading_status)
+         VALUES (gen_random_uuid(), $1, $2, 'finished')",
+    )
+    .bind(get_admin_user_id(&server).await)
+    .bind(book)
+    .execute(pool)
+    .await
+    .unwrap();
+
+    for (client, sees) in [(&admin, true), (&other, false)] {
+        let json: Value = client
+            .get("/api/v1/admin/calendar?from=2026-01-01&to=2026-02-01")
+            .await
+            .json();
+        for (id, in_library, watched) in [
+            (seen, false, sees),
+            (held, true, false),
+            (neither, false, false),
+            (movie, true, sees),
+            (book, true, sees),
+        ] {
+            let item = json["items"]
+                .as_array()
+                .unwrap()
+                .iter()
+                .find(|i| i["id"] == id.to_string())
+                .unwrap();
+            assert_eq!(item["in_library"], in_library, "{item}");
+            assert_eq!(item["watched"], watched, "{item}");
+        }
+    }
+}
+
+async fn create_dated(pool: &sqlx::PgPool, sql: &'static str) -> Uuid {
+    let id = Uuid::now_v7();
+    sqlx::query(sql).bind(id).execute(pool).await.unwrap();
+    id
 }

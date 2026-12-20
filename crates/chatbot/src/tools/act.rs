@@ -31,7 +31,8 @@ use crate::resolve::{MediaKind, MediaRef, ProviderScope};
 use kobbler_app::state::AppState;
 use kobbler_core::file_link_mode::AcquireQuery;
 use kobbler_db::repositories::{
-    chat_pending, chat_watches, movie_files, tv_episode_files, tv_episodes, tv_seasons, watchlist,
+    ACTIVE_WANT_STATUSES, chat_pending, chat_watches, movie_files, tv_episode_files, tv_episodes,
+    tv_seasons, watchlist,
 };
 
 use super::dispatch::Ctx;
@@ -660,7 +661,7 @@ async fn want_local_season(ctx: &Ctx<'_>, season_id: Uuid, label: &str) -> ToolO
     let already_have = all.iter().filter(|e| e.is_in_library).count();
     let already_wanted = all
         .iter()
-        .filter(|e| !e.is_in_library && e.want_status != "none")
+        .filter(|e| !e.is_in_library && ACTIVE_WANT_STATUSES.contains(&e.want_status.as_str()))
         .count();
     let missing = match tv_episodes::list_missing(pool, season_id).await {
         Ok(rows) => rows,
@@ -772,7 +773,7 @@ async fn want_whole_show(ctx: &Ctx<'_>, show_id: Uuid, label: &str) -> ToolOutco
         already_have += all.iter().filter(|e| e.is_in_library).count();
         already_wanted += all
             .iter()
-            .filter(|e| !e.is_in_library && e.want_status != "none")
+            .filter(|e| !e.is_in_library && ACTIVE_WANT_STATUSES.contains(&e.want_status.as_str()))
             .count();
         if let Ok(missing) = tv_episodes::list_missing(pool, season.id).await {
             missing_ids.extend(missing.into_iter().map(|e| e.id));

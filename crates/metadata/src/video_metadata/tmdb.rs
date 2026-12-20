@@ -1284,6 +1284,9 @@ impl VideoMetadataProvider for TmdbProvider {
                 provider_id: ep.id.map(|id| id.to_string()),
                 country: None,
                 credits: Some(Self::map_episode_credits(&ep.guest_stars, &ep.crew)),
+                // TMDB scores an episode nobody has voted on 0.
+                rating: ep.vote_average.filter(|_| ep.vote_count > Some(0)),
+                rating_count: ep.vote_count,
                 sport: None,
             })
             .collect();
@@ -1745,6 +1748,8 @@ struct TmdbEpisode {
     air_date: Option<String>,
     runtime: Option<i32>,
     still_path: Option<String>,
+    vote_average: Option<f64>,
+    vote_count: Option<i32>,
     // TMDB returns these on every episode of the season payload; kobbler used
     // to drop them on the floor. They are the only source of guest stars.
     #[serde(default)]

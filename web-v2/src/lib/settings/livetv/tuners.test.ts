@@ -41,19 +41,6 @@ describe('tunerMeta', () => {
 		[
 			'basic',
 			tuner,
-			false,
-			[
-				'HDFX-4K',
-				'9 channels, 8 shown',
-				'Scanned 2 hours ago',
-				'Guide synced 1 hour ago',
-				'1 of 4 tuners in use'
-			]
-		],
-		[
-			'advanced adds address, device and firmware',
-			tuner,
-			true,
 			[
 				'HDFX-4K',
 				'9 channels, 8 shown',
@@ -61,7 +48,6 @@ describe('tunerMeta', () => {
 				'Guide synced 1 hour ago',
 				'1 of 4 tuners in use',
 				'http://10.0.0.5',
-				'Device ABC123',
 				'Firmware 20250101'
 			]
 		],
@@ -77,10 +63,16 @@ describe('tunerMeta', () => {
 				leases_in_use: 0,
 				tuner_count: 1
 			},
-			false,
-			['No channels yet', 'Never scanned', 'Guide never synced', '0 of 1 tuner in use']
+			[
+				'No channels yet',
+				'Never scanned',
+				'Guide never synced',
+				'0 of 1 tuner in use',
+				'http://10.0.0.5',
+				'Firmware 20250101'
+			]
 		]
-	])('%s', (_, t, adv, want) => expect(tunerMeta(t, adv, now)).toEqual(want));
+	])('%s', (_, t, want) => expect(tunerMeta(t, now)).toEqual(want));
 });
 
 describe('discoverySummary', () => {
@@ -107,10 +99,9 @@ describe('addErrorText', () => {
 	const raw =
 		'Could not reach tuner: http error: error sending request for url (http://127.0.0.1:9/discover.json)';
 	it.each([
-		[raw, false, 'No tuner answered at that address. Check it, and that the tuner is switched on.'],
-		[raw, true, raw],
-		['Invalid URL', false, 'Invalid URL']
-	])('%s advanced=%s', (msg, adv, want) => expect(addErrorText(msg, adv)).toBe(want));
+		[raw, 'No tuner answered at that address. Check it, and that the tuner is switched on.'],
+		['Invalid URL', 'Invalid URL']
+	])('%s', (msg, want) => expect(addErrorText(msg)).toBe(want));
 });
 
 describe('remove conflict', () => {

@@ -41,6 +41,7 @@ pub struct MediaRootFileLiteRow {
     pub file_path: String,
     pub file_name: String,
     pub file_size: Option<i64>,
+    pub file_mtime: Option<OffsetDateTime>,
     pub match_status: String,
     pub entity_type: Option<String>,
     pub entity_id: Option<Uuid>,
@@ -144,14 +145,14 @@ const SELECT_COLS: &str = r#"
 "#;
 
 const SELECT_COLS_LITE: &str = r#"
-    id, media_root_id, file_path, file_name, file_size,
+    id, media_root_id, file_path, file_name, file_size, file_mtime,
     match_status, entity_type, entity_id, interpretation,
     available, created_at
 "#;
 
 /// Same columns but qualified with `mrf.` for use in JOINed queries.
 const SELECT_COLS_LITE_MRF: &str = r#"
-    mrf.id, mrf.media_root_id, mrf.file_path, mrf.file_name, mrf.file_size,
+    mrf.id, mrf.media_root_id, mrf.file_path, mrf.file_name, mrf.file_size, mrf.file_mtime,
     mrf.match_status, mrf.entity_type, mrf.entity_id, mrf.interpretation,
     mrf.available, mrf.created_at
 "#;
@@ -163,6 +164,7 @@ fn row_to_file_lite(r: sqlx::postgres::PgRow) -> MediaRootFileLiteRow {
         file_path: r.get("file_path"),
         file_name: r.get("file_name"),
         file_size: r.get("file_size"),
+        file_mtime: r.get("file_mtime"),
         match_status: r.get("match_status"),
         entity_type: r.get("entity_type"),
         entity_id: r.get("entity_id"),
@@ -1180,6 +1182,8 @@ pub struct DirectoryEntry {
     pub ambiguous_count: i64,
     pub unmatched_count: i64,
     pub added_count: i64,
+    /// Bytes in every file below it
+    pub total_size: i64,
 }
 
 /// List file IDs within a directory (recursively) for a media root.
@@ -1198,7 +1202,7 @@ pub async fn list_file_ids_in_directory(
         directory.trim_matches('/')
     );
     let rows: Vec<(Uuid,)> = sqlx::query_as(
-        "SELECT id FROM media_root_files WHERE media_root_id = $1 AND available = TRUE AND file_path LIKE $2 || '%'",
+        "SELECT id FROM media_root_files WHERE media_root_id = $1 AND available = TRUE AND starts_with(file_path, $2)",
     )
     .bind(media_root_id)
     .bind(&abs_prefix)
@@ -1235,7 +1239,7 @@ pub async fn list_directories(
         r#"
         WITH rel AS (
             SELECT substring(file_path from $4 + 2) AS rel_path,
-                   match_status
+                   match_status, file_size
             FROM media_root_files
             WHERE media_root_id = $1
               AND available = TRUE
@@ -1246,9 +1250,10 @@ pub async fn list_directories(
             COUNT(*) FILTER (WHERE match_status = 'review') AS review_count,
             COUNT(*) FILTER (WHERE match_status = 'ambiguous') AS ambiguous_count,
             COUNT(*) FILTER (WHERE match_status = 'unmatched') AS unmatched_count,
-            COUNT(*) FILTER (WHERE match_status = 'added') AS added_count
+            COUNT(*) FILTER (WHERE match_status = 'added') AS added_count,
+            COALESCE(SUM(file_size), 0)::bigint AS total_size
         FROM rel
-        WHERE ($2::text = '' OR rel_path LIKE $2 || '%')
+        WHERE starts_with(rel_path, $2)
           AND split_part(rel_path, '/', $3 + 1) != ''
           AND split_part(rel_path, '/', $3 + 2) != ''
         GROUP BY dir_name
@@ -1279,6 +1284,7 @@ pub async fn list_directories(
                 ambiguous_count: r.get("ambiguous_count"),
                 unmatched_count: r.get("unmatched_count"),
                 added_count: r.get("added_count"),
+                total_size: r.get("total_size"),
             }
         })
         .collect())
@@ -1803,6 +1809,64 @@ pub async fn count_ungrouped(pool: &PgPool, media_root_id: Uuid) -> Result<i64> 
     .fetch_one(pool)
     .await?;
     Ok(row.get::<i64, _>("cnt"))
+}
+
+/// Whether a film, episode or book plays or opens this very path.
+pub async fn is_used_by_title<'e, E>(exec: E, file_path: &str) -> Result<bool>
+where
+    E: Executor<'e, Database = Postgres>,
+{
+    let used = sqlx::query_scalar!(
+        r#"SELECT EXISTS (SELECT 1 FROM movie_files WHERE file_path = $1)
+               OR EXISTS (SELECT 1 FROM tv_episode_files WHERE file_path = $1)
+               OR EXISTS (SELECT 1 FROM book_files WHERE file_path = $1)
+               OR EXISTS (SELECT 1 FROM audiobook_files WHERE file_path = $1) AS "used!""#,
+        file_path,
+    )
+    .fetch_one(exec)
+    .await?;
+    Ok(used)
+}
+
+/// Forgets a file unless it has been added to a title; whether it did.
+pub async fn delete_waiting<'e, E>(exec: E, id: Uuid) -> Result<bool>
+where
+    E: Executor<'e, Database = Postgres>,
+{
+    let done = sqlx::query!(
+        "DELETE FROM media_root_files WHERE id = $1 AND match_status <> 'added'",
+        id,
+    )
+    .execute(exec)
+    .await?;
+    Ok(done.rows_affected() > 0)
+}
+
+pub enum Moved {
+    Done,
+    NotWaiting,
+    PathTaken,
+}
+
+/// Gives a file not yet added to a title its new path.
+pub async fn move_waiting<'e, E>(exec: E, id: Uuid, file_path: &str) -> Result<Moved>
+where
+    E: Executor<'e, Database = Postgres>,
+{
+    let done = sqlx::query!(
+        "UPDATE media_root_files SET file_path = $2, updated_at = NOW()
+         WHERE id = $1 AND match_status <> 'added'",
+        id,
+        file_path,
+    )
+    .execute(exec)
+    .await;
+    match done {
+        Ok(done) if done.rows_affected() > 0 => Ok(Moved::Done),
+        Ok(_) => Ok(Moved::NotWaiting),
+        Err(sqlx::Error::Database(e)) if e.is_unique_violation() => Ok(Moved::PathTaken),
+        Err(e) => Err(e.into()),
+    }
 }
 
 /// Delete a media_root_files entry by its file path.

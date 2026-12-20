@@ -1,21 +1,31 @@
 <script lang="ts">
+	import { fade } from 'svelte/transition';
+	import { prefersReducedMotion } from 'svelte/motion';
 	import Play from '@lucide/svelte/icons/play';
 	import type { Tile } from '#lib/media/tile.js';
 
 	let { tile, secondary }: { tile: Tile; secondary?: { label: string; href: string } } = $props();
-	let logoFailed = $state(false);
-	$effect(() => {
-		void tile.logo;
-		logoFailed = false;
-	});
+	let failedLogo = $state<string>();
+	const ms = (n: number) => (prefersReducedMotion.current ? 0 : n);
 </script>
 
+<!-- The height is fixed and both texts share one cell while they swap, so the rows below hold still. -->
 <div class="hero">
 	{#key tile.key}
-		<div class="content">
+		<div
+			class="content"
+			in:fade={{ duration: ms(320), delay: ms(140) }}
+			out:fade={{ duration: ms(160) }}
+		>
 			{#if tile.spot?.eyebrow}<p class="eyebrow">{tile.spot.eyebrow}</p>{/if}
-			{#if tile.logo && !logoFailed}
-				<img class="logo" src={tile.logo} alt={tile.title} onerror={() => (logoFailed = true)} />
+			{#if tile.logo && failedLogo !== tile.logo}
+				<img
+					class="logo"
+					src={tile.logo}
+					alt=""
+					fetchpriority="high"
+					onerror={() => (failedLogo = tile.logo ?? undefined)}
+				/>
 				<h1 class="sr-only">{tile.title}</h1>
 			{:else}
 				<h1 class="title">{tile.title}</h1>
@@ -40,24 +50,19 @@
 
 <style>
 	.hero {
-		min-height: clamp(420px, 21vw + 120px, 560px);
-		display: flex;
-		align-items: flex-end;
-		padding: 24px var(--gutter) 8px;
+		height: clamp(380px, 17vw + 130px, 540px);
+		display: grid;
+		align-items: end;
+		padding: 16px var(--gutter) 8px;
 	}
 	.content {
+		grid-area: 1 / 1;
+		min-width: 0;
 		max-width: min(640px, 92%);
 		display: flex;
 		flex-direction: column;
-		gap: 14px;
+		gap: 12px;
 		text-shadow: var(--hero-shadow);
-		animation: in 0.45s var(--ease);
-	}
-	@keyframes in {
-		from {
-			opacity: 0;
-			transform: translateY(6px);
-		}
 	}
 	.eyebrow {
 		color: var(--action);
@@ -67,7 +72,7 @@
 	.logo {
 		width: auto;
 		max-width: min(440px, 85%);
-		max-height: clamp(84px, 6.5vw, 160px);
+		max-height: clamp(84px, 6.5vw, 150px);
 		object-fit: contain;
 		object-position: left bottom;
 		align-self: flex-start;
@@ -76,32 +81,41 @@
 	.title {
 		font-size: clamp(34px, 3.4vw, 56px);
 		font-weight: 700;
+		line-height: 1.1;
 		letter-spacing: -0.02em;
+		display: -webkit-box;
+		-webkit-line-clamp: 2;
+		line-clamp: 2;
+		-webkit-box-orient: vertical;
+		overflow: hidden;
 	}
 	.facts {
 		color: var(--text-hi);
 		font-size: var(--fs-md);
+		white-space: nowrap;
+		overflow: hidden;
+		text-overflow: ellipsis;
 	}
 	.overview {
 		color: var(--text-md);
 		line-height: 1.6;
 		display: -webkit-box;
-		-webkit-line-clamp: 3;
-		line-clamp: 3;
+		-webkit-line-clamp: 2;
+		line-clamp: 2;
 		-webkit-box-orient: vertical;
 		overflow: hidden;
 	}
 	.actions {
 		display: flex;
 		gap: 12px;
-		margin-top: 6px;
-		flex-wrap: wrap;
+		margin-top: 4px;
 	}
 	.big {
 		min-height: 48px;
 		padding: 0 26px;
 		font-size: var(--fs-lg);
 		text-shadow: none;
+		white-space: nowrap;
 	}
 	.progress {
 		width: min(360px, 100%);
@@ -115,26 +129,52 @@
 		height: 100%;
 		background: var(--action);
 	}
+	@media (min-width: 1800px) {
+		.overview {
+			-webkit-line-clamp: 3;
+			line-clamp: 3;
+		}
+	}
 	@media (max-width: 700px) {
+		/* With the bar above it, about two fifths of the screen. */
 		.hero {
-			min-height: 62vh;
-			justify-content: center;
-			text-align: center;
+			height: clamp(220px, 40svh - var(--topbar-h), 320px);
+			padding-block: 0 4px;
 		}
 		.content {
 			align-items: center;
+			text-align: center;
 			max-width: 100%;
+			gap: 8px;
 		}
 		.logo {
 			align-self: center;
 			object-position: center bottom;
-			max-height: 96px;
+			max-height: 68px;
+			max-width: 72%;
 		}
+		.title {
+			font-size: 28px;
+		}
+		.facts {
+			max-width: 100%;
+			font-size: var(--fs-sm);
+		}
+		.eyebrow,
 		.overview {
 			display: none;
 		}
 		.actions {
 			justify-content: center;
+			gap: 10px;
+		}
+		.big {
+			min-height: var(--hit);
+			padding: 0 20px;
+			font-size: var(--fs-md);
+		}
+		.progress {
+			width: 180px;
 		}
 	}
 </style>

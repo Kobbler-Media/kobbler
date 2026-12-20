@@ -619,6 +619,8 @@ fn episodes_from_events(events: &[ApiEvent]) -> Vec<EpisodeDetails> {
                 provider_id: Some(event.id_event.clone()),
                 country: event.str_country.clone(),
                 credits: None,
+                rating: None,
+                rating_count: None,
                 sport: Some(SportEventSource {
                     venue: non_empty(&event.str_venue),
                     city: non_empty(&event.str_city),

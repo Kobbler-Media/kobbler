@@ -6,6 +6,7 @@ import type {
 	BulkEpisodeAction,
 	BulkEpisodeResult,
 	LibrarySearchResponse,
+	ListFacets,
 	NextEpisodeInfo,
 	PaginatedResponse,
 	SkipSegment,
@@ -77,19 +78,27 @@ export async function searchTvShows(
 	return resp.results;
 }
 
-export async function getTvShows(options?: {
-	search?: string;
-	wanting?: boolean;
-	status?: string;
+export interface ShowListFilters {
+	is_in_library?: boolean;
+	wanted?: boolean;
 	genre?: string;
+	status?: string;
+	search?: string;
+}
+
+export interface ShowListOptions extends ShowListFilters {
 	cursor?: string;
 	direction?: string;
 	around?: string;
 	around_before?: number;
 	sort?: string;
 	limit?: number;
-}): Promise<PaginatedResponse<TvShow>> {
-	return request(`/api/v1/admin/tv/shows${buildQueryString(options ?? {})}`);
+}
+
+export async function getTvShows(
+	options: ShowListOptions = {}
+): Promise<PaginatedResponse<TvShow>> {
+	return request(`/api/v1/admin/tv/shows${buildQueryString({ ...options })}`);
 }
 
 export async function getTvShow(id: string): Promise<TvShow> {
@@ -346,9 +355,11 @@ export async function getEpisodeWatchState(episodeId: string): Promise<TvWatchSt
 export async function updateEpisodeWatchState(
 	episodeId: string,
 	data: {
+		/** Absent keeps what is stored. */
 		watched?: boolean;
 		watched_at?: string | null;
 		position_seconds?: number | null;
+		/** Absent keeps what is stored; null clears it. */
 		rating?: number | null;
 	}
 ): Promise<{ id: string }> {
@@ -419,9 +430,14 @@ export async function uploadTvShowLogo(id: string, file: File): Promise<void> {
 	await postImage(`/api/v1/admin/tv/shows/${id}/logo`, file);
 }
 
+/** The genres in a list, with how many of its shows have each. */
+export async function getTvShowFacets(filters: ShowListFilters): Promise<ListFacets> {
+	return request(`/api/v1/admin/tv/shows/facets${buildQueryString({ ...filters })}`);
+}
+
 export async function getTvShowFirstByLetter(
 	letter: string,
-	filters: { genre?: string; status?: string } = {}
+	filters: ShowListFilters = {}
 ): Promise<{ id: string; title: string } | null> {
 	try {
 		return await request(
@@ -433,11 +449,9 @@ export async function getTvShowFirstByLetter(
 	}
 }
 
-export async function getTvShowAvailableLetters(
-	filters: { genre?: string; status?: string } = {}
-): Promise<string[]> {
+export async function getTvShowAvailableLetters(filters: ShowListFilters = {}): Promise<string[]> {
 	const resp = await request<{ letters: string[] }>(
-		`/api/v1/admin/tv/shows/available-letters${buildQueryString(filters)}`
+		`/api/v1/admin/tv/shows/available-letters${buildQueryString({ ...filters })}`
 	);
 	return resp.letters;
 }

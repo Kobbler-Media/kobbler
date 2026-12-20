@@ -221,6 +221,20 @@ pub async fn enrich_tv_show(
             .map_err(|e| {
                 JobError::ExecutionFailed(format!("Failed to bulk upsert episodes: {e}"))
             })?;
+        let ratings: Vec<tv_episodes::CommunityRating> = season_details
+            .episodes
+            .iter()
+            .filter_map(|ep| {
+                Some(tv_episodes::CommunityRating {
+                    episode_identifier: ep.episode_number.to_string(),
+                    rating: ep.rating?,
+                    rating_count: ep.rating_count?,
+                })
+            })
+            .collect();
+        tv_episodes::set_community_ratings(pool, season_id, &ratings)
+            .await
+            .map_err(|e| JobError::ExecutionFailed(format!("Failed to rate episodes: {e}")))?;
     }
 
     // Upsert people and replace cast

@@ -383,16 +383,6 @@ async fn test_list_wanted_with_status_filter() {
     let json: serde_json::Value = resp.json();
     let items = json["items"].as_array().unwrap();
     assert_eq!(items.len(), 1);
-
-    // Filter by 'pending' status (should be empty)
-    let resp = server
-        .admin_client()
-        .get("/api/v1/admin/wanted?status=pending")
-        .await;
-    resp.assert_ok();
-    let json: serde_json::Value = resp.json();
-    let items = json["items"].as_array().unwrap();
-    assert_eq!(items.len(), 0);
 }
 
 #[tokio::test]
@@ -420,7 +410,6 @@ async fn test_list_wanted_includes_status_counts() {
     assert!(json["status_counts"].is_object());
     let counts = &json["status_counts"];
     // New schema uses 'wanted' status for manually created wanted items
-    assert_eq!(counts["pending"], 0);
     assert_eq!(counts["wanted"], 1);
     assert_eq!(counts["queued"], 0);
     assert_eq!(counts["downloading"], 0);

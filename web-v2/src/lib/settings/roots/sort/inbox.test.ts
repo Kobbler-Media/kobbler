@@ -3,16 +3,13 @@ import type { InboxItem } from '#lib/api/media-roots.js';
 import {
 	audioFolders,
 	better,
-	entries,
-	episodeLabel,
+	episodeTag,
 	filterCounts,
 	folderStatus,
 	markDuplicates,
-	placeNote,
-	showGroups,
 	toRow
 } from './inbox.js';
-import { inOrder, tap } from './selection.js';
+import { tap } from './selection.js';
 
 const ROOT = '/media/tv';
 let n = 0;
@@ -65,87 +62,93 @@ describe('toRow', () => {
 			'you'
 		]
 	])('%s', (_, it_, kind, confidence) => {
-		const r = toRow(it_, ROOT);
+		const r = toRow(it_, ROOT, 'tv');
 		expect(r.kind).toBe(kind);
 		expect(r.confidence).toBe(confidence);
 	});
 
 	it('reads quality, size and folder', () => {
-		const r = toRow(ep('Severance S02/e1.mkv', 2, [1]), ROOT);
+		const r = toRow(ep('Severance S02/e1.mkv', 2, [1]), ROOT, 'tv');
 		expect(r.folder).toBe('Severance S02');
 		expect(r.quality).toContain('1080p');
 		expect(r.titleKey).toBe('tmdb:95396');
 	});
 });
 
+describe('why a file was not placed', () => {
+	const none = { match_status: 'unmatched' as const };
+	it.each([
+		[
+			'Season 01/S01E01.mkv',
+			'The name says season 1 episode 1, but neither it nor its folders name a title.'
+		],
+		[
+			'Downloads/fawlty.towers.s01e03.avi',
+			'The name says "Fawlty Towers", season 1 episode 3, but the scan found no match for it.'
+		],
+		['Firefly/a8f3c2d1b09e.avi', 'The folder says "Firefly", but the scan found no match for it.'],
+		[
+			'Downloads/VID_20190108_112211.mp4',
+			'The name looks like a camera or phone recording, and its folders do not name a title.'
+		]
+	])('%s', (path, why) => {
+		const r = toRow(item(path, none), ROOT, 'tv');
+		expect(r.kind).toBe('none');
+		expect(r.why).toBe(why);
+	});
+
+	it('ignores the scan calling the first folder the show', () => {
+		const r = toRow(
+			item('Downloads/fawlty.towers.s01e03.avi', {
+				...none,
+				interpretation: { show_name: 'Downloads', season: 1, episodes: [3] }
+			}),
+			ROOT,
+			'tv'
+		);
+		expect(r.title).toBe('Fawlty Towers');
+	});
+});
+
 describe('duplicates', () => {
 	const rows = markDuplicates(
 		[
-			ep('a.mkv', 2, [4], {
-				file_size: 7e9,
-				interpretation: { season: 2, episodes: [4], raw: { resolution: '2160p' } }
-			}),
-			ep('b.mkv', 2, [4]),
-			ep('c.mkv', 2, [5])
-		].map((i) => toRow(i, ROOT))
+			ep('Severance S02E04 2160p.mkv', 2, [4], { file_size: 7e9 }),
+			item('severance.s02e04.mkv', { match_status: 'unmatched', file_size: 2e9 }),
+			ep('Severance S02E05.mkv', 2, [5], { file_size: 3e9 }),
+			item('a.mkv', { match_status: 'unmatched', file_size: 4e9 }),
+			item('copy of a.mkv', { match_status: 'unmatched', file_size: 4e9 })
+		].map((i) => toRow(i, ROOT, 'tv')),
+		'tv'
 	);
 
-	it('marks two files for one episode', () => {
-		expect(rows.map((r) => r.kind)).toEqual(['dupe', 'dupe', 'ready']);
+	it('pairs the same episode, matched or not, and files of the same size', () => {
+		expect(rows.map((r) => !!r.dupe)).toEqual([true, true, false, true, true]);
+		expect(rows[0].dupe).toBe(rows[1].dupe);
 	});
 
-	it('folds them into one entry and prefers the bigger picture', () => {
-		const e = entries(rows);
-		expect(e.map((x) => x.type)).toEqual(['dupe', 'file']);
-		const d = e[0];
-		if (d.type !== 'dupe') throw new Error('expected dupe');
-		expect(better(d.rows).item.file_name).toBe('a.mkv');
+	it('prefers the bigger picture', () => {
+		expect(better(rows.slice(0, 2))).toBe(rows[0]);
 	});
 
 	it('counts filters, hiding empty ones', () => {
 		expect(filterCounts(rows).map((f) => [f.id, f.count])).toEqual([
-			['all', 3],
-			['dupe', 2],
-			['ready', 1]
+			['all', 5],
+			['none', 3],
+			['dupe', 4],
+			['ready', 2]
 		]);
 	});
 });
 
-describe('showGroups', () => {
-	it('puts unplaced folders first, episodes in order', () => {
-		const rows = [
-			ep('S/e3.mkv', 2, [3]),
-			item('DISC_2/t00.mkv', { match_status: 'unmatched' }),
-			ep('S/e1.mkv', 2, [1])
-		].map((i) => toRow(i, ROOT));
-		const g = showGroups(rows);
-		expect(g.map((x) => [x.title, x.unplaced])).toEqual([
-			['DISC_2', true],
-			['Severance', false]
-		]);
-		expect(g[1].rows.map((r) => r.episodes[0])).toEqual([1, 3]);
-		expect(g[1].seasons).toEqual([2]);
-		expect(g[1].art).toBe('sev.jpg');
-	});
-});
-
-describe('labels', () => {
-	it.each([
-		[[1], 2, 'E1'],
-		[[1, 2], 3, 'E1+2'],
-		[[], 1, '?'],
-		[[3], 0, 'Special 3']
-	])('%j in season %i', (e, s, want) => {
-		expect(episodeLabel(toRow(ep('x.mkv', s, e), ROOT))).toBe(want);
-	});
-
-	it.each([
-		[7, 4, 10, 'Episodes 7 to 10', false],
-		[9, 4, 10, 'The season has 10 episodes. This runs past the end.', true],
-		[3, 1, null, 'Episode 3', false]
-	])('placeNote %i+%i of %s', (start, count, len, text, over) => {
-		expect(placeNote(start, count, len)).toEqual({ text, over });
-	});
+it.each([
+	[2, [1], 'S2 E1'],
+	[2, [1, 2], 'S2 E1-E2'],
+	[0, [3], 'Special E3'],
+	[null, [7], 'E7'],
+	[null, [], '']
+])('episodeTag season %s episodes %j', (season, episodes, want) => {
+	expect(episodeTag({ season, episodes })).toBe(want);
 });
 
 describe('audioFolders', () => {
@@ -163,7 +166,7 @@ describe('audioFolders', () => {
 		item('Pratchett/Mort 01.mp3', { candidate: book('Mort') }),
 		item('Pratchett/Small Gods 01.mp3', { candidate: book('Small Gods') }),
 		item('New Folder/Track01.mp3', { match_status: 'unmatched' })
-	].map((i) => toRow(i, ROOT));
+	].map((i) => toRow(i, ROOT, 'audiobook'));
 
 	it('groups by folder, then book, files in natural order', () => {
 		const f = audioFolders(rows);
@@ -194,8 +197,5 @@ describe('selection', () => {
 	it('selects a run from the anchor either way', () => {
 		expect(tap(['b'], 'd', order, 'b', true).sel).toEqual(['b', 'c', 'd']);
 		expect(tap(['d'], 'b', order, 'd', true).sel.sort()).toEqual(['b', 'c', 'd']);
-	});
-	it('keeps screen order for numbering', () => {
-		expect(inOrder(['d', 'a', 'c'], order)).toEqual(['a', 'c', 'd']);
 	});
 });

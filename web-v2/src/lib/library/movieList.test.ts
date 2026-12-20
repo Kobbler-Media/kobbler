@@ -1,148 +1,60 @@
-import { describe, expect, it, vi } from 'vitest';
-
-vi.mock('$app/paths', () => ({
-	resolve: (id: string, params: Record<string, string> = {}) =>
-		id.replace(/\[(\w+)\]/g, (_, k) => params[k])
-}));
-
-const {
-	readMovieQuery,
-	movieQueryString,
-	movieListParams,
-	letterJumpAvailable,
-	sortMeta,
-	movieTile,
-	mergePage
-} = await import('./movieList.js');
+import { describe, expect, it } from 'vitest';
 import type { Movie } from '#lib/api/types.js';
+import { readState } from './list/query.js';
+import { movieParams, movies, movieStatus, movieTile } from './movieList.js';
 
-const movie = (over: Partial<Movie> = {}): Movie =>
-	({
-		id: 'm1',
-		title: 'Shrek',
-		poster_url: '/p',
-		backdrop_url: '/b',
-		is_in_library: true,
-		want_status: 'none',
-		runtime: 90,
-		created_at: '2026-12-16T10:00:00Z',
-		...over
-	}) as Movie;
+const set = (o: object) => Object.fromEntries(Object.entries(o).filter(([, v]) => v !== undefined));
+const read = (qs: string) => readState(new URLSearchParams(qs), movies.spec);
 
-describe('readMovieQuery', () => {
+describe('movieParams', () => {
 	it.each([
-		['', { filter: 'all', sort: 'title', q: '' }],
-		[
-			'filter=wanted&sort=size_desc&q=%20dune%20',
-			{ filter: 'wanted', sort: 'size_desc', q: 'dune' }
-		],
-		['filter=nope&sort=bogus', { filter: 'all', sort: 'title', q: '' }]
-	])('%s', (qs, want) => {
-		expect(readMovieQuery(new URLSearchParams(qs))).toEqual(want);
-	});
-});
-
-describe('movieQueryString', () => {
-	it('leaves defaults out', () => {
-		expect(movieQueryString({ filter: 'all', sort: 'title', q: '' })).toEqual({
-			filter: undefined,
-			sort: undefined,
-			q: undefined
-		});
-		expect(movieQueryString({ filter: 'library', sort: 'size_asc', q: 'x' })).toEqual({
-			filter: 'library',
-			sort: 'size_asc',
-			q: 'x'
-		});
-	});
-});
-
-describe('movieListParams', () => {
-	it.each([
-		[
-			{ filter: 'all', sort: 'title', q: '' },
-			{ sort: undefined, is_in_library: undefined, want_status: undefined, search: undefined }
-		],
-		[
-			{ filter: 'library', sort: 'size_desc', q: '' },
-			{ sort: 'size_desc', is_in_library: true }
-		],
-		[
-			{ filter: 'wanted', sort: 'created_at', q: 'dune' },
-			{ sort: 'created_at', want_status: 'wanted', search: 'dune' }
-		]
-	] as const)('sends the sort and filter to the server (%o)', (q, want) => {
-		expect(movieListParams(q)).toMatchObject(want);
-	});
-	it('passes paging through', () => {
+		['', {}],
+		['filter=library', { is_in_library: true }],
+		['filter=wanted&genre=Drama', { wanted: true, genre: 'Drama' }],
+		['q=dune&sort=watched_asc,size_desc', { search: 'dune', sort: 'watched_asc,size_desc' }]
+	])('%s', (qs, want) =>
+		expect(set(movieParams(read(qs), { limit: 100, offset: 0 }))).toEqual({ limit: 100, ...want })
+	);
+	it('keeps the filters on a page around a title', () =>
 		expect(
-			movieListParams(
-				{ filter: 'all', sort: 'title', q: '' },
-				{ cursor: 'c', direction: 'backward' }
-			)
-		).toMatchObject({ cursor: 'c', direction: 'backward', limit: 60 });
-	});
+			set(movieParams(read('genre=Drama'), { limit: 100, around: 'm1', around_before: 30 }))
+		).toEqual({ genre: 'Drama', limit: 100, around: 'm1', around_before: 30 }));
 });
 
-describe('letterJumpAvailable', () => {
+describe('movieStatus', () => {
 	it.each([
-		[{ filter: 'all', sort: 'title', q: '' }, true],
-		[{ filter: 'wanted', sort: 'title', q: '' }, false],
-		[{ filter: 'all', sort: 'size_desc', q: '' }, false],
-		[{ filter: 'all', sort: 'title', q: 'x' }, false]
-	] as const)('%o', (q, want) => expect(letterJumpAvailable(q)).toBe(want));
-});
-
-describe('sortMeta', () => {
-	const now = new Date('2026-12-17T12:00:00Z');
-	it.each([
-		['title', movie(), undefined],
-		['created_at', movie(), 'Added Yesterday'],
+		['on disk', { is_in_library: true, want_status: 'none', streamed_at: null }, 'library'],
+		['wanted', { is_in_library: false, want_status: 'wanted', streamed_at: null }, 'wanted'],
 		[
-			'size_desc',
-			movie({ size_bytes: 7_975_931_690, file_date: '2026-12-08T04:00:00Z' }),
-			'7.4 GB · 8 Dec'
+			'downloading',
+			{ is_in_library: false, want_status: 'downloading', streamed_at: null },
+			'wanted'
 		],
 		[
-			'size_desc',
-			movie({ size_bytes: 15 * 1024 ** 2, file_date: '2025-03-01T04:00:00Z' }),
-			'15 MB · 1 Mar 2025'
+			'streamed',
+			{ is_in_library: false, want_status: 'none', streamed_at: '2026-01-01' },
+			undefined
 		],
-		['size_asc', movie(), 'No files'],
 		[
-			'watched_desc',
-			movie({ size_bytes: 1, last_watched: '2026-12-08T05:00:00Z' }),
-			'Watched 8 Dec'
+			'streamed and wanted',
+			{ is_in_library: false, want_status: 'wanted', streamed_at: '2026-01-01' },
+			undefined
 		],
-		['watched_asc', movie({ size_bytes: 1 }), 'Never watched']
-	] as const)('%s', (sort, m, want) => expect(sortMeta(m, sort, now)).toBe(want));
+		['skipped', { is_in_library: false, want_status: 'skipped', streamed_at: null }, undefined]
+	] as const)('%s', (_, m, want) => expect(movieStatus(m)).toBe(want));
 });
 
 describe('movieTile', () => {
-	it.each([
-		[movie(), 'library'],
-		[movie({ is_in_library: false, want_status: 'wanted' }), 'wanted'],
-		[movie({ is_in_library: false, want_status: 'none' }), undefined]
-	] as const)('status %#', (m, want) => expect(movieTile(m, 'title').status).toBe(want));
-	it('links to the detail page and shows resume progress', () => {
-		const t = movieTile(movie({ watch_position_seconds: 2700 }), 'title');
-		expect(t.href).toBe('/movies/m1');
-		expect(t.progress).toBe(50);
+	const movie = (o: Partial<Movie>) =>
+		({ id: 'm1', title: 'M', year: 1999, runtime: 90, created_at: '2026-01-01', ...o }) as Movie;
+	it('shows the year, or what the list is ordered by', () => {
+		expect(movieTile(movie({}), 'title').meta).toBe('1999');
+		expect(movieTile(movie({ size_bytes: 1024 ** 3 }), 'size_desc').meta).toBe('1.0 GB');
 	});
-});
-
-describe('mergePage', () => {
-	const a = [{ id: '1' }, { id: '2' }];
-	it('appends without duplicates', () =>
-		expect(mergePage(a, [{ id: '2' }, { id: '3' }], 'append').map((x) => x.id)).toEqual([
-			'1',
-			'2',
-			'3'
-		]));
-	it('prepends without duplicates', () =>
-		expect(mergePage(a, [{ id: '0' }, { id: '1' }], 'prepend').map((x) => x.id)).toEqual([
-			'0',
-			'1',
-			'2'
-		]));
+	it('shows progress until it is watched', () => {
+		expect(movieTile(movie({ watch_position_seconds: 2700 }), 'title').progress).toBe(50);
+		expect(
+			movieTile(movie({ watch_position_seconds: 2700, watched: true }), 'title').progress
+		).toBeNull();
+	});
 });

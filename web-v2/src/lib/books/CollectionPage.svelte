@@ -42,7 +42,6 @@
 	} = $props();
 
 	shell.overArt = true;
-	shell.solidAfter = 120;
 	onDestroy(() => shell.reset());
 
 	let tab = $state('books');
@@ -178,7 +177,7 @@
 			{#if owned.length}
 				<section>
 					<h2>In your library <span class="muted">{owned.length}</span></h2>
-					<BookGrid books={owned} {meta} showStatus={false} />
+					<BookGrid books={owned} {meta} badge="none" />
 				</section>
 			{/if}
 			{#if others.length}

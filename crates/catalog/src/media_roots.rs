@@ -161,6 +161,8 @@ pub struct MediaRootFileResponse {
     pub file_path: String,
     pub file_name: String,
     pub file_size: Option<i64>,
+    #[serde(with = "time::serde::rfc3339::option")]
+    pub modified_at: Option<OffsetDateTime>,
     pub match_status: String,
     pub entity_type: Option<String>,
     pub entity_id: Option<Uuid>,
@@ -180,6 +182,7 @@ impl From<media_root_files::MediaRootFileRow> for MediaRootFileResponse {
             file_path: f.file_path,
             file_name: f.file_name,
             file_size: f.file_size,
+            modified_at: f.file_mtime,
             match_status: f.match_status,
             entity_type: f.entity_type,
             entity_id: f.entity_id,
@@ -199,6 +202,8 @@ pub struct MediaRootFileLiteResponse {
     pub file_path: String,
     pub file_name: String,
     pub file_size: Option<i64>,
+    #[serde(with = "time::serde::rfc3339::option")]
+    pub modified_at: Option<OffsetDateTime>,
     pub match_status: String,
     pub entity_type: Option<String>,
     pub entity_id: Option<Uuid>,
@@ -216,6 +221,7 @@ impl From<media_root_files::MediaRootFileLiteRow> for MediaRootFileLiteResponse 
             file_path: f.file_path,
             file_name: f.file_name,
             file_size: f.file_size,
+            modified_at: f.file_mtime,
             match_status: f.match_status,
             entity_type: f.entity_type,
             entity_id: f.entity_id,

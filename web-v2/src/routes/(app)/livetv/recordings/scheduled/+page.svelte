@@ -18,10 +18,14 @@
 <svelte:head><title>Scheduled recordings · kobbler</title></svelte:head>
 
 <RecordingsPage current="scheduled">
-	{#snippet head()}
+	{#snippet tools()}
 		{#if auth.canManage}
-			<button class="btn btn-quiet btn-sm" onclick={() => (slot = true)}>
-				<Plus size={16} /> Record an IPTV time slot
+			<button
+				class="btn btn-quiet btn-sm slot"
+				aria-label="Record an IPTV time slot"
+				onclick={() => (slot = true)}
+			>
+				<Plus size={16} /> <span>Record an IPTV time slot</span>
 			</button>
 		{/if}
 	{/snippet}
@@ -61,16 +65,15 @@
 
 <style>
 	section {
-		margin-bottom: 28px;
-		max-width: 1100px;
+		margin-bottom: 24px;
 	}
 	h2 {
 		font-size: var(--fs-lg);
 		margin-bottom: 10px;
 	}
 	.list {
-		display: flex;
-		flex-direction: column;
+		display: grid;
+		grid-template-columns: repeat(auto-fill, minmax(min(100%, 520px), 1fr));
 		gap: 8px;
 	}
 	.rule {
@@ -82,5 +85,13 @@
 	}
 	.empty a {
 		color: var(--action);
+	}
+	@media (max-width: 699px) {
+		.slot {
+			padding: 0 12px;
+		}
+		.slot span {
+			display: none;
+		}
 	}
 </style>

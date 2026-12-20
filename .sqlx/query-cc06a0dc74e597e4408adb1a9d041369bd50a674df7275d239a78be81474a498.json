@@ -1,0 +1,14 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "DELETE FROM media_root_files WHERE id = $1 AND match_status <> 'added'",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Uuid"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "cc06a0dc74e597e4408adb1a9d041369bd50a674df7275d239a78be81474a498"
+}

@@ -31,14 +31,6 @@ export interface DiscoverSection {
 	items: DiscoverItem[];
 }
 
-export interface StremioContinueItem extends DiscoverItem {
-	subtitle: string | null;
-	season: number | null;
-	episode: number | null;
-	progress_percent: number | null;
-	last_watched: string;
-}
-
 export interface ForYouSeed {
 	media_type: 'movie' | 'tv';
 	tmdb_id: number | null;
@@ -55,7 +47,6 @@ export interface ForYouItem extends DiscoverItem {
 export interface DiscoverResponse {
 	watch_next: WatchNextItem[];
 	recently_added: RecentItem[];
-	stremio_continue: StremioContinueItem[];
 	for_you: ForYouItem[];
 	sections: DiscoverSection[];
 }
@@ -161,9 +152,30 @@ export async function undismissForYou(title: RecommendationTitle): Promise<void>
 	});
 }
 
-export type UpNextMediaType = WatchNextItem['media_type'] | 'stremio';
+export interface UpcomingItem {
+	media_type: 'movie' | 'tv' | 'sport';
+	/** The episode or event, the film itself otherwise. */
+	id: string;
+	show_id: string | null;
+	title: string;
+	subtitle: string | null;
+	image_url: string | null;
+	backdrop_url: string | null;
+	logo_url: string | null;
+	date: string;
+	link: string;
+	reason: 'watchlist' | 'watching';
+}
 
-export async function dismissUpNext(mediaType: UpNextMediaType, mediaId: string): Promise<void> {
+/** What will join Up next when it comes out. */
+export async function getUpcoming(): Promise<UpcomingItem[]> {
+	return (await request<{ items: UpcomingItem[] }>('/api/v1/admin/up-next/upcoming')).items;
+}
+
+export async function dismissUpNext(
+	mediaType: WatchNextItem['media_type'],
+	mediaId: string
+): Promise<void> {
 	return request('/api/v1/admin/up-next/dismiss', {
 		method: 'POST',
 		body: JSON.stringify({ media_type: mediaType, media_id: mediaId })

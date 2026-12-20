@@ -5,6 +5,7 @@
 
 pub mod kobload;
 pub mod local;
+mod video_name;
 
 pub use kobload::KobloadInterpreter;
 pub use local::LocalInterpreter;
@@ -46,7 +47,7 @@ pub struct InterpretItem {
 }
 
 /// Result of interpreting a single file.
-#[derive(Debug, Clone, Serialize, Deserialize)]
+#[derive(Debug, Clone, Default, Serialize, Deserialize)]
 pub struct InterpretResult {
     /// The original path that was interpreted.
     pub path: String,

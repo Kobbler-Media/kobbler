@@ -1,5 +1,5 @@
 <script lang="ts">
-	import { Modal, advanced, errorText } from '@koblibs/ui';
+	import { Modal, errorText } from '@koblibs/ui';
 	import { getMediaRootFile } from '#lib/api/media-roots.js';
 	import type { MediaRootFile } from '#lib/api/types.js';
 	import { route } from '#lib/shell/link.js';
@@ -54,9 +54,6 @@
 		{#if f.entity_type === 'movie' && f.entity_id}
 			<p><a class="lnk" href={route('/movies/[id]', { id: f.entity_id })}>Open the movie</a></p>
 		{/if}
-		{#if advanced.on && f.entity_id}
-			<p class="muted small">Matched id <code>{f.entity_id}</code></p>
-		{/if}
 
 		{#if readRows(f).length || readNotes(f).length}
 			<h4>Read from the file</h4>
@@ -79,20 +76,18 @@
 			<PickList items={f.match_candidates.map((c, i) => pickItem(pickFromCandidate(c, i)))} />
 		{/if}
 
-		{#if advanced.on}
-			<details>
-				<summary>Raw data</summary>
-				<pre>{JSON.stringify(
-						{
-							interpretation: f.interpretation,
-							sidecar_metadata: f.sidecar_metadata,
-							match_candidates: f.match_candidates
-						},
-						null,
-						2
-					)}</pre>
-			</details>
-		{/if}
+		<details>
+			<summary>Raw data</summary>
+			<pre>{JSON.stringify(
+					{
+						interpretation: f.interpretation,
+						sidecar_metadata: f.sidecar_metadata,
+						match_candidates: f.match_candidates
+					},
+					null,
+					2
+				)}</pre>
+		</details>
 	{/if}
 	{#snippet footer()}
 		{#if file && needsMatch(file.match_status)}
@@ -142,9 +137,6 @@
 		display: inline-flex;
 		min-height: var(--hit);
 		align-items: center;
-	}
-	.small {
-		font-size: var(--fs-sm);
 	}
 	details {
 		margin-top: 20px;

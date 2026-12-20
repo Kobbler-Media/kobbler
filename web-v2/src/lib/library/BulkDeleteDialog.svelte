@@ -14,7 +14,8 @@
 		kind: LibraryKind;
 		noun: string;
 		titles: { id: string; title: string; size_bytes?: number }[];
-		onDeleted: () => void;
+		/** The ones that went. */
+		onDeleted: (ids: string[]) => void;
 		onClose: () => void;
 	} = $props();
 
@@ -43,7 +44,13 @@
 		if (r.error)
 			toasts.error(`Deleted ${plural(r.deleted)}${freed}, then stopped`, new Error(r.error));
 		else toasts.show(`Deleted ${plural(r.deleted)}${freed}`);
-		onDeleted();
+		const kept = new Set(r.failed.map((f) => f.id));
+		onDeleted(
+			confirmed
+				.slice(0, done)
+				.map((t) => t.id)
+				.filter((id) => !kept.has(id))
+		);
 		failed = r.failed;
 		if (!failed.length && !r.error) onClose();
 	}

@@ -1,24 +1,13 @@
-import { searchAllTranscripts, unifiedSearch } from '#lib/api/index.js';
-import { must } from '#lib/api/load.js';
-import { SEARCH_STEP } from '#lib/library/searchPage.js';
+import { redirect } from '@sveltejs/kit';
+import { link } from '#lib/shell/link.js';
 
-export async function load({ url }) {
+/** Search is a layer over any page; this address keeps shared and old links to it working. */
+export function load({ url }) {
 	const p = url.searchParams;
-	const q = (p.get('q') ?? '').trim();
-	const add = p.get('add') === '1';
-	const find = q && !add;
-	// Passages are extra: when their search fails the page still shows titles and says so.
-	const [res, passages] = await Promise.all([
-		find ? must(unifiedSearch(q, SEARCH_STEP)) : null,
-		find ? searchAllTranscripts(q).catch(() => null) : []
-	]);
-	return {
-		q,
-		add,
-		section: p.get('in'),
-		kind: p.get('kind'),
-		provider: p.get('provider'),
-		res,
-		passages
-	};
+	const q = p.get('q') ?? '';
+	const add = p.get('add') === '1' ? 'find' : undefined;
+	redirect(
+		307,
+		`${link('/')}?${new URLSearchParams({ search: q, in: add ?? p.get('in') ?? 'all' })}`
+	);
 }

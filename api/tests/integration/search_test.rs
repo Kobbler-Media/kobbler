@@ -845,8 +845,7 @@ async fn test_fetch_all_tv_show_docs_carry_kind() {
     assert_eq!(kind_of(drama), "tv");
 }
 
-#[tokio::test]
-async fn test_search_hits_tell_sports_leagues_from_tv_shows() {
+async fn test_meili() -> std::sync::Arc<kobbler_search::search::MeiliState> {
     let url =
         std::env::var("MEILI_URL_TEST").unwrap_or_else(|_| "http://localhost:7701".to_string());
     let meili = std::sync::Arc::new(
@@ -855,6 +854,132 @@ async fn test_search_hits_tell_sports_leagues_from_tv_shows() {
     kobbler_search::search::SearchBackend::init_indexes(meili.as_ref())
         .await
         .unwrap();
+    meili
+}
+
+fn hits(json: &Value) -> Vec<(String, String)> {
+    ["top_hits", "remaining"]
+        .iter()
+        .flat_map(|k| json[k].as_array().unwrap())
+        .map(|h| {
+            let field = |f: &str| h[f].as_str().unwrap_or_default().to_string();
+            (field("type"), field("id"))
+        })
+        .collect()
+}
+
+#[tokio::test]
+async fn three_films_are_found_among_many_books_of_the_same_name() {
+    use kobbler_search::search::{index_book, index_movie};
+    const BOOKS: usize = 80;
+    let meili = test_meili().await;
+    let server = TestServer::start_api_only_with_search(meili.clone()).await;
+    let token = letters_only_token();
+    let pool = &server.pool;
+    for n in 0..BOOKS {
+        let id = uuid::Uuid::now_v7();
+        sqlx::query("INSERT INTO books (id, title, want_status) VALUES ($1, $2, 'pending')")
+            .bind(id)
+            .bind(if n % 2 == 0 {
+                token.clone()
+            } else {
+                format!("{token} {n}")
+            })
+            .execute(pool)
+            .await
+            .unwrap();
+        for (file_table, size, until) in [
+            ("audiobook_files", "file_size", 30),
+            ("book_files", "size_bytes", 10),
+        ] {
+            if n < until {
+                sqlx::query(sqlx::AssertSqlSafe(format!(
+                    "INSERT INTO {file_table} (id, book_id, format, file_path, {size})
+                     VALUES ($1, $2, 'x', $3, 1)"
+                )))
+                .bind(uuid::Uuid::now_v7())
+                .bind(id)
+                .bind(format!("/nowhere/{id}"))
+                .execute(pool)
+                .await
+                .unwrap();
+            }
+        }
+        index_book(meili.as_ref(), pool, id).await.unwrap();
+    }
+    let mut films = Vec::new();
+    for title in [
+        token.clone(),
+        format!("{token}: Part Two"),
+        format!("{token}: Part Three"),
+    ] {
+        let id = uuid::Uuid::now_v7();
+        sqlx::query("INSERT INTO movies (id, title) VALUES ($1, $2)")
+            .bind(id)
+            .bind(title)
+            .execute(pool)
+            .await
+            .unwrap();
+        index_movie(meili.as_ref(), pool, id).await.unwrap();
+        films.push(id.to_string());
+    }
+
+    let client = server.admin_client();
+    let search = async |query: &str| -> Value {
+        let resp = client
+            .get(&format!("/api/v1/admin/search?q={token}{query}"))
+            .await;
+        resp.assert_ok();
+        resp.json()
+    };
+    let mut all = Vec::new();
+    for _ in 0..150 {
+        all = hits(&search("&types=book&limit=200").await);
+        if all.len() == BOOKS && hits(&search("&types=movie").await).len() == 3 {
+            break;
+        }
+        tokio::time::sleep(std::time::Duration::from_millis(100)).await;
+    }
+    assert_eq!(all.len(), BOOKS);
+
+    let everything = search("&limit=5").await;
+    assert_eq!(everything["top_hits"][0]["id"], films[0]);
+    let found = hits(&everything);
+    let of = |kind: &str| found.iter().filter(|h| h.0 == kind).count();
+    assert_eq!(of("movie"), 3, "{found:?}");
+    assert_eq!(of("book"), 25);
+    assert_eq!(everything["has_more"], serde_json::json!(["book"]));
+    assert_eq!(
+        everything["totals"],
+        serde_json::json!({"audiobook": 30, "audiobook_only": 20, "book": BOOKS, "movie": 3})
+    );
+
+    let narrowed = hits(&search("&types=movie,tv_show&limit=2").await);
+    assert_eq!(narrowed.len(), 2);
+    assert!(narrowed.iter().all(|h| h.0 == "movie"));
+
+    let mut paged = std::collections::BTreeSet::new();
+    for offset in (0..BOOKS).step_by(30) {
+        let page = search(&format!("&types=book&limit=30&offset={offset}")).await;
+        let more = if offset + 30 < BOOKS {
+            serde_json::json!(["book"])
+        } else {
+            serde_json::json!([])
+        };
+        assert_eq!(page["has_more"], more, "offset {offset}");
+        paged.extend(hits(&page));
+    }
+    assert_eq!(paged.len(), BOOKS);
+
+    client
+        .get(&format!("/api/v1/admin/search?q={token}&offset=5"))
+        .await
+        .assert_status(reqwest::StatusCode::BAD_REQUEST);
+}
+
+#[tokio::test]
+async fn test_search_hits_tell_sports_leagues_from_tv_shows() {
+    let meili = test_meili().await;
     let server = TestServer::start_api_only_with_search(meili.clone()).await;
 
     let token = letters_only_token();
@@ -894,4 +1019,55 @@ async fn test_search_hits_tell_sports_leagues_from_tv_shows() {
             (format!("{token} League"), Value::from("sport")),
         ]
     );
+}
+
+#[tokio::test]
+async fn a_filtered_book_author_or_series_list_counts_every_match() {
+    use kobbler_search::search::{index_author, index_book, index_series};
+    let meili = test_meili().await;
+    let server = TestServer::start_api_only_with_search(meili.clone()).await;
+    let token = letters_only_token();
+    let pool = &server.pool;
+    for n in 0..7 {
+        for (table, insert) in [
+            ("books", "INSERT INTO books (id, title) VALUES ($1, $2)"),
+            (
+                "authors",
+                "INSERT INTO authors (id, name, normalized_name) VALUES ($1, $2, $2)",
+            ),
+            (
+                "series",
+                "INSERT INTO series (id, name, sort_key) VALUES ($1, $2, $2)",
+            ),
+        ] {
+            let id = uuid::Uuid::now_v7();
+            sqlx::query(insert)
+                .bind(id)
+                .bind(format!("{token} {n}"))
+                .execute(pool)
+                .await
+                .unwrap();
+            match table {
+                "books" => index_book(meili.as_ref(), pool, id).await,
+                "authors" => index_author(meili.as_ref(), pool, id).await,
+                _ => index_series(meili.as_ref(), pool, id).await,
+            }
+            .unwrap();
+        }
+    }
+
+    let client = server.admin_client();
+    for list in ["books", "authors", "series"] {
+        let url = format!("/api/v1/library/{list}?search={token}&limit=3&include_no_books=true");
+        let mut page = Value::Null;
+        for _ in 0..100 {
+            page = client.get(&url).await.json();
+            if page["total_count"] == 7 {
+                break;
+            }
+            tokio::time::sleep(std::time::Duration::from_millis(100)).await;
+        }
+        assert_eq!(page["total_count"], 7, "{list}");
+        assert_eq!(page["items"].as_array().unwrap().len(), 3, "{list}");
+    }
 }

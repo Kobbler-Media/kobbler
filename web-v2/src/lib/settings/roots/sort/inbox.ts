@@ -1,9 +1,11 @@
 import type { InboxCandidate, InboxItem, ManualCandidate } from '#lib/api/media-roots.js';
+import type { MediaRootFileLite } from '#lib/api/types.js';
 import { formatBytes, joinMeta } from '#lib/media/format.js';
-import { parentDir, relativePath } from '../detail/labels.js';
+import { parentDir, relativePath, type RootMediaType } from '../detail/labels.js';
+import { guessFile, normTitle, type Guess } from './guess.js';
 
-/** What a file needs from a person. */
-export type SortKind = 'none' | 'check' | 'dupe' | 'ready' | 'busy';
+/** What a file needs from a person; `added` and `ignored` need nothing. */
+export type SortKind = 'none' | 'check' | 'ready' | 'busy' | 'added' | 'ignored';
 export type Confidence = 'sure' | 'likely' | 'you' | null;
 
 export interface SortRow {
@@ -13,17 +15,23 @@ export interface SortRow {
 	confidence: Confidence;
 	/** provider:provider_id of the title it matched, or null. */
 	titleKey: string | null;
+	guess: Guess;
+	/** The match's title, else the one read from its name or folders. */
+	title: string | null;
+	year: number | null;
 	season: number | null;
 	episodes: number[];
 	/** Relative folder inside the media folder, '' for its top level. */
 	folder: string;
 	quality: string;
 	why: string;
+	/** Files sharing this key are the same episode, film or copy. */
+	dupe: string | null;
 }
 
 const SURE = 0.85;
 
-function num(v: unknown): number | null {
+export function num(v: unknown): number | null {
 	return typeof v === 'number' && Number.isFinite(v)
 		? v
 		: typeof v === 'string' && /^\d+$/.test(v)
@@ -37,216 +45,175 @@ export function titleKey(c: InboxCandidate | null): string | null {
 		: null;
 }
 
-function resolution(interp: Record<string, unknown> | null): string {
-	const raw = (interp?.raw ?? {}) as Record<string, unknown>;
-	const r = raw.resolution ?? raw.screen_size ?? raw.quality;
-	return typeof r === 'string' ? r.replace(/^2160p$/i, '4K') : '';
+function numbering(season: number | null, episodes: number[]): string {
+	const ep = episodes.length
+		? `episode ${episodes[0]}${episodes.length > 1 ? ` to ${episodes[episodes.length - 1]}` : ''}`
+		: '';
+	return [season != null ? `season ${season}` : '', ep].filter(Boolean).join(' ');
 }
 
-export function toRow(item: InboxItem, rootPath: string): SortRow {
+const NAMELESS = {
+	random: 'The name is random letters and numbers, and its folders do not name a title.',
+	camera: 'The name looks like a camera or phone recording, and its folders do not name a title.',
+	numbered: 'The name is only a number, and its folders do not name a title.',
+	plain: 'Nothing in the name or its folders says what this is.'
+} as const;
+
+function whyUnplaced(g: Guess): string {
+	const n = numbering(g.season, g.episodes);
+	if (g.title)
+		return `The ${g.from} says "${g.title}"${n ? `, ${n}` : ''}, but the scan found no match for it.`;
+	return n
+		? `The name says ${n}, but neither it nor its folders name a title.`
+		: NAMELESS[g.nameless ?? 'plain'];
+}
+
+function judge(item: InboxItem, g: Guess): Pick<SortRow, 'kind' | 'confidence' | 'why'> {
 	const interp = item.interpretation ?? {};
 	const c = item.candidate;
-	const placed = interp.placed_by_user === true || c?.resolved === true;
 	const conf = typeof c?.confidence === 'number' ? c.confidence : null;
-	let kind: SortKind;
-	let confidence: Confidence = null;
-	let why: string;
-	if (item.match_status === 'pending' || item.match_status === 'identified') {
-		kind = 'busy';
-		why = 'Still being matched';
-	} else if (!c || item.match_status === 'unmatched') {
-		kind = 'none';
-		why = 'Nothing in the name says what this is';
-	} else if (item.match_status === 'ambiguous') {
-		kind = 'check';
-		confidence = 'likely';
-		why =
-			item.candidate_count > 1
-				? `${item.candidate_count} titles could fit. Pick one.`
-				: 'Not sure this is the right title';
-	} else if (placed) {
-		kind = 'ready';
-		confidence = 'you';
-		why = 'You placed this one';
-	} else if (conf == null || conf >= SURE) {
-		kind = 'ready';
-		confidence = 'sure';
-		why =
-			interp.season != null
-				? 'Season and episode are in the name'
-				: 'Title and year are in the name';
-	} else {
-		kind = 'check';
-		confidence = 'likely';
-		why = `A likely match, ${Math.round(conf * 100)}% sure`;
-	}
-	const episodes = Array.isArray(interp.episodes)
+	if (item.match_status === 'pending' || item.match_status === 'identified')
+		return { kind: 'busy', confidence: null, why: 'Still being matched' };
+	if (!c || item.match_status === 'unmatched')
+		return { kind: 'none', confidence: null, why: whyUnplaced(g) };
+	if (item.match_status === 'ambiguous')
+		return {
+			kind: 'check',
+			confidence: 'likely',
+			why:
+				item.candidate_count > 1
+					? `${item.candidate_count} titles could fit. Pick one.`
+					: 'Not sure this is the right title'
+		};
+	if (interp.placed_by_user === true || c.resolved === true)
+		return { kind: 'ready', confidence: 'you', why: 'You placed this one' };
+	if (conf == null || conf >= SURE)
+		return {
+			kind: 'ready',
+			confidence: 'sure',
+			why:
+				interp.season != null
+					? 'Season and episode are in the name'
+					: 'Title and year are in the name'
+		};
+	return {
+		kind: 'check',
+		confidence: 'likely',
+		why: `A likely match, ${Math.round(conf * 100)}% sure`
+	};
+}
+
+export function toRow(item: InboxItem, rootPath: string, type: RootMediaType): SortRow {
+	const interp = item.interpretation ?? {};
+	const rel = relativePath(item.file_path, rootPath);
+	const guess = guessFile(rel, type);
+	if (!guess.title && (type === 'book' || type === 'audiobook') && typeof interp.title === 'string')
+		guess.title = interp.title;
+	const verdict = judge(item, guess);
+	const raw = (interp.raw ?? {}) as Record<string, unknown>;
+	const scanned = raw.resolution ?? raw.screen_size;
+	if (!guess.resolution && typeof scanned === 'string')
+		guess.resolution = scanned.replace(/^2160p$/i, '4K');
+	const matched = verdict.kind === 'none' ? null : item.candidate;
+	const read = Array.isArray(interp.episodes)
 		? interp.episodes.map(num).filter((n): n is number => n != null)
 		: [];
+	const trustScan = interp.placed_by_user === true || !guess.episodes.length;
 	return {
 		id: item.id,
 		item,
-		kind,
-		confidence,
-		titleKey: titleKey(c),
-		season: num(interp.season),
-		episodes,
-		folder: parentDir(relativePath(item.file_path, rootPath)),
-		quality: joinMeta(
-			resolution(interp),
-			item.file_size != null ? formatBytes(item.file_size) : ''
-		),
-		why
+		...verdict,
+		titleKey: titleKey(item.candidate),
+		guess,
+		title: matched?.title ?? guess.title,
+		year: matched ? num(matched.year) : guess.year,
+		season: trustScan ? (num(interp.season) ?? guess.season) : (guess.season ?? num(interp.season)),
+		episodes: trustScan ? read : guess.episodes,
+		folder: parentDir(rel),
+		quality: joinMeta(guess.resolution, item.file_size != null ? formatBytes(item.file_size) : ''),
+		dupe: null
 	};
 }
 
-/** Two waiting files for the same episode of the same show: both become 'dupe'. */
-export function markDuplicates(rows: SortRow[]): SortRow[] {
-	const seen = new Map<string, number>();
-	const key = (r: SortRow) =>
-		r.titleKey && r.season != null && r.episodes.length && r.kind !== 'none' && r.kind !== 'busy'
-			? `${r.titleKey}|${r.season}|${r.episodes[0]}`
-			: null;
-	for (const r of rows) {
-		const k = key(r);
-		if (k) seen.set(k, (seen.get(k) ?? 0) + 1);
-	}
-	return rows.map((r) => {
-		const k = key(r);
-		return k && (seen.get(k) ?? 0) > 1 ? { ...r, kind: 'dupe' } : r;
+/** A file already dealt with, for the folder page's full list. */
+export function toSettledRow(f: MediaRootFileLite, rootPath: string, type: RootMediaType): SortRow {
+	const row = toRow(
+		{ ...f, match_status: 'unmatched', candidate: null, candidate_count: 0 },
+		rootPath,
+		type
+	);
+	return f.match_status === 'added'
+		? { ...row, kind: 'added', why: 'In your library' }
+		: { ...row, kind: 'ignored', why: 'Ignored: scans leave it alone' };
+}
+
+function dupeKey(r: SortRow, type: RootMediaType): string | null {
+	if (r.kind === 'busy' || r.kind === 'ignored' || !r.title) return null;
+	const t = normTitle(r.title);
+	if (type === 'tv')
+		return r.season != null && r.episodes.length ? `${t}|${r.season}|${r.episodes[0]}` : null;
+	return type === 'movie' && r.guess.from !== 'folder' ? `${t}|${r.year ?? ''}` : null;
+}
+
+const COPY_MIN_BYTES = 1_000_000;
+
+/** Same episode or film twice, or two files of exactly the same size. */
+export function markDuplicates(rows: SortRow[], type: RootMediaType): SortRow[] {
+	const count = new Map<string, number>();
+	const keysOf = (r: SortRow) => {
+		const size = r.item.file_size ?? 0;
+		return [
+			dupeKey(r, type),
+			size >= COPY_MIN_BYTES && r.kind !== 'ignored' ? `size|${size}` : null
+		];
+	};
+	const keys = rows.map(keysOf);
+	for (const ks of keys) for (const k of ks) if (k) count.set(k, (count.get(k) ?? 0) + 1);
+	return rows.map((r, i) => {
+		const dupe = keys[i].find((k) => k && count.get(k)! > 1) ?? null;
+		return dupe === r.dupe ? r : { ...r, dupe };
 	});
 }
 
-export const FILTERS: { id: SortKind | 'all'; label: string }[] = [
+export type SortFilter = SortKind | 'dupe' | 'all';
+
+const FILTERS: { id: SortFilter; label: string }[] = [
 	{ id: 'all', label: 'Everything' },
 	{ id: 'none', label: "Couldn't place" },
-	{ id: 'check', label: 'Worth a check' },
-	{ id: 'dupe', label: 'Two files, one episode' },
-	{ id: 'ready', label: 'Ready' },
-	{ id: 'busy', label: 'Still matching' }
+	{ id: 'check', label: 'Unsure' },
+	{ id: 'dupe', label: 'Duplicates' },
+	{ id: 'ready', label: 'Ready to add' },
+	{ id: 'busy', label: 'Still matching' },
+	{ id: 'added', label: 'In library' },
+	{ id: 'ignored', label: 'Ignored' }
 ];
 
-export function filterCounts(
-	rows: SortRow[]
-): { id: SortKind | 'all'; label: string; count: number }[] {
-	return FILTERS.map((f) => ({
-		...f,
-		count: f.id === 'all' ? rows.length : rows.filter((r) => r.kind === f.id).length
-	})).filter((f) => f.id === 'all' || f.count > 0);
-}
+export const inFilter = (r: SortRow, f: SortFilter) =>
+	f === 'all' || (f === 'dupe' ? r.dupe != null : r.kind === f);
 
-export interface ShowGroup {
-	key: string;
-	title: string;
-	year: number | null;
-	art: string | null;
-	/** No show yet: files grouped by the folder they came from. */
-	unplaced: boolean;
-	candidate: InboxCandidate | null;
-	rows: SortRow[];
-	seasons: number[];
-}
-
-function byEpisode(a: SortRow, b: SortRow): number {
-	return (
-		(a.season ?? -1) - (b.season ?? -1) ||
-		(a.episodes[0] ?? 0) - (b.episodes[0] ?? 0) ||
-		a.item.file_name.localeCompare(b.item.file_name, undefined, { numeric: true })
+export function filterCounts(rows: SortRow[]): { id: SortFilter; label: string; count: number }[] {
+	return FILTERS.map((f) => ({ ...f, count: rows.filter((r) => inFilter(r, f.id)).length })).filter(
+		(f) => f.id === 'all' || f.count > 0
 	);
 }
 
-/** Unplaced folders first (they need the most), then shows by title. */
-export function showGroups(rows: SortRow[]): ShowGroup[] {
-	const groups = new Map<string, ShowGroup>();
-	for (const r of rows) {
-		const c = r.item.candidate;
-		const key = r.titleKey && r.kind !== 'none' ? r.titleKey : `folder:${r.folder}`;
-		let g = groups.get(key);
-		if (!g) {
-			const unplaced = key.startsWith('folder:');
-			g = {
-				key,
-				title: unplaced
-					? r.folder.split('/').pop() || 'Top of the folder'
-					: (c?.title ?? 'Unknown'),
-				year: unplaced ? null : num(c?.year),
-				art: unplaced ? null : (c?.poster_url ?? c?.cover_url ?? null),
-				unplaced,
-				candidate: unplaced ? null : c,
-				rows: [],
-				seasons: []
-			};
-			groups.set(key, g);
-		}
-		g.rows.push(r);
-	}
-	return [...groups.values()]
-		.map((g) => ({
-			...g,
-			rows: g.rows.sort(byEpisode),
-			seasons: [...new Set(g.rows.map((r) => r.season).filter((s): s is number => s != null))].sort(
-				(a, b) => a - b
-			)
-		}))
-		.sort((a, b) => Number(b.unplaced) - Number(a.unplaced) || a.title.localeCompare(b.title));
+/** "S1 E3", "S1 E3-E4", "E7" when only the episode is known. */
+export function episodeTag(r: Pick<SortRow, 'season' | 'episodes'>): string {
+	const s = r.season === 0 ? 'Special' : r.season != null ? `S${r.season}` : '';
+	const [a] = r.episodes;
+	const b = r.episodes[r.episodes.length - 1];
+	const e = a == null ? '' : b !== a ? `E${a}-E${b}` : `E${a}`;
+	return [s, e].filter(Boolean).join(' ');
 }
 
-/** Rows a person decides on in one go: every row, with duplicates folded into one entry per episode. */
-export type Entry = { type: 'file'; row: SortRow } | { type: 'dupe'; key: string; rows: SortRow[] };
+const lines = (r: SortRow) =>
+	r.guess.resolution === '4K' ? 2160 : Number.parseInt(r.guess.resolution, 10) || 0;
 
-export function entries(rows: SortRow[]): Entry[] {
-	const out: Entry[] = [];
-	const dupes = new Map<string, SortRow[]>();
-	for (const r of rows) {
-		if (r.kind !== 'dupe') {
-			out.push({ type: 'file', row: r });
-			continue;
-		}
-		const k = `${r.season}|${r.episodes[0]}`;
-		const list = dupes.get(k);
-		if (list) list.push(r);
-		else {
-			const fresh = [r];
-			dupes.set(k, fresh);
-			out.push({ type: 'dupe', key: k, rows: fresh });
-		}
-	}
-	return out;
-}
-
-export function episodeLabel(r: SortRow): string {
-	if (!r.episodes.length) return r.season === 0 ? 'Special' : '?';
-	const [a, ...rest] = r.episodes;
-	return rest.length ? `E${a}+${rest[rest.length - 1]}` : r.season === 0 ? `Special ${a}` : `E${a}`;
-}
-
-/** The better of two files: bigger picture first, then the bigger file. */
+/** The better of some files: bigger picture first, then the bigger file. */
 export function better(rows: SortRow[]): SortRow {
-	const px = (r: SortRow) => {
-		const m = /(\d{3,4})p|4k/i.exec(r.quality);
-		return m ? (m[1] ? Number(m[1]) : 2160) : 0;
-	};
 	return [...rows].sort(
-		(a, b) => px(b) - px(a) || (b.item.file_size ?? 0) - (a.item.file_size ?? 0)
+		(a, b) => lines(b) - lines(a) || (b.item.file_size ?? 0) - (a.item.file_size ?? 0)
 	)[0];
-}
-
-export interface Range {
-	start: number;
-	end: number;
-}
-
-/** "Episodes 7 to 10", or a warning when the run is longer than the season. */
-export function placeNote(
-	start: number,
-	count: number,
-	seasonLength: number | null
-): { text: string; over: boolean } {
-	const end = start + count - 1;
-	if (seasonLength != null && end > seasonLength)
-		return { text: `The season has ${seasonLength} episodes. This runs past the end.`, over: true };
-	if (count === 1) return { text: `Episode ${start}`, over: false };
-	return { text: `Episodes ${start} to ${end}`, over: false };
 }
 
 export interface AudioFolder {
@@ -282,7 +249,7 @@ export function audioFolders(rows: SortRow[]): AudioFolder[] {
 					const c = r.titleKey ? r.item.candidate : null;
 					b = {
 						key,
-						title: c?.title ?? 'Unknown book',
+						title: c?.title ?? 'No book yet',
 						authors: (c?.authors ?? []).join(', '),
 						art: c?.cover_url ?? c?.poster_url ?? null,
 						candidate: c,

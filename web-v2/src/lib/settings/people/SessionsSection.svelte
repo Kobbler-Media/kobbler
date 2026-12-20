@@ -1,11 +1,11 @@
 <script lang="ts">
-	import { section } from '#lib/settings/fields.js';
+	import TopicPage from '#lib/settings/TopicPage.svelte';
 	import { goto, invalidateAll } from '$app/navigation';
 	import { revokeSession } from '#lib/api/auth.js';
 	import type { SessionSummary } from '#lib/api/types.js';
 	import { link } from '#lib/shell/link.js';
 	import { auth } from '#lib/state/auth.svelte.js';
-	import { toasts, Confirm, SectionCard } from '@koblibs/ui';
+	import { toasts, Confirm } from '@koblibs/ui';
 	import { groupSessions, sessionMeta, sessionTitle } from './people.js';
 
 	let { sessions }: { sessions: SessionSummary[] } = $props();
@@ -28,7 +28,7 @@
 	}
 </script>
 
-<SectionCard {...section('sessions')}>
+<TopicPage id="sessions">
 	{#if groups.length === 0}
 		<p class="empty-row">Nobody is signed in.</p>
 	{/if}
@@ -57,7 +57,7 @@
 			{/if}
 		</div>
 	{/each}
-</SectionCard>
+</TopicPage>
 
 {#if revoking}
 	{@const s = revoking}

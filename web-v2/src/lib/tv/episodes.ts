@@ -1,5 +1,6 @@
 import type { ContinueEpisode, TvEpisode, TvSeason } from '#lib/api/types.js';
 import { formatLeft } from '#lib/media/format.js';
+import { route } from '#lib/shell/link.js';
 
 type SeasonLike = Pick<TvSeason, 'is_special' | 'season_identifier' | 'title'>;
 
@@ -36,7 +37,22 @@ export function sortedSeasons<S extends Pick<TvSeason, 'is_special' | 'season_so
 
 type ShowLike = { seasons?: TvSeason[]; continue_episode?: ContinueEpisode | null };
 
-function locate(show: ShowLike, episodeId: string | undefined) {
+export interface EpisodePlace {
+	season: TvSeason;
+	episode: TvEpisode;
+}
+
+function inOrder(show: ShowLike): EpisodePlace[] {
+	return sortedSeasons(show.seasons).flatMap((season) =>
+		sortedEpisodes(season).map((episode) => ({ season, episode }))
+	);
+}
+
+export function sortedEpisodes(season: Pick<TvSeason, 'episodes'>): TvEpisode[] {
+	return [...(season.episodes ?? [])].sort((a, b) => a.episode_sort_order - b.episode_sort_order);
+}
+
+export function locate(show: ShowLike, episodeId: string | undefined): EpisodePlace | null {
 	if (!episodeId) return null;
 	for (const season of show.seasons ?? []) {
 		const episode = season.episodes?.find((e) => e.id === episodeId);
@@ -45,71 +61,108 @@ function locate(show: ShowLike, episodeId: string | undefined) {
 	return null;
 }
 
-/** The season the Episodes tab opens on: the asked-for one, else where you are up to, else the first real season. */
+/** The season a link asks for, by its number or the id older links carry. */
+export function requestedSeason(
+	seasons: TvSeason[],
+	requested: string | null | undefined
+): TvSeason | undefined {
+	if (!requested) return undefined;
+	return seasons.find((s) => s.season_identifier === requested || s.id === requested);
+}
+
+/** The season the Episodes tab opens on: the asked-for one, else the one you are up to. */
 export function pickSeason(show: ShowLike, requested?: string | null): string | undefined {
 	const seasons = sortedSeasons(show.seasons);
-	if (requested && seasons.some((s) => s.id === requested)) return requested;
-	const here = locate(show, show.continue_episode?.episode_id);
+	const asked = requestedSeason(seasons, requested);
+	if (asked) return asked.id;
+	const here = locate(show, show.continue_episode?.episode_id) ?? nextUp(show);
 	if (here) return here.season.id;
 	return (seasons.find((s) => !s.is_special && s.episodes?.length) ?? seasons[0])?.id;
 }
 
-export interface NextUp {
-	season: TvSeason;
-	episode: TvEpisode;
+export interface NextUp extends EpisodePlace {
 	/** Where to start; 0 plays from the top. */
 	position: number;
 	label: string;
 	progress: number | null;
+	href: string;
 }
 
 const RESUME_MIN_S = 60;
 
-/** The hero's primary action: resume the server's continue-episode when it's on disk, else
- *  the first unwatched episode on disk after it, else the first episode on disk. */
-export function nextUp(show: ShowLike): NextUp | null {
-	const ordered = sortedSeasons(show.seasons).flatMap((season) =>
-		[...(season.episodes ?? [])]
-			.sort((a, b) => a.episode_sort_order - b.episode_sort_order)
-			.map((episode) => ({ season, episode }))
-	);
-	const onDisk = ordered.filter((x) => x.episode.is_in_library);
-	if (!onDisk.length) return null;
+/** The hero's primary action: resume the server's continue-episode when it can play, else
+ *  the first unwatched playable episode after it, else the first playable one. Without a file
+ *  an episode plays from the debrid service when `streaming` is on. */
+export function nextUp(show: ShowLike, streaming = false): NextUp | null {
+	const ordered = inOrder(show);
+	const canPlay = ({ episode }: { episode: TvEpisode }) =>
+		episode.is_in_library || isStreamable(episode, streaming);
+	const playable = ordered.filter(canPlay);
+	if (!playable.length) return null;
 
 	const cont = show.continue_episode;
 	const at = cont ? ordered.findIndex((x) => x.episode.id === cont.episode_id) : -1;
-	if (at >= 0 && ordered[at].episode.is_in_library) {
-		const { season, episode } = ordered[at];
-		const pos = cont!.position_seconds ?? 0;
-		const total = (episode.runtime ?? 0) * 60;
-		if (pos > RESUME_MIN_S) {
-			return {
-				season,
-				episode,
-				position: pos,
-				label: `Resume ${episodeCode(season, episode)}${total > pos ? ` · ${formatLeft(total - pos)}` : ''}`,
-				progress: total > pos ? (pos / total) * 100 : null
-			};
-		}
-		return {
-			season,
-			episode,
-			position: 0,
-			label: `Play ${episodeCode(season, episode)}`,
-			progress: null
-		};
-	}
-	const after = ordered
-		.slice(Math.max(0, at))
-		.find((x) => x.episode.is_in_library && !x.episode.watched);
-	const pick = after ?? onDisk.find((x) => !x.episode.watched) ?? onDisk[0];
+	const resuming = at >= 0 && canPlay(ordered[at]);
+	const place = resuming
+		? ordered[at]
+		: (ordered.slice(Math.max(0, at)).find((x) => canPlay(x) && !x.episode.watched) ??
+			playable.find((x) => !x.episode.watched) ??
+			playable[0]);
+	const saved = resuming ? (cont!.position_seconds ?? 0) : 0;
+	return resumeOrPlay(place, saved, episodeCode(place.season, place.episode));
+}
+
+/** Plays from where you left off, or from the top when you had barely started. */
+export function resumeOrPlay(
+	{ season, episode }: EpisodePlace,
+	saved: number,
+	name: string,
+	kind: PlayKind = 'episode'
+): NextUp {
+	const position = saved > RESUME_MIN_S ? saved : 0;
+	const total = (episode.runtime ?? 0) * 60;
 	return {
-		season: pick.season,
-		episode: pick.episode,
-		position: 0,
-		label: `Play ${episodeCode(pick.season, pick.episode)}`,
-		progress: null
+		season,
+		episode,
+		position,
+		label: !position
+			? `Play ${name}`
+			: `Resume ${name}${total > position ? ` · ${formatLeft(total - position)}` : ''}`,
+		progress: position && total > position ? (position / total) * 100 : null,
+		href: episodePlayHref(episode, position ? undefined : 0, kind)
 	};
+}
+
+type PlayKind = 'episode' | 'event';
+
+export function episodePlayHref(
+	e: Pick<TvEpisode, 'id' | 'is_in_library'>,
+	from?: number,
+	kind: PlayKind = 'episode'
+): string {
+	return route(
+		'/play/[kind]/[id]',
+		{ kind, id: e.id },
+		{ debrid: e.is_in_library ? undefined : 1, from }
+	);
+}
+
+/** A release can be out before the listed air date, so a copy already fetched counts as aired. */
+export function isStreamable(
+	e: Pick<TvEpisode, 'air_date' | 'copy_on_disk'>,
+	streaming: boolean,
+	now = new Date()
+): boolean {
+	return streaming && (!!e.copy_on_disk || !isUnaired(e, now));
+}
+
+/** The episodes either side of one, by the show's own order. */
+export const neighbours = (show: ShowLike, episodeId: string) => around(inOrder(show), episodeId);
+
+export function around(ordered: EpisodePlace[], episodeId: string) {
+	const at = ordered.findIndex((x) => x.episode.id === episodeId);
+	if (at < 0) return { previous: null, next: null };
+	return { previous: ordered[at - 1] ?? null, next: ordered[at + 1] ?? null };
 }
 
 /** Bar under a part-watched episode, 0–100; nothing once watched or barely started. */
@@ -137,14 +190,24 @@ export function isUnaired(ep: Pick<TvEpisode, 'air_date'>, now = new Date()): bo
 }
 
 /** "Airs 12 Jan" for upcoming episodes, "12 Mar 2016" for aired ones. */
-export function airLabel(ep: Pick<TvEpisode, 'air_date'>, now = new Date()): string | undefined {
+export function airLabel(
+	ep: Pick<TvEpisode, 'air_date'>,
+	now = new Date(),
+	withWeekday = false
+): string | undefined {
 	if (!ep.air_date) return undefined;
 	const d = airDay(ep.air_date);
+	const weekday = withWeekday ? 'short' : undefined;
 	if (isUnaired(ep, now)) {
 		const sameYear = d.getFullYear() === now.getFullYear();
-		return `Airs ${d.toLocaleDateString('en-GB', { day: 'numeric', month: 'short', ...(sameYear ? {} : { year: 'numeric' }) })}`;
+		return `Airs ${d.toLocaleDateString('en-GB', { weekday, day: 'numeric', month: 'short', ...(sameYear ? {} : { year: 'numeric' }) })}`;
 	}
-	return d.toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' });
+	return d.toLocaleDateString('en-GB', {
+		weekday,
+		day: 'numeric',
+		month: 'short',
+		year: 'numeric'
+	});
 }
 
 export function seasonCounts(season: Pick<TvSeason, 'episodes'>): {
@@ -160,32 +223,16 @@ export function seasonCounts(season: Pick<TvSeason, 'episodes'>): {
 	};
 }
 
-/** "8 episodes · 3 on disk"; nothing about disk when all or none are there. */
-export function seasonSummary(season: Pick<TvSeason, 'episodes'>): string {
-	const { total, onDisk } = seasonCounts(season);
-	const eps = `${total} episode${total === 1 ? '' : 's'}`;
-	return onDisk && onDisk < total ? `${eps} · ${onDisk} on disk` : eps;
-}
-
 export function unwantMessage(
 	r: { unwanted_count: number; auto_want_disabled: boolean },
-	scope: 'show' | 'season'
+	scope: 'show' | 'league' | 'season',
+	episode = 'episode'
 ): string {
 	const n = r.unwanted_count;
-	const base = n ? `Removed ${n} episode${n === 1 ? '' : 's'} from Wanted` : 'Nothing was wanted';
+	const base = n
+		? `Removed ${n} ${episode}${n === 1 ? '' : 's'} from Wanted`
+		: 'Nothing was wanted';
 	return r.auto_want_disabled
 		? `${base}. Auto-want for this ${scope} is now off, so they stay unwanted.`
 		: base;
 }
-
-export const AUTO_WANT = [
-	{ id: 'all', label: 'All episodes', help: 'Every episode without a file, now and as they air' },
-	{ id: 'new_only', label: 'New episodes', help: 'Only episodes around their air date' },
-	{ id: 'fill_gaps', label: 'Gaps only', help: 'Missing episodes between the ones you have' },
-	{ id: 'none', label: 'Nothing', help: 'Keep what you have and ask for nothing more' }
-] as const;
-
-export const SEASON_AUTO_WANT = [
-	{ id: 'inherit', label: 'Same as show', help: '' },
-	...AUTO_WANT
-] as const;

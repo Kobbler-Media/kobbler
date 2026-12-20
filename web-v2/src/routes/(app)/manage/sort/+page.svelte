@@ -50,7 +50,7 @@
 					<span class="text">
 						<strong>{f.root.name || f.root.path}</strong>
 						<span class="muted small">
-							{typeLabel(f.root.media_type)}{f.root.is_default ? ' · Default' : ''}
+							{typeLabel(f.root.media_type)} · {f.root.path}
 						</span>
 					</span>
 					<span class="count" class:none={!f.count}>

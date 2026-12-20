@@ -1,0 +1,414 @@
+<script lang="ts">
+	import { onDestroy, untrack } from 'svelte';
+	import { MediaQuery } from 'svelte/reactivity';
+	import ListFilter from '@lucide/svelte/icons/list-filter';
+	import Plus from '@lucide/svelte/icons/plus';
+	import SlidersHorizontal from '@lucide/svelte/icons/sliders-horizontal';
+	import X from '@lucide/svelte/icons/x';
+	import { Modal } from '@koblibs/ui';
+	import { isFiltered, narrowedBy, type ListSpec, type ListState } from './query.js';
+	import type { Genre } from './section.js';
+	import { thenBy, thenLabel, withSortAt } from './sorts.js';
+
+	/** The one row above every library list. On a phone everything but the chips moves into a sheet. */
+	let {
+		spec,
+		view,
+		genres,
+		total,
+		manage,
+		add,
+		onchange
+	}: {
+		spec: ListSpec;
+		view: ListState;
+		genres: Genre[];
+		total?: number;
+		manage: boolean;
+		add?: { label: string; run: () => void };
+		onchange: (next: ListState, opts?: { typing?: boolean }) => void;
+	} = $props();
+
+	const phone = new MediaQuery('(max-width: 699px)');
+	const can = <O extends { manage?: boolean }>(list: readonly O[]) =>
+		list.filter((o) => manage || !o.manage);
+
+	const filters = $derived(can(spec.filters));
+	const keys = $derived(view.sort.split(','));
+	// A shared link can carry an order this person isn't offered; it still shows as chosen.
+	const sorts = $derived(spec.sorts.filter((o) => manage || !o.manage || keys.includes(o.id)));
+	const extras = $derived(
+		Object.entries(spec.extras ?? {})
+			.map(([key, x]) => [key, { ...x, options: can(x.options) }] as const)
+			.filter(([, x]) => x.options.length > 1)
+	);
+	const second = $derived(thenBy(keys[0], sorts));
+	const narrowed = $derived(narrowedBy(view, spec) + (view.sort === spec.sorts[0].id ? 0 : 1));
+	const adjustable = $derived(
+		spec.searchable !== false || spec.genres || sorts.length > 1 || extras.length > 0
+	);
+	const counted = $derived(
+		total === undefined
+			? ''
+			: `${total.toLocaleString('en-GB')} ${total === 1 ? spec.noun[0] : spec.noun[1]}`
+	);
+
+	let sheet = $state(false);
+	let box = $state<HTMLInputElement>();
+	let text = $state(untrack(() => view.q));
+	let timer: ReturnType<typeof setTimeout> | undefined;
+	onDestroy(() => clearTimeout(timer));
+
+	// Someone still typing keeps their text: the URL lags behind it.
+	$effect(() => {
+		const q = view.q;
+		if (document.activeElement !== box) text = q;
+	});
+
+	function typed() {
+		clearTimeout(timer);
+		timer = setTimeout(() => onchange({ ...view, q: text.trim() }, { typing: true }), 300);
+	}
+
+	function clearText() {
+		clearTimeout(timer);
+		text = '';
+		onchange({ ...view, q: '' });
+	}
+
+	function clearAll() {
+		clearTimeout(timer);
+		text = '';
+		onchange({
+			filter: view.filter,
+			sort: spec.sorts[0].id,
+			genre: '',
+			q: '',
+			extras: Object.fromEntries(
+				Object.entries(spec.extras ?? {}).map(([k, x]) => [k, x.options[0].id])
+			)
+		});
+	}
+</script>
+
+{#snippet controls()}
+	{#if spec.genres && (genres.length || view.genre)}
+		<label class="field">
+			<span>Genre</span>
+			<select
+				class="select"
+				class:on={!!view.genre}
+				value={view.genre}
+				onchange={(e) => onchange({ ...view, genre: e.currentTarget.value })}
+			>
+				<option value="">All genres</option>
+				{#if view.genre && !genres.some((g) => g.name === view.genre)}
+					<option value={view.genre}>{view.genre}</option>
+				{/if}
+				{#each genres as g (g.name)}<option value={g.name}>
+						{g.name}{g.count === undefined ? '' : ` (${g.count})`}
+					</option>{/each}
+			</select>
+		</label>
+	{/if}
+	{#each extras as [key, extra] (key)}
+		<label class="field">
+			<span>{extra.label}</span>
+			<select
+				class="select"
+				class:on={view.extras[key] !== extra.options[0].id}
+				value={view.extras[key]}
+				onchange={(e) =>
+					onchange({ ...view, extras: { ...view.extras, [key]: e.currentTarget.value } })}
+			>
+				{#each extra.options as o (o.id)}<option value={o.id}>{o.label}</option>{/each}
+			</select>
+		</label>
+	{/each}
+	{#if sorts.length > 1 && !view.q}
+		<label class="field">
+			<span>Sort</span>
+			<select
+				class="select"
+				value={keys[0]}
+				onchange={(e) =>
+					onchange({ ...view, sort: withSortAt(view.sort, 0, e.currentTarget.value) })}
+			>
+				{#each sorts as o (o.id)}<option value={o.id}>{o.label}</option>{/each}
+			</select>
+		</label>
+	{/if}
+	{#if second.length && !view.q}
+		<label class="field">
+			<span>Then by</span>
+			<select
+				class="select"
+				value={keys[1] ?? ''}
+				onchange={(e) =>
+					onchange({ ...view, sort: withSortAt(view.sort, 1, e.currentTarget.value) })}
+			>
+				<option value="">Then by…</option>
+				{#each second as o (o.id)}<option value={o.id}>{thenLabel(o)}</option>{/each}
+			</select>
+		</label>
+	{/if}
+{/snippet}
+
+{#snippet filterBox()}
+	<div class="text">
+		<ListFilter size={16} aria-hidden="true" />
+		<input
+			bind:this={box}
+			class="input"
+			type="search"
+			placeholder="Filter"
+			aria-label="Filter {spec.noun[1]} by name"
+			bind:value={text}
+			oninput={typed}
+		/>
+		{#if text}
+			<button class="icon-btn clear" aria-label="Clear the text" onclick={clearText}>
+				<X size={15} />
+			</button>
+		{/if}
+	</div>
+{/snippet}
+
+<div class="bar" class:phone={phone.current}>
+	{#if filters.length > 1}
+		<div class="chips" role="radiogroup" aria-label="Show">
+			{#each filters as f (f.id)}
+				<button
+					type="button"
+					class="chip"
+					role="radio"
+					aria-checked={view.filter === f.id}
+					onclick={() => onchange({ ...view, filter: f.id })}
+				>
+					{f.label}
+				</button>
+			{/each}
+		</div>
+	{/if}
+	{#if phone.current}
+		{#if filters.length < 2}<span class="count">{counted}</span>{/if}
+		<span class="grow"></span>
+		{#if adjustable}<button
+				type="button"
+				class="icon-btn tune"
+				class:on={narrowed > 0}
+				aria-haspopup="dialog"
+				aria-label="Filter and sort{narrowed ? `, ${narrowed} set` : ''}"
+				onclick={() => (sheet = true)}
+			>
+				<SlidersHorizontal size={20} />
+				{#if narrowed}<span class="n">{narrowed}</span>{/if}
+			</button>{/if}
+		{#if add}
+			<button type="button" class="icon-btn" aria-label={add.label} onclick={add.run}>
+				<Plus size={22} />
+			</button>
+		{/if}
+	{:else}
+		{@render controls()}
+		<span class="count" aria-live="polite">{counted}</span>
+		<span class="grow"></span>
+		{#if spec.searchable !== false}{@render filterBox()}{/if}
+		{#if add}
+			<button type="button" class="btn btn-quiet add" onclick={add.run}>
+				<Plus size={17} />
+				{add.label}
+			</button>
+		{/if}
+	{/if}
+</div>
+
+{#if sheet && phone.current}
+	<Modal title="Filter and sort" subtitle={counted} bottomSheet onClose={() => (sheet = false)}>
+		<div class="sheet">
+			{@render filterBox()}
+			{@render controls()}
+		</div>
+		{#snippet footer()}
+			<button
+				class="btn btn-quiet"
+				disabled={!narrowed && !isFiltered(view, spec)}
+				onclick={clearAll}
+			>
+				Clear
+			</button>
+			<button class="btn btn-primary" onclick={() => (sheet = false)}>Show {counted}</button>
+		{/snippet}
+	</Modal>
+{/if}
+
+<style>
+	.bar {
+		display: flex;
+		flex-wrap: wrap;
+		align-items: center;
+		gap: 8px;
+		margin-bottom: 18px;
+		--control-h: 36px;
+	}
+	.chips {
+		display: flex;
+		gap: 6px;
+		margin-right: 8px;
+	}
+	.chip {
+		flex: none;
+		min-height: var(--control-h);
+		padding: 0 14px;
+		border-radius: var(--pill);
+		background: var(--elev1);
+		color: var(--text-md);
+		font-size: var(--fs-sm);
+		font-weight: 600;
+		white-space: nowrap;
+	}
+	.chip:hover {
+		background: var(--elev2);
+	}
+	.chip[aria-checked='true'] {
+		background: var(--text-hi);
+		color: var(--bg);
+	}
+	.bar .field span {
+		position: absolute;
+		width: 1px;
+		height: 1px;
+		overflow: hidden;
+		clip-path: inset(50%);
+	}
+	.bar .select {
+		width: auto;
+		max-width: 230px;
+		/* Sized to the choice, not the longest one; browsers without it just use more room. */
+		field-sizing: content;
+		min-height: var(--control-h);
+		padding: 0 10px;
+		border-color: transparent;
+		border-radius: var(--pill);
+		background: transparent;
+		color: var(--text-md);
+		font-size: var(--fs-sm);
+	}
+	.bar .select:hover {
+		background: var(--elev1);
+	}
+	.select.on {
+		color: var(--action);
+		font-weight: 600;
+	}
+	.select option {
+		background: var(--elev2);
+		color: var(--text-hi);
+	}
+	.count {
+		margin-left: 8px;
+		font-size: var(--fs-sm);
+		color: var(--text-lo);
+		white-space: nowrap;
+	}
+	.count:first-child {
+		margin-left: 0;
+	}
+	.grow {
+		flex: 1;
+	}
+	.text {
+		position: relative;
+		display: flex;
+		align-items: center;
+	}
+	.text > :global(svg) {
+		position: absolute;
+		left: 12px;
+		color: var(--text-lo);
+		pointer-events: none;
+	}
+	.text .input {
+		padding: 0 34px;
+	}
+	.text .input::-webkit-search-cancel-button {
+		display: none;
+	}
+	.bar .text .input {
+		width: 170px;
+		min-height: var(--control-h);
+		border-radius: var(--pill);
+		border-color: var(--line-soft);
+		background: transparent;
+		font-size: var(--fs-sm);
+	}
+	.clear {
+		position: absolute;
+		right: 0;
+		width: 34px;
+		height: 34px;
+	}
+	.add {
+		min-height: var(--control-h);
+		font-size: var(--fs-sm);
+	}
+	@media (pointer: coarse) {
+		.bar {
+			--control-h: var(--hit);
+		}
+	}
+	.phone {
+		--control-h: 38px;
+		flex-wrap: nowrap;
+		gap: 2px;
+		margin: 0 -8px 12px 0;
+	}
+	.phone .chips {
+		flex: 0 1 auto;
+		min-width: 0;
+		margin: 0 4px 0 -16px;
+		padding: 3px 12px 3px 16px;
+		overflow-x: auto;
+		scrollbar-width: none;
+		mask-image: linear-gradient(to right, #000 calc(100% - 20px), transparent);
+	}
+	.phone .icon-btn {
+		flex: none;
+	}
+	.phone .count {
+		margin-left: 0;
+	}
+	.tune {
+		position: relative;
+	}
+	.tune.on {
+		color: var(--action);
+	}
+	.n {
+		position: absolute;
+		top: 4px;
+		right: 3px;
+		min-width: 16px;
+		height: 16px;
+		border-radius: 8px;
+		background: var(--action);
+		color: var(--on-action);
+		font-size: 10px;
+		font-weight: 700;
+		line-height: 16px;
+		text-align: center;
+	}
+	.sheet {
+		display: flex;
+		flex-direction: column;
+		gap: 14px;
+	}
+	.sheet .field {
+		display: grid;
+		grid-template-columns: 84px 1fr;
+		align-items: center;
+	}
+	.sheet .field span {
+		color: var(--text-md);
+	}
+</style>

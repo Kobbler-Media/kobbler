@@ -13,6 +13,7 @@ use crate::library::helpers::book_cover_url;
 use kobbler_app::request_auth::AuthUser;
 use kobbler_app::state::AppState;
 use kobbler_db::images::{ImageMap, endpoint_url};
+use kobbler_db::repositories::ACTIVE_WANT_STATUSES;
 
 // =============================================================================
 // Error Type
@@ -58,6 +59,9 @@ pub struct CalendarItem {
     pub subtitle: Option<String>,
     pub image_url: Option<String>,
     pub link: String,
+    pub in_library: bool,
+    /// Watched by the viewer, or for a book finished.
+    pub watched: bool,
 }
 
 // =============================================================================
@@ -94,7 +98,7 @@ pub async fn get_calendar(
     })
     .map_err(|_| AppError::BadRequest(format!("Invalid 'to' date: {}", params.to)))?;
 
-    let mut items = items_between(&state, from, to)
+    let mut items = items_between(&state, auth.user_id, from, to)
         .await
         .map_err(|e| AppError::Internal(format!("Calendar query failed: {e}")))?;
     if auth.is_kids {
@@ -113,14 +117,15 @@ pub async fn get_calendar(
 /// from what the calendar page shows.
 pub async fn items_between(
     state: &AppState,
+    user_id: Uuid,
     from: time::Date,
     to: time::Date,
 ) -> Result<Vec<CalendarItem>, sqlx::Error> {
     let (tv_items, sport_items, movie_items, book_items) = tokio::try_join!(
-        fetch_tv_episodes(state, from, to, "tv"),
-        fetch_tv_episodes(state, from, to, "sport"),
-        fetch_movies(state, from, to),
-        fetch_books(state, from, to),
+        fetch_tv_episodes(state, user_id, from, to, "tv"),
+        fetch_tv_episodes(state, user_id, from, to, "sport"),
+        fetch_movies(state, user_id, from, to),
+        fetch_books(state, user_id, from, to),
     )?;
 
     let mut items: Vec<CalendarItem> = Vec::new();
@@ -161,6 +166,7 @@ async fn keep_kids_items(pool: &sqlx::PgPool, items: &mut Vec<CalendarItem>) -> 
 
 async fn fetch_tv_episodes(
     state: &AppState,
+    user_id: Uuid,
     from: time::Date,
     to: time::Date,
     content_category: &str,
@@ -181,7 +187,11 @@ async fn fetch_tv_episodes(
             ts.season_identifier,
             te.episode_identifier,
             te.title AS episode_title,
-            te.air_date
+            te.air_date,
+            EXISTS (SELECT 1 FROM tv_episode_file_episodes efe WHERE efe.episode_id = te.id)
+                AS in_library,
+            EXISTS (SELECT 1 FROM tv_watch_states ws
+                    WHERE ws.episode_id = te.id AND ws.user_id = $4 AND ws.watched) AS watched
         FROM tv_episodes te
         JOIN tv_seasons ts ON ts.id = te.season_id
         JOIN tv_shows tshow ON tshow.id = ts.show_id
@@ -194,6 +204,7 @@ async fn fetch_tv_episodes(
     .bind(from)
     .bind(to)
     .bind(content_category)
+    .bind(user_id)
     .fetch_all(&state.pool)
     .await?;
 
@@ -244,6 +255,8 @@ async fn fetch_tv_episodes(
                 subtitle: Some(subtitle),
                 image_url,
                 link,
+                in_library: r.get("in_library"),
+                watched: r.get("watched"),
             }
         })
         .collect())
@@ -251,6 +264,7 @@ async fn fetch_tv_episodes(
 
 async fn fetch_movies(
     state: &AppState,
+    user_id: Uuid,
     from: time::Date,
     to: time::Date,
 ) -> Result<Vec<CalendarItem>, sqlx::Error> {
@@ -261,10 +275,13 @@ async fn fetch_movies(
             m.title,
             m.year,
             m.images,
-            m.release_date
+            m.release_date,
+            EXISTS (SELECT 1 FROM movie_files mf WHERE mf.movie_id = m.id) AS in_library,
+            EXISTS (SELECT 1 FROM movie_watch_states ws
+                    WHERE ws.movie_id = m.id AND ws.user_id = $3 AND ws.watched) AS watched
         FROM movies m
         WHERE m.release_date >= $1 AND m.release_date < $2
-          AND (m.want_status != 'none'
+          AND (m.want_status = ANY($4)
                OR EXISTS (SELECT 1 FROM movie_files mf WHERE mf.movie_id = m.id)
                OR EXISTS (SELECT 1 FROM watchlist_items w
                           WHERE w.media_type = 'movie' AND w.media_id = m.id))
@@ -273,6 +290,8 @@ async fn fetch_movies(
     )
     .bind(from)
     .bind(to)
+    .bind(user_id)
+    .bind(&ACTIVE_WANT_STATUSES[..])
     .fetch_all(&state.pool)
     .await?;
 
@@ -297,6 +316,8 @@ async fn fetch_movies(
                 subtitle,
                 image_url,
                 link: format!("/movies/{id}"),
+                in_library: r.get("in_library"),
+                watched: r.get("watched"),
             }
         })
         .collect())
@@ -304,6 +325,7 @@ async fn fetch_movies(
 
 async fn fetch_books(
     state: &AppState,
+    user_id: Uuid,
     from: time::Date,
     to: time::Date,
 ) -> Result<Vec<CalendarItem>, sqlx::Error> {
@@ -320,16 +342,23 @@ async fn fetch_books(
                  JOIN authors a ON a.id = ba.author_id
                  WHERE ba.book_id = b.id),
                 ''
-            ) AS author_names
+            ) AS author_names,
+            (EXISTS (SELECT 1 FROM book_files bf WHERE bf.book_id = b.id)
+             OR EXISTS (SELECT 1 FROM audiobook_files af WHERE af.book_id = b.id)) AS in_library,
+            EXISTS (SELECT 1 FROM user_book_data ubd
+                    WHERE ubd.book_id = b.id AND ubd.user_id = $3
+                      AND ubd.reading_status = 'finished') AS watched
         FROM books b
         WHERE COALESCE(b.release_date, b.pubdate::date) >= $1
           AND COALESCE(b.release_date, b.pubdate::date) < $2
-          AND (b.want_status NOT IN ('none', 'skipped') OR (EXISTS (SELECT 1 FROM book_files bf WHERE bf.book_id = b.id) OR EXISTS (SELECT 1 FROM audiobook_files af WHERE af.book_id = b.id)))
+          AND (b.want_status = ANY($4) OR (EXISTS (SELECT 1 FROM book_files bf WHERE bf.book_id = b.id) OR EXISTS (SELECT 1 FROM audiobook_files af WHERE af.book_id = b.id)))
         ORDER BY COALESCE(b.release_date, b.pubdate::date) ASC, b.title ASC
         "#,
     )
     .bind(from)
     .bind(to)
+    .bind(user_id)
+    .bind(&ACTIVE_WANT_STATUSES[..])
     .fetch_all(&state.pool)
     .await?;
 
@@ -358,6 +387,8 @@ async fn fetch_books(
                 subtitle,
                 image_url,
                 link: format!("/library/books/{id}"),
+                in_library: r.get("in_library"),
+                watched: r.get("watched"),
             }
         })
         .collect())

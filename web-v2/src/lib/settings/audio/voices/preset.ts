@@ -105,20 +105,12 @@ export function voiceName(p: UserVoicePreset, voices: TtsVoice[]): string {
 
 const fixed = (n: number) => n.toFixed(2);
 
-/** One line under the preset's name. Tuning knobs only in the Advanced view. */
-export function presetSummary(p: UserVoicePreset, voices: TtsVoice[], advanced: boolean): string {
+/** One line under the preset's name. Tuning knobs are left to the editor. */
+export function presetSummary(p: UserVoicePreset, voices: TtsVoice[]): string {
 	const parts = [voiceName(p, voices), `${fixed(p.speed)}x speed`];
 	if (p.temperature != null) parts.push(`variation ${fixed(p.temperature)}`);
 	if (p.ref_text) parts.push('clip transcribed');
 	if (p.seed != null) parts.push(`seed ${p.seed}`);
-	if (advanced) {
-		if (p.speaker) parts.push(`speaker ${p.speaker}`);
-		if (p.top_p != null) parts.push(`top_p ${fixed(p.top_p)}`);
-		if (p.top_k != null) parts.push(`top_k ${p.top_k}`);
-		if (p.repetition_penalty != null)
-			parts.push(`repetition_penalty ${fixed(p.repetition_penalty)}`);
-		if (p.max_new_frames != null) parts.push(`max_new_frames ${p.max_new_frames}`);
-	}
 	return parts.join(', ');
 }
 

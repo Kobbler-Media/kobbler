@@ -1,9 +1,8 @@
 //! Search backend trait for abstracting search implementations.
 
 use async_trait::async_trait;
+use kobbler_db::repositories::library_facets::LibraryFacets;
 use uuid::Uuid;
-
-use serde::Serialize;
 
 use super::semantic::SemanticQuery;
 use super::{
@@ -39,8 +38,15 @@ impl From<sqlx::Error> for SearchError {
     }
 }
 
+/// One page of matches, best first, and roughly how many there are in all.
+#[derive(Debug, Clone)]
+pub struct Matches {
+    pub ids: Vec<Uuid>,
+    pub total: usize,
+}
+
 /// Status information about the search backend.
-#[derive(Debug, Clone, Serialize)]
+#[derive(Debug, Clone, serde::Serialize)]
 pub struct SearchBackendStatus {
     /// Backend type (e.g., "meilisearch", "sql_fallback").
     pub backend_type: String,
@@ -83,6 +89,8 @@ pub struct BookSearchFilters {
     pub exclude_ingest_queue: bool,
     /// Filter by media format: "ebook" or "audiobook".
     pub format: Option<String>,
+    /// Filter by genre name, whatever its case.
+    pub genre: Option<String>,
 }
 
 /// Filter options for author searches.
@@ -124,7 +132,7 @@ pub struct PersonSearchFilters {}
 /// Filter options for IPTV channel searches.
 #[derive(Debug, Default)]
 pub struct IptvChannelSearchFilters {
-    pub category: Option<String>,
+    pub categories: Option<Vec<String>>,
     pub group: Option<String>,
     pub languages: Option<Vec<String>>,
     pub enabled: Option<bool>,
@@ -160,20 +168,18 @@ pub struct LivetvGuideSearchFilters {
     pub start_before: Option<i64>,
 }
 
-/// A single facet value and the number of matching documents, for drill-down
-/// filter UIs (e.g. genre "Fantasy" → 42 books under the current filters).
-#[derive(Debug, Clone, Serialize)]
-pub struct FacetBucket {
-    pub value: String,
-    pub count: usize,
-}
-
-/// Contextual facet counts for a library list. `status` carries the entity's
-/// status-like facet — `want_status` for books/movies, show `status` for TV.
-#[derive(Debug, Clone, Default, Serialize)]
-pub struct LibraryFacets {
-    pub genres: Vec<FacetBucket>,
-    pub status: Vec<FacetBucket>,
+/// A search across every kind of thing.
+pub struct UnifiedSearchRequest<'a> {
+    pub query: &'a str,
+    /// Hits for each kind.
+    pub limit: usize,
+    /// Hits of each kind to skip, for the pages of a search narrowed by `kinds`.
+    pub offset: usize,
+    /// [`super::SearchHit::type_name`]s to look for; every kind when empty.
+    pub kinds: &'a [String],
+    /// Adds an artwork-vector half to the movie, show and book queries. A backend that cannot
+    /// run it answers by keyword alone rather than failing.
+    pub semantic: Option<&'a SemanticQuery>,
 }
 
 /// Trait for search backend implementations.
@@ -186,17 +192,10 @@ pub trait SearchBackend: Send + Sync {
     // Unified Search (Command Palette) - Federated
     // =========================================================================
 
-    /// Search across all entity types using federated search.
-    ///
-    /// Returns results ranked by relevance across all indexes, with `top_hits`
-    /// containing the best hit of each type and `remaining` containing everything else.
-    /// `semantic` adds an artwork-vector half to the movie, show and book queries;
-    /// a backend that cannot run it answers by keyword alone rather than failing.
+    /// Search across all entity types, each with its own quota, ranked by relevance.
     async fn unified_search(
         &self,
-        query: &str,
-        limit: usize,
-        semantic: Option<&SemanticQuery>,
+        request: UnifiedSearchRequest<'_>,
     ) -> Result<UnifiedSearchResponse, SearchError>;
 
     /// Legacy search across all entity types (grouped by type).
@@ -218,7 +217,7 @@ pub trait SearchBackend: Send + Sync {
         filters: BookSearchFilters,
         limit: usize,
         offset: usize,
-    ) -> Result<Vec<Uuid>, SearchError>;
+    ) -> Result<Matches, SearchError>;
 
     /// Search authors with filters, returning IDs only.
     /// Use `offset` for pagination - when loading page N, pass offset = (N-1) * limit.
@@ -228,7 +227,7 @@ pub trait SearchBackend: Send + Sync {
         filters: AuthorSearchFilters,
         limit: usize,
         offset: usize,
-    ) -> Result<Vec<Uuid>, SearchError>;
+    ) -> Result<Matches, SearchError>;
 
     /// Search series with filters, returning IDs only.
     /// Use `offset` for pagination - when loading page N, pass offset = (N-1) * limit.
@@ -238,7 +237,7 @@ pub trait SearchBackend: Send + Sync {
         filters: SeriesSearchFilters,
         limit: usize,
         offset: usize,
-    ) -> Result<Vec<Uuid>, SearchError>;
+    ) -> Result<Matches, SearchError>;
 
     /// Search movies with filters, returning IDs only.
     /// Use `offset` for pagination - when loading page N, pass offset = (N-1) * limit.
@@ -269,47 +268,11 @@ pub trait SearchBackend: Send + Sync {
         offset: usize,
     ) -> Result<Vec<Uuid>, SearchError>;
 
-    /// Get available first letters for books (for alphabet bar).
-    ///
-    /// Returns letters (A-Z, #) that have at least one matching book.
-    async fn get_available_book_letters(
-        &self,
-        filters: BookSearchFilters,
-    ) -> Result<Vec<String>, SearchError>;
-
-    /// Get available first letters for movies (for alphabet bar).
-    ///
-    /// Returns letters (A-Z, #) that have at least one matching movie.
-    async fn get_available_movie_letters(
-        &self,
-        filters: MovieSearchFilters,
-    ) -> Result<Vec<String>, SearchError>;
-
-    /// Get available first letters for TV shows (for alphabet bar).
-    ///
-    /// Returns letters (A-Z, #) that have at least one matching TV show.
-    async fn get_available_tv_show_letters(
-        &self,
-        filters: TvShowSearchFilters,
-    ) -> Result<Vec<String>, SearchError>;
-
     /// Contextual facet counts for the book library (genres + want_status),
     /// scoped to the supplied filters, for drill-down filter UIs.
     async fn get_book_facets(
         &self,
         filters: BookSearchFilters,
-    ) -> Result<LibraryFacets, SearchError>;
-
-    /// Contextual facet counts for the movie library (genres + want_status).
-    async fn get_movie_facets(
-        &self,
-        filters: MovieSearchFilters,
-    ) -> Result<LibraryFacets, SearchError>;
-
-    /// Contextual facet counts for the TV show library (genres + show status).
-    async fn get_tv_show_facets(
-        &self,
-        filters: TvShowSearchFilters,
     ) -> Result<LibraryFacets, SearchError>;
 
     // =========================================================================
@@ -663,15 +626,9 @@ impl Default for SqlFallbackBackend {
 impl SearchBackend for SqlFallbackBackend {
     async fn unified_search(
         &self,
-        _query: &str,
-        _limit: usize,
-        _semantic: Option<&SemanticQuery>,
+        _request: UnifiedSearchRequest<'_>,
     ) -> Result<UnifiedSearchResponse, SearchError> {
-        // Return empty results for federated search
-        Ok(UnifiedSearchResponse {
-            top_hits: vec![],
-            remaining: vec![],
-        })
+        Ok(UnifiedSearchResponse::default())
     }
 
     async fn search(
@@ -694,7 +651,7 @@ impl SearchBackend for SqlFallbackBackend {
         _filters: BookSearchFilters,
         _limit: usize,
         _offset: usize,
-    ) -> Result<Vec<Uuid>, SearchError> {
+    ) -> Result<Matches, SearchError> {
         // Return error to trigger ILIKE fallback in route handlers
         Err(SearchError::Backend(
             "Meilisearch not configured: falling back to ILIKE".to_string(),
@@ -707,7 +664,7 @@ impl SearchBackend for SqlFallbackBackend {
         _filters: AuthorSearchFilters,
         _limit: usize,
         _offset: usize,
-    ) -> Result<Vec<Uuid>, SearchError> {
+    ) -> Result<Matches, SearchError> {
         Err(SearchError::Backend(
             "Meilisearch not configured: falling back to ILIKE".to_string(),
         ))
@@ -719,7 +676,7 @@ impl SearchBackend for SqlFallbackBackend {
         _filters: SeriesSearchFilters,
         _limit: usize,
         _offset: usize,
-    ) -> Result<Vec<Uuid>, SearchError> {
+    ) -> Result<Matches, SearchError> {
         Err(SearchError::Backend(
             "Meilisearch not configured: falling back to ILIKE".to_string(),
         ))
@@ -749,55 +706,9 @@ impl SearchBackend for SqlFallbackBackend {
         ))
     }
 
-    async fn get_available_book_letters(
-        &self,
-        _filters: BookSearchFilters,
-    ) -> Result<Vec<String>, SearchError> {
-        // Return error to trigger SQL fallback
-        Err(SearchError::Backend(
-            "Meilisearch not configured: falling back to SQL".to_string(),
-        ))
-    }
-
-    async fn get_available_movie_letters(
-        &self,
-        _filters: MovieSearchFilters,
-    ) -> Result<Vec<String>, SearchError> {
-        Err(SearchError::Backend(
-            "Meilisearch not configured: falling back to SQL".to_string(),
-        ))
-    }
-
-    async fn get_available_tv_show_letters(
-        &self,
-        _filters: TvShowSearchFilters,
-    ) -> Result<Vec<String>, SearchError> {
-        Err(SearchError::Backend(
-            "Meilisearch not configured: falling back to SQL".to_string(),
-        ))
-    }
-
     async fn get_book_facets(
         &self,
         _filters: BookSearchFilters,
-    ) -> Result<LibraryFacets, SearchError> {
-        Err(SearchError::Backend(
-            "Meilisearch not configured: falling back to SQL".to_string(),
-        ))
-    }
-
-    async fn get_movie_facets(
-        &self,
-        _filters: MovieSearchFilters,
-    ) -> Result<LibraryFacets, SearchError> {
-        Err(SearchError::Backend(
-            "Meilisearch not configured: falling back to SQL".to_string(),
-        ))
-    }
-
-    async fn get_tv_show_facets(
-        &self,
-        _filters: TvShowSearchFilters,
     ) -> Result<LibraryFacets, SearchError> {
         Err(SearchError::Backend(
             "Meilisearch not configured: falling back to SQL".to_string(),
@@ -1058,7 +969,9 @@ impl SearchBackend for SqlFallbackBackend {
         _limit: usize,
         _offset: usize,
     ) -> Result<Vec<String>, SearchError> {
-        Ok(vec![])
+        Err(SearchError::Backend(
+            "Meilisearch not configured: falling back to ILIKE".to_string(),
+        ))
     }
 
     async fn index_iptv_channels(&self, _docs: &[IptvChannelDocument]) -> Result<(), SearchError> {

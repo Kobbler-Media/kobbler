@@ -1,9 +1,8 @@
 //! A regrab ("download another copy") **adds** a file; it never replaces one.
 //!
-//! The default on every other path stays replace — a rescan or a re-import of the
-//! same episode must not leave duplicates behind, which `file_replacement_test.rs`
-//! pins. What is new is an explicit intent, carried from the request that caused
-//! the download all the way to the linking step, that says "keep the old one".
+//! An ordinary finished download replaces the copy it supersedes, which
+//! `file_replacement_test.rs` pins. A regrab takes an explicit intent from the request
+//! that caused it all the way to the linking step: "keep the old one".
 
 use crate::common::*;
 use kobbler_core::file_link_mode::{FileLinkMode, tag_metadata};
@@ -20,37 +19,6 @@ use wiremock::{Mock, MockServer, ResponseTemplate};
 // =============================================================================
 // Helpers
 // =============================================================================
-
-async fn create_show_season_episode(server: &TestServer, title: &str) -> (Uuid, Uuid, Uuid) {
-    let show: Value = server
-        .admin_client()
-        .post_json("/api/v1/admin/tv/shows", &json!({ "title": title }))
-        .await
-        .json();
-    let show_id: Uuid = show["id"].as_str().unwrap().parse().unwrap();
-
-    let season: Value = server
-        .admin_client()
-        .post_json(
-            &format!("/api/v1/admin/tv/shows/{show_id}/seasons"),
-            &json!({ "season_identifier": "1", "season_sort_order": 1 }),
-        )
-        .await
-        .json();
-    let season_id: Uuid = season["id"].as_str().unwrap().parse().unwrap();
-
-    let ep: Value = server
-        .admin_client()
-        .post_json(
-            &format!("/api/v1/admin/tv/seasons/{season_id}/episodes"),
-            &json!({ "episode_identifier": "1", "episode_sort_order": 1, "title": "Ep 1" }),
-        )
-        .await
-        .json();
-    let episode_id: Uuid = ep["id"].as_str().unwrap().parse().unwrap();
-
-    (show_id, season_id, episode_id)
-}
 
 async fn create_episode_file(pool: &PgPool, tag: &str) -> Uuid {
     tv_episode_files::create(

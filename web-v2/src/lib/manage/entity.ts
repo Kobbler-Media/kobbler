@@ -11,6 +11,7 @@ const V1: Record<string, (id: string) => string> = {
 	tv: (id) => `/tv/${id}`,
 	season: (id) => `/tv/seasons/${id}`,
 	tv_season: (id) => `/tv/seasons/${id}`,
+	sport_season: (id) => `/sports/seasons/${id}`,
 	episode: (id) => `/tv/episodes/${id}`,
 	tv_episode: (id) => `/tv/episodes/${id}`,
 	person: (id) => `/people/${id}`

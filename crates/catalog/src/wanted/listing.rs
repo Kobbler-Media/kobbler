@@ -1,19 +1,18 @@
 //! GET /api/v1/admin/wanted/items: books, movies and TV seasons still wanted, in one list.
 
 use axum::Json;
-use axum::extract::State;
+use axum::extract::{Query, State};
 use axum::response::IntoResponse;
-use serde::Serialize;
+use serde::{Deserialize, Serialize};
 use serde_json::Value;
 use time::OffsetDateTime;
 use uuid::Uuid;
 
 use crate::movies::AppError;
-use kobbler_acquire::wanted::want_sync::ACTIVE_STATUSES;
 use kobbler_app::request_auth::AuthUser;
 use kobbler_app::state::AppState;
 use kobbler_db::images::{ImageMap, endpoint_url};
-use kobbler_db::repositories::{books, wanted_list};
+use kobbler_db::repositories::{ACTIVE_WANT_STATUSES, books, wanted_list};
 
 #[derive(Debug, Serialize)]
 pub struct WantedEntry {
@@ -34,6 +33,11 @@ pub struct WantedEntry {
     pub series: Option<String>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub show_id: Option<Uuid>,
+    /// `tv` or `sport`: a league's season is a TV season of events.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub content_category: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub season_title: Option<String>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub season_identifier: Option<String>,
     #[serde(skip_serializing_if = "Option::is_none")]
@@ -45,10 +49,19 @@ pub struct WantedEntry {
     pub season_episodes: Option<i64>,
 }
 
+#[derive(Debug, Deserialize)]
+pub struct WantedItemsQuery {
+    pub limit: Option<usize>,
+    pub offset: Option<usize>,
+}
+
 #[derive(Debug, Serialize)]
 pub struct WantedItemsResponse {
     pub items: Vec<WantedEntry>,
+    pub total: usize,
 }
+
+const MAX_ITEMS: usize = 1000;
 
 /// Furthest along first: a season reads as downloading while any episode is.
 const PROGRESS: [&str; 6] = [
@@ -96,6 +109,8 @@ fn entry(
         author: None,
         series: None,
         show_id: None,
+        content_category: None,
+        season_title: None,
         season_identifier: None,
         is_special: None,
         episodes: None,
@@ -106,6 +121,7 @@ fn entry(
 pub async fn list_wanted_items(
     State(state): State<AppState>,
     auth: AuthUser,
+    Query(page): Query<WantedItemsQuery>,
 ) -> Result<impl IntoResponse, AppError> {
     auth.require_contributor()
         .map_err(|_| AppError::Forbidden)?;
@@ -116,12 +132,12 @@ pub async fn list_wanted_items(
                 .map_err(db)
         },
         async {
-            wanted_list::movies(&state.pool, &ACTIVE_STATUSES)
+            wanted_list::movies(&state.pool, &ACTIVE_WANT_STATUSES)
                 .await
                 .map_err(db)
         },
         async {
-            wanted_list::seasons(&state.pool, &ACTIVE_STATUSES)
+            wanted_list::seasons(&state.pool, &ACTIVE_WANT_STATUSES)
                 .await
                 .map_err(db)
         },
@@ -166,6 +182,8 @@ pub async fn list_wanted_items(
             }),
             has_file: s.episodes_with_file == s.episodes,
             show_id: Some(s.show_id),
+            content_category: Some(s.content_category),
+            season_title: s.season_title,
             season_identifier: Some(s.season_identifier),
             is_special: Some(s.is_special),
             episodes: Some(s.episodes),
@@ -179,9 +197,15 @@ pub async fn list_wanted_items(
             )
         }
     }));
-    items.sort_by_key(|i| std::cmp::Reverse(i.updated_at));
+    items.sort_by_key(|i| (std::cmp::Reverse(i.updated_at), i.id));
+    let total = items.len();
+    let items = items
+        .into_iter()
+        .skip(page.offset.unwrap_or(0))
+        .take(page.limit.unwrap_or(MAX_ITEMS).min(MAX_ITEMS))
+        .collect();
 
-    Ok(Json(WantedItemsResponse { items }))
+    Ok(Json(WantedItemsResponse { items, total }))
 }
 
 #[cfg(test)]

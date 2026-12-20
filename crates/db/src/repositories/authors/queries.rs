@@ -617,12 +617,12 @@ where
         LEFT JOIN book_authors ba ON ba.author_id = a.id
         LEFT JOIN books b ON b.id = ba.book_id
         LEFT JOIN book_series bks ON bks.book_id = b.id AND bks.is_primary = TRUE
-        {}
+        WHERE a.id IN (
+            SELECT a.id FROM authors a {where_clause} ORDER BY {order_clause} LIMIT ${param_idx}
+        )
         GROUP BY a.id
-        ORDER BY {}
-        LIMIT ${}
+        ORDER BY {order_clause}
         "#,
-        where_clause, order_clause, param_idx
     );
 
     // Build and execute query with dynamic bindings

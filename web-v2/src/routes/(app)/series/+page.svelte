@@ -1,27 +1,23 @@
 <script lang="ts">
-	import { getSeries } from '#lib/api/index.js';
-	import CollectionList from '#lib/books/CollectionList.svelte';
-	import { link } from '#lib/shell/link.js';
+	import BooksNav from '#lib/books/BooksNav.svelte';
+	import CollectionAdd from '#lib/books/CollectionAdd.svelte';
+	import { series } from '#lib/books/collections.js';
+	import LibraryPage from '#lib/library/list/LibraryPage.svelte';
+	import { auth } from '#lib/state/auth.svelte.js';
 
 	let { data } = $props();
+	let adding = $state(false);
 </script>
 
-<svelte:head><title>Series · kobbler</title></svelte:head>
-
-<CollectionList
-	kind="series"
+<LibraryPage
 	title="Series"
-	first={data.first}
-	q={data.q}
-	wanting={data.wanting}
-	href={(query) => link('/series', query)}
-	fetchPage={(p) =>
-		getSeries({
-			...p,
-			search: data.q || undefined,
-			wanting: data.wanting || undefined,
-			include_no_books: data.wanting || undefined,
-			format: 'ebook',
-			limit: 60
-		})}
-/>
+	section={series}
+	{data}
+	updates="series_updated"
+	add={auth.canManage ? { label: 'Add a series', run: () => (adding = true) } : undefined}
+>
+	{#snippet subnav()}<BooksNav />{/snippet}
+	{#snippet empty()}<p>No series yet. They arrive with your books.</p>{/snippet}
+</LibraryPage>
+
+{#if adding}<CollectionAdd kind="series" onClose={() => (adding = false)} />{/if}

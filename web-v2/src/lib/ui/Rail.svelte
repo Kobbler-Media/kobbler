@@ -92,6 +92,18 @@
 		display: none;
 	}
 	@media (max-width: 700px) {
+		.rail {
+			margin-top: 20px;
+		}
+		header {
+			margin-bottom: 6px;
+		}
+		h2 {
+			font-size: 19px;
+		}
+		.scroller {
+			gap: 12px;
+		}
 		.nav {
 			display: none;
 		}

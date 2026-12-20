@@ -1,4 +1,5 @@
 import type { PersonFilmographyCredit } from '#lib/api/types.js';
+import { isActivelyWanted } from '#lib/media/status.js';
 import type { Tile } from '#lib/media/tile.js';
 import { route } from '#lib/shell/link.js';
 import { joinMeta } from '#lib/media/format.js';
@@ -44,7 +45,7 @@ export function groupCredits(credits: PersonFilmographyCredit[]): Credit[] {
 		}
 		if (c.in_library) g.in_library = true;
 		if (c.library_id) g.library_id = c.library_id;
-		if (c.want_status && c.want_status !== 'none') g.want_status = c.want_status;
+		if (isActivelyWanted(c.want_status)) g.want_status = c.want_status;
 		g.types.add(c.credit_type);
 		const role =
 			c.credit_type === 'cast' ? c.character || 'Acting' : c.job || c.department || 'Crew';
@@ -72,7 +73,7 @@ export function splitCredits(all: Credit[], f: FilmFilter) {
 	};
 }
 
-export const isWanted = (c: Credit) => !!c.want_status && c.want_status !== 'none';
+export const isWanted = (c: Credit) => isActivelyWanted(c.want_status);
 
 /** Cast credits worth wanting in one go: not owned, not hidden, not already wanted. */
 export function wantable(all: Credit[]): Credit[] {

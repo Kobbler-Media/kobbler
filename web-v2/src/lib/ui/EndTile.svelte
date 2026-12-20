@@ -4,7 +4,7 @@
 		href,
 		label = 'See all',
 		shape = 'poster'
-	}: { href: string; label?: string; shape?: 'poster' | 'wide' } = $props();
+	}: { href: string; label?: string; shape?: 'poster' | 'wide' | 'fill' } = $props();
 </script>
 
 <a class="end {shape}" {href}>
@@ -40,6 +40,12 @@
 		width: var(--wide-w, clamp(260px, 19vw, 440px));
 		aspect-ratio: 16 / 9;
 		border-radius: 12px;
+	}
+	/* As tall as the cards beside it. */
+	.fill {
+		padding: 0 20px;
+		gap: 6px;
+		font-size: var(--fs-sm);
 	}
 	.circle {
 		width: 44px;

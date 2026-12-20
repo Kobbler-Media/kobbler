@@ -78,6 +78,17 @@ describe('deleteConfirm', () => {
 			confirmLabel: 'Remove 7 episodes'
 		});
 	});
+	it('speaks of events in a league', () => {
+		const names = { show: 'league', episode: 'event' };
+		expect(deleteConfirm('delete_files', tally(eps), '2026', 'F1', names).message).toBe(
+			'This frees 3.5 GB. The events stay in the league as missing, so you can want them again later.'
+		);
+		expect(deleteConfirm('delete_episodes', tally(eps), '2026', 'F1', names)).toMatchObject({
+			title: 'Remove 7 events from F1?',
+			confirmLabel: 'Remove 7 events'
+		});
+		expect(selectionText(tally(eps), '2026', 'event').count).toBe('7 events');
+	});
 	it('says when they have no files', () => {
 		expect(
 			deleteConfirm('delete_episodes', tally(eps.slice(2, 3)), 'Season 5', 'The Bear').message

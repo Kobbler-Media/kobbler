@@ -1,7 +1,7 @@
 // Responsive screenshots against a running dev server and API rig:
 //   SHOTS_EMAIL=… SHOTS_PASSWORD=… node scripts/shots.mjs <outDir> <path>[,<path>…] [widths]
 // A path may end with "#click=<css>" to click something before the shot.
-import { chromium } from 'playwright';
+import { chromium } from '@playwright/test';
 import { mkdirSync } from 'node:fs';
 
 const [out = 'shots', pathsArg = '/', widthsArg = '390,768,1024,1440,2560'] = process.argv.slice(2);

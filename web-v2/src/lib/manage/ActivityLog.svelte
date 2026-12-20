@@ -4,6 +4,7 @@
 	import * as api from '#lib/api/index.js';
 	import type { ActivityEvent, PaginatedResponse } from '#lib/api/types.js';
 	import Rows from './Rows.svelte';
+	import Endless from '#lib/ui/Endless.svelte';
 	import Row from './Row.svelte';
 	import { entityHref, entityLabel } from './entity.js';
 	import { appLink } from '#lib/media/links.js';
@@ -65,13 +66,9 @@
 
 	async function more() {
 		if (!cursor) return;
-		try {
-			const res = await api.getActivity(cursor, 50);
-			items = [...items, ...res.items];
-			cursor = res.next_cursor;
-		} catch (e) {
-			toasts.error('Could not load more', e);
-		}
+		const res = await api.getActivity(cursor, 50);
+		items = [...items, ...res.items];
+		cursor = res.next_cursor;
 	}
 
 	const href = (e: ActivityEvent) =>
@@ -109,9 +106,7 @@
 			{/each}
 		</Rows>
 	{/each}
-	{#if cursor}<div class="more">
-			<button class="btn btn-quiet" onclick={more}>Load more</button>
-		</div>{/if}
+	<Endless {more} done={!cursor} />
 {/if}
 
 <style>
@@ -119,10 +114,5 @@
 		font-size: var(--fs-md);
 		color: var(--text-lo);
 		margin: 24px 0 8px;
-	}
-	.more {
-		display: flex;
-		justify-content: center;
-		margin-top: 20px;
 	}
 </style>

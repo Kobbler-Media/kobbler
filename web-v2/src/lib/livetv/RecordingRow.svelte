@@ -49,34 +49,31 @@
 </script>
 
 <article class="row" class:failed={rec.status === 'failed'}>
-	<div class="thumb">
+	<svelte:element
+		this={rec.playable ? 'a' : 'div'}
+		class="thumb"
+		href={rec.playable ? playRecordingHref(rec.source, rec.id) : undefined}
+		aria-label={rec.playable ? `Play ${rec.title}` : undefined}
+	>
 		<Art src={rec.image} alt="" ratio="16 / 9" seed={rec.title} />
+		{#if rec.playable}<span class="play"><Play size={18} fill="currentColor" /></span>{/if}
 		{#if live}<span class="rec">Rec</span>{/if}
 		{#if live}<span class="bar"><span style:width="{progress(rec, now)}%"></span></span>{/if}
-	</div>
+	</svelte:element>
 	<div class="body">
 		<h3>{rec.title}</h3>
 		<p class="meta">
 			{joinMeta(
 				rec.subtitle,
 				rec.channel,
-				`${dayLabel(rec.start, now)} ${timeRange(rec.start, rec.end)}`
+				live
+					? `${dayLabel(rec.start, now)} ${timeRange(rec.start, rec.end)}`
+					: timeRange(rec.start, rec.end)
 			)}
 		</p>
-		{#if detail}<p class="detail">{detail}</p>{/if}
+		{#if detail}<p class="detail" title={rec.error}>{detail}</p>{/if}
 	</div>
 	<div class="actions">
-		{#if rec.playable}
-			<a
-				class="btn btn-sm"
-				class:btn-primary={live}
-				class:btn-quiet={!live}
-				href={playRecordingHref(rec.source, rec.id)}
-			>
-				<Play size={16} fill="currentColor" />
-				{live ? 'Watch from start' : 'Play'}
-			</a>
-		{/if}
 		{#if manageable}
 			<div class="more">
 				<button
@@ -132,7 +129,7 @@
 	}
 	.thumb {
 		position: relative;
-		width: clamp(110px, 18vw, 200px);
+		width: clamp(110px, 14vw, 168px);
 		flex: none;
 		border-radius: var(--r2);
 		overflow: hidden;
@@ -176,6 +173,31 @@
 		font-size: var(--fs-sm);
 		color: var(--text-lo);
 	}
+	.detail {
+		display: -webkit-box;
+		-webkit-box-orient: vertical;
+		-webkit-line-clamp: 2;
+		line-clamp: 2;
+		overflow: hidden;
+		overflow-wrap: anywhere;
+	}
+	.play {
+		position: absolute;
+		left: 8px;
+		bottom: 8px;
+		display: grid;
+		place-items: center;
+		width: 34px;
+		height: 34px;
+		padding-left: 2px;
+		border-radius: 50%;
+		background: rgba(12, 10, 8, 0.66);
+		color: var(--cover-text);
+	}
+	a.thumb:hover .play {
+		background: var(--action);
+		color: var(--on-action);
+	}
 	.failed .detail {
 		color: var(--err);
 	}
@@ -188,16 +210,13 @@
 	.more {
 		position: relative;
 	}
-	@media (max-width: 640px) {
+	@media (max-width: 699px) {
 		.row {
-			flex-wrap: wrap;
+			gap: 12px;
+			padding: 6px 4px 6px 6px;
 		}
 		.thumb {
-			width: 100%;
-		}
-		.actions {
-			width: 100%;
-			justify-content: flex-end;
+			width: 112px;
 		}
 	}
 </style>

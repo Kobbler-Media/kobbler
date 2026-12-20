@@ -1,195 +1,145 @@
 <script lang="ts">
-	import { SvelteMap, SvelteSet } from 'svelte/reactivity';
-	import ChevronDown from '@lucide/svelte/icons/chevron-down';
-	import { getDiscoverSeason, type DiscoverEpisode } from '#lib/api/index.js';
-	import { joinMeta, formatRuntime } from '#lib/media/format.js';
-	import { listedSeasons, seasonLabel, type DiscoverSeason } from './discoverDetail.js';
+	import { untrack } from 'svelte';
+	import { SvelteMap } from 'svelte/reactivity';
+	import { goto } from '$app/navigation';
+	import { toasts } from '@koblibs/ui';
+	import { getDiscoverSeason, unwantEpisode, type DiscoverEpisode } from '#lib/api/index.js';
+	import { discoverEpisodePlay } from '#lib/player/stream/links.js';
+	import { discoverEpisode } from '#lib/tv/episodeView.js';
+	import { isUnaired } from '#lib/tv/episodes.js';
+	import EpisodeGrid from '#lib/tv/EpisodeGrid.svelte';
+	import EpisodeRow from '#lib/tv/EpisodeRow.svelte';
+	import SeasonPicker from '#lib/tv/SeasonPicker.svelte';
+	import {
+		listedSeasons,
+		seasonLabel,
+		seasonWantMessage,
+		wantEpisode,
+		wantSeason,
+		type DiscoverTitle
+	} from './discoverDetail.js';
 
+	/** The episodes of a show that isn't in the library: the same list, streamed or wanted from here. */
 	let {
 		provider,
 		providerId,
-		seasons,
+		title,
+		season,
+		streaming,
 		canWant,
-		onWantEpisode,
-		onWantSeason
+		onseason
 	}: {
 		provider: string;
 		providerId: string;
-		seasons: DiscoverSeason[];
+		title: DiscoverTitle;
+		season: number;
+		streaming: boolean;
 		canWant: boolean;
-		onWantEpisode: (season: number, episode: number) => Promise<void>;
-		onWantSeason: (s: DiscoverSeason) => Promise<void>;
+		onseason: (n: number) => void;
 	} = $props();
 
-	const ordered = $derived(listedSeasons(seasons));
-	const episodes = new SvelteMap<number, DiscoverEpisode[]>();
-	const failed = new SvelteSet<number>();
-	const open = new SvelteSet<number>();
-	let busy = $state<string | null>(null);
+	const seasons = $derived(listedSeasons(title.seasons));
+	const loaded = new SvelteMap<number, DiscoverEpisode[] | 'failed'>();
+	/** "season:episode" to the library episode it became; empty while that is on its way. */
+	const wanted = new SvelteMap<string, string>();
+	const episodes = $derived(loaded.get(season));
+	const label = $derived(seasonLabel({ season_number: season }));
 
-	async function toggle(n: number) {
-		if (open.has(n)) return void open.delete(n);
-		open.add(n);
-		if (episodes.has(n)) return;
-		failed.delete(n);
+	async function load(n: number) {
 		try {
-			episodes.set(n, (await getDiscoverSeason(provider, providerId, n)).episodes);
+			loaded.set(n, (await getDiscoverSeason(provider, providerId, n)).episodes);
 		} catch {
-			failed.add(n);
+			loaded.set(n, 'failed');
 		}
 	}
 
-	async function run(key: string, fn: () => Promise<void>) {
-		busy = key;
+	$effect(() => {
+		const n = season;
+		untrack(() => {
+			if (!Array.isArray(loaded.get(n))) void load(n);
+		});
+	});
+
+	const openShow = (href: string) => ({
+		action: { label: 'Open show', run: () => void goto(href) }
+	});
+
+	async function toggle(n: number, want: boolean) {
+		const key = `${season}:${n}`;
+		const before = wanted.get(key);
+		if (!want && !before) return;
+		if (want) wanted.set(key, '');
+		else wanted.delete(key);
 		try {
-			await fn();
-		} finally {
-			busy = null;
+			if (want) {
+				const r = await wantEpisode(provider, providerId, title, season, n);
+				wanted.set(key, r.episodeId);
+				toasts.show(`Wanted S${season} E${n}`, openShow(r.href));
+			} else await unwantEpisode(before!);
+		} catch (e) {
+			if (want) wanted.delete(key);
+			else wanted.set(key, before!);
+			toasts.error(want ? 'Could not want that episode' : 'Could not stop looking for it', e);
+		}
+	}
+
+	async function wantAll() {
+		const n = season;
+		try {
+			const { href, result } = await wantSeason(provider, providerId, title, n);
+			for (const e of result.newly_wanted_episodes)
+				wanted.set(`${n}:${e.episode_number}`, e.episode_id);
+			toasts.show(seasonWantMessage(label, result), openShow(href));
+		} catch (e) {
+			toasts.error(`Could not want ${label}`, e);
 		}
 	}
 </script>
 
-<section class="seasons">
-	<h2>Seasons</h2>
-	{#if !ordered.length}
-		<p class="muted">No seasons listed yet.</p>
+{#snippet menu()}
+	<button role="menuitem" onclick={wantAll}>Want {label}</button>
+{/snippet}
+
+{#if !seasons.length}
+	<p class="empty">No seasons listed yet.</p>
+{:else}
+	<SeasonPicker
+		seasons={seasons.map((s) => ({ id: String(s.season_number), label: seasonLabel(s) }))}
+		value={String(season)}
+		onpick={(id) => onseason(Number(id))}
+		menu={canWant ? menu : undefined}
+	/>
+	{#if episodes === 'failed'}
+		<p class="empty">
+			Couldn't load this season.
+			<button class="btn btn-quiet btn-sm" onclick={() => load(season)}>Try again</button>
+		</p>
+	{:else if !episodes}
+		<p class="empty" role="status">Loading episodes…</p>
+	{:else if !episodes.length}
+		<p class="empty">No episodes listed.</p>
+	{:else}
+		<EpisodeGrid>
+			{#each episodes as e (e.episode_number)}
+				<EpisodeRow
+					episode={discoverEpisode(season, e, {
+						play:
+							streaming && !isUnaired(e)
+								? discoverEpisodePlay(provider, providerId, season, e.episode_number)
+								: null,
+						wanted: wanted.has(`${season}:${e.episode_number}`),
+						fallbackArt: title.backdropUrl
+					})}
+					onwant={canWant ? (v) => toggle(e.episode_number, v) : undefined}
+				/>
+			{/each}
+		</EpisodeGrid>
 	{/if}
-	{#each ordered as s (s.season_number)}
-		{@const n = s.season_number}
-		<div class="season">
-			<div class="head">
-				<button class="toggle" aria-expanded={open.has(n)} onclick={() => toggle(n)}>
-					<ChevronDown size={18} class={open.has(n) ? 'flip' : ''} />
-					<strong>{seasonLabel(s)}</strong>
-					<span class="muted">
-						{joinMeta(
-							s.episode_count ? `${s.episode_count} episodes` : null,
-							s.air_date?.slice(0, 4)
-						)}
-					</span>
-				</button>
-				{#if canWant}
-					<button
-						class="btn btn-quiet btn-sm"
-						disabled={busy !== null}
-						onclick={() => run(`s${n}`, () => onWantSeason(s))}
-					>
-						{busy === `s${n}` ? 'Wanting…' : 'Want season'}
-					</button>
-				{/if}
-			</div>
-			{#if open.has(n)}
-				{#if failed.has(n)}
-					<p class="err">
-						Couldn't load this season. <button
-							class="link"
-							onclick={() => {
-								open.delete(n);
-								void toggle(n);
-							}}
-						>
-							Try again
-						</button>
-					</p>
-				{:else if !episodes.has(n)}
-					<p class="muted pad">Loading episodes…</p>
-				{:else if !episodes.get(n)?.length}
-					<p class="muted pad">No episodes listed.</p>
-				{:else}
-					<ol class="eps">
-						{#each episodes.get(n) ?? [] as ep (ep.episode_number)}
-							<li>
-								<span class="num">{ep.episode_number}</span>
-								<div class="ep">
-									<strong>{ep.title ?? `Episode ${ep.episode_number}`}</strong>
-									<span class="muted">{joinMeta(ep.air_date, formatRuntime(ep.runtime))}</span>
-									{#if ep.description}<p>{ep.description}</p>{/if}
-								</div>
-								{#if canWant}
-									<button
-										class="btn btn-quiet btn-sm"
-										disabled={busy !== null}
-										onclick={() =>
-											run(`e${n}:${ep.episode_number}`, () => onWantEpisode(n, ep.episode_number))}
-									>
-										{busy === `e${n}:${ep.episode_number}` ? 'Wanting…' : 'Want'}
-									</button>
-								{/if}
-							</li>
-						{/each}
-					</ol>
-				{/if}
-			{/if}
-		</div>
-	{/each}
-</section>
+{/if}
 
 <style>
-	.seasons {
-		max-width: 960px;
-	}
-	h2 {
-		font-size: var(--fs-xl);
-		margin-bottom: 12px;
-	}
-	.season {
-		border-radius: var(--r3);
-		background: var(--elev1);
-		margin-bottom: 8px;
-	}
-	.head {
-		display: flex;
-		align-items: center;
-		gap: 8px;
-		padding-right: 12px;
-	}
-	.toggle {
-		flex: 1;
-		display: flex;
-		align-items: center;
-		gap: 10px;
-		min-height: 56px;
-		padding: 0 14px;
-		text-align: left;
-	}
-	.toggle :global(.flip) {
-		transform: rotate(180deg);
-	}
-	.eps {
-		list-style: none;
-		margin: 0;
-		padding: 0 12px 12px;
-	}
-	.eps li {
-		display: grid;
-		grid-template-columns: 32px 1fr auto;
-		gap: 12px;
-		align-items: start;
-		padding: 10px 4px;
-		border-top: 1px solid var(--line-soft);
-	}
-	.num {
+	.empty {
+		padding: 32px 0;
 		color: var(--text-lo);
-		font-weight: 650;
-		padding-top: 2px;
-	}
-	.ep {
-		display: flex;
-		flex-direction: column;
-		gap: 2px;
-	}
-	.ep p {
-		color: var(--text-md);
-		font-size: var(--fs-sm);
-	}
-	.pad,
-	.err {
-		padding: 0 14px 14px;
-	}
-	.err {
-		color: var(--err);
-	}
-	.link {
-		text-decoration: underline;
 	}
 </style>

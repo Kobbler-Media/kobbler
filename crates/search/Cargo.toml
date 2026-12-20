@@ -10,6 +10,7 @@ publish = false
 doctest = false
 
 [dependencies]
+futures.workspace = true
 async-trait.workspace = true
 chrono.workspace = true
 kobbler-core.workspace = true

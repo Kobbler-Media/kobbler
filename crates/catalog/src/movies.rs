@@ -31,6 +31,7 @@ use kobbler_core::release_dates::RegionalReleaseDates;
 use kobbler_db::images;
 use kobbler_db::images::{ImageEntry, endpoint_url};
 use kobbler_db::kids::Title;
+use kobbler_db::repositories::list_sort::ListSort;
 use kobbler_db::repositories::storage_usage::{LibraryKind, StorageUsage};
 use kobbler_db::repositories::{
     PaginationDirection, audio_tracks, external_subtitles, listed_lengths, media_roots,
@@ -76,18 +77,38 @@ impl From<kobbler_db::kids::Hidden> for AppError {
 // Request/Response Types
 // =============================================================================
 
+/// What narrows the movie list, its alphabet bar and its facets alike.
 #[derive(Debug, Deserialize)]
-pub struct ListMoviesQuery {
+pub struct MovieFilterQuery {
     pub want_status: Option<String>,
+    pub wanted: Option<bool>,
     pub is_in_library: Option<bool>,
     pub search: Option<String>,
+    pub genre: Option<String>,
+}
+
+impl MovieFilterQuery {
+    fn for_viewer(self, auth: &AuthUser) -> movies::MovieListFilters {
+        movies::MovieListFilters {
+            want_status: self.want_status,
+            wanted: self.wanted,
+            is_in_library: self.is_in_library,
+            search: self.search,
+            genre: self.genre,
+            kids_only: auth.is_kids,
+            ..Default::default()
+        }
+    }
+}
+
+#[derive(Debug, Deserialize)]
+pub struct ListMoviesQuery {
     pub limit: Option<i64>,
     pub cursor: Option<String>,
     pub direction: Option<String>,
     pub around: Option<String>,
     pub around_before: Option<i64>,
     pub sort: Option<String>,
-    pub genre: Option<String>,
 }
 
 #[derive(Debug, Serialize)]
@@ -96,6 +117,9 @@ struct MovieListResponse {
     title: String,
     sort_title: Option<String>,
     year: Option<i32>,
+    /// Minutes
+    runtime: Option<i32>,
+    rating: Option<f64>,
     poster_url: Option<String>,
     backdrop_url: Option<String>,
     logo_url: Option<String>,
@@ -282,11 +306,14 @@ struct WatchStateResponse {
 
 #[derive(Debug, Deserialize)]
 pub struct UpdateWatchStateRequest {
-    pub watched: bool,
+    /// Left as it is when absent
+    pub watched: Option<bool>,
     #[serde(default, with = "time::serde::rfc3339::option")]
     pub watched_at: Option<OffsetDateTime>,
     pub position_seconds: Option<i32>,
-    pub rating: Option<f64>,
+    /// Left as it is when absent; null clears it
+    #[serde(default, deserialize_with = "kobbler_core::serde_patch::double_option")]
+    pub rating: Option<Option<f64>>,
 }
 
 #[derive(Debug, Deserialize)]
@@ -318,7 +345,9 @@ pub async fn list_movies(
     State(state): State<AppState>,
     auth: AuthUser,
     Query(params): Query<ListMoviesQuery>,
+    Query(narrowed_to): Query<MovieFilterQuery>,
 ) -> Result<impl IntoResponse, AppError> {
+    let narrowed_to = narrowed_to.for_viewer(&auth);
     let limit = params.limit.unwrap_or(50).min(200);
 
     // Handle "around" mode: fetch items before + target + items after
@@ -344,18 +373,12 @@ pub async fn list_movies(
         // One row past `before_count` doubles as the "is anything before this window"
         // probe, so around_before=0 still costs a single LIMIT 1 index lookup.
         let before_filters = movies::MovieListFilters {
-            want_status: params.want_status.clone(),
-            is_in_library: params.is_in_library,
-            search: params.search.clone(),
             limit: before_count + 1,
             cursor_title: Some(target_sort.clone()),
             cursor_id: Some(around_id),
             direction: PaginationDirection::Backward,
             cursor_inclusive: false,
-            sort: None,
-            genre: params.genre.clone(),
-            kids_only: auth.is_kids,
-            ..Default::default()
+            ..narrowed_to.clone()
         };
         let mut before_rows = movies::list(&state.pool, &before_filters)
             .await
@@ -364,6 +387,7 @@ pub async fn list_movies(
         let has_previous = before_rows.len() as i64 > before_count;
         let overshoot = before_rows.len().saturating_sub(before_count as usize);
         before_rows.drain(..overshoot);
+        let shown_before = before_rows.len() as i64;
 
         // Forward window resumes after the last before-item; with no before-items it
         // starts *at* the target, so the cursor has to be inclusive.
@@ -381,18 +405,12 @@ pub async fn list_movies(
         };
 
         let after_filters = movies::MovieListFilters {
-            want_status: params.want_status.clone(),
-            is_in_library: params.is_in_library,
-            search: params.search.clone(),
             limit: after_limit + 1,
             cursor_title: Some(cursor_title),
             cursor_id: Some(cursor_id),
             direction: PaginationDirection::Forward,
             cursor_inclusive,
-            sort: None,
-            genre: params.genre.clone(),
-            kids_only: auth.is_kids,
-            ..Default::default()
+            ..narrowed_to.clone()
         };
 
         let after_rows = movies::list(&state.pool, &after_filters)
@@ -436,24 +454,29 @@ pub async fn list_movies(
         {
             annotate_movie_list_with_watch_states(&mut items, &ws);
         }
+        let (total, before_target) = tokio::try_join!(
+            movies::count(&state.pool, &narrowed_to),
+            movies::count_before(&state.pool, &narrowed_to, (&target_sort, around_id)),
+        )
+        .map_err(|e| AppError::Internal(format!("Failed to count movies: {e}")))?;
         return Ok(Json(PaginatedResponse {
             items,
             next_cursor,
             prev_cursor,
-            total_count: None,
+            total_count: Some(total),
+            offset: Some(before_target - shown_before),
         }));
     }
 
+    let sort = ListSort::parse(LibraryKind::Movie, params.sort.as_deref())
+        .map_err(|e| AppError::BadRequest(e.to_string()))?;
     let page = ListPage::parse(
-        params.sort.as_deref(),
+        sort.is_none(),
         params.cursor.as_deref(),
         params.direction.as_deref(),
     );
 
     let filters = movies::MovieListFilters {
-        want_status: params.want_status,
-        is_in_library: params.is_in_library,
-        search: params.search,
         limit: limit + 1, // +1 for has_more detection
         cursor_title: page.cursor_title.clone(),
         cursor_id: page.cursor_id,
@@ -461,9 +484,8 @@ pub async fn list_movies(
         offset: page.offset,
         watched_by: auth.watching_visible(),
         cursor_inclusive: false,
-        sort: params.sort,
-        genre: params.genre.clone(),
-        kids_only: auth.is_kids,
+        sort,
+        ..narrowed_to
     };
 
     // Count on first page only
@@ -503,6 +525,7 @@ pub async fn list_movies(
         next_cursor,
         prev_cursor,
         total_count,
+        offset: None,
     }))
 }
 
@@ -543,6 +566,8 @@ async fn to_movie_list_responses(
                 title: r.title,
                 sort_title: r.sort_title,
                 year: r.year,
+                runtime: r.runtime,
+                rating: r.rating,
                 poster_url,
                 backdrop_url,
                 logo_url,
@@ -993,11 +1018,6 @@ pub async fn add_movie_file(
         .await
         .map_err(|e| AppError::Internal(format!("Failed to add movie file: {e}")))?;
 
-    let replaced = movie_files::delete_other_files_for_movie(&state.pool, movie_id, file_id)
-        .await
-        .unwrap_or_default();
-    kobbler_db::repositories::cleanup_replaced_files(&replaced).await;
-
     // Enqueue media probe job to populate video metadata via ffprobe
     let probe_display =
         kobbler_db::queue::fetch_job_display(&state.pool, "movie_file", file_id).await;
@@ -1315,7 +1335,7 @@ pub async fn update_position(
         let input = movie_watch_states::WatchStateInput {
             movie_id: id,
             user_id,
-            watched: true,
+            watched: Some(true),
             watched_at: Some(OffsetDateTime::now_utc()),
             position_seconds: Some(body.position_seconds),
             rating: None,
@@ -1333,7 +1353,7 @@ pub async fn update_position(
             let input = movie_watch_states::WatchStateInput {
                 movie_id: id,
                 user_id,
-                watched: false,
+                watched: Some(false),
                 watched_at: None,
                 position_seconds: Some(body.position_seconds),
                 rating: None,
@@ -1541,20 +1561,6 @@ pub async fn get_logo(
 #[derive(Debug, Deserialize)]
 pub struct FirstByLetterQuery {
     pub letter: String,
-    pub genre: Option<String>,
-}
-
-#[derive(Debug, Deserialize)]
-pub struct AvailableLettersQuery {
-    pub genre: Option<String>,
-}
-
-fn letter_filters(auth: &AuthUser, genre: Option<String>) -> movies::MovieListFilters {
-    movies::MovieListFilters {
-        genre,
-        kids_only: auth.is_kids,
-        ..Default::default()
-    }
 }
 
 #[derive(Debug, Serialize)]
@@ -1568,6 +1574,7 @@ pub async fn first_by_letter(
     State(state): State<AppState>,
     auth: AuthUser,
     Query(params): Query<FirstByLetterQuery>,
+    Query(narrowed_to): Query<MovieFilterQuery>,
 ) -> Result<impl IntoResponse, AppError> {
     let letter = params.letter.trim().to_uppercase();
     if letter.is_empty() {
@@ -1578,7 +1585,7 @@ pub async fn first_by_letter(
         return Err(AppError::BadRequest("letter must be A-Z or #".into()));
     }
 
-    let filters = letter_filters(&auth, params.genre);
+    let filters = narrowed_to.for_viewer(&auth);
     match movies::first_by_letter(&state.pool, &letter, &filters).await {
         Ok(Some(result)) => Ok(Json(FirstByLetterResponse {
             id: result.id,
@@ -1601,37 +1608,11 @@ struct AvailableLettersResponse {
 pub async fn available_letters(
     State(state): State<AppState>,
     auth: AuthUser,
-    Query(params): Query<AvailableLettersQuery>,
+    Query(narrowed_to): Query<MovieFilterQuery>,
 ) -> Result<impl IntoResponse, AppError> {
-    let filters = letter_filters(&auth, params.genre);
-    let from_sql = || async {
-        movies::available_letters(&state.pool, &filters)
-            .await
-            .map_err(|e| AppError::Internal(format!("Failed to get available letters: {e}")))
-    };
-
-    // The index knows neither the Kids rule nor genres; only the bare bar can come from it.
-    if filters.kids_only
-        || kobbler_db::repositories::genre_filter(filters.genre.as_deref()).is_some()
-    {
-        return Ok(Json(AvailableLettersResponse {
-            letters: from_sql().await?,
-        }));
-    }
-
-    let letters = match state
-        .search
-        .get_available_movie_letters(kobbler_search::search::MovieSearchFilters::default())
+    let letters = movies::available_letters(&state.pool, &narrowed_to.for_viewer(&auth))
         .await
-    {
-        Ok(letters) => letters,
-        // The bar is furniture, not an answer to a question: losing the search index
-        // should cost typo tolerance, not make the page's alphabet vanish.
-        Err(e) => {
-            tracing::debug!(error = %e, "Movie letters from search unavailable, using SQL");
-            from_sql().await?
-        }
-    };
+        .map_err(|e| AppError::Internal(format!("Failed to get available letters: {e}")))?;
     Ok(Json(AvailableLettersResponse { letters }))
 }
 
@@ -1639,17 +1620,13 @@ pub async fn available_letters(
 /// Contextual genre + want_status counts for drill-down filtering.
 pub async fn facets(
     State(state): State<AppState>,
-    _auth: AuthUser,
+    auth: AuthUser,
+    Query(narrowed_to): Query<MovieFilterQuery>,
 ) -> Result<impl IntoResponse, AppError> {
-    use kobbler_search::search::MovieSearchFilters;
-
-    let filters = MovieSearchFilters::default();
-    match state.search.get_movie_facets(filters).await {
-        Ok(facets) => Ok(Json(facets)),
-        Err(e) => Err(AppError::Internal(format!(
-            "Failed to get movie facets: {e}"
-        ))),
-    }
+    movies::facets(&state.pool, &narrowed_to.for_viewer(&auth))
+        .await
+        .map(Json)
+        .map_err(|e| AppError::Internal(format!("Failed to get movie facets: {e}")))
 }
 
 // =============================================================================

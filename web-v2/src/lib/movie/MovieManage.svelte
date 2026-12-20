@@ -17,7 +17,7 @@
 		movie,
 		files,
 		tracks
-	}: { movie: Movie; files: MovieFile[]; tracks: TracksResponse | null } = $props();
+	}: { movie: Movie; files: MovieFile[]; tracks: Promise<TracksResponse | null> } = $props();
 
 	let releases = $state(false);
 	let dialog = $state<'' | 'edit' | 'match' | 'cast' | 'compare'>('');
@@ -153,7 +153,7 @@
 
 	{#if files.length}
 		<ManageCard title="Subtitles">
-			<SubtitleTracks {tracks} />
+			{#await tracks then t}<SubtitleTracks tracks={t} />{/await}
 		</ManageCard>
 	{/if}
 

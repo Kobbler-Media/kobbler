@@ -47,10 +47,10 @@ describe('bulk outcome', () => {
 	it.each([
 		[null, 'Nothing changed.'],
 		[{ resolved: 3 }, 'Added 3 files to the library.'],
-		[{ reviewed: 1 }, 'Identified 1 file.'],
+		[{ reviewed: 1 }, '1 file ready to add.'],
 		[
 			{ resolved: 1, reviewed: 2, failed: 1 },
-			'Added 1 file to the library, identified 2 files, 1 file failed.'
+			'Added 1 file to the library, 2 files ready to add, 1 file failed.'
 		],
 		[{ failed: 2 }, 'Could not match 2 files.']
 	])('%o', (r, want) => expect(bulkMessage(bulkOutcome(r))).toBe(want));

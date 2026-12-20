@@ -31,7 +31,6 @@
 	const book = $derived(data.book);
 
 	shell.overArt = true;
-	shell.solidAfter = 120;
 	onDestroy(() => shell.reset());
 
 	let tab = $state('chapters');
@@ -225,7 +224,7 @@
 
 	<div class="panel" role="tabpanel" id="panel-{tab}" aria-labelledby="tab-{tab}">
 		{#if tab === 'chapters'}
-			<div class="narrow">
+			<div class="pad">
 				{#if mine}
 					<ChapterList
 						chapters={data.chapters}
@@ -242,7 +241,7 @@
 				{/if}
 			</div>
 		{:else if tab === 'bookmarks'}
-			<div class="narrow">
+			<div class="pad">
 				<BookmarkList
 					bookId={book.id}
 					{here}
@@ -256,7 +255,7 @@
 				/>
 			</div>
 		{:else if tab === 'text'}
-			<div class="narrow">
+			<div class="pad reading">
 				<ReadAlong
 					bookId={book.id}
 					fileId={mine && !linked ? (audio.file?.id ?? null) : (linked?.fileId ?? null)}
@@ -267,7 +266,7 @@
 				/>
 			</div>
 		{:else if tab === 'manage' && auth.canManage}
-			<div class="wide">
+			<div class="pad">
 				<AudiobookManage
 					{book}
 					files={data.files}
@@ -301,7 +300,7 @@
 	.detail {
 		padding-bottom: 48px;
 	}
-	:global(.big) {
+	.big {
 		min-height: 48px;
 		padding: 0 24px;
 		font-size: var(--fs-lg);
@@ -316,11 +315,10 @@
 	.panel {
 		padding-top: 24px;
 	}
-	.narrow,
-	.wide {
+	.pad {
 		padding-inline: var(--gutter);
 	}
-	.narrow {
+	.reading {
 		max-width: 860px;
 	}
 </style>

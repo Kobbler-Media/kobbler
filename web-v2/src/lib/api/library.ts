@@ -317,6 +317,10 @@ export interface AuthorWithId {
 }
 
 export interface MetadataResult {
+	/** The library's copy of this book, if there is one. Books search only. */
+	library_id?: string;
+	is_in_library?: boolean;
+	want_status?: string;
 	provider: string;
 	title: string;
 	/** Simple author names */

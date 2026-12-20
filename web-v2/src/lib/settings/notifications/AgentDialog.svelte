@@ -8,7 +8,7 @@
 		type NotificationAgent,
 		type NotificationAgentType
 	} from '#lib/api/notifications.js';
-	import DialogForm from './DialogForm.svelte';
+	import DialogForm from '#lib/ui/DialogForm.svelte';
 	import {
 		addableTypes,
 		buildAgentInput,

@@ -48,7 +48,7 @@ export async function listWanted(query: ListWantedQuery = {}): Promise<WantedBoo
 
 export type WantedEntryKind = 'book' | 'movie' | 'tv_season';
 
-/** One row of GET /admin/wanted/items. A TV season stands for its wanted episodes. */
+/** One row of GET /admin/wanted/items. A season stands for its wanted episodes, or a league's events. */
 export interface WantedEntry {
 	kind: WantedEntryKind;
 	id: string;
@@ -62,14 +62,30 @@ export interface WantedEntry {
 	author?: string | null;
 	series?: string | null;
 	show_id?: string;
+	content_category?: 'tv' | 'sport';
+	season_title?: string | null;
 	season_identifier?: string;
 	is_special?: boolean;
 	episodes?: number;
 	season_episodes?: number;
 }
 
-export async function listWantedItems(): Promise<{ items: WantedEntry[] }> {
-	return request('/api/v1/admin/wanted/items');
+/** The most rows the server returns at once. */
+const WANTED_PAGE = 1000;
+
+/** Every wanted row: the page counts and filters the whole list itself. */
+export async function listWantedItems(): Promise<WantedEntry[]> {
+	const page = (offset: number): Promise<{ items: WantedEntry[]; total: number }> =>
+		request(`/api/v1/admin/wanted/items${buildQueryString({ limit: WANTED_PAGE, offset })}`);
+	const first = await page(0);
+	const offsets = Array.from(
+		{ length: Math.max(0, Math.ceil(first.total / WANTED_PAGE) - 1) },
+		(_, i) => (i + 1) * WANTED_PAGE
+	);
+	const rest = await Promise.all(offsets.map(page));
+	// A row added between the calls pushes another onto the next page too.
+	const rows = [first, ...rest].flatMap((p) => p.items);
+	return [...new Map(rows.map((r) => [`${r.kind}:${r.id}`, r])).values()];
 }
 
 export type WantedBulkAction = 'search' | 'unwant' | 'cancel';
@@ -86,14 +102,25 @@ export interface WantedBulkResponse {
 	}[];
 }
 
+/** The most items the server takes in one go. */
+const BULK_LIMIT = 500;
+
 export async function bulkWanted(
 	action: WantedBulkAction,
 	items: { kind: WantedEntryKind; id: string }[]
 ): Promise<WantedBulkResponse> {
-	return request('/api/v1/admin/wanted/bulk', {
-		method: 'POST',
-		body: JSON.stringify({ action, items })
-	});
+	const all: WantedBulkResponse = { done: 0, skipped: 0, failed: 0, results: [] };
+	for (let i = 0; i < items.length; i += BULK_LIMIT) {
+		const res = await request<WantedBulkResponse>('/api/v1/admin/wanted/bulk', {
+			method: 'POST',
+			body: JSON.stringify({ action, items: items.slice(i, i + BULK_LIMIT) })
+		});
+		all.done += res.done;
+		all.skipped += res.skipped;
+		all.failed += res.failed;
+		all.results.push(...res.results);
+	}
+	return all;
 }
 
 /**

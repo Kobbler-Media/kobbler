@@ -469,3 +469,54 @@ async fn the_art_sweep_puts_logos_on_disk_too() {
         );
     }
 }
+
+#[tokio::test]
+async fn a_book_cover_given_by_address_is_kept_and_served() {
+    let provider = wiremock::MockServer::start().await;
+    wiremock::Mock::given(wiremock::matchers::path("/cover.jpg"))
+        .respond_with(
+            wiremock::ResponseTemplate::new(200).set_body_raw(minimal_jpeg(), "image/jpeg"),
+        )
+        .mount(&provider)
+        .await;
+    let server = TestServer::start_api_only().await;
+    let client = server.admin_client();
+    let source = format!("{}/cover.jpg", provider.uri());
+
+    let added: Value = client
+        .post_json(
+            "/api/v1/library/books",
+            &json!({ "title": "Added with a cover", "cover_url": source }),
+        )
+        .await
+        .json();
+    let changed: Value = client
+        .post_json(
+            "/api/v1/library/books",
+            &json!({ "title": "Given a cover later" }),
+        )
+        .await
+        .json();
+    let changed = changed["id"].as_str().unwrap();
+    client
+        .post_json(
+            &format!("/api/v1/library/books/{changed}/cover-from-url"),
+            &json!({ "url": source }),
+        )
+        .await
+        .assert_success();
+
+    for id in [added["id"].as_str().unwrap(), changed] {
+        let stored = std::path::Path::new(&server.app_state.config.storage_root)
+            .join(format!("covers/{id}.jpg"));
+        assert_eq!(std::fs::read(stored).unwrap(), minimal_jpeg());
+        let url = format!("/api/v1/library/books/{id}");
+        let book: Value = client.get(&url).await.json();
+        let cover = book["cover_url"]
+            .as_str()
+            .expect("the book shows its cover");
+        let served = client.get(cover).await;
+        served.assert_ok();
+        assert_eq!(served.bytes(), minimal_jpeg());
+    }
+}

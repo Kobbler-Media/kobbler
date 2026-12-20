@@ -330,6 +330,11 @@ pub struct EpisodeDetails {
     /// includes them (TMDB does). Empty is not "none" — see `EpisodeCredits`.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub credits: Option<EpisodeCredits>,
+    /// Out of ten, from the provider's viewers
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub rating: Option<f64>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub rating_count: Option<i32>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub sport: Option<SportEventSource>,
 }

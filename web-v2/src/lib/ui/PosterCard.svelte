@@ -2,34 +2,64 @@
 	import Check from '@lucide/svelte/icons/check';
 	import BookmarkIcon from '@lucide/svelte/icons/bookmark';
 	import Art from './Art.svelte';
+	import CoverArt from './CoverArt.svelte';
 	import type { Tile } from '#lib/media/tile.js';
 
 	let {
 		tile,
-		showStatus = true,
+		badge = 'library',
+		titles = 'always',
+		ratio = '2 / 3',
+		eager = false,
+		covers = false,
 		onfocusitem
-	}: { tile: Tile; showStatus?: boolean; onfocusitem?: (t: Tile) => void } = $props();
+	}: {
+		tile: Tile;
+		/** A library page marks only what is missing; Discover marks what you have or want. */
+		badge?: 'library' | 'discover' | 'none';
+		/** `hover` keeps the art clean until pointed at; touch screens always show the title. */
+		titles?: 'always' | 'hover';
+		ratio?: '2 / 3' | '1 / 1';
+		/** On screen at first paint, so it loads ahead of the lazy ones. */
+		eager?: boolean;
+		/** Covers may be square (audiobooks): show those whole instead of cropping them. */
+		covers?: boolean;
+		onfocusitem?: (t: Tile) => void;
+	} = $props();
+
+	const marked = $derived(
+		badge === 'discover'
+			? tile.status
+			: tile.status === 'wanted' && badge === 'library'
+				? 'wanted'
+				: undefined
+	);
 </script>
 
 <a
 	class="poster"
+	class:quiet={titles === 'hover' && !!tile.poster}
 	href={tile.href}
 	onpointerenter={() => onfocusitem?.(tile)}
 	onfocus={() => onfocusitem?.(tile)}
 	aria-label={[tile.title, tile.meta, tile.tag].filter(Boolean).join(', ')}
 >
-	<Art src={tile.poster} alt="" ratio="2 / 3" seed={tile.title} />
+	{#if covers}
+		<CoverArt src={tile.poster} seed={tile.title} {eager} />
+	{:else}
+		<Art src={tile.poster} alt="" {ratio} seed={tile.title} {eager} />
+	{/if}
 	{#if tile.tag}<span class="tag">{tile.tag}</span>{/if}
-	{#if showStatus && tile.status}
-		<span class="status" title={tile.status === 'library' ? 'In your library' : 'Wanted'}>
-			{#if tile.status === 'library'}<Check size={14} strokeWidth={2.6} />{:else}<BookmarkIcon
+	{#if marked}
+		<span class="status" title={marked === 'library' ? 'In your library' : 'Wanted'}>
+			{#if marked === 'library'}<Check size={14} strokeWidth={2.6} />{:else}<BookmarkIcon
 					size={13}
 					strokeWidth={2.4}
 				/>{/if}
 		</span>
 	{/if}
 	<span class="scrim">
-		{#if !tile.poster || tile.meta}<span class="t">{tile.title}</span>{/if}
+		<span class="t">{tile.title}</span>
 		{#if tile.meta}<span class="m">{tile.meta}</span>{/if}
 	</span>
 	{#if tile.progress}<span class="bar"><span style:width="{tile.progress}%"></span></span>{/if}
@@ -89,8 +119,15 @@
 		color: var(--cover-text);
 		pointer-events: none;
 	}
-	.scrim:empty {
-		display: none;
+	@media (hover: hover) {
+		.quiet .scrim {
+			opacity: 0;
+			transition: opacity 0.18s;
+		}
+		.quiet:hover .scrim,
+		.quiet:focus-visible .scrim {
+			opacity: 1;
+		}
 	}
 	.t {
 		font-weight: 650;

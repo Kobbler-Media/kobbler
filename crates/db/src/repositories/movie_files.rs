@@ -267,19 +267,8 @@ where
     Ok(row)
 }
 
-/// Delete all existing files for a movie except the given file.
-/// Returns file paths of deleted records for physical cleanup.
-/// Equivalent to `replace_other_files_for_movie` in `FileLinkMode::Replace`,
-/// which is what every path except a regrab wants.
-pub async fn delete_other_files_for_movie(
-    pool: &sqlx::PgPool,
-    movie_id: Uuid,
-    keep_file_id: Uuid,
-) -> Result<Vec<String>> {
-    replace_other_files_for_movie(pool, movie_id, keep_file_id, FileLinkMode::Replace).await
-}
-
-/// Settle the other files for a movie against the newly ingested one.
+/// Settle the other files for a movie against a download that just finished. Nothing else may
+/// call this: a file a scan found, or one added by hand, joins the others.
 ///
 /// In `Replace` mode they are deleted and their paths returned for physical
 /// cleanup. In `AddCopy` mode — a regrab — nothing is deleted and the movie ends

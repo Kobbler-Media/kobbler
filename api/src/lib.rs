@@ -62,6 +62,9 @@ pub fn create_router(state: AppState) -> Router {
             state.clone(),
             kobbler_app::library_edits::require_editor,
         ))
+        .layer(axum::middleware::from_fn(
+            kobbler_routes::image_cache::revalidate_images,
+        ))
         .layer(DefaultBodyLimit::max(state.config.http_max_body_bytes))
         .layer(cors)
         .with_state(state)

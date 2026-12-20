@@ -1,0 +1,55 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "\n        SELECT DISTINCT ON (1) b.identifiers->>k.key AS \"external_id!\", b.id, b.want_status,\n               (EXISTS (SELECT 1 FROM book_files bf WHERE bf.book_id = b.id)\n                OR EXISTS (SELECT 1 FROM audiobook_files af WHERE af.book_id = b.id)) AS \"is_in_library!\"\n        FROM books b\n        CROSS JOIN unnest($1::text[]) AS k(key)\n        WHERE b.ingest_status IS NULL AND b.identifiers->>k.key = ANY($2)\n        ORDER BY 1, 4 DESC, b.created_at ASC\n        ",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "external_id!",
+        "type_info": "Text",
+        "origin": "Expression"
+      },
+      {
+        "ordinal": 1,
+        "name": "id",
+        "type_info": "Uuid",
+        "origin": {
+          "Table": {
+            "table": "books",
+            "name": "id"
+          }
+        }
+      },
+      {
+        "ordinal": 2,
+        "name": "want_status",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "books",
+            "name": "want_status"
+          }
+        }
+      },
+      {
+        "ordinal": 3,
+        "name": "is_in_library!",
+        "type_info": "Bool",
+        "origin": "Expression"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "TextArray",
+        "TextArray"
+      ]
+    },
+    "nullable": [
+      null,
+      false,
+      false,
+      null
+    ]
+  },
+  "hash": "05f264f2e2926d7a69d476ff2feef155442c5c0ccfab5a831f4eee4fc887f50d"
+}

@@ -21,7 +21,7 @@
 </script>
 
 <div class="card">
-	<PosterCard {tile} showStatus={!credit.in_library} />
+	<PosterCard {tile} badge={credit.in_library ? 'none' : 'discover'} />
 	{#if manage}
 		<div class="more">
 			<button

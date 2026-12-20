@@ -155,8 +155,12 @@ pub struct SearchResultWithStatus<T: Serialize> {
 }
 
 impl<T: Serialize> SearchResultWithStatus<T> {
-    fn new(tmdb_id: Option<String>, result: T, status: &HashMap<String, LibraryStatus>) -> Self {
-        let found = tmdb_id.as_deref().and_then(|id| status.get(id));
+    pub fn new(
+        external_id: Option<String>,
+        result: T,
+        status: &HashMap<String, LibraryStatus>,
+    ) -> Self {
+        let found = external_id.as_deref().and_then(|id| status.get(id));
         Self {
             result,
             library_id: found.map(|s| s.id),

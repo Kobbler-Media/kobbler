@@ -50,6 +50,12 @@
 		children?: Snippet;
 	} = $props();
 
+	const PLACEHOLDER: Record<IdentifyDomain, string> = {
+		video: 'Title',
+		books: 'Title, author, ISBN or ASIN',
+		sports: 'League or championship'
+	};
+
 	let query = $state(untrack(() => initialQuery));
 	let year = $state('');
 	let type = $state<IdentifyKind | null>(untrack(() => (kinds.length === 1 ? kinds[0] : null)));
@@ -204,11 +210,7 @@
 			<label class="box">
 				<Search size={18} aria-hidden="true" />
 				<span class="sr-only">Search</span>
-				<input
-					type="search"
-					bind:value={query}
-					placeholder={domain === 'books' ? 'Title, author, ISBN or ASIN' : 'Title'}
-				/>
+				<input type="search" bind:value={query} placeholder={PLACEHOLDER[domain]} />
 			</label>
 			<button class="btn btn-quiet" disabled={searching || !query.trim()}>
 				{searching ? 'Searching…' : 'Search'}
@@ -263,17 +265,19 @@
 					{/each}
 				</div>
 			{/if}
-			<label class="year">
-				<span>Year</span>
-				<input
-					class="input"
-					inputmode="numeric"
-					maxlength="4"
-					placeholder="Any"
-					bind:value={year}
-					onchange={() => void search()}
-				/>
-			</label>
+			{#if domain !== 'sports'}
+				<label class="year">
+					<span>Year</span>
+					<input
+						class="input"
+						inputmode="numeric"
+						maxlength="4"
+						placeholder="Any"
+						bind:value={year}
+						onchange={() => void search()}
+					/>
+				</label>
+			{/if}
 		</div>
 	</header>
 

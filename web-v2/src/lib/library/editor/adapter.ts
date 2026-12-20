@@ -90,8 +90,12 @@ export interface TitleAdapter {
 	credits?: Credits;
 	compare: FieldSpec[];
 	art: ArtSlot[];
-	/** Labels of the sources the title is linked to now. */
-	linked: string[];
+	/** Labels of the sources the title is linked to now. Left out when it has no links of its own. */
+	linked?: string[];
+	/** No other source knows this title, so there is nothing to fill it from. */
+	handOnly?: boolean;
+	/** Said above the matches instead of how ticking links them. */
+	matchHelp?: string;
 	genres: () => Promise<{ name: string; sub: string }[]>;
 	find: () => Promise<Found>;
 	candidates: (provider: string, q: string) => Promise<Candidate[]>;

@@ -10,6 +10,7 @@
 	import VolumeX from '@lucide/svelte/icons/volume-x';
 	import Maximize from '@lucide/svelte/icons/maximize';
 	import Minimize from '@lucide/svelte/icons/minimize';
+	import RecordControl from './RecordControl.svelte';
 
 	interface Props {
 		playing: boolean;
@@ -76,19 +77,12 @@
 	{/if}
 	<div class="spacer"></div>
 	{#if p.record}
-		<button
-			class="btn btn-sm rec"
-			class:on={p.record.recording}
-			aria-pressed={p.record.recording}
-			disabled={p.record.busy || p.record.recording}
-			aria-label={p.record.recording ? 'Recording' : 'Record'}
-			title={p.record.recording ? 'Recording' : 'Record from when you tuned in'}
+		<RecordControl
+			recording={p.record.recording}
+			busy={p.record.busy}
+			title="Record from when you tuned in"
 			onclick={p.onRecord}
-		>
-			<span class="rec-dot" aria-hidden="true"></span><span class="rec-text">
-				{p.record.recording ? 'Recording' : 'Record'}
-			</span>
-		</button>
+		/>
 	{/if}
 	{#if p.canSwitch}
 		<button
@@ -178,8 +172,7 @@
 	.live.at {
 		background: transparent;
 	}
-	.dot,
-	.rec-dot {
+	.dot {
 		width: 10px;
 		height: 10px;
 		border-radius: 50%;
@@ -191,21 +184,6 @@
 	}
 	.spacer {
 		flex: 1;
-	}
-	.rec {
-		gap: 8px;
-		margin-right: 4px;
-		background: color-mix(in srgb, var(--text-hi) 14%, transparent);
-	}
-	.rec .rec-dot {
-		background: var(--err);
-	}
-	.rec.on {
-		color: var(--err);
-	}
-	.rec:disabled {
-		opacity: 1;
-		cursor: default;
 	}
 	.active {
 		background: var(--action);
@@ -219,14 +197,8 @@
 			gap: 0;
 			flex-wrap: wrap;
 		}
-		.hide-phone,
-		.rec-text {
+		.hide-phone {
 			display: none;
-		}
-		.rec {
-			width: 44px;
-			padding: 0;
-			justify-content: center;
 		}
 		.play {
 			width: 44px;

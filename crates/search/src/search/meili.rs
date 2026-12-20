@@ -2,31 +2,31 @@
 
 use async_trait::async_trait;
 use meilisearch_sdk::client::Client;
-use meilisearch_sdk::search::{FederatedMultiSearchResponse, FederationOptions};
 use reqwest::header::HeaderValue;
-use std::collections::{HashMap, HashSet};
+use std::collections::HashMap;
 use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::time::Duration;
 use tokio::sync::RwLock;
-use tracing::{error, info, warn};
+use tracing::{error, info};
 use url::Url;
 use uuid::Uuid;
 
 use super::backend::{
-    AuthorSearchFilters, BookSearchFilters, FacetBucket, IptvChannelSearchFilters,
-    IptvEpgSearchFilters, LibraryFacets, LivetvChannelSearchFilters, LivetvGuideSearchFilters,
-    MovieSearchFilters, SearchBackend, SearchBackendStatus, SearchError, SeriesSearchFilters,
-    TvShowSearchFilters,
+    AuthorSearchFilters, BookSearchFilters, IptvChannelSearchFilters, IptvEpgSearchFilters,
+    LivetvChannelSearchFilters, LivetvGuideSearchFilters, Matches, MovieSearchFilters,
+    SearchBackend, SearchBackendStatus, SearchError, SeriesSearchFilters, TvShowSearchFilters,
+    UnifiedSearchRequest,
 };
 use super::{
     AuthorDocument, BookDocument, CommandDocument, GenreDocument, IptvChannelDocument,
     IptvEpgDocument, LivetvChannelDocument, LivetvGuideDocument, MediaRootFileDocument,
     MovieDocument, PageDocument, PersonDocument, SearchHit, SeriesDocument, SettingDocument,
     TranscriptSegmentDocument, TvEpisodeDocument, TvSeasonDocument, TvShowDocument,
-    UnifiedSearchResponse, UnifiedSearchResult, indexes, semantic,
+    UnifiedSearchResponse, UnifiedSearchResult, federated, indexes, semantic,
 };
-use crate::search::semantic::SemanticQuery;
+use kobbler_db::repositories::ACTIVE_WANT_STATUSES;
+use kobbler_db::repositories::library_facets::{FacetBucket, LibraryFacets};
 
 /// A single upload serializes every document in one poll; at tens of thousands of
 /// documents that held a runtime worker long enough to trip the watchdog.
@@ -62,49 +62,6 @@ fn facet_buckets(
         .unwrap_or_default();
     buckets.sort_by(|a, b| b.count.cmp(&a.count).then_with(|| a.value.cmp(&b.value)));
     buckets
-}
-
-/// A hit only the vector half found, scoring under the floor. Keyword hits are
-/// never dropped: their details carry the keyword ranking rules, not `vectorSort`.
-fn is_weak_semantic_hit(details: Option<&serde_json::Map<String, serde_json::Value>>) -> bool {
-    details
-        .and_then(|d| d.get("vectorSort"))
-        .and_then(|v| v.get("similarity"))
-        .and_then(serde_json::Value::as_f64)
-        .is_some_and(|similarity| similarity < semantic::semantic_hit_floor())
-}
-
-/// A title index's query: keyword, or a hybrid against the summary embedder.
-fn titled_query<'a, Http: meilisearch_sdk::request::HttpClient>(
-    index: &'a meilisearch_sdk::indexes::Index<Http>,
-    query: &'a str,
-    semantic: Option<&'a SemanticQuery>,
-) -> meilisearch_sdk::search::SearchQuery<'a, Http> {
-    let mut search = index.search();
-    search.with_query(query);
-    if let Some(semantic) = semantic {
-        search
-            .with_hybrid(semantic::DESCRIPTION_EMBEDDER, semantic.ratio)
-            .with_vector(&semantic.vector)
-            .with_show_ranking_score_details(true);
-    }
-    search.build()
-}
-
-/// The secondary, artwork-only query: pure vector, so it adds titles whose poster
-/// matches without repeating the keyword half the summary query already ran.
-fn poster_query<'a, Http: meilisearch_sdk::request::HttpClient>(
-    index: &'a meilisearch_sdk::indexes::Index<Http>,
-    query: &'a str,
-    semantic: &'a SemanticQuery,
-) -> meilisearch_sdk::search::SearchQuery<'a, Http> {
-    let mut search = index.search();
-    search
-        .with_query(query)
-        .with_hybrid(semantic::POSTER_EMBEDDER, 1.0)
-        .with_vector(&semantic.vector)
-        .with_show_ranking_score_details(true);
-    search.build()
 }
 
 /// Internal state that can be reconfigured.
@@ -163,187 +120,6 @@ impl MeiliState {
         (inner.client.clone(), inner.url.clone())
     }
 
-    async fn federated_search(
-        &self,
-        query: &str,
-        limit: usize,
-        semantic: Option<&SemanticQuery>,
-    ) -> Result<UnifiedSearchResponse, SearchError> {
-        let (client, _url) = self.get_client().await;
-
-        // Build federated multi-search query across all indexes
-        let mut multi_search = client.multi_search();
-
-        // Create search queries for each index
-        let books_index = client.index(indexes::BOOKS);
-        let authors_index = client.index(indexes::AUTHORS);
-        let series_index = client.index(indexes::SERIES);
-        let genres_index = client.index(indexes::GENRES);
-        let pages_index = client.index(indexes::PAGES);
-        let commands_index = client.index(indexes::COMMANDS);
-        let movies_index = client.index(indexes::MOVIES);
-        let tv_shows_index = client.index(indexes::TV_SHOWS);
-        let tv_seasons_index = client.index(indexes::TV_SEASONS);
-        let tv_episodes_index = client.index(indexes::TV_EPISODES);
-        let people_index = client.index(indexes::PEOPLE);
-
-        // Add per-index search queries
-        // Note: transcript_segments excluded — too noisy for unified search (no per-query limit — federation.limit controls pagination)
-        // TV shows get a weight boost so parent entities rank above their seasons/episodes
-        // for the same query terms (seasons/episodes match show name in multiple fields)
-        let iptv_channels_index = client.index(indexes::IPTV_CHANNELS);
-        let livetv_channels_index = client.index(indexes::LIVETV_CHANNELS);
-        // IPTV_EPG and LIVETV_GUIDE are intentionally excluded from unified search —
-        // scheduled programmes create too much noise. Still searchable in the guides.
-        // Settings have their own role-filtered search (search_settings).
-
-        for index in [
-            &authors_index,
-            &series_index,
-            &genres_index,
-            &pages_index,
-            &commands_index,
-            &people_index,
-            &iptv_channels_index,
-            &livetv_channels_index,
-        ] {
-            multi_search.with_search_query(index.search().with_query(query).build());
-        }
-        multi_search.with_search_query(titled_query(&books_index, query, semantic));
-        multi_search.with_search_query(titled_query(&movies_index, query, semantic));
-        multi_search
-            .with_search_query_and_weight(titled_query(&tv_shows_index, query, semantic), 1.3);
-        if let Some(semantic) = semantic {
-            let w = semantic::POSTER_WEIGHT;
-            multi_search
-                .with_search_query_and_weight(poster_query(&books_index, query, semantic), w);
-            multi_search
-                .with_search_query_and_weight(poster_query(&movies_index, query, semantic), w);
-            multi_search.with_search_query_and_weight(
-                poster_query(&tv_shows_index, query, semantic),
-                w * 1.3,
-            );
-        }
-        multi_search
-            .with_search_query_and_weight(tv_seasons_index.search().with_query(query).build(), 0.8);
-        multi_search.with_search_query_and_weight(
-            tv_episodes_index.search().with_query(query).build(),
-            0.7,
-        );
-
-        let federation = FederationOptions {
-            limit: Some(limit * 10), // enough room for all indexes
-            ..Default::default()
-        };
-
-        // Execute federated multi-search — returns a single merged+ranked hit list
-        let result: FederatedMultiSearchResponse<serde_json::Value> =
-            multi_search.with_federation(federation).execute().await?;
-
-        // Convert federated hits to SearchHit using index_uid from federation metadata
-        let mut top_hits = Vec::new();
-        let mut remaining = Vec::new();
-        let mut seen_types: HashSet<&'static str> = HashSet::new();
-        // The summary and poster queries can both find a title; hits arrive best
-        // first, so the first copy is the one to keep.
-        let mut seen_docs: HashSet<(String, String)> = HashSet::new();
-
-        for hit in &result.hits {
-            if is_weak_semantic_hit(hit.ranking_score_details.as_ref()) {
-                continue;
-            }
-            let index_uid = hit
-                .federation
-                .as_ref()
-                .map(|f| f.index_uid.as_str())
-                .unwrap_or("");
-            if let Some(id) = hit.result.get("id").and_then(serde_json::Value::as_str)
-                && !seen_docs.insert((index_uid.to_string(), id.to_string()))
-            {
-                continue;
-            }
-
-            let search_hit = match index_uid {
-                indexes::BOOKS => serde_json::from_value::<BookDocument>(hit.result.clone())
-                    .ok()
-                    .map(SearchHit::Book),
-                indexes::AUTHORS => serde_json::from_value::<AuthorDocument>(hit.result.clone())
-                    .ok()
-                    .map(SearchHit::Author),
-                indexes::SERIES => serde_json::from_value::<SeriesDocument>(hit.result.clone())
-                    .ok()
-                    .map(SearchHit::Series),
-                indexes::GENRES => serde_json::from_value::<GenreDocument>(hit.result.clone())
-                    .ok()
-                    .map(SearchHit::Genre),
-                indexes::PAGES => serde_json::from_value::<PageDocument>(hit.result.clone())
-                    .ok()
-                    .map(SearchHit::Page),
-                indexes::COMMANDS => serde_json::from_value::<CommandDocument>(hit.result.clone())
-                    .ok()
-                    .map(SearchHit::Command),
-                indexes::MOVIES => serde_json::from_value::<MovieDocument>(hit.result.clone())
-                    .ok()
-                    .map(SearchHit::Movie),
-                indexes::TV_SHOWS => serde_json::from_value::<TvShowDocument>(hit.result.clone())
-                    .ok()
-                    .map(SearchHit::TvShow),
-                indexes::TV_SEASONS => {
-                    serde_json::from_value::<TvSeasonDocument>(hit.result.clone())
-                        .ok()
-                        .map(SearchHit::TvSeason)
-                }
-                indexes::TV_EPISODES => {
-                    serde_json::from_value::<TvEpisodeDocument>(hit.result.clone())
-                        .ok()
-                        .map(SearchHit::TvEpisode)
-                }
-                indexes::PEOPLE => serde_json::from_value::<PersonDocument>(hit.result.clone())
-                    .ok()
-                    .map(SearchHit::Person),
-                indexes::TRANSCRIPT_SEGMENTS => {
-                    serde_json::from_value::<TranscriptSegmentDocument>(hit.result.clone())
-                        .ok()
-                        .map(SearchHit::Transcript)
-                }
-                indexes::IPTV_CHANNELS => {
-                    serde_json::from_value::<IptvChannelDocument>(hit.result.clone())
-                        .ok()
-                        .map(SearchHit::IptvChannel)
-                }
-                indexes::IPTV_EPG => serde_json::from_value::<IptvEpgDocument>(hit.result.clone())
-                    .ok()
-                    .map(SearchHit::IptvEpg),
-                indexes::LIVETV_CHANNELS => {
-                    serde_json::from_value::<LivetvChannelDocument>(hit.result.clone())
-                        .ok()
-                        .map(SearchHit::LivetvChannel)
-                }
-                indexes::LIVETV_GUIDE => {
-                    serde_json::from_value::<LivetvGuideDocument>(hit.result.clone())
-                        .ok()
-                        .map(SearchHit::LivetvGuide)
-                }
-                _ => None,
-            };
-
-            if let Some(search_hit) = search_hit {
-                let type_name = search_hit.type_name();
-                if !seen_types.contains(type_name) {
-                    seen_types.insert(type_name);
-                    top_hits.push(search_hit);
-                } else {
-                    remaining.push(search_hit);
-                }
-            }
-        }
-
-        Ok(UnifiedSearchResponse {
-            top_hits,
-            remaining,
-        })
-    }
-
     /// Check if a query string looks like a UUID.
     fn is_uuid_query(query: &str) -> Option<String> {
         let trimmed = query.trim();
@@ -359,7 +135,12 @@ impl MeiliState {
         }
 
         if let Some(ref status) = filters.want_status {
-            parts.push(format!("want_status = \"{}\"", status));
+            let active = format!("want_status IN [{}]", ACTIVE_WANT_STATUSES.join(", "));
+            parts.push(match status.as_str() {
+                "active" => active,
+                "library_visible" => format!("(is_in_library = true OR {active})"),
+                status => format!("want_status = \"{status}\""),
+            });
         }
 
         // Exclude ingest queue items (only show library books with ingest_status = NULL)
@@ -374,6 +155,11 @@ impl MeiliState {
                 "ebook" => parts.push("has_ebook = true".to_string()),
                 _ => {}
             }
+        }
+
+        if let Some(genre) = &filters.genre {
+            let genre = genre.replace('\\', r"\\").replace('"', "\\\"");
+            parts.push(format!("genres = \"{genre}\""));
         }
 
         // UUID filter: match book ID, any author ID, or series ID
@@ -695,6 +481,7 @@ impl MeiliState {
         Ok(UnifiedSearchResponse {
             top_hits,
             remaining,
+            ..Default::default()
         })
     }
 }
@@ -703,25 +490,14 @@ impl MeiliState {
 impl SearchBackend for MeiliState {
     async fn unified_search(
         &self,
-        query: &str,
-        limit: usize,
-        semantic: Option<&SemanticQuery>,
+        request: UnifiedSearchRequest<'_>,
     ) -> Result<UnifiedSearchResponse, SearchError> {
         // Check if query is a UUID - skip federated search and do targeted lookup
-        if let Some(uuid) = Self::is_uuid_query(query) {
-            return self.uuid_lookup(&uuid, limit).await;
+        if let Some(uuid) = Self::is_uuid_query(request.query) {
+            return self.uuid_lookup(&uuid, request.limit).await;
         }
-
-        match semantic {
-            Some(semantic) => match self.federated_search(query, limit, Some(semantic)).await {
-                Ok(response) => Ok(response),
-                Err(e) => {
-                    warn!(error = %e, "Hybrid search rejected; searching by keyword");
-                    self.federated_search(query, limit, None).await
-                }
-            },
-            None => self.federated_search(query, limit, None).await,
-        }
+        let (client, _url) = self.get_client().await;
+        federated::search(&client, &request).await
     }
 
     async fn search(&self, query: &str, limit: usize) -> Result<UnifiedSearchResult, SearchError> {
@@ -816,7 +592,7 @@ impl SearchBackend for MeiliState {
         filters: BookSearchFilters,
         limit: usize,
         offset: usize,
-    ) -> Result<Vec<Uuid>, SearchError> {
+    ) -> Result<Matches, SearchError> {
         let (client, _url) = self.get_client().await;
         let index = client.index(indexes::BOOKS);
 
@@ -838,6 +614,7 @@ impl SearchBackend for MeiliState {
         }
 
         let result = search.execute::<BookDocument>().await?;
+        let total = result.estimated_total_hits.unwrap_or(result.hits.len());
 
         let ids = result
             .hits
@@ -845,7 +622,7 @@ impl SearchBackend for MeiliState {
             .filter_map(|h| Uuid::parse_str(&h.result.id).ok())
             .collect();
 
-        Ok(ids)
+        Ok(Matches { ids, total })
     }
 
     async fn search_authors(
@@ -854,7 +631,7 @@ impl SearchBackend for MeiliState {
         filters: AuthorSearchFilters,
         limit: usize,
         offset: usize,
-    ) -> Result<Vec<Uuid>, SearchError> {
+    ) -> Result<Matches, SearchError> {
         let (client, _url) = self.get_client().await;
         let index = client.index(indexes::AUTHORS);
 
@@ -874,6 +651,7 @@ impl SearchBackend for MeiliState {
         }
 
         let result = search.execute::<AuthorDocument>().await?;
+        let total = result.estimated_total_hits.unwrap_or(result.hits.len());
 
         let ids = result
             .hits
@@ -881,7 +659,7 @@ impl SearchBackend for MeiliState {
             .filter_map(|h| Uuid::parse_str(&h.result.id).ok())
             .collect();
 
-        Ok(ids)
+        Ok(Matches { ids, total })
     }
 
     async fn search_series(
@@ -890,7 +668,7 @@ impl SearchBackend for MeiliState {
         filters: SeriesSearchFilters,
         limit: usize,
         offset: usize,
-    ) -> Result<Vec<Uuid>, SearchError> {
+    ) -> Result<Matches, SearchError> {
         let (client, _url) = self.get_client().await;
         let index = client.index(indexes::SERIES);
 
@@ -910,6 +688,7 @@ impl SearchBackend for MeiliState {
         }
 
         let result = search.execute::<SeriesDocument>().await?;
+        let total = result.estimated_total_hits.unwrap_or(result.hits.len());
 
         let ids = result
             .hits
@@ -917,7 +696,7 @@ impl SearchBackend for MeiliState {
             .filter_map(|h| Uuid::parse_str(&h.result.id).ok())
             .collect();
 
-        Ok(ids)
+        Ok(Matches { ids, total })
     }
 
     async fn search_movies(
@@ -1046,112 +825,6 @@ impl SearchBackend for MeiliState {
         Ok(result.hits.into_iter().map(|h| h.result).collect())
     }
 
-    async fn get_available_book_letters(
-        &self,
-        filters: BookSearchFilters,
-    ) -> Result<Vec<String>, SearchError> {
-        let (client, _url) = self.get_client().await;
-        let index = client.index(indexes::BOOKS);
-
-        // Build filter from BookSearchFilters
-        let filter_str = Self::build_book_filter(&filters, None);
-
-        // Use an empty search with facets to get distinct first_letter values
-        let mut search = index.search();
-        search.with_query("").with_limit(0);
-        search.with_facets(meilisearch_sdk::search::Selectors::Some(&["first_letter"]));
-
-        if let Some(ref filter) = filter_str {
-            search.with_filter(filter);
-        }
-
-        let result = search.execute::<BookDocument>().await?;
-
-        // Extract letters from facet distribution
-        let mut letters: Vec<String> = result
-            .facet_distribution
-            .and_then(|fd| fd.get("first_letter").cloned())
-            .map(|letter_counts| letter_counts.keys().cloned().collect())
-            .unwrap_or_default();
-
-        // Sort: A-Z first, then #
-        letters.sort_by(|a, b| match (a.as_str(), b.as_str()) {
-            ("#", _) => std::cmp::Ordering::Greater,
-            (_, "#") => std::cmp::Ordering::Less,
-            _ => a.cmp(b),
-        });
-
-        Ok(letters)
-    }
-
-    async fn get_available_movie_letters(
-        &self,
-        filters: MovieSearchFilters,
-    ) -> Result<Vec<String>, SearchError> {
-        let (client, _url) = self.get_client().await;
-        let index = client.index(indexes::MOVIES);
-
-        let filter_str = Self::build_movie_filter(&filters, None);
-
-        let mut search = index.search();
-        search.with_query("").with_limit(0);
-        search.with_facets(meilisearch_sdk::search::Selectors::Some(&["first_letter"]));
-
-        if let Some(ref filter) = filter_str {
-            search.with_filter(filter);
-        }
-
-        let result = search.execute::<MovieDocument>().await?;
-
-        let mut letters: Vec<String> = result
-            .facet_distribution
-            .and_then(|fd| fd.get("first_letter").cloned())
-            .map(|letter_counts| letter_counts.keys().cloned().collect())
-            .unwrap_or_default();
-
-        letters.sort_by(|a, b| match (a.as_str(), b.as_str()) {
-            ("#", _) => std::cmp::Ordering::Greater,
-            (_, "#") => std::cmp::Ordering::Less,
-            _ => a.cmp(b),
-        });
-
-        Ok(letters)
-    }
-
-    async fn get_available_tv_show_letters(
-        &self,
-        filters: TvShowSearchFilters,
-    ) -> Result<Vec<String>, SearchError> {
-        let (client, _url) = self.get_client().await;
-        let index = client.index(indexes::TV_SHOWS);
-
-        let filter_str = Self::build_tv_show_filter(&filters, None);
-
-        let mut search = index.search();
-        search.with_query("").with_limit(0);
-        search.with_facets(meilisearch_sdk::search::Selectors::Some(&["first_letter"]));
-
-        if let Some(ref filter) = filter_str {
-            search.with_filter(filter);
-        }
-
-        let result = search.execute::<TvShowDocument>().await?;
-
-        let mut letters: Vec<String> = result
-            .facet_distribution
-            .and_then(|fd| fd.get("first_letter").cloned())
-            .map(|letter_counts| letter_counts.keys().cloned().collect())
-            .unwrap_or_default();
-
-        letters.sort_by(|a, b| match (a.as_str(), b.as_str()) {
-            ("#", _) => std::cmp::Ordering::Greater,
-            (_, "#") => std::cmp::Ordering::Less,
-            _ => a.cmp(b),
-        });
-
-        Ok(letters)
-    }
-
     async fn get_book_facets(
         &self,
         filters: BookSearchFilters,
@@ -1174,55 +847,6 @@ impl SearchBackend for MeiliState {
         Ok(LibraryFacets {
             genres: facet_buckets(result.facet_distribution.as_ref(), "genres"),
             status: facet_buckets(result.facet_distribution.as_ref(), "want_status"),
-        })
-    }
-
-    async fn get_movie_facets(
-        &self,
-        filters: MovieSearchFilters,
-    ) -> Result<LibraryFacets, SearchError> {
-        let (client, _url) = self.get_client().await;
-        let index = client.index(indexes::MOVIES);
-        let filter_str = Self::build_movie_filter(&filters, None);
-
-        let mut search = index.search();
-        search.with_query("").with_limit(0);
-        search.with_facets(meilisearch_sdk::search::Selectors::Some(&[
-            "genres",
-            "want_status",
-        ]));
-        if let Some(ref filter) = filter_str {
-            search.with_filter(filter);
-        }
-
-        let result = search.execute::<MovieDocument>().await?;
-        Ok(LibraryFacets {
-            genres: facet_buckets(result.facet_distribution.as_ref(), "genres"),
-            status: facet_buckets(result.facet_distribution.as_ref(), "want_status"),
-        })
-    }
-
-    async fn get_tv_show_facets(
-        &self,
-        filters: TvShowSearchFilters,
-    ) -> Result<LibraryFacets, SearchError> {
-        let (client, _url) = self.get_client().await;
-        let index = client.index(indexes::TV_SHOWS);
-        let filter_str = Self::build_tv_show_filter(&filters, None);
-
-        let mut search = index.search();
-        search.with_query("").with_limit(0);
-        search.with_facets(meilisearch_sdk::search::Selectors::Some(&[
-            "genres", "status",
-        ]));
-        if let Some(ref filter) = filter_str {
-            search.with_filter(filter);
-        }
-
-        let result = search.execute::<TvShowDocument>().await?;
-        Ok(LibraryFacets {
-            genres: facet_buckets(result.facet_distribution.as_ref(), "genres"),
-            status: facet_buckets(result.facet_distribution.as_ref(), "status"),
         })
     }
 
@@ -1715,22 +1339,24 @@ impl SearchBackend for MeiliState {
         let index = client.index(indexes::IPTV_CHANNELS);
 
         let mut parts = vec![];
-        if let Some(ref cat) = filters.category {
-            parts.push(format!("category = \"{}\"", cat));
+        let any_of = |field: &str, values: &[String]| {
+            let values: Vec<String> = values
+                .iter()
+                .map(|v| format!("\"{}\"", v.replace('\\', r"\\").replace('"', "\\\"")))
+                .collect();
+            format!("{field} IN [{}]", values.join(", "))
+        };
+        if let Some(ref categories) = filters.categories {
+            parts.push(any_of("category", categories));
         }
         if let Some(ref group) = filters.group {
-            parts.push(format!("group = \"{}\"", group));
+            parts.push(any_of("group", std::slice::from_ref(group)));
         }
-        if let Some(ref langs) = filters.languages {
-            if langs.len() == 1 {
-                parts.push(format!("language = \"{}\"", langs[0]));
-            } else if langs.len() > 1 {
-                let or_parts: Vec<String> = langs
-                    .iter()
-                    .map(|l| format!("language = \"{}\"", l))
-                    .collect();
-                parts.push(format!("({})", or_parts.join(" OR ")));
-            }
+        if let Some(ref languages) = filters.languages {
+            parts.push(format!(
+                "({} OR language IS NULL)",
+                any_of("language", languages)
+            ));
         }
         if let Some(enabled) = filters.enabled {
             parts.push(format!("enabled = {}", enabled));

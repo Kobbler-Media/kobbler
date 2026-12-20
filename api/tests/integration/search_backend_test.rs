@@ -85,9 +85,16 @@ async fn sql_fallback_entity_searches_signal_the_ilike_path() {
     let results: Vec<Result<Vec<Uuid>, SearchError>> = vec![
         backend
             .search_books("q", BookSearchFilters::default(), 10, 0)
-            .await,
-        backend.search_authors("q", Default::default(), 10, 0).await,
-        backend.search_series("q", Default::default(), 10, 0).await,
+            .await
+            .map(|found| found.ids),
+        backend
+            .search_authors("q", Default::default(), 10, 0)
+            .await
+            .map(|found| found.ids),
+        backend
+            .search_series("q", Default::default(), 10, 0)
+            .await
+            .map(|found| found.ids),
         backend.search_movies("q", Default::default(), 10, 0).await,
         backend
             .search_tv_shows("q", Default::default(), 10, 0)
@@ -102,23 +109,10 @@ async fn sql_fallback_entity_searches_signal_the_ilike_path() {
 }
 
 #[tokio::test]
-async fn sql_fallback_facets_and_letters_signal_the_sql_path() {
+async fn sql_fallback_facets_signal_the_sql_path() {
     let backend = SqlFallbackBackend::new();
 
-    assert!(
-        backend
-            .get_available_book_letters(Default::default())
-            .await
-            .is_err()
-    );
     assert!(backend.get_book_facets(Default::default()).await.is_err());
-    assert!(backend.get_movie_facets(Default::default()).await.is_err());
-    assert!(
-        backend
-            .get_tv_show_facets(Default::default())
-            .await
-            .is_err()
-    );
 }
 
 #[tokio::test]

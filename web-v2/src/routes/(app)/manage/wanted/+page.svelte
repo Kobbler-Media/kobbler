@@ -1,9 +1,7 @@
 <script lang="ts">
 	import { onDestroy } from 'svelte';
-	import { SvelteSet } from 'svelte/reactivity';
 	import { invalidateAll } from '$app/navigation';
 	import { page } from '$app/state';
-	import ListChecks from '@lucide/svelte/icons/list-checks';
 	import * as api from '#lib/api/index.js';
 	import type { WantedBulkAction } from '#lib/api/wanted.js';
 	import type { KobloadDownloadEvent } from '#lib/api/types.js';
@@ -12,13 +10,14 @@
 	import MoreMenu from '#lib/manage/MoreMenu.svelte';
 	import WantedItem from '#lib/manage/WantedItem.svelte';
 	import WantedMatches from '#lib/manage/WantedMatches.svelte';
+	import Endless from '#lib/ui/Endless.svelte';
+	import { toggleSelection } from '#lib/library/selection.js';
 	import { BulkBar, Confirm, EmptyState, toasts } from '@koblibs/ui';
 	import ReleaseDialog from '#lib/acquire/ReleaseDialog.svelte';
 	import { applyEvent } from '#lib/manage/downloads.js';
 	import {
 		KINDS,
 		STATES,
-		banner,
 		breakdown,
 		bulkToast,
 		cancelSummary,
@@ -37,14 +36,15 @@
 	import { on, onDebounced, off, onReconnect, offReconnect } from '#lib/state/events.svelte.js';
 
 	let { data } = $props();
+	const PAGE = 60;
 
 	const kind = $derived((page.url.searchParams.get('kind') as KindFilter) || 'all');
 	const status = $derived((page.url.searchParams.get('status') as StateFilter) || 'all');
-	let q = $state('');
+	let q = $state(page.url.searchParams.get('q') ?? '');
 	let open = $state<string | null>(null);
 	let busy = $state(false);
-	let selecting = $state(false);
-	const picked = new SvelteSet<string>();
+	let picked = $state.raw<ReadonlySet<string>>(new Set());
+	let anchor: string | null = null;
 	let stopping = $state<WantedRow | null>(null);
 	let cancelling = $state(false);
 	let byHand = $state<WantedRow | null>(null);
@@ -55,9 +55,13 @@
 	const counts = $derived(stateCounts(rows, kind, q));
 	const kinds = $derived(kindCounts(rows));
 	const chosen = $derived(rows.filter((r) => picked.has(r.key)));
-	const allShown = $derived(shown.length > 0 && shown.every((r) => picked.has(r.key)));
-	const bannerView = $derived(banner(chosen.length, shown.length, kind, status, allShown));
-	const busyCount = $derived(rows.filter((r) => r.state === 'downloading').length);
+	const selecting = $derived(chosen.length > 0);
+	const allShown = $derived(shown.every((r) => picked.has(r.key)));
+	// Rows are drawn a screenful or two at a time; a changed filter starts again at the top.
+	let limit = $derived.by(() => {
+		void [kind, status, q];
+		return PAGE;
+	});
 	const cancel = $derived(cancelSummary(chosen));
 	const cancelHint = $derived(
 		cancel.count
@@ -81,33 +85,32 @@
 	for (const k of downloadEvents) on(k, onDownload);
 	const resync = onReconnect(() => void invalidateAll());
 	onDestroy(() => {
+		clearTimeout(typing);
 		off('wanted_status_updated', live);
 		for (const k of downloadEvents) off(k, onDownload);
 		offReconnect(resync);
 	});
 
-	function startSelecting(r?: WantedRow) {
-		selecting = true;
+	let typing: ReturnType<typeof setTimeout> | undefined;
+	function onType() {
+		clearTimeout(typing);
+		typing = setTimeout(() => void setQuery({ q: q.trim() }), 300);
+	}
+
+	function toggle(r: WantedRow, shift: boolean) {
 		open = null;
-		if (r) picked.add(r.key);
+		picked = toggleSelection(
+			picked,
+			shown.map((x) => x.key),
+			r.key,
+			anchor,
+			shift
+		);
+		anchor = r.key;
 	}
 
-	function stopSelecting() {
-		selecting = false;
-		picked.clear();
-	}
-
-	function toggle(r: WantedRow) {
-		if (picked.has(r.key)) picked.delete(r.key);
-		else picked.add(r.key);
-	}
-
-	function pickShown() {
-		for (const r of shown) {
-			if (allShown) picked.delete(r.key);
-			else picked.add(r.key);
-		}
-	}
+	const pickShown = () => (picked = new Set([...picked, ...shown.map((r) => r.key)]));
+	const clear = () => (picked = new Set());
 
 	async function run(action: WantedBulkAction, list: WantedRow[]) {
 		busy = true;
@@ -118,7 +121,8 @@
 			);
 			const t = bulkToast(action, res);
 			toasts.show(t.message, { kind: t.bad ? 'error' : 'info' });
-			for (const r of list) picked.delete(r.key);
+			const acted = new Set(list.map((r) => r.key));
+			picked = new Set([...picked].filter((k) => !acted.has(k)));
 			if (action !== 'search') await invalidateAll();
 		} catch (e) {
 			toasts.error('That did not work', e);
@@ -150,18 +154,7 @@
 <svelte:head><title>Wanted · kobbler</title></svelte:head>
 
 <div class="page">
-	<ManageHeader title="Wanted">
-		{#snippet actions()}
-			{#if selecting}
-				<button class="btn btn-primary" onclick={stopSelecting}>Done selecting</button>
-			{:else}
-				<button class="btn btn-quiet" onclick={() => startSelecting()} disabled={!rows.length}>
-					<ListChecks size={18} /> Select
-				</button>
-			{/if}
-		{/snippet}
-	</ManageHeader>
-	<p class="summary">{plural(rows.length, 'thing')} wanted · {busyCount} downloading now</p>
+	<ManageHeader title="Wanted" />
 
 	<div class="filters">
 		<Segmented
@@ -170,27 +163,28 @@
 			onchange={(k) => setQuery({ kind: k === 'all' ? null : k })}
 			options={KINDS.map((k) => ({ ...k, count: kinds[k.id] }))}
 		/>
-		<input
-			class="input search"
-			type="search"
-			placeholder="Filter by title or author"
-			bind:value={q}
-			aria-label="Filter wanted items"
-		/>
-	</div>
-	<Segmented
-		label="Status"
-		value={status}
-		onchange={(s) => setQuery({ status: s === 'all' ? null : s })}
-		options={STATES.map((s) => ({ ...s, count: counts[s.id] }))}
-	/>
-
-	{#if selecting && shown.length > 1}
-		<div class="banner" role="status">
-			<span>{bannerView.text}</span>
-			<button class="btn btn-ghost" onclick={pickShown}>{bannerView.action}</button>
+		<div class="narrow">
+			<input
+				class="input"
+				type="search"
+				placeholder="Title or author"
+				bind:value={q}
+				oninput={onType}
+				aria-label="Filter wanted items"
+			/>
+			<select
+				class="select"
+				aria-label="Status"
+				value={status}
+				onchange={(e) => {
+					const s = e.currentTarget.value;
+					void setQuery({ status: s === 'all' ? null : s });
+				}}
+			>
+				{#each STATES as s (s.id)}<option value={s.id}>{s.label} ({counts[s.id]})</option>{/each}
+			</select>
 		</div>
-	{/if}
+	</div>
 
 	{#if shown.length === 0}
 		<div class="none">
@@ -208,13 +202,12 @@
 		</div>
 	{:else}
 		<ul class="list" aria-label="Wanted">
-			{#each shown as r (r.key)}
+			{#each shown.slice(0, limit) as r (r.key)}
 				<WantedItem
 					row={r}
 					{selecting}
 					picked={picked.has(r.key)}
-					onToggle={() => toggle(r)}
-					onLongPress={() => startSelecting(r)}
+					onToggle={(shift) => toggle(r, shift)}
 				>
 					{#snippet actions()}
 						<button
@@ -251,14 +244,15 @@
 				</WantedItem>
 			{/each}
 		</ul>
+		<Endless done={limit >= shown.length} more={() => void (limit += PAGE)} />
 	{/if}
 
-	{#if selecting && chosen.length}
+	{#if selecting}
 		<BulkBar
 			label="Selected wanted items"
 			count="{plural(chosen.length, 'item')} selected"
 			detail={breakdown(chosen)}
-			onClear={() => picked.clear()}
+			onClear={clear}
 		>
 			{#snippet actions()}
 				<button class="btn btn-primary" disabled={busy} onclick={() => run('search', chosen)}>
@@ -267,8 +261,14 @@
 				<button class="btn btn-quiet" disabled={busy} onclick={() => run('unwant', chosen)}>
 					Unwant
 				</button>
+				<button class="btn btn-ghost wide-only" disabled={allShown} onclick={pickShown}>
+					Select all {shown.length}
+				</button>
 			{/snippet}
 			{#snippet more()}
+				<button role="menuitem" class="phone-only" disabled={allShown} onclick={pickShown}>
+					Select all {shown.length}
+				</button>
 				<button role="menuitem" disabled={!single} onclick={() => (byHand = single)}>
 					Search by hand<span class="hint">
 						{single ? 'Pick a release yourself' : 'Select one movie or book to pick a release'}
@@ -339,33 +339,25 @@
 {/if}
 
 <style>
-	.summary {
-		margin: -8px 0 16px;
-		color: var(--text-lo);
-	}
 	.filters {
 		display: flex;
 		flex-wrap: wrap;
-		gap: 12px;
+		gap: 10px 16px;
 		align-items: center;
 		justify-content: space-between;
-		margin-bottom: 12px;
 	}
-	.search {
-		max-width: 320px;
-	}
-	.banner {
+	.narrow {
 		display: flex;
-		flex-wrap: wrap;
-		align-items: center;
-		gap: 8px 12px;
-		margin-top: 16px;
-		padding: 6px 6px 6px 16px;
-		border-radius: var(--r3);
-		background: color-mix(in srgb, var(--action) 14%, var(--elev1));
+		gap: 8px;
+		flex: 0 1 480px;
 	}
-	.banner span {
-		flex: 1 1 260px;
+	.narrow .input {
+		flex: 1 1 0;
+		min-width: 0;
+	}
+	.narrow .select {
+		flex: 0 0 auto;
+		width: auto;
 	}
 	.none {
 		margin-top: 16px;
@@ -376,19 +368,22 @@
 		padding: 0;
 		border-top: 1px solid var(--line-soft);
 	}
-	.list :global(.phone-only) {
+	.page :global(.phone-only) {
 		display: none;
 	}
 	@media (max-width: 699px) {
-		.list :global(.wide-only) {
+		.filters > :global(*) {
+			min-width: 0;
+			flex: 1 1 100%;
+		}
+		.list {
+			margin-top: 10px;
+		}
+		.page :global(.wide-only) {
 			display: none;
 		}
-		.list :global(.phone-only) {
+		.page :global(.phone-only) {
 			display: flex;
-		}
-		.search {
-			max-width: none;
-			flex: 1 1 100%;
 		}
 	}
 </style>

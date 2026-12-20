@@ -1,43 +1,60 @@
 <script lang="ts">
+	import { onDestroy, untrack } from 'svelte';
+	import ChevronLeft from '@lucide/svelte/icons/chevron-left';
+	import { afterNavigate } from '$app/navigation';
 	import { page } from '$app/state';
 	import { GROUPS } from '#lib/settings/groups.js';
-	import { SettingsSearch } from '@koblibs/ui';
-	import { settingsSearch } from '#lib/settings/settingsSearch.js';
+	import { groupHref } from '#lib/settings/places.js';
+	import { settingsQuery } from '#lib/settings/search-box.svelte.js';
+	import SearchBox from '#lib/settings/SearchBox.svelte';
+	import SearchResults from '#lib/settings/SearchResults.svelte';
 	import { routePath } from '#lib/shell/active.js';
 	import { link } from '#lib/shell/link.js';
 
 	let { children } = $props();
 	const path = $derived(routePath(page.route.id));
-	const index = $derived(path === '/settings');
+	const groupId = $derived(page.params.group ?? path.split('/')[2]);
+	const group = $derived(GROUPS.find((g) => g.id === groupId));
+	const up = $derived(
+		path === '/settings'
+			? null
+			: path === '/settings/[group]'
+				? { label: 'Settings', href: link('/settings') }
+				: group && { label: group.label, href: groupHref(group.id) }
+	);
+
+	// Opening a result shows its page, so the search is over. A ?find= nothing answers to becomes one.
+	afterNavigate(() => {
+		settingsQuery.text = untrack(() => page.data.missed ?? '');
+	});
+	onDestroy(() => (settingsQuery.text = ''));
 </script>
 
-<div class="page settings" class:index>
-	{#if !index}
-		<nav aria-label="Settings groups">
-			<a class="home" href={link('/settings')}>Settings</a>
-			<div class="find"><SettingsSearch {...settingsSearch} compact /></div>
-			{#each GROUPS as g (g.id)}
-				<a href={link(g.href)} aria-current={path.startsWith(g.href) ? 'page' : undefined}>
-					{g.label}
-				</a>
-			{/each}
-		</nav>
-	{/if}
+<div class="page settings">
+	<nav aria-label="Settings sections">
+		<a class="home" href={link('/settings')}>Settings</a>
+		<SearchBox />
+		{#each GROUPS as g (g.id)}
+			<a href={groupHref(g.id)} aria-current={g.id === groupId ? 'page' : undefined}>{g.label}</a>
+		{/each}
+	</nav>
 	<div class="content">
-		{@render children()}
+		<div class="bar" class:deep={path !== '/settings' && path !== '/settings/[group]'}>
+			{#if up}<a class="up" href={up.href}><ChevronLeft size={18} /> {up.label}</a>{/if}
+			<div class="find"><SearchBox /></div>
+		</div>
+		{#if settingsQuery.active}<SearchResults query={settingsQuery.text} />{/if}
+		<!-- Kept in place while searching, so clearing the search returns to the page as it was. -->
+		<div hidden={settingsQuery.active}>{@render children()}</div>
 	</div>
 </div>
 
 <style>
 	.settings {
 		display: grid;
-		grid-template-columns: 220px minmax(0, 1fr);
-		gap: 32px;
+		grid-template-columns: 232px minmax(0, 1fr);
+		gap: 40px;
 		align-items: start;
-		max-width: 1280px;
-	}
-	.settings.index {
-		grid-template-columns: minmax(0, 1fr);
 	}
 	nav {
 		position: sticky;
@@ -63,14 +80,31 @@
 		background: var(--elev2);
 		color: var(--text-hi);
 	}
-	.find {
-		margin-bottom: 8px;
-	}
 	nav .home {
 		font-family: var(--font-display);
 		font-size: var(--fs-lg);
 		color: var(--text-hi);
-		margin-bottom: 8px;
+	}
+	nav :global(label) {
+		margin: 4px 0 10px;
+	}
+	.up {
+		display: inline-flex;
+		align-items: center;
+		gap: 4px;
+		min-height: var(--hit);
+		color: var(--text-lo);
+		font-weight: 600;
+		white-space: nowrap;
+	}
+	.up:hover {
+		color: var(--text-hi);
+	}
+	@media (min-width: 900px) {
+		.find,
+		.bar:not(.deep) {
+			display: none;
+		}
 	}
 	@media (max-width: 899px) {
 		.settings {
@@ -78,6 +112,16 @@
 		}
 		nav {
 			display: none;
+		}
+		.bar {
+			display: flex;
+			align-items: center;
+			gap: 12px;
+			margin-bottom: 12px;
+		}
+		.find {
+			flex: 1;
+			min-width: 0;
 		}
 	}
 </style>

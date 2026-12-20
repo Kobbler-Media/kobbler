@@ -139,6 +139,11 @@ async fn lists_movies_books_and_tv_seasons_together() {
         .unwrap();
     let league = show(pool, "Premier League", "sport").await;
     let (sport_season, _) = season(pool, league, 2025, 2, 2).await;
+    sqlx::query("UPDATE tv_seasons SET title = '2025/26' WHERE id = $1")
+        .bind(sport_season)
+        .execute(pool)
+        .await
+        .unwrap();
 
     let items = items(&server).await;
 
@@ -163,10 +168,67 @@ async fn lists_movies_books_and_tv_seasons_together() {
         s["want_status"], "downloading",
         "the most advanced episode speaks for the season"
     );
-    assert!(
-        find(&items, "tv_season", sport_season).is_none(),
-        "sports have their own wants"
-    );
+    assert_eq!(s["content_category"], "tv");
+    let sport = find(&items, "tv_season", sport_season).expect("wanted league season listed");
+    assert_eq!(sport["title"], "Premier League");
+    assert_eq!(sport["content_category"], "sport");
+    assert_eq!(sport["season_title"], "2025/26");
+    assert_eq!(sport["episodes"], 2);
+}
+
+#[tokio::test]
+async fn a_book_found_through_its_author_is_not_wanted() {
+    let server = TestServer::start_api_only().await;
+    let asked_for = wanted_book(&server, "Project Hail Mary").await;
+    let discovered = Uuid::now_v7();
+    sqlx::query("INSERT INTO books (id, title, want_status) VALUES ($1, 'Artemis', 'pending')")
+        .bind(discovered)
+        .execute(&server.pool)
+        .await
+        .unwrap();
+
+    let listed = items(&server).await;
+    assert!(find(&listed, "book", asked_for).is_some());
+    assert!(find(&listed, "book", discovered).is_none());
+
+    let client = server.admin_client();
+    let wanted: Value = client.get("/api/v1/admin/wanted").await.json();
+    let titles: Vec<&Value> = wanted["items"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|i| &i["title"])
+        .collect();
+    assert_eq!(titles, [&json!("Project Hail Mary")]);
+    client
+        .get(&format!("/api/v1/admin/wanted/{discovered}"))
+        .await
+        .assert_status(StatusCode::NOT_FOUND);
+    let stats = kobbler_db::repositories::chat_tools::library_stats(&server.pool)
+        .await
+        .unwrap();
+    assert_eq!(stats.books_wanted, 1);
+}
+
+#[tokio::test]
+async fn the_list_comes_in_pages_with_a_total() {
+    let server = TestServer::start_api_only().await;
+    for n in 0..5 {
+        movie(&server.pool, &format!("Film {n}"), "wanted").await;
+    }
+    let client = server.admin_client();
+    let mut seen = std::collections::BTreeSet::new();
+    for (offset, len) in [(0, 2), (2, 2), (4, 1), (6, 0)] {
+        let page: Value = client
+            .get(&format!("{ITEMS}?limit=2&offset={offset}"))
+            .await
+            .json();
+        assert_eq!(page["total"], 5);
+        let rows = page["items"].as_array().unwrap();
+        assert_eq!(rows.len(), len, "offset {offset}");
+        seen.extend(rows.iter().map(|i| i["id"].to_string()));
+    }
+    assert_eq!(seen.len(), 5);
 }
 
 #[tokio::test]

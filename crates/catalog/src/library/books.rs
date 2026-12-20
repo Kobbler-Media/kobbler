@@ -12,7 +12,8 @@ use kobbler_app::library_delete::{FileFate, Outcome, delete_title};
 use kobbler_app::request_auth::AuthUser;
 use kobbler_app::state::AppState;
 use kobbler_core::events::LibraryEvent;
-use kobbler_db::repositories::storage_usage::{LibraryKind, StorageSort, StorageUsage};
+use kobbler_db::repositories::list_sort::ListSort;
+use kobbler_db::repositories::storage_usage::{LibraryKind, StorageUsage};
 use kobbler_db::repositories::{
     PaginationDirection, audiobook_files, authors, book_files, book_ingest_source, books,
     entitlements, genres, ingest_queue, media_root_files, series, shelf_items, storage_usage,
@@ -25,8 +26,8 @@ use super::helpers::{
 };
 use super::list_page::{decode_offset_cursor, encode_offset_cursor};
 use super::types::{
-    AudioFileInfo, AudioSummary, AvailableLettersQuery, AvailableLettersResponse,
-    BookCreateRequest, BookFileInfo, BookFilesResponse, BookUpdate, DebugQuery, FirstByLetterQuery,
+    AudioFileInfo, AudioSummary, AvailableLettersResponse, BookCreateRequest, BookFileInfo,
+    BookFilesResponse, BookFilterQuery, BookUpdate, DebugQuery, FirstByLetterQuery,
     FirstByLetterResponse, LibraryBook, ListBooksQuery, PaginatedResponse,
 };
 
@@ -70,13 +71,14 @@ pub async fn list_books(
         }
     });
 
-    // Parse sort parameter - defaults to title (alphabetical)
-    let sort_field = params
-        .sort
-        .as_deref()
-        .map(books::BookSortField::parse)
-        .unwrap_or(books::BookSortField::Title);
-    let storage_sort = params.sort.as_deref().and_then(StorageSort::parse);
+    // Plain title and newest-first page by key; every other order pages by offset.
+    let (sort_field, list_sort) = match params.sort.as_deref() {
+        Some("created_at") => (books::BookSortField::CreatedAt, None),
+        sort => match ListSort::parse(LibraryKind::Book, sort) {
+            Ok(sort) => (books::BookSortField::Title, sort),
+            Err(e) => return (StatusCode::BAD_REQUEST, e.to_string()).into_response(),
+        },
+    };
 
     // Try MeiliSearch first for typo-tolerant search, fall back to ILIKE
     // When searching, we use offset-based pagination with MeiliSearch
@@ -85,6 +87,8 @@ pub async fn list_books(
 
     // Track if MeiliSearch has more results (for setting next_cursor in search mode)
     let mut search_has_more = false;
+    // The database only sees the ids on this page, so it cannot count the rest.
+    let mut search_total = None;
 
     let (search_ids, search_terms) = if let Some(ref query) = params.search {
         if !query.trim().is_empty() {
@@ -95,13 +99,15 @@ pub async fn list_books(
                 want_status: params.want_status.clone(),
                 exclude_ingest_queue: true, // Library pages should never show ingest queue items
                 format: format_filter.clone(),
+                genre: params.genre.clone(),
             };
             match state
                 .search
                 .search_books(query, filters, search_limit, search_offset)
                 .await
             {
-                Ok(mut ids) => {
+                Ok(kobbler_search::search::Matches { mut ids, total }) => {
+                    search_total = Some(total as i64);
                     // Check if MeiliSearch has more results
                     search_has_more = ids.len() > limit as usize;
                     // Truncate to limit for database query
@@ -132,6 +138,21 @@ pub async fn list_books(
         }
     } else {
         (None, vec![])
+    };
+
+    let listed = books::BookListFilter {
+        user_id: auth.user_id,
+        sort_field,
+        search_terms,
+        search_ids,
+        in_library: params.in_library,
+        want_status: params.want_status.clone(),
+        filter_type: filter_type.clone(),
+        genre: params.genre.clone(),
+        has_audiobook: params.has_audiobook,
+        format: format_filter.clone(),
+        orphaned: params.orphaned,
+        ..Default::default()
     };
 
     // Handle "around" parameter for bidirectional pagination (jump to specific book)
@@ -168,21 +189,10 @@ pub async fn list_books(
             }
         };
         let before_filter = books::BookListFilter {
-            user_id: auth.user_id,
             cursor: Some(cursor.clone()),
-            sort_field,
             direction: PaginationDirection::Backward,
-            search_terms: search_terms.clone(),
-            search_ids: search_ids.clone(),
-            in_library: params.in_library,
-            want_status: params.want_status.clone(),
-            filter_type: filter_type.clone(),
-            has_audiobook: params.has_audiobook,
-            format: format_filter.clone(),
-            orphaned: params.orphaned,
-            storage: None,
-            watched_by: None,
             limit: before_limit + 1, // +1 to detect if there are more
+            ..listed.clone()
         };
         let before_rows = match books::list_with_filters(&state.pool, &before_filter).await {
             Ok(rows) => rows,
@@ -205,21 +215,10 @@ pub async fn list_books(
         // Query for +1 to detect if there are more items
         let after_limit = limit - before_limit - 1; // -1 because we have the target itself
         let after_filter = books::BookListFilter {
-            user_id: auth.user_id,
-            cursor: Some(cursor), // Items after this position
-            sort_field,
+            cursor: Some(cursor.clone()),
             direction: PaginationDirection::Forward,
-            search_terms: search_terms.clone(),
-            search_ids: search_ids.clone(),
-            in_library: params.in_library,
-            want_status: params.want_status.clone(),
-            filter_type: filter_type.clone(),
-            has_audiobook: params.has_audiobook,
-            format: format_filter.clone(),
-            orphaned: params.orphaned,
-            storage: None,
-            watched_by: None,
             limit: after_limit + 1, // +1 to detect if there are more
+            ..listed.clone()
         };
         let after_rows = match books::list_with_filters(&state.pool, &after_filter).await {
             Ok(rows) => rows,
@@ -231,6 +230,18 @@ pub async fn list_books(
 
         let has_next = after_rows.len() as i64 > after_limit;
         let after_rows: Vec<_> = after_rows.into_iter().take(after_limit as usize).collect();
+
+        let (total, before_target) = match tokio::try_join!(
+            books::count_with_filters(&state.pool, &listed),
+            books::count_before(&state.pool, &listed, &cursor),
+        ) {
+            Ok(counts) => counts,
+            Err(e) => {
+                tracing::error!(error = %e, "Failed to count books");
+                return (StatusCode::INTERNAL_SERVER_ERROR, "database error").into_response();
+            }
+        };
+        let offset = before_target - before_rows.len() as i64;
 
         // Combine: before + target + after
         let mut combined = before_rows;
@@ -298,7 +309,8 @@ pub async fn list_books(
             items: books_list,
             next_cursor,
             prev_cursor,
-            total_count: None,
+            total_count: Some(total),
+            offset: Some(offset),
         })
         .into_response();
     }
@@ -323,7 +335,7 @@ pub async fn list_books(
         .and_then(decode_offset_cursor)
         .unwrap_or(0);
     let cursor = params.cursor.as_deref().and_then(|c| match sort_field {
-        _ if storage_sort.is_some() => None,
+        _ if list_sort.is_some() => None,
         books::BookSortField::Title => {
             decode_name_cursor(c).map(|nc| books::BookCursor::Title(nc.name, nc.id))
         }
@@ -334,25 +346,18 @@ pub async fn list_books(
     let is_first_page = cursor.is_none() && offset == 0;
 
     let filter = books::BookListFilter {
-        user_id: auth.user_id,
         cursor,
-        sort_field,
         direction,
-        search_terms,
-        search_ids,
-        in_library: params.in_library,
-        want_status: params.want_status.clone(),
-        filter_type,
-        has_audiobook: params.has_audiobook,
-        format: format_filter,
-        orphaned: params.orphaned,
-        storage: storage_sort.clone().map(|sort| (sort, offset)),
+        list_sort: list_sort.clone().map(|sort| (sort, offset)),
         watched_by: auth.watching_visible(),
         limit: limit + 1, // +1 to detect if there are more
+        ..listed
     };
 
     // Only count on first page (no cursor)
-    let total_count = if is_first_page {
+    let total_count = if search_total.is_some() {
+        search_total
+    } else if is_first_page {
         books::count_with_filters(&state.pool, &filter).await.ok()
     } else {
         None
@@ -384,7 +389,7 @@ pub async fn list_books(
 
     // Cursors are encoded from the rows: LibraryBook drops the sort key.
     let page_first_cursor = rows.first().map(|r| encode_row_cursor(r, sort_field));
-    let page_last_cursor = match storage_sort {
+    let page_last_cursor = match list_sort {
         Some(_) => Some(encode_offset_cursor(offset + rows.len() as i64)),
         None => rows.last().map(|r| encode_row_cursor(r, sort_field)),
     };
@@ -473,6 +478,7 @@ pub async fn list_books(
         next_cursor,
         prev_cursor,
         total_count,
+        offset: None,
     })
     .into_response()
 }
@@ -1360,6 +1366,7 @@ pub async fn first_by_letter(
     State(state): State<AppState>,
     auth: AuthUser,
     Query(params): Query<FirstByLetterQuery>,
+    Query(filters): Query<BookFilterQuery>,
 ) -> impl IntoResponse {
     let letter = params.letter.trim().to_uppercase();
     if letter.is_empty() {
@@ -1372,23 +1379,8 @@ pub async fn first_by_letter(
         return (StatusCode::BAD_REQUEST, "letter must be A-Z or #").into_response();
     }
 
-    let filter_type = params.filter.as_deref().unwrap_or("all");
-
-    match books::first_by_letter(
-        &state.pool,
-        &letter,
-        params.in_library,
-        filter_type,
-        params.format.as_deref(),
-        auth.user_id,
-    )
-    .await
-    {
-        Ok(Some(result)) => AxumJson(FirstByLetterResponse {
-            id: result.id,
-            title: result.title,
-        })
-        .into_response(),
+    match books::first_by_letter(&state.pool, &letter, &filters.for_user(auth.user_id)).await {
+        Ok(Some((id, title))) => AxumJson(FirstByLetterResponse { id, title }).into_response(),
         Ok(None) => (StatusCode::NOT_FOUND, "no books found for letter").into_response(),
         Err(e) => {
             tracing::error!(error = %e, letter = %letter, "Failed to find first book by letter");
@@ -1401,47 +1393,14 @@ pub async fn first_by_letter(
 /// Get letters that have at least one book (for alphabet bar).
 pub async fn available_letters(
     State(state): State<AppState>,
-    _auth: AuthUser,
-    Query(params): Query<AvailableLettersQuery>,
+    auth: AuthUser,
+    Query(filters): Query<BookFilterQuery>,
 ) -> impl IntoResponse {
-    use kobbler_search::search::BookSearchFilters;
-
-    let filters = BookSearchFilters {
-        is_in_library: params.in_library,
-        want_status: None,
-        exclude_ingest_queue: true, // Library pages should never show ingest queue items
-        format: params.format.clone(),
-    };
-
-    match state.search.get_available_book_letters(filters).await {
+    match books::available_letters(&state.pool, &filters.for_user(auth.user_id)).await {
         Ok(letters) => AxumJson(AvailableLettersResponse { letters }).into_response(),
-        // The bar is furniture, not an answer to a question: losing the search index
-        // should cost typo tolerance, not make every library page's alphabet vanish.
         Err(e) => {
-            tracing::debug!(error = %e, "Book letters from search unavailable, using SQL");
-            let mut conditions: Vec<&'static str> = vec!["b.ingest_status IS NULL"];
-            match params.in_library {
-                Some(true) => conditions.push(books::IN_LIBRARY),
-                Some(false) => conditions.push(books::NOT_IN_LIBRARY),
-                None => {}
-            }
-            if let Some(condition) = params.format.as_deref().and_then(books::format_condition) {
-                conditions.push(condition);
-            }
-            match kobbler_db::repositories::letters::available_letters(
-                &state.pool,
-                "books b",
-                &conditions.join(" AND "),
-                &[],
-            )
-            .await
-            {
-                Ok(letters) => AxumJson(AvailableLettersResponse { letters }).into_response(),
-                Err(e) => {
-                    tracing::error!(error = %e, "Failed to get available letters");
-                    (StatusCode::INTERNAL_SERVER_ERROR, "database error").into_response()
-                }
-            }
+            tracing::error!(error = %e, "Failed to get available letters");
+            (StatusCode::INTERNAL_SERVER_ERROR, "database error").into_response()
         }
     }
 }
@@ -1451,15 +1410,16 @@ pub async fn available_letters(
 pub async fn facets(
     State(state): State<AppState>,
     _auth: AuthUser,
-    Query(params): Query<AvailableLettersQuery>,
+    Query(params): Query<BookFilterQuery>,
 ) -> impl IntoResponse {
     use kobbler_search::search::BookSearchFilters;
 
     let filters = BookSearchFilters {
         is_in_library: params.in_library,
-        want_status: None,
+        want_status: params.want_status.clone(),
         exclude_ingest_queue: true,
         format: params.format.clone(),
+        genre: params.genre.clone(),
     };
 
     match state.search.get_book_facets(filters).await {
@@ -1665,11 +1625,9 @@ pub async fn create_book(
     // Download cover from URL if provided
     if let Some(ref url) = payload.cover_url
         && !url.is_empty()
+        && let Err(e) = crate::library::covers::save_cover_from_url(&state, book_id, url).await
     {
-        let client = kobbler_core::http::new_client();
-        if let Err(e) = crate::library::covers::save_cover_from_url(&client, book_id, url).await {
-            tracing::warn!(error = %e, book_id = %book_id, "Failed to download cover from URL");
-        }
+        tracing::warn!(error = %e, book_id = %book_id, "Failed to download cover from URL");
     }
 
     if payload.want

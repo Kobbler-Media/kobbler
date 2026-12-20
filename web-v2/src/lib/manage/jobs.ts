@@ -1,5 +1,6 @@
 import type { Job, JobEvent } from '#lib/api/types.js';
 import type { Tone } from '@koblibs/ui';
+import { ago } from './time.js';
 
 export const JOBS_PAGE = 30;
 
@@ -130,6 +131,12 @@ export function applyJobEvents(
 	return out;
 }
 
+/** Adds an older page. Jobs that started meanwhile push some of it down, so repeats are dropped. */
+export function mergeJobs(jobs: Job[], older: Job[]): Job[] {
+	const have = new Set(jobs.map((j) => j.id));
+	return [...jobs, ...older.filter((j) => !have.has(j.id))];
+}
+
 export interface JobGroup {
 	key: string;
 	label: string;
@@ -163,4 +170,19 @@ export function groupJobs(jobs: Job[]): JobGroup[] {
 				: first.display?.title || (shared ? jobTitle(first) : jobTypeLabel(family(first.job_type)));
 		return { key, label, jobs: js, done, failed, status };
 	});
+}
+
+/** How far a row of jobs is: its own progress, or the mean of its steps; null when nothing reports any. */
+export function groupProgress(g: Pick<JobGroup, 'jobs'>): number | null {
+	const known = g.jobs.map((j) => j.progress ?? 0);
+	const sum = known.reduce((a, b) => a + b, 0);
+	return sum ? Math.round(sum / known.length) : null;
+}
+
+/** The line under a group's name: what it is about, or how many steps it has. */
+export function groupNote(g: Pick<JobGroup, 'jobs'>): string {
+	const first = g.jobs[0];
+	if (g.jobs.length > 1) return `${jobTypeLabel(family(first.job_type))} · ${g.jobs.length} steps`;
+	const since = first.started_at ?? first.created_at;
+	return [first.display?.subtitle, jobTypeNote(first), ago(since)].filter(Boolean).join(' · ');
 }

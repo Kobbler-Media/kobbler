@@ -140,10 +140,10 @@ describe('voiceName and presetSummary', () => {
 		speaker: 'S1',
 		ref_text: 'x'
 	});
-	it.each([
-		[false, 'Heart, 1.50x speed, variation 0.80, clip transcribed, seed 9'],
-		[true, 'Heart, 1.50x speed, variation 0.80, clip transcribed, seed 9, speaker S1, top_p 0.95']
-	])('summary advanced=%s', (adv, want) => expect(presetSummary(p, voices, adv)).toBe(want));
+	it('summarises without the tuning knobs', () =>
+		expect(presetSummary(p, voices)).toBe(
+			'Heart, 1.50x speed, variation 0.80, clip transcribed, seed 9'
+		));
 });
 
 describe('needsTranscript', () => {

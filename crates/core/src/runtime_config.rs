@@ -36,29 +36,17 @@ pub struct RuntimeConfig {
     pub activity_limit: i64,
     pub default_page_size: i64,
     pub max_page_size: i64,
-    /// Default entitlement mode for new books: "all_devices" or "none"
-    pub default_entitlement_mode: String,
     /// Whether media enrichment (thumbnails, LUFS) is enabled.
     /// When false, enrichment jobs are skipped. Default: false.
     pub enrichment_enabled: bool,
-    /// Whether directory watching is enabled
-    pub watcher_enabled: bool,
-    /// Interval for directory scanning in seconds (fallback for filesystems without inotify)
-    pub watcher_scan_interval_seconds: i32,
     /// Default interval (seconds) between periodic media-root filesystem scans.
     /// Per-root overrides live on `media_roots.scan_interval_seconds`.
     pub media_root_scan_interval_seconds: i32,
-    /// Whether metadata providers are enabled for automatic lookups
-    pub metadata_providers_enabled: bool,
     /// Off by default: the weekly sync spends ~100 Hardcover requests of the key's daily budget.
     pub book_title_suggestions_enabled: bool,
-    /// Number of days to cache metadata lookups
-    pub metadata_cache_days: i32,
     /// Whether to rewrite external Kobo URLs to go through our proxy
     /// Useful for debugging but may not be needed in production
     pub rewrite_kobo_urls: bool,
-    /// Default metadata provider for Wanted searches (optional)
-    pub wanted_default_provider: Option<String>,
     /// Minimum score for fuzzy matching in watch patterns (0.0-1.0, default 0.65)
     pub wanted_min_score: Option<f64>,
     /// Kobload base URL (optional; enables download orchestration)
@@ -100,9 +88,7 @@ pub struct RuntimeConfig {
     /// "high". Unset means auto: "medium" for Qwen-family models, "off" otherwise.
     pub chat_llm_thinking: Option<String>,
 
-    // Conversion tool paths (optional - defaults to searching PATH).
-    // ebook-convert is the long-tail fallback; native pipeline handles the rest.
-    pub ebook_convert_path: Option<String>,
+    /// Calibre's ebook-meta; searched for on PATH when unset.
     pub ebook_meta_path: Option<String>,
 
     // Migration (Sonarr/Radarr)
@@ -182,15 +168,11 @@ pub struct RuntimeConfig {
     pub iptv_health_check_enabled: bool,
 
     // Live TV (HDHomeRun tuner) configuration
-    /// Guide source: "tuner" (guide.php), "silicondust" (DVR sub) or "xmltv"
-    pub livetv_guide_source: String,
     /// Buffer retention policy: "tune_in", "rolling" or "programme"
     pub livetv_buffer_policy: String,
     /// Hard ceiling on retained live buffer, in hours
     pub livetv_buffer_cap_hours: i64,
     pub livetv_buffer_thumbnails: bool,
-    /// What a viewer sees when a recording takes their tuner: "keep_playing", "stop" or "ask"
-    pub livetv_clash_policy: String,
     /// How detected ad breaks are surfaced: "shade", "button" or "auto"
     pub livetv_ad_posture: String,
     /// Genres where ad detection is suppressed outright
@@ -239,16 +221,10 @@ impl Default for RuntimeConfig {
             activity_limit: 200,
             default_page_size: 50,
             max_page_size: 200,
-            default_entitlement_mode: "all_devices".to_string(),
             enrichment_enabled: false,
-            watcher_enabled: false,
-            watcher_scan_interval_seconds: 60,
             media_root_scan_interval_seconds: 1800,
-            metadata_providers_enabled: true,
             book_title_suggestions_enabled: false,
-            metadata_cache_days: 30,
             rewrite_kobo_urls: false,
-            wanted_default_provider: None,
             wanted_min_score: None,
             kobload_base_url: None,
             kobload_api_key: None,
@@ -266,7 +242,6 @@ impl Default for RuntimeConfig {
             chat_llm_api_key: None,
             chat_llm_model: None,
             chat_llm_thinking: None,
-            ebook_convert_path: None,
             ebook_meta_path: None,
             sonarr_url: None,
             sonarr_api_key: None,
@@ -292,11 +267,9 @@ impl Default for RuntimeConfig {
             iptv_language_filter: vec!["en".to_string()],
             iptv_auto_create_channels: true,
             iptv_health_check_enabled: true,
-            livetv_guide_source: "tuner".to_string(),
             livetv_buffer_policy: "tune_in".to_string(),
             livetv_buffer_cap_hours: 3,
             livetv_buffer_thumbnails: true,
-            livetv_clash_policy: "keep_playing".to_string(),
             livetv_ad_posture: "shade".to_string(),
             livetv_ad_disable_genres: vec!["News".to_string(), "Sports".to_string()],
             livetv_ad_train_from_corrections: true,
@@ -332,16 +305,10 @@ pub struct RuntimeConfigUpdate {
     pub activity_limit: Option<i64>,
     pub default_page_size: Option<i64>,
     pub max_page_size: Option<i64>,
-    pub default_entitlement_mode: Option<String>,
     pub enrichment_enabled: Option<bool>,
-    pub watcher_enabled: Option<bool>,
-    pub watcher_scan_interval_seconds: Option<i32>,
     pub media_root_scan_interval_seconds: Option<i32>,
-    pub metadata_providers_enabled: Option<bool>,
     pub book_title_suggestions_enabled: Option<bool>,
-    pub metadata_cache_days: Option<i32>,
     pub rewrite_kobo_urls: Option<bool>,
-    pub wanted_default_provider: Option<String>,
     pub wanted_min_score: Option<f64>,
     pub kobload_base_url: Option<String>,
     pub kobload_api_key: Option<String>,
@@ -359,7 +326,6 @@ pub struct RuntimeConfigUpdate {
     pub chat_llm_api_key: Option<String>,
     pub chat_llm_model: Option<String>,
     pub chat_llm_thinking: Option<String>,
-    pub ebook_convert_path: Option<String>,
     pub ebook_meta_path: Option<String>,
     pub sonarr_url: Option<String>,
     pub sonarr_api_key: Option<String>,
@@ -386,11 +352,9 @@ pub struct RuntimeConfigUpdate {
     pub iptv_language_filter: Option<Vec<String>>,
     pub iptv_auto_create_channels: Option<bool>,
     pub iptv_health_check_enabled: Option<bool>,
-    pub livetv_guide_source: Option<String>,
     pub livetv_buffer_policy: Option<String>,
     pub livetv_buffer_cap_hours: Option<i64>,
     pub livetv_buffer_thumbnails: Option<bool>,
-    pub livetv_clash_policy: Option<String>,
     pub livetv_ad_posture: Option<String>,
     pub livetv_ad_disable_genres: Option<Vec<String>>,
     pub livetv_ad_train_from_corrections: Option<bool>,
@@ -667,25 +631,11 @@ impl RuntimeConfigManager {
                 "max_page_size must be > 0".to_string(),
             ));
         }
-        if let Some(v) = updates.watcher_scan_interval_seconds
-            && v <= 0
-        {
-            return Err(RuntimeConfigError::Validation(
-                "watcher_scan_interval_seconds must be > 0".to_string(),
-            ));
-        }
         if let Some(v) = updates.media_root_scan_interval_seconds
             && !(60..=86400).contains(&v)
         {
             return Err(RuntimeConfigError::Validation(
                 "media_root_scan_interval_seconds must be between 60 and 86400".to_string(),
-            ));
-        }
-        if let Some(v) = updates.metadata_cache_days
-            && v < 0
-        {
-            return Err(RuntimeConfigError::Validation(
-                "metadata_cache_days must be >= 0".to_string(),
             ));
         }
         if let Some(ref v) = updates.transcript_mode
@@ -791,35 +741,17 @@ impl RuntimeConfigManager {
         if let Some(v) = updates.max_page_size {
             config.max_page_size = v;
         }
-        if let Some(v) = updates.default_entitlement_mode {
-            config.default_entitlement_mode = v;
-        }
         if let Some(v) = updates.enrichment_enabled {
             config.enrichment_enabled = v;
-        }
-        if let Some(v) = updates.watcher_enabled {
-            config.watcher_enabled = v;
-        }
-        if let Some(v) = updates.watcher_scan_interval_seconds {
-            config.watcher_scan_interval_seconds = v;
         }
         if let Some(v) = updates.media_root_scan_interval_seconds {
             config.media_root_scan_interval_seconds = v;
         }
-        if let Some(v) = updates.metadata_providers_enabled {
-            config.metadata_providers_enabled = v;
-        }
         if let Some(v) = updates.book_title_suggestions_enabled {
             config.book_title_suggestions_enabled = v;
         }
-        if let Some(v) = updates.metadata_cache_days {
-            config.metadata_cache_days = v;
-        }
         if let Some(v) = updates.rewrite_kobo_urls {
             config.rewrite_kobo_urls = v;
-        }
-        if let Some(v) = updates.wanted_default_provider {
-            config.wanted_default_provider = if v.is_empty() { None } else { Some(v) };
         }
         if let Some(v) = updates.kobload_base_url {
             config.kobload_base_url = if v.is_empty() { None } else { Some(v) };
@@ -871,9 +803,6 @@ impl RuntimeConfigManager {
         }
         if let Some(v) = updates.wanted_min_score {
             config.wanted_min_score = if v <= 0.0 { None } else { Some(v) };
-        }
-        if let Some(v) = updates.ebook_convert_path {
-            config.ebook_convert_path = if v.is_empty() { None } else { Some(v) };
         }
         if let Some(v) = updates.ebook_meta_path {
             config.ebook_meta_path = if v.is_empty() { None } else { Some(v) };
@@ -947,9 +876,6 @@ impl RuntimeConfigManager {
         if let Some(v) = updates.iptv_health_check_enabled {
             config.iptv_health_check_enabled = v;
         }
-        if let Some(v) = updates.livetv_guide_source {
-            config.livetv_guide_source = v;
-        }
         if let Some(v) = updates.livetv_buffer_policy {
             config.livetv_buffer_policy = v;
         }
@@ -958,9 +884,6 @@ impl RuntimeConfigManager {
         }
         if let Some(v) = updates.livetv_buffer_cap_hours {
             config.livetv_buffer_cap_hours = v;
-        }
-        if let Some(v) = updates.livetv_clash_policy {
-            config.livetv_clash_policy = v;
         }
         if let Some(v) = updates.livetv_ad_posture {
             config.livetv_ad_posture = v;

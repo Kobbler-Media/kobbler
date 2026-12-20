@@ -1,16 +1,16 @@
 <script lang="ts">
-	import { section } from '#lib/settings/fields.js';
+	import { serverConfig } from '#lib/settings/config.svelte.js';
+	import TopicPage from '#lib/settings/TopicPage.svelte';
 	import { ApiError } from '#lib/api/client.js';
 	import {
 		importMigration,
 		previewMigration,
 		type MigrationImportResult,
-		type MigrationPreview,
-		type SystemConfig
+		type MigrationPreview
 	} from '#lib/api/settings.js';
 	import type { MigrationService } from '#lib/api/types.js';
 	import type { MediaRoot } from '#lib/api/types.js';
-	import { toasts, SectionCard, errorText } from '@koblibs/ui';
+	import { toasts, errorText } from '@koblibs/ui';
 	import MigrationConnect from './MigrationConnect.svelte';
 	import MigrationLibrary from './MigrationLibrary.svelte';
 	import MigrationResult from './MigrationResult.svelte';
@@ -24,7 +24,8 @@
 		type FilterId
 	} from './migration.js';
 
-	let { config, roots }: { config: SystemConfig; roots: MediaRoot[] } = $props();
+	let { roots }: { roots: MediaRoot[] } = $props();
+	const config = $derived(serverConfig.value);
 
 	const ALL: MigrationService[] = ['sonarr', 'radarr'];
 
@@ -120,7 +121,7 @@
 	}
 </script>
 
-<SectionCard {...section('migration')}>
+<TopicPage id="migration">
 	{#each ALL as service (service)}
 		<MigrationConnect
 			{service}
@@ -203,7 +204,7 @@
 			onclose={() => (result = null)}
 		/>
 	{/if}
-</SectionCard>
+</TopicPage>
 
 <style>
 	.step {

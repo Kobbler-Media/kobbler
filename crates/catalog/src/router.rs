@@ -3,8 +3,9 @@
 
 use crate::{
     calendar, credits_import, dashboard, discover, discover_watchlist, downloads, identify,
-    library, media_root_sorting, media_roots, metadata, movies, people, sports, stream_keep, tv,
-    up_next, video_metadata, wanted, watchlist,
+    library, media_root_disk, media_root_sorting, media_roots, metadata, movies, people,
+    show_list::{self, Sport, Tv},
+    sports, stream_keep, tv, up_next, up_next_upcoming, video_metadata, wanted, watchlist,
 };
 use axum::Router;
 use axum::routing::{delete, get, patch, post, put};
@@ -14,12 +15,36 @@ pub fn router() -> Router<AppState> {
     Router::new()
         .route("/api/v1/admin/up-next/dismiss", post(up_next::dismiss))
         .route(
+            "/api/v1/admin/up-next/upcoming",
+            get(up_next_upcoming::list_upcoming),
+        )
+        .route(
             "/api/v1/admin/media-roots/{id}/inbox",
             get(media_root_sorting::inbox),
         )
         .route(
             "/api/v1/admin/media-roots/files/place-episodes",
             post(media_root_sorting::place_episodes),
+        )
+        .route(
+            "/api/v1/admin/media-roots/files/bulk-delete",
+            post(media_root_disk::bulk_delete),
+        )
+        .route(
+            "/api/v1/admin/media-roots/files/bulk-move",
+            post(media_root_disk::bulk_move),
+        )
+        .route(
+            "/api/v1/admin/media-roots/files/{id}/probe",
+            get(media_root_disk::probe_file),
+        )
+        .route(
+            "/api/v1/admin/media-roots/files/{id}/frame",
+            get(media_root_disk::frame),
+        )
+        .route(
+            "/api/v1/admin/media-roots/files/{id}/clip.mp4",
+            get(media_root_disk::clip),
         )
         .route(
             "/api/v1/admin/movies/{id}/credits/import",
@@ -394,7 +419,7 @@ pub fn router() -> Router<AppState> {
         // TV Shows
         .route(
             "/api/v1/admin/tv/shows",
-            get(tv::list_shows).post(tv::create_show),
+            get(show_list::list::<Tv>).post(tv::create_show),
         )
         .route("/api/v1/admin/tv/shows/bulk", post(tv::bulk_update_shows))
         .route(
@@ -455,13 +480,16 @@ pub fn router() -> Router<AppState> {
         )
         .route(
             "/api/v1/admin/tv/shows/first-by-letter",
-            get(tv::first_by_letter),
+            get(show_list::first_by_letter::<Tv>),
         )
         .route(
             "/api/v1/admin/tv/shows/available-letters",
-            get(tv::available_letters),
+            get(show_list::available_letters::<Tv>),
         )
-        .route("/api/v1/admin/tv/shows/facets", get(tv::facets))
+        .route(
+            "/api/v1/admin/tv/shows/facets",
+            get(show_list::facets::<Tv>),
+        )
         .route("/api/v1/admin/tv/shows/genres", get(tv::genres))
         // TV Seasons
         .route(
@@ -550,7 +578,7 @@ pub fn router() -> Router<AppState> {
         // Sports (Leagues/Seasons/Events)
         .route(
             "/api/v1/admin/sports/leagues",
-            get(sports::list_leagues).post(sports::create_league),
+            get(show_list::list::<Sport>).post(sports::create_league),
         )
         .route(
             "/api/v1/admin/sports/leagues/{id}",
@@ -560,7 +588,7 @@ pub fn router() -> Router<AppState> {
         )
         .route(
             "/api/v1/admin/sports/leagues/{id}/auto-want",
-            post(sports::set_auto_want),
+            post(tv::set_auto_want),
         )
         .route(
             "/api/v1/admin/sports/leagues/{id}/refresh",
@@ -584,11 +612,11 @@ pub fn router() -> Router<AppState> {
         )
         .route(
             "/api/v1/admin/sports/leagues/first-by-letter",
-            get(sports::first_by_letter),
+            get(show_list::first_by_letter::<Sport>),
         )
         .route(
             "/api/v1/admin/sports/leagues/available-letters",
-            get(sports::available_letters),
+            get(show_list::available_letters::<Sport>),
         )
         .route(
             "/api/v1/admin/sports/leagues/{id}/seasons",
@@ -596,7 +624,13 @@ pub fn router() -> Router<AppState> {
         )
         .route(
             "/api/v1/admin/sports/seasons/{id}",
-            get(sports::get_season).patch(sports::update_season),
+            get(sports::get_season)
+                .patch(sports::update_season)
+                .delete(tv::delete_season),
+        )
+        .route(
+            "/api/v1/admin/sports/seasons/{id}/poster",
+            get(tv::get_season_poster).post(tv::upload_season_poster),
         )
         .route(
             "/api/v1/admin/sports/seasons/{id}/want",
@@ -604,7 +638,7 @@ pub fn router() -> Router<AppState> {
         )
         .route(
             "/api/v1/admin/sports/seasons/{id}/auto-want",
-            post(sports::set_season_auto_want),
+            post(tv::set_season_auto_want),
         )
         .route(
             "/api/v1/admin/sports/seasons/{id}/events",
@@ -615,6 +649,10 @@ pub fn router() -> Router<AppState> {
             get(sports::get_event)
                 .patch(sports::update_event)
                 .delete(sports::delete_event),
+        )
+        .route(
+            "/api/v1/admin/sports/events/{id}/still",
+            get(tv::get_episode_still).post(tv::upload_episode_still),
         )
         .route(
             "/api/v1/admin/sports/events/{id}/want",

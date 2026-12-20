@@ -28,9 +28,16 @@ export class HiddenTiles {
 		return this.keys.has(key);
 	}
 
-	async hide(key: string, target: HideTarget, title: string): Promise<void> {
+	/** `sent` reloads the lists once the server has dropped an Up next title. The title stops being
+	 *  hidden after that, so adding it again later shows it. */
+	async hide(
+		key: string,
+		target: HideTarget,
+		title: string,
+		sent: () => Promise<unknown>
+	): Promise<void> {
 		this.keys.add(key);
-		if (target.kind === 'up-next') return this.#holdUpNext(key, target, title);
+		if (target.kind === 'up-next') return this.#holdUpNext(key, target, title, sent);
 		try {
 			await this.#deps.dismissForYou(target.title);
 		} catch (e) {
@@ -53,13 +60,27 @@ export class HiddenTiles {
 		});
 	}
 
-	#holdUpNext(key: string, target: Extract<HideTarget, { kind: 'up-next' }>, title: string) {
-		const timer = setTimeout(() => {
-			this.#deps.dismissUpNext(target.media_type, target.media_id).catch((e) => {
+	#holdUpNext(
+		key: string,
+		target: Extract<HideTarget, { kind: 'up-next' }>,
+		title: string,
+		sent: () => Promise<unknown>
+	) {
+		const send = async () => {
+			try {
+				await this.#deps.dismissUpNext(target.media_type, target.media_id);
+			} catch (e) {
 				this.keys.delete(key);
 				this.#deps.toasts.error(`Could not remove ${title} from Up next`, e);
-			});
-		}, UNDO_MS);
+				return;
+			}
+			// Without fresh lists the old ones still hold the title, so it stays hidden.
+			await sent().then(
+				() => this.keys.delete(key),
+				() => {}
+			);
+		};
+		const timer = setTimeout(() => void send(), UNDO_MS);
 		this.#deps.toasts.show(hiddenMessage(target, title), {
 			ms: UNDO_MS,
 			action: {

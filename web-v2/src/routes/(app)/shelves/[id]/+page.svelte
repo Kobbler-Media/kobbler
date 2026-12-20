@@ -2,11 +2,11 @@
 	import { goto, invalidateAll } from '$app/navigation';
 	import Ellipsis from '@lucide/svelte/icons/ellipsis';
 	import Plus from '@lucide/svelte/icons/plus';
-	import { Modal, Menu, Confirm, toasts, errorText } from '@koblibs/ui';
+	import { BulkBar, Modal, Menu, Confirm, toasts, errorText } from '@koblibs/ui';
 	import * as api from '#lib/api/index.js';
 	import type { Book } from '#lib/api/types.js';
 	import BookGrid from '#lib/books/BookGrid.svelte';
-	import { toggleSelection } from '#lib/books/selection.js';
+	import { Selection } from '#lib/library/list/selection.svelte.js';
 	import { authorNames } from '#lib/books/tiles.js';
 	import { plural } from '#lib/books/collection.js';
 	import { link } from '#lib/shell/link.js';
@@ -16,9 +16,7 @@
 
 	let menuOpen = $state(false);
 	let dialog = $state<'' | 'rename' | 'delete' | 'add'>('');
-	let selecting = $state(false);
-	let selected = $state(new Set<string>());
-	let anchor: string | null = null;
+	const selection = new Selection();
 	let name = $state('');
 	let busy = $state(false);
 	let query = $state('');
@@ -45,10 +43,9 @@
 	async function remove() {
 		busy = true;
 		try {
-			await api.removeFromShelf(shelf.id, [...selected]);
-			toasts.show(`Removed ${plural(selected.size, 'book')} from ${shelf.name}`);
-			selected = new Set();
-			selecting = false;
+			await api.removeFromShelf(shelf.id, [...selection.ids]);
+			toasts.show(`Removed ${plural(selection.ids.size, 'book')} from ${shelf.name}`);
+			selection.clear();
 			await invalidateAll();
 		} catch (err) {
 			toasts.error('Could not remove the books', err);
@@ -91,15 +88,6 @@
 			<button class="btn btn-primary" onclick={() => (dialog = 'add')}>
 				<Plus size={18} /> Add books
 			</button>
-			{#if data.books.length}
-				<button
-					class="btn btn-quiet"
-					aria-pressed={selecting}
-					onclick={() => ((selecting = !selecting), (selected = new Set()))}
-				>
-					{selecting ? 'Done' : 'Select'}
-				</button>
-			{/if}
 			<div class="more">
 				<button
 					class="icon-btn ringed"
@@ -130,37 +118,30 @@
 	{:else}
 		<BookGrid
 			books={data.books}
-			{selecting}
-			{selected}
-			onToggle={(id, e) => {
-				const r = toggleSelection(
-					selected,
+			selected={selection.ids}
+			ontoggle={(id, shift) =>
+				selection.toggle(
 					data.books.map((b) => b.id),
 					id,
-					anchor,
-					e.shiftKey
-				);
-				selected = r.selected;
-				anchor = r.anchor;
-			}}
+					shift
+				)}
 		/>
 	{/if}
-</div>
-
-{#if selecting}
-	<div class="selbar" role="region" aria-label="Selection">
-		<span class="count">{selected.size} selected</span>
-		<button
-			class="btn btn-quiet btn-sm"
-			onclick={() => (selected = new Set(data.books.map((b) => b.id)))}
+	{#if selection.active}
+		<BulkBar
+			label="Selected books"
+			count="{selection.ids.size} selected"
+			onSelectAll={selection.ids.size < data.books.length
+				? () => selection.all(data.books.map((b) => b.id))
+				: undefined}
+			onClear={() => selection.clear()}
 		>
-			Select all
-		</button>
-		<button class="btn btn-danger btn-sm" disabled={!selected.size || busy} onclick={remove}>
-			Remove from shelf
-		</button>
-	</div>
-{/if}
+			{#snippet actions()}
+				<button class="btn btn-danger" disabled={busy} onclick={remove}>Remove from shelf</button>
+			{/snippet}
+		</BulkBar>
+	{/if}
+</div>
 
 {#if dialog === 'rename'}
 	<Modal title="Rename shelf" onClose={() => (dialog = '')} width="420px">
@@ -222,9 +203,6 @@
 {/if}
 
 <style>
-	.page {
-		padding-bottom: 120px;
-	}
 	.back {
 		display: inline-block;
 		margin-bottom: 8px;
@@ -237,24 +215,6 @@
 	}
 	.more {
 		position: relative;
-	}
-	.selbar {
-		position: fixed;
-		left: 50%;
-		bottom: calc(16px + env(safe-area-inset-bottom, 0px));
-		transform: translateX(-50%);
-		z-index: var(--z-menu);
-		display: flex;
-		align-items: center;
-		gap: 8px;
-		padding: 10px 12px 10px 18px;
-		border-radius: var(--r4);
-		background: var(--elev2);
-		border: 1px solid var(--line);
-		box-shadow: var(--shadow-lift);
-	}
-	.count {
-		font-weight: 650;
 	}
 	.find {
 		display: flex;
@@ -287,10 +247,5 @@
 	}
 	.err {
 		color: var(--err);
-	}
-	@media (max-width: 700px) {
-		.selbar {
-			bottom: calc(76px + env(safe-area-inset-bottom, 0px));
-		}
 	}
 </style>

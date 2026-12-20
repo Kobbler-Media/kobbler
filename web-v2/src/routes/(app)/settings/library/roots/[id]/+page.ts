@@ -7,5 +7,5 @@ export async function load({ parent, params }) {
 		must(getMediaRoot(params.id)),
 		must(listStatusCounts(params.id))
 	]);
-	return { root, counts: counts.counts };
+	return { root, counts: counts.counts, barTitle: root.name || root.path };
 }

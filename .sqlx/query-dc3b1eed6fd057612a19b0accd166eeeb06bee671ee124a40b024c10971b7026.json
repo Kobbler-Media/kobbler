@@ -1,0 +1,73 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "\n        WITH listed AS (\n            SELECT m.id, m.title, m.year, m.images, m.is_released, w.added_at,\n                   movie_home_release(m.release_dates, m.release_date) AS out_on,\n                   (SELECT MAX(mf.created_at) FROM movie_files mf WHERE mf.movie_id = m.id)\n                       AS file_at\n            FROM watchlist_items w\n            JOIN movies m ON m.id = w.media_id\n            WHERE w.user_id = $1\n              AND w.media_type = 'movie'\n              AND ($2 = FALSE OR kids_allowed(m.kids_override, m.content_rating))\n              AND NOT EXISTS (\n                  SELECT 1 FROM up_next_dismissals d\n                  WHERE d.user_id = $1 AND d.kind = 'movie' AND d.target = m.id::text\n                    AND d.dismissed_at >= w.added_at\n              )\n              AND NOT EXISTS (\n                  SELECT 1 FROM movie_watch_states ws\n                  WHERE ws.movie_id = m.id\n                    AND ws.user_id = $1\n                    AND (ws.watched = TRUE OR COALESCE(ws.position_seconds, 0) >= 60)\n              )\n        )\n        SELECT id AS movie_id, title, year, images AS \"images: serde_json::Value\",\n               GREATEST(added_at, file_at, out_on::timestamptz) AS \"surfaced_at!\"\n        FROM listed\n        WHERE (file_at IS NOT NULL OR out_on <= CURRENT_DATE\n               OR (out_on IS NULL AND is_released IS NOT FALSE))\n          AND GREATEST(added_at, file_at, out_on::timestamptz) >= NOW() - make_interval(days => $3)\n        ",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "movie_id",
+        "type_info": "Uuid",
+        "origin": {
+          "Table": {
+            "table": "movies",
+            "name": "id"
+          }
+        }
+      },
+      {
+        "ordinal": 1,
+        "name": "title",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "movies",
+            "name": "title"
+          }
+        }
+      },
+      {
+        "ordinal": 2,
+        "name": "year",
+        "type_info": "Int4",
+        "origin": {
+          "Table": {
+            "table": "movies",
+            "name": "year"
+          }
+        }
+      },
+      {
+        "ordinal": 3,
+        "name": "images: serde_json::Value",
+        "type_info": "Jsonb",
+        "origin": {
+          "Table": {
+            "table": "movies",
+            "name": "images"
+          }
+        }
+      },
+      {
+        "ordinal": 4,
+        "name": "surfaced_at!",
+        "type_info": "Timestamptz",
+        "origin": "Expression"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Bool",
+        "Int4"
+      ]
+    },
+    "nullable": [
+      false,
+      false,
+      true,
+      false,
+      null
+    ]
+  },
+  "hash": "dc3b1eed6fd057612a19b0accd166eeeb06bee671ee124a40b024c10971b7026"
+}

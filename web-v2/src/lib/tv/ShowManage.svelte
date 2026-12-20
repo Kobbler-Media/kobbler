@@ -3,23 +3,22 @@
 	import type { KobloadQualityProfile, MediaRoot, TvShow } from '#lib/api/index.js';
 	import { ManageCard, Confirm, toasts } from '@koblibs/ui';
 	import { auth } from '#lib/state/auth.svelte.js';
-	import { route } from '#lib/shell/link.js';
 	import { invalidateAll } from '$app/navigation';
 	import SeasonDialog from './SeasonDialog.svelte';
 	import MatchDialog from './MatchDialog.svelte';
 	import TitleEditor from '#lib/library/editor/TitleEditor.svelte';
+	import { leagueAdapter } from '#lib/library/editor/leagueAdapter.js';
 	import { showAdapter } from '#lib/library/editor/videoAdapter.js';
-	import {
-		AUTO_WANT,
-		SEASON_AUTO_WANT,
-		seasonLabel,
-		sortedSeasons,
-		unwantMessage
-	} from './episodes.js';
+	import ReleaseSearchCard from '#lib/sports/ReleaseSearchCard.svelte';
+	import { unwantMessage } from './episodes.js';
+	import { autoWant, seasonAutoWant, type ShowKind } from './kind.js';
 	import { list } from '#lib/media/fields.js';
 	import { act } from './act.js';
 
-	let { show }: { show: TvShow } = $props();
+	let { show, kind }: { show: TvShow; kind: ShowKind } = $props();
+	const tv = $derived(kind.id === 'tv');
+	const modes = $derived(autoWant(kind));
+	const seasonModes = $derived(seasonAutoWant(kind));
 
 	let busy = $state('');
 	let addSeason = $state(false);
@@ -30,13 +29,11 @@
 	let roots = $state<MediaRoot[] | null>(null);
 	let langs = $derived(show.preferred_languages?.join(', ') ?? '');
 
-	const seasons = $derived(sortedSeasons(show.seasons));
+	const seasons = $derived(kind.seasons(show.seasons));
 	const missing = $derived(
 		seasons.flatMap((s) => s.episodes ?? []).filter((e) => !e.is_in_library).length
 	);
-	const hasTmdb = $derived(
-		typeof show.identifiers?.tmdb_id === 'string' || typeof show.identifiers?.tmdb_id === 'number'
-	);
+	const matched = $derived(['string', 'number'].includes(typeof show.identifiers?.[kind.source]));
 
 	$effect(() => {
 		api
@@ -45,7 +42,7 @@
 			.catch(() => (profiles = null));
 		api
 			.listMediaRoots()
-			.then((r) => (roots = r.filter((x) => x.media_type === 'tv')))
+			.then((r) => (roots = r.filter((x) => x.media_type === kind.id)))
 			.catch(() => (roots = null));
 	});
 
@@ -65,7 +62,7 @@
 			'mode',
 			() => api.setTvShowAutoWant(show.id, mode),
 			'Saved',
-			'Could not change what this show wants'
+			`Could not change what this ${kind.show} wants`
 		);
 	}
 
@@ -84,26 +81,26 @@
 </script>
 
 <div class="grid">
-	<ManageCard title="Want this show">
+	<ManageCard title="Want this {kind.show}">
 		<select
 			class="select"
-			aria-label="Want this show"
+			aria-label="Want this {kind.show}"
 			value={show.auto_want_mode || 'none'}
 			disabled={busy === 'mode'}
 			onchange={(e) => setMode(e.currentTarget.value)}
 		>
-			{#each AUTO_WANT as m (m.id)}<option value={m.id}>{m.label}</option>{/each}
+			{#each modes as m (m.id)}<option value={m.id}>{m.label}</option>{/each}
 		</select>
 		<p class="muted small">
-			{AUTO_WANT.find((m) => m.id === (show.auto_want_mode || 'none'))?.help}
+			{modes.find((m) => m.id === (show.auto_want_mode || 'none'))?.help}
 		</p>
 	</ManageCard>
 
-	<ManageCard title="Wanted episodes">
+	<ManageCard title="Wanted {kind.episode}s">
 		<p class="muted small">
 			{missing
-				? `${missing} episode${missing === 1 ? ' is' : 's are'} not in your library.`
-				: 'Every episode is in your library.'}
+				? `${missing} ${kind.episode}${missing === 1 ? ' is' : 's are'} not in your library.`
+				: `Every ${kind.episode} is in your library.`}
 		</p>
 		<div class="btns">
 			<button
@@ -113,8 +110,8 @@
 					run(
 						'want',
 						() => api.wantAllMissing(show.id),
-						'Wanted every missing episode',
-						'Could not want missing episodes'
+						`Wanted every missing ${kind.episode}`,
+						`Could not want missing ${kind.episode}s`
 					)}
 			>
 				Want all missing
@@ -195,21 +192,21 @@
 		<ul class="seasons">
 			{#each seasons as s (s.id)}
 				<li>
-					<a href={route('/tv/seasons/[id]', { id: s.id })}>{seasonLabel(s)}</a>
+					<a href={kind.seasonHref(s.id)}>{kind.seasonLabel(s)}</a>
 					<select
 						class="select narrow"
-						aria-label="Auto-want for {seasonLabel(s)}"
+						aria-label="Auto-want for {kind.seasonLabel(s)}"
 						value={s.auto_want_mode || 'inherit'}
 						disabled={!!busy}
 						onchange={(e) =>
 							run(
 								'season',
 								() => api.setSeasonAutoWant(s.id, e.currentTarget.value),
-								`${seasonLabel(s)} auto-want updated`,
+								`${kind.seasonLabel(s)} auto-want updated`,
 								'Could not update the season'
 							)}
 					>
-						{#each SEASON_AUTO_WANT as m (m.id)}<option value={m.id}>{m.label}</option>{/each}
+						{#each seasonModes as m (m.id)}<option value={m.id}>{m.label}</option>{/each}
 					</select>
 				</li>
 			{/each}
@@ -219,39 +216,46 @@
 		</div>
 	</ManageCard>
 
-	<ManageCard title="Details and match">
+	{#if !tv}<ReleaseSearchCard league={show} />{/if}
+
+	<ManageCard title={tv ? 'Details and match' : 'Details'}>
 		<p class="muted small">
-			Fix the title, artwork and credits by hand, pull the latest from the metadata source, or point
-			the show at a different entry.
+			{tv
+				? 'Fix the title, artwork and credits by hand, pull the latest from the metadata source, or point the show at a different entry.'
+				: 'Fix the title and artwork by hand, or pull the latest from the metadata source.'}
 		</p>
 		<div class="btns">
 			<button
 				class="btn btn-quiet btn-sm"
-				disabled={!!busy || !hasTmdb}
-				title={hasTmdb ? undefined : 'This show is not matched yet'}
+				disabled={!!busy || !matched}
+				title={matched ? undefined : `This ${kind.show} is not matched yet`}
 				onclick={() =>
 					run(
 						'refresh',
-						() => api.refreshTvShowMetadata(show.id),
+						() => kind.refresh(show.id),
 						'Refreshing details',
 						'Could not refresh details'
 					)}
 			>
 				Refresh details
 			</button>
-			<button class="btn btn-quiet btn-sm" onclick={() => (matching = true)}>Fix match…</button>
+			{#if tv}
+				<button class="btn btn-quiet btn-sm" onclick={() => (matching = true)}>Fix match…</button>
+			{/if}
 			<button class="btn btn-quiet btn-sm" onclick={() => (editing = 'details')}>
 				Edit details…
 			</button>
-			<button class="btn btn-quiet btn-sm" onclick={() => (editing = 'people')}>
-				Cast and crew…
-			</button>
+			{#if tv}
+				<button class="btn btn-quiet btn-sm" onclick={() => (editing = 'people')}>
+					Cast and crew…
+				</button>
+			{/if}
 		</div>
 	</ManageCard>
 
 	<ManageCard title="Analysis">
 		<p class="muted small">
-			Re-reads tracks, chapters, loudness and intro and credits markers from every episode file.
+			Re-reads tracks, chapters, loudness and intro and credits markers from every {kind.episode} file.
 		</p>
 		<div class="btns">
 			<button
@@ -289,7 +293,7 @@
 		</div>
 	</ManageCard>
 
-	{#if auth.isAdmin}
+	{#if auth.isAdmin && tv}
 		<ManageCard title="Kids profiles">
 			<label class="row">
 				<span class="muted small">Who can see this on a kids profile</span>
@@ -335,18 +339,20 @@
 			/>
 		</label>
 		<p class="muted small">
-			Keeps the details, artwork and episode list as they are, for a show you have fixed by hand.
+			Keeps the details, artwork and {kind.episode} list as they are, for a {kind.show} you have fixed
+			by hand.
 		</p>
 	</ManageCard>
 </div>
 
 {#if addSeason}<SeasonDialog
+		{kind}
 		showId={show.id}
 		siblings={show.seasons}
 		onClose={() => (addSeason = false)}
 	/>{/if}
 {#if editing}<TitleEditor
-		adapter={showAdapter(show)}
+		adapter={tv ? showAdapter(show) : leagueAdapter(show)}
 		start={editing}
 		onClose={() => (editing = '')}
 	/>{/if}
@@ -357,14 +363,14 @@
 	/>{/if}
 {#if confirmUnwant}
 	<Confirm
-		title="Remove every episode from Wanted?"
-		message="Outstanding episodes of {show.title} stop being searched for. Episodes already in your library are not touched."
+		title="Remove every {kind.episode} from Wanted?"
+		message="{show.title} stops being searched for. What is already in your library is not touched."
 		confirmLabel="Remove from Wanted"
 		onCancel={() => (confirmUnwant = false)}
 		onConfirm={async () => {
 			const r = await api.unwantAll(show.id);
 			confirmUnwant = false;
-			toasts.show(unwantMessage(r, 'show'));
+			toasts.show(unwantMessage(r, kind.show, kind.episode));
 			await invalidateAll();
 		}}
 	/>

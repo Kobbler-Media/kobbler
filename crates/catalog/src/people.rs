@@ -228,6 +228,7 @@ pub async fn list_people(
         next_cursor,
         prev_cursor,
         total_count,
+        offset: None,
     }))
 }
 

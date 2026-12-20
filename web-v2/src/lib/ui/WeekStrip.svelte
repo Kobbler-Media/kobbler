@@ -1,83 +1,81 @@
 <script lang="ts">
-	import CalendarDays from '@lucide/svelte/icons/calendar-days';
 	import type { CalendarItem } from '#lib/api/types.js';
+	import { comingLabel } from '#lib/manage/calendar.js';
 	import { appLink } from '#lib/media/links.js';
+	import { episodeLabel } from '#lib/media/format.js';
 	import { link } from '#lib/shell/link.js';
+	import Art from './Art.svelte';
+	import EndTile from './EndTile.svelte';
+	import Rail from './Rail.svelte';
 
 	let { items }: { items: CalendarItem[] } = $props();
-	const day = (iso: string) => new Date(iso).toLocaleDateString('en-GB', { weekday: 'short' });
 </script>
 
-<nav class="week" aria-label="This week">
-	<a class="lead" href={link('/calendar')}><CalendarDays size={18} /> This week</a>
-	<ul>
-		{#each items.slice(0, 8) as c (c.id)}
-			<li>
-				<a href={appLink(c.link)}>
-					<strong>{c.title}</strong>{#if c.subtitle}<span class="sub">{c.subtitle}</span>{/if} · {day(
-						c.date
-					)}
-				</a>
-			</li>
+<div class="week">
+	<Rail title="This week">
+		{#each items as c (c.id)}
+			<a class="soon" href={appLink(c.link)}>
+				<span class="thumb"><Art src={c.image_url} seed={c.title} /></span>
+				<span class="text">
+					<span class="day">{comingLabel(c.date)}</span>
+					<strong>{c.title}</strong>
+					{#if c.subtitle}<span class="sub">{episodeLabel(c.subtitle)}</span>{/if}
+				</span>
+			</a>
 		{/each}
-	</ul>
-	<a class="all" href={link('/calendar')}>Calendar</a>
-</nav>
+		<EndTile href={link('/calendar')} label="Calendar" shape="fill" />
+	</Rail>
+</div>
 
 <style>
 	.week {
-		display: flex;
-		align-items: center;
-		gap: 16px;
-		margin: 20px var(--gutter) 0;
-		padding: 0 6px 0 16px;
-		height: 48px;
-		border-radius: var(--r3);
-		background: color-mix(in srgb, var(--bg) 55%, transparent);
-		border: 1px solid var(--line-soft);
-		font-size: var(--fs-sm);
-		overflow: hidden;
+		--soon-h: 96px;
 	}
-	.lead {
-		display: flex;
-		align-items: center;
-		gap: 8px;
-		color: var(--acc-cal);
-		font-weight: 650;
+	.soon {
 		flex: none;
-	}
-	ul {
-		flex: 1;
 		display: flex;
-		gap: 22px;
-		list-style: none;
-		margin: 0;
-		padding: 0;
+		align-items: center;
+		gap: 12px;
+		width: clamp(250px, 19vw, 320px);
+		height: var(--soon-h);
+		padding-right: 12px;
+		border-radius: var(--r2);
 		overflow: hidden;
-		white-space: nowrap;
-		mask-image: linear-gradient(to right, black 85%, transparent);
+		background: color-mix(in srgb, var(--bg) 62%, transparent);
+		scroll-snap-align: start;
+		transition: background 0.15s;
 	}
-	li a {
-		color: var(--text-md);
+	.soon:hover {
+		background: var(--elev2);
 	}
-	li a:hover {
-		color: var(--text-hi);
+	.thumb {
+		flex: none;
+		width: 64px;
+		height: 100%;
 	}
-	.sub {
-		margin-left: 6px;
+	.text {
+		display: flex;
+		flex-direction: column;
+		gap: 2px;
+		min-width: 0;
+	}
+	.day {
+		color: var(--acc-cal);
+		font-size: var(--fs-xs);
+		font-weight: 650;
 	}
 	strong {
-		color: var(--text-hi);
-		font-weight: 600;
+		font-size: var(--fs-md);
+		line-height: 1.25;
 	}
-	.all {
-		flex: none;
-		padding: 8px 12px;
-		color: var(--text-lo);
+	strong,
+	.sub {
+		white-space: nowrap;
+		overflow: hidden;
+		text-overflow: ellipsis;
 	}
-	@media (max-width: 700px) {
-		.all {
-			display: none;
-		}
+	.sub {
+		color: var(--text-md);
+		font-size: var(--fs-sm);
 	}
 </style>

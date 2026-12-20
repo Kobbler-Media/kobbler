@@ -1,8 +1,9 @@
 //! The "To sort" inbox: files a scan found that are not in the library and not
-//! skipped, and placing a run of them as consecutive episodes.
+//! skipped, and placing them as episodes.
 
 use serde_json::Value;
 use sqlx::{PgPool, Row};
+use time::OffsetDateTime;
 use uuid::Uuid;
 
 use crate::repositories::Result;
@@ -19,6 +20,8 @@ pub struct InboxRow {
     pub candidate: Option<Value>,
     pub candidate_count: i32,
     pub available: bool,
+    pub created_at: OffsetDateTime,
+    pub modified_at: Option<OffsetDateTime>,
 }
 
 pub async fn list(pool: &PgPool, media_root_id: Uuid, limit: i64) -> Result<(Vec<InboxRow>, i64)> {
@@ -29,7 +32,7 @@ pub async fn list(pool: &PgPool, media_root_id: Uuid, limit: i64) -> Result<(Vec
                CASE WHEN jsonb_typeof(match_candidates) = 'array' THEN match_candidates->0 END AS candidate,
                CASE WHEN jsonb_typeof(match_candidates) = 'array'
                     THEN jsonb_array_length(match_candidates) ELSE 0 END AS candidate_count,
-               available
+               available, created_at, file_mtime
         FROM media_root_files
         WHERE media_root_id = $1 AND match_status = ANY($2)
         ORDER BY file_path
@@ -60,6 +63,8 @@ pub async fn list(pool: &PgPool, media_root_id: Uuid, limit: i64) -> Result<(Vec
             candidate: r.get("candidate"),
             candidate_count: r.get("candidate_count"),
             available: r.get("available"),
+            created_at: r.get("created_at"),
+            modified_at: r.get("file_mtime"),
         })
         .collect();
     Ok((items, total))

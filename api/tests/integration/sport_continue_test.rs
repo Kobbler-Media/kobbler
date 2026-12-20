@@ -187,6 +187,28 @@ async fn an_event_in_progress_is_resumed() {
 async fn watchlisted_league_without_history_offers_the_newest_event() {
     let server = TestServer::start_api_only().await;
     let league = sport_league(&server).await;
+    watchlist(&server, &league).await;
+
+    let card = watch_next_card(&server)
+        .await
+        .expect("watchlisted league should be on Watch Next");
+    assert_eq!(card["media_id"], league.events[3].to_string());
+}
+
+/// Moves every aired event `days` further into the past.
+async fn age(server: &TestServer, league: &League, days: i32) {
+    sqlx::query(
+        "UPDATE tv_episodes SET air_date = air_date - $2::int
+         WHERE id = ANY($1) AND air_date < CURRENT_DATE",
+    )
+    .bind(&league.events)
+    .bind(days)
+    .execute(&server.pool)
+    .await
+    .unwrap();
+}
+
+async fn watchlist(server: &TestServer, league: &League) {
     server
         .admin_client()
         .post_json(
@@ -195,9 +217,130 @@ async fn watchlisted_league_without_history_offers_the_newest_event() {
         )
         .await
         .assert_status(StatusCode::NO_CONTENT);
+}
 
-    let card = watch_next_card(&server)
+#[tokio::test]
+async fn an_event_from_weeks_ago_is_not_up_next() {
+    let server = TestServer::start_api_only().await;
+    let league = sport_league(&server).await;
+    age(&server, &league, 30).await;
+
+    watchlist(&server, &league).await;
+    assert!(watch_next_card(&server).await.is_none(), "watchlisted");
+    put_state(&server, league.events[0], json!({ "watched": true })).await;
+    assert!(watch_next_card(&server).await.is_none(), "followed");
+
+    assert_eq!(
+        continue_episode(&server, league.show_id).await,
+        Some(league.events[3].to_string()),
+        "its own page still opens on the newest event"
+    );
+}
+
+#[tokio::test]
+async fn an_event_left_half_way_is_dropped_once_a_newer_one_is_watched() {
+    let server = TestServer::start_api_only().await;
+    let league = sport_league(&server).await;
+    put_state(
+        &server,
+        league.events[2],
+        json!({ "watched": false, "position_seconds": 600 }),
+    )
+    .await;
+    put_state(&server, league.events[3], json!({ "watched": true })).await;
+
+    assert_eq!(continue_episode(&server, league.show_id).await, None);
+    assert!(watch_next_card(&server).await.is_none());
+}
+
+async fn plays_after(server: &TestServer, event: Uuid) -> Option<String> {
+    let resp = server
+        .admin_client()
+        .get(&format!("/api/v1/admin/tv/episodes/{event}/next"))
+        .await;
+    resp.assert_success();
+    (resp.status != StatusCode::NO_CONTENT)
+        .then(|| {
+            resp.json::<Value>()["episode_id"]
+                .as_str()
+                .map(String::from)
+        })
+        .flatten()
+}
+
+#[tokio::test]
+async fn the_player_moves_on_to_recent_unwatched_events_only() {
+    let server = TestServer::start_api_only().await;
+    let league = sport_league(&server).await;
+    let [old, older_next, last_month, latest] = league.events[..4] else {
+        panic!("four aired events")
+    };
+
+    assert_eq!(
+        plays_after(&server, old).await,
+        Some(latest.to_string()),
+        "not the event after it, which is as old"
+    );
+    assert_eq!(
+        plays_after(&server, older_next).await,
+        Some(latest.to_string())
+    );
+    assert_eq!(
+        plays_after(&server, last_month).await,
+        Some(latest.to_string())
+    );
+    assert_eq!(plays_after(&server, latest).await, None);
+
+    put_state(&server, latest, json!({ "watched": true })).await;
+    assert_eq!(plays_after(&server, last_month).await, None, "seen already");
+}
+
+async fn upcoming(server: &TestServer) -> Vec<Value> {
+    let resp = server
+        .admin_client()
+        .get("/api/v1/admin/up-next/upcoming")
+        .await;
+    resp.assert_ok();
+    resp.json::<Value>()["items"].as_array().unwrap().clone()
+}
+
+#[tokio::test]
+async fn a_followed_leagues_next_event_is_coming_up() {
+    let server = TestServer::start_api_only().await;
+    let league = sport_league(&server).await;
+    assert!(upcoming(&server).await.is_empty(), "nobody follows it yet");
+
+    watchlist(&server, &league).await;
+    let items = upcoming(&server).await;
+    assert_eq!(items.len(), 1);
+    let next = league.events[4];
+    assert_eq!(items[0]["id"], next.to_string());
+    assert_eq!(items[0]["media_type"], "sport");
+    assert_eq!(items[0]["reason"], "watchlist");
+    assert_eq!(items[0]["subtitle"], "2 Event S2E3");
+    assert_eq!(items[0]["link"], format!("/sports/events/{next}"));
+
+    // Skipping rounds is normal in sport, so only what is newer than the last one seen
+    // counts as being behind.
+    put_state(&server, league.events[3], json!({ "watched": true })).await;
+    sqlx::query(
+        "UPDATE tv_watch_states SET watched_at = NOW() - INTERVAL '90 days',
+                updated_at = NOW() - INTERVAL '90 days'",
+    )
+    .execute(&server.pool)
+    .await
+    .unwrap();
+    age(&server, &league, 90).await;
+    let items = upcoming(&server).await;
+    assert_eq!(items[0]["reason"], "watching");
+
+    server
+        .admin_client()
+        .post_json(
+            "/api/v1/admin/up-next/dismiss",
+            &json!({ "media_type": "event", "media_id": next }),
+        )
         .await
-        .expect("watchlisted league should be on Watch Next");
-    assert_eq!(card["media_id"], league.events[3].to_string());
+        .assert_status(StatusCode::NO_CONTENT);
+    assert!(upcoming(&server).await.is_empty());
 }

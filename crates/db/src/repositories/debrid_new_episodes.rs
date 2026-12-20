@@ -21,7 +21,7 @@ pub struct Due {
 /// Debrid episodes Up Next is holding back for want of a download: each viewer's next
 /// episode of a show they had caught up on, out or about to be, and not yet on disk. A show
 /// leaves once Up Next would drop it anyway (14 days without a watch, unless it is a new
-/// season) or was dismissed, and an episode once it has been out `wait_days` with nothing
+/// season, or known only from Stremio history) or was dismissed, and an episode once it has been out `wait_days` with nothing
 /// usable.
 /// One whose last download ahead is still standing is left to it: see [`retry_due`].
 pub async fn due(pool: &PgPool, job_type: &str, wait_days: i32) -> Result<Vec<Due>> {
@@ -66,6 +66,12 @@ pub async fn due(pool: &PgPool, job_type: &str, wait_days: i32) -> Result<Vec<Du
           AND n.air_date >= n.last_watched_at::date
           AND n.air_date >= CURRENT_DATE - $1::int
           AND (n.last_watched_at >= NOW() - INTERVAL '14 days' OR n.new_season)
+          AND EXISTS (
+              SELECT 1 FROM tv_watch_states ws
+              JOIN tv_episodes te ON te.id = ws.episode_id
+              JOIN tv_seasons ts ON ts.id = te.season_id
+              WHERE ws.user_id = n.user_id AND ts.show_id = n.show_id AND ws.source <> 'stremio'
+          )
           AND NOT EXISTS (
               SELECT 1 FROM up_next_dismissals d
               WHERE d.user_id = n.user_id AND d.kind = 'show' AND d.target = n.show_id::text

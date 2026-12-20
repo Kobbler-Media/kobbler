@@ -2,6 +2,7 @@
 	import '@fontsource-variable/inter';
 	import '@fontsource-variable/inter-tight';
 	import '@koblibs/ui/styles/base.css';
+	import '../app.css';
 	import { onMount } from 'svelte';
 	import { asset } from '$app/paths';
 	import { page } from '$app/state';
@@ -10,6 +11,7 @@
 	import { auth } from '#lib/state/auth.svelte.js';
 	import { routePath } from '#lib/shell/active.js';
 	import { link } from '#lib/shell/link.js';
+	import { registerWorker } from '#lib/shell/worker.js';
 	import { Splash, Toaster } from '@koblibs/ui';
 
 	let { children } = $props();
@@ -17,7 +19,7 @@
 	const onLogin = $derived(routePath(page.route.id) === '/login');
 
 	onMount(() => {
-		void auth.refresh();
+		registerWorker();
 		// Some endpoints answer 401 for reasons other than a dead session (a wrong
 		// current password, a token Plex refused), so re-check before signing out.
 		setUnauthorizedHandler(() => {

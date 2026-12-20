@@ -1,8 +1,4 @@
-import { listPeople } from '#lib/api/index.js';
-import { must } from '#lib/api/load.js';
-import { PAGE_SIZE } from '#lib/library/movieList.js';
+import { loadList } from '#lib/library/list/section.js';
+import { people } from '#lib/library/peopleList.js';
 
-export async function load({ url }) {
-	const q = (url.searchParams.get('q') ?? '').trim();
-	return { q, page: await must(listPeople({ q: q || undefined, limit: PAGE_SIZE })) };
-}
+export const load = ({ url }) => loadList(people, url);

@@ -5,7 +5,8 @@
 		onchange,
 		label
 	}: {
-		options: { id: string; label: string; count?: number }[];
+		/** `partial` counts are only what has loaded so far, shown as "30+". */
+		options: { id: string; label: string; count?: number; partial?: boolean }[];
 		value: string;
 		onchange: (id: string) => void;
 		label: string;
@@ -15,7 +16,7 @@
 <div class="seg" role="group" aria-label={label}>
 	{#each options as o (o.id)}
 		<button type="button" aria-pressed={value === o.id} onclick={() => onchange(o.id)}>
-			{o.label}{#if o.count != null}<span class="n">{o.count}</span>{/if}
+			{o.label}{#if o.count != null}<span class="n">{o.count}{o.partial ? '+' : ''}</span>{/if}
 		</button>
 	{/each}
 </div>

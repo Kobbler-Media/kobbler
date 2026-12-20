@@ -3,7 +3,7 @@
 	import { ApiError } from '#lib/api/client.js';
 	import { addLivetvTuner, discoverLivetvTuners } from '#lib/api/livetv.js';
 	import type { LivetvDiscoveredTuner } from '#lib/api/types.js';
-	import { toasts, advanced, SettingRow } from '@koblibs/ui';
+	import { toasts, SettingRow } from '@koblibs/ui';
 	import { addErrorText, candidateMeta, candidateName, discoverySummary } from './tuners.js';
 
 	let searching = $state(false);
@@ -35,8 +35,7 @@
 			if (fromBox) url = '';
 			toasts.show(`Added ${t.friendly_name}. Scanning its channels.`);
 		} catch (e) {
-			if (fromBox && e instanceof ApiError && e.status === 400)
-				urlError = addErrorText(e.message, advanced.on);
+			if (fromBox && e instanceof ApiError && e.status === 400) urlError = addErrorText(e.message);
 			else toasts.error('Could not add the tuner', e);
 		} finally {
 			adding = null;

@@ -4,53 +4,47 @@
 	import Play from '@lucide/svelte/icons/play';
 	import Plus from '@lucide/svelte/icons/plus';
 	import Check from '@lucide/svelte/icons/check';
-	import Ellipsis from '@lucide/svelte/icons/ellipsis';
+	import Clapperboard from '@lucide/svelte/icons/clapperboard';
+	import Bookmark from '@lucide/svelte/icons/bookmark';
 	import * as api from '#lib/api/index.js';
-	import DetailHero from '#lib/ui/DetailHero.svelte';
-	import { Tabs, Menu, Confirm, StatusPill, toasts } from '@koblibs/ui';
+	import { Confirm, StatusPill, toasts } from '@koblibs/ui';
+	import FactGrid from '#lib/ui/FactGrid.svelte';
+	import { facts, longDate } from '#lib/ui/facts.js';
+	import MoreMenu from '#lib/ui/MoreMenu.svelte';
 	import PeopleRail from '#lib/ui/PeopleRail.svelte';
 	import Stars from '#lib/ui/Stars.svelte';
+	import TitlePage from '#lib/ui/TitlePage.svelte';
 	import MovieManage from '#lib/movie/MovieManage.svelte';
 	import ReleaseDialog from '#lib/acquire/ReleaseDialog.svelte';
 	import { auth } from '#lib/state/auth.svelte.js';
-	import { status } from '#lib/state/status.svelte.js';
+	import { canStream } from '#lib/library/streaming.js';
 	import { link, route } from '#lib/shell/link.js';
 	import { formatBytes, formatLeft, formatRuntime, joinMeta } from '#lib/media/format.js';
-	import { statusPill } from '#lib/media/status.js';
-	import { shell } from '#lib/state/shell.svelte.js';
-	import { onDestroy, untrack } from 'svelte';
+	import { isActivelyWanted, statusPill } from '#lib/media/status.js';
+	import { untrack } from 'svelte';
 
 	let { data } = $props();
 	const m = $derived(data.movie);
 
-	shell.overArt = true;
-	shell.solidAfter = 120;
-	onDestroy(() => shell.reset());
-
 	let tab = $state('overview');
-	let menuOpen = $state(false);
 	let confirmDelete = $state(false);
 	let releases = $state(false);
-	let tint = $state<string>();
 
 	// A new movie id is a new page: reset per-movie UI state. Track the id
 	// string, not the movie object, which is replaced after every write.
 	const movieId = $derived(data.movie.id);
-	$effect(() => {
+	$effect.pre(() => {
 		void movieId;
 		untrack(() => {
 			tab = page.url.searchParams.get('tab') ?? 'overview';
-			menuOpen = confirmDelete = releases = false;
-			tint = undefined;
+			confirmDelete = releases = false;
 		});
 	});
 
 	const playable = $derived(data.files.some((f) => f.available));
 	// Without a file the movie can still play from the debrid service, through kobload.
 	const watchable = $derived(
-		playable ||
-			(!!status.stats?.kobload_configured &&
-				!(m.release_date && Date.parse(m.release_date) > Date.now()))
+		playable || (canStream() && !(m.release_date && Date.parse(m.release_date) > Date.now()))
 	);
 	const watchHref = (from?: number) =>
 		route(
@@ -72,7 +66,8 @@
 	const progress = $derived(resumeLeft && runtimeS ? (position / runtimeS) * 100 : null);
 	const watched = $derived(data.watch?.watched ?? m.watched ?? false);
 	const pill = $derived(m.is_in_library ? null : statusPill(false, m.want_status));
-	const trailer = $derived(data.extras.find((e) => e.kind === 'trailer'));
+	const wanted = $derived(isActivelyWanted(m.want_status));
+	const canWant = $derived(auth.canManage && !m.is_in_library && m.want_status !== 'ingesting');
 	const director = $derived(m.crew?.filter((c) => c.job === 'Director') ?? []);
 	const writers = $derived(m.crew?.filter((c) => c.department === 'Writing').slice(0, 3) ?? []);
 	const quality = $derived(data.files.find((f) => f.available)?.quality);
@@ -112,6 +107,17 @@
 		}
 	}
 
+	async function toggleWant() {
+		try {
+			if (wanted) await api.unwantMovie(m.id);
+			else await api.wantMovie(m.id);
+			toasts.show(wanted ? 'Removed from Wanted' : 'Added to Wanted');
+			await invalidateAll();
+		} catch (e) {
+			toasts.error('Could not update Wanted', e);
+		}
+	}
+
 	async function refresh() {
 		try {
 			await api.refreshMovieMetadata(m.id);
@@ -122,141 +128,122 @@
 	}
 
 	const playHref = $derived(route('/play/[kind]/[id]', { kind: 'movie', id: m.id }));
+	const people = (xs: { person_id: string; person_name: string }[]) =>
+		xs.map((p) => ({ text: p.person_name, href: route('/people/[id]', { id: p.person_id }) }));
 </script>
 
 <svelte:head><title>{m.title} · kobbler</title></svelte:head>
 
-<div class="detail" style:--gutter="clamp(16px, 3vw, 48px)">
-	<DetailHero
-		title={m.title}
-		backdrop={m.backdrop_url}
-		poster={m.poster_url}
-		logo={m.logo_url}
-		back={{ label: 'Movies', href: link('/movies') }}
-		facts={joinMeta(
+<TitlePage
+	hero={{
+		title: m.title,
+		backdrop: m.backdrop_url,
+		poster: m.poster_url,
+		logo: m.logo_url,
+		back: { label: 'Movies', href: link('/movies') },
+		facts: joinMeta(
 			m.year,
 			m.content_rating,
 			formatRuntime(m.runtime),
-			m.genres.slice(0, 3).join(', '),
+			m.genres?.slice(0, 3).join(', '),
 			quality?.split(' ')[0]
-		)}
-		overview={m.description}
-		{progress}
-		bind:tint
-	>
-		{#snippet rating()}<Stars
-				inline
-				community={m.rating}
-				scale={10}
-				count={m.rating_count}
-				mine={data.watch?.rating}
-				onrate={rate}
-			/>{/snippet}
-		{#snippet pills()}
-			{#if pill}<StatusPill {...pill} />{/if}
-			{#if watched}<span class="pill"><Check size={13} /> Watched</span>{/if}
-		{/snippet}
-		{#snippet actions()}
-			{#if watchable}
-				<a class="btn btn-primary big" href={watchHref(resumeLeft ? undefined : 0)}>
-					<Play size={18} fill="currentColor" />
-					{resumeLeft ? `Resume · ${resumeLeft}` : 'Play'}
-				</a>
-			{:else if trailer}
-				<a class="btn btn-primary big" href={extraHref(trailer)}>
-					<Play size={18} fill="currentColor" /> Watch trailer
-				</a>
-			{:else if auth.canManage && !pill}
-				<button class="btn btn-primary big" onclick={() => (releases = true)}>Find a copy</button>
-			{/if}
-			<button class="btn btn-ghost big" onclick={toggleWatchlist} aria-pressed={!!m.in_watchlist}>
-				{#if m.in_watchlist}<Check size={18} /> On your watchlist{:else}<Plus size={18} /> Watchlist{/if}
+		),
+		overview: m.description,
+		progress
+	}}
+	{tabs}
+	bind:tab
+	label="Movie sections"
+>
+	{#snippet rating()}
+		<Stars
+			inline
+			community={m.rating}
+			scale={10}
+			count={m.rating_count}
+			mine={data.watch?.rating}
+			onrate={rate}
+		/>
+	{/snippet}
+	{#snippet pills()}
+		{#if pill}<StatusPill {...pill} />{/if}
+		{#if watched}<span class="pill"><Check size={13} /> Watched</span>{/if}
+	{/snippet}
+	{#snippet actions()}
+		{#if watchable}
+			<a class="btn btn-primary" href={watchHref(resumeLeft ? undefined : 0)}>
+				<Play size={18} fill="currentColor" />
+				{resumeLeft ? `Resume · ${resumeLeft}` : 'Play'}
+			</a>
+		{/if}
+		{#if canWant}
+			<button
+				class="btn {watchable || wanted ? 'btn-ghost' : 'btn-primary'}"
+				aria-pressed={wanted}
+				onclick={toggleWant}
+			>
+				<Bookmark size={18} fill={wanted ? 'currentColor' : 'none'} />
+				{wanted ? 'Wanted' : 'Want'}
 			</button>
-			<div class="more">
-				<button
-					class="icon-btn ringed big-icon"
-					aria-label="More actions"
-					aria-haspopup="menu"
-					aria-expanded={menuOpen}
-					onclick={() => (menuOpen = !menuOpen)}
-				>
-					<Ellipsis size={22} />
-				</button>
-				<Menu open={menuOpen} onClose={() => (menuOpen = false)} label="More actions" align="start">
-					{#if watchable && resumeLeft}
-						<a role="menuitem" href={watchHref(0)}>Play from the beginning</a>
-					{/if}
-					<button role="menuitem" onclick={() => setWatched(!watched)}>
-						{watched ? 'Mark as unwatched' : 'Mark as watched'}
+		{/if}
+		{#await data.extras then extras}
+			{@const trailer = extras.find((x) => x.kind === 'trailer')}
+			{#if trailer}
+				<a class="btn btn-ghost" href={extraHref(trailer)}><Clapperboard size={18} /> Trailer</a>
+			{/if}
+		{/await}
+		<button class="btn btn-ghost" onclick={toggleWatchlist} aria-pressed={!!m.in_watchlist}>
+			{#if m.in_watchlist}<Check size={18} /> On your watchlist{:else}<Plus size={18} /> Watchlist{/if}
+		</button>
+		<MoreMenu>
+			{#if watchable && resumeLeft}
+				<a role="menuitem" href={watchHref(0)}>Play from the beginning</a>
+			{/if}
+			<button role="menuitem" onclick={() => setWatched(!watched)}>
+				{watched ? 'Mark as unwatched' : 'Mark as watched'}
+			</button>
+			{#if auth.canManage}
+				<hr />
+				<button role="menuitem" onclick={() => (releases = true)}>Search releases…</button>
+				<button role="menuitem" onclick={refresh}>Refresh metadata</button>
+				<button role="menuitem" onclick={() => (tab = 'manage')}>Manage files and access</button>
+				{#if auth.isAdmin}
+					<hr />
+					<button role="menuitem" class="danger" onclick={() => (confirmDelete = true)}>
+						Delete from library…
 					</button>
-					{#if auth.canManage}
-						<hr />
-						<button role="menuitem" onclick={() => (releases = true)}>Search releases…</button>
-						<button role="menuitem" onclick={refresh}>Refresh metadata</button>
-						<button role="menuitem" onclick={() => (tab = 'manage')}>
-							Manage files and access
-						</button>
-						{#if auth.isAdmin}
-							<hr />
-							<button role="menuitem" class="danger" onclick={() => (confirmDelete = true)}>
-								Delete from library…
-							</button>
-						{/if}
-					{/if}
-				</Menu>
-			</div>
-		{/snippet}
-	</DetailHero>
+				{/if}
+			{/if}
+		</MoreMenu>
+	{/snippet}
 
-	<Tabs {tabs} bind:value={tab} label="Movie sections" />
-
-	<div class="panel" role="tabpanel" id="panel-{tab}" aria-labelledby="tab-{tab}">
-		{#if tab === 'overview'}
-			<div class="overview">
-				<div class="facts-col">
-					<dl>
-						{#if director.length}<dt>Directed by</dt>
-							<dd>
-								{#each director as d, i (d.person_id)}{#if i},
-									{/if}<a href={route('/people/[id]', { id: d.person_id })}>
-										{d.person_name}
-									</a>{/each}
-							</dd>{/if}
-						{#if writers.length}<dt>Written by</dt>
-							<dd>
-								{#each writers as d, i (d.person_id + d.job)}{#if i},
-									{/if}<a href={route('/people/[id]', { id: d.person_id })}>
-										{d.person_name}
-									</a>{/each}
-							</dd>{/if}
-						{#if m.release_date}<dt>Released</dt>
-							<dd>
-								{new Date(m.release_date).toLocaleDateString('en-GB', {
-									day: 'numeric',
-									month: 'long',
-									year: 'numeric'
-								})}
-							</dd>{/if}
-						{#if m.genres.length}<dt>Genres</dt>
-							<dd>{m.genres.join(', ')}</dd>{/if}
-						{#if m.original_title && m.original_title !== m.title}<dt>Original title</dt>
-							<dd>{m.original_title}</dd>{/if}
-					</dl>
-				</div>
-			</div>
-			<PeopleRail
-				people={(m.cast ?? []).map((c) => ({
-					id: c.person_id,
-					name: c.person_name,
-					role: c.character_name,
-					image: c.person_image_url
-				}))}
+	{#if tab === 'overview'}
+		<div class="pad">
+			<FactGrid
+				text={m.description}
+				facts={facts(
+					['Directed by', people(director)],
+					['Written by', people(writers)],
+					['Released', longDate(m.release_date)],
+					['Genres', m.genres?.join(', ')],
+					['Original title', m.original_title !== m.title && m.original_title]
+				)}
 			/>
-			{#if data.extras.length}
-				<section class="extras">
+		</div>
+		<PeopleRail
+			people={(m.cast ?? []).map((c) => ({
+				id: c.person_id,
+				name: c.person_name,
+				role: c.character_name,
+				image: c.person_image_url
+			}))}
+		/>
+		{#await data.extras then extras}
+			{#if extras.length}
+				<section class="pad extras">
 					<h2>Extras</h2>
 					<ul>
-						{#each data.extras as x (x.file_id + x.disc_playlist)}
+						{#each extras as x (x.file_id + x.disc_playlist)}
 							<li>
 								<a href={extraHref(x)}>
 									<Play size={16} />
@@ -277,34 +264,34 @@
 					</ul>
 				</section>
 			{/if}
-		{:else if tab === 'versions'}
-			<ul class="versions">
-				{#each data.files as f (f.id)}
-					<li>
-						<div>
-							<strong>{f.quality ?? f.format.toUpperCase()}</strong>
-							<span class="muted">
-								{joinMeta(
-									f.format.toUpperCase(),
-									formatBytes(f.file_size),
-									f.languages,
-									f.available ? null : 'unavailable'
-								)}
-							</span>
-						</div>
-						{#if f.available}
-							<a class="btn btn-quiet btn-sm" href={playHref + `?file=${f.id}`}>
-								<Play size={16} /> Play this version
-							</a>
-						{/if}
-					</li>
-				{/each}
-			</ul>
-		{:else if tab === 'manage' && auth.canManage}
-			<MovieManage movie={m} files={data.files} tracks={data.tracks} />
-		{/if}
-	</div>
-</div>
+		{/await}
+	{:else if tab === 'versions'}
+		<ul class="pad versions">
+			{#each data.files as f (f.id)}
+				<li>
+					<div>
+						<strong>{f.quality ?? f.format.toUpperCase()}</strong>
+						<span class="muted">
+							{joinMeta(
+								f.format.toUpperCase(),
+								formatBytes(f.file_size),
+								f.languages,
+								f.available ? null : 'unavailable'
+							)}
+						</span>
+					</div>
+					{#if f.available}
+						<a class="btn btn-quiet btn-sm" href={playHref + `?file=${f.id}`}>
+							<Play size={16} /> Play this version
+						</a>
+					{/if}
+				</li>
+			{/each}
+		</ul>
+	{:else if tab === 'manage' && auth.canManage}
+		<MovieManage movie={m} files={data.files} tracks={data.tracks} />
+	{/if}
+</TitlePage>
 
 {#if releases}
 	<ReleaseDialog
@@ -341,65 +328,22 @@
 {/if}
 
 <style>
-	.detail {
-		padding-bottom: 64px;
-	}
-	:global(.big) {
-		min-height: 48px;
-		padding: 0 24px;
-		font-size: var(--fs-lg);
-	}
-	.big-icon {
-		width: 48px;
-		height: 48px;
-	}
-	.more {
-		position: relative;
-	}
-	.panel {
-		padding-top: 28px;
-	}
-	.overview,
-	.extras,
-	.versions {
-		padding-inline: var(--gutter);
-	}
-	.overview {
-		display: grid;
-		gap: 24px;
-	}
-	dl {
-		display: grid;
-		grid-template-columns: max-content 1fr;
-		gap: 8px 24px;
-		margin: 20px 0 0;
-		max-width: 720px;
-	}
-	dt {
-		color: var(--text-lo);
-	}
-	dd {
-		margin: 0;
-	}
-	dd a:hover {
-		color: var(--action);
-	}
 	.extras {
 		margin-top: 32px;
 	}
-	.extras h2 {
+	h2 {
 		font-size: var(--fs-xl);
 		margin-bottom: 12px;
 	}
-	.extras ul,
-	.versions {
+	ul {
 		list-style: none;
-		padding: 0;
 		margin: 0;
-		display: flex;
-		flex-direction: column;
-		gap: 4px;
-		max-width: 760px;
+		display: grid;
+		grid-template-columns: repeat(auto-fill, minmax(min(100%, 420px), 1fr));
+		gap: 4px 16px;
+	}
+	.extras ul {
+		padding: 0;
 	}
 	.extras a {
 		display: flex;

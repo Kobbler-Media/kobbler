@@ -153,6 +153,12 @@ const CASES: &[Case] = &[
         preloads: true,
         ..BASE
     },
+    Case {
+        label: "sport: an event from months ago",
+        listed_in_days: &[Some(-120), Some(-110), Some(-100)],
+        sport: true,
+        ..BASE
+    },
 ];
 
 async fn show(server: &TestServer, case: &Case) -> Vec<Uuid> {

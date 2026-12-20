@@ -1,0 +1,40 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT rating, rating_count FROM tv_episodes WHERE id = $1",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "rating",
+        "type_info": "Float8",
+        "origin": {
+          "Table": {
+            "table": "tv_episodes",
+            "name": "rating"
+          }
+        }
+      },
+      {
+        "ordinal": 1,
+        "name": "rating_count",
+        "type_info": "Int4",
+        "origin": {
+          "Table": {
+            "table": "tv_episodes",
+            "name": "rating_count"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Uuid"
+      ]
+    },
+    "nullable": [
+      true,
+      true
+    ]
+  },
+  "hash": "bb786c87ecfaf640160b3b85aa3e99adffa028afbece8962b939db84b9b90774"
+}

@@ -1,6 +1,4 @@
-import { getShelves } from '#lib/api/index.js';
-import { must } from '#lib/api/load.js';
+import { loadList } from '#lib/library/list/section.js';
+import { shelves } from '#lib/books/collections.js';
 
-export async function load() {
-	return { shelves: (await must(getShelves(undefined, 200))).items };
-}
+export const load = ({ url }) => loadList(shelves, url);

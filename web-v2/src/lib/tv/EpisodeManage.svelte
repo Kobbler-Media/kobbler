@@ -14,32 +14,33 @@
 	import { route } from '#lib/shell/link.js';
 	import SubtitleTracks from '#lib/media/SubtitleTracks.svelte';
 	import { isActivelyWanted, statusPill } from '#lib/media/status.js';
-	import EpisodeDialog from './EpisodeDialog.svelte';
 	import MoveFileDialog from './MoveFileDialog.svelte';
 	import SubtitleDialog from './SubtitleDialog.svelte';
-	import ArtUpload from '#lib/ui/ArtUpload.svelte';
-	import { episodeCode } from './episodes.js';
+	import type { ShowKind } from './kind.js';
 	import { releaseQuery } from './files.js';
 	import FileCopy from '#lib/media/FileCopy.svelte';
 	import { act } from './act.js';
 
 	let {
+		kind,
 		episode: e,
 		season,
 		show,
 		files,
-		tracks
+		tracks,
+		onedit
 	}: {
+		kind: ShowKind;
 		episode: TvEpisode;
 		season: TvSeason;
 		show: TvShow;
 		files: TvEpisodeFile[];
-		tracks: TracksResponse | null;
+		tracks: Promise<TracksResponse | null>;
+		onedit: () => void;
 	} = $props();
 
 	let busy = $state('');
 	let releases = $state(false);
-	let editing = $state(false);
 	let subs = $state(false);
 	let moving = $state<TvEpisodeFile | null>(null);
 	let deleting = $state<TvEpisodeFile | null>(null);
@@ -47,10 +48,10 @@
 	let confirmReject = $state(false);
 	let confirmDelete = $state(false);
 
-	const code = $derived(episodeCode(season, e));
+	const code = $derived(kind.ref(season, e));
 	const pill = $derived(statusPill(e.is_in_library, e.want_status));
 	const wanted = $derived(isActivelyWanted(e.want_status));
-	const playHref = $derived(route('/play/[kind]/[id]', { kind: 'episode', id: e.id }));
+	const playHref = $derived(route('/play/[kind]/[id]', { kind: kind.episode, id: e.id }));
 
 	async function run<T>(key: string, fn: () => Promise<T>, done: string, failed: string) {
 		busy = key;
@@ -139,7 +140,7 @@
 
 	{#if files.length}
 		<ManageCard title="Subtitles">
-			<SubtitleTracks {tracks} />
+			{#await tracks then t}<SubtitleTracks tracks={t} />{/await}
 			<div class="btns">
 				<button class="btn btn-quiet btn-sm" onclick={() => (subs = true)}>Find subtitles…</button>
 			</div>
@@ -147,16 +148,13 @@
 	{/if}
 
 	<ManageCard title="Details">
-		<div class="still">
-			<ArtUpload
-				label="Still"
-				current={e.still_url}
-				ratio="16 / 9"
-				upload={(f) => api.uploadEpisodeStill(e.id, f)}
-			/>
-		</div>
+		<p class="muted small">
+			{kind.id === 'tv'
+				? 'Fix the title, date, text and still by hand, or fill them from a source.'
+				: 'Fix the title, date, text and still by hand.'}
+		</p>
 		<div class="btns">
-			<button class="btn btn-quiet btn-sm" onclick={() => (editing = true)}>Edit episode…</button>
+			<button class="btn btn-quiet btn-sm" onclick={onedit}>Edit {kind.episode}…</button>
 		</div>
 	</ManageCard>
 
@@ -165,7 +163,7 @@
 			<p class="muted small">Removes {code} from the season, with its file.</p>
 			<div class="btns">
 				<button class="btn btn-quiet btn-sm danger-text" onclick={() => (confirmDelete = true)}>
-					Delete episode…
+					Delete {kind.episode}…
 				</button>
 			</div>
 		</ManageCard>
@@ -174,8 +172,10 @@
 
 {#if releases}
 	<ReleaseDialog
-		entityTitle={releaseQuery(show.title, season.season_identifier, e.episode_identifier)}
-		scopeLabel="TV"
+		entityTitle={kind.id === 'tv'
+			? releaseQuery(show.title, season.season_identifier, e.episode_identifier)
+			: `${show.title} ${kind.episodeName(e)}`}
+		scopeLabel={kind.id === 'tv' ? 'TV' : 'sport'}
 		searchFn={(q, scope) => api.searchEpisodeReleases(e.id, q, scope)}
 		smartSearchFn={() => api.searchEpisodeReleases(e.id)}
 		queueFn={async (r, source) => {
@@ -191,13 +191,9 @@
 		onClose={() => (releases = false)}
 	/>
 {/if}
-{#if editing}<EpisodeDialog
-		seasonId={season.id}
-		episode={e}
-		onClose={() => (editing = false)}
-	/>{/if}
 {#if subs}<SubtitleDialog episodeId={e.id} {files} onClose={() => (subs = false)} />{/if}
 {#if moving}<MoveFileDialog
+		{kind}
 		episode={e}
 		file={moving}
 		{season}
@@ -251,13 +247,13 @@
 {#if confirmDelete}
 	<Confirm
 		title="Delete {code}?"
-		message="The episode and its file are removed from the library. This can't be undone."
-		confirmLabel="Delete episode"
+		message="The {kind.episode} and its file are removed from the library. This can't be undone."
+		confirmLabel="Delete {kind.episode}"
 		onCancel={() => (confirmDelete = false)}
 		onConfirm={async () => {
 			await api.deleteEpisode(e.id);
 			toasts.show(`Deleted ${code}`);
-			await goto(route('/tv/seasons/[id]', { id: season.id }));
+			await goto(kind.showHref(show.id, { season: season.season_identifier }));
 		}}
 	/>
 {/if}
@@ -295,10 +291,6 @@
 	}
 	.small {
 		font-size: var(--fs-sm);
-	}
-	.still {
-		max-width: 280px;
-		margin-bottom: 8px;
 	}
 	.danger-text {
 		color: var(--err);

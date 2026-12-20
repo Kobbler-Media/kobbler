@@ -37,12 +37,14 @@ async fn titles_around(
         .await;
     resp.assert_ok();
     let json: Value = resp.json();
-    json["items"]
-        .as_array()
-        .unwrap()
-        .iter()
-        .map(|i| i["title"].as_str().unwrap().to_string())
-        .collect()
+    let titles = titles_of(&json);
+    assert_eq!(json["total_count"], TITLES.len(), "{list_path}");
+    assert_eq!(
+        json["offset"].as_u64().map(|o| TITLES[o as usize]),
+        titles.first().map(String::as_str),
+        "{list_path}"
+    );
+    titles
 }
 
 async fn assert_around_windows(server: &TestServer, create_path: &str, list_path: &str) {

@@ -1,10 +1,10 @@
 //! The alphabet bar's letters, straight from the database.
 //!
-//! The bars are normally served from the search index, which knows each item's letter as
-//! a facet. When that is unavailable the bar used to return 500 and simply vanish from
-//! every library page, so this is the same answer computed from the table itself.
+//! Not from the search index: the bar has to honour every filter the list does, and a list
+//! page must not lose its alphabet when search is down.
 
-use sqlx::{Executor, Postgres, Row};
+use sqlx::postgres::PgArguments;
+use sqlx::{Arguments, Executor, Postgres, Row};
 use uuid::Uuid;
 
 /// The letters that have at least one row in `from` matching `where_clause`, with `#` last
@@ -25,6 +25,23 @@ pub async fn available_letters<'e, E>(
 where
     E: Executor<'e, Database = Postgres>,
 {
+    let mut args = PgArguments::default();
+    for param in params {
+        args.add(param).map_err(sqlx::Error::Encode)?;
+    }
+    letters_with(exec, from, where_clause, args).await
+}
+
+/// [`available_letters`] for a caller that binds its own values.
+pub(super) async fn letters_with<'e, E>(
+    exec: E,
+    from: &'static str,
+    where_clause: &str,
+    args: PgArguments,
+) -> Result<Vec<String>, sqlx::Error>
+where
+    E: Executor<'e, Database = Postgres>,
+{
     // The ordering is a level up because `ORDER BY letter = '#'` is an expression over an
     // output column, which a SELECT DISTINCT will not accept beside the column itself.
     let sql = format!(
@@ -39,12 +56,9 @@ where
         letter = LETTER_EXPR,
     );
 
-    let mut query = sqlx::query(sqlx::AssertSqlSafe(sql));
-    for param in params {
-        query = query.bind(param);
-    }
-    let rows = query.fetch_all(exec).await?;
-    Ok(rows.iter().map(|r| r.get("letter")).collect())
+    sqlx::query_scalar_with(sqlx::AssertSqlSafe(sql), args)
+        .fetch_all(exec)
+        .await
 }
 
 /// The `(id, title)` of the first row in sort order under `letter` (A-Z or `#`), with the

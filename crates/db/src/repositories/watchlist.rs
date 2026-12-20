@@ -96,6 +96,8 @@ pub struct WatchlistMembershipRow {
     pub title: String,
     pub subtitle: Option<String>,
     pub images: serde_json::Value,
+    /// "tv" or "sport" for a show.
+    pub content_category: Option<String>,
     pub added_at: OffsetDateTime,
 }
 
@@ -118,6 +120,7 @@ where
             tshow.title AS "title!",
             NULL::text AS subtitle,
             tshow.images AS "images!: serde_json::Value",
+            tshow.content_category AS "content_category?",
             w.added_at AS "added_at!"
         FROM watchlist_items w
         JOIN tv_shows tshow ON tshow.id = w.media_id
@@ -131,12 +134,13 @@ where
             m.title AS "title!",
             m.year::text AS subtitle,
             m.images AS "images!: serde_json::Value",
+            NULL,
             w.added_at AS "added_at!"
         FROM watchlist_items w
         JOIN movies m ON m.id = w.media_id
         WHERE w.user_id = $1 AND w.media_type = 'movie'
 
-        ORDER BY 6 DESC
+        ORDER BY 7 DESC
         "#,
         user_id,
     )

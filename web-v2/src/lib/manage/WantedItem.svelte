@@ -1,7 +1,7 @@
 <script lang="ts">
 	import type { Snippet } from 'svelte';
-	import Check from '@lucide/svelte/icons/check';
 	import Art from '#lib/ui/Art.svelte';
+	import SelectDot from '#lib/ui/SelectDot.svelte';
 	import { StatusPill, longpress, type Tone } from '@koblibs/ui';
 	import { statusLabel, type WantedRow } from './wanted.js';
 	import { ago } from './time.js';
@@ -11,15 +11,14 @@
 		selecting,
 		picked,
 		onToggle,
-		onLongPress,
 		actions,
 		children
 	}: {
 		row: WantedRow;
+		/** Something in the list is selected, so a tap anywhere on a row picks it. */
 		selecting: boolean;
 		picked: boolean;
-		onToggle: () => void;
-		onLongPress: () => void;
+		onToggle: (shift: boolean) => void;
 		actions?: Snippet;
 		children?: Snippet;
 	} = $props();
@@ -33,22 +32,19 @@
 					? 'bad'
 					: 'quiet'
 	);
-	const detail = $derived(row.download?.line || (row.updated ? `Updated ${ago(row.updated)}` : ''));
 </script>
 
-<li class="item" class:picked use:longpress={onLongPress}>
+<li class="item selectable" class:picked use:longpress={() => onToggle(false)}>
 	{#if selecting}
 		<button
 			type="button"
 			class="hit"
-			aria-pressed={picked}
-			aria-label="Select {row.title}"
-			onclick={onToggle}
+			tabindex="-1"
+			aria-hidden="true"
+			onclick={(e) => onToggle(e.shiftKey)}
 		></button>
-		<span class="box" aria-hidden="true">
-			{#if picked}<Check size={16} strokeWidth={3.5} />{/if}
-		</span>
 	{/if}
+	<SelectDot checked={picked} active={selecting} label={row.title} ontoggle={onToggle} />
 	<span class="thumb"><Art src={row.art} alt="" seed={row.title} /></span>
 	<div class="main">
 		{#if row.href && !selecting}<a class="title" href={row.href}>{row.title}</a>{:else}<span
@@ -63,7 +59,11 @@
 		{#if row.download?.pct != null}
 			<span class="bar" aria-hidden="true"><span style:width="{row.download.pct}%"></span></span>
 		{/if}
-		{#if detail}<span class="detail">{detail}</span>{/if}
+		{#if row.download?.line}
+			<span class="detail">{row.download.line}</span>
+		{:else if row.updated}
+			<span class="detail when">Updated {ago(row.updated)}</span>
+		{/if}
 	</div>
 	{#if actions && !selecting}<div class="acts">{@render actions()}</div>{/if}
 	{#if children}<div class="extra">{@render children()}</div>{/if}
@@ -73,8 +73,8 @@
 	.item {
 		position: relative;
 		display: grid;
-		grid-template-columns: auto 40px minmax(0, 1fr) minmax(180px, 240px) auto;
-		grid-template-areas: 'box art main status acts' '. . extra extra extra';
+		grid-template-columns: 40px minmax(0, 1fr) minmax(180px, 240px) auto;
+		grid-template-areas: 'art main status acts' '. extra extra extra';
 		align-items: center;
 		gap: 4px 16px;
 		min-height: 84px;
@@ -95,19 +95,10 @@
 		width: 100%;
 		border-radius: 0;
 	}
-	.box {
-		grid-area: box;
-		display: grid;
-		place-items: center;
-		width: 24px;
-		height: 24px;
-		border-radius: var(--r1);
-		border: 2px solid var(--text-lo);
-		color: var(--on-action);
-	}
-	.picked .box {
-		background: var(--action);
-		border-color: var(--action);
+	/* Centred on the cover. */
+	.item > :global(.dot) {
+		top: 20px;
+		left: 14px;
 	}
 	.thumb {
 		grid-area: art;
@@ -176,13 +167,36 @@
 	}
 	@media (max-width: 699px) {
 		.item {
-			grid-template-columns: auto 40px minmax(0, 1fr) auto;
-			grid-template-areas: 'box art main acts' 'box art status status' '. . extra extra';
-			padding: 12px;
-			gap: 6px 12px;
+			grid-template-columns: 40px minmax(0, 1fr) auto;
+			grid-template-areas: 'art main acts' 'art status acts' '. extra extra';
+			padding: 10px 0;
+			gap: 4px 12px;
 		}
-		.title {
-			white-space: normal;
+		.item > :global(.dot) {
+			top: 18px;
+			left: -2px;
+		}
+		.main {
+			gap: 2px;
+		}
+		.status {
+			flex-direction: row;
+			flex-wrap: wrap;
+			align-items: center;
+			gap: 4px 8px;
+		}
+		.status > :global(:first-child) {
+			min-height: 0;
+			padding: 0;
+			border: 0;
+			background: none;
+			line-height: 18px;
+		}
+		.bar {
+			flex: 1 1 100%;
+		}
+		.when {
+			display: none;
 		}
 	}
 </style>

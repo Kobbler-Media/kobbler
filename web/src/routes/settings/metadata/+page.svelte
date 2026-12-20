@@ -75,9 +75,7 @@
     systemConfigSaving = true;
     try {
       const updates: SystemConfigUpdate = {
-        metadata_providers_enabled: systemConfig.metadata_providers_enabled,
-        book_title_suggestions_enabled: systemConfig.book_title_suggestions_enabled,
-        metadata_cache_days: systemConfig.metadata_cache_days
+        book_title_suggestions_enabled: systemConfig.book_title_suggestions_enabled
       };
       systemConfig = await updateSystemConfig(updates);
       showMessage('Global settings saved');
@@ -307,20 +305,6 @@
               <label class="checkbox-label">
                 <input
                   type="checkbox"
-                  data-field="metadata_providers_enabled"
-                  checked={systemConfig.metadata_providers_enabled}
-                  onchange={(e) => {
-                    if (systemConfig)
-                      systemConfig.metadata_providers_enabled = (
-                        e.target as HTMLInputElement
-                      ).checked;
-                  }}
-                />
-                Enable automatic metadata lookups
-              </label>
-              <label class="checkbox-label">
-                <input
-                  type="checkbox"
                   data-field="book_title_suggestions_enabled"
                   checked={systemConfig.book_title_suggestions_enabled}
                   onchange={(e) => {
@@ -336,21 +320,6 @@
                 Fetches Hardcover's 100,000 most-read books weekly, overnight, in about 100
                 requests. Needs a Hardcover API key.
               </span>
-              <label>
-                Cache Duration (days)
-                <input
-                  type="number"
-                  data-field="metadata_cache_days"
-                  min="0"
-                  value={systemConfig.metadata_cache_days}
-                  oninput={(e) => {
-                    if (systemConfig)
-                      systemConfig.metadata_cache_days =
-                        parseInt((e.target as HTMLInputElement).value) || 0;
-                  }}
-                />
-                <span class="field-hint">How long to cache metadata lookups</span>
-              </label>
             </div>
             <div class="provider-edit-actions">
               <button

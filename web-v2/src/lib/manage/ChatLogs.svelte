@@ -1,9 +1,10 @@
 <script lang="ts">
-	import { EmptyState, StatusPill, toasts } from '@koblibs/ui';
+	import { EmptyState, StatusPill } from '@koblibs/ui';
 	import * as api from '#lib/api/index.js';
 	import type { ChatLogsQuery, ChatLogsResponse, ChatTurnLogEntry } from '#lib/api/chat.js';
 	import type { UserSummary } from '#lib/api/types.js';
 	import Rows from './Rows.svelte';
+	import Endless from '#lib/ui/Endless.svelte';
 	import Row from './Row.svelte';
 	import ChatTurn from './ChatTurn.svelte';
 	import { setQuery } from './query.js';
@@ -17,10 +18,12 @@
 	}: { chat: ChatLogsResponse; users: UserSummary[]; filters: ChatLogsQuery } = $props();
 
 	let logs = $state<ChatTurnLogEntry[]>([]);
+	let ended = $state(false);
 	let open = $state<string | null>(null);
 	let q = $state('');
 	$effect(() => {
 		logs = chat.logs;
+		ended = chat.logs.length >= chat.total;
 		q = filters.q ?? '';
 	});
 
@@ -32,12 +35,9 @@
 	};
 
 	async function more() {
-		try {
-			const res = await api.getChatLogs({ ...filters, offset: logs.length });
-			logs = [...logs, ...res.logs];
-		} catch (e) {
-			toasts.error('Could not load more', e);
-		}
+		const res = await api.getChatLogs({ ...filters, offset: logs.length });
+		logs = [...logs, ...res.logs];
+		ended = !res.logs.length || logs.length >= res.total;
 	}
 
 	const STAGE: Record<string, string> = {
@@ -130,9 +130,7 @@
 			</Row>
 		{/each}
 	</Rows>
-	{#if logs.length < chat.total}<div class="more">
-			<button class="btn btn-quiet" onclick={more}>Load more</button>
-		</div>{/if}
+	<Endless {more} done={ended} />
 {/if}
 
 <style>
@@ -149,10 +147,5 @@
 	.count {
 		margin: 16px 0 8px;
 		font-size: var(--fs-sm);
-	}
-	.more {
-		display: flex;
-		justify-content: center;
-		margin-top: 20px;
 	}
 </style>

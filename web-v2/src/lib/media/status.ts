@@ -1,9 +1,16 @@
 import type { Tone } from '@koblibs/ui';
 
-const ACTIVE = new Set(['wanted', 'searching', 'downloading', 'watching']);
+/** The server's ACTIVE_WANT_STATUSES. 'pending' is a book merely discovered through its author. */
+const ACTIVE = new Set([
+	'wanted',
+	'searching',
+	'downloading',
+	'watching',
+	'ingesting',
+	'search_failed'
+]);
 
-/** wanted → searching → downloading → watching within a second of wanting, so a
- *  "remove from Wanted" control has to treat all of them as wanted. */
+/** Asked for and still being chased: it downloads once there is a copy. */
 export function isActivelyWanted(s: string | null | undefined): boolean {
 	return s != null && ACTIVE.has(s);
 }

@@ -1,92 +1,105 @@
-import type { TvShow } from '#lib/api/types.js';
-import type { Tile } from '#lib/media/tile.js';
+import {
+	getTvShowAvailableLetters,
+	getTvShowFacets,
+	getTvShowFirstByLetter,
+	getTvShows
+} from '#lib/api/index.js';
+import type { PaginatedResponse, TvShow } from '#lib/api/types.js';
+import { letterOf } from '@koblibs/ui';
+import type { PageRequest } from '#lib/library/list/endless.svelte.js';
+import type { ListSpec, ListState } from '#lib/library/list/query.js';
+import { toGenres, type Section } from '#lib/library/list/section.js';
+import { SCREEN_SORTS } from '#lib/library/list/sorts.js';
+import { sortMeta } from '#lib/library/list/usage.js';
 import { joinMeta } from '#lib/media/format.js';
-import { route } from '#lib/shell/link.js';
 import { isWanting } from '#lib/media/status.js';
+import type { Tile } from '#lib/media/tile.js';
+import { TV, type ShowKind } from './kind.js';
 
-export const FILTERS = [
-	{ id: 'all', label: 'All' },
-	{ id: 'wanting', label: 'Wanting' },
-	{ id: 'returning', label: 'Returning' },
-	{ id: 'ended', label: 'Ended' }
-] as const;
-export type Filter = (typeof FILTERS)[number]['id'];
+const spec: ListSpec = {
+	path: '/tv',
+	noun: ['show', 'shows'],
+	filters: [
+		{ id: 'all', label: 'All' },
+		{ id: 'library', label: 'In library' },
+		{ id: 'wanted', label: 'Wanted' },
+		{ id: 'returning', label: 'Returning' },
+		{ id: 'ended', label: 'Ended' }
+	],
+	sorts: [
+		{ id: 'title', label: 'A to Z' },
+		{ id: 'created_at', label: 'Recently added' },
+		{ id: 'next_airing', label: 'Next airing' },
+		...SCREEN_SORTS
+	],
+	genres: true
+};
 
-export const SORTS = [
-	{ id: 'title', label: 'A to Z', manage: false },
-	{ id: 'created_at', label: 'Recently added', manage: false },
-	{ id: 'next_airing', label: 'Next airing', manage: false },
-	{ id: 'watched_desc', label: 'Recently watched', manage: false },
-	{ id: 'watched_asc', label: 'Least recently watched', manage: false },
-	{ id: 'size_desc', label: 'Largest on disk', manage: true },
-	{ id: 'size_asc', label: 'Smallest on disk', manage: true },
-	{ id: 'file_date_desc', label: 'Newest files', manage: true },
-	{ id: 'file_date_asc', label: 'Oldest files', manage: true }
-] as const;
-export type Sort = (typeof SORTS)[number]['id'];
+const STATUS: Record<string, string> = { returning: 'continuing', ended: 'ended' };
 
-export interface ListState {
-	filter: Filter;
-	sort: Sort;
-	q: string;
-	genre: string;
-}
-
-export function parseListState(p: URLSearchParams): ListState {
-	const filter = FILTERS.find((f) => f.id === p.get('filter'))?.id ?? 'all';
-	const sort = SORTS.find((s) => s.id === p.get('sort'))?.id ?? 'title';
-	return { filter, sort, q: p.get('q')?.trim() ?? '', genre: p.get('genre') ?? '' };
-}
-
-/** URL query for a list state; defaults are left out so /tv stays bare. */
-export function listQuery(s: ListState): Record<string, string | undefined> {
+export function showFilters(s: ListState) {
 	return {
-		filter: s.filter === 'all' ? undefined : s.filter,
-		sort: s.sort === 'title' ? undefined : s.sort,
-		q: s.q || undefined,
+		is_in_library: s.filter === 'library' ? true : undefined,
+		wanted: s.filter === 'wanted' ? true : undefined,
+		status: STATUS[s.filter],
 		genre: s.genre || undefined
 	};
 }
 
-export function apiFilters(s: ListState): {
-	wanting?: boolean;
-	status?: string;
-	search?: string;
-	genre?: string;
-} {
+export function showParams(s: ListState, page: PageRequest) {
+	const { offset: _, ...rest } = page;
 	return {
-		wanting: s.filter === 'wanting' ? true : undefined,
-		status: s.filter === 'returning' ? 'continuing' : s.filter === 'ended' ? 'ended' : undefined,
+		...showFilters(s),
 		search: s.q || undefined,
-		genre: s.genre || undefined
-	};
-}
-
-export function apiParams(
-	s: ListState,
-	page: { cursor?: string; backward?: boolean; around?: string; limit?: number } = {}
-) {
-	return {
-		...apiFilters(s),
 		sort: s.sort === 'title' ? undefined : s.sort,
-		cursor: page.cursor,
-		direction: page.cursor ? (page.backward ? 'backward' : 'forward') : undefined,
-		around: page.around,
-		around_before: page.around ? 0 : undefined,
-		limit: page.limit ?? 60
+		...rest
 	};
 }
 
-/** Letter jumps use the backend's `around` window, which is always title-ordered. */
-export function canJump(s: ListState): boolean {
-	return s.sort === 'title' && !s.q;
+type Page = ReturnType<typeof showParams>;
+type Filters = ReturnType<typeof showFilters>;
+
+/** The library list of one kind of show, from that kind's endpoints. */
+export function showSection(
+	kind: ShowKind,
+	spec: ListSpec,
+	from: {
+		list: (p: Page) => Promise<PaginatedResponse<TvShow>>;
+		letters: (f: Filters) => Promise<string[]>;
+		firstByLetter: (letter: string, f: Filters) => Promise<{ id: string } | null>;
+	}
+): Section<TvShow> {
+	return {
+		spec,
+		fetch: (s, page) => from.list(showParams(s, page)),
+		tile: (show, s) => showTile(show, s.sort, kind),
+		seeks: (s) => s.sort === 'title' && !s.q,
+		letters: {
+			available: (s) => from.letters(showFilters(s)),
+			first: (s, letter) => from.firstByLetter(letter, showFilters(s)),
+			of: (show) => letterOf(show.title, show.sort_title)
+		}
+	};
 }
 
-export function showStatusLabel(status: string | null | undefined): string | undefined {
+export const shows: Section<TvShow> = {
+	...showSection(TV, spec, {
+		list: (p) => getTvShows(p),
+		letters: (f) => getTvShowAvailableLetters(f),
+		firstByLetter: (letter, f) => getTvShowFirstByLetter(letter, f)
+	}),
+	genres: async (s) =>
+		toGenres((await getTvShowFacets({ ...showFilters(s), search: s.q || undefined })).genres)
+};
+
+export function showStatusLabel(
+	status: string | null | undefined,
+	running = TV.running
+): string | undefined {
 	switch (status) {
 		case 'continuing':
 		case 'returning series':
-			return 'Returning';
+			return running;
 		case 'ended':
 			return 'Ended';
 		case 'canceled':
@@ -103,25 +116,37 @@ export function showStatusLabel(status: string | null | undefined): string | und
 
 /** "12 of 54 episodes" when part of a show is on disk; nothing when all or none is. */
 export function libraryCount(
-	show: Pick<TvShow, 'in_library_count' | 'aired_episode_count'>
+	show: Pick<TvShow, 'in_library_count' | 'aired_episode_count'>,
+	episode = 'episode'
 ): string | undefined {
 	const have = show.in_library_count ?? 0;
 	const aired = show.aired_episode_count ?? 0;
 	if (!have || !aired || have >= aired) return undefined;
-	return `${have} of ${aired} episodes`;
+	return `${have} of ${aired} ${episode}s`;
 }
 
-export function showTile(show: TvShow): Tile {
-	const have = show.in_library_count ?? 0;
+export function showStatus(
+	show: Pick<TvShow, 'in_library_count' | 'auto_want_mode' | 'streamed_at'>
+): Tile['status'] {
+	if (show.in_library_count) return 'library';
+	return isWanting(show.auto_want_mode) && !show.streamed_at ? 'wanted' : undefined;
+}
+
+export function showTile(show: TvShow, sort = 'title', kind = TV, now = new Date()): Tile {
 	return {
 		key: show.id,
-		href: route('/tv/[id]', { id: show.id }),
+		href: kind.showHref(show.id),
 		title: show.title,
-		meta: joinMeta(show.year, libraryCount(show) ?? showStatusLabel(show.status)),
+		meta:
+			sortMeta(show, sort, 'Watched', now) ??
+			joinMeta(
+				show.year,
+				libraryCount(show, kind.episode) ?? showStatusLabel(show.status, kind.running)
+			),
 		poster: show.poster_url,
 		backdrop: show.backdrop_url,
 		logo: show.logo_url,
-		status: have > 0 ? 'library' : isWanting(show.auto_want_mode) ? 'wanted' : undefined
+		status: showStatus(show)
 	};
 }
 
@@ -137,10 +162,4 @@ export function yearSpan(
 	return to && to !== from && (label === 'Ended' || label === 'Canceled')
 		? `${from}–${to}`
 		: String(from);
-}
-
-/** Merge a fetched page into the list without duplicates (a show can shift pages between fetches). */
-export function appendUnique<T extends { id: string }>(list: T[], more: T[]): T[] {
-	const seen = new Set(list.map((x) => x.id));
-	return [...list, ...more.filter((x) => !seen.has(x.id))];
 }

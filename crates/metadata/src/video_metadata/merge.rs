@@ -376,6 +376,8 @@ mod tests {
             provider_id: None,
             country: None,
             credits: None,
+            rating: None,
+            rating_count: None,
             sport: None,
         }
     }

@@ -568,11 +568,10 @@ async fn match_tv_files(
                     create_episode_file(pool, &file.file_path, file.file_fingerprint.as_deref())
                         .await
                 {
-                    match tv_episode_files::link_episodes(pool, ep_file_id, &episode_ids).await {
-                        Ok(replaced) => {
-                            kobbler_db::repositories::cleanup_replaced_files(&replaced).await
-                        }
-                        Err(e) => warn!(error = %e, "Failed to link episodes to file"),
+                    if let Err(e) =
+                        tv_episode_files::link_episodes(pool, ep_file_id, &episode_ids).await
+                    {
+                        warn!(error = %e, "Failed to link episodes to file");
                     }
                     enqueue_media_probe(pool, nats, ep_file_id, "episode").await;
                 }
@@ -745,12 +744,10 @@ async fn match_sport_files(
                         create_episode_file(pool, &file.file_path, file.file_fingerprint.as_deref())
                             .await
                     {
-                        match tv_episode_files::link_episodes(pool, ep_file_id, &[episode_id]).await
+                        if let Err(e) =
+                            tv_episode_files::link_episodes(pool, ep_file_id, &[episode_id]).await
                         {
-                            Ok(replaced) => {
-                                kobbler_db::repositories::cleanup_replaced_files(&replaced).await
-                            }
-                            Err(e) => warn!(error = %e, "Failed to link episode to file"),
+                            warn!(error = %e, "Failed to link episode to file");
                         }
                         enqueue_media_probe(pool, nats, ep_file_id, "episode").await;
                     }
@@ -2081,13 +2078,7 @@ async fn create_movie_file(
         overall_bitrate_kbps: None,
     };
     match movie_files::create_or_update(pool, input).await {
-        Ok(id) => {
-            let replaced = movie_files::delete_other_files_for_movie(pool, movie_id, id)
-                .await
-                .unwrap_or_default();
-            kobbler_db::repositories::cleanup_replaced_files(&replaced).await;
-            Some(id)
-        }
+        Ok(id) => Some(id),
         Err(e) => {
             trace!(movie_id = %movie_id, error = %e, "Failed to upsert movie file");
             None

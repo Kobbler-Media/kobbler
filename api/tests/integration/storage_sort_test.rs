@@ -57,6 +57,13 @@ async fn every_section_sorts_by_size_and_file_date() {
             ("file_date_desc", ["Alpha", "Charlie", "Bravo", "Delta"]),
             ("created_at", ["Delta", "Charlie", "Bravo", "Alpha"]),
             ("title", ["Alpha", "Bravo", "Charlie", "Delta"]),
+            ("title_desc", ["Delta", "Charlie", "Bravo", "Alpha"]),
+            ("created_at,title", ["Alpha", "Bravo", "Charlie", "Delta"]),
+            (
+                "created_at,title_desc",
+                ["Delta", "Charlie", "Bravo", "Alpha"],
+            ),
+            ("size_desc,title", ["Bravo", "Charlie", "Alpha", "Delta"]),
         ] {
             let items = walk(&server, kind, sort).await;
             assert_eq!(titles(&items), expected, "{kind:?} sort={sort}");

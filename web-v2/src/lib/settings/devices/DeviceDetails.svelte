@@ -2,7 +2,7 @@
 	import { invalidateAll } from '$app/navigation';
 	import { updateDevice } from '#lib/api/kobo.js';
 	import type { DeviceActivity, DeviceSummary, UserSummary } from '#lib/api/types.js';
-	import { toasts, advanced, SectionCard, SettingRow, Switch, errorText } from '@koblibs/ui';
+	import { toasts, SectionCard, SettingRow, Switch, errorText } from '@koblibs/ui';
 	import CopyField from './CopyField.svelte';
 	import {
 		deviceTypeLabel,
@@ -93,11 +93,10 @@
 			</div>
 		</SettingRow>
 	{/if}
-	{#if advanced.on && device.device_type === 'kobo'}
+	{#if device.device_type === 'kobo'}
 		<SettingRow
 			label="Kobo store address"
 			help="Store API this Kobo talks to for purchases. Overrides the server-wide one."
-			field="kobo_api_url"
 			error={storeError}
 			forId="store-url"
 		>
@@ -109,18 +108,14 @@
 				disabled={saving}
 				oninput={(e) => (storeUrl = e.currentTarget.value)}
 			/>
-			<button
-				class="btn btn-quiet btn-sm"
-				disabled={saving || storeUrl === null || storeUrl === (device.kobo_api_url ?? '')}
-				onclick={saveStoreUrl}
-			>
-				Save
-			</button>
+			{#if storeUrl !== null && storeUrl !== (device.kobo_api_url ?? '')}
+				<button class="btn btn-primary btn-sm" disabled={saving} onclick={saveStoreUrl}>
+					Save
+				</button>
+			{/if}
 		</SettingRow>
 	{/if}
-	{#if advanced.on}
-		<SettingRow label="Device id" help={device.id} />
-	{/if}
+	<SettingRow label="Device id" help={device.id} />
 </SectionCard>
 
 <style>

@@ -78,6 +78,8 @@ pub mod iptv_watch_history;
 pub mod job_status;
 pub mod kindle;
 pub mod letters;
+pub mod library_facets;
+pub mod list_sort;
 pub mod listed_lengths;
 pub mod livetv_ad_breaks;
 pub mod livetv_ad_fingerprints;
@@ -138,6 +140,7 @@ pub mod tv_show_ratings;
 pub mod tv_shows;
 pub mod tv_watch_states;
 pub mod up_next_dismissals;
+pub mod up_next_upcoming;
 pub mod user_book_data;
 pub mod user_notifications;
 pub mod user_sync_providers;
@@ -237,6 +240,21 @@ pub fn genre_filter(raw: Option<&str>) -> Option<&str> {
     raw.map(str::trim).filter(|g| !g.is_empty())
 }
 
+/// The want statuses of something asked for and still being chased. Not 'pending', which marks
+/// a book merely discovered through its author or series, nor 'skipped' or 'imported'.
+pub const ACTIVE_WANT_STATUSES: [&str; 6] = [
+    "wanted",
+    "searching",
+    "downloading",
+    "watching",
+    "ingesting",
+    "search_failed",
+];
+
+fn active_want_sql(column: &str) -> String {
+    format!("{column} IN ('{}')", ACTIVE_WANT_STATUSES.join("', '"))
+}
+
 /// `table` must be the unaliased movies or tv_shows table in scope; the genre is bound.
 fn push_genre_filter(sql: &mut String, params: &mut Vec<String>, table: &str, genre: Option<&str>) {
     if let Some(genre) = genre_filter(genre) {
@@ -246,6 +264,29 @@ fn push_genre_filter(sql: &mut String, params: &mut Vec<String>, table: &str, ge
             params.len()
         ));
     }
+}
+
+/// Keeps the rows on `direction`'s side of the `(sort title, id)` given, in title order.
+fn push_title_cursor(
+    sql: &mut String,
+    params: &mut Vec<String>,
+    (title, id): (&str, uuid::Uuid),
+    direction: PaginationDirection,
+    inclusive: bool,
+) {
+    let op = match (direction, inclusive) {
+        (PaginationDirection::Forward, false) => ">",
+        (PaginationDirection::Forward, true) => ">=",
+        (PaginationDirection::Backward, false) => "<",
+        (PaginationDirection::Backward, true) => "<=",
+    };
+    params.push(title.to_string());
+    params.push(id.to_string());
+    let last = params.len();
+    sql.push_str(&format!(
+        " AND (COALESCE(sort_title, title), id) {op} (${}, ${last}::uuid)",
+        last - 1
+    ));
 }
 
 /// Pagination direction for cursor-based queries.

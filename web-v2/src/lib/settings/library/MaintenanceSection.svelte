@@ -1,16 +1,16 @@
 <script lang="ts">
-	import { section } from '#lib/settings/fields.js';
+	import TopicPage from '#lib/settings/TopicPage.svelte';
 	import {
 		clearMetadataCache,
 		triggerLibraryCleanup,
 		triggerMetadataWriteAll
 	} from '#lib/api/home.js';
 	import { triggerSidecarRewrite } from '#lib/api/media-roots.js';
-	import { ActionRow, SectionCard, advanced } from '@koblibs/ui';
+	import { ActionRow } from '@koblibs/ui';
 	import { maintenanceResult } from './maintenance.js';
 </script>
 
-<SectionCard {...section('maintenance')}>
+<TopicPage id="maintenance">
 	<ActionRow
 		label="Clear lookup cache"
 		help="Forgets saved provider answers so the next lookup asks again."
@@ -26,12 +26,7 @@
 			message:
 				'Books, movies and episodes with no files and no wanted entry are removed, with authors, series, genres and people nothing points to any more. Orphaned files in Kobbler storage are deleted.'
 		}}
-		run={async () =>
-			maintenanceResult.job(
-				'Cleanup started. It runs in the background.',
-				await triggerLibraryCleanup(),
-				advanced.on
-			)}
+		run={async () => (await triggerLibraryCleanup(), 'Cleanup started. It runs in the background.')}
 	/>
 	<ActionRow
 		label="Write metadata into book files"
@@ -49,11 +44,9 @@
 		label="Rewrite sidecar files"
 		help="Regenerates NFO and metadata files next to your media. TV shows are refreshed first."
 		button="Rewrite"
-		run={async () =>
-			maintenanceResult.job(
-				'Sidecar rewrite started. It runs in the background.',
-				await triggerSidecarRewrite(),
-				advanced.on
-			)}
+		run={async () => (
+			await triggerSidecarRewrite(),
+			'Sidecar rewrite started. It runs in the background.'
+		)}
 	/>
-</SectionCard>
+</TopicPage>

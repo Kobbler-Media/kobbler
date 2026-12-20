@@ -114,17 +114,29 @@
 		.row {
 			grid-template-columns: 44px minmax(0, 1fr) auto;
 			grid-template-areas:
-				'art main main'
+				'art main acts'
 				'art pill acts';
+			gap: 4px 12px;
+			padding: 10px 0;
 		}
 		.row.no-art {
 			grid-template-columns: minmax(0, 1fr) auto;
 			grid-template-areas:
-				'main main'
+				'main acts'
 				'pill acts';
 		}
-		.title,
-		.sub {
+		.pill-cell > :global(*) {
+			min-height: 0;
+			padding: 0;
+			border: 0;
+			background: none;
+			line-height: 18px;
+		}
+		.title {
+			display: -webkit-box;
+			-webkit-line-clamp: 2;
+			line-clamp: 2;
+			-webkit-box-orient: vertical;
 			white-space: normal;
 		}
 	}

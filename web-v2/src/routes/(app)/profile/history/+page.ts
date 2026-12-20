@@ -9,5 +9,5 @@ export async function load() {
 		must(getWatchHistory({ limit: PAGE })),
 		must(getStremioHistory())
 	]);
-	return { watched, stremio };
+	return { watched, stremio, barTitle: 'Watch history' };
 }

@@ -318,8 +318,8 @@ async fn fetch_watch_next(
     )?;
 
     // Merge in-progress + up-next + watchlist into WatchNextItem, sort by updated_at DESC.
-    // Watchlist rows carry `added_at` as their timestamp, so something just added
-    // surfaces at the top — which is the point of asking for it.
+    // Watchlist rows carry the day they were added, came out or arrived, so something just
+    // added surfaces at the top — which is the point of asking for it.
     let mut items: Vec<WatchNextItem> = Vec::with_capacity(
         movies.len() + episodes.len() + watchlist_shows.len() + watchlist_movies.len(),
     );
@@ -452,7 +452,7 @@ async fn fetch_watch_next(
             progress_percent: None,
             position_seconds: None,
             duration_seconds: None,
-            updated_at: r.added_at,
+            updated_at: r.surfaced_at,
         });
     }
 
@@ -488,7 +488,7 @@ async fn fetch_watch_next(
             progress_percent: None,
             position_seconds: None,
             duration_seconds: None,
-            updated_at: r.added_at,
+            updated_at: r.surfaced_at,
         });
     }
 

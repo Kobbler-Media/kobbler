@@ -426,7 +426,6 @@ export type WantedItem = {
 };
 
 export type WantedStatusCounts = {
-	pending: number;
 	wanted: number;
 	searching: number;
 	downloading: number;
@@ -628,7 +627,13 @@ export type PaginatedResponse<T> = {
 	next_cursor: string | null;
 	prev_cursor?: string | null;
 	total_count?: number;
+	/** Rows of the filtered list before `items`; sent when `around` was asked. */
+	offset?: number;
 };
+
+export interface ListFacets {
+	genres: { value: string; count: number }[];
+}
 
 // UI state types
 export type PageKey =
@@ -1221,7 +1226,7 @@ export type Movie = {
 	backdrop_url: string | null;
 	logo_url: string | null;
 	identifiers: Record<string, unknown>;
-	genres: string[];
+	genres: string[] | null;
 	rating: number | null;
 	rating_count: number | null;
 	content_rating: string | null;
@@ -1297,7 +1302,12 @@ export type TvEpisode = {
 	/** Absent when only the broadcast day is known — never render a time from air_date alone. */
 	air_time?: string | null;
 	runtime: number | null;
+	/** Out of ten, from TMDB's viewers; on the episode's own page only. */
+	rating?: number | null;
+	rating_count?: number | null;
 	is_in_library: boolean;
+	/** Not aired by the listed date, but already fetched by the debrid service. Show and season payloads. */
+	copy_on_disk?: boolean;
 	want_status: string;
 	watched?: boolean | null;
 	watch_position_seconds?: number | null;
@@ -1344,10 +1354,6 @@ export type TvSeason = {
 	is_special: boolean;
 	auto_want_mode: string;
 	actual_episode_count?: number;
-	/** Sports season-list endpoint only. */
-	wanted_event_count?: number;
-	in_library_event_count?: number;
-	watched_event_count?: number;
 	created_at: string;
 	episodes: TvEpisode[];
 };
@@ -1364,7 +1370,7 @@ export type TvShow = {
 	backdrop_url: string | null;
 	logo_url: string | null;
 	identifiers: Record<string, unknown>;
-	genres: string[];
+	genres: string[] | null;
 	rating: number | null;
 	rating_count: number | null;
 	content_rating: string | null;
@@ -1386,16 +1392,13 @@ export type TvShow = {
 	total_episode_count: number | null;
 	aired_episode_count?: number;
 	in_library_count?: number;
+	/** Episodes being chased, specials included. List rows only. */
+	wanted_count?: number;
 	watched?: boolean;
 	created_at: string;
 	updated_at: string;
 	streamed_at: string | null;
 	sport_metadata?: Record<string, unknown> | null;
-	/** Sports league detail only, totalled across every season. */
-	event_count?: number;
-	in_library_event_count?: number;
-	wanted_event_count?: number;
-	watched_event_count?: number;
 	// Detail fields (present in get_show response)
 	seasons?: TvSeason[];
 	continue_episode?: ContinueEpisode | null;
@@ -1513,6 +1516,9 @@ export type CalendarItem = {
 	subtitle: string | null;
 	image_url: string | null;
 	link: string;
+	in_library: boolean;
+	/** By the signed-in user. */
+	watched: boolean;
 };
 
 export type DashboardResponse = {
@@ -1712,6 +1718,7 @@ export type MediaRootFile = {
 	file_path: string;
 	file_name: string;
 	file_size: number | null;
+	modified_at?: string | null;
 	match_status:
 		'pending' | 'identified' | 'added' | 'review' | 'ambiguous' | 'unmatched' | 'ignored';
 	entity_type: string | null;
@@ -1743,6 +1750,7 @@ export type MediaRootFileLite = {
 	file_path: string;
 	file_name: string;
 	file_size: number | null;
+	modified_at?: string | null;
 	match_status: MediaRootFile['match_status'];
 	entity_type: string | null;
 	entity_id: string | null;
@@ -1791,16 +1799,6 @@ export type StatusCountsResponse = {
 export type FileListLiteResponse = {
 	items: MediaRootFileLite[];
 	total_count: number;
-};
-
-export type DirectoryEntry = {
-	name: string;
-	path: string;
-	file_count: number;
-	review_count: number;
-	ambiguous_count: number;
-	unmatched_count: number;
-	added_count: number;
 };
 
 // =============================================================================

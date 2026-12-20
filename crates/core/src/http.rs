@@ -42,32 +42,33 @@ type DirectLimiter = RateLimiter<
 /// Shared application-wide provider cooldown state.
 ///
 /// All provider registries share this to coordinate rate limit backoff.
-static PROVIDER_COOLDOWN: LazyLock<ProviderCooldown> = LazyLock::new(ProviderCooldown::new);
+static PROVIDER_COOLDOWN: PerRuntime<ProviderCooldown> = PerRuntime::new(ProviderCooldown::new);
 
 /// Get the shared provider cooldown instance.
-pub fn provider_cooldown() -> &'static ProviderCooldown {
-    &PROVIDER_COOLDOWN
+pub fn provider_cooldown() -> ProviderCooldown {
+    PROVIDER_COOLDOWN.get()
 }
 
-/// A client per tokio runtime. A pooled connection is driven by a task on the
-/// runtime that opened it, so another runtime handed that connection waits on
-/// one it does not drive: the server has one runtime, but every test has its own.
-pub struct RuntimeClient {
-    build: fn() -> Client,
-    clients: LazyLock<DashMap<Option<tokio::runtime::Id>, Client>>,
+/// A shared value per tokio runtime: the server has one runtime, but every test
+/// has its own. A pooled connection is driven by a task on the runtime that
+/// opened it, so another runtime handed that connection waits on one it does not
+/// drive; and one test's rate limit must not slow or clear another's.
+pub struct PerRuntime<T> {
+    build: fn() -> T,
+    values: LazyLock<DashMap<Option<tokio::runtime::Id>, T>>,
 }
 
-impl RuntimeClient {
-    pub const fn new(build: fn() -> Client) -> Self {
+impl<T: Clone> PerRuntime<T> {
+    pub const fn new(build: fn() -> T) -> Self {
         Self {
             build,
-            clients: LazyLock::new(DashMap::new),
+            values: LazyLock::new(DashMap::new),
         }
     }
 
-    pub fn client(&self) -> Client {
+    pub fn get(&self) -> T {
         let runtime = tokio::runtime::Handle::try_current().ok().map(|h| h.id());
-        self.clients
+        self.values
             .entry(runtime)
             .or_insert_with(self.build)
             .clone()
@@ -77,7 +78,7 @@ impl RuntimeClient {
 /// Shared application-wide HTTP client.
 ///
 /// Single connection pool reused by all callers of `new_client()`.
-static SHARED_CLIENT: RuntimeClient = RuntimeClient::new(|| {
+static SHARED_CLIENT: PerRuntime<Client> = PerRuntime::new(|| {
     builder()
         .user_agent("Kobbler/1.0")
         .build()
@@ -101,7 +102,7 @@ const STREAM_IDLE_TIMEOUT: Duration = Duration::from_secs(120);
 /// Here the total deadline is off and `read_timeout` bounds IDLE time between
 /// chunks instead: a stalled upstream still fails fast, a slow-but-progressing
 /// one runs as long as it needs. Same pattern as the debrid/kobload streams.
-static STREAMING_CLIENT: RuntimeClient = RuntimeClient::new(|| {
+static STREAMING_CLIENT: PerRuntime<Client> = PerRuntime::new(|| {
     builder()
         .user_agent("Kobbler/1.0")
         .timeout(Duration::MAX)
@@ -116,7 +117,7 @@ static STREAMING_CLIENT: RuntimeClient = RuntimeClient::new(|| {
 /// (`bytes_stream()`) and may outlive `new_client()`'s 30 s total deadline.
 /// For request/response calls that buffer the whole body, use `new_client()`.
 pub fn new_streaming_client() -> Client {
-    STREAMING_CLIENT.client()
+    STREAMING_CLIENT.get()
 }
 
 /// Default headers applied to all outbound HTTP clients.
@@ -135,7 +136,7 @@ fn default_headers() -> reqwest::header::HeaderMap {
 /// efficient for connection reuse. Sets `Accept-Language: en-US,en;q=0.9`
 /// and a 30s timeout.
 pub fn new_client() -> Client {
-    SHARED_CLIENT.client()
+    SHARED_CLIENT.get()
 }
 
 /// Get a pre-configured `ClientBuilder` with default headers and timeout.
@@ -405,6 +406,19 @@ mod tests {
         let state = cd.cooldowns.get("test_cap").unwrap();
         let remaining = state.until.duration_since(Instant::now());
         assert!(remaining <= Duration::from_secs(MAX_BACKOFF_SECS + 1));
+    }
+
+    #[test]
+    fn a_cooldown_is_kept_to_the_runtime_that_met_it() {
+        let runtime = || tokio::runtime::Runtime::new().unwrap();
+        let (limited, other) = (runtime(), runtime());
+        let provider = "test_per_runtime";
+        limited.block_on(async { provider_cooldown().set_cooldown(provider, 60) });
+        other.block_on(async {
+            assert!(!provider_cooldown().is_cooling_down(provider));
+            provider_cooldown().reset(provider);
+        });
+        limited.block_on(async { assert!(provider_cooldown().is_cooling_down(provider)) });
     }
 
     // ── ProviderClient::execute ────────────────────────────────────────

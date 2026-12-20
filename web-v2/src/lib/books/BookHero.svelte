@@ -3,6 +3,8 @@
 	import ChevronLeft from '@lucide/svelte/icons/chevron-left';
 	import Art from '#lib/ui/Art.svelte';
 	import { tintOf } from '#lib/media/tint.js';
+	import { backClick } from '#lib/shell/trail.js';
+	import { shell } from '#lib/state/shell.svelte.js';
 
 	let {
 		title,
@@ -35,6 +37,9 @@
 	let tint = $state<string>();
 	let expanded = $state(false);
 	$effect(() => {
+		shell.back = back ?? null;
+	});
+	$effect(() => {
 		void cover;
 		tint = undefined;
 	});
@@ -42,7 +47,7 @@
 
 <section class="hero" style:--tint={tint ?? 'var(--elev1)'}>
 	{#if back}
-		<a class="back" href={back.href}><ChevronLeft size={18} /> {back.label}</a>
+		<a class="back" href={back.href} onclick={backClick}><ChevronLeft size={18} /> {back.label}</a>
 	{/if}
 	<div class="inner">
 		<div class="cover" class:round>
@@ -105,7 +110,6 @@
 		grid-template-columns: clamp(170px, 16vw, 280px) minmax(0, 1fr);
 		gap: clamp(24px, 3vw, 48px);
 		align-items: end;
-		max-width: 1400px;
 	}
 	.cover {
 		position: relative;
@@ -193,13 +197,17 @@
 		margin-top: 8px;
 	}
 	@media (max-width: 700px) {
+		/* The top bar's arrow is the way back on phones. */
+		.back {
+			display: none;
+		}
 		.inner {
 			grid-template-columns: 1fr;
 			justify-items: center;
 			text-align: center;
 		}
 		.cover {
-			width: min(56vw, 240px);
+			width: min(38vw, 160px);
 		}
 		.text {
 			align-items: center;

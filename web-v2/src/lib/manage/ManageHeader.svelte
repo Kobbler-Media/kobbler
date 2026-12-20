@@ -58,4 +58,13 @@
 		gap: 8px;
 		flex-wrap: wrap;
 	}
+	@media (max-width: 699px) {
+		.sub {
+			margin: 0 -16px 10px;
+			padding-inline: 10px;
+		}
+		.sub a {
+			padding: 0 12px;
+		}
+	}
 </style>

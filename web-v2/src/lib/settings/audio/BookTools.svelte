@@ -1,5 +1,5 @@
 <script lang="ts">
-	import { section } from '#lib/settings/fields.js';
+	import TopicPage from '#lib/settings/TopicPage.svelte';
 	import {
 		bulkChapterDetect,
 		bulkEbookExtract,
@@ -9,11 +9,11 @@
 		repairEbooks
 	} from '#lib/api/audiobooks.js';
 	import { link } from '#lib/shell/link.js';
-	import { ActionRow, SectionCard, SettingRow } from '@koblibs/ui';
+	import { ActionRow, SettingRow } from '@koblibs/ui';
 	import { kepubLine, queuedLine, SWEEP_LINE } from './tools.js';
 </script>
 
-<SectionCard {...section('tools')}>
+<TopicPage id="tools">
 	<ActionRow
 		label="Find chapters from transcripts"
 		help="Looks for spoken chapter headings in every transcribed audiobook."
@@ -67,4 +67,4 @@
 	<SettingRow label="Results" help="What each job found and changed.">
 		<a class="btn btn-quiet btn-sm" href={link('/manage/activity')}>Open Activity</a>
 	</SettingRow>
-</SectionCard>
+</TopicPage>

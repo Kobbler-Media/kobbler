@@ -26,47 +26,30 @@ const p: Provider = {
 };
 
 describe('providerMeta', () => {
+	const account = ['http://iptv.example.com', 'User me', 'status Active', 'max_connections 2'];
 	it.each([
-		['enabled', p, false, ['Synced 3 hours ago', 'Syncs daily', 'HLS']],
+		['enabled', p, ['Synced 3 hours ago', 'Syncs daily', 'HLS', ...account]],
 		[
 			'off, never synced',
 			{ ...p, enabled: false, last_sync_at: null, preferred_format: 'ts' },
-			false,
-			['Off', 'Never synced', 'MPEG-TS']
+			['Off', 'Never synced', 'MPEG-TS', ...account]
 		],
 		[
 			'hourly',
 			{ ...p, sync_interval_secs: 3600 },
-			false,
-			['Synced 3 hours ago', 'Syncs hourly', 'HLS']
+			['Synced 3 hours ago', 'Syncs hourly', 'HLS', ...account]
 		],
 		[
 			'every 6 hours',
 			{ ...p, sync_interval_secs: 6 * 3600 },
-			false,
-			['Synced 3 hours ago', 'Syncs every 6 hours', 'HLS']
+			['Synced 3 hours ago', 'Syncs every 6 hours', 'HLS', ...account]
 		],
 		[
 			'every 2 days',
 			{ ...p, sync_interval_secs: 48 * 3600 },
-			false,
-			['Synced 3 hours ago', 'Syncs every 2 days', 'HLS']
-		],
-		[
-			'advanced adds address, user and flat account info',
-			p,
-			true,
-			[
-				'Synced 3 hours ago',
-				'Syncs daily',
-				'HLS',
-				'http://iptv.example.com',
-				'User me',
-				'status Active',
-				'max_connections 2'
-			]
+			['Synced 3 hours ago', 'Syncs every 2 days', 'HLS', ...account]
 		]
-	])('%s', (_, prov, adv, want) => expect(providerMeta(prov, adv, now)).toEqual(want));
+	])('%s', (_, prov, want) => expect(providerMeta(prov, now)).toEqual(want));
 });
 
 describe('providerError', () => {

@@ -1,6 +1,6 @@
 <script lang="ts">
 	import type { DeviceType } from '#lib/api/types.js';
-	import { link } from '#lib/shell/link.js';
+	import { topicHref } from '#lib/settings/places.js';
 	import CopyField from './CopyField.svelte';
 	import { syncLinkProblem } from './devices.js';
 
@@ -12,7 +12,7 @@
 	<CopyField label="Sync link" value={url} id="sync-link" />
 	{#if problem}
 		<p class="warn" role="alert">
-			{problem} <a href={link('/settings/devices', { find: 'public_proxy_url' })}>Open Kobo sync</a>
+			{problem} <a href={topicHref('devices', 'kobo', 'public_proxy_url')}>Open Kobo sync</a>
 		</p>
 	{/if}
 	{#if type === 'kobo'}

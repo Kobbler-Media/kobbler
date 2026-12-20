@@ -118,6 +118,11 @@ impl MediaInterpreter for KobloadInterpreter {
     }
 }
 
+/// Camera and random names say nothing about what is in them, and Kobload answers with an empty title.
+fn named(title: &str) -> Option<String> {
+    Some(strip_year(title)).filter(|t| !t.is_empty())
+}
+
 /// Convert a Kobload StreamResponse into our InterpretResult.
 fn parse_stream_response(resp: StreamResponse) -> InterpretResult {
     if let Some(error) = resp.error {
@@ -146,7 +151,7 @@ fn parse_stream_response(resp: StreamResponse) -> InterpretResult {
         nats_jobs::ParsedMedia::Tv(tv) => {
             let raw_name = Some(tv.show_name.as_str());
             let show_year = tv.year.or_else(|| raw_name.and_then(extract_year));
-            let show_name = raw_name.map(strip_year);
+            let show_name = raw_name.and_then(named);
             InterpretResult {
                 path: resp.path,
                 success: true,
@@ -168,7 +173,7 @@ fn parse_stream_response(resp: StreamResponse) -> InterpretResult {
         nats_jobs::ParsedMedia::Movie(movie) => {
             let raw_title = Some(movie.title.as_str());
             let movie_year = movie.year.or_else(|| raw_title.and_then(extract_year));
-            let movie_title = raw_title.map(strip_year);
+            let movie_title = raw_title.and_then(named);
             InterpretResult {
                 path: resp.path,
                 success: true,
@@ -192,7 +197,7 @@ fn parse_stream_response(resp: StreamResponse) -> InterpretResult {
             success: true,
             error: None,
             media_type: Some("sport".to_string()),
-            show_name: Some(sport.league_name.clone()),
+            show_name: Some(sport.league_name.clone()).filter(|n| !n.is_empty()),
             season: sport.season,
             episodes: Vec::new(),
             episode_title: None,
@@ -336,6 +341,24 @@ mod tests {
         assert_eq!(sport.round, Some(1));
         assert_eq!(sport.location.as_deref(), Some("Thailand"));
         assert_eq!(sport.session_type.as_deref(), Some("Qualifying"));
+    }
+
+    #[test]
+    fn a_file_with_no_title_in_its_name_has_no_title() {
+        let tv = nats_jobs::ParsedMedia::Tv(nats_jobs::TvParsed {
+            episodes: vec![3],
+            ..Default::default()
+        });
+        let sport = nats_jobs::ParsedMedia::Sport(Default::default());
+        let movie = nats_jobs::ParsedMedia::Movie(Default::default());
+        for media in [tv, sport, movie] {
+            let result = parse_stream_response(StreamResponse {
+                path: "Downloads/ep3.mkv".to_string(),
+                parsed: make_parsed("", media),
+                error: None,
+            });
+            assert_eq!((result.show_name, result.movie_title), (None, None));
+        }
     }
 
     #[test]

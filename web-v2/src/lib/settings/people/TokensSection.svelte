@@ -1,6 +1,6 @@
 <script lang="ts">
-	import { section } from '#lib/settings/fields.js';
-	import { copyText, toasts, Confirm, SectionCard } from '@koblibs/ui';
+	import TopicPage from '#lib/settings/TopicPage.svelte';
+	import { copyText, toasts, Confirm } from '@koblibs/ui';
 	import Plus from '@lucide/svelte/icons/plus';
 	import { invalidateAll } from '$app/navigation';
 	import { deleteIngestToken, renameIngestToken, revokeIngestToken } from '#lib/api/ops.js';
@@ -42,7 +42,7 @@
 	}
 </script>
 
-<SectionCard {...section('tokens')}>
+<TopicPage id="tokens">
 	{#snippet actions()}
 		<button class="btn btn-primary btn-sm" onclick={() => (creating = true)}>
 			<Plus size={16} /> New token
@@ -77,7 +77,7 @@
 			</RowMenu>
 		</div>
 	{/each}
-</SectionCard>
+</TopicPage>
 
 {#if creating}
 	<TokenDialog onClose={() => (creating = false)} />

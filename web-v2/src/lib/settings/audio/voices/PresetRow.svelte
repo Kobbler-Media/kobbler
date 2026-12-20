@@ -10,7 +10,7 @@
 		type TtsVoice,
 		type UserVoicePreset
 	} from '#lib/api/voices.js';
-	import { toasts, Confirm, Menu, advanced } from '@koblibs/ui';
+	import { toasts, Confirm, Menu } from '@koblibs/ui';
 	import { needsTranscript, presetSummary } from './preset.js';
 
 	let {
@@ -69,11 +69,10 @@
 			<span>{preset.name}</span>
 			{#if active}<span class="pill">In use</span>{/if}
 		</div>
-		<p class="sum">{presetSummary(preset, voices, advanced.on)}</p>
+		<p class="sum">{presetSummary(preset, voices)}</p>
 		{#if needsTranscript(preset, isBreeze)}
 			<p class="hint">Transcribing its clip makes this voice sound closer to the original.</p>
 		{/if}
-		{#if advanced.on}<code class="key">{preset.id}</code>{/if}
 	</div>
 	<div class="actions">
 		{#if needsTranscript(preset, isBreeze)}
@@ -185,12 +184,6 @@
 	}
 	.hint {
 		color: var(--warn);
-	}
-	.key {
-		display: inline-block;
-		margin-top: 4px;
-		font-size: var(--fs-xs);
-		color: var(--text-xlo);
 	}
 	.actions {
 		flex: none;

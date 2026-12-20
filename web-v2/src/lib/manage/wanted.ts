@@ -9,7 +9,7 @@ import { joinMeta } from '#lib/media/format.js';
 import { downloadMeta, progressLine, section } from './downloads.js';
 import { entityHref } from './entity.js';
 
-export type KindFilter = 'all' | 'movie' | 'show' | 'book';
+export type KindFilter = 'all' | 'movie' | 'show' | 'sport' | 'book';
 export type WantedState = 'notfound' | 'downloading' | 'upgrade';
 export type StateFilter = 'all' | WantedState;
 
@@ -17,6 +17,7 @@ export const KINDS: { id: KindFilter; label: string }[] = [
 	{ id: 'all', label: 'Everything' },
 	{ id: 'movie', label: 'Movies' },
 	{ id: 'show', label: 'Shows' },
+	{ id: 'sport', label: 'Sports' },
 	{ id: 'book', label: 'Books' }
 ];
 
@@ -26,13 +27,6 @@ export const STATES: { id: StateFilter; label: string }[] = [
 	{ id: 'downloading', label: 'Downloading' },
 	{ id: 'upgrade', label: 'Upgrading' }
 ];
-
-const KIND_OF: Record<KindFilter, WantedEntryKind | null> = {
-	all: null,
-	movie: 'movie',
-	show: 'tv_season',
-	book: 'book'
-};
 
 export interface WantedDownload {
 	pct: number | null;
@@ -44,6 +38,7 @@ export interface WantedDownload {
 export interface WantedRow {
 	key: string;
 	kind: WantedEntryKind;
+	group: Exclude<KindFilter, 'all'>;
 	id: string;
 	title: string;
 	sub: string;
@@ -59,17 +54,25 @@ export const plural = (n: number, one: string, many = one + 's') => `${n} ${n ==
 
 const BUSY = new Set(['downloading', 'ingesting']);
 
+const isSport = (e: WantedEntry) => e.content_category === 'sport';
+
 function seasonSub(e: WantedEntry): string {
-	const name = e.is_special ? 'Specials' : `Season ${e.season_identifier}`;
+	const name =
+		(isSport(e) && e.season_title) || (e.is_special ? 'Specials' : `Season ${e.season_identifier}`);
+	const one = isSport(e) ? 'event' : 'episode';
 	const n = e.episodes ?? 0;
 	const all = e.season_episodes ?? n;
-	return `${name} · ${n < all ? `${n} of ${all} episodes` : plural(n, 'episode')}`;
+	return `${name} · ${n < all ? `${n} of ${all} ${one}s` : plural(n, one)}`;
 }
+
+const groupOf = (e: WantedEntry) =>
+	e.kind === 'tv_season' ? (isSport(e) ? 'sport' : 'show') : e.kind;
 
 export function toRow(e: WantedEntry): WantedRow {
 	return {
 		key: `${e.kind}:${e.id}`,
 		kind: e.kind,
+		group: groupOf(e),
 		id: e.id,
 		title: e.title,
 		sub:
@@ -81,7 +84,7 @@ export function toRow(e: WantedEntry): WantedRow {
 		art: e.art_url,
 		wantStatus: e.want_status,
 		state: BUSY.has(e.want_status) ? 'downloading' : e.has_file ? 'upgrade' : 'notfound',
-		href: entityHref(e.kind, e.id),
+		href: entityHref(isSport(e) ? 'sport_season' : e.kind, e.id),
 		updated: e.updated_at,
 		download: null
 	};
@@ -128,8 +131,7 @@ export function statusLabel(r: WantedRow): string {
 }
 
 function matches(r: WantedRow, kind: KindFilter, q: string): boolean {
-	const k = KIND_OF[kind];
-	if (k && r.kind !== k) return false;
+	if (kind !== 'all' && r.group !== kind) return false;
 	return !q || r.title.toLowerCase().includes(q) || r.sub.toLowerCase().includes(q);
 }
 
@@ -157,8 +159,14 @@ export function stateCounts(
 }
 
 export function kindCounts(rows: WantedRow[]): Record<KindFilter, number> {
-	const out: Record<KindFilter, number> = { all: rows.length, movie: 0, show: 0, book: 0 };
-	for (const r of rows) out[r.kind === 'tv_season' ? 'show' : r.kind]++;
+	const out: Record<KindFilter, number> = {
+		all: rows.length,
+		movie: 0,
+		show: 0,
+		sport: 0,
+		book: 0
+	};
+	for (const r of rows) out[r.group]++;
 	return out;
 }
 
@@ -176,42 +184,6 @@ export function breakdown(rows: WantedRow[]): string {
 		.join(', ');
 	const busy = rows.filter((r) => r.state === 'downloading').length;
 	return `${kinds} · ${busy ? `${plural(busy, 'download')} running` : 'none downloading'}`;
-}
-
-const KIND_WORDS: Record<KindFilter, [string, string]> = {
-	all: ['item', 'items'],
-	movie: ['movie', 'movies'],
-	show: ['show', 'shows'],
-	book: ['book', 'books']
-};
-const STATE_WORD: Record<StateFilter, string> = {
-	all: '',
-	notfound: 'not found',
-	downloading: 'downloading',
-	upgrade: 'upgrading'
-};
-
-/** The "select everything this filter shows" banner. */
-export function banner(
-	picked: number,
-	shown: number,
-	kind: KindFilter,
-	state: StateFilter,
-	allPicked: boolean
-) {
-	const st = STATE_WORD[state];
-	const [one, many] = KIND_WORDS[kind];
-	const what = [st, shown === 1 ? one : many].filter(Boolean).join(' ');
-	if (allPicked) {
-		return {
-			text: shown === 1 ? `The 1 ${what} is selected.` : `All ${shown} ${what} are selected.`,
-			action: 'Clear selection'
-		};
-	}
-	return {
-		text: `${picked} selected. There ${shown === 1 ? 'is' : 'are'} ${shown} ${what} in this view.`,
-		action: `Select all ${shown}${st ? ` ${st}` : ''}`
-	};
 }
 
 export function cancelSummary(rows: WantedRow[]): { count: number; fetched: number } {

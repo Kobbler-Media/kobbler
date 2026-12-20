@@ -19,16 +19,9 @@ export const CATALOG = raw as unknown as { groups: GroupDef[] };
 
 const SECTIONS = new Map(CATALOG.groups.flatMap((g) => g.sections.map((s) => [s.id, s] as const)));
 
-/** SectionCard props for a catalogued section: its wording is the same text settings search finds. */
-export function section(id: string): {
-	id: string;
-	title: string;
-	help: string;
-	advancedOnly: boolean;
-} {
-	const s = sectionDef(id);
-	return { id, title: s.title, help: s.help, advancedOnly: s.advanced ?? false };
-}
+/** What a section's short view on its group page holds. */
+export const commonFields = (s: SectionDef): FieldDef[] =>
+	(s.fields ?? []).filter((f) => !f.advanced);
 
 export function sectionDef(id: string): SectionDef {
 	const s = SECTIONS.get(id);

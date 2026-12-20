@@ -1,19 +1,25 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import type { TvEpisode, TvSeason } from '#lib/api/types.js';
-import {
+
+vi.mock('$app/paths', () => ({
+	resolve: (id: string, p: Record<string, string> = {}) =>
+		id.replace(/\[(\w+)\]/g, (_m, k: string) => p[k])
+}));
+const {
 	airLabel,
 	episodeCode,
 	episodeName,
 	episodeProgress,
+	isStreamable,
 	isUnaired,
+	neighbours,
 	nextUp,
 	pickSeason,
 	seasonLabel,
 	seasonSubtitle,
-	seasonSummary,
 	sortedSeasons,
 	unwantMessage
-} from './episodes.js';
+} = await import('./episodes.js');
 
 function ep(id: string, n: number, o: Partial<TvEpisode> = {}): TvEpisode {
 	return {
@@ -108,9 +114,16 @@ describe('pickSeason', () => {
 	};
 	it.each([
 		['s1', 's1'],
+		['1', 's1'],
+		['0', 'sp'],
 		['nope', 's2'],
 		[null, 's2']
 	])('requested %s', (req, want) => expect(pickSeason(show, req)).toBe(want));
+	it('without a continue episode, opens on the first season with something unwatched', () => {
+		const seen = { watched: true };
+		const seasons = [season('s1', 1, [ep('a', 1, seen)]), season('s2', 2, [ep('b', 1)])];
+		expect(pickSeason({ seasons, continue_episode: null })).toBe('s2');
+	});
 	it('falls back to the first real season', () =>
 		expect(pickSeason({ ...show, continue_episode: null })).toBe('s1'));
 	it('copes with no seasons', () => expect(pickSeason({ seasons: [] })).toBeUndefined());
@@ -172,6 +185,17 @@ describe('nextUp', () => {
 		expect(nextUp({ seasons: [s], continue_episode: null })!.episode.id).toBe('a');
 	});
 
+	it.each([
+		['2020-01-01', true, 'a', '/play/episode/a?debrid=1&from=0'],
+		['2020-01-01', false, undefined, undefined],
+		['2099-01-01', true, undefined, undefined]
+	])('with no file, aired %s, streaming %s', (air_date, streaming, id, href) => {
+		const s = season('s1', 1, [ep('a', 1, { is_in_library: false, air_date })]);
+		const n = nextUp({ seasons: [s], continue_episode: null }, streaming);
+		expect(n?.episode.id).toBe(id);
+		expect(n?.href).toBe(href);
+	});
+
 	it('is null with nothing on disk', () => {
 		expect(
 			nextUp({ seasons: [season('s1', 1, [ep('a', 1, { is_in_library: false })])] })
@@ -206,12 +230,31 @@ describe('air dates', () => {
 	it('no date', () => expect(airLabel({ air_date: null }, now)).toBeUndefined());
 });
 
-describe('seasonSummary', () => {
+describe('neighbours', () => {
+	const show = {
+		seasons: [season('s1', 1, [ep('b', 2), ep('a', 1)]), season('s2', 2, [ep('c', 1)])]
+	};
 	it.each([
-		[[ep('a', 1), ep('b', 2)], '2 episodes'],
-		[[ep('a', 1), ep('b', 2, { is_in_library: false })], '2 episodes · 1 on disk'],
-		[[ep('a', 1, { is_in_library: false })], '1 episode']
-	])('%#', (eps, want) => expect(seasonSummary({ episodes: eps })).toBe(want));
+		['a', undefined, 'b'],
+		['b', 'a', 'c'],
+		['c', 'b', undefined],
+		['gone', undefined, undefined]
+	])('%s', (id, previous, next) => {
+		const n = neighbours(show, id);
+		expect(n.previous?.episode.id).toBe(previous);
+		expect(n.next?.episode.id).toBe(next);
+	});
+});
+
+describe('isStreamable', () => {
+	const now = new Date(2026, 11, 20, 12);
+	it.each([
+		[{ air_date: '2020-01-01' }, true, true],
+		[{ air_date: '2020-01-01' }, false, false],
+		[{ air_date: '2027-01-01' }, true, false],
+		[{ air_date: '2027-01-01', copy_on_disk: true }, true, true],
+		[{ air_date: null }, true, true]
+	])('%o streaming=%s', (o, streaming, want) => expect(isStreamable(o, streaming, now)).toBe(want));
 });
 
 describe('unwantMessage', () => {

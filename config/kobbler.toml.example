@@ -78,41 +78,14 @@ default_page_size = 50
 max_page_size = 200
 
 # =============================================================================
-# Book Entitlements
-# =============================================================================
-
-# Default entitlement mode for new books
-#   all_devices - New books are available to all devices (recommended)
-#   none        - New books must be manually assigned to devices
-default_entitlement_mode = "all_devices"
-
-# =============================================================================
-# Directory Watcher
-# =============================================================================
-
-# Enable automatic directory watching for new books
-watcher_enabled = false
-
-# Interval for directory scanning in seconds
-# (used as fallback when filesystem events aren't available)
-watcher_scan_interval_seconds = 60
-
-# =============================================================================
 # Metadata Providers
 # =============================================================================
-
-# Enable automatic metadata lookups from external providers
-# (OpenLibrary, Google Books, Hardcover)
-metadata_providers_enabled = true
 
 # Suggest the 100,000 most-read Hardcover books while typing a search.
 # Needs a Hardcover API key; fetched weekly, off-peak, in ~100 requests.
 book_title_suggestions_enabled = false
 
-# Number of days to cache metadata lookup results
-metadata_cache_days = 30
 rewrite_kobo_urls = false
-wanted_default_provider = "hardcover"
 
 # =============================================================================
 # Kobload — automated acquisition (OPTIONAL)
@@ -130,11 +103,9 @@ wanted_default_provider = "hardcover"
 
 kobload_base_url = ""            # e.g. "https://kobload.example.com"
 kobload_api_key = ""             # CHANGEME once Kobload is running
-kobload_ingest_token = ""        # CHANGEME — mint in Settings > Ingest Tokens
 kobload_ingest_url = ""          # e.g. "https://kobbler.example.com/api/v1/ingest/<token>"
 kobload_communication_mode = ""
 
-ebook_convert_path = ""
 ebook_meta_path = ""
 
 # =============================================================================
@@ -180,9 +151,8 @@ transcode_cache_dir = ""                                   # e.g. "/mnt/hdd/tran
 cache_dir = ""                                             # e.g. "/mnt/hdd/cache"
 debrid_cache_dir = ""                                      # e.g. "/mnt/hdd/debrid"
 
-prefer_debrid_streaming = false
-debrid_cache_max_bytes = 107374182400
-debrid_cache_ttl_secs = 86400
+debrid_cache_max_bytes = 53687091200                       # 50 GB
+debrid_cache_ttl_secs = 604800                             # 7 days
 
 # =============================================================================
 # *arr integrations (optional)
@@ -299,17 +269,10 @@ iptv_health_check_enabled = true
 # Live TV (HDHomeRun tuner)
 # =============================================================================
 
-# Where programme data comes from. The tuner's own feed is free but capped at 48 h.
-livetv_guide_source = "tuner"            # tuner | silicondust | xmltv
-
 # Pause/rewind buffer. The HLS segment directory IS the buffer, so retention is a
 # disk-hygiene knob, not a capability one.
 livetv_buffer_policy = "tune_in"         # tune_in | rolling | programme
 livetv_buffer_cap_hours = 3
-
-# What happens when a scheduled recording claims the tuner you are watching.
-# Same-channel is never a clash - the buffer just keeps growing.
-livetv_clash_policy = "keep_playing"     # keep_playing | stop | ask
 
 # Ad detection marks breaks; this decides what the player does about them.
 # A false positive costs far more than a false negative, so the default only shades.

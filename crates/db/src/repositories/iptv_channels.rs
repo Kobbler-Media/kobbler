@@ -236,6 +236,71 @@ where
         .collect())
 }
 
+/// Which channels a page of the list is cut from. `None` leaves that filter off.
+#[derive(Debug, Default)]
+pub struct ChannelListFilter {
+    /// Channels in one of these languages, or in none that is known.
+    pub languages: Option<Vec<String>>,
+    pub categories: Option<Vec<String>>,
+    pub enabled: Option<bool>,
+    pub name_contains: Option<String>,
+    /// Only these channels, in this order.
+    pub ranked_ids: Option<Vec<Uuid>>,
+}
+
+/// One page of channels, and how many match in all.
+pub async fn list_page(
+    pool: &sqlx::PgPool,
+    filter: &ChannelListFilter,
+    limit: i64,
+    offset: i64,
+) -> Result<(Vec<ChannelWithSourceCount>, i64)> {
+    let rows = sqlx::query_as!(
+        ChannelWithSourceCount,
+        r#"
+        SELECT c.id, c.name, c.normalized_name, c.external_id, c.language, c.country,
+               c.category, c.icon_url, c.epg_channel_id, c.enabled, c.display_order,
+               c.created_at, c.updated_at,
+               (SELECT COUNT(*) FROM iptv_sources s WHERE s.channel_id = c.id) AS "source_count!"
+        FROM iptv_channels c
+        WHERE ($1::text[] IS NULL OR c.language IS NULL OR c.language = ANY($1))
+          AND ($2::text[] IS NULL OR c.category = ANY($2))
+          AND ($3::bool IS NULL OR c.enabled = $3)
+          AND ($4::text IS NULL OR strpos(lower(c.name), lower($4)) > 0)
+          AND ($5::uuid[] IS NULL OR c.id = ANY($5))
+        ORDER BY array_position($5, c.id), c.display_order, c.name, c.id
+        LIMIT $6 OFFSET $7
+        "#,
+        filter.languages.as_deref(),
+        filter.categories.as_deref(),
+        filter.enabled,
+        filter.name_contains,
+        filter.ranked_ids.as_deref(),
+        limit,
+        offset,
+    )
+    .fetch_all(pool)
+    .await?;
+    let total = sqlx::query_scalar!(
+        r#"
+        SELECT COUNT(*) AS "count!" FROM iptv_channels c
+        WHERE ($1::text[] IS NULL OR c.language IS NULL OR c.language = ANY($1))
+          AND ($2::text[] IS NULL OR c.category = ANY($2))
+          AND ($3::bool IS NULL OR c.enabled = $3)
+          AND ($4::text IS NULL OR strpos(lower(c.name), lower($4)) > 0)
+          AND ($5::uuid[] IS NULL OR c.id = ANY($5))
+        "#,
+        filter.languages.as_deref(),
+        filter.categories.as_deref(),
+        filter.enabled,
+        filter.name_contains,
+        filter.ranked_ids.as_deref(),
+    )
+    .fetch_one(pool)
+    .await?;
+    Ok((rows, total))
+}
+
 /// List channels by specific IDs with source counts.
 pub async fn list_by_ids_with_source_counts(
     pool: &sqlx::PgPool,

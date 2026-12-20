@@ -6,7 +6,7 @@ vi.mock('$app/paths', () => ({
 		id.replace(/\[(\w+)\]/g, (_, k) => params[k])
 }));
 
-const { forYouTarget, hideTargets, stremioTarget } = await import('./hide.js');
+const { forYouTarget, hideTargets } = await import('./hide.js');
 const { HiddenTiles, UNDO_MS } = await import('./hidden.svelte.js');
 
 describe('forYouTarget', () => {
@@ -23,17 +23,6 @@ describe('forYouTarget', () => {
 		[{ media_type: 'tv', provider: 'tmdb', provider_id: 'tt0944947' }, null],
 		[{ media_type: 'book', provider: 'tmdb', provider_id: '1' }, null]
 	] as const)('%o', (item, want) => expect(forYouTarget(item)).toEqual(want));
-});
-
-describe('stremioTarget', () => {
-	it('uses the IMDb id and skips items without one', () => {
-		expect(stremioTarget({ identifiers: { imdb_id: 'tt1' } })).toEqual({
-			kind: 'up-next',
-			media_type: 'stremio',
-			media_id: 'tt1'
-		});
-		expect(stremioTarget({ identifiers: {} })).toBeNull();
-	});
 });
 
 describe('hideTargets', () => {
@@ -56,20 +45,6 @@ describe('hideTargets', () => {
 					updated_at: ''
 				}
 			],
-			stremio_continue: [
-				{
-					provider: 'tmdb',
-					provider_id: '5',
-					media_type: 'tv',
-					title: 'S',
-					identifiers: { imdb_id: 'tt5' },
-					subtitle: null,
-					season: 1,
-					episode: 2,
-					progress_percent: 5,
-					last_watched: ''
-				}
-			],
 			recently_added: [],
 			for_you: [
 				{
@@ -86,7 +61,7 @@ describe('hideTargets', () => {
 		const targets = hideTargets(d);
 		const keys = homeRows(d).flatMap((r) => r.tiles.map((t) => t.key));
 		expect(keys.every((k) => targets.has(k))).toBe(true);
-		expect([...targets.values()].map((t) => t.kind)).toEqual(['up-next', 'up-next', 'for-you']);
+		expect([...targets.values()].map((t) => t.kind)).toEqual(['up-next', 'for-you']);
 	});
 });
 
@@ -108,7 +83,12 @@ describe('HiddenTiles', () => {
 
 	it('hides a For you title at once and Undo brings it back', async () => {
 		const { deps, h } = setup();
-		await h.hide('k', { kind: 'for-you', title: { media_type: 'movie', tmdb_id: 1 } }, 'Dune');
+		await h.hide(
+			'k',
+			{ kind: 'for-you', title: { media_type: 'movie', tmdb_id: 1 } },
+			'Dune',
+			async () => {}
+		);
 		expect(deps.dismissForYou).toHaveBeenCalledWith({ media_type: 'movie', tmdb_id: 1 });
 		expect(h.has('k')).toBe(true);
 		undo(deps);
@@ -119,23 +99,48 @@ describe('HiddenTiles', () => {
 	it('shows the tile again when hiding fails', async () => {
 		const { deps, h } = setup();
 		deps.dismissForYou.mockRejectedValueOnce(new Error('500'));
-		await h.hide('k', { kind: 'for-you', title: { media_type: 'tv', tmdb_id: 2 } }, 'X');
+		await h.hide(
+			'k',
+			{ kind: 'for-you', title: { media_type: 'tv', tmdb_id: 2 } },
+			'X',
+			async () => {}
+		);
 		expect(h.has('k')).toBe(false);
 		expect(deps.toasts.error).toHaveBeenCalled();
 	});
 
 	it('holds an Up next removal until Undo has expired', async () => {
 		const { deps, h } = setup();
-		await h.hide('k', { kind: 'up-next', media_type: 'episode', media_id: 'e1' }, 'Show');
+		const sent = vi.fn(async () => {});
+		await h.hide('k', { kind: 'up-next', media_type: 'episode', media_id: 'e1' }, 'Show', sent);
 		expect(h.has('k')).toBe(true);
 		expect(deps.dismissUpNext).not.toHaveBeenCalled();
+		expect(sent).not.toHaveBeenCalled();
 		await vi.advanceTimersByTimeAsync(UNDO_MS);
 		expect(deps.dismissUpNext).toHaveBeenCalledWith('episode', 'e1');
+		expect(sent).toHaveBeenCalledOnce();
+	});
+
+	it('stops hiding a removed title once the lists are fresh, so adding it again shows it', async () => {
+		const { h } = setup();
+		let fresh = () => {};
+		const sent = () => new Promise<void>((r) => (fresh = r));
+		await h.hide('k', { kind: 'up-next', media_type: 'episode', media_id: 'e1' }, 'Show', sent);
+		await vi.advanceTimersByTimeAsync(UNDO_MS);
+		expect(h.has('k')).toBe(true);
+		fresh();
+		await vi.advanceTimersByTimeAsync(0);
+		expect(h.has('k')).toBe(false);
 	});
 
 	it('never sends an Up next removal that was undone', async () => {
 		const { deps, h } = setup();
-		await h.hide('k', { kind: 'up-next', media_type: 'stremio', media_id: 'tt1' }, 'Show');
+		await h.hide(
+			'k',
+			{ kind: 'up-next', media_type: 'movie', media_id: 'm1' },
+			'Show',
+			async () => {}
+		);
 		undo(deps);
 		await vi.advanceTimersByTimeAsync(UNDO_MS * 2);
 		expect(deps.dismissUpNext).not.toHaveBeenCalled();

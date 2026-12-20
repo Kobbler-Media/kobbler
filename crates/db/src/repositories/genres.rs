@@ -92,37 +92,3 @@ where
 
     Ok(ids)
 }
-
-/// Genre with book count.
-pub struct GenreWithCount {
-    pub id: Uuid,
-    pub name: String,
-    pub book_count: i64,
-}
-
-/// List all genres with their book counts.
-pub async fn list_with_counts<'e, E>(exec: E) -> Result<Vec<GenreWithCount>>
-where
-    E: Executor<'e, Database = Postgres>,
-{
-    let rows = sqlx::query!(
-        r#"
-        SELECT g.id, g.name, COUNT(bg.book_id) as "book_count!: i64"
-        FROM genres g
-        LEFT JOIN book_genres bg ON bg.genre_id = g.id
-        GROUP BY g.id, g.name
-        ORDER BY g.name ASC
-        "#,
-    )
-    .fetch_all(exec)
-    .await?;
-
-    Ok(rows
-        .into_iter()
-        .map(|row| GenreWithCount {
-            id: row.id,
-            name: row.name,
-            book_count: row.book_count,
-        })
-        .collect())
-}

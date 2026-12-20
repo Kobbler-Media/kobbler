@@ -10,7 +10,8 @@ export const KIND_LABEL: Record<IdentifyKind, string> = {
 	movie: 'Movie',
 	tv: 'TV show',
 	book: 'Book',
-	audiobook: 'Audiobook'
+	audiobook: 'Audiobook',
+	league: 'League'
 };
 
 /** Which results are picked, and which of each picked result's sources the person unticked. */

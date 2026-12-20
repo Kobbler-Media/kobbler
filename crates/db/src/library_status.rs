@@ -66,15 +66,31 @@ pub async fn batch_tv_status(
     pool: &sqlx::PgPool,
     tmdb_ids: &[String],
 ) -> HashMap<String, LibraryStatus> {
-    if tmdb_ids.is_empty() {
+    batch_show_status(pool, "tmdb_id", tmdb_ids).await
+}
+
+pub async fn batch_league_status(
+    pool: &sqlx::PgPool,
+    thesportsdb_ids: &[String],
+) -> HashMap<String, LibraryStatus> {
+    batch_show_status(pool, "thesportsdb", thesportsdb_ids).await
+}
+
+async fn batch_show_status(
+    pool: &sqlx::PgPool,
+    id_key: &str,
+    ids: &[String],
+) -> HashMap<String, LibraryStatus> {
+    if ids.is_empty() {
         return HashMap::new();
     }
 
     let rows = sqlx::query(
-        "SELECT id, identifiers->>'tmdb_id' AS tmdb_id, auto_want_mode
-         FROM tv_shows WHERE identifiers->>'tmdb_id' = ANY($1)",
+        "SELECT id, identifiers->>$2 AS provider_id, auto_want_mode
+         FROM tv_shows WHERE identifiers->>$2 = ANY($1)",
     )
-    .bind(tmdb_ids)
+    .bind(ids)
+    .bind(id_key)
     .fetch_all(pool)
     .await;
 
@@ -83,12 +99,12 @@ pub async fn batch_tv_status(
             use sqlx::Row;
             rows.into_iter()
                 .filter_map(|r| {
-                    let tmdb_id: Option<String> = r.get("tmdb_id");
-                    let tmdb_id = tmdb_id?;
+                    let provider_id: Option<String> = r.get("provider_id");
+                    let provider_id = provider_id?;
                     let mode: String = r.get("auto_want_mode");
                     let want = (mode != "none").then(|| "wanted".to_string());
                     Some((
-                        tmdb_id,
+                        provider_id,
                         LibraryStatus {
                             id: r.get("id"),
                             want_status: want,
@@ -119,32 +135,50 @@ pub async fn book_status(
     provider: &str,
     external_id: &str,
 ) -> Option<LibraryStatus> {
-    let row = sqlx::query!(
+    batch_book_status(pool, provider, &[external_id.to_string()])
+        .await
+        .remove(external_id)
+}
+
+/// Keyed by the provider's id. Of two books with the same one, the book with a file answers.
+pub async fn batch_book_status(
+    pool: &sqlx::PgPool,
+    provider: &str,
+    external_ids: &[String],
+) -> HashMap<String, LibraryStatus> {
+    let rows = sqlx::query!(
         r#"
-        SELECT b.id, b.want_status,
+        SELECT DISTINCT ON (1) b.identifiers->>k.key AS "external_id!", b.id, b.want_status,
                (EXISTS (SELECT 1 FROM book_files bf WHERE bf.book_id = b.id)
                 OR EXISTS (SELECT 1 FROM audiobook_files af WHERE af.book_id = b.id)) AS "is_in_library!"
         FROM books b
-        WHERE b.ingest_status IS NULL
-          AND EXISTS (SELECT 1 FROM unnest($1::text[]) AS k(key) WHERE b.identifiers->>k.key = $2)
-        ORDER BY 3 DESC, b.created_at ASC
-        LIMIT 1
+        CROSS JOIN unnest($1::text[]) AS k(key)
+        WHERE b.ingest_status IS NULL AND b.identifiers->>k.key = ANY($2)
+        ORDER BY 1, 4 DESC, b.created_at ASC
         "#,
         &book_identifier_keys(provider),
-        external_id,
+        external_ids,
     )
-    .fetch_optional(pool)
+    .fetch_all(pool)
     .await;
 
-    match row {
-        Ok(row) => row.map(|r| LibraryStatus {
-            id: r.id,
-            want_status: Some(r.want_status),
-            is_in_library: Some(r.is_in_library),
-        }),
+    match rows {
+        Ok(rows) => rows
+            .into_iter()
+            .map(|r| {
+                (
+                    r.external_id,
+                    LibraryStatus {
+                        id: r.id,
+                        want_status: Some(r.want_status),
+                        is_in_library: Some(r.is_in_library),
+                    },
+                )
+            })
+            .collect(),
         Err(e) => {
-            tracing::warn!("Failed to look up library book for {provider}/{external_id}: {e}");
-            None
+            tracing::warn!("Failed to look up {provider} books in the library: {e}");
+            HashMap::new()
         }
     }
 }

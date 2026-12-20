@@ -27,6 +27,9 @@ describe('movie edit', () => {
 			alternate_titles: ['Heat (1995)']
 		});
 	});
+	it('opens a movie with no genres on file', () => {
+		expect(movieForm({ ...movie, genres: null })).toMatchObject({ genres: '' });
+	});
 	it.each([
 		[{ title: ' Heat (1995) ' }, { title: 'Heat (1995)' }],
 		[

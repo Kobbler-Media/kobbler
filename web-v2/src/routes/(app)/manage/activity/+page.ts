@@ -22,14 +22,10 @@ export async function load({ url }) {
 		const [chat, users] = await must(Promise.all([getChatLogs(filters), getUsers()]));
 		return { tab, chat, users, filters } as const;
 	}
-	const page = Math.max(0, Number(p.get('page') ?? 0) || 0);
 	const status = p.get('status') || undefined;
 	const routine = p.get('routine') === '1';
 	const [jobs, counts] = await must(
-		Promise.all([
-			getJobs({ limit: JOBS_PAGE, offset: page * JOBS_PAGE, status, exclude_routine: !routine }),
-			getJobCounts()
-		])
+		Promise.all([getJobs({ limit: JOBS_PAGE, status, exclude_routine: !routine }), getJobCounts()])
 	);
-	return { tab, jobs, counts, page, status: status ?? '', routine } as const;
+	return { tab, jobs, counts, status: status ?? '', routine } as const;
 }

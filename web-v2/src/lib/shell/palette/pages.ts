@@ -10,10 +10,10 @@ export const MEMBER: Access = { canManage: false, isAdmin: false };
 type Gate = 'all' | 'manage' | 'admin';
 
 // The search index lists web v1's pages; each maps to where it lives here and who may open it.
-const PAGES: Record<string, [StaticRoute, Gate]> = {
+const PAGES: Record<string, [StaticRoute, Gate, query?: Record<string, string>]> = {
 	'/': ['/', 'all'],
 	'/dashboard': ['/', 'all'],
-	'/library': ['/library', 'all'],
+	'/library': ['/books', 'all'],
 	'/movies': ['/movies', 'all'],
 	'/tv': ['/tv', 'all'],
 	'/series': ['/series', 'all'],
@@ -29,9 +29,9 @@ const PAGES: Record<string, [StaticRoute, Gate]> = {
 	'/livetv/recordings': ['/livetv/recordings', 'all'],
 	'/livetv/scheduled': ['/livetv/recordings/scheduled', 'all'],
 	'/livetv/series-rules': ['/livetv/recordings/rules', 'all'],
-	'/iptv/guide': ['/livetv', 'all'],
-	'/iptv': ['/livetv/iptv', 'all'],
-	'/iptv/channels': ['/livetv/iptv', 'all'],
+	'/iptv/guide': ['/livetv', 'all', { source: 'iptv', view: 'guide' }],
+	'/iptv': ['/livetv', 'all', { source: 'iptv' }],
+	'/iptv/channels': ['/livetv', 'all', { source: 'iptv', view: 'now' }],
 	'/iptv/recordings': ['/livetv/recordings', 'all'],
 	'/livetv/channels': ['/livetv/channels', 'manage'],
 	'/downloads': ['/manage/downloads', 'manage'],
@@ -50,9 +50,9 @@ function allowed(gate: Gate, a: Access): boolean {
 
 // v1 kept these per-person pages under Settings; here they are on the profile.
 const PERSONAL: Record<string, StaticRoute> = {
-	'/settings/voice': '/profile',
-	'/settings/chat-memory': '/profile',
-	'/settings/sessions': '/profile',
+	'/settings/voice': '/profile/voices',
+	'/settings/chat-memory': '/profile/memory',
+	'/settings/sessions': '/profile/devices',
 	'/settings/watch-history': '/profile/history',
 	'/settings/stremio-history': '/profile/history'
 };
@@ -67,9 +67,9 @@ export function v1PageRoute(path: string): StaticRoute | null {
 /** Where a search page hit opens, or null when this profile can't open it here. */
 export function pageHref(path: string, label: string, access: Access): string | null {
 	if (PERSONAL[path]) return link(PERSONAL[path]);
-	if (path === '/settings/devices' && !access.isAdmin) return link('/profile');
+	if (path === '/settings/devices' && !access.isAdmin) return link('/profile/readers');
 	const hit = PAGES[path];
 	if (!hit && path.startsWith('/settings/'))
 		return access.isAdmin ? link('/settings', { find: label }) : null;
-	return hit && allowed(hit[1], access) ? link(hit[0]) : null;
+	return hit && allowed(hit[1], access) ? link(hit[0], hit[2]) : null;
 }

@@ -126,7 +126,7 @@ pub struct ProviderRegistry {
     http_client: reqwest::Client,
     cache: MetadataCache,
     pool: PgPool,
-    cooldown: &'static kobbler_core::http::ProviderCooldown,
+    cooldown: kobbler_core::http::ProviderCooldown,
 }
 
 /// Configuration for provider base URLs (used for testing with mock servers)

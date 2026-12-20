@@ -19,7 +19,6 @@
 		if (tab !== data.tab)
 			void setQuery({
 				tab: tab === 'jobs' ? null : tab,
-				page: null,
 				status: null,
 				routine: null,
 				q: null,
@@ -39,7 +38,6 @@
 			<JobsPanel
 				jobs={data.jobs}
 				counts={data.counts}
-				page={data.page}
 				status={data.status}
 				routine={data.routine}
 			/>
@@ -53,7 +51,12 @@
 
 <style>
 	.tabs {
-		margin-bottom: 20px;
+		margin-bottom: 16px;
 		--gutter: 0px;
+	}
+	@media (max-width: 699px) {
+		.tabs {
+			margin-bottom: 10px;
+		}
 	}
 </style>

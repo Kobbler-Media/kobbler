@@ -3,7 +3,7 @@
 use super::Result;
 use crate::images::ImageMap;
 use serde_json::Value;
-use sqlx::{Executor, PgPool, Postgres, Row};
+use sqlx::{Executor, PgPool, Postgres};
 use time::OffsetDateTime;
 use uuid::Uuid;
 
@@ -503,6 +503,60 @@ pub async fn bulk_upsert(
 // =============================================================================
 // Update
 // =============================================================================
+
+/// What the provider's viewers think of an episode, out of ten.
+#[derive(Debug, PartialEq)]
+pub struct CommunityRating {
+    pub episode_identifier: String,
+    pub rating: f64,
+    pub rating_count: i32,
+}
+
+/// Votes trickle in daily, so this leaves `updated_at` alone.
+pub async fn set_community_ratings<'e, E>(
+    exec: E,
+    season_id: Uuid,
+    ratings: &[CommunityRating],
+) -> Result<()>
+where
+    E: Executor<'e, Database = Postgres>,
+{
+    let identifiers: Vec<String> = ratings
+        .iter()
+        .map(|r| r.episode_identifier.clone())
+        .collect();
+    let scores: Vec<f64> = ratings.iter().map(|r| r.rating).collect();
+    let counts: Vec<i32> = ratings.iter().map(|r| r.rating_count).collect();
+    sqlx::query!(
+        r#"
+        UPDATE tv_episodes e
+        SET rating = r.rating, rating_count = r.rating_count
+        FROM unnest($2::text[], $3::float8[], $4::int[]) AS r(identifier, rating, rating_count)
+        WHERE e.season_id = $1 AND e.episode_identifier = r.identifier
+        "#,
+        season_id,
+        &identifiers,
+        &scores,
+        &counts,
+    )
+    .execute(exec)
+    .await?;
+    Ok(())
+}
+
+/// `(rating, number of votes)`
+pub async fn community_rating<'e, E>(exec: E, id: Uuid) -> Result<(Option<f64>, Option<i32>)>
+where
+    E: Executor<'e, Database = Postgres>,
+{
+    let row = sqlx::query!(
+        "SELECT rating, rating_count FROM tv_episodes WHERE id = $1",
+        id,
+    )
+    .fetch_optional(exec)
+    .await?;
+    Ok(row.map_or((None, None), |r| (r.rating, r.rating_count)))
+}
 
 /// Set the want_status of a single episode.
 pub async fn set_want_status<'e, E>(exec: E, id: Uuid, status: &str) -> Result<bool>
@@ -1041,15 +1095,6 @@ pub struct NextEpisodeInfo {
     pub file_id: Option<Uuid>,
 }
 
-fn extract_still_from_images(images: Option<serde_json::Value>) -> Option<String> {
-    images.and_then(|v| {
-        v.get("still")?
-            .get("source_url")?
-            .as_str()
-            .map(String::from)
-    })
-}
-
 /// The episode that plays next, if it is worth searching for yet. Never a later one: skipping
 /// a far-off episode for an undated one would fetch the wrong episode.
 ///
@@ -1058,6 +1103,8 @@ fn extract_still_from_images(images: Option<serde_json::Value>) -> Option<String
 /// ahead of its listing: the current episode, or another one here to play, is itself dated past
 /// the early-release window, where an ordinary early release cannot reach. The next episode's
 /// own copy is not evidence, as it may be the fake in question.
+///
+/// A sport event counts only once it has aired, and for `RECENT_EVENT_DAYS` after that.
 pub async fn next_episode_to_preload<'e, E>(exec: E, episode_id: Uuid) -> Result<Option<Uuid>>
 where
     E: Executor<'e, Database = Postgres>,
@@ -1080,132 +1127,87 @@ where
         )
         SELECT n.id AS "id!"
         FROM next n
-        WHERE n.air_date IS NULL
-           OR n.air_date <= CURRENT_DATE
-           OR (n.content_category <> 'sport'
-               AND (n.watching_early IS TRUE
-                    OR (n.air_date <= CURRENT_DATE + $2::int
-                        AND EXISTS (SELECT 1 FROM tv_episodes premiered
-                                    WHERE premiered.season_id = n.season_id
-                                      AND premiered.air_date <= CURRENT_DATE))
-                    OR EXISTS (SELECT 1 FROM tv_episodes ahead
-                               WHERE ahead.season_id = n.season_id
-                                 AND ahead.id <> n.id
-                                 AND ahead.air_date > CURRENT_DATE + $2::int
-                                 AND (debrid_episode_on_disk(ahead.id)
-                                      OR EXISTS (SELECT 1 FROM tv_episode_file_episodes fe
-                                                 JOIN tv_episode_files f ON f.id = fe.episode_file_id
-                                                 WHERE fe.episode_id = ahead.id AND f.available)))))
+        WHERE CASE WHEN n.content_category = 'sport'
+            THEN n.air_date BETWEEN CURRENT_DATE - $3::int AND CURRENT_DATE
+            ELSE n.air_date IS NULL
+                OR n.air_date <= CURRENT_DATE
+                OR n.watching_early IS TRUE
+                OR (n.air_date <= CURRENT_DATE + $2::int
+                    AND EXISTS (SELECT 1 FROM tv_episodes premiered
+                                WHERE premiered.season_id = n.season_id
+                                  AND premiered.air_date <= CURRENT_DATE))
+                OR EXISTS (SELECT 1 FROM tv_episodes ahead
+                           WHERE ahead.season_id = n.season_id
+                             AND ahead.id <> n.id
+                             AND ahead.air_date > CURRENT_DATE + $2::int
+                             AND (debrid_episode_on_disk(ahead.id)
+                                  OR EXISTS (SELECT 1 FROM tv_episode_file_episodes fe
+                                             JOIN tv_episode_files f ON f.id = fe.episode_file_id
+                                             WHERE fe.episode_id = ahead.id AND f.available)))
+        END
         "#,
         episode_id,
         super::debrid_new_episodes::EARLY_RELEASE_DAYS,
+        super::dashboard::RECENT_EVENT_DAYS,
     )
     .fetch_optional(exec)
     .await?;
     Ok(id)
 }
 
-/// Find the next available episode after the given one.
-/// An episode is available if it has a local file OR its air_date has passed.
-/// Checks the same season first, then the next season.
-pub async fn get_next_episode(pool: &PgPool, episode_id: Uuid) -> Result<Option<NextEpisodeInfo>> {
-    // Get current episode's position
-    let current =
-        sqlx::query("SELECT season_id, episode_sort_order FROM tv_episodes WHERE id = $1")
-            .bind(episode_id)
-            .fetch_optional(pool)
-            .await?;
-
-    let current = match current {
-        Some(row) => row,
-        None => return Ok(None),
-    };
-
-    let season_id: Uuid = current.get("season_id");
-    let sort_order: i32 = current.get("episode_sort_order");
-
-    // Try next episode in same season. A local file is the only thing that counts as
-    // playable here: an episode that has merely aired is still a download the user is
-    // waiting on. `compute_continue_episode` can also offer a file-less episode on a
-    // show being streamed, but that turns on the caller's watch history and this query
-    // takes no user, so it stays with what is on disk.
-    let next_in_season = sqlx::query(
+/// What plays after this episode: the next one with a local file, in this season or a later one.
+/// An episode that has merely aired doesn't count, as it is still a download the viewer is
+/// waiting on.
+///
+/// For a sport event it is the first later one that aired within `RECENT_EVENT_DAYS` and that
+/// this viewer hasn't watched: what follows an old race is another old race.
+pub async fn get_next_episode(
+    pool: &PgPool,
+    episode_id: Uuid,
+    user_id: Uuid,
+) -> Result<Option<NextEpisodeInfo>> {
+    Ok(sqlx::query_as!(
+        NextEpisodeInfo,
         r#"
-        SELECT e.id, e.title, e.episode_identifier, e.images,
-               s.season_identifier, sh.title AS show_title,
+        SELECT e.id AS episode_id, e.title, e.episode_identifier, s.season_identifier,
+               sh.title AS show_title,
+               e.images #>> '{still,source_url}' AS still_url,
                (SELECT f.id FROM tv_episode_file_episodes efe
                 JOIN tv_episode_files f ON f.id = efe.episode_file_id
                 WHERE efe.episode_id = e.id AND f.available = true
                 ORDER BY f.created_at DESC, f.id DESC
                 LIMIT 1) AS file_id
-        FROM tv_episodes e
-        JOIN tv_seasons s ON s.id = e.season_id
-        JOIN tv_shows sh ON sh.id = s.show_id
-        WHERE e.season_id = $1
-          AND e.episode_sort_order > $2
-          AND EXISTS (SELECT 1 FROM tv_episode_file_episodes efe2
-                      JOIN tv_episode_files ef2 ON ef2.id = efe2.episode_file_id
-                      WHERE efe2.episode_id = e.id)
-        ORDER BY e.episode_sort_order
+        FROM tv_episodes cur
+        JOIN tv_seasons cs ON cs.id = cur.season_id
+        JOIN tv_shows sh ON sh.id = cs.show_id
+        JOIN tv_seasons s ON s.show_id = sh.id
+        JOIN tv_episodes e ON e.season_id = s.id
+        WHERE cur.id = $1
+          AND CASE WHEN sh.content_category = 'sport'
+              THEN NOT s.is_special
+                  AND e.air_date >= CURRENT_DATE - $3::int
+                  AND (e.air_date, COALESCE(e.air_time, '-infinity'),
+                       s.season_sort_order, e.episode_sort_order)
+                      > (COALESCE(cur.air_date, '-infinity'), COALESCE(cur.air_time, '-infinity'),
+                         cs.season_sort_order, cur.episode_sort_order)
+                  AND NOT EXISTS (SELECT 1 FROM tv_watch_states ws
+                                  WHERE ws.episode_id = e.id AND ws.user_id = $2 AND ws.watched)
+              ELSE (s.id = cs.id AND e.episode_sort_order > cur.episode_sort_order)
+                  OR s.season_sort_order > cs.season_sort_order
+          END
+          AND EXISTS (SELECT 1 FROM tv_episode_file_episodes efe
+                      WHERE efe.episode_id = e.id)
+        ORDER BY (CASE WHEN sh.content_category = 'sport' THEN e.air_date END),
+                 (CASE WHEN sh.content_category = 'sport' THEN e.air_time END) NULLS FIRST,
+                 s.season_sort_order, e.episode_sort_order
         LIMIT 1
         "#,
+        episode_id,
+        user_id,
+        super::dashboard::RECENT_EVENT_DAYS,
     )
-    .bind(season_id)
-    .bind(sort_order)
     .fetch_optional(pool)
-    .await?;
-
-    if let Some(row) = next_in_season {
-        return Ok(Some(NextEpisodeInfo {
-            episode_id: row.get("id"),
-            title: row.get("title"),
-            episode_identifier: row.get("episode_identifier"),
-            season_identifier: row.get("season_identifier"),
-            show_title: row.get("show_title"),
-            still_url: extract_still_from_images(row.get::<Option<serde_json::Value>, _>("images")),
-            file_id: row.get("file_id"),
-        }));
-    }
-
-    // Try first episode of next season
-    let next_season = sqlx::query(
-        r#"
-        SELECT e.id, e.title, e.episode_identifier, e.images,
-               s2.season_identifier, sh.title AS show_title,
-               (SELECT f.id FROM tv_episode_file_episodes efe
-                JOIN tv_episode_files f ON f.id = efe.episode_file_id
-                WHERE efe.episode_id = e.id AND f.available = true
-                ORDER BY f.created_at DESC, f.id DESC
-                LIMIT 1) AS file_id
-        FROM tv_seasons s
-        JOIN tv_shows sh ON sh.id = s.show_id
-        JOIN tv_seasons s2 ON s2.show_id = s.show_id AND s2.season_sort_order > s.season_sort_order
-        JOIN tv_episodes e ON e.season_id = s2.id
-        WHERE s.id = $1
-          AND EXISTS (SELECT 1 FROM tv_episode_file_episodes efe2
-                      JOIN tv_episode_files ef2 ON ef2.id = efe2.episode_file_id
-                      WHERE efe2.episode_id = e.id)
-        ORDER BY s2.season_sort_order, e.episode_sort_order
-        LIMIT 1
-        "#,
-    )
-    .bind(season_id)
-    .fetch_optional(pool)
-    .await?;
-
-    if let Some(row) = next_season {
-        return Ok(Some(NextEpisodeInfo {
-            episode_id: row.get("id"),
-            title: row.get("title"),
-            episode_identifier: row.get("episode_identifier"),
-            season_identifier: row.get("season_identifier"),
-            show_title: row.get("show_title"),
-            still_url: extract_still_from_images(row.get::<Option<serde_json::Value>, _>("images")),
-            file_id: row.get("file_id"),
-        }));
-    }
-
-    Ok(None)
+    .await?)
 }
 
 /// Each regular episode's position counted from the show's first, specials left

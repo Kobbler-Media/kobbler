@@ -1,11 +1,11 @@
 import { redirect } from '@sveltejs/kit';
 import { findTarget } from '#lib/settings/groups.js';
-import { link } from '#lib/shell/link.js';
+import { targetHref } from '#lib/settings/places.js';
 
 export async function load({ url, parent }) {
 	await parent();
-	const find = url.searchParams.get('find');
-	const target = find ? findTarget(find) : undefined;
-	if (find && target) redirect(307, link(target.group.href, { find }));
-	return { missed: find && !target ? find : '' };
+	const find = url.searchParams.get('find') ?? '';
+	const target = findTarget(find);
+	if (target) redirect(307, targetHref(target));
+	return { missed: find };
 }

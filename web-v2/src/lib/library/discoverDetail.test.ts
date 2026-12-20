@@ -71,6 +71,15 @@ describe('parseDiscoverDetail', () => {
 			pageCount: 605
 		});
 	});
+	it.each([
+		['ended', 'Ended'],
+		['Returning Series', 'Returning'],
+		['Canceled', 'Canceled'],
+		['Released', null]
+	])('puts status %s in plain words', (status, want) => {
+		const d = { media_type: 'tv', provider: 'tmdb', details: { title: 'X', status } };
+		expect(m.parseDiscoverDetail(d).status).toBe(want);
+	});
 	it('survives an empty record', () => {
 		expect(
 			m.parseDiscoverDetail({ media_type: 'tv', provider: 'tmdb', details: {} })
@@ -125,8 +134,8 @@ describe('watchlist and episode wants', () => {
 		});
 	});
 	it('wants one episode', async () => {
-		api.wantDiscoverEpisode.mockResolvedValue({ show_id: 's2' });
-		expect(await m.wantEpisode('tmdb', '1', t, 2, 5)).toBe('/tv/s2');
+		api.wantDiscoverEpisode.mockResolvedValue({ show_id: 's2', episode_id: 'e5' });
+		expect(await m.wantEpisode('tmdb', '1', t, 2, 5)).toEqual({ href: '/tv/s2', episodeId: 'e5' });
 		expect(api.wantDiscoverEpisode.mock.calls[0][0]).toMatchObject({
 			season_number: 2,
 			episode_number: 5

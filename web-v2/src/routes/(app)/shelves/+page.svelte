@@ -1,9 +1,12 @@
 <script lang="ts">
 	import { goto } from '$app/navigation';
-	import Plus from '@lucide/svelte/icons/plus';
 	import { Modal, toasts } from '@koblibs/ui';
-	import * as api from '#lib/api/index.js';
+	import { createShelf } from '#lib/api/index.js';
+	import type { ShelfSummary } from '#lib/api/types.js';
+	import BooksNav from '#lib/books/BooksNav.svelte';
+	import { shelves } from '#lib/books/collections.js';
 	import ShelfCard from '#lib/books/ShelfCard.svelte';
+	import LibraryPage from '#lib/library/list/LibraryPage.svelte';
 	import { route } from '#lib/shell/link.js';
 
 	let { data } = $props();
@@ -17,7 +20,7 @@
 		if (!n) return;
 		busy = true;
 		try {
-			const { id } = await api.createShelf(n);
+			const { id } = await createShelf(n);
 			toasts.show(`Created ${n}`);
 			await goto(route('/shelves/[id]', { id }));
 		} catch (err) {
@@ -28,33 +31,20 @@
 	}
 </script>
 
-<svelte:head><title>Shelves · kobbler</title></svelte:head>
-
-<div class="page">
-	<header class="page-head">
-		<div>
-			<h1>Shelves</h1>
-			<p class="muted">Your own lists of books.</p>
-		</div>
-		<button class="btn btn-primary" onclick={() => (creating = true)}>
-			<Plus size={18} /> New shelf
-		</button>
-	</header>
-	{#if data.shelves.length === 0}
-		<div class="empty">
-			<p>
-				No shelves yet. Make one, then add books from a book's page or by selecting several on
-				Books.
-			</p>
-		</div>
-	{:else}
-		<ul class="grid">
-			{#each data.shelves as s (s.id)}
-				<li><ShelfCard shelf={s} /></li>
-			{/each}
-		</ul>
-	{/if}
-</div>
+<LibraryPage
+	title="Shelves"
+	section={shelves}
+	{data}
+	add={{ label: 'New shelf', run: () => (creating = true) }}
+>
+	{#snippet subnav()}<BooksNav />{/snippet}
+	{#snippet card(shelf: ShelfSummary)}<ShelfCard {shelf} />{/snippet}
+	{#snippet empty()}
+		<p>
+			No shelves yet. Make one, then add books from a book's page or by selecting several on Books.
+		</p>
+	{/snippet}
+</LibraryPage>
 
 {#if creating}
 	<Modal title="New shelf" onClose={() => (creating = false)} width="420px">
@@ -80,14 +70,3 @@
 		{/snippet}
 	</Modal>
 {/if}
-
-<style>
-	.grid {
-		list-style: none;
-		margin: 0;
-		padding: 0;
-		display: grid;
-		grid-template-columns: repeat(auto-fill, minmax(clamp(220px, 18vw, 320px), 1fr));
-		gap: clamp(12px, 1.4vw, 22px);
-	}
-</style>

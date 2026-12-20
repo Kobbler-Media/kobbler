@@ -23,7 +23,9 @@ use kobbler_db::images::{ImageEntry, ImageMap};
 use kobbler_db::library_status::{batch_movie_status, batch_tv_status};
 use kobbler_db::queue as jobs;
 use kobbler_db::queue::JobContext;
-use kobbler_db::repositories::{media_roots, metadata_cache, tv_episodes, tv_seasons, tv_shows};
+use kobbler_db::repositories::{
+    ACTIVE_WANT_STATUSES, media_roots, metadata_cache, tv_episodes, tv_seasons, tv_shows,
+};
 use kobbler_metadata::discover_art::art_url;
 use kobbler_metadata::video_metadata::MovieDetails;
 use kobbler_search::discover_items::{DISCOVER_PROVIDER, DiscoverSection};
@@ -769,7 +771,7 @@ pub async fn want_discover_season(
     let already_have = all.iter().filter(|e| e.is_in_library).count();
     let already_wanted = all
         .iter()
-        .filter(|e| !e.is_in_library && e.want_status != "none")
+        .filter(|e| !e.is_in_library && ACTIVE_WANT_STATUSES.contains(&e.want_status.as_str()))
         .count();
 
     let missing = match tv_episodes::list_missing(pool, resolved.season_id).await {

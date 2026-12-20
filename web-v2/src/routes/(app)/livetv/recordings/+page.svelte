@@ -3,7 +3,7 @@
 	import RecordingRow from '#lib/livetv/RecordingRow.svelte';
 	import { splitRecordings } from '#lib/livetv/recordings.js';
 	import { byDay } from '#lib/livetv/schedule.js';
-	import { formatBytes } from '#lib/media/format.js';
+	import { formatBytes, joinMeta } from '#lib/media/format.js';
 
 	let { data } = $props();
 	const split = $derived(splitRecordings(data.rows));
@@ -16,11 +16,6 @@
 <svelte:head><title>Recordings · Live TV · kobbler</title></svelte:head>
 
 <RecordingsPage current="recorded">
-	{#snippet head()}
-		<p class="muted">
-			{[tunersBusy, used ? `${formatBytes(used)} of recordings` : null].filter(Boolean).join(' · ')}
-		</p>
-	{/snippet}
 	{#snippet children({ now, remove, adbreaks })}
 		{#if split.live.length}
 			<section>
@@ -35,6 +30,11 @@
 				<h2>Nothing recorded yet</h2>
 				<p>Pick a programme in the guide and choose Record, or set up a series rule.</p>
 			</div>
+		{/if}
+		{#if used}
+			<p class="muted used">
+				{joinMeta(`${split.done.length} recorded`, formatBytes(used), tunersBusy)}
+			</p>
 		{/if}
 		{#each byDay(split.done, (r) => r.start, now) as day (day.label)}
 			<section>
@@ -54,16 +54,19 @@
 
 <style>
 	section {
-		margin-bottom: 28px;
-		max-width: 1100px;
+		margin-bottom: 24px;
+	}
+	.used {
+		margin-bottom: 12px;
+		font-size: var(--fs-sm);
 	}
 	h2 {
 		font-size: var(--fs-lg);
 		margin-bottom: 10px;
 	}
 	.list {
-		display: flex;
-		flex-direction: column;
+		display: grid;
+		grid-template-columns: repeat(auto-fill, minmax(min(100%, 520px), 1fr));
 		gap: 8px;
 	}
 	.empty h2 {

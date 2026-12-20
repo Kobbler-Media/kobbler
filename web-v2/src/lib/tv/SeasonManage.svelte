@@ -4,14 +4,14 @@
 	import * as api from '#lib/api/index.js';
 	import type { TvSeason, TvShow } from '#lib/api/types.js';
 	import { ManageCard, Confirm, toasts } from '@koblibs/ui';
-	import { route } from '#lib/shell/link.js';
 	import SeasonDialog from './SeasonDialog.svelte';
 	import EpisodeDialog from './EpisodeDialog.svelte';
 	import ArtUpload from '#lib/ui/ArtUpload.svelte';
-	import { SEASON_AUTO_WANT, seasonCounts, seasonLabel, unwantMessage } from './episodes.js';
+	import { seasonCounts, unwantMessage } from './episodes.js';
+	import { seasonAutoWant, type ShowKind } from './kind.js';
 	import { act } from './act.js';
 
-	let { season, show }: { season: TvSeason; show: TvShow } = $props();
+	let { season, show, kind }: { season: TvSeason; show: TvShow; kind: ShowKind } = $props();
 
 	let busy = $state('');
 	let editing = $state(false);
@@ -19,7 +19,7 @@
 	let confirmUnwant = $state(false);
 	let confirmDelete = $state(false);
 	const counts = $derived(seasonCounts(season));
-	const label = $derived(seasonLabel(season));
+	const label = $derived(kind.seasonLabel(season));
 
 	async function run<T>(
 		key: string,
@@ -34,7 +34,7 @@
 </script>
 
 <div class="grid">
-	<ManageCard title="Wanted episodes">
+	<ManageCard title="Wanted {kind.episode}s">
 		<label class="row">
 			<span>Auto-want</span>
 			<select
@@ -49,15 +49,15 @@
 						'Could not update auto-want'
 					)}
 			>
-				{#each SEASON_AUTO_WANT as m (m.id)}<option value={m.id}>{m.label}</option>{/each}
+				{#each seasonAutoWant(kind) as m (m.id)}<option value={m.id}>{m.label}</option>{/each}
 			</select>
 		</label>
 		<p class="muted small">
 			{counts.total === 0
-				? 'No episodes yet.'
+				? `No ${kind.episode}s yet.`
 				: counts.onDisk === counts.total
-					? 'Every episode is in your library.'
-					: `${counts.total - counts.onDisk} of ${counts.total} episodes are not in your library.`}
+					? `Every ${kind.episode} is in your library.`
+					: `${counts.total - counts.onDisk} of ${counts.total} ${kind.episode}s are not in your library.`}
 		</p>
 		<div class="btns">
 			<button
@@ -67,11 +67,11 @@
 					run(
 						'want',
 						() => api.wantSeason(season.id),
-						`Wanted missing episodes of ${label}`,
+						`Wanted missing ${kind.episode}s of ${label}`,
 						'Could not want this season'
 					)}
 			>
-				Want missing episodes
+				Want missing {kind.episode}s
 			</button>
 			<button class="btn btn-quiet btn-sm" disabled={!!busy} onclick={() => (confirmUnwant = true)}>
 				Remove from Wanted…
@@ -79,12 +79,14 @@
 		</div>
 	</ManageCard>
 
-	<ManageCard title="Episodes and details">
+	<ManageCard title="{kind.episode === 'event' ? 'Events' : 'Episodes'} and details">
 		<p class="muted small">
-			Add an episode the metadata source doesn't list, or correct this season's details.
+			Add an {kind.episode} the metadata source doesn't list, or correct this season's details.
 		</p>
 		<div class="btns">
-			<button class="btn btn-quiet btn-sm" onclick={() => (adding = true)}>Add an episode</button>
+			<button class="btn btn-quiet btn-sm" onclick={() => (adding = true)}>
+				Add an {kind.episode}
+			</button>
 			<button class="btn btn-quiet btn-sm" onclick={() => (editing = true)}>Edit season…</button>
 		</div>
 	</ManageCard>
@@ -142,7 +144,7 @@
 
 	{#if auth.isAdmin}
 		<ManageCard title="Remove">
-			<p class="muted small">Deletes the season, its episodes and their files from disk.</p>
+			<p class="muted small">Deletes the season, its {kind.episode}s and their files from disk.</p>
 			<div class="btns">
 				<button class="btn btn-quiet btn-sm danger-text" onclick={() => (confirmDelete = true)}>
 					Delete {label}…
@@ -152,8 +154,14 @@
 	{/if}
 </div>
 
-{#if editing}<SeasonDialog showId={show.id} {season} onClose={() => (editing = false)} />{/if}
+{#if editing}<SeasonDialog
+		{kind}
+		showId={show.id}
+		{season}
+		onClose={() => (editing = false)}
+	/>{/if}
 {#if adding}<EpisodeDialog
+		{kind}
 		seasonId={season.id}
 		siblings={season.episodes}
 		onClose={() => (adding = false)}
@@ -161,13 +169,13 @@
 {#if confirmUnwant}
 	<Confirm
 		title="Remove {label} from Wanted?"
-		message="Outstanding episodes stop being searched for. Episodes already in your library are not touched."
+		message="Its {kind.episode}s stop being searched for. What is already in your library is not touched."
 		confirmLabel="Remove from Wanted"
 		onCancel={() => (confirmUnwant = false)}
 		onConfirm={async () => {
 			const r = await api.unwantSeason(season.id);
 			confirmUnwant = false;
-			toasts.show(unwantMessage(r, 'season'));
+			toasts.show(unwantMessage(r, 'season', kind.episode));
 			await invalidateAll();
 		}}
 	/>
@@ -175,13 +183,13 @@
 {#if confirmDelete}
 	<Confirm
 		title="Delete {label} of {show.title}?"
-		message="The season, its {counts.total} episodes and their files are removed. This can't be undone."
+		message="The season, its {counts.total} {kind.episode}s and their files are removed. This can't be undone."
 		confirmLabel="Delete season"
 		onCancel={() => (confirmDelete = false)}
 		onConfirm={async () => {
 			await api.deleteSeason(season.id);
 			toasts.show(`Deleted ${label}`);
-			await goto(route('/tv/[id]', { id: show.id }));
+			await goto(kind.showHref(show.id));
 		}}
 	/>
 {/if}

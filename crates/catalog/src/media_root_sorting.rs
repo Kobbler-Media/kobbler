@@ -1,5 +1,5 @@
-//! The "To sort" tab: what still waits for a decision, and placing a run of
-//! files as consecutive episodes of one show.
+//! The "To sort" tab: what still waits for a decision, and placing files as
+//! episodes of one show.
 
 use axum::Json;
 use axum::extract::{Path, State};
@@ -7,6 +7,8 @@ use axum::http::StatusCode;
 use axum::response::{IntoResponse, Response};
 use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
+use std::collections::HashSet;
+use time::OffsetDateTime;
 use uuid::Uuid;
 
 use kobbler_app::request_auth::AuthUser;
@@ -15,7 +17,7 @@ use kobbler_db::media_root_identity::CandidateExtras;
 use kobbler_db::repositories::{media_root_files, media_root_inbox, media_roots};
 use kobbler_search::search;
 
-const INBOX_LIMIT: i64 = 5000;
+const INBOX_LIMIT: i64 = 20_000;
 
 /// The candidate fields the inbox shows; the full list stays on the file.
 const CANDIDATE_FIELDS: &[&str] = &[
@@ -43,6 +45,11 @@ pub struct InboxItem {
     pub candidate: Option<Value>,
     pub candidate_count: i32,
     pub available: bool,
+    #[serde(with = "time::serde::rfc3339")]
+    pub created_at: OffsetDateTime,
+    /// When the file was last written
+    #[serde(with = "time::serde::rfc3339::option")]
+    pub modified_at: Option<OffsetDateTime>,
 }
 
 fn trim_candidate(c: Value) -> Value {
@@ -84,6 +91,8 @@ pub async fn inbox(
                     candidate: r.candidate.filter(|c| !c.is_null()).map(trim_candidate),
                     candidate_count: r.candidate_count,
                     available: r.available,
+                    created_at: r.created_at,
+                    modified_at: r.modified_at,
                 })
                 .collect();
             Json(json!({ "items": items, "total": total })).into_response()
@@ -93,11 +102,15 @@ pub async fn inbox(
 }
 
 #[derive(Deserialize)]
+pub struct EpisodePlacement {
+    pub file_id: Uuid,
+    pub season: u32,
+    pub episodes: Vec<u32>,
+}
+
+#[derive(Deserialize)]
 pub struct PlaceEpisodesRequest {
-    /// In playing order: the first file becomes `start_episode`.
-    pub file_ids: Vec<Uuid>,
-    pub season: i64,
-    pub start_episode: i64,
+    pub placements: Vec<EpisodePlacement>,
     pub provider: String,
     pub provider_id: String,
     pub title: String,
@@ -119,8 +132,7 @@ fn bad(msg: impl Into<String>) -> Response {
 /// read nothing from the name.
 fn placed_interpretation(
     file: &media_root_files::MediaRootFileRow,
-    season: i64,
-    episode: i64,
+    placement: &EpisodePlacement,
 ) -> Value {
     let mut interp = file
         .interpretation
@@ -131,8 +143,8 @@ fn placed_interpretation(
     obj.entry("path").or_insert_with(|| json!(file.file_path));
     obj.insert("success".into(), json!(true));
     obj.insert("media_type".into(), json!("tv"));
-    obj.insert("season".into(), json!(season));
-    obj.insert("episodes".into(), json!([episode]));
+    obj.insert("season".into(), json!(placement.season));
+    obj.insert("episodes".into(), json!(placement.episodes));
     obj.insert("placed_by_user".into(), json!(true));
     interp
 }
@@ -146,11 +158,19 @@ pub async fn place_episodes(
     if let Err(e) = auth.require_contributor() {
         return e.into_response();
     }
-    if body.file_ids.is_empty() {
-        return bad("No file IDs provided");
+    if body.placements.is_empty() {
+        return bad("No files to place");
     }
-    if body.season < 0 || body.start_episode < 1 {
-        return bad("Season starts at 0 and episodes at 1");
+    if body
+        .placements
+        .iter()
+        .any(|p| p.episodes.is_empty() || p.episodes.contains(&0))
+    {
+        return bad("Every file needs an episode, and episodes start at 1");
+    }
+    let file_ids: Vec<Uuid> = body.placements.iter().map(|p| p.file_id).collect();
+    if file_ids.iter().collect::<HashSet<_>>().len() < file_ids.len() {
+        return bad("A file can only be placed once");
     }
     if body.provider.is_empty() || body.provider_id.is_empty() || body.title.trim().is_empty() {
         return bad("Pick the show first");
@@ -159,8 +179,8 @@ pub async fn place_episodes(
         return bad(e);
     }
 
-    let mut files = Vec::with_capacity(body.file_ids.len());
-    for id in &body.file_ids {
+    let mut files = Vec::with_capacity(file_ids.len());
+    for id in &file_ids {
         match media_root_files::get_by_id(&state.pool, *id).await {
             Ok(Some(f)) => files.push(f),
             Ok(None) => return (StatusCode::NOT_FOUND, format!("No file {id}")).into_response(),
@@ -188,10 +208,10 @@ pub async fn place_episodes(
     body.extras.apply(&mut candidate);
     let placements: Vec<media_root_inbox::Placement> = files
         .iter()
-        .enumerate()
-        .map(|(i, f)| media_root_inbox::Placement {
+        .zip(&body.placements)
+        .map(|(f, p)| media_root_inbox::Placement {
             id: f.id,
-            interpretation: placed_interpretation(f, body.season, body.start_episode + i as i64),
+            interpretation: placed_interpretation(f, p),
             candidates: media_root_files::build_confirmed_candidates(f, &candidate),
         })
         .collect();
@@ -199,7 +219,6 @@ pub async fn place_episodes(
         return (StatusCode::INTERNAL_SERVER_ERROR, e.to_string()).into_response();
     }
     let _ =
-        search::batch_index_media_root_files(state.search.as_ref(), &state.pool, &body.file_ids)
-            .await;
+        search::batch_index_media_root_files(state.search.as_ref(), &state.pool, &file_ids).await;
     Json(json!({ "placed": placements.len() })).into_response()
 }

@@ -2,10 +2,13 @@ import { describe, expect, it } from 'vitest';
 import {
 	applyJobEvents,
 	groupJobs,
+	groupNote,
+	groupProgress,
 	jobPill,
 	jobTitle,
 	jobTypeLabel,
 	jobTypeNote,
+	mergeJobs,
 	resultSummary
 } from './jobs.js';
 import type { Job, JobEvent } from '#lib/api/types.js';
@@ -66,6 +69,16 @@ describe('applyJobEvents', () => {
 	});
 });
 
+describe('mergeJobs', () => {
+	it('adds an older page without repeats', () => {
+		const ids = mergeJobs(
+			[job({ id: 'new' }), job({ id: 'a' })],
+			[job({ id: 'a' }), job({ id: 'b' })]
+		).map((j) => j.id);
+		expect(ids).toEqual(['new', 'a', 'b']);
+	});
+});
+
 describe('groupJobs', () => {
 	it('groups a media pipeline per entity', () => {
 		const gs = groupJobs([
@@ -122,5 +135,23 @@ describe('job type names', () => {
 		[{ job_type: 'media_probe', description: 'Reading Dune.mkv' }, 'Media probe']
 	] as const)('names the type under %o only when the title does not', (j, note) => {
 		expect(jobTypeNote({ display: null, ...j })).toBe(note);
+	});
+});
+
+describe('a row of jobs', () => {
+	it.each([
+		[[null], null],
+		[[42.4], 42],
+		[[100, 50, null], 50]
+	])('progress %o', (progress, want) => {
+		expect(groupProgress({ jobs: progress.map((p) => job({ progress: p })) })).toBe(want);
+	});
+
+	it('names the steps, or says what a lone job is', () => {
+		const started_at = new Date(Date.now() - 5 * 60_000).toISOString();
+		expect(groupNote({ jobs: [job(), job()] })).toBe('Probe · 2 steps');
+		expect(groupNote({ jobs: [job({ started_at, display: { title: 'Dune' } })] })).toBe(
+			'Media probe · 5m ago'
+		);
 	});
 });

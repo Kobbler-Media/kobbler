@@ -9,7 +9,7 @@ function count(n: number, one: string, many = `${one}s`): string {
 	return `${n} ${n === 1 ? one : many}`;
 }
 
-export function tunerMeta(t: LivetvTuner, advanced: boolean, now = Date.now()): string[] {
+export function tunerMeta(t: LivetvTuner, now = Date.now()): string[] {
 	const parts: string[] = [];
 	if (t.model_number && t.model_number !== t.friendly_name) parts.push(t.model_number);
 	parts.push(
@@ -22,10 +22,8 @@ export function tunerMeta(t: LivetvTuner, advanced: boolean, now = Date.now()): 
 		t.last_guide_sync_at ? `Guide synced ${since(t.last_guide_sync_at, now)}` : 'Guide never synced'
 	);
 	parts.push(`${t.leases_in_use} of ${count(t.tuner_count, 'tuner')} in use`);
-	if (advanced) {
-		parts.push(t.base_url, `Device ${t.device_id}`);
-		if (t.firmware_version) parts.push(`Firmware ${t.firmware_version}`);
-	}
+	parts.push(t.base_url);
+	if (t.firmware_version) parts.push(`Firmware ${t.firmware_version}`);
 	return parts;
 }
 
@@ -46,8 +44,8 @@ export function discoverySummary(found: LivetvDiscoveredTuner[]): string {
 }
 
 /** The API's 400 for an unreachable address carries the HTTP client's error text. */
-export function addErrorText(message: string, advanced: boolean): string {
-	if (advanced || !/^Could not reach tuner/i.test(message)) return message;
+export function addErrorText(message: string): string {
+	if (!/^Could not reach tuner/i.test(message)) return message;
 	return 'No tuner answered at that address. Check it, and that the tuner is switched on.';
 }
 

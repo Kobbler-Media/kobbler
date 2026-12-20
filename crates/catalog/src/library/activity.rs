@@ -86,6 +86,7 @@ pub async fn list_activity(
         next_cursor,
         prev_cursor: None,
         total_count,
+        offset: None,
     })
     .into_response()
 }

@@ -1,7 +1,7 @@
 <script lang="ts">
-	import { section } from '#lib/settings/fields.js';
+	import TopicPage from '#lib/settings/TopicPage.svelte';
 	import { getBackupUrl, triggerOrphanCleanup, type RestoreResult } from '#lib/api/ops.js';
-	import { advanced, ActionRow, SectionCard, SettingRow, Switch, toasts } from '@koblibs/ui';
+	import { ActionRow, SettingRow, Switch, toasts } from '@koblibs/ui';
 	import { looksLikeBackup, restoreLine } from './backup.js';
 	import RestoreDialog from './RestoreDialog.svelte';
 
@@ -12,7 +12,7 @@
 	let result = $state<RestoreResult | null>(null);
 	let input = $state<HTMLInputElement>();
 
-	const href = $derived(getBackupUrl(advanced.on && includeBlobs));
+	const href = $derived(getBackupUrl(includeBlobs));
 
 	function pick(f: File | undefined) {
 		result = null;
@@ -32,30 +32,28 @@
 	}
 
 	async function cleanup(): Promise<string> {
-		const r = await triggerOrphanCleanup();
-		return `Cleanup started in the background. Unused images, covers and book folders are removed as it runs.${advanced.on ? ` Job ${r.job_id}` : ''}`;
+		await triggerOrphanCleanup();
+		return `Cleanup started in the background. Unused images, covers and book folders are removed as it runs.`;
 	}
 </script>
 
-<SectionCard {...section('backup')}>
+<TopicPage id="backup">
 	<SettingRow
 		label="Download a backup"
 		help="Builds the backup now and downloads it as one file. Large libraries take a while to start."
 	>
 		<a class="btn btn-quiet btn-sm" {href} download>Download</a>
 	</SettingRow>
-	{#if advanced.on}
-		<SettingRow
+	<SettingRow
+		label="Include Kobo request captures"
+		help="Adds the saved Kobo proxy request and response bodies. Can make the backup much larger."
+	>
+		<Switch
+			checked={includeBlobs}
 			label="Include Kobo request captures"
-			help="Adds the saved Kobo proxy request and response bodies. Can make the backup much larger."
-		>
-			<Switch
-				checked={includeBlobs}
-				label="Include Kobo request captures"
-				onchange={(v) => (includeBlobs = v)}
-			/>
-		</SettingRow>
-	{/if}
+			onchange={(v) => (includeBlobs = v)}
+		/>
+	</SettingRow>
 	<SettingRow
 		label="Restore from a backup"
 		help={file ? `${file.name} selected` : 'Replaces everything on this server with a backup file.'}
@@ -90,7 +88,7 @@
 		button="Clean up"
 		run={cleanup}
 	/>
-</SectionCard>
+</TopicPage>
 
 {#if confirming && file}<RestoreDialog
 		{file}

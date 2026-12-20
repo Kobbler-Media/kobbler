@@ -1,10 +1,10 @@
 <script lang="ts">
-	import { section } from '#lib/settings/fields.js';
-	import { invalidateAll } from '$app/navigation';
+	import TopicPage from '#lib/settings/TopicPage.svelte';
 	import Check from '@lucide/svelte/icons/check';
 	import { refreshDiscover, type WatchProviderInfo } from '#lib/api/discover.js';
-	import { updateSystemConfig } from '#lib/api/settings.js';
-	import { toasts, ActionRow, SectionCard, advanced } from '@koblibs/ui';
+	import { serverConfig } from '#lib/settings/config.svelte.js';
+	import Fields from '#lib/settings/Fields.svelte';
+	import { toasts, ActionRow } from '@koblibs/ui';
 	import {
 		filterServices,
 		sameSelection,
@@ -14,13 +14,12 @@
 	} from './services.js';
 
 	let {
-		saved,
 		watch
 	}: {
-		saved: Service[];
 		watch: { providers: WatchProviderInfo[] | null; region: string; error: string };
 	} = $props();
 
+	const saved = $derived<Service[]>(serverConfig.value.discover_streaming_services ?? []);
 	let edits = $state<Set<number> | null>(null);
 	let query = $state('');
 	let saving = $state(false);
@@ -50,10 +49,9 @@
 	async function save() {
 		saving = true;
 		try {
-			await updateSystemConfig({
+			await serverConfig.save({
 				discover_streaming_services: servicesToSave(available, saved, selected)
 			});
-			await invalidateAll();
 			edits = null;
 			toasts.show('Streaming services saved');
 		} catch (e) {
@@ -63,19 +61,29 @@
 		}
 		try {
 			await refreshDiscover();
-			toasts.show('Discover is refreshing with your services');
+			toasts.show('Home is refreshing with your services');
 		} catch (e) {
-			toasts.error('Saved, but Discover could not refresh', e);
+			toasts.error('Saved, but Home could not refresh', e);
 		} finally {
 			saving = false;
 		}
 	}
 </script>
 
-<SectionCard {...section('discoverServices')} showFooter={!watch.error}>
+{#snippet saveBar()}
+	<span class="muted small">{selected.size} selected</span>
+	<button class="btn btn-quiet btn-sm" disabled={saving} onclick={() => (edits = null)}>
+		Reset
+	</button>
+	<button class="btn btn-primary btn-sm" disabled={saving} onclick={save}>
+		{saving ? 'Saving…' : 'Save'}
+	</button>
+{/snippet}
+
+<TopicPage id="discoverServices" footer={dirty ? saveBar : undefined}>
+	<Fields id="discoverServices" />
 	{#if watch.error}
 		<p class="notice" role="status">{watchError(watch.error)}</p>
-		{#if advanced.on}<p class="raw"><code>{watch.error}</code></p>{/if}
 	{:else}
 		<div class="tools">
 			<input
@@ -131,24 +139,15 @@
 		</ul>
 	{/if}
 	<ActionRow
-		label="Refresh Discover"
-		help="Fetches the Discover lists again now instead of waiting for the next scheduled refresh."
+		label="Refresh trends"
+		help="Fetches the lists on Home again now instead of waiting for the next scheduled refresh."
 		button="Refresh"
 		run={async () => {
 			await refreshDiscover();
-			return 'Discover is refreshing in the background.';
+			return 'Home is refreshing in the background.';
 		}}
 	/>
-	{#snippet footer()}
-		<span class="muted small">{selected.size} selected</span>
-		<button class="btn btn-quiet btn-sm" disabled={!dirty || saving} onclick={() => (edits = null)}>
-			Reset
-		</button>
-		<button class="btn btn-primary btn-sm" disabled={!dirty || saving} onclick={save}>
-			{saving ? 'Saving…' : 'Save'}
-		</button>
-	{/snippet}
-</SectionCard>
+</TopicPage>
 
 <style>
 	.tools {
@@ -169,8 +168,6 @@
 		display: grid;
 		grid-template-columns: repeat(auto-fill, minmax(200px, 1fr));
 		gap: 8px;
-		max-height: 420px;
-		overflow-y: auto;
 	}
 	.svc {
 		display: flex;
@@ -222,11 +219,6 @@
 	.notice {
 		padding: 12px 0;
 		color: var(--text-md);
-	}
-	.raw {
-		font-size: var(--fs-xs);
-		color: var(--text-xlo);
-		margin-bottom: 8px;
 	}
 	.none {
 		padding: 8px 0 12px;

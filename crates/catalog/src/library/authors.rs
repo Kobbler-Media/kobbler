@@ -187,6 +187,8 @@ pub async fn list_authors(
 
     // Track if MeiliSearch has more results (for setting next_cursor in search mode)
     let mut search_has_more = false;
+    // The database only sees the ids on this page, so it cannot count the rest.
+    let mut search_total = None;
 
     // When format filter is active, skip MeiliSearch (it can't filter authors by book format)
     // and fall back to ILIKE search which works with the SQL-level format filter.
@@ -204,7 +206,8 @@ pub async fn list_authors(
                     .search_authors(query, filters, search_limit, search_offset)
                     .await
                 {
-                    Ok(mut ids) => {
+                    Ok(kobbler_search::search::Matches { mut ids, total }) => {
+                        search_total = Some(total as i64);
                         // Check if MeiliSearch has more results
                         search_has_more = ids.len() > limit as usize;
                         // Truncate to limit for database query
@@ -373,6 +376,7 @@ pub async fn list_authors(
             next_cursor,
             prev_cursor,
             total_count: None, // Skip count for around queries
+            offset: None,
         })
         .into_response();
     }
@@ -404,7 +408,9 @@ pub async fn list_authors(
     };
 
     // Only count on first page (no cursor)
-    let total_count = if params.cursor.is_none() {
+    let total_count = if search_total.is_some() {
+        search_total
+    } else if params.cursor.is_none() {
         authors_repo::count_with_filters(&state.pool, &filter)
             .await
             .ok()
@@ -522,6 +528,7 @@ pub async fn list_authors(
         next_cursor,
         prev_cursor,
         total_count,
+        offset: None,
     })
     .into_response()
 }

@@ -1,5 +1,16 @@
 import { describe, expect, it } from 'vitest';
-import { byDate, monthGrid, shiftDate, shiftMonth, viewRange, weekOf } from './calendar.js';
+import {
+	byDate,
+	comingLabel,
+	dayName,
+	monthGrid,
+	relativeDay,
+	shiftDate,
+	shiftMonth,
+	stillToCome,
+	viewRange,
+	weekOf
+} from './calendar.js';
 
 describe('monthGrid', () => {
 	it('December 2026 starts on Tuesday, pads Monday 30 Nov, ends Sunday 3 Jan', () => {
@@ -34,8 +45,10 @@ describe('weekOf', () => {
 
 describe('viewRange', () => {
 	it.each([
-		['month', '2026-12-17', { from: '2026-11-30', to: '2027-01-03' }],
-		['week', '2026-12-17', { from: '2026-12-14', to: '2026-12-20' }]
+		['month', '2026-12-17', { from: '2026-11-30', to: '2027-01-04' }],
+		['list', '2026-12-17', { from: '2026-12-01', to: '2027-01-01' }],
+		['list', '2028-02-10', { from: '2028-02-01', to: '2028-03-01' }],
+		['week', '2026-12-17', { from: '2026-12-14', to: '2026-12-21' }]
 	] as const)('%s %s', (v, d, out) => expect(viewRange(v, d)).toEqual(out));
 });
 
@@ -55,7 +68,9 @@ describe('byDate', () => {
 		title: 'a',
 		subtitle: null,
 		image_url: null,
-		link: '/'
+		link: '/',
+		in_library: false,
+		watched: false
 	} as const;
 	const it2 = { ...it1, id: '2', media_type: 'movie', date: '2026-12-17T20:00:00Z' } as const;
 	it('groups by day and filters kinds', () => {
@@ -65,5 +80,53 @@ describe('byDate', () => {
 				.get('2026-12-17')
 				?.map((x) => x.id)
 		).toEqual(['2']);
+	});
+});
+
+describe('day labels', () => {
+	const today = '2026-12-31';
+	it.each([
+		['2026-12-30', 'Yesterday', 'Yesterday'],
+		['2026-12-31', 'Today', 'Today'],
+		['2027-01-01', 'Tomorrow', 'Tomorrow'],
+		['2027-01-01T20:00:00Z', 'Tomorrow', 'Tomorrow'],
+		['2027-01-04', null, 'Mon'],
+		['2027-01-07', null, '7 Jan 2027'],
+		['2026-11-08', null, '8 Nov']
+	])('%s', (d, rel, coming) => {
+		expect(relativeDay(d, today)).toBe(rel);
+		expect(comingLabel(d, today)).toBe(coming);
+	});
+	it('names a day', () => {
+		expect(dayName('2026-12-19')).toBe('Saturday 19 December');
+		expect(dayName('2026-12-19', 'short')).toBe('Sat 19 Dec');
+	});
+});
+
+describe('stillToCome', () => {
+	const item = (id: string, date: string, over = {}) => ({
+		id,
+		media_type: 'tv' as const,
+		date,
+		title: id,
+		subtitle: null,
+		image_url: null,
+		link: '/',
+		in_library: false,
+		watched: false,
+		...over
+	});
+	it('drops what is here, seen or already aired, soonest first', () => {
+		const out = stillToCome(
+			[
+				item('later', '2026-12-22'),
+				item('have', '2026-12-21', { in_library: true }),
+				item('seen', '2026-12-21', { watched: true }),
+				item('aired', '2026-12-18'),
+				item('today', '2026-12-19')
+			],
+			'2026-12-19'
+		);
+		expect(out.map((i) => i.id)).toEqual(['today', 'later']);
 	});
 });

@@ -1,0 +1,92 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "\n        SELECT e.id AS episode_id, e.title, e.episode_identifier, s.season_identifier,\n               sh.title AS show_title,\n               e.images #>> '{still,source_url}' AS still_url,\n               (SELECT f.id FROM tv_episode_file_episodes efe\n                JOIN tv_episode_files f ON f.id = efe.episode_file_id\n                WHERE efe.episode_id = e.id AND f.available = true\n                ORDER BY f.created_at DESC, f.id DESC\n                LIMIT 1) AS file_id\n        FROM tv_episodes cur\n        JOIN tv_seasons cs ON cs.id = cur.season_id\n        JOIN tv_shows sh ON sh.id = cs.show_id\n        JOIN tv_seasons s ON s.show_id = sh.id\n        JOIN tv_episodes e ON e.season_id = s.id\n        WHERE cur.id = $1\n          AND CASE WHEN sh.content_category = 'sport'\n              THEN NOT s.is_special\n                  AND e.air_date >= CURRENT_DATE - $3::int\n                  AND (e.air_date, COALESCE(e.air_time, '-infinity'),\n                       s.season_sort_order, e.episode_sort_order)\n                      > (COALESCE(cur.air_date, '-infinity'), COALESCE(cur.air_time, '-infinity'),\n                         cs.season_sort_order, cur.episode_sort_order)\n                  AND NOT EXISTS (SELECT 1 FROM tv_watch_states ws\n                                  WHERE ws.episode_id = e.id AND ws.user_id = $2 AND ws.watched)\n              ELSE (s.id = cs.id AND e.episode_sort_order > cur.episode_sort_order)\n                  OR s.season_sort_order > cs.season_sort_order\n          END\n          AND EXISTS (SELECT 1 FROM tv_episode_file_episodes efe\n                      WHERE efe.episode_id = e.id)\n        ORDER BY (CASE WHEN sh.content_category = 'sport' THEN e.air_date END),\n                 (CASE WHEN sh.content_category = 'sport' THEN e.air_time END) NULLS FIRST,\n                 s.season_sort_order, e.episode_sort_order\n        LIMIT 1\n        ",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "episode_id",
+        "type_info": "Uuid",
+        "origin": {
+          "Table": {
+            "table": "tv_episodes",
+            "name": "id"
+          }
+        }
+      },
+      {
+        "ordinal": 1,
+        "name": "title",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "tv_episodes",
+            "name": "title"
+          }
+        }
+      },
+      {
+        "ordinal": 2,
+        "name": "episode_identifier",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "tv_episodes",
+            "name": "episode_identifier"
+          }
+        }
+      },
+      {
+        "ordinal": 3,
+        "name": "season_identifier",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "tv_seasons",
+            "name": "season_identifier"
+          }
+        }
+      },
+      {
+        "ordinal": 4,
+        "name": "show_title",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "tv_shows",
+            "name": "title"
+          }
+        }
+      },
+      {
+        "ordinal": 5,
+        "name": "still_url",
+        "type_info": "Text",
+        "origin": "Expression"
+      },
+      {
+        "ordinal": 6,
+        "name": "file_id",
+        "type_info": "Uuid",
+        "origin": "Expression"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Uuid",
+        "Int4"
+      ]
+    },
+    "nullable": [
+      false,
+      true,
+      false,
+      false,
+      false,
+      null,
+      null
+    ]
+  },
+  "hash": "2f0eebaa2bc6551391d9198f51d362d82e37516e7f602c214307eba378e71a91"
+}

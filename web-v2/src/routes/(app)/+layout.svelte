@@ -1,6 +1,7 @@
 <script lang="ts">
 	import { onMount, type Component } from 'svelte';
 	import { page } from '$app/state';
+	import { afterNavigate, goto } from '$app/navigation';
 	import Sidebar from '#lib/shell/Sidebar.svelte';
 	import TopBar from '#lib/shell/TopBar.svelte';
 	import BottomTabs from '#lib/shell/BottomTabs.svelte';
@@ -11,17 +12,30 @@
 	import { shell } from '#lib/state/shell.svelte.js';
 	import { cleanup, ensureStream, getStreamState, retryStream } from '#lib/state/events.svelte.js';
 	import { routePath } from '#lib/shell/active.js';
+	import { shellLink } from '#lib/shell/shellLink.js';
+	import { trackTrail } from '#lib/shell/trail.js';
 
 	let { children } = $props();
+	afterNavigate(trackTrail);
 	let scrollY = $state(0);
 	let width = $state(1440);
 
 	const stream = getStreamState();
 	// Detail pages always use the rail so their art gets the width.
-	const detail = $derived(routePath(page.route.id).includes('['));
-	const rail = $derived(width < 1100 || detail);
+	const path = $derived(routePath(page.route.id));
+	const detail = $derived(path.includes('['));
+	// Settings has its own menu, so the main one steps back for the whole section.
+	const rail = $derived(width < 1100 || detail || /^\/settings(\/|$)/.test(path));
 	const phone = $derived(width < 700);
-	const solid = $derived(!shell.overArt || scrollY > shell.solidAfter);
+
+	let lastY = 0;
+	let barHidden = $state(false);
+	$effect(() => {
+		const y = scrollY;
+		if (Math.abs(y - lastY) < 8) return;
+		barHidden = phone && !shell.back && y > lastY && y > 120;
+		lastY = y;
+	});
 
 	// The palette is off the first paint: fetched when idle, or at once if opened first.
 	let Palette = $state<Component | null>(null);
@@ -33,6 +47,20 @@
 	}
 	$effect(() => {
 		if (ui.paletteOpen) loadPalette();
+	});
+
+	afterNavigate(() => {
+		ui.closePalette();
+		ui.closePanel();
+	});
+
+	$effect(() => {
+		const opens = shellLink(page.url);
+		if (!opens) return;
+		void goto(opens.rest, { replace: true, reset: false }).then(() => {
+			if (opens.link.open === 'search') ui.openPalette(opens.link.scope, opens.link.q);
+			else ui.togglePanel('notifications');
+		});
 	});
 
 	onMount(() => {
@@ -49,7 +77,8 @@
 	function onKeydown(e: KeyboardEvent) {
 		if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'k') {
 			e.preventDefault();
-			ui.openPalette();
+			if (ui.paletteOpen) ui.closePalette();
+			else ui.openPalette();
 		}
 	}
 </script>
@@ -62,8 +91,8 @@
 	<Sidebar {rail} />
 {/if}
 
-<div class="frame" class:rail class:phone>
-	<TopBar {solid} title={shell.title} />
+<div class="frame" class:rail class:phone style:--topbar-now={barHidden ? '0px' : null}>
+	<TopBar hidden={barHidden} />
 	{#if stream.gaveUp}
 		<div class="banner" role="status">
 			Live updates paused, reconnecting.

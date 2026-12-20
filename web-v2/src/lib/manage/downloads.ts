@@ -7,7 +7,8 @@ import { until } from './time.js';
 
 export type Section = 'active' | 'completed' | 'failed';
 
-const ACTIVE = new Set(['pending', 'queued', 'searching', 'downloading', 'processing']);
+export const ACTIVE_STATUSES = ['pending', 'queued', 'searching', 'downloading', 'processing'];
+const ACTIVE = new Set(ACTIVE_STATUSES);
 const DONE = new Set(['completed', 'imported', 'needs_review']);
 const FAILED = new Set(['failed', 'error']);
 
@@ -119,4 +120,13 @@ export function applyEvent(list: EnrichedDownload[], e: KobloadDownloadEvent): E
 	const i = list.findIndex((d) => d.id === next.id);
 	if (i === -1) return [next, ...list];
 	return [...list.slice(0, i), next, ...list.slice(i + 1)];
+}
+
+/** Adds rows not already listed, keeping the order they came in. */
+export function mergeDownloads(
+	list: EnrichedDownload[],
+	more: EnrichedDownload[]
+): EnrichedDownload[] {
+	const have = new Set(list.map((d) => d.id));
+	return [...list, ...more.filter((d) => !have.has(d.id))];
 }

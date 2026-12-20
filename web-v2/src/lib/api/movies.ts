@@ -6,6 +6,7 @@ import type {
 	BulkDeleteResult,
 	LibraryKind,
 	LibrarySearchResponse,
+	ListFacets,
 	Movie,
 	MovieFile,
 	MovieSearchResult,
@@ -63,7 +64,8 @@ export async function searchMovies(
 export async function getMovies(options?: {
 	search?: string;
 	is_in_library?: boolean;
-	want_status?: string;
+	wanted?: boolean;
+	genre?: string;
 	cursor?: string;
 	direction?: string;
 	around?: string;
@@ -184,9 +186,11 @@ export async function getMovieWatchState(id: string): Promise<MovieWatchState | 
 export async function updateMovieWatchState(
 	id: string,
 	data: {
+		/** Absent keeps what is stored. */
 		watched?: boolean;
 		watched_at?: string | null;
 		position_seconds?: number | null;
+		/** Absent keeps what is stored; null clears it. */
 		rating?: number | null;
 	}
 ): Promise<{ id: string }> {
@@ -242,19 +246,36 @@ export async function uploadMovieLogo(id: string, file: File): Promise<void> {
 	}
 }
 
+export interface MovieListFilters {
+	is_in_library?: boolean;
+	wanted?: boolean;
+	genre?: string;
+	search?: string;
+}
+
+/** The genres in a list, with how many of its films have each. */
+export async function getMovieFacets(filters: MovieListFilters): Promise<ListFacets> {
+	return request(`/api/v1/admin/movies/facets${buildQueryString({ ...filters })}`);
+}
+
 export async function getMovieFirstByLetter(
-	letter: string
+	letter: string,
+	filters: MovieListFilters = {}
 ): Promise<{ id: string; title: string } | null> {
 	try {
-		return await request(`/api/v1/admin/movies/first-by-letter${buildQueryString({ letter })}`);
+		return await request(
+			`/api/v1/admin/movies/first-by-letter${buildQueryString({ letter, ...filters })}`
+		);
 	} catch (e) {
 		if (e instanceof ApiError && e.status === 404) return null;
 		throw e;
 	}
 }
 
-export async function getMovieAvailableLetters(): Promise<string[]> {
-	const resp = await request<{ letters: string[] }>('/api/v1/admin/movies/available-letters');
+export async function getMovieAvailableLetters(filters: MovieListFilters = {}): Promise<string[]> {
+	const resp = await request<{ letters: string[] }>(
+		`/api/v1/admin/movies/available-letters${buildQueryString({ ...filters })}`
+	);
 	return resp.letters;
 }
 

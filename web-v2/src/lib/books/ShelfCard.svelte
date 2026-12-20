@@ -32,8 +32,8 @@
 	.card {
 		position: relative;
 		display: block;
-		aspect-ratio: 4 / 3;
-		border-radius: var(--r3);
+		aspect-ratio: 2 / 3;
+		border-radius: var(--r2);
 		overflow: hidden;
 		background: var(--elev1);
 		transition:
@@ -47,18 +47,19 @@
 	}
 	.stack {
 		position: absolute;
-		inset: 12px 12px 0;
+		inset: 14px 14px 64px;
 		display: flex;
 		justify-content: center;
-		align-items: flex-end;
+		align-items: center;
 	}
 	.c {
-		width: 42%;
+		flex: none;
+		width: 62%;
 		border-radius: var(--r1);
 		overflow: hidden;
 		box-shadow: var(--shadow-lift);
-		margin-left: calc(var(--i) * -12%);
-		transform: translateY(calc(var(--i) * 6%)) rotate(calc((var(--i) - 1) * 5deg));
+		margin-left: calc(min(var(--i), 1) * -46%);
+		transform: rotate(calc((var(--i) - 1) * 6deg));
 	}
 	.stack[data-n='0'] .c,
 	.stack[data-n='1'] .c {
@@ -69,19 +70,19 @@
 		inset: auto 0 0 0;
 		display: flex;
 		flex-direction: column;
-		padding: 36px 14px 12px;
+		padding: 28px 10px 10px;
 		background: linear-gradient(to top, rgba(10, 8, 6, 0.92), rgba(10, 8, 6, 0.6) 60%, transparent);
 		color: var(--cover-text);
 	}
 	.t {
 		font-weight: 650;
-		font-size: var(--fs-lg);
+		font-size: var(--fs-sm);
 		white-space: nowrap;
 		overflow: hidden;
 		text-overflow: ellipsis;
 	}
 	.m {
-		font-size: var(--fs-sm);
+		font-size: var(--fs-xs);
 		opacity: 0.85;
 	}
 </style>

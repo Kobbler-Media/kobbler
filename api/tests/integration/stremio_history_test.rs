@@ -156,7 +156,7 @@ async fn what_to_watch(client: &TestClient) -> BTreeSet<String> {
 }
 
 #[tokio::test]
-async fn imported_history_feeds_up_next_and_re_runs_add_new_watches() {
+async fn imported_history_marks_titles_watched_and_re_runs_add_new_watches() {
     let (server, mock) = linked_server().await;
     stub(&mock, &format!("{MIDWAY}:2:1")).await;
     let summary = run_sync(&server, &mock).await;
@@ -207,18 +207,9 @@ async fn imported_history_feeds_up_next_and_re_runs_add_new_watches() {
     .await
     .unwrap();
     assert!(seen);
-    assert_eq!(
-        what_to_watch(&viewer).await,
-        BTreeSet::from([
-            "Caught Up Show S02E01".into(),
-            "Midway Show S02E01".into(),
-            "Halfway Movie".into(),
-        ]),
-        "a new season brings a long-finished show back; a recent show waits on its next episode"
-    );
     assert!(
-        what_to_watch(&server.admin_client()).await.is_empty(),
-        "another profile's watch state is untouched"
+        what_to_watch(&viewer).await.is_empty(),
+        "history from Stremio is not something being watched here"
     );
     assert_eq!(
         find(&history(&viewer).await, "Midway Show")["imported"],

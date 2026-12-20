@@ -7,10 +7,10 @@ use serde_json::Value;
 /// reaches the linking step minutes later.
 pub const METADATA_KEY: &str = "additional_copy";
 
-/// What a newly ingested file does to the files already on the entity.
+/// What a newly downloaded file does to the files already on the entity.
 ///
-/// `Replace` is the default on every path: a rescan or a re-import of the same
-/// episode must not leave duplicates behind. `AddCopy` is a regrab — the old file
+/// `Replace` is for downloads only: an upgrade supersedes what it improves on. A file found by
+/// a scan or added by hand never deletes another, so those paths do not take a mode. `AddCopy` is a regrab — the old file
 /// stays, the player prefers the newest (`tv_episode_files::get_preferred_available`),
 /// and cleanup of the superseded copy is a human action in the web UI.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]

@@ -5,7 +5,7 @@
 	import type { LivetvTuner } from '#lib/api/types.js';
 	import MoreMenu from '#lib/manage/MoreMenu.svelte';
 	import { joinMeta } from '#lib/media/format.js';
-	import { toasts, Confirm, advanced, SettingRow } from '@koblibs/ui';
+	import { toasts, Confirm, SettingRow } from '@koblibs/ui';
 	import { conflictText, parseRemoveConflict, tunerMeta, tunerName } from './tuners.js';
 
 	let { tuners }: { tuners: LivetvTuner[] } = $props();
@@ -45,7 +45,7 @@
 </script>
 
 {#each tuners as t (t.id)}
-	<SettingRow label={tunerName(t)} help={joinMeta(...tunerMeta(t, advanced.on))}>
+	<SettingRow label={tunerName(t)} help={joinMeta(...tunerMeta(t))}>
 		<MoreMenu label="More for {tunerName(t)}" disabled={busy === t.id}>
 			<button
 				role="menuitem"

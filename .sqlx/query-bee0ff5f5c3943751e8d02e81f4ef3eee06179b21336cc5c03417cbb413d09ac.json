@@ -1,0 +1,135 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "\n        WITH watched AS (\n            SELECT ts.show_id, MAX(COALESCE(ws.watched_at, ws.updated_at)) AS since,\n                   MAX(te.air_date) AS newest\n            FROM tv_watch_states ws\n            JOIN tv_episodes te ON te.id = ws.episode_id\n            JOIN tv_seasons ts ON ts.id = te.season_id\n            WHERE ws.user_id = $1 AND ws.source <> 'stremio'\n              AND (ws.watched OR ws.position_seconds >= 60)\n            GROUP BY ts.show_id\n        ),\n        followed AS (\n            SELECT w.show_id, w.since, TRUE AS watching\n            FROM watched w\n            WHERE w.since >= NOW() - make_interval(days => $3)\n               OR (w.since >= NOW() - make_interval(days => $4) AND NOT EXISTS (\n                   SELECT 1 FROM tv_seasons ts\n                   JOIN tv_episodes te ON te.season_id = ts.id\n                   WHERE ts.show_id = w.show_id AND NOT ts.is_special\n                     AND te.air_date <= w.since::date\n                     AND (te.air_date > w.newest OR NOT EXISTS (\n                         SELECT 1 FROM tv_shows sh\n                         WHERE sh.id = w.show_id AND sh.content_category = 'sport'\n                     ))\n                     AND NOT EXISTS (\n                         SELECT 1 FROM tv_watch_states ws\n                         WHERE ws.episode_id = te.id AND ws.user_id = $1 AND ws.watched\n                     )\n               ))\n            UNION ALL\n            SELECT media_id, added_at, FALSE\n            FROM watchlist_items\n            WHERE user_id = $1 AND media_type = 'show'\n        ),\n        shows AS (\n            SELECT show_id, MAX(since) AS since, BOOL_OR(watching) AS watching\n            FROM followed GROUP BY show_id\n        )\n        SELECT sh.id AS show_id, sh.title AS show_title, sh.images AS show_images,\n               sh.content_category,\n               next.episode_id, next.season_identifier, next.episode_identifier,\n               next.episode_title, next.air_date AS \"air_date!\", s.watching AS \"watching!\"\n        FROM shows s\n        JOIN tv_shows sh ON sh.id = s.show_id\n        CROSS JOIN LATERAL (\n            SELECT te.id AS episode_id, ts.season_identifier, te.episode_identifier,\n                   te.title AS episode_title, te.air_date\n            FROM tv_seasons ts\n            JOIN tv_episodes te ON te.season_id = ts.id\n            WHERE ts.show_id = sh.id AND NOT ts.is_special\n              AND te.air_date >= CURRENT_DATE\n              AND NOT EXISTS (SELECT 1 FROM tv_episode_file_episodes efe\n                              WHERE efe.episode_id = te.id)\n              AND NOT EXISTS (SELECT 1 FROM tv_watch_states ws\n                              WHERE ws.episode_id = te.id AND ws.user_id = $1 AND ws.watched)\n            ORDER BY te.air_date, ts.season_sort_order, te.episode_sort_order\n            LIMIT 1\n        ) next\n        WHERE COALESCE(sh.status, '') NOT IN ('ended', 'canceled')\n          AND ($2 = FALSE OR kids_allowed(sh.kids_override, sh.content_rating))\n          AND NOT EXISTS (\n              SELECT 1 FROM up_next_dismissals d\n              WHERE d.user_id = $1 AND d.kind = 'show' AND d.target = sh.id::text\n                AND d.dismissed_at >= s.since\n          )\n        ORDER BY next.air_date, sh.title\n        LIMIT $5\n        ",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "show_id",
+        "type_info": "Uuid",
+        "origin": {
+          "Table": {
+            "table": "tv_shows",
+            "name": "id"
+          }
+        }
+      },
+      {
+        "ordinal": 1,
+        "name": "show_title",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "tv_shows",
+            "name": "title"
+          }
+        }
+      },
+      {
+        "ordinal": 2,
+        "name": "show_images",
+        "type_info": "Jsonb",
+        "origin": {
+          "Table": {
+            "table": "tv_shows",
+            "name": "images"
+          }
+        }
+      },
+      {
+        "ordinal": 3,
+        "name": "content_category",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "tv_shows",
+            "name": "content_category"
+          }
+        }
+      },
+      {
+        "ordinal": 4,
+        "name": "episode_id",
+        "type_info": "Uuid",
+        "origin": {
+          "Table": {
+            "table": "tv_episodes",
+            "name": "id"
+          }
+        }
+      },
+      {
+        "ordinal": 5,
+        "name": "season_identifier",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "tv_seasons",
+            "name": "season_identifier"
+          }
+        }
+      },
+      {
+        "ordinal": 6,
+        "name": "episode_identifier",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "tv_episodes",
+            "name": "episode_identifier"
+          }
+        }
+      },
+      {
+        "ordinal": 7,
+        "name": "episode_title",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "tv_episodes",
+            "name": "title"
+          }
+        }
+      },
+      {
+        "ordinal": 8,
+        "name": "air_date!",
+        "type_info": "Date",
+        "origin": {
+          "Table": {
+            "table": "tv_episodes",
+            "name": "air_date"
+          }
+        }
+      },
+      {
+        "ordinal": 9,
+        "name": "watching!",
+        "type_info": "Bool",
+        "origin": "Expression"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Bool",
+        "Int4",
+        "Int4",
+        "Int8"
+      ]
+    },
+    "nullable": [
+      false,
+      false,
+      false,
+      false,
+      false,
+      false,
+      false,
+      true,
+      true,
+      null
+    ]
+  },
+  "hash": "bee0ff5f5c3943751e8d02e81f4ef3eee06179b21336cc5c03417cbb413d09ac"
+}

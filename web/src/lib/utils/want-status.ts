@@ -3,7 +3,14 @@ export interface WantStatusDisplay {
   cssClass: string;
 }
 
-const ACTIVELY_WANTED_STATUSES = new Set(['wanted', 'searching', 'downloading', 'watching']);
+const ACTIVELY_WANTED_STATUSES = new Set([
+  'wanted',
+  'searching',
+  'downloading',
+  'watching',
+  'ingesting',
+  'search_failed'
+]);
 
 // True while an entity is wanted or being acquired. The acquisition pipeline advances
 // want_status wanted -> searching -> downloading -> watching within ~1s of wanting, so

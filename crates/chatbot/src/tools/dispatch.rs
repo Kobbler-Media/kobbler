@@ -57,7 +57,7 @@ pub async fn dispatch(ctx: &Ctx<'_>, name: &str, args: &Value) -> ToolOutcome {
         Tool::Recommend => {
             suggest::recommend(ctx.state, &[ctx.auth.user_id], args, ctx.user_message).await
         }
-        Tool::WhatsNew => suggest::whats_new(ctx.state, args).await,
+        Tool::WhatsNew => suggest::whats_new(ctx.state, ctx.auth.user_id, args).await,
         Tool::ListReleases => act::list_releases(ctx, args).await,
         Tool::GrabRelease => act::grab_release(ctx, args).await,
         Tool::Regrab => act::regrab(ctx, args).await,

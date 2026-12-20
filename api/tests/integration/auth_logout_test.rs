@@ -221,6 +221,7 @@ async fn test_avatar_upload_and_serve() {
 
     // Fetch the avatar
     let resp = admin.get(avatar_url).await;
+    resp.assert_header("cache-control", "public, max-age=31536000, immutable");
     resp.assert_ok();
 
     // Delete avatar

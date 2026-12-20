@@ -39,5 +39,7 @@ pub async fn filter_search(
     };
     response.top_hits.retain(keep);
     response.remaining.retain(keep);
+    // Counted before the rule, so they would give away what it hides.
+    response.totals.clear();
     Ok(())
 }

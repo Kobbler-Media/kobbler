@@ -1,11 +1,11 @@
 <script lang="ts">
-	import { advanced, SettingRow } from '@koblibs/ui';
+	import { SettingRow } from '@koblibs/ui';
 	import type { StatusLine } from './status.js';
 
 	let { label, line }: { label: string; line: StatusLine } = $props();
 </script>
 
-<SettingRow {label} help={line.text} error={advanced.on ? (line.detail ?? '') : ''}>
+<SettingRow {label} help={line.text} error={line.detail ?? ''}>
 	<span class="pill {line.tone}" role="status"><span class="dot"></span>{line.badge}</span>
 </SettingRow>
 

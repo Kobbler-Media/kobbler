@@ -25,7 +25,7 @@ export function showForm(s: TvShow): ShowForm {
 		status: s.status ?? '',
 		network: s.network ?? '',
 		content_rating: s.content_rating ?? '',
-		genres: s.genres.join(', '),
+		genres: s.genres?.join(', ') ?? '',
 		first_aired: s.first_aired?.slice(0, 10) ?? '',
 		runtime: s.runtime?.toString() ?? '',
 		description: s.description ?? '',

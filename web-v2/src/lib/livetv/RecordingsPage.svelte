@@ -2,7 +2,7 @@
 	import { invalidateAll } from '$app/navigation';
 	import { onDestroy, onMount, type Snippet } from 'svelte';
 	import { Confirm, toasts } from '@koblibs/ui';
-	import RecordingsTabs from './RecordingsTabs.svelte';
+	import RecordingsHeader from './RecordingsHeader.svelte';
 	import AdBreaksDialog from './AdBreaksDialog.svelte';
 	import { off, onDebounced } from '#lib/state/events.svelte.js';
 	import { removeCopy, removeRecording } from './removeRecording.js';
@@ -10,11 +10,11 @@
 
 	let {
 		current,
-		head,
+		tools,
 		children
 	}: {
 		current: 'recorded' | 'scheduled';
-		head?: Snippet;
+		tools?: Snippet;
 		children: Snippet<
 			[{ now: number; remove: (r: RecRow) => void; adbreaks: (r: RecRow) => void }]
 		>;
@@ -37,12 +37,8 @@
 	const copy = $derived(removing ? removeCopy(removing) : null);
 </script>
 
-<div class="page">
-	<div class="page-head">
-		<h1>Recordings</h1>
-		{#if head}{@render head()}{/if}
-	</div>
-	<RecordingsTabs {current} />
+<RecordingsHeader {current} {tools} />
+<div class="page body">
 	{@render children({ now, remove: (r) => (removing = r), adbreaks: (r) => (breaks = r) })}
 </div>
 
@@ -70,3 +66,9 @@
 		onchanged={refresh}
 	/>
 {/if}
+
+<style>
+	.body {
+		padding-top: 8px;
+	}
+</style>

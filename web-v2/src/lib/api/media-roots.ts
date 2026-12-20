@@ -150,14 +150,6 @@ export async function listMediaRootFilesLite(
 	return request(`/api/v1/admin/media-roots/${id}/files${qs}`);
 }
 
-export async function listMediaRootDirectories(
-	id: string,
-	parent?: string
-): Promise<import('./types.js').DirectoryEntry[]> {
-	const params = parent ? `?parent=${encodeURIComponent(parent)}` : '';
-	return request(`/api/v1/admin/media-roots/${id}/directories${params}`);
-}
-
 export async function listStatusCounts(rootId: string): Promise<StatusCountsResponse> {
 	return request(`/api/v1/admin/media-roots/${rootId}/status-counts`);
 }
@@ -198,18 +190,6 @@ export async function resolveMediaRootFileMatch(
 	});
 }
 
-export async function addMediaRootFileToLibrary(fileId: string): Promise<{ status: string }> {
-	return request(`/api/v1/admin/media-roots/files/${fileId}/add`, { method: 'POST' });
-}
-
-export async function ignoreMediaRootFile(fileId: string): Promise<void> {
-	return request(`/api/v1/admin/media-roots/files/${fileId}/ignore`, { method: 'POST' });
-}
-
-export async function rematchMediaRootFile(fileId: string): Promise<void> {
-	return request(`/api/v1/admin/media-roots/files/${fileId}/rematch`, { method: 'POST' });
-}
-
 export async function bulkResolveMediaRootFiles(fileIds: string[]): Promise<{ job_id: string }> {
 	return request('/api/v1/admin/media-roots/files/bulk-resolve', {
 		method: 'POST',
@@ -244,17 +224,6 @@ export async function bulkIgnoreMediaRootFiles(fileIds: string[]): Promise<void>
 	return request('/api/v1/admin/media-roots/files/bulk-ignore', {
 		method: 'POST',
 		body: JSON.stringify({ file_ids: fileIds })
-	});
-}
-
-export async function directoryAction(
-	mediaRootId: string,
-	directory: string,
-	action: 'ignore' | 'rematch'
-): Promise<{ count: number }> {
-	return request(`/api/v1/admin/media-roots/${mediaRootId}/directory-action`, {
-		method: 'POST',
-		body: JSON.stringify({ directory, action })
 	});
 }
 
@@ -304,6 +273,8 @@ export interface InboxItem {
 	candidate: InboxCandidate | null;
 	candidate_count: number;
 	available: boolean;
+	created_at?: string;
+	modified_at?: string | null;
 }
 
 /** Every file still waiting for a decision: not in the library and not skipped. */
@@ -313,9 +284,15 @@ export async function getMediaRootInbox(
 	return request(`/api/v1/admin/media-roots/${rootId}/inbox`);
 }
 
-/** Files in playing order become consecutive episodes of one season, waiting to be added. */
+export interface EpisodePlacement {
+	file_id: string;
+	season: number;
+	episodes: number[];
+}
+
+/** Each file becomes the season and episodes given, waiting to be added. All or none are written. */
 export async function placeEpisodes(
-	data: { file_ids: string[]; season: number; start_episode: number } & ManualCandidate
+	data: { placements: EpisodePlacement[] } & ManualCandidate
 ): Promise<{ placed: number }> {
 	return request('/api/v1/admin/media-roots/files/place-episodes', {
 		method: 'POST',
@@ -323,16 +300,57 @@ export async function placeEpisodes(
 	});
 }
 
-export interface MediaRootFileSearchResult {
+export interface FileFailure {
 	id: string;
-	file_name: string;
-	file_path: string;
-	match_status: string;
-	entity_type: string | null;
-	show_name: string | null;
-	movie_title: string | null;
-	book_title: string | null;
-	series_name: string | null;
+	error: string;
+}
+
+/** Deletes the files from disk. Files that belong to a title are refused. */
+export async function bulkDeleteMediaRootFiles(
+	fileIds: string[]
+): Promise<{ deleted: number; failed: FileFailure[] }> {
+	return request('/api/v1/admin/media-roots/files/bulk-delete', {
+		method: 'POST',
+		body: JSON.stringify({ file_ids: fileIds })
+	});
+}
+
+/** Moves files on disk to a folder below their media folder ('' for its top), making it if needed. */
+export async function bulkMoveMediaRootFiles(
+	fileIds: string[],
+	directory: string
+): Promise<{ moved: number; failed: FileFailure[] }> {
+	return request('/api/v1/admin/media-roots/files/bulk-move', {
+		method: 'POST',
+		body: JSON.stringify({ file_ids: fileIds, directory })
+	});
+}
+
+export interface FileProbe {
+	file_size: number | null;
+	modified_at: string | null;
+	duration_seconds: number | null;
+	width: number | null;
+	height: number | null;
+	video_codec: string | null;
+	audio_codecs: string[] | null;
+	audio_languages: string[] | null;
+	subtitle_languages: string[] | null;
+	container: string | null;
+}
+
+export async function probeMediaRootFile(fileId: string): Promise<FileProbe> {
+	return request(`/api/v1/admin/media-roots/files/${fileId}/probe`);
+}
+
+/** A still from `at` (0 to 1) of the way through. */
+export function mediaRootFrameUrl(fileId: string, at: number, width = 480): string {
+	return `/api/v1/admin/media-roots/files/${fileId}/frame?at=${at}&w=${width}`;
+}
+
+/** About 20 seconds from `at` (0 to 1) of the way through, in a format every browser plays. */
+export function mediaRootClipUrl(fileId: string, at: number): string {
+	return `/api/v1/admin/media-roots/files/${fileId}/clip.mp4?at=${at}`;
 }
 
 export async function reinterpretMediaRootFiles(
@@ -343,18 +361,6 @@ export async function reinterpretMediaRootFiles(
 		method: 'POST',
 		body: JSON.stringify({ status })
 	});
-}
-
-export async function searchMediaRootFiles(
-	rootId: string,
-	query: string,
-	limit?: number,
-	offset?: number
-): Promise<MediaRootFileSearchResult[]> {
-	const params: Record<string, string | number> = { q: query };
-	if (limit) params.limit = limit;
-	if (offset) params.offset = offset;
-	return request(`/api/v1/admin/media-roots/${rootId}/files/search${buildQueryString(params)}`);
 }
 
 // Video Playback

@@ -4,9 +4,11 @@
 //! a book/movie/episode to appear "in library" must create actual file records.
 
 use kobbler_db::repositories::{book_files, movie_files, tv_episode_files};
-use serde_json::json;
+use serde_json::{Value, json};
 use sqlx::PgPool;
 use uuid::Uuid;
+
+use super::TestServer;
 
 /// Create a minimal book file record so the book appears in-library.
 pub async fn create_stub_book_file(pool: &PgPool, book_id: Uuid) -> Uuid {
@@ -76,4 +78,36 @@ pub async fn create_stub_episode_file(pool: &PgPool, episode_id: Uuid) -> Uuid {
         .await
         .expect("link_episodes failed");
     file_id
+}
+
+/// A show with one season and one episode, as (show, season, episode).
+pub async fn create_show_season_episode(server: &TestServer, title: &str) -> (Uuid, Uuid, Uuid) {
+    let show: Value = server
+        .admin_client()
+        .post_json("/api/v1/admin/tv/shows", &json!({ "title": title }))
+        .await
+        .json();
+    let show_id: Uuid = show["id"].as_str().unwrap().parse().unwrap();
+
+    let season: Value = server
+        .admin_client()
+        .post_json(
+            &format!("/api/v1/admin/tv/shows/{show_id}/seasons"),
+            &json!({ "season_identifier": "1", "season_sort_order": 1 }),
+        )
+        .await
+        .json();
+    let season_id: Uuid = season["id"].as_str().unwrap().parse().unwrap();
+
+    let ep: Value = server
+        .admin_client()
+        .post_json(
+            &format!("/api/v1/admin/tv/seasons/{season_id}/episodes"),
+            &json!({ "episode_identifier": "1", "episode_sort_order": 1, "title": "Ep 1" }),
+        )
+        .await
+        .json();
+    let episode_id: Uuid = ep["id"].as_str().unwrap().parse().unwrap();
+
+    (show_id, season_id, episode_id)
 }

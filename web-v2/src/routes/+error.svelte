@@ -31,7 +31,7 @@
 			{#if !notFound}<button class="btn btn-primary" onclick={() => location.reload()}>
 					Try again
 				</button>{/if}
-			<a class="btn btn-quiet" href={link('/')}>Go to Discover</a>
+			<a class="btn btn-quiet" href={link('/')}>Go home</a>
 		</div>
 	</main>
 {/if}

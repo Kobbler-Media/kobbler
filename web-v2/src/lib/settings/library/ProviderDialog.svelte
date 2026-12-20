@@ -1,6 +1,6 @@
 <script lang="ts">
 	import { untrack } from 'svelte';
-	import { Modal, Switch, advanced, errorText } from '@koblibs/ui';
+	import { Modal, Switch, errorText } from '@koblibs/ui';
 	import ExternalLink from '@lucide/svelte/icons/external-link';
 	import {
 		configPatch,
@@ -69,14 +69,12 @@
 			<span class="label">Use this provider</span>
 			<Switch checked={enabled} label="Use this provider" onchange={(v) => (enabled = v)} />
 		</div>
-		{#if advanced.on}
-			<label class="field">
-				<span class="label">Priority</span>
-				<span class="help">Lower numbers are asked first.</span>
-				<input class="input num" type="number" min="1" step="1" bind:value={priority} />
-				{#if errors.priority}<span class="err" role="alert">{errors.priority}</span>{/if}
-			</label>
-		{/if}
+		<label class="field">
+			<span class="label">Priority</span>
+			<span class="help">Lower numbers are asked first.</span>
+			<input class="input num" type="number" min="1" step="1" bind:value={priority} />
+			{#if errors.priority}<span class="err" role="alert">{errors.priority}</span>{/if}
+		</label>
 		{#each p.config_fields as f (f.key)}
 			{#if f.field_type === 'boolean'}
 				<div class="row">

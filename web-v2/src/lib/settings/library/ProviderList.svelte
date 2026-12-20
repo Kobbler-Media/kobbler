@@ -1,11 +1,10 @@
 <script lang="ts">
 	import { invalidateAll } from '$app/navigation';
 	import Ellipsis from '@lucide/svelte/icons/ellipsis';
-	import { Menu, toasts, SettingRow, Switch, advanced } from '@koblibs/ui';
+	import { Menu, toasts, SettingRow, Switch } from '@koblibs/ui';
 	import ProviderDialog from './ProviderDialog.svelte';
 	import {
 		byPriority,
-		capabilityLabel,
 		moveUpdates,
 		providerSummary,
 		type ProviderLike,
@@ -106,13 +105,6 @@
 			</Menu>
 		</span>
 	</SettingRow>
-	{#if advanced.on}
-		<p class="adv">
-			<code>{p.provider_type}</code> · priority {p.priority} · {p.capabilities
-				.map(capabilityLabel)
-				.join(', ')}
-		</p>
-	{/if}
 {/each}
 
 {#if editing}
@@ -137,11 +129,6 @@
 	}
 	.more {
 		position: relative;
-	}
-	.adv {
-		margin: -8px 0 8px;
-		font-size: var(--fs-xs);
-		color: var(--text-xlo);
 	}
 	.more :global([role='menuitem']:disabled) {
 		opacity: 0.45;

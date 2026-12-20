@@ -32,8 +32,12 @@ describe('isActivelyWanted', () => {
 		['wanted', true],
 		['downloading', true],
 		['watching', true],
+		['ingesting', true],
+		['search_failed', true],
 		['none', false],
-		['search_failed', false],
+		['pending', false],
+		['skipped', false],
+		['imported', false],
 		[null, false]
 	])('%s', (s, out) => expect(isActivelyWanted(s)).toBe(out));
 });

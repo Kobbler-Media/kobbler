@@ -239,6 +239,7 @@ pub async fn list_by_show_paginated(
     sort_desc: bool,
 ) -> Result<(Vec<PaginatedSeasonRow>, i64)> {
     let order = if sort_desc { "DESC" } else { "ASC" };
+    let active = super::active_want_sql("e.want_status");
     let query = format!(
         r#"
         SELECT s.id, s.show_id, s.season_identifier, s.season_sort_order,
@@ -246,7 +247,7 @@ pub async fn list_by_show_paginated(
                s.episode_count, s.is_special, s.auto_want_mode, s.created_at,
                COUNT(e.id) AS actual_episode_count,
                COUNT(e.id) FILTER (
-                   WHERE e.want_status <> 'none'
+                   WHERE {active}
                      AND NOT EXISTS (SELECT 1 FROM tv_episode_file_episodes efe JOIN tv_episode_files ef ON ef.id = efe.episode_file_id WHERE efe.episode_id = e.id)
                ) AS wanted_episode_count,
                COUNT(e.id) FILTER (

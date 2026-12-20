@@ -2,7 +2,11 @@
 	import Art from './Art.svelte';
 	import type { Tile } from '#lib/media/tile.js';
 
-	let { tile, onfocusitem }: { tile: Tile; onfocusitem?: (t: Tile) => void } = $props();
+	let {
+		tile,
+		eager = false,
+		onfocusitem
+	}: { tile: Tile; eager?: boolean; onfocusitem?: (t: Tile) => void } = $props();
 	let logoFailed = $state(false);
 </script>
 
@@ -11,22 +15,24 @@
 	href={tile.href}
 	onpointerenter={() => onfocusitem?.(tile)}
 	onfocus={() => onfocusitem?.(tile)}
-	aria-label={[tile.title, tile.meta].filter(Boolean).join(', ')}
+	aria-label={[tile.title, tile.meta, tile.tag].filter(Boolean).join(', ')}
 >
 	<Art
 		src={tile.backdrop ?? tile.poster}
 		alt=""
 		ratio="16 / 9"
 		seed={tile.title}
+		{eager}
 		position="50% 25%"
 	/>
+	{#if tile.tag}<span class="tag">{tile.tag}</span>{/if}
 	<span class="scrim">
 		{#if tile.logo && !logoFailed}
 			<img
 				class="logo"
 				src={tile.logo}
 				alt={tile.title}
-				loading="lazy"
+				loading={eager ? 'eager' : 'lazy'}
 				onerror={() => (logoFailed = true)}
 			/>
 		{:else}
@@ -56,6 +62,18 @@
 	.wide:focus-visible {
 		transform: translateY(-3px);
 		box-shadow: var(--shadow-lift);
+	}
+	.tag {
+		position: absolute;
+		top: 8px;
+		right: 8px;
+		z-index: 1;
+		padding: 2px 10px;
+		border-radius: var(--pill);
+		background: rgba(12, 10, 8, 0.72);
+		color: var(--cover-text);
+		font-size: var(--fs-xs);
+		font-weight: 650;
 	}
 	.scrim {
 		position: absolute;

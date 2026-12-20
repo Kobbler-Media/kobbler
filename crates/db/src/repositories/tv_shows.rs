@@ -1,6 +1,8 @@
 //! TV show repository operations.
 
-use super::storage_usage::{LibraryKind, StorageSort};
+use super::library_facets::{self, LibraryFacets, Scope};
+use super::list_sort::ListSort;
+use super::storage_usage::LibraryKind;
 use super::tv_episodes::EpisodeRow;
 use super::{PaginationDirection, Result, normalize_show_status, normalize_video_rating};
 use crate::images::ImageMap;
@@ -101,6 +103,9 @@ pub struct TvShowRow {
     pub aired_episode_count: i64,
     /// Count of episodes in the local library (excluding specials).
     pub in_library_count: i64,
+    /// Count of episodes being chased, specials included.
+    pub wanted_count: i64,
+    pub rating: Option<f64>,
 }
 
 /// Full TV show detail with seasons, episodes, cast, and crew.
@@ -161,9 +166,14 @@ pub struct SeasonWithEpisodes {
 }
 
 /// Filters for TV show listing.
-#[derive(Debug, Default)]
+#[derive(Debug, Clone, Default)]
 pub struct TvShowListFilters {
+    /// One status or several, comma separated.
     pub status: Option<String>,
+    /// An episode is asked for and still being chased, whichever stage that is at.
+    pub wanted: Option<bool>,
+    /// An episode has a file.
+    pub is_in_library: Option<bool>,
     pub wanting: Option<bool>,
     pub search: Option<String>,
     pub limit: i64,
@@ -178,8 +188,8 @@ pub struct TvShowListFilters {
     pub watched_by: Option<Uuid>,
     /// Rows to skip under every order but title, which pages by cursor instead.
     pub offset: i64,
-    /// "title" (default), "created_at", "next_airing" or a [`StorageSort`].
-    pub sort: Option<String>,
+    /// "title" (default) or a [`ListSort`].
+    pub sort: Option<ListSort>,
     pub genre: Option<String>,
     pub kids_only: bool,
 }
@@ -231,6 +241,35 @@ pub struct CrewRow {
     pub job: String,
 }
 
+const ROW_COLUMNS: &str = "tv_shows.id, tv_shows.title, tv_shows.sort_title, tv_shows.year, \
+    tv_shows.images, tv_shows.identifiers, \
+    tv_shows.status, tv_shows.network, tv_shows.rating, tv_shows.auto_want_mode, \
+    tv_shows.quality_profile_id, tv_shows.preferred_languages, tv_shows.alternate_titles, \
+    tv_shows.media_root_id, \
+    tv_shows.content_category, tv_shows.sport_metadata, \
+    tv_shows.streamed_at, \
+    tv_shows.created_at, tv_shows.updated_at, \
+    COALESCE(ep_counts.aired_count, 0) AS aired_episode_count, \
+    COALESCE(ep_counts.in_library_count, 0) AS in_library_count, \
+    COALESCE(ep_counts.wanted_count, 0) AS wanted_count";
+
+/// Goes with [`ROW_COLUMNS`]. Specials count only as wanted: the list's own `wanted` filter
+/// finds them too.
+fn episode_counts_join() -> String {
+    format!(
+        "LEFT JOIN LATERAL (
+            SELECT
+                COUNT(*) FILTER (WHERE NOT s.is_special AND e.air_date <= CURRENT_DATE) AS aired_count,
+                COUNT(*) FILTER (WHERE NOT s.is_special AND EXISTS (SELECT 1 FROM tv_episode_file_episodes efe JOIN tv_episode_files ef ON ef.id = efe.episode_file_id WHERE efe.episode_id = e.id)) AS in_library_count,
+                COUNT(*) FILTER (WHERE {}) AS wanted_count
+            FROM tv_episodes e
+            JOIN tv_seasons s ON s.id = e.season_id
+            WHERE s.show_id = tv_shows.id
+        ) ep_counts ON TRUE",
+        super::active_want_sql("e.want_status")
+    )
+}
+
 fn row_to_tv_show(r: sqlx::postgres::PgRow) -> TvShowRow {
     let images_json: Value = r.get("images");
     let images: ImageMap = serde_json::from_value(images_json).unwrap_or_default();
@@ -255,6 +294,8 @@ fn row_to_tv_show(r: sqlx::postgres::PgRow) -> TvShowRow {
         updated_at: r.get("updated_at"),
         aired_episode_count: r.get("aired_episode_count"),
         in_library_count: r.get("in_library_count"),
+        wanted_count: r.get("wanted_count"),
+        rating: r.get("rating"),
     }
 }
 
@@ -332,30 +373,15 @@ pub async fn get<'e, E>(exec: E, id: Uuid) -> Result<Option<TvShowRow>>
 where
     E: Executor<'e, Database = Postgres>,
 {
-    let row = sqlx::query(
+    let counts = episode_counts_join();
+    let row = sqlx::query(sqlx::AssertSqlSafe(format!(
         r#"
-        SELECT tv_shows.id, tv_shows.title, tv_shows.sort_title, tv_shows.year,
-               tv_shows.images, tv_shows.identifiers,
-               tv_shows.status, tv_shows.network, tv_shows.auto_want_mode,
-               tv_shows.quality_profile_id, tv_shows.preferred_languages, tv_shows.alternate_titles,
-               tv_shows.media_root_id,
-               tv_shows.content_category, tv_shows.sport_metadata,
-               tv_shows.streamed_at,
-               tv_shows.created_at, tv_shows.updated_at,
-               COALESCE(ep_counts.aired_count, 0) AS aired_episode_count,
-               COALESCE(ep_counts.in_library_count, 0) AS in_library_count
+        SELECT {ROW_COLUMNS}
         FROM tv_shows
-        LEFT JOIN LATERAL (
-            SELECT
-                COUNT(*) FILTER (WHERE e.air_date IS NOT NULL AND e.air_date <= CURRENT_DATE) AS aired_count,
-                COUNT(*) FILTER (WHERE EXISTS (SELECT 1 FROM tv_episode_file_episodes efe JOIN tv_episode_files ef ON ef.id = efe.episode_file_id WHERE efe.episode_id = e.id)) AS in_library_count
-            FROM tv_episodes e
-            JOIN tv_seasons s ON s.id = e.season_id
-            WHERE s.show_id = tv_shows.id AND s.is_special = FALSE
-        ) ep_counts ON TRUE
+        {counts}
         WHERE tv_shows.id = $1
         "#,
-    )
+    )))
     .bind(id)
     .fetch_optional(exec)
     .await?;
@@ -527,7 +553,7 @@ where
         r#"
         SELECT COUNT(e.id) AS "total!",
                COUNT(e.id) FILTER (WHERE lib.in_library) AS "in_library!",
-               COUNT(e.id) FILTER (WHERE e.want_status <> 'none' AND NOT lib.in_library) AS "wanted!",
+               COUNT(e.id) FILTER (WHERE e.want_status = ANY($3) AND NOT lib.in_library) AS "wanted!",
                COUNT(e.id) FILTER (
                    WHERE EXISTS (SELECT 1 FROM tv_watch_states ws WHERE ws.episode_id = e.id AND ws.user_id = $2 AND ws.watched)
                ) AS "watched!"
@@ -540,6 +566,7 @@ where
         "#,
         show_id,
         user_id,
+        &super::ACTIVE_WANT_STATUSES.map(str::to_string),
     )
     .fetch_one(exec)
     .await?;
@@ -627,7 +654,30 @@ fn push_list_filters(sql: &mut String, params: &mut Vec<String>, filters: &TvSho
 
     if let Some(ref status) = filters.status {
         params.push(status.clone());
-        sql.push_str(&format!(" AND status = ${}", params.len()));
+        sql.push_str(&format!(
+            " AND status = ANY(string_to_array(${}, ','))",
+            params.len()
+        ));
+    }
+
+    if let Some(in_library) = filters.is_in_library {
+        let negate = if in_library { "" } else { "NOT " };
+        sql.push_str(&format!(
+            " AND {negate}EXISTS (SELECT 1 FROM tv_seasons s
+                 JOIN tv_episodes e ON e.season_id = s.id
+                 JOIN tv_episode_file_episodes fe ON fe.episode_id = e.id
+                 WHERE s.show_id = tv_shows.id)"
+        ));
+    }
+
+    if let Some(wanted) = filters.wanted {
+        let negate = if wanted { "" } else { "NOT " };
+        sql.push_str(&format!(
+            " AND {negate}EXISTS (SELECT 1 FROM tv_seasons s
+                 JOIN tv_episodes e ON e.season_id = s.id
+                 WHERE s.show_id = tv_shows.id AND {})",
+            super::active_want_sql("e.want_status")
+        ));
     }
 
     if let Some(wanting) = filters.wanting {
@@ -657,69 +707,50 @@ pub async fn list<'e, E>(exec: E, filters: &TvShowListFilters) -> Result<Vec<TvS
 where
     E: Executor<'e, Database = Postgres>,
 {
-    let sort_mode = filters.sort.as_deref().unwrap_or("title");
-    let storage_sort = StorageSort::parse(sort_mode);
+    let sort = filters.sort.as_ref();
 
     let mut params: Vec<String> = Vec::new();
     let mut filter_sql = String::new();
     push_list_filters(&mut filter_sql, &mut params, filters);
 
-    let usage_join = storage_sort.as_ref().map_or_else(String::new, |_| {
+    let usage_join = if sort.is_some_and(ListSort::needs_usage) {
         LibraryKind::Show.usage_join(
             "tv_shows.id",
             &format!("SELECT tv_shows.id FROM tv_shows WHERE TRUE{filter_sql}"),
             filters.watched_by,
         )
-    });
+    } else {
+        String::new()
+    };
 
-    // Cursor-based pagination (only with title sort)
-    if sort_mode == "title"
-        && let (Some(cursor_title), Some(cursor_id)) = (&filters.cursor_title, filters.cursor_id)
+    if sort.is_none()
+        && let (Some(title), Some(id)) = (&filters.cursor_title, filters.cursor_id)
     {
-        let title_idx = params.len() + 1;
-        let id_idx = params.len() + 2;
-        let op = match (filters.direction, filters.cursor_inclusive) {
-            (PaginationDirection::Forward, false) => ">",
-            (PaginationDirection::Forward, true) => ">=",
-            (PaginationDirection::Backward, false) => "<",
-            (PaginationDirection::Backward, true) => "<=",
-        };
-        filter_sql.push_str(&format!(
-            " AND (COALESCE(sort_title, title), id) {} (${}, ${}::uuid)",
-            op, title_idx, id_idx
-        ));
-        params.push(cursor_title.clone());
-        params.push(cursor_id.to_string());
+        super::push_title_cursor(
+            &mut filter_sql,
+            &mut params,
+            (title, id),
+            filters.direction,
+            filters.cursor_inclusive,
+        );
     }
 
-    let order = match (&storage_sort, sort_mode, filters.direction) {
-        (Some(sort), _, _) => sort.order_by("tv_shows.id"),
-        (None, "created_at", _) => "tv_shows.created_at DESC, tv_shows.id DESC".to_string(),
-        (None, "next_airing", _) => {
-            "tv_shows.next_airing ASC NULLS LAST, COALESCE(tv_shows.sort_title, tv_shows.title) ASC, tv_shows.id ASC".to_string()
-        }
-        (None, _, PaginationDirection::Forward) => {
+    let order = match (sort, filters.direction) {
+        (Some(sort), _) => sort.order_by("tv_shows"),
+        (None, PaginationDirection::Forward) => {
             "COALESCE(tv_shows.sort_title, tv_shows.title) ASC, tv_shows.id ASC".to_string()
         }
-        (None, _, PaginationDirection::Backward) => {
+        (None, PaginationDirection::Backward) => {
             "COALESCE(tv_shows.sort_title, tv_shows.title) DESC, tv_shows.id DESC".to_string()
         }
     };
 
     // The page is cut before the episode counts are joined: most orders read every show, and
     // the counts are the expensive part.
+    let counts = episode_counts_join();
     let sql = format!(
         r#"
-        SELECT tv_shows.id, tv_shows.title, tv_shows.sort_title, tv_shows.year,
-               tv_shows.images, tv_shows.identifiers,
-               tv_shows.status, tv_shows.network, tv_shows.auto_want_mode,
-               tv_shows.quality_profile_id, tv_shows.preferred_languages, tv_shows.alternate_titles,
-               tv_shows.media_root_id,
-               tv_shows.content_category, tv_shows.sport_metadata,
-               tv_shows.streamed_at,
-               tv_shows.created_at, tv_shows.updated_at,
-               COALESCE(ep_counts.aired_count, 0) AS aired_episode_count,
-               COALESCE(ep_counts.in_library_count, 0) AS in_library_count
+        SELECT {ROW_COLUMNS}
         FROM (
             SELECT tv_shows.*, row_number() OVER (ORDER BY {order}) AS list_position
             FROM tv_shows{usage_join}
@@ -727,14 +758,7 @@ where
             ORDER BY {order}
             LIMIT ${limit_idx} OFFSET {offset}
         ) tv_shows
-        LEFT JOIN LATERAL (
-            SELECT
-                COUNT(*) FILTER (WHERE e.air_date IS NOT NULL AND e.air_date <= CURRENT_DATE) AS aired_count,
-                COUNT(*) FILTER (WHERE EXISTS (SELECT 1 FROM tv_episode_file_episodes efe JOIN tv_episode_files ef ON ef.id = efe.episode_file_id WHERE efe.episode_id = e.id)) AS in_library_count
-            FROM tv_episodes e
-            JOIN tv_seasons s ON s.id = e.season_id
-            WHERE s.show_id = tv_shows.id AND s.is_special = FALSE
-        ) ep_counts ON TRUE
+        {counts}
         ORDER BY tv_shows.list_position
         "#,
         limit_idx = params.len() + 1,
@@ -758,22 +782,47 @@ where
     Ok(result)
 }
 
-/// Count TV shows matching filters (for total_count on first page).
+/// Count TV shows matching filters, wherever the page starts.
 pub async fn count<'e, E>(exec: E, filters: &TvShowListFilters) -> Result<i64>
 where
     E: Executor<'e, Database = Postgres>,
 {
-    let mut sql = String::from("SELECT COUNT(*) as count FROM tv_shows WHERE TRUE");
+    count_where(exec, filters, None).await
+}
+
+/// How many of the filtered TV shows, in title order, come before the one at `(sort title, id)`.
+pub async fn count_before<'e, E>(
+    exec: E,
+    filters: &TvShowListFilters,
+    position: (&str, Uuid),
+) -> Result<i64>
+where
+    E: Executor<'e, Database = Postgres>,
+{
+    count_where(exec, filters, Some(position)).await
+}
+
+async fn count_where<'e, E>(
+    exec: E,
+    filters: &TvShowListFilters,
+    before: Option<(&str, Uuid)>,
+) -> Result<i64>
+where
+    E: Executor<'e, Database = Postgres>,
+{
+    let mut sql = String::from("SELECT COUNT(*) FROM tv_shows WHERE TRUE");
     let mut params: Vec<String> = Vec::new();
     push_list_filters(&mut sql, &mut params, filters);
-
-    let mut q = sqlx::query(sqlx::AssertSqlSafe(sql.as_str()));
-    for param in &params {
-        q = q.bind(param);
+    if let Some(position) = before {
+        let direction = PaginationDirection::Backward;
+        super::push_title_cursor(&mut sql, &mut params, position, direction, false);
     }
 
-    let row = q.fetch_one(exec).await?;
-    Ok(row.get("count"))
+    let mut q = sqlx::query_scalar(sqlx::AssertSqlSafe(sql));
+    for param in params {
+        q = q.bind(param);
+    }
+    Ok(q.fetch_one(exec).await?)
 }
 
 /// Library shows whose provider metadata is due a refresh. How often depends on
@@ -1034,30 +1083,15 @@ pub async fn get_by_identifier<'e, E>(exec: E, key: &str, value: &str) -> Result
 where
     E: Executor<'e, Database = Postgres>,
 {
-    let row = sqlx::query(
+    let counts = episode_counts_join();
+    let row = sqlx::query(sqlx::AssertSqlSafe(format!(
         r#"
-        SELECT tv_shows.id, tv_shows.title, tv_shows.sort_title, tv_shows.year,
-               tv_shows.images, tv_shows.identifiers,
-               tv_shows.status, tv_shows.network, tv_shows.auto_want_mode,
-               tv_shows.quality_profile_id, tv_shows.preferred_languages, tv_shows.alternate_titles,
-               tv_shows.media_root_id,
-               tv_shows.content_category, tv_shows.sport_metadata,
-               tv_shows.streamed_at,
-               tv_shows.created_at, tv_shows.updated_at,
-               COALESCE(ep_counts.aired_count, 0) AS aired_episode_count,
-               COALESCE(ep_counts.in_library_count, 0) AS in_library_count
+        SELECT {ROW_COLUMNS}
         FROM tv_shows
-        LEFT JOIN LATERAL (
-            SELECT
-                COUNT(*) FILTER (WHERE e.air_date IS NOT NULL AND e.air_date <= CURRENT_DATE) AS aired_count,
-                COUNT(*) FILTER (WHERE EXISTS (SELECT 1 FROM tv_episode_file_episodes efe JOIN tv_episode_files ef ON ef.id = efe.episode_file_id WHERE efe.episode_id = e.id)) AS in_library_count
-            FROM tv_episodes e
-            JOIN tv_seasons s ON s.id = e.season_id
-            WHERE s.show_id = tv_shows.id AND s.is_special = FALSE
-        ) ep_counts ON TRUE
+        {counts}
         WHERE tv_shows.identifiers->>$1 = $2
         "#,
-    )
+    )))
     .bind(key)
     .bind(value)
     .fetch_optional(exec)
@@ -1479,6 +1513,22 @@ fn filter_where(filters: &TvShowListFilters) -> (String, Vec<String>) {
     let mut params = Vec::new();
     push_list_filters(&mut sql, &mut params, filters);
     (sql, params)
+}
+
+pub async fn facets(pool: &PgPool, filters: &TvShowListFilters) -> Result<LibraryFacets> {
+    let scope = |filters: TvShowListFilters| {
+        let (sql, params) = filter_where(&filters);
+        Scope { sql, params }
+    };
+    let without_genre = scope(TvShowListFilters {
+        genre: None,
+        ..filters.clone()
+    });
+    let without_status = scope(TvShowListFilters {
+        status: None,
+        ..filters.clone()
+    });
+    Ok(library_facets::count(pool, "tv_shows", "status", without_genre, without_status).await?)
 }
 
 /// The alphabet bar's jump target: the first show under `letter` (A-Z or `#`) in the list

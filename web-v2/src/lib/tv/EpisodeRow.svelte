@@ -1,265 +1,221 @@
 <script lang="ts">
 	import Play from '@lucide/svelte/icons/play';
 	import Check from '@lucide/svelte/icons/check';
-	import Ellipsis from '@lucide/svelte/icons/ellipsis';
-	import { longpress, Menu, StatusPill } from '@koblibs/ui';
-	import * as api from '#lib/api/index.js';
-	import type { TvEpisode, TvSeason } from '#lib/api/types.js';
+	import Eye from '@lucide/svelte/icons/eye';
+	import Bookmark from '@lucide/svelte/icons/bookmark';
+	import { longpress } from '@koblibs/ui';
 	import Art from '#lib/ui/Art.svelte';
-	import { auth } from '#lib/state/auth.svelte.js';
-	import { route } from '#lib/shell/link.js';
-	import { formatRuntime, joinMeta } from '#lib/media/format.js';
-	import { isActivelyWanted, statusPill } from '#lib/media/status.js';
-	import { copyLine } from '#lib/media/copy.js';
-	import { airLabel, episodeCode, episodeName, episodeProgress, isUnaired } from './episodes.js';
-	import { act } from './act.js';
+	import SelectDot from '#lib/ui/SelectDot.svelte';
+	import type { EpisodeView } from './episodeView.js';
 
 	let {
 		episode: e,
-		season,
-		fallbackArt,
 		selecting = false,
 		selected = false,
-		ontoggle,
-		onlongpress,
-		onrelease,
-		ondeletefiles
+		onselect,
+		onwatched,
+		onwant
 	}: {
-		episode: TvEpisode;
-		season: TvSeason;
-		fallbackArt?: string | null;
+		episode: EpisodeView;
 		selecting?: boolean;
 		selected?: boolean;
-		ontoggle?: (shift: boolean) => void;
-		/** Touch only: starts selecting with this episode. */
-		onlongpress?: () => void;
-		onrelease: () => void;
-		/** Absent for anyone the server would refuse. */
-		ondeletefiles?: () => void;
+		/** Absent where there is nothing to do with a selection. */
+		onselect?: (shift: boolean) => void;
+		onwatched?: (v: boolean) => void;
+		onwant?: (v: boolean) => void;
 	} = $props();
 
-	let menuOpen = $state(false);
-	let placement = $state<'below' | 'above'>('below');
+	let open = $state(false);
+	const here = $derived(e.state === 'library');
+	// A download under way has nothing left to want; a missing or coming one does.
+	const wantable = $derived(!!onwant && !here && e.state !== 'busy');
 
-	// Rows near the bottom of the page would push the menu past the end of the document.
-	function openMenu(e: MouseEvent) {
-		const r = (e.currentTarget as HTMLElement).getBoundingClientRect();
-		placement = r.bottom > innerHeight - 420 && r.top > 380 ? 'above' : 'below';
-		menuOpen = !menuOpen;
-	}
-	const code = $derived(episodeCode(season, e));
-	const name = $derived(episodeName(e));
-	const progress = $derived(episodeProgress(e));
-	const pill = $derived(e.is_in_library ? null : statusPill(false, e.want_status));
-	const wanted = $derived(isActivelyWanted(e.want_status));
-	const playHref = $derived(route('/play/[kind]/[id]', { kind: 'episode', id: e.id }));
-	const detailHref = $derived(route('/tv/episodes/[id]', { id: e.id }));
-	const meta = $derived(joinMeta(airLabel(e), formatRuntime(e.runtime)));
-
-	function setWatched(v: boolean) {
-		menuOpen = false;
-		void act(
-			() =>
-				api.updateEpisodeWatchState(e.id, {
-					watched: v,
-					watched_at: v ? new Date().toISOString() : null,
-					position_seconds: v ? null : 0
-				}),
-			v ? `Marked ${code} as watched` : `Marked ${code} as unwatched`,
-			'Could not update watched state'
-		);
-	}
-
-	function setWanted(v: boolean) {
-		menuOpen = false;
-		void act(
-			() => (v ? api.wantEpisode(e.id) : api.unwantEpisode(e.id)),
-			v ? `Wanted ${code}` : `Removed ${code} from Wanted`,
-			'Could not update Wanted'
-		);
+	function hold() {
+		if (!selecting) onselect?.(false);
 	}
 </script>
 
+{#snippet still()}
+	<Art src={e.art} ratio="16 / 9" seed={e.name} />
+	{#if e.play}<span class="play"><span><Play size={20} fill="currentColor" /></span></span>{/if}
+	{#if !here}<span class="tag {e.state}">{e.label}</span>{/if}
+	{#if e.progress}<span class="bar"><span style:width="{e.progress}%"></span></span>{/if}
+{/snippet}
+
+{#snippet words()}
+	<span class="title">
+		{#if e.number}<span class="num">{e.number}</span>{/if}
+		{e.name}
+	</span>
+	{#if e.meta}<span class="meta">{e.meta}</span>{/if}
+	{#if here}<span class="copy" title={e.copyTitle ?? undefined}>
+			<Check size={14} strokeWidth={3} aria-hidden="true" /><span class="sr-only">{e.label}</span>
+			{e.copy || e.label}
+		</span>{/if}
+	{#if e.description}<span class="desc" class:open>{e.description}</span>{/if}
+{/snippet}
+
 <li
 	class="row"
-	class:dim={!e.is_in_library && isUnaired(e)}
+	class:selectable={!!onselect}
+	class:away={!here}
+	class:streams={e.state === 'stream'}
 	class:selected
-	use:longpress={() => !selecting && onlongpress?.()}
+	class:selecting
+	use:longpress={hold}
 >
-	{#if selecting}
-		<button
-			type="button"
-			class="hit"
-			aria-pressed={selected}
-			aria-label="Select {code} {name}"
-			onclick={(ev) => ontoggle?.(ev.shiftKey)}
-		></button>
-		<span class="pick" aria-hidden="true">
-			{#if selected}<Check size={16} strokeWidth={3} />{/if}
-		</span>
+	{#if onselect}
+		<SelectDot checked={selected} active={selecting} label={e.heading} ontoggle={onselect} />
+		{#if selecting}<button
+				class="hit"
+				tabindex="-1"
+				aria-hidden="true"
+				onclick={(ev) => onselect(ev.shiftKey)}
+			></button>{/if}
 	{/if}
-	<a
-		class="still"
-		href={e.is_in_library ? playHref : detailHref}
-		aria-label={e.is_in_library ? `Play ${code}` : `${code} details`}
-		tabindex="-1"
-	>
-		<Art src={e.still_url ?? fallbackArt} ratio="16 / 9" seed={name} />
-		{#if e.is_in_library}<span class="play"><Play size={18} fill="currentColor" /></span>{/if}
-		{#if progress}<span class="bar"><span style:width="{progress}%"></span></span>{/if}
-	</a>
-	<div class="text">
-		<a class="title" href={detailHref}><span class="code">{code}</span> {name}</a>
-		{#if meta}<div class="meta muted">{meta}</div>{/if}
-		{#if e.description}<p class="desc muted">{e.description}</p>{/if}
-		{#if auth.canManage && e.file}<p class="copy" title={copyLine(e.file)}>
-				<span>Copy:</span>
-				{copyLine(e.file)}
-			</p>{/if}
-	</div>
-	<div class="end">
-		{#if e.watched}<span class="watched" title="Watched" aria-label="Watched">
-				<Check size={16} strokeWidth={2.6} />
-			</span>{/if}
-		{#if pill && (wanted || e.want_status === 'failed' || e.want_status === 'search_failed' || e.want_status === 'ingesting')}<StatusPill
-				{...pill}
-			/>{/if}
-		<div class="more">
-			<button
-				class="icon-btn"
-				aria-label="Actions for {code}"
-				aria-haspopup="menu"
-				aria-expanded={menuOpen}
-				onclick={openMenu}
-			>
-				<Ellipsis size={20} />
-			</button>
-			<Menu
-				open={menuOpen}
-				onClose={() => (menuOpen = false)}
-				label="Actions for {code}"
-				{placement}
-			>
-				{#if e.is_in_library}
-					<a role="menuitem" href={playHref}>{progress ? 'Resume' : 'Play'}</a>
-					{#if progress}<a role="menuitem" href={playHref + '?from=0'}>
-							Play from the beginning
-						</a>{/if}
-				{/if}
-				<button role="menuitem" onclick={() => setWatched(!e.watched)}>
-					{e.watched ? 'Mark as unwatched' : 'Mark as watched'}
+
+	{#if e.play}
+		<a class="still" href={e.play} aria-label="{e.progress ? 'Resume' : 'Play'} {e.ref}">
+			{@render still()}
+		</a>
+	{:else}
+		<span class="still">{@render still()}</span>
+	{/if}
+
+	{#if e.details}
+		<a class="text" href={e.details}>{@render words()}</a>
+	{:else}
+		<button class="text" aria-expanded={open} onclick={() => (open = !open)}>
+			{@render words()}
+		</button>
+	{/if}
+
+	{#if onwatched || wantable}
+		<div class="end">
+			{#if wantable}
+				<button
+					class="icon-btn want"
+					aria-pressed={e.wanted}
+					aria-label="{e.ref} wanted"
+					title={e.wanted ? 'Wanted. Tap to stop looking' : `Want this ${e.noun}`}
+					onclick={() => onwant?.(!e.wanted)}
+				>
+					<Bookmark size={20} fill={e.wanted ? 'currentColor' : 'none'} />
 				</button>
-				<a role="menuitem" href={detailHref}>Episode details</a>
-				{#if auth.canManage}
-					<hr />
-					{#if !e.is_in_library}
-						{#if wanted}
-							<button role="menuitem" onclick={() => setWanted(false)}>Remove from Wanted</button>
-						{:else}
-							<button role="menuitem" onclick={() => setWanted(true)}>Want this episode</button>
-						{/if}
-					{/if}
-					<button
-						role="menuitem"
-						onclick={() => {
-							menuOpen = false;
-							onrelease();
-						}}
-					>
-						Search releases…
-					</button>
-					{#if e.is_in_library && ondeletefiles}
-						<hr />
-						<button
-							role="menuitem"
-							class="danger"
-							onclick={() => {
-								menuOpen = false;
-								ondeletefiles();
-							}}
-						>
-							Delete file…
-						</button>
-					{/if}
-				{/if}
-			</Menu>
+			{/if}
+			{#if onwatched}
+				<button
+					class="icon-btn eye"
+					aria-pressed={e.watched}
+					aria-label="{e.ref} watched"
+					title={e.watched ? 'Watched' : 'Mark as watched'}
+					onclick={() => onwatched(!e.watched)}
+				>
+					<Eye size={20} />
+				</button>
+			{/if}
 		</div>
-	</div>
+	{/if}
 </li>
 
 <style>
 	.row {
+		position: relative;
 		display: flex;
 		align-items: flex-start;
 		gap: 16px;
-		padding: 12px;
+		padding: 8px;
 		border-radius: var(--r3);
+		content-visibility: auto;
+		contain-intrinsic-size: auto 130px;
 	}
-	.row:hover,
-	.row.selected {
+	.row:hover {
 		background: var(--elev1);
-	}
-	.dim .still,
-	.dim .text {
-		opacity: 0.6;
-	}
-	.row {
-		position: relative;
-	}
-	.hit {
-		position: absolute;
-		inset: 0;
-		z-index: 2;
-		border-radius: inherit;
-	}
-	.hit:focus-visible {
-		outline-offset: -2px;
 	}
 	.row.selected {
 		background: color-mix(in srgb, var(--action) 12%, var(--elev1));
 	}
-	.pick {
-		display: grid;
-		place-items: center;
-		flex: none;
-		width: 24px;
-		height: 24px;
-		margin: 0 4px;
-		align-self: center;
-		border-radius: var(--r1);
-		border: 2px solid var(--text-lo);
-		color: var(--on-action);
+	.selecting {
+		user-select: none;
 	}
-	.selected .pick {
-		background: var(--action);
-		border-color: var(--action);
+	.hit {
+		position: absolute;
+		inset: 0;
+		z-index: 1;
+		border-radius: inherit;
+		cursor: pointer;
 	}
 	.still {
 		position: relative;
 		flex: none;
-		width: clamp(128px, 16vw, 240px);
+		width: clamp(132px, 15vw, 220px);
 		border-radius: var(--r2);
 		overflow: hidden;
+	}
+	/* What isn't here recedes: the picture fades, and says why. */
+	.away .still > :global(.art) {
+		opacity: 0.38;
+		filter: grayscale(0.7);
+	}
+	.away .title {
+		color: var(--text-md);
+	}
+	/* Playable all the same, so it only steps half way back. */
+	.away.streams .still > :global(.art) {
+		opacity: 0.7;
+		filter: none;
+	}
+	.away.streams .title {
+		color: var(--text-hi);
 	}
 	.play {
 		position: absolute;
 		inset: 0;
 		display: grid;
 		place-items: center;
-		color: var(--cover-text);
 		opacity: 0;
-		background: var(--scrim);
 		transition: opacity 0.15s;
+	}
+	.play > span {
+		display: grid;
+		place-items: center;
+		width: 44px;
+		height: 44px;
+		padding-left: 2px;
+		border-radius: 50%;
+		background: rgba(12, 10, 8, 0.66);
+		color: var(--cover-text);
 	}
 	.still:hover .play,
 	.still:focus-visible .play {
 		opacity: 1;
 	}
+	.tag {
+		position: absolute;
+		left: 6px;
+		bottom: 6px;
+		padding: 2px 8px;
+		border-radius: var(--r1);
+		background: rgba(12, 10, 8, 0.78);
+		color: var(--cover-text);
+		font-size: var(--fs-xs);
+		font-weight: 650;
+	}
+	.tag.wanted {
+		background: var(--acc-wanted);
+		color: var(--bg);
+	}
+	.tag.busy {
+		background: var(--acc-down);
+		color: var(--bg);
+	}
+	.tag.failed {
+		background: var(--err);
+		color: var(--bg);
+	}
 	.bar {
 		position: absolute;
-		left: 0;
-		right: 0;
-		bottom: 0;
+		inset: auto 0 0;
 		height: 4px;
 		background: var(--progress-track);
 	}
@@ -271,81 +227,92 @@
 	.text {
 		flex: 1;
 		min-width: 0;
+		align-self: stretch;
 		display: flex;
 		flex-direction: column;
-		gap: 4px;
+		gap: 3px;
 		padding-top: 2px;
+		text-align: left;
 	}
 	.title {
 		font-weight: 650;
 		font-size: var(--fs-md);
 	}
-	.title:hover {
+	.text:hover .title {
 		color: var(--action);
 	}
-	.code {
+	.num {
 		color: var(--text-lo);
-		font-weight: 600;
 		margin-right: 4px;
 	}
 	.meta {
 		font-size: var(--fs-sm);
+		color: var(--text-lo);
+	}
+	.copy {
+		display: flex;
+		align-items: center;
+		gap: 5px;
+		font-size: var(--fs-sm);
+		color: var(--text-md);
+	}
+	.copy :global(svg) {
+		flex: none;
+		color: var(--ok);
 	}
 	.desc {
-		margin: 4px 0 0;
+		margin-top: 3px;
+		max-width: 90ch;
 		font-size: var(--fs-sm);
+		line-height: 1.5;
+		color: var(--text-lo);
 		display: -webkit-box;
 		-webkit-line-clamp: 2;
 		line-clamp: 2;
 		-webkit-box-orient: vertical;
 		overflow: hidden;
-		max-width: 720px;
 	}
-	.copy {
-		margin: 2px 0 0;
-		font-size: var(--fs-xs);
-		color: var(--text-lo);
-		white-space: nowrap;
-		overflow: hidden;
-		text-overflow: ellipsis;
-		max-width: 720px;
-	}
-	.copy span {
-		color: var(--text-md);
-		font-weight: 600;
+	.desc.open {
+		display: block;
 	}
 	.end {
-		display: flex;
-		align-items: center;
-		gap: 8px;
 		flex: none;
+		display: flex;
 	}
-	.watched {
-		display: grid;
-		place-items: center;
-		width: 26px;
-		height: 26px;
-		border-radius: 50%;
-		background: var(--ok);
-		color: var(--bg);
+	.eye,
+	.want {
+		color: var(--text-xlo);
 	}
-	.more {
-		position: relative;
+	.eye[aria-pressed='true'] {
+		color: var(--ok);
+	}
+	.want[aria-pressed='true'] {
+		color: var(--acc-wanted);
+	}
+	@media (hover: none) {
+		.play {
+			opacity: 1;
+		}
+		.play > span {
+			width: 36px;
+			height: 36px;
+			background: rgba(12, 10, 8, 0.5);
+		}
 	}
 	@media (max-width: 699px) {
 		.row {
-			gap: 12px;
-			padding: 10px 4px;
-			flex-wrap: wrap;
+			gap: 10px;
+			padding: 8px 0;
 		}
-		.desc {
-			display: none;
+		.row:hover {
+			background: none;
 		}
 		.end {
-			margin-left: auto;
+			flex-direction: column-reverse;
+			margin-right: -10px;
 		}
-		.text {
-			flex-basis: calc(100% - 140px - 120px);
+		.desc:not(.open) {
+			display: none;
 		}
 	}
 </style>

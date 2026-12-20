@@ -286,7 +286,7 @@ fn sorting() -> Vec<Call> {
         Call::Post(format!("{files}/bulk-rematch"), none.clone()),
         Call::Post(
             format!("{files}/place-episodes"),
-            json!({ "file_ids": [], "season": 1, "start_episode": 1, "provider": "tmdb", "provider_id": "1", "title": "Nothing" }),
+            json!({ "placements": [], "provider": "tmdb", "provider_id": "1", "title": "Nothing" }),
         ),
         Call::Get(queue.into()),
         Call::Post(format!("{queue}/{item}/approve"), json!({})),

@@ -1,152 +1,248 @@
 <script lang="ts">
-	import ChannelLogo from './ChannelLogo.svelte';
-	import {
-		airState,
-		clock,
-		offsetOf,
-		place,
-		progress,
-		ticks,
-		type GuideChannel,
-		type GuideProgramme,
-		type GuideRow,
-		type Window
-	} from './guide.js';
+	import { onMount, untrack } from 'svelte';
+	import GuideRow from './GuideRow.svelte';
+	import { clock, dayLabel, ticks, type GuideChannel, type GuideProgramme } from './guide.js';
+	import type { GuideStore } from './guideStore.svelte.js';
+	import { dayId, guideSpan } from './view.js';
+	import { growRange, lineRange, sameRange, type Range } from './virtual.js';
 
+	/** Channels down, time across, one scroller for both. Holds only the cells near the screen
+	 *  and changes what it holds in whole rows and whole hours, so most scroll frames touch
+	 *  nothing but the compositor. */
 	let {
-		rows,
-		window: w,
+		store,
 		now,
-		pxPerMin = 5,
+		start,
+		focus = null,
 		selectedId = null,
 		channelHref,
-		onselect
+		onselect,
+		onday
 	}: {
-		rows: GuideRow[];
-		window: Window;
+		store: GuideStore;
 		now: number;
-		pxPerMin?: number;
+		/** The time the grid opens at. */
+		start: number;
+		/** A channel to open on and point out. */
+		focus?: string | null;
 		selectedId?: string | null;
-		channelHref?: (c: GuideChannel) => string | undefined;
+		channelHref: (c: GuideChannel) => string;
 		onselect: (p: GuideProgramme, c: GuideChannel) => void;
+		/** The day at the left edge changed by scrolling. */
+		onday: (id: string) => void;
 	} = $props();
 
-	let scroller = $state<HTMLDivElement>();
-	let scrollX = $state(0);
-	const trackW = $derived(((w.to - w.from) / 60_000) * pxPerMin);
-	const nowX = $derived(offsetOf(now, w, pxPerMin));
-	const marks = $derived(ticks(w));
+	const HOUR = 3_600_000;
+	const HEAD_H = 36;
+	const STEP = 3;
+	const span = untrack(() => guideSpan(now));
 
-	// Each new window opens with "now" near the left edge instead of at minute zero.
-	$effect(() => {
-		void w.from;
-		const x = offsetOf(Date.now(), w, pxPerMin);
-		if (scroller) scroller.scrollLeft = x == null ? 0 : Math.max(0, x - 90);
+	let scroller = $state<HTMLDivElement>();
+	let boxW = $state(0);
+	let boxH = $state(0);
+	let rows = $state.raw<Range>({ from: 0, to: 0 });
+	let hours = $state.raw<Range>({ from: 0, to: 0 });
+	let edge = $state(untrack(() => start));
+
+	const phone = $derived(boxW < 700);
+	const chW = $derived(phone ? 92 : 208);
+	const pxPerHour = $derived(phone ? 216 : 300);
+	const rowH = $derived(
+		Math.max(phone ? 60 : 64, Math.min(96, Math.floor((boxH - HEAD_H) / Math.max(1, store.total))))
+	);
+	const x = (t: number) => ((t - span.from) / HOUR) * pxPerHour;
+	const trackW = $derived(x(span.to));
+	const visible = $derived({
+		from: span.from + hours.from * HOUR,
+		to: span.from + hours.to * HOUR
 	});
+	const lines = $derived(Array.from({ length: rows.to - rows.from }, (_, i) => rows.from + i));
+	const offNow = $derived(Math.abs(edge - now) > 2 * HOUR);
 
 	let frame = 0;
-	function onscroll() {
-		cancelAnimationFrame(frame);
-		frame = requestAnimationFrame(() => (scrollX = scroller?.scrollLeft ?? 0));
+	let settle: ReturnType<typeof setTimeout> | undefined;
+
+	function wanted() {
+		const { scrollTop, scrollLeft } = scroller!;
+		return {
+			rows: lineRange(scrollTop, scrollTop + boxH - HEAD_H, rowH, store.total, 2),
+			hours: lineRange(
+				scrollLeft,
+				scrollLeft + boxW - chW,
+				pxPerHour,
+				(span.to - span.from) / HOUR,
+				1
+			)
+		};
 	}
+
+	function draw() {
+		frame = 0;
+		if (!scroller || !boxW) return;
+		const want = wanted();
+		if (!sameRange(want.hours, hours)) hours = want.hours;
+		const next = growRange(rows, want.rows, STEP);
+		if (!sameRange(next, rows)) rows = next;
+		if (!sameRange(next, want.rows)) return schedule();
+		clearTimeout(settle);
+		settle = setTimeout(rest, 90);
+	}
+	const schedule = () => (frame ||= requestAnimationFrame(draw));
+
+	/** Scrolling stopped: fetch what is on screen and name the day. */
+	function rest() {
+		if (!scroller) return;
+		const want = wanted();
+		store.want(want.rows, {
+			from: span.from + want.hours.from * HOUR,
+			to: span.from + want.hours.to * HOUR
+		});
+		const before = dayId(edge);
+		edge = span.from + (scroller.scrollLeft / pxPerHour) * HOUR;
+		if (dayId(edge) !== before) onday(dayId(edge));
+	}
+
+	/** Puts a time just inside the left edge. */
+	export function jump(t: number) {
+		scroller?.scrollTo({ left: x(t) - pxPerHour / 4 });
+	}
+	export function page(direction: 1 | -1) {
+		scroller?.scrollBy({ left: direction * (boxW - chW) * 0.8, behavior: 'smooth' });
+	}
+
+	onMount(() => {
+		const ro = new ResizeObserver(() => {
+			if (!scroller) return;
+			const first = !boxW;
+			const at = span.from + (scroller.scrollLeft / pxPerHour) * HOUR;
+			boxW = scroller.clientWidth;
+			boxH = scroller.clientHeight;
+			if (first) {
+				const i = focus ? store.indexOf(focus) : -1;
+				// The track's width follows boxW, so it has to be laid out before it can scroll.
+				queueMicrotask(() => {
+					jump(start);
+					if (i > 0) scroller?.scrollTo({ top: (i - 1) * rowH });
+				});
+			} else queueMicrotask(() => scroller?.scrollTo({ left: x(at) }));
+			schedule();
+		});
+		if (scroller) ro.observe(scroller);
+		return () => {
+			ro.disconnect();
+			cancelAnimationFrame(frame);
+			clearTimeout(settle);
+		};
+	});
+	$effect(() => {
+		void store.total;
+		void rowH;
+		untrack(schedule);
+	});
 </script>
 
 <div
 	class="grid"
 	bind:this={scroller}
-	{onscroll}
-	style:--track-w="{trackW}px"
+	onscroll={schedule}
+	style:--ch-w="{chW}px"
+	style:--row-h="{rowH}px"
+	style:--hour-w="{pxPerHour}px"
 	role="grid"
 	aria-label="Programme guide"
-	aria-rowcount={rows.length}
+	aria-rowcount={store.total}
+	tabindex="-1"
 >
-	<div class="corner" aria-hidden="true"></div>
-	<div class="head" role="row">
-		{#each marks as t (t)}
-			<span class="tick" style:left="{offsetOf(t, w, pxPerMin)}px">{clock(t)}</span>
-		{/each}
-		{#if nowX != null}<span class="now-tag" style:left="{nowX}px">Now</span>{/if}
-	</div>
-	{#each rows as row (row.channel.id)}
-		{@const href = channelHref?.(row.channel)}
-		<svelte:element this={href ? 'a' : 'div'} {href} class="ch" role="rowheader">
-			<span class="logo">
-				<ChannelLogo name={row.channel.name} logo={row.channel.logo} size={30} />
-			</span>
-			<span class="ch-text">
-				{#if row.channel.number != null}<span class="num">{row.channel.number}</span>{/if}
-				<span class="ch-name">{row.channel.name}</span>
-			</span>
-		</svelte:element>
-		<div class="track" role="row">
-			{#each row.programmes as p (p.id)}
-				{@const pos = place(p, w, pxPerMin)}
-				{#if pos}
-					{@const air = airState(p, now)}
-					<button
-						class="prog {air}"
-						class:sel={selectedId === p.id}
-						style:left="{pos.left}px"
-						style:width="{pos.width}px"
-						style:padding-left="{Math.min(
-							Math.max(0, scrollX - pos.left),
-							Math.max(0, pos.width - 80)
-						) + 10}px"
-						role="gridcell"
-						aria-label="{p.title}, {clock(p.start)} to {clock(p.end)} on {row.channel
-							.name}{p.recording ? ', set to record' : ''}"
-						onclick={() => onselect(p, row.channel)}
-					>
-						<span class="t">
-							{#if p.recording}<span class="rec" title="Set to record"></span>{/if}{p.title}
-						</span>
-						<span class="m">{clock(p.start)}{p.subtitle ? ` · ${p.subtitle}` : ''}</span>
-						{#if air === 'live'}<span class="bar">
-								<span style:width="{progress(p, now)}%"></span>
-							</span>{/if}
-					</button>
-				{/if}
+	<div class="canvas" style:width="{chW + trackW}px" style:height="{HEAD_H + store.total * rowH}px">
+		<div class="head" role="row">
+			<button class="corner" onclick={() => jump(now)} aria-label="Back to now" role="columnheader">
+				<span>{dayLabel(edge, now)}</span>
+				{#if offNow}<span class="back-now">Now</span>{/if}
+			</button>
+			{#each ticks(visible) as t (t)}
+				<span class="tick" role="columnheader" style:transform="translateX({chW + x(t)}px)">
+					{clock(t)}
+				</span>
 			{/each}
-			{#if nowX != null}<span class="now-line" style:left="{nowX}px" aria-hidden="true"></span>{/if}
 		</div>
-	{/each}
+		{#each lines as i (i)}
+			{@const channel = store.channelAt(i)}
+			<div
+				class="line"
+				role="row"
+				aria-rowindex={i + 1}
+				style:transform="translateY({HEAD_H + i * rowH}px)"
+			>
+				{#if channel}
+					<GuideRow
+						{channel}
+						programmes={store.programmes(channel.id)}
+						ready={store.ready(i, edge)}
+						window={visible}
+						origin={span.from}
+						{now}
+						{pxPerHour}
+						offset={chW}
+						href={channelHref(channel)}
+						focused={focus === channel.id}
+						{selectedId}
+						onselect={(p) => onselect(p, channel)}
+					/>
+				{/if}
+			</div>
+		{/each}
+		<span class="now-line" style:transform="translateX({chW + x(now)}px)" aria-hidden="true"></span>
+	</div>
 </div>
 
 <style>
 	.grid {
-		--ch-w: clamp(76px, 18vw, 220px);
-		--row-h: 72px;
-		display: grid;
-		grid-template-columns: var(--ch-w) var(--track-w);
-		grid-auto-rows: var(--row-h);
-		grid-template-rows: 40px;
+		flex: 1;
+		min-height: 0;
 		overflow: auto;
-		max-height: calc(100dvh - 240px);
-		min-height: 320px;
-		border: 1px solid var(--line-soft);
-		border-radius: var(--r3);
-		background: var(--elev1);
-		overscroll-behavior-x: contain;
+		overscroll-behavior: contain;
+		border-top: 1px solid var(--line-soft);
+		outline: none;
+		scrollbar-width: thin;
 	}
-	.corner,
+	.canvas {
+		position: relative;
+		contain: layout style;
+	}
 	.head {
 		position: sticky;
 		top: 0;
 		z-index: 3;
-		background: var(--elev2);
+		height: 36px;
+		background: var(--bg);
 		border-bottom: 1px solid var(--line-soft);
 	}
 	.corner {
-		left: 0;
-		z-index: 4;
-	}
-	.head {
 		position: sticky;
+		left: 0;
+		z-index: 1;
+		display: flex;
+		align-items: center;
+		justify-content: space-between;
+		width: var(--ch-w);
+		height: 35px;
+		padding: 0 8px 0 16px;
+		background: var(--bg);
+		font-size: var(--fs-xs);
+		font-weight: 650;
+		white-space: nowrap;
+	}
+	.back-now {
+		padding: 2px 8px;
+		border-radius: var(--pill);
+		background: var(--acc-live);
+		color: var(--on-action);
 	}
 	.tick {
 		position: absolute;
 		top: 0;
-		height: 40px;
+		left: 0;
+		height: 35px;
 		display: flex;
 		align-items: center;
 		padding-left: 8px;
@@ -155,152 +251,41 @@
 		color: var(--text-lo);
 		font-variant-numeric: tabular-nums;
 	}
-	.now-tag {
+	.line {
 		position: absolute;
-		top: 8px;
-		transform: translateX(-50%);
-		padding: 2px 8px;
-		border-radius: var(--pill);
-		background: var(--acc-live);
-		color: var(--on-action);
-		font-size: var(--fs-xs);
-		font-weight: 700;
-	}
-	.ch {
-		position: sticky;
+		top: 0;
 		left: 0;
-		z-index: 2;
 		display: flex;
-		align-items: center;
-		gap: 10px;
-		padding: 0 10px;
-		background: var(--elev1);
+		width: 100%;
+		height: var(--row-h);
 		border-bottom: 1px solid var(--line-soft);
-		border-right: 1px solid var(--line-soft);
-		min-width: 0;
-		overflow: hidden;
-	}
-	.logo {
-		display: contents;
-	}
-	a.ch:hover .ch-name {
-		color: var(--action);
-	}
-	.ch-text {
-		display: flex;
-		flex-direction: column;
-		min-width: 0;
-	}
-	.num {
-		font-size: var(--fs-xs);
-		color: var(--text-lo);
-		font-variant-numeric: tabular-nums;
-	}
-	.ch-name {
-		font-weight: 600;
-		font-size: var(--fs-sm);
-		white-space: nowrap;
-		overflow: hidden;
-		text-overflow: ellipsis;
-	}
-	.track {
-		position: relative;
-		border-bottom: 1px solid var(--line-soft);
-	}
-	.prog {
-		position: absolute;
-		top: 4px;
-		bottom: 4px;
-		display: flex;
-		flex-direction: column;
-		justify-content: center;
-		gap: 2px;
-		padding: 0 10px;
-		border-radius: var(--r1);
-		background: var(--elev2);
-		border: 1px solid transparent;
-		text-align: left;
-		overflow: hidden;
-		min-width: 0;
-		transition: background 0.15s;
-	}
-	.prog:hover {
-		background: var(--elev3);
-	}
-	.prog.live {
-		background: color-mix(in srgb, var(--acc-live) 18%, var(--elev2));
-	}
-	.prog.past {
-		opacity: 0.6;
-	}
-	.prog.sel {
-		border-color: var(--action);
-	}
-	.t,
-	.m {
-		white-space: nowrap;
-		overflow: hidden;
-		text-overflow: ellipsis;
-	}
-	.t {
-		font-weight: 600;
-		font-size: var(--fs-sm);
-		display: flex;
-		align-items: center;
-		gap: 6px;
-	}
-	.m {
-		font-size: var(--fs-xs);
-		color: var(--text-lo);
-	}
-	.rec {
-		width: 8px;
-		height: 8px;
-		border-radius: 50%;
-		background: var(--err);
-		flex: none;
-	}
-	.bar {
-		position: absolute;
-		left: 0;
-		right: 0;
-		bottom: 0;
-		height: 3px;
-		background: var(--progress-track);
-	}
-	.bar span {
-		display: block;
-		height: 100%;
-		background: var(--acc-live);
-	}
-	/* A phone can't spare logo and name side by side, so the column keeps the number and
-	   a two-line name, which identify a channel better than a placeholder logo. */
-	@media (max-width: 599px) {
-		.grid {
-			--ch-w: 96px;
-		}
-		.ch {
-			padding: 0 8px;
-		}
-		.logo {
-			display: none;
-		}
-		.ch-name {
-			white-space: normal;
-			display: -webkit-box;
-			-webkit-box-orient: vertical;
-			-webkit-line-clamp: 2;
-			line-clamp: 2;
-			overflow-wrap: anywhere;
-		}
+		contain: layout style;
 	}
 	.now-line {
 		position: absolute;
-		top: 0;
+		top: 36px;
 		bottom: 0;
+		left: 0;
+		z-index: 1;
 		width: 2px;
 		margin-left: -1px;
 		background: var(--acc-live);
 		pointer-events: none;
+	}
+	@media (max-width: 699px) {
+		.grid {
+			scrollbar-width: none;
+		}
+		.corner {
+			flex-direction: column;
+			align-items: flex-start;
+			justify-content: center;
+			padding: 0 4px 0 12px;
+			line-height: 1.15;
+		}
+		.back-now {
+			padding: 0 6px;
+			font-size: 10px;
+		}
 	}
 </style>

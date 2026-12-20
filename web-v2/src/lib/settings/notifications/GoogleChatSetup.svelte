@@ -1,7 +1,7 @@
 <script lang="ts">
 	import type { NotificationAgent } from '#lib/api/notifications.js';
 	import { copyText } from '@koblibs/ui';
-	import { link } from '#lib/shell/link.js';
+	import { topicHref } from '#lib/settings/places.js';
 	import Guide from './Guide.svelte';
 	import { agentOfType, configText, googleWebhookUrl } from './setup.js';
 
@@ -28,7 +28,7 @@
 	{:else}
 		<p class="notice">
 			No server address is set, so there is no URL to give Google yet. Set it under <a
-				href={link('/settings/server', { find: 'public_url' })}
+				href={topicHref('server', 'server', 'public_url')}
 			>
 				Server, Server address
 			</a> and come back.

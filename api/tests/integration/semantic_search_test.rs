@@ -384,7 +384,9 @@ async fn title_queries_become_hybrid_and_weak_artwork_matches_are_dropped() {
     let result = rig.search("space adventure").await;
 
     let queries = rig.multi_search_queries().await;
-    let (titles, others): (Vec<_>, Vec<_>) = queries.iter().partition(|q| is_title_index(q));
+    let (titles, others): (Vec<_>, Vec<_>) = queries
+        .iter()
+        .partition(|q| is_title_index(q) && q.get("hybrid").is_some());
     // Each title index: the summary hybrid, plus a pure-vector poster query.
     assert_eq!(titles.len(), 6, "{queries:?}");
     let (summary, poster): (Vec<&Value>, Vec<&Value>) = titles
@@ -506,15 +508,21 @@ async fn an_index_without_the_embedder_falls_back_to_keyword() {
     let result = rig.search("space adventure").await;
 
     assert_eq!(result["top_hits"][0]["title"], "Interstellar");
+    let hybrid = |q: &&Value| q.get("hybrid").is_some();
+    let queries = rig.multi_search_queries().await;
     assert_eq!(
-        requests(&rig.meili)
-            .await
-            .iter()
-            .filter(|(_, p, _)| p == "/multi-search")
-            .count(),
-        2,
-        "one hybrid attempt, one keyword retry"
+        queries.iter().filter(hybrid).count(),
+        6,
+        "films, shows and books are each tried once by summary and poster"
     );
+    for index in ["movies", "tv_shows", "books"] {
+        assert!(
+            queries
+                .iter()
+                .any(|q| q["indexUid"] == index && !hybrid(&q)),
+            "{index} was not searched again by keyword"
+        );
+    }
 }
 
 #[tokio::test]

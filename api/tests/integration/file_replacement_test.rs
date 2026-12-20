@@ -1,4 +1,5 @@
 use crate::common::*;
+use kobbler_core::file_link_mode::FileLinkMode;
 use kobbler_db::repositories::{movie_files, tv_episode_files};
 use serde_json::json;
 use sqlx::Row;
@@ -112,16 +113,18 @@ async fn test_episode_file_replaced_on_new_ingest() {
 
     // Create first file and link to episode
     let file_a = create_ep_file(pool, "/test/ep1-old.mkv").await;
-    let replaced = tv_episode_files::link_episodes(pool, file_a, &[ep_id])
-        .await
-        .unwrap();
+    let replaced =
+        tv_episode_files::link_episodes_with_mode(pool, file_a, &[ep_id], FileLinkMode::Replace)
+            .await
+            .unwrap();
     assert!(replaced.is_empty(), "No files to replace on first link");
 
     // Create second file and link to same episode — should replace file_a
     let file_b = create_ep_file(pool, "/test/ep1-new.mp4").await;
-    let replaced = tv_episode_files::link_episodes(pool, file_b, &[ep_id])
-        .await
-        .unwrap();
+    let replaced =
+        tv_episode_files::link_episodes_with_mode(pool, file_b, &[ep_id], FileLinkMode::Replace)
+            .await
+            .unwrap();
     assert_eq!(replaced, vec!["/test/ep1-old.mkv"]);
 
     // Verify file_a no longer exists in DB
@@ -188,9 +191,10 @@ async fn test_multi_episode_file_not_replaced() {
 
     // Create a new file for ep1 only — should NOT replace the multi-episode file
     let new_file = create_ep_file(pool, "/test/ep1-single.mkv").await;
-    let replaced = tv_episode_files::link_episodes(pool, new_file, &[ep1])
-        .await
-        .unwrap();
+    let replaced =
+        tv_episode_files::link_episodes_with_mode(pool, new_file, &[ep1], FileLinkMode::Replace)
+            .await
+            .unwrap();
     assert!(
         replaced.is_empty(),
         "Multi-episode file should NOT be replaced"
@@ -509,9 +513,10 @@ async fn test_movie_file_replaced_on_new_ingest() {
     .unwrap();
 
     // Replace old files
-    let replaced = movie_files::delete_other_files_for_movie(pool, movie_id, file_b)
-        .await
-        .unwrap();
+    let replaced =
+        movie_files::replace_other_files_for_movie(pool, movie_id, file_b, FileLinkMode::Replace)
+            .await
+            .unwrap();
     assert_eq!(replaced, vec!["/test/movie-old.mkv"]);
 
     // Verify file_a deleted, file_b kept

@@ -75,8 +75,8 @@
 	<section class="matches" aria-labelledby="src-matches">
 		<h3 id="src-matches">Matches</h3>
 		<p class="muted small">
-			Tick the right match from each source. Ticked ones feed the choices here and get linked when
-			you save, so later refreshes pull from them.
+			{adapter.matchHelp ??
+				'Tick the right match from each source. Ticked ones feed the choices here and get linked when you save, so later refreshes pull from them.'}
 		</p>
 		{#if loading}
 			<p class="muted" role="status">

@@ -5,7 +5,7 @@
 	import { createChatIdentity, updateChatIdentity } from '#lib/api/chat.js';
 	import type { ChatIdentity, ChatTransportInfo, UserSummary } from '#lib/api/types.js';
 	import CeilingSelect from './CeilingSelect.svelte';
-	import DialogForm from './DialogForm.svelte';
+	import DialogForm from '#lib/ui/DialogForm.svelte';
 	import { addressHint, identityErrors, userOptions, type IdentityDraft } from './identities.js';
 
 	let {

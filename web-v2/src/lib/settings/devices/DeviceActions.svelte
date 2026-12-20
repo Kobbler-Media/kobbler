@@ -53,7 +53,7 @@
 </script>
 
 <RowMenu label="Actions for {title}">
-	{#if showOpen}<a role="menuitem" href={route('/settings/devices/[id]', { id: device.id })}>
+	{#if showOpen}<a role="menuitem" href={route('/settings/devices/reader/[id]', { id: device.id })}>
 			Details and books
 		</a>{/if}
 	<button role="menuitem" onclick={() => (renaming = true)}>Rename…</button>

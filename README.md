@@ -207,8 +207,6 @@ Frequently-touched keys:
 |---------|---------|-------------|
 | `public_proxy_url` | `http://localhost:6767` | Public URL for Kobo device sync |
 | `kobo_mode` | `merge` | `merge`, `passthrough` or `local` |
-| `watcher_enabled` | `false` | Watch directories for auto-import |
-| `metadata_providers_enabled` | `true` | External metadata lookups |
 | `proxy_logging_enabled` | `true` | Log Kobo proxy requests for debugging |
 
 ### Kobo modes

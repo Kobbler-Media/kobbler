@@ -2,7 +2,7 @@
 //!
 //! After migration 0019, "wanted items" are books where:
 //! - is_in_library = FALSE
-//! - want_status = 'wanted' or 'pending'
+//! - want_status is active (a 'pending' book was only discovered, nobody asked for it)
 //!
 //! Download attempts are tracked in wanted_attempts with book_id.
 
@@ -43,7 +43,7 @@ use serde::{Deserialize, Serialize};
 use time::OffsetDateTime;
 use uuid::Uuid;
 
-/// Response for a wanted book (not in library, want_status != 'none')
+/// Response for a wanted book (not in library, want still being chased)
 #[derive(Debug, Serialize)]
 pub struct WantedItemResponse {
     pub id: Uuid,
@@ -125,7 +125,6 @@ pub struct ListWantedQuery {
 
 #[derive(Debug, Serialize)]
 pub struct WantedStatusCounts {
-    pub pending: i64,
     pub wanted: i64,
     pub searching: i64,
     pub downloading: i64,

@@ -11,6 +11,7 @@
 		"prepare": "svelte-kit sync || echo ''",
 		"check": "svelte-kit sync && svelte-check --tsconfig ./tsconfig.json --fail-on-warnings",
 		"test": "vitest run",
+		"smoke": "playwright test",
 		"postinstall": "node scripts/copy-jassub.mjs",
 		"lint": "eslint .",
 		"lint:fix": "eslint . --fix",
@@ -19,6 +20,7 @@
 	},
 	"devDependencies": {
 		"@eslint/js": "^10.0.1",
+		"@playwright/test": "^1.66.1",
 		"@sveltejs/adapter-static": "^4.0.1",
 		"@sveltejs/kit": "^3.5.3",
 		"@sveltejs/vite-plugin-svelte": "^7.3.3",
@@ -28,7 +30,6 @@
 		"eslint-plugin-svelte": "^3.24.1",
 		"globals": "^17.15.0",
 		"jsdom": "^31.3.0",
-		"playwright": "^1.66.0",
 		"prettier": "^3.10.3",
 		"prettier-plugin-svelte": "^4.2.0",
 		"svelte": "^5.61.1",

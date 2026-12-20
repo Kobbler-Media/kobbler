@@ -6,7 +6,7 @@ export interface StatusLine {
 	badge: string;
 	text: string;
 	tone: Tone;
-	/** Raw error from the service, for the Advanced view. */
+	/** Raw error from the service. */
 	detail?: string;
 }
 

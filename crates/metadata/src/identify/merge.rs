@@ -6,6 +6,8 @@ use std::collections::BTreeMap;
 use serde::Serialize;
 use uuid::Uuid;
 
+use super::Domain;
+
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
 #[serde(rename_all = "lowercase")]
 pub enum Kind {
@@ -13,6 +15,7 @@ pub enum Kind {
     Tv,
     Book,
     Audiobook,
+    League,
 }
 
 impl Kind {
@@ -22,12 +25,17 @@ impl Kind {
             "tv" => Some(Self::Tv),
             "book" => Some(Self::Book),
             "audiobook" => Some(Self::Audiobook),
+            "league" => Some(Self::League),
             _ => None,
         }
     }
 
-    pub fn is_video(self) -> bool {
-        matches!(self, Self::Movie | Self::Tv)
+    pub fn domain(self) -> Domain {
+        match self {
+            Self::Movie | Self::Tv => Domain::Video,
+            Self::Book | Self::Audiobook => Domain::Books,
+            Self::League => Domain::Sports,
+        }
     }
 }
 

@@ -14,7 +14,7 @@
 	const help = $derived(
 		config.tts_enabled
 			? 'Reads the sentence with the saved voice and variation.'
-			: 'Turn on read aloud and save before testing.'
+			: 'Turn on read aloud first.'
 	);
 
 	function play() {

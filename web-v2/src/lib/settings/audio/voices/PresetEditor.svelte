@@ -1,15 +1,7 @@
 <script lang="ts">
 	import { untrack } from 'svelte';
 	import { invalidateAll } from '$app/navigation';
-	import {
-		Modal,
-		parseKobblerNdjson,
-		type FaEvent,
-		toasts,
-		Confirm,
-		advanced,
-		errorText
-	} from '@koblibs/ui';
+	import { Modal, parseKobblerNdjson, type FaEvent, toasts, Confirm, errorText } from '@koblibs/ui';
 	import { ApiError } from '#lib/api/client.js';
 	import {
 		renderSpeechSample,
@@ -240,13 +232,11 @@
 						? 'A built-in voice of the speech engine.'
 						: 'The speech engine listed no voices; type a voice name.'}
 			</p>
-			{#if advanced.on}<code class="key">voice</code>{/if}
 		</div>
 
 		<SliderField
 			id="vp-speed"
 			label="Speed"
-			field="speed"
 			value={form.speed}
 			min={0.5}
 			max={2}
@@ -262,7 +252,6 @@
 				id="vp-temp"
 				label="Variation"
 				help="Higher sounds less uniform."
-				field="temperature"
 				value={form.temperature}
 				min={0}
 				max={1.5}
@@ -284,7 +273,6 @@
 							Remove clip
 						</button>
 					</div>
-					{#if advanced.on}<code class="key">{preset.clip_filename}</code>{/if}
 				</div>
 			{/if}
 
@@ -321,14 +309,16 @@
 								: 'Save the preset first to transcribe its clip.'}
 						</span>
 					</div>
-					{#if advanced.on}<code class="key">ref_text</code>{/if}
 				</div>
 			{/if}
 		{/if}
 
 		{#if isBreeze}
 			<SeedAudition seed={form.seed} params={sampleParams} onpick={(s) => (form.seed = s)} />
-			{#if advanced.on}<TuningKnobs bind:form />{/if}
+			<details class="tuning">
+				<summary>Fine tuning</summary>
+				<TuningKnobs bind:form />
+			</details>
 		{/if}
 
 		<PreviewPanel disabledReason={previewBlocked} open={openPreview} />
@@ -378,9 +368,12 @@
 	.note {
 		color: var(--warn);
 	}
-	.key {
-		font-size: var(--fs-xs);
-		color: var(--text-xlo);
+	.tuning summary {
+		cursor: pointer;
+		font-weight: 600;
+		min-height: var(--hit);
+		display: flex;
+		align-items: center;
 	}
 	.clip,
 	.row {

@@ -1,4 +1,4 @@
-.PHONY: all quick web up deps deps-web deps-web-v2 deps-plugin fmt fmt-api fmt-web fmt-plugin lint lint-api lint-web lint-plugin check check-web check-web-v2 check-plugin sqlx-check sqlx-prepare sqlx-migrate build build-api build-web build-web-v2 test test-api test-web test-web-v2 test-db-up test-db-down docker-push player tools dev-api
+.PHONY: all quick web up deps deps-web deps-web-v2 deps-plugin fmt fmt-api fmt-web fmt-plugin lint lint-api lint-web lint-plugin check check-web check-web-v2 check-plugin sqlx-check sqlx-prepare sqlx-migrate build build-api build-web build-web-v2 test test-api test-web test-web-v2 smoke-web-v2 test-db-up test-db-down docker-push player tools dev-api
 
 # Prerequisites for a fresh clone:
 #   - Rust stable + `cargo install sqlx-cli` (for the sqlx-check / sqlx-prepare targets)
@@ -104,6 +104,11 @@ test-web:
 
 test-web-v2:
 	npm --prefix web-v2 test
+
+# Opens every page of the new web UI in a browser, against a running server: see web-v2/e2e/README.md.
+KOBBLER_URL ?= http://localhost:5196
+smoke-web-v2:
+	KOBBLER_URL=$(KOBBLER_URL) npm --prefix web-v2 run smoke
 
 test-db-up:
 	docker compose -f docker-compose.test.yml up -d --wait

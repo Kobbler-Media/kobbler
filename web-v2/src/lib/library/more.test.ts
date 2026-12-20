@@ -15,7 +15,7 @@ describe('moreSections', () => {
 				'/manage/health',
 				'/settings',
 				'/watchlist',
-				'/livetv/iptv'
+				'/livetv/recordings'
 			],
 			[]
 		],
@@ -37,7 +37,7 @@ describe('moreSections', () => {
 			'kids',
 			{ canManage: false, isAdmin: false, isKids: true },
 			['/watchlist', '/calendar'],
-			['/settings', '/profile', '/manage/wanted', '/manage/sort', '/livetv', '/livetv/iptv']
+			['/settings', '/profile', '/manage/wanted', '/manage/sort', '/livetv', '/livetv/recordings']
 		]
 	] as const)('%s', (_, role, has, hasNot) => {
 		const got = hrefs(role);

@@ -1,110 +1,29 @@
-import {
-	getIptvChannels,
-	getIptvEpgGrid,
-	getIptvGroups,
-	getLivetvChannels,
-	getLivetvGuide,
-	searchIptvEpg
-} from '#lib/api/index.js';
-import { must } from '#lib/api/load.js';
-import { forTunerProfiles } from '#lib/livetv/sources.js';
-import {
-	fromIptv,
-	fromTuner,
-	guideWindow,
-	hitsFromIptvSearch,
-	hitsFromRows,
-	type GuideRow,
-	type Hit,
-	type Source
-} from '#lib/livetv/guide.js';
+import { loadIptv, loadTuner, type LiveQuery } from '#lib/livetv/loadLive.js';
+import { availableSources, canUseTuners } from '#lib/livetv/sources.js';
+import { pickSource } from '#lib/livetv/view.js';
+import { auth } from '#lib/state/auth.svelte.js';
+import type { Source } from '#lib/livetv/guide.js';
 
-const HOURS = 6;
-const PAGE = 50;
-
+// Reads only the parameters that change what is fetched: the view, the day and the focused
+// channel belong to the page, so switching them never reloads.
 export async function load({ url }) {
-	const at = Number(url.searchParams.get('at')) || Date.now();
-	const win = guideWindow(at, HOURS);
-	const from = new Date(win.from).toISOString();
-	const to = new Date(win.to).toISOString();
-	const q = url.searchParams.get('q')?.trim() ?? '';
-	const filter = url.searchParams.get('filter') ?? '';
-	const limit = Math.max(PAGE, Number(url.searchParams.get('n')) || PAGE);
-
-	const [tunerChannels, iptvTotal] = await Promise.all([
-		must(
-			forTunerProfiles(() => getLivetvChannels({ enabled: true, limit: 500 }), {
-				items: [],
-				total: 0,
-				facets: null as never
-			})
-		),
-		must(getIptvChannels({ enabled: true, limit: 1 }).then((r) => r.total))
-	]);
-	const hasTuner = tunerChannels.total > 0;
-	const asked = url.searchParams.get('source') as Source | null;
-	const source: Source | null =
-		asked === 'iptv' && iptvTotal
-			? 'iptv'
-			: asked === 'tuner' && hasTuner
-				? 'tuner'
-				: hasTuner
-					? 'tuner'
-					: iptvTotal
-						? 'iptv'
-						: null;
-
-	let rows: GuideRow[] = [];
-	let hits: Hit[] = [];
-	let more = false;
-	let filters: { value: string; label: string }[] = [];
-
-	if (source === 'tuner') {
-		filters = (tunerChannels.facets?.network ?? []).map((f) => ({
-			value: f.value,
-			label: f.label
-		}));
-		const ids = filter
-			? tunerChannels.items
-					.filter((c) => (c.network ?? '') === filter)
-					.map((c) => c.id)
-					.join(',')
-			: undefined;
-		const guide = await must(
-			getLivetvGuide({ from, to, channel_ids: ids, search: q || undefined })
-		);
-		if (q) hits = hitsFromRows(fromTuner(guide.channels));
-		else rows = fromTuner(guide.channels);
-	} else if (source === 'iptv') {
-		const [groups, list] = await Promise.all([
-			must(getIptvGroups()),
-			must(getIptvChannels({ enabled: true, category: filter || undefined, limit }))
-		]);
-		filters = groups
-			.filter((g) => g.enabled && g.channel_count > 0)
-			.map((g) => ({ value: g.slug, label: g.name }));
-		more = list.total > list.items.length;
-		if (q) {
-			hits = hitsFromIptvSearch(await must(searchIptvEpg(q, { from, limit: 50 })));
-		} else if (list.items.length) {
-			const grid = await must(
-				getIptvEpgGrid({ from, to, channel_ids: list.items.map((c) => c.id).join(',') })
-			);
-			rows = fromIptv(grid.grid);
-		}
-	}
-
+	const asked = url.searchParams.get('source');
+	const query: LiveQuery = {
+		group: url.searchParams.get('group') ?? '',
+		q: url.searchParams.get('q')?.trim() ?? '',
+		allLanguages: url.searchParams.get('lang') === 'all'
+	};
+	const fetchers: Record<Source, (q: LiveQuery) => ReturnType<typeof loadTuner>> = {
+		tuner: loadTuner,
+		iptv: loadIptv
+	};
+	// Fetch the likely source at once instead of after finding out which ones exist.
+	const guess: Source = asked !== 'iptv' && canUseTuners(await auth.role()) ? 'tuner' : 'iptv';
+	const [has, first] = await Promise.all([availableSources(), fetchers[guess](query)]);
+	const source = pickSource(asked, has);
 	return {
-		source,
-		hasTuner,
-		hasIptv: iptvTotal > 0,
-		win,
-		rows,
-		hits,
-		q,
-		filter,
-		filters,
-		more,
-		limit
+		has,
+		query,
+		live: source && source !== guess ? await fetchers[source](query) : source ? first : null
 	};
 }

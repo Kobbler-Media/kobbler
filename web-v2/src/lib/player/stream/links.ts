@@ -24,11 +24,21 @@ export function discoverPlay(
 	);
 	if (!first) return null;
 	return {
-		href: route(
-			'/play/[kind]/[id]',
-			{ kind: 'episode', id: providerId },
-			{ discover: provider, season: first.season_number, episode: 1 }
-		),
+		href: discoverEpisodePlay(provider, providerId, first.season_number, 1),
 		label: `Play S${first.season_number} E1`
 	};
+}
+
+/** One episode of a show that isn't in the library; the first stream adds it. */
+export function discoverEpisodePlay(
+	provider: string,
+	providerId: string,
+	season: number,
+	episode: number
+): string {
+	return route(
+		'/play/[kind]/[id]',
+		{ kind: 'episode', id: providerId },
+		{ discover: provider, season, episode }
+	);
 }

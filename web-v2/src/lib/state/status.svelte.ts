@@ -17,31 +17,44 @@ class Status {
 		return auth.canManage && (this.stats?.ingest_pending ?? 0) > 0;
 	}
 
-	async refresh() {
-		const [stats, jobs, unread] = await Promise.allSettled([
-			getLibraryStats(),
-			auth.canManage ? getRunningJobsCount() : Promise.resolve({ count: 0 }),
-			getUnreadNotificationCount()
-		]);
-		if (stats.status === 'fulfilled') this.stats = stats.value;
-		if (jobs.status === 'fulfilled') this.runningJobs = jobs.value.count;
-		if (unread.status === 'fulfilled') this.unread = unread.value;
+	refresh() {
+		return Promise.all([this.#refreshStats(), this.refreshJobs(), this.refreshUnread()]);
+	}
+
+	// A count that fails to load keeps its last value; the next event asks again.
+	async #refreshStats() {
+		this.stats = await getLibraryStats().catch(() => this.stats);
+	}
+
+	async refreshJobs() {
+		if (!auth.canManage) return;
+		this.runningJobs = await getRunningJobsCount().then(
+			(r) => r.count,
+			() => this.runningJobs
+		);
+	}
+
+	async refreshUnread() {
+		this.unread = await getUnreadNotificationCount().catch(() => this.unread);
 	}
 
 	listen() {
-		const refresh = () => void this.refresh();
+		const stats = () => void this.#refreshStats();
 		for (const t of [
 			'library_updated',
 			'movie_updated',
 			'tv_show_updated',
 			'ingest_queue',
+			'kobload_download_created',
 			'jobs_resync'
 		] as const) {
-			onDebounced(t, refresh, 800, 5000);
+			onDebounced(t, stats, 800, 5000);
 		}
-		onDebounced('job', refresh, 800, 5000);
+		const jobs = () => void this.refreshJobs();
+		onDebounced('job', jobs, 400, 3000);
+		on('jobs_resync', jobs);
 		on('notification_created', () => this.unread++);
-		setOnReconnect(refresh);
+		setOnReconnect(() => void this.refresh());
 	}
 }
 

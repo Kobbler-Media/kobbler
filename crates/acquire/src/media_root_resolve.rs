@@ -3,6 +3,7 @@
 //! Extracts the core "create entity + link file" logic so both the HTTP
 //! resolve routes and the NATS bulk-resolve job can call the same code.
 
+use crate::media_root_sport as sport;
 use kobbler_db::media_root_identity::{candidate_identifiers, upsert_key};
 use kobbler_db::queue::JobContext;
 use kobbler_db::repositories::{
@@ -190,10 +191,9 @@ pub async fn resolve_tv(
         .map_err(|e| format!("Failed to create episode file: {e}"))?;
 
     // Link all episodes to this file via junction table
-    let replaced = tv_episode_files::link_episodes(ctx.pool, ep_file_id, &episode_ids)
+    tv_episode_files::link_episodes(ctx.pool, ep_file_id, &episode_ids)
         .await
         .map_err(|e| format!("Failed to link episodes to file: {e}"))?;
-    kobbler_db::repositories::cleanup_replaced_files(&replaced).await;
 
     // Enqueue media probe job to populate video metadata via ffprobe
     let display =
@@ -277,27 +277,7 @@ pub async fn resolve_sport(
         .ok_or("No league name in candidate or interpretation")?
         .to_string();
 
-    let provider = candidate["provider"]
-        .as_str()
-        .unwrap_or("thesportsdb")
-        .to_string();
-    let provider_id = candidate["provider_id"]
-        .as_str()
-        .map(|s| s.to_string())
-        .or_else(|| candidate["provider_id"].as_u64().map(|n| n.to_string()))
-        .unwrap_or_default();
-    let id_key = format!("{}_id", provider);
-
-    // Create or find the sport league via provider upsert
-    let show_input = tv_shows::TvShowInput {
-        title: league_name.clone(),
-        identifiers: Some(json!({&id_key: provider_id})),
-        content_category: Some("sport".to_string()),
-        ..Default::default()
-    };
-    let show_id = tv_shows::upsert_by_provider(ctx.pool, &provider, &provider_id, show_input)
-        .await
-        .map_err(|e| e.to_string())?;
+    let show_id = sport::find_or_create_league(ctx.pool, candidate, &league_name).await?;
 
     // Set media_root_id on the show
     let _ = sqlx::query("UPDATE tv_shows SET media_root_id = $1 WHERE id = $2")
@@ -306,121 +286,14 @@ pub async fn resolve_sport(
         .execute(ctx.pool)
         .await;
 
-    // Parse interpretation for sport-specific fields
-    let interp: Option<InterpretResult> = file
-        .interpretation
-        .as_ref()
-        .and_then(|v| serde_json::from_value(v.clone()).ok());
-
-    let sport = interp
-        .as_ref()
-        .and_then(|i| i.raw.as_ref())
-        .and_then(|r| r.media.as_sport());
-
-    // Extract round, session, event_title from interpretation
-    let round = sport.and_then(|s| s.round);
-    let raw_session = sport.and_then(|s| s.session_type.as_deref());
-    let interp_event_title = sport.and_then(|s| s.event_title.as_deref());
-
-    // Fall back to sidecar metadata for event title if interpretation lacks it
-    let sidecar = file.sidecar_metadata.as_ref();
-    let sidecar_title = sidecar
-        .and_then(|s| s.get("title"))
-        .and_then(|v| v.as_str());
-    let event_title = interp_event_title.or(sidecar_title);
-
-    // Determine season year from multiple sources
-    let sidecar_season = sidecar
-        .and_then(|s| s.get("video"))
-        .and_then(|v| v.get("season"))
-        .and_then(|v| v.as_u64())
-        .map(|v| v as u32);
-    let season_year = interp
-        .as_ref()
-        .and_then(|i| i.season)
-        .or_else(|| interp.as_ref().and_then(|i| i.show_year))
-        .or_else(|| sport.and_then(|s| s.year))
-        .or(sidecar_season)
-        .ok_or("No season year found in interpretation or sidecar metadata")?;
-
-    // Find or create season
-    let season_input = tv_seasons::SeasonInput {
-        show_id,
-        season_identifier: season_year.to_string(),
-        season_sort_order: season_year as i32,
-        title: Some(season_year.to_string()),
-        description: None,
-        images: None,
-        air_date: None,
-        episode_count: None,
-        is_special: false,
-        auto_want_mode: "inherit".to_string(),
-    };
-    let season_id = tv_seasons::upsert(ctx.pool, season_input)
-        .await
-        .map_err(|e| e.to_string())?;
-
-    // Try to match an existing episode first
-    let all_episodes = tv_episodes::list_by_season(ctx.pool, season_id)
+    let read = sport::Reading::of(file)?;
+    let season_id = sport::season(ctx.pool, show_id, read.season_year).await?;
+    let mut events = tv_episodes::list_by_season(ctx.pool, season_id)
         .await
         .map_err(|e| format!("Failed to list episodes: {e}"))?;
+    let episode_id = sport::find_or_create_event(ctx.pool, season_id, &read, &mut events).await?;
 
-    let episode_id = if let Some(id) = crate::sport_want::episode_match::match_sport_episode(
-        round,
-        raw_session,
-        event_title,
-        &all_episodes,
-    ) {
-        id
-    } else {
-        // No match — create a new episode from interpretation data
-        let ep_title = event_title
-            .map(String::from)
-            .unwrap_or_else(|| format!("Round {}", round.unwrap_or(0)));
-        let sort_order = round.unwrap_or(0) * 1000;
-        let identifier = sort_order.to_string();
-
-        let input = tv_episodes::EpisodeInput {
-            season_id,
-            episode_identifier: identifier,
-            episode_sort_order: sort_order as i32,
-            title: Some(ep_title),
-            description: None,
-            images: None,
-            air_date: None,
-            air_time: None,
-            runtime: None,
-            identifiers: serde_json::json!({}),
-            country: None,
-        };
-        tv_episodes::create(ctx.pool, input)
-            .await
-            .map_err(|e| format!("Failed to create episode: {e}"))?
-    };
-
-    // Enqueue enrichment so TheSportsDB populates full season/episode data (skip if already running)
-    if !kobbler_db::queue::has_active_job(
-        ctx.pool,
-        "sports_league_enrich",
-        "show_id",
-        &show_id.to_string(),
-    )
-    .await
-    .unwrap_or(false)
-    {
-        let display = kobbler_db::queue::fetch_job_display(ctx.pool, "tv_show", show_id).await;
-        let context =
-            JobContext::for_entity("tv_show", show_id, format!("Enriching '{league_name}'"))
-                .with_display_opt(display);
-        let _ = kobbler_db::queue::enqueue(
-            ctx.pool,
-            ctx.nats,
-            "sports_league_enrich",
-            json!({"show_id": show_id}),
-            context,
-        )
-        .await;
-    }
+    sport::load_events(ctx.pool, ctx.nats, show_id, &league_name).await;
 
     // Create episode file record
     let format = std::path::Path::new(&file.file_path)
@@ -456,10 +329,9 @@ pub async fn resolve_sport(
         .map_err(|e| format!("Failed to create episode file: {e}"))?;
 
     // Link episode to file
-    let replaced = tv_episode_files::link_episodes(ctx.pool, ep_file_id, &[episode_id])
+    tv_episode_files::link_episodes(ctx.pool, ep_file_id, &[episode_id])
         .await
         .map_err(|e| format!("Failed to link episode to file: {e}"))?;
-    kobbler_db::repositories::cleanup_replaced_files(&replaced).await;
 
     // Enqueue media probe
     let display =
@@ -482,19 +354,6 @@ pub async fn resolve_sport(
     // Mark media root file as added
     let _ = media_root_files::set_added(ctx.pool, file_id, "tv_episode", episode_id).await;
     let _ = search::index_media_root_file(ctx.search, ctx.pool, file_id).await;
-
-    // Enqueue search index for the show (skip if enrichment already running — it will reindex)
-    if !kobbler_db::queue::has_active_job(
-        ctx.pool,
-        "sports_league_enrich",
-        "show_id",
-        &show_id.to_string(),
-    )
-    .await
-    .unwrap_or(false)
-    {
-        kobbler_db::queue::enqueue_tv_show_index(ctx.pool, ctx.nats, show_id).await;
-    }
 
     Ok(ResolveOutcome {
         entity_type: "tv_episode".to_string(),
@@ -573,11 +432,6 @@ pub async fn resolve_movie(
     let movie_file_id = movie_files::create_or_update(ctx.pool, file_input)
         .await
         .map_err(|e| format!("Failed to create movie file: {e}"))?;
-
-    let replaced = movie_files::delete_other_files_for_movie(ctx.pool, movie_id, movie_file_id)
-        .await
-        .unwrap_or_default();
-    kobbler_db::repositories::cleanup_replaced_files(&replaced).await;
 
     // Enqueue media probe job to populate video metadata via ffprobe
     let display = kobbler_db::queue::fetch_job_display(ctx.pool, "movie_file", movie_file_id).await;
@@ -1013,10 +867,9 @@ async fn resolve_tv_file_in_group(
         .await
         .map_err(|e| format!("Failed to create episode file: {e}"))?;
 
-    let replaced = tv_episode_files::link_episodes(ctx.pool, ep_file_id, &episode_ids)
+    tv_episode_files::link_episodes(ctx.pool, ep_file_id, &episode_ids)
         .await
         .map_err(|e| format!("Failed to link episodes to file: {e}"))?;
-    kobbler_db::repositories::cleanup_replaced_files(&replaced).await;
 
     // Enqueue probe immediately so probes start while we're still processing
     let display =
@@ -1062,38 +915,20 @@ pub async fn resolve_sport_group(
         .as_str()
         .unwrap_or("Unknown League")
         .to_string();
-    let provider = first["provider"]
-        .as_str()
-        .unwrap_or("thesportsdb")
-        .to_string();
-    let provider_id = first["provider_id"]
-        .as_str()
-        .map(|s| s.to_string())
-        .or_else(|| first["provider_id"].as_u64().map(|n| n.to_string()))
-        .unwrap_or_default();
-    let id_key = format!("{}_id", provider);
 
-    // 1. Create/upsert the league ONCE
-    let show_input = tv_shows::TvShowInput {
-        title: league_name.clone(),
-        identifiers: Some(json!({&id_key: provider_id})),
-        content_category: Some("sport".to_string()),
-        ..Default::default()
+    // 1. Find or add the league ONCE
+    let show_id = match sport::find_or_create_league(ctx.pool, first, &league_name).await {
+        Ok(id) => id,
+        Err(err) => {
+            return files
+                .iter()
+                .map(|f| GroupFileResult {
+                    file_id: f.file_id,
+                    result: Err(err.clone()),
+                })
+                .collect();
+        }
     };
-    let show_id =
-        match tv_shows::upsert_by_provider(ctx.pool, &provider, &provider_id, show_input).await {
-            Ok(id) => id,
-            Err(e) => {
-                let err = e.to_string();
-                for f in files {
-                    results.push(GroupFileResult {
-                        file_id: f.file_id,
-                        result: Err(err.clone()),
-                    });
-                }
-                return results;
-            }
-        };
 
     let _ = sqlx::query("UPDATE tv_shows SET media_root_id = $1 WHERE id = $2")
         .bind(root.id)
@@ -1111,15 +946,9 @@ pub async fn resolve_sport_group(
     let mut search_file_ids: Vec<Uuid> = Vec::new();
 
     for fwc in files {
-        let file_result = resolve_sport_file_in_group(
-            ctx,
-            fwc,
-            show_id,
-            &league_name,
-            &mut season_cache,
-            &mut episode_cache,
-        )
-        .await;
+        let file_result =
+            resolve_sport_file_in_group(ctx, fwc, show_id, &mut season_cache, &mut episode_cache)
+                .await;
         match file_result {
             Ok((outcome, episode_id)) => {
                 set_added_batch.push((fwc.file_id, "tv_episode", episode_id));
@@ -1144,18 +973,7 @@ pub async fn resolve_sport_group(
     }
     let _ = search::batch_index_media_root_files(ctx.search, ctx.pool, &search_file_ids).await;
 
-    // 5. ONE enrichment job
-    let display = kobbler_db::queue::fetch_job_display(ctx.pool, "tv_show", show_id).await;
-    let context = JobContext::for_entity("tv_show", show_id, format!("Enriching '{league_name}'"))
-        .with_display_opt(display);
-    let _ = kobbler_db::queue::enqueue(
-        ctx.pool,
-        ctx.nats,
-        "sports_league_enrich",
-        json!({"show_id": show_id}),
-        context,
-    )
-    .await;
+    sport::load_events(ctx.pool, ctx.nats, show_id, &league_name).await;
 
     results
 }
@@ -1165,65 +983,19 @@ async fn resolve_sport_file_in_group(
     ctx: &ResolveContext<'_>,
     fwc: &FileWithCandidate,
     show_id: Uuid,
-    _league_name: &str,
     season_cache: &mut std::collections::HashMap<u32, Uuid>,
     episode_cache: &mut std::collections::HashMap<Uuid, Vec<tv_episodes::EpisodeRow>>,
 ) -> Result<(ResolveOutcome, Uuid), String> {
     let file = &fwc.file;
 
-    let interp: Option<InterpretResult> = file
-        .interpretation
-        .as_ref()
-        .and_then(|v| serde_json::from_value(v.clone()).ok());
-
-    let sport = interp
-        .as_ref()
-        .and_then(|i| i.raw.as_ref())
-        .and_then(|r| r.media.as_sport());
-
-    let round = sport.and_then(|s| s.round);
-    let raw_session = sport.and_then(|s| s.session_type.as_deref());
-    let interp_event_title = sport.and_then(|s| s.event_title.as_deref());
-
-    let sidecar = file.sidecar_metadata.as_ref();
-    let sidecar_title = sidecar
-        .and_then(|s| s.get("title"))
-        .and_then(|v| v.as_str());
-    let event_title = interp_event_title.or(sidecar_title);
-
-    let sidecar_season = sidecar
-        .and_then(|s| s.get("video"))
-        .and_then(|v| v.get("season"))
-        .and_then(|v| v.as_u64())
-        .map(|v| v as u32);
-    let season_year = interp
-        .as_ref()
-        .and_then(|i| i.season)
-        .or_else(|| interp.as_ref().and_then(|i| i.show_year))
-        .or_else(|| sport.and_then(|s| s.year))
-        .or(sidecar_season)
-        .ok_or("No season year found in interpretation or sidecar metadata")?;
+    let read = sport::Reading::of(file)?;
 
     // Get or create season (cached)
-    let season_id = if let Some(&sid) = season_cache.get(&season_year) {
+    let season_id = if let Some(&sid) = season_cache.get(&read.season_year) {
         sid
     } else {
-        let season_input = tv_seasons::SeasonInput {
-            show_id,
-            season_identifier: season_year.to_string(),
-            season_sort_order: season_year as i32,
-            title: Some(season_year.to_string()),
-            description: None,
-            images: None,
-            air_date: None,
-            episode_count: None,
-            is_special: false,
-            auto_want_mode: "inherit".to_string(),
-        };
-        let sid = tv_seasons::upsert(ctx.pool, season_input)
-            .await
-            .map_err(|e| e.to_string())?;
-        season_cache.insert(season_year, sid);
+        let sid = sport::season(ctx.pool, show_id, read.season_year).await?;
+        season_cache.insert(read.season_year, sid);
         sid
     };
 
@@ -1234,42 +1006,8 @@ async fn resolve_sport_file_in_group(
             .map_err(|err| format!("Failed to list episodes: {err}"))?;
         e.insert(eps);
     }
-    let all_episodes = episode_cache.get(&season_id).unwrap();
-
-    let episode_id = if let Some(id) = crate::sport_want::episode_match::match_sport_episode(
-        round,
-        raw_session,
-        event_title,
-        all_episodes,
-    ) {
-        id
-    } else {
-        let ep_title = event_title
-            .map(String::from)
-            .unwrap_or_else(|| format!("Round {}", round.unwrap_or(0)));
-        let sort_order = round.unwrap_or(0) * 1000;
-        let identifier = sort_order.to_string();
-
-        let input = tv_episodes::EpisodeInput {
-            season_id,
-            episode_identifier: identifier,
-            episode_sort_order: sort_order as i32,
-            title: Some(ep_title),
-            description: None,
-            images: None,
-            air_date: None,
-            air_time: None,
-            runtime: None,
-            identifiers: serde_json::json!({}),
-            country: None,
-        };
-        let new_id = tv_episodes::create(ctx.pool, input)
-            .await
-            .map_err(|e| format!("Failed to create episode: {e}"))?;
-        // Invalidate episode cache for this season since we added one
-        episode_cache.remove(&season_id);
-        new_id
-    };
+    let events = episode_cache.entry(season_id).or_default();
+    let episode_id = sport::find_or_create_event(ctx.pool, season_id, &read, events).await?;
 
     // Create episode file record
     let format = std::path::Path::new(&file.file_path)
@@ -1304,10 +1042,9 @@ async fn resolve_sport_file_in_group(
         .await
         .map_err(|e| format!("Failed to create episode file: {e}"))?;
 
-    let replaced = tv_episode_files::link_episodes(ctx.pool, ep_file_id, &[episode_id])
+    tv_episode_files::link_episodes(ctx.pool, ep_file_id, &[episode_id])
         .await
         .map_err(|e| format!("Failed to link episode to file: {e}"))?;
-    kobbler_db::repositories::cleanup_replaced_files(&replaced).await;
 
     // Enqueue probe
     let display =
@@ -1425,12 +1162,6 @@ pub async fn resolve_movie_group(
         };
         match movie_files::create_or_update(ctx.pool, file_input).await {
             Ok(movie_file_id) => {
-                let replaced =
-                    movie_files::delete_other_files_for_movie(ctx.pool, movie_id, movie_file_id)
-                        .await
-                        .unwrap_or_default();
-                kobbler_db::repositories::cleanup_replaced_files(&replaced).await;
-
                 // Enqueue probe
                 let display =
                     kobbler_db::queue::fetch_job_display(ctx.pool, "movie_file", movie_file_id)
@@ -1878,11 +1609,6 @@ async fn link_to_movie(
         .await
         .map_err(|e| format!("Failed to create movie file: {e}"))?;
 
-    let replaced = movie_files::delete_other_files_for_movie(ctx.pool, movie_id, movie_file_id)
-        .await
-        .unwrap_or_default();
-    kobbler_db::repositories::cleanup_replaced_files(&replaced).await;
-
     // Enqueue media probe
     let display = kobbler_db::queue::fetch_job_display(ctx.pool, "movie_file", movie_file_id).await;
     let probe_context = JobContext::for_entity(
@@ -1961,10 +1687,9 @@ async fn link_to_tv_episode(
         .map_err(|e| format!("Failed to create episode file: {e}"))?;
 
     // Link episode to file via junction table
-    let replaced = tv_episode_files::link_episodes(ctx.pool, ep_file_id, &[episode_id])
+    tv_episode_files::link_episodes(ctx.pool, ep_file_id, &[episode_id])
         .await
         .map_err(|e| format!("Failed to link episode to file: {e}"))?;
-    kobbler_db::repositories::cleanup_replaced_files(&replaced).await;
 
     // Enqueue media probe
     let display =

@@ -5,7 +5,7 @@
 	import { approveChatPairing } from '#lib/api/chat.js';
 	import type { ChatPendingPairing, UserSummary } from '#lib/api/types.js';
 	import CeilingSelect from './CeilingSelect.svelte';
-	import DialogForm from './DialogForm.svelte';
+	import DialogForm from '#lib/ui/DialogForm.svelte';
 	import { userOptions } from './identities.js';
 
 	let {

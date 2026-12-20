@@ -498,12 +498,12 @@ where
         FROM series s
         LEFT JOIN book_series bks ON bks.series_id = s.id
         LEFT JOIN books b ON b.id = bks.book_id
-        {}
+        WHERE s.id IN (
+            SELECT s.id FROM series s {where_clause} ORDER BY {order_clause} LIMIT ${param_idx}
+        )
         GROUP BY s.id
-        ORDER BY {}
-        LIMIT ${}
+        ORDER BY {order_clause}
         "#,
-        where_clause, order_clause, param_idx
     );
 
     // Build and execute query with dynamic bindings

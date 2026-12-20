@@ -1,24 +1,9 @@
 import { link, route } from '#lib/shell/link.js';
+import { isActivelyWanted } from '#lib/media/status.js';
 import type { SearchHit, SettingHit, UnifiedSearchResponse } from '#lib/api/search.js';
-import { settingHref, settingPlace } from '#lib/settings/search.js';
+import { settingHref, settingPlace } from '#lib/settings/places.js';
 import { MEMBER, pageHref, type Access } from './pages.js';
-
-export type Scope = 'all' | 'actions' | 'settings' | 'people' | 'ask';
-
-export function parseQuery(raw: string): { scope: Scope; q: string } {
-	const m = raw.match(/^\s*([>#@?])\s*/);
-	if (!m) return { scope: 'all', q: raw.trim() };
-	const scope = ({ '>': 'actions', '#': 'settings', '@': 'people', '?': 'ask' } as const)[
-		m[1] as '>' | '#' | '@' | '?'
-	];
-	return { scope, q: raw.slice(m[0].length).trim() };
-}
-
-/** Sending a question clears the box, which drops a `?` prefix; the mode has to
- *  be pinned to Ask or the palette falls back to search and hides the answer. */
-export function askFrom(raw: string): { q: string; mode: 'ask'; query: '' } {
-	return { q: parseQuery(raw).q, mode: 'ask', query: '' };
-}
+import { scopeDef, type HitType, type LibraryScope } from './scopes.js';
 
 export interface ResultItem {
 	key: string;
@@ -27,43 +12,31 @@ export interface ResultItem {
 	detail?: string;
 	thumb?: string | null;
 	round?: boolean;
+	/** Channel logos are shown whole instead of cropped to a poster. */
+	logo?: boolean;
 	href: string;
 	status?: 'library' | 'wanted';
+	/** A title from a provider that can be added from its row. */
+	want?: Wantable;
 }
 
-export interface ResultSection {
-	key: string;
-	label: string;
-	items: ResultItem[];
-	more: number;
+export interface Wantable {
+	kind: 'movie' | 'tv' | 'book';
+	provider: string;
+	id: string;
+	/** The library can know a title without having or wanting it. */
+	libraryId?: string | null;
 }
 
-const SECTIONS: { key: string; label: string; types: ItemType[] }[] = [
-	{ key: 'video', label: 'Movies & TV', types: ['movie', 'tv_show', 'tv_season', 'tv_episode'] },
-	{ key: 'books', label: 'Books', types: ['book', 'author', 'series', 'transcript'] },
-	{ key: 'people', label: 'People', types: ['person'] },
-	{
-		key: 'live',
-		label: 'Live TV',
-		types: ['livetv_channel', 'livetv_guide', 'iptv_channel', 'iptv_epg']
-	},
-	{ key: 'settings', label: 'Settings and pages', types: ['setting', 'page', 'command'] }
-];
-
-type ItemType = SearchHit['type'] | 'setting';
-
-const SCOPE_TYPES: Partial<Record<Scope, ItemType[]>> = {
-	actions: ['page', 'command'],
-	settings: ['setting'],
-	people: ['person', 'author']
-};
-
-function status(inLib: boolean, want?: string): ResultItem['status'] {
-	if (inLib) return 'library';
-	if (want && want !== 'none' && want !== '') return 'wanted';
+/** Only a live request counts as wanted: `pending` and `skipped` rows were merely seen somewhere. */
+export function ownStatus(inLibrary?: boolean | null, want?: string | null): ResultItem['status'] {
+	if (inLibrary) return 'library';
+	if (isActivelyWanted(want)) return 'wanted';
 }
 
-export function toItem(h: SearchHit, access: Access = MEMBER): ResultItem | null {
+const books = (n: number) => `${n} ${n === 1 ? 'book' : 'books'}`;
+
+export function toItem(h: SearchHit, access: Access = MEMBER, listen = false): ResultItem | null {
 	const key = `${h.type}:${'id' in h ? h.id : ''}`;
 	switch (h.type) {
 		case 'movie':
@@ -74,7 +47,7 @@ export function toItem(h: SearchHit, access: Access = MEMBER): ResultItem | null
 				detail: h.year?.toString(),
 				thumb: h.poster_url,
 				href: route('/movies/[id]', { id: h.id }),
-				status: status(h.is_in_library, h.want_status)
+				status: ownStatus(h.is_in_library, h.want_status)
 			};
 		case 'tv_show':
 			return {
@@ -102,20 +75,18 @@ export function toItem(h: SearchHit, access: Access = MEMBER): ResultItem | null
 				detail: `${h.show_title} · ${h.episode_code}`,
 				thumb: h.still_url,
 				href: route('/tv/episodes/[id]', { id: h.id }),
-				status: status(h.is_in_library, h.want_status)
+				status: ownStatus(h.is_in_library, h.want_status)
 			};
 		case 'book': {
-			const audioOnly = h.has_audiobook && !h.has_ebook;
+			const audio = h.has_audiobook && (listen || !h.has_ebook);
 			return {
 				key,
-				kind: audioOnly ? 'Audiobook' : 'Book',
+				kind: audio ? 'Audiobook' : 'Book',
 				title: h.title,
 				detail: h.authors.join(', '),
 				thumb: h.cover_url,
-				href: audioOnly
-					? route('/audiobooks/[id]', { id: h.id })
-					: route('/books/[id]', { id: h.id }),
-				status: status(h.is_in_library, h.want_status)
+				href: audio ? route('/audiobooks/[id]', { id: h.id }) : route('/books/[id]', { id: h.id }),
+				status: ownStatus(h.is_in_library, h.want_status)
 			};
 		}
 		case 'author':
@@ -123,7 +94,7 @@ export function toItem(h: SearchHit, access: Access = MEMBER): ResultItem | null
 				key,
 				kind: 'Author',
 				title: h.name,
-				detail: `${h.book_count} books`,
+				detail: books(h.book_count),
 				thumb: h.image_url,
 				round: true,
 				href: route('/authors/[id]', { id: h.id })
@@ -133,7 +104,7 @@ export function toItem(h: SearchHit, access: Access = MEMBER): ResultItem | null
 				key,
 				kind: 'Series',
 				title: h.name,
-				detail: `${h.book_count} books`,
+				detail: books(h.book_count),
 				href: route('/series/[id]', { id: h.id })
 			};
 		case 'person': {
@@ -169,6 +140,7 @@ export function toItem(h: SearchHit, access: Access = MEMBER): ResultItem | null
 				title: h.name,
 				detail: h.network ?? undefined,
 				thumb: h.logo_url,
+				logo: true,
 				href: link('/livetv') + `?channel=${h.id}`
 			};
 		case 'livetv_guide':
@@ -187,6 +159,7 @@ export function toItem(h: SearchHit, access: Access = MEMBER): ResultItem | null
 				title: h.name,
 				detail: h.group_name ?? undefined,
 				thumb: h.icon_url,
+				logo: true,
 				href: route('/livetv/iptv/[id]', { id: h.id })
 			};
 		case 'iptv_epg':
@@ -196,6 +169,7 @@ export function toItem(h: SearchHit, access: Access = MEMBER): ResultItem | null
 				title: h.title,
 				detail: h.channel_name,
 				thumb: h.channel_icon_url,
+				logo: true,
 				href: route('/livetv/iptv/[id]', { id: h.channel_id })
 			};
 		case 'page': {
@@ -218,54 +192,128 @@ export function settingItem(h: SettingHit): ResultItem {
 	};
 }
 
-export function shape(
-	res: UnifiedSearchResponse,
-	scope: Scope,
-	access: Access = MEMBER,
-	perSection = 3,
-	settings: SettingHit[] = []
-): { top: ResultItem[]; sections: ResultSection[] } {
-	const allowed = SCOPE_TYPES[scope];
-	const keep = (h: SearchHit) => !allowed || allowed.includes(h.type);
-	const topHits =
-		scope === 'all'
-			? res.top_hits.filter((h) =>
-					['movie', 'tv_show', 'book', 'person', 'author'].includes(h.type)
-				)
-			: [];
+export interface ResultSection {
+	scope: LibraryScope;
+	label: string;
+	items: ResultItem[];
+	/** There is more to see than `items`. */
+	more: boolean;
+	total: number | null;
+}
 
-	// One top tile per family so "dune" offers the film and the book side by side.
-	const family = (t: SearchHit['type']) =>
-		t === 'movie' || t === 'tv_show' ? 'video' : t === 'author' ? 'person' : t;
+const ORDER: LibraryScope[] = ['movies', 'tv', 'books', 'audiobooks', 'people', 'live', 'settings'];
+const HEADING: Partial<Record<LibraryScope, string>> = {
+	tv: 'TV shows',
+	settings: 'Settings and pages'
+};
+
+const audioOnly = (h: SearchHit) => h.type === 'book' && h.has_audiobook && !h.has_ebook;
+
+/** Where a hit is listed in an "All" search; a book with both formats is listed once, under Books. */
+function homeScope(type: HitType, hit: SearchHit): LibraryScope | undefined {
+	if (audioOnly(hit)) return 'audiobooks';
+	return ORDER.find((s) => s !== 'audiobooks' && scopeDef(s).types?.includes(type));
+}
+
+function inScope(h: SearchHit, scope: LibraryScope): boolean {
+	if (!scopeDef(scope).types?.includes(h.type)) return false;
+	if (h.type !== 'book') return true;
+	return scope === 'audiobooks' ? h.has_audiobook : !audioOnly(h);
+}
+
+const fold = (s: string) =>
+	s
+		.normalize('NFD')
+		.replace(/\p{M}/gu, '')
+		.toLowerCase()
+		.replace(/[^\p{L}\p{N}]+/gu, ' ')
+		.trim();
+
+/** Whether a title really is what was typed, rather than a typo-tolerant or cast-list match. */
+export function titleMatches(title: string, q: string): boolean {
+	const want = fold(q);
+	return !!want && ` ${fold(title)}`.includes(` ${want}`);
+}
+
+const hitsOf = (res: UnifiedSearchResponse | null) =>
+	res ? [...res.top_hits, ...res.remaining] : [];
+
+/** Several web v1 pages land on the same page here, so rows are unique by where they go. */
+function unique(items: (ResultItem | null)[]): ResultItem[] {
 	const seen = new Set<string>();
-	const top: ResultItem[] = [];
-	for (const h of topHits) {
-		const f = family(h.type);
-		if (seen.has(f) || top.length >= 3) continue;
-		const item = toItem(h, access);
-		if (item) {
-			seen.add(f);
-			top.push(item);
-		}
-	}
-	const used = new Set(top.map((t) => t.key));
-	const found = [...res.top_hits, ...res.remaining].filter(keep).map((h) => toItem(h, access));
-	const wantSettings = !allowed || allowed.includes('setting');
-	const rest = [...(wantSettings ? settings.map(settingItem) : []), ...found].filter(
-		(i): i is ResultItem => !!i && !used.has(i.key)
-	);
-	const dedup = [...new Map(rest.map((i) => [i.key, i])).values()];
+	return items.filter((i): i is ResultItem => {
+		if (!i || seen.has(i.href)) return false;
+		seen.add(i.href);
+		return true;
+	});
+}
 
-	const sections: ResultSection[] = [];
-	for (const s of SECTIONS) {
-		const items = dedup.filter((i) => s.types.some((t) => i.key.startsWith(t + ':')));
-		if (items.length)
-			sections.push({
-				key: s.key,
-				label: s.label,
-				items: items.slice(0, perSection),
-				more: Math.max(0, items.length - perSection)
-			});
+export interface ShapeOptions {
+	q: string;
+	access?: Access;
+	settings?: SettingHit[];
+	perSection?: number;
+}
+
+/** An "All" search: one section per kind, the ones whose titles match first, otherwise movies, shows, books. */
+export function sections(
+	res: UnifiedSearchResponse | null,
+	{ q, access = MEMBER, settings = [], perSection = 4 }: ShapeOptions
+): ResultSection[] {
+	const bucket = new Map<LibraryScope, (ResultItem | null)[]>(ORDER.map((s) => [s, []]));
+	const hits = hitsOf(res);
+	const shows = new Set(hits.filter((h) => h.type === 'tv_show').map((h) => h.id));
+	for (const h of hits) {
+		// Every season and episode carries its show's name, so a show that is listed stands for them.
+		if ((h.type === 'tv_season' || h.type === 'tv_episode') && shows.has(h.show_id)) continue;
+		const s = homeScope(h.type, h);
+		if (s) bucket.get(s)!.push(toItem(h, access));
 	}
-	return { top, sections };
+	bucket.get('settings')!.unshift(...settings.map(settingItem));
+	const out = ORDER.map((scope) => {
+		const items = unique(bucket.get(scope)!);
+		return {
+			scope,
+			label: HEADING[scope] ?? scopeDef(scope).label,
+			items: items.slice(0, perSection),
+			more: items.length > perSection || hasMore(res, scope),
+			total: totalIn(res, scope)
+		};
+	}).filter((s) => s.items.length);
+	const strong = (s: ResultSection) => s.items.some((i) => titleMatches(i.title, q));
+	return [...out.filter(strong), ...out.filter((s) => !strong(s))];
+}
+
+/** Everything found in one scope, best first. */
+export function scoped(
+	res: UnifiedSearchResponse | null,
+	scope: LibraryScope,
+	{ access = MEMBER, settings = [] }: Omit<ShapeOptions, 'q'> = {}
+): ResultItem[] {
+	const found = hitsOf(res)
+		.filter((h) => inScope(h, scope))
+		.map((h) => toItem(h, access, scope === 'audiobooks'));
+	return unique([...(scope === 'settings' ? settings.map(settingItem) : []), ...found]);
+}
+
+/** Whether the server holds hits in this scope beyond the ones loaded. */
+export function hasMore(res: UnifiedSearchResponse | null, scope: LibraryScope): boolean {
+	return !!res?.has_more?.some((t) => scopeDef(scope).types?.includes(t));
+}
+
+/** How many matches a scope has. Settings have their own index, which doesn't say. */
+export function totalIn(res: UnifiedSearchResponse | null, scope: LibraryScope): number | null {
+	const totals = res?.totals ?? {};
+	if (scope === 'settings') return null;
+	if (scope === 'audiobooks') return totals.audiobook ?? null;
+	const all = (scopeDef(scope).types ?? []).reduce((n, t) => n + (totals[t] ?? 0), 0);
+	return all - (scope === 'books' ? (totals.audiobook_only ?? 0) : 0) || null;
+}
+
+/** Adds the next page after the hits already loaded. */
+export function appendPage(
+	have: UnifiedSearchResponse,
+	page: UnifiedSearchResponse
+): UnifiedSearchResponse {
+	return { ...page, top_hits: have.top_hits, remaining: [...have.remaining, ...hitsOf(page)] };
 }

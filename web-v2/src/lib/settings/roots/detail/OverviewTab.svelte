@@ -7,7 +7,7 @@
 		updateMediaRoot
 	} from '#lib/api/media-roots.js';
 	import type { MediaRoot } from '#lib/api/types.js';
-	import { link } from '#lib/shell/link.js';
+	import { topicHref } from '#lib/settings/places.js';
 	import { toasts, ActionRow, SectionCard, SettingRow, Switch } from '@koblibs/ui';
 	import { TYPE_LABEL, plural, rootState, statItems, type MatchStatus } from './labels.js';
 	import { since } from './time.js';
@@ -133,7 +133,7 @@
 		run={async () => {
 			await deleteMediaRoot(root.id);
 			toasts.show(`Removing ${root.name || 'the folder'}`);
-			await goto(link('/settings/library'));
+			await goto(topicHref('library', 'roots'));
 		}}
 	/>
 </SectionCard>

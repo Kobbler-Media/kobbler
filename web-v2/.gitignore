@@ -2,3 +2,6 @@ node_modules
 .svelte-kit
 build
 static/jassub
+e2e/.session.json
+e2e/report
+e2e/results

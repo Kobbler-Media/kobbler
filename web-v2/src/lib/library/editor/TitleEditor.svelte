@@ -30,7 +30,7 @@
 
 	let matches = $state<Match[]>([]);
 	let ticked = $state<string[]>([]);
-	let loading = $state(true);
+	let loading = $state(untrack(() => !adapter.handOnly));
 	let failed = $state<string[]>([]);
 	let missing = $state<string[]>([]);
 	let asked = $state(0);
@@ -40,9 +40,11 @@
 
 	const tabs = $derived([
 		{ id: 'details', label: 'Details' },
-		{ id: 'people', label: adapter.credits ? 'Cast and crew' : 'Authors' },
+		...(adapter.credits || adapter.peopleFields
+			? [{ id: 'people', label: adapter.credits ? 'Cast and crew' : 'Authors' }]
+			: []),
 		{ id: 'art', label: 'Art' },
-		{ id: 'sources', label: 'Fill from sources' }
+		...(adapter.handOnly ? [] : [{ id: 'sources', label: 'Fill from sources' }])
 	]);
 
 	// Every editable key, so typed edits count as changes as well as picks from a source.
@@ -69,14 +71,18 @@
 		changedKeys(specs, form, original).length + (credits !== CURRENT || peopleEdited ? 1 : 0)
 	);
 	const used = $derived(matches.filter((m) => ticked.includes(m.provider)));
-	const linkedNow = $derived([...new Set([...adapter.linked, ...used.map((m) => m.label)])]);
-	const linkedText = $derived(
-		linkedNow.length ? `Linked to ${linkedNow.join(', ')}` : 'Not linked to any source'
-	);
+	const linkedText = $derived.by(() => {
+		if (!adapter.linked) return '';
+		const now = [...new Set([...adapter.linked, ...used.map((m) => m.label)])];
+		return now.length ? `Linked to ${now.join(', ')}` : 'Not linked to any source';
+	});
+	const titleNeeded = untrack(() => adapter.fields.some((f) => f.key === 'title' && f.required));
 	const poster = $derived((form[adapter.art[0]?.key] as string | null) ?? adapter.poster);
 
 	$effect(() => {
-		untrack(() => void find());
+		untrack(() => {
+			if (!adapter.handOnly) void find();
+		});
 	});
 
 	async function find() {
@@ -95,7 +101,7 @@
 	}
 
 	async function save() {
-		if (!String(form.title ?? '').trim()) {
+		if (titleNeeded && !String(form.title ?? '').trim()) {
 			tab = 'details';
 			error = `The ${adapter.noun} needs a title.`;
 			return;
@@ -132,7 +138,9 @@
 		</span>
 		<div class="what">
 			<span class="sub">{adapter.sub}</span>
-			<span class="linked"><Link2 size={14} aria-hidden="true" />{linkedText}</span>
+			{#if linkedText}<span class="linked">
+					<Link2 size={14} aria-hidden="true" />{linkedText}
+				</span>{/if}
 		</div>
 	</div>
 	<div class="tabs"><Tabs {tabs} bind:value={tab} label="Edit sections" /></div>
@@ -189,9 +197,11 @@
 
 	{#snippet footer()}
 		<span class="status">
-			{changes ? `${plural(changes, 'field')} will change` : 'No changes yet'}<span class="also">
-				{` · ${linkedText}`}
-			</span>
+			{changes ? `${plural(changes, 'field')} will change` : 'No changes yet'}{#if linkedText}<span
+					class="also"
+				>
+					{` · ${linkedText}`}
+				</span>{/if}
 		</span>
 		<button type="button" class="btn btn-quiet" onclick={onClose} disabled={busy}>Cancel</button>
 		<button type="button" class="btn btn-primary" onclick={save} disabled={busy}>

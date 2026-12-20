@@ -47,6 +47,7 @@
 		label="{svc.label} address"
 		help="For example {svc.placeholder}."
 		field={svc.urlKey}
+		showKey={false}
 		forId="mig-{service}-url"
 	>
 		<input
@@ -63,6 +64,7 @@
 		label="{svc.label} API key"
 		help="In {svc.label} under Settings, General."
 		field={svc.apiKey}
+		showKey={false}
 		forId="mig-{service}-key"
 	>
 		<SecretInput id="mig-{service}-key" bind:value={key} />

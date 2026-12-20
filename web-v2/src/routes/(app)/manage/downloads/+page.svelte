@@ -11,6 +11,8 @@
 	import Rows from '#lib/manage/Rows.svelte';
 	import Row from '#lib/manage/Row.svelte';
 	import MoreMenu from '#lib/manage/MoreMenu.svelte';
+	import RetryButton from '#lib/manage/RetryButton.svelte';
+	import Endless from '#lib/ui/Endless.svelte';
 	import { StatusPill, Confirm, EmptyState, toasts } from '@koblibs/ui';
 	import {
 		applyEvent,
@@ -18,17 +20,19 @@
 		canRetry,
 		ingestFailed,
 		mediaHref,
+		mergeDownloads,
 		progressLine,
 		rejectTarget,
 		split,
 		statusPill,
 		type Section
 	} from '#lib/manage/downloads.js';
+	import { firstDownloads, olderDownloads } from '#lib/manage/downloadsFeed.js';
 	import { ago } from '#lib/manage/time.js';
 	import { joinMeta } from '#lib/media/format.js';
 	import { on, off, onReconnect, offReconnect } from '#lib/state/events.svelte.js';
 	import { auth } from '#lib/state/auth.svelte.js';
-	import { link } from '#lib/shell/link.js';
+	import { route } from '#lib/shell/link.js';
 	import { setQuery } from '#lib/manage/query.js';
 
 	let { data } = $props();
@@ -68,9 +72,7 @@
 
 	async function reload() {
 		try {
-			const res = await api.getDownloads({ limit: 200 });
-			items = res.items;
-			cursor = res.next_cursor;
+			({ items, cursor } = await firstDownloads());
 		} catch (e) {
 			toasts.error('Could not refresh downloads', e);
 		}
@@ -78,13 +80,9 @@
 
 	async function more() {
 		if (!cursor) return;
-		try {
-			const res = await api.getDownloads({ limit: 200, cursor });
-			items = [...items, ...res.items.filter((n) => !items.some((o) => o.id === n.id))];
-			cursor = res.next_cursor;
-		} catch (e) {
-			toasts.error('Could not load more downloads', e);
-		}
+		const res = await olderDownloads(cursor);
+		items = mergeDownloads(items, res.items);
+		cursor = res.cursor;
 	}
 
 	async function act(id: string, fn: () => Promise<unknown>, done: string, failed: string) {
@@ -127,7 +125,7 @@
 <div class="page">
 	<ManageHeader title="Downloads">
 		{#snippet actions()}
-			{#if retryable.length}
+			{#if tab === 'failed' && retryable.length}
 				<button class="btn btn-quiet" disabled={busy === 'all'} onclick={retryAll}>
 					<RotateCw size={18} /> Retry all failed ({retryable.length})
 				</button>
@@ -144,7 +142,7 @@
 		>
 			{#if auth.isAdmin}<a
 					class="btn btn-quiet"
-					href={link('/settings/downloads', { find: 'kobload' })}
+					href={route('/settings/[group]/[topic]', { group: 'downloads', topic: 'kobload' })}
 				>
 					Connect Kobload
 				</a>{/if}
@@ -156,8 +154,8 @@
 			onchange={setTab}
 			options={[
 				{ id: 'active', label: 'Active', count: parts.active.length },
-				{ id: 'completed', label: 'Completed', count: parts.completed.length },
-				{ id: 'failed', label: 'Failed', count: parts.failed.length }
+				{ id: 'completed', label: 'Completed', count: parts.completed.length, partial: !!cursor },
+				{ id: 'failed', label: 'Failed', count: parts.failed.length, partial: !!cursor }
 			]}
 		/>
 
@@ -212,8 +210,8 @@
 							{#snippet pill()}<StatusPill label={sp.label} tone={sp.tone} />{/snippet}
 							{#snippet actions()}
 								{#if canRetry(d)}
-									<button
-										class="btn btn-quiet btn-sm"
+									<RetryButton
+										label="Retry"
 										disabled={!!busy}
 										onclick={() =>
 											act(
@@ -222,12 +220,10 @@
 												'Searching again',
 												'Could not retry'
 											)}
-									>
-										Retry
-									</button>
+									/>
 								{:else if ingestFailed(d)}
-									<button
-										class="btn btn-quiet btn-sm"
+									<RetryButton
+										label="Retry import"
 										disabled={!!busy}
 										onclick={() =>
 											act(
@@ -236,9 +232,7 @@
 												'Import retried',
 												'Could not retry the import'
 											)}
-									>
-										Retry import
-									</button>
+									/>
 								{:else if canCancel(d)}
 									<button
 										class="icon-btn"
@@ -307,9 +301,7 @@
 				</Rows>
 			</div>
 		{/if}
-		{#if cursor}
-			<div class="more"><button class="btn btn-quiet" onclick={more}>Load more</button></div>
-		{/if}
+		{#if tab !== 'active'}<Endless {more} done={!cursor} />{/if}
 	{/if}
 </div>
 
@@ -329,7 +321,12 @@
 
 <style>
 	.list {
-		margin-top: 20px;
+		margin-top: 16px;
+	}
+	@media (max-width: 699px) {
+		.list {
+			margin-top: 10px;
+		}
 	}
 	.bar {
 		height: 4px;
@@ -344,10 +341,5 @@
 		height: 100%;
 		background: var(--acc-down);
 		transition: width 0.4s var(--ease);
-	}
-	.more {
-		display: flex;
-		justify-content: center;
-		margin-top: 20px;
 	}
 </style>

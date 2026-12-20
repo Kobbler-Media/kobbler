@@ -1,9 +1,8 @@
 <script lang="ts">
-	import { section } from '#lib/settings/fields.js';
+	import TopicPage from '#lib/settings/TopicPage.svelte';
 	import Plus from '@lucide/svelte/icons/plus';
 	import type { DeviceSummary, UserSummary } from '#lib/api/types.js';
 	import { route } from '#lib/shell/link.js';
-	import { SectionCard } from '@koblibs/ui';
 	import AddDeviceDialog from './AddDeviceDialog.svelte';
 	import DeviceActions from './DeviceActions.svelte';
 	import { deviceMeta, deviceTitle } from './devices.js';
@@ -17,7 +16,7 @@
 	let adding = $state(false);
 </script>
 
-<SectionCard {...section('devices')}>
+<TopicPage id="devices">
 	{#snippet actions()}
 		<button class="btn btn-primary btn-sm" onclick={() => (adding = true)}>
 			<Plus size={16} /> Add device
@@ -30,14 +29,14 @@
 	{/if}
 	{#each devices as d (d.id)}
 		<div class="row">
-			<a class="text" href={route('/settings/devices/[id]', { id: d.id })}>
+			<a class="text" href={route('/settings/devices/reader/[id]', { id: d.id })}>
 				<span class="label">{deviceTitle(d)}</span>
 				<span class="help">{deviceMeta(d, users, counts[d.id])}</span>
 			</a>
 			<DeviceActions device={d} showOpen />
 		</div>
 	{/each}
-</SectionCard>
+</TopicPage>
 
 {#if adding}
 	<AddDeviceDialog {users} onClose={() => (adding = false)} />

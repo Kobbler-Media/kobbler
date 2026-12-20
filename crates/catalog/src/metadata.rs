@@ -1,13 +1,16 @@
+use crate::video_metadata::SearchResultWithStatus;
 use axum::Json;
 use axum::extract::{Path, Query, State};
 use axum::http::StatusCode;
 use axum::response::IntoResponse;
 use serde::{Deserialize, Serialize};
+use std::collections::HashMap;
 use uuid::Uuid;
 
 use kobbler_app::request_auth::AuthUser;
 use kobbler_app::state::AppState;
 use kobbler_core::secret_mask;
+use kobbler_db::library_status::batch_book_status;
 use kobbler_db::repositories::{ingest_queue, metadata_providers};
 use kobbler_metadata::metadata::merge::merge_by_priority;
 use kobbler_metadata::metadata::types::{Capability, ConfigFieldType, UpdateProviderRequest};
@@ -62,7 +65,7 @@ pub struct SearchQuery {
 
 #[derive(Debug, Serialize)]
 pub struct SearchResponse {
-    pub results: Vec<MetadataResult>,
+    pub results: Vec<SearchResultWithStatus<MetadataResult>>,
 }
 
 /// Search for book metadata across all enabled providers
@@ -90,10 +93,29 @@ pub async fn search_metadata(
     let registry = ProviderRegistry::new(state.pool.clone());
     let outcome = registry.search(&query, params.provider.as_deref()).await;
 
-    Json(SearchResponse {
-        results: outcome.results,
-    })
-    .into_response()
+    let mut ids_by_provider: HashMap<String, Vec<String>> = HashMap::new();
+    for result in &outcome.results {
+        if let Some(id) = &result.external_id {
+            let ids = ids_by_provider.entry(result.provider.clone()).or_default();
+            ids.push(id.clone());
+        }
+    }
+    let mut held = HashMap::new();
+    for (provider, ids) in ids_by_provider {
+        let found = batch_book_status(&state.pool, &provider, &ids).await;
+        held.insert(provider, found);
+    }
+    let nothing = HashMap::new();
+    let results = outcome
+        .results
+        .into_iter()
+        .map(|result| {
+            let held = held.get(&result.provider).unwrap_or(&nothing);
+            SearchResultWithStatus::new(result.external_id.clone(), result, held)
+        })
+        .collect();
+
+    Json(SearchResponse { results }).into_response()
 }
 
 // ============================================================================

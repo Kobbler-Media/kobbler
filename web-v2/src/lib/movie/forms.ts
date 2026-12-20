@@ -23,7 +23,7 @@ export function movieForm(m: Movie): MovieForm {
 		release_date: m.release_date?.slice(0, 10) ?? '',
 		content_rating: m.content_rating ?? '',
 		runtime: m.runtime?.toString() ?? '',
-		genres: m.genres.join(', '),
+		genres: m.genres?.join(', ') ?? '',
 		description: m.description ?? '',
 		alternate_titles: m.alternate_titles ?? []
 	};

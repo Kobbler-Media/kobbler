@@ -1,12 +1,12 @@
 <script lang="ts">
 	import { goto } from '$app/navigation';
-	import ChevronRight from '@lucide/svelte/icons/chevron-right';
 	import LogOut from '@lucide/svelte/icons/log-out';
 	import { Avatar } from '@koblibs/ui';
 	import { auth } from '#lib/state/auth.svelte.js';
 	import { status } from '#lib/state/status.svelte.js';
 	import { link } from '#lib/shell/link.js';
 	import { moreSections } from '#lib/library/more.js';
+	import NavList from '#lib/library/NavList.svelte';
 	import { toSortTotal } from '#lib/settings/roots/sort/folders.js';
 
 	const sections = $derived(
@@ -14,11 +14,15 @@
 	);
 	const s = $derived(status.stats);
 
-	function badge(href: string): string | null {
-		if (href === '/manage/downloads' && s?.downloads_active) return `${s.downloads_active} active`;
-		if (href === '/manage/sort' && toSortTotal(s)) return `${toSortTotal(s)} to sort`;
-		if (href === '/manage/activity' && status.runningJobs) return `${status.runningJobs} running`;
-		return null;
+	/** What is going on behind a link, when anything is. */
+	function note(href: string): { note?: string; tone?: 'busy' | 'warn' } {
+		if (href === '/manage/downloads' && s?.downloads_active)
+			return { note: `${s.downloads_active} active`, tone: 'busy' };
+		if (href === '/manage/sort' && toSortTotal(s))
+			return { note: `${toSortTotal(s)} to sort`, tone: 'warn' };
+		if (href === '/manage/activity' && status.runningJobs)
+			return { note: `${status.runningJobs} running`, tone: 'busy' };
+		return {};
 	}
 
 	async function signOut() {
@@ -31,7 +35,7 @@
 
 <div class="page">
 	<div class="who">
-		<Avatar name={auth.name} src={auth.me?.avatar_url} size={56} />
+		<Avatar name={auth.name} src={auth.me?.avatar_url} size={44} />
 		<div>
 			<h1>{auth.name}</h1>
 			<p class="muted">{auth.roleLabel}</p>
@@ -41,31 +45,13 @@
 	{#each sections as sec (sec.title)}
 		<section>
 			<h2>{sec.title}</h2>
-			<ul>
-				{#each sec.items as it (it.href)}
-					{@const b = badge(it.href)}
-					<li>
-						<a href={link(it.href)}>
-							<it.icon size={20} aria-hidden="true" />
-							<span class="label">{it.label}</span>
-							{#if b}<span class="badge" class:warn={it.href === '/manage/sort'}>{b}</span>{/if}
-							<ChevronRight size={18} aria-hidden="true" />
-						</a>
-					</li>
-				{/each}
-			</ul>
+			<NavList rows={sec.items.map((it) => ({ ...it, href: link(it.href), ...note(it.href) }))} />
 		</section>
 	{/each}
 
-	<section>
-		<ul>
-			<li>
-				<button onclick={signOut}>
-					<LogOut size={20} aria-hidden="true" /><span class="label">Sign out</span>
-				</button>
-			</li>
-		</ul>
-	</section>
+	<button class="out" onclick={signOut}>
+		<LogOut size={20} aria-hidden="true" /> Sign out
+	</button>
 </div>
 
 <style>
@@ -73,7 +59,7 @@
 		display: flex;
 		align-items: center;
 		gap: 16px;
-		margin-bottom: 24px;
+		margin-bottom: 16px;
 	}
 	.who h1 {
 		font-size: var(--fs-xl);
@@ -88,48 +74,13 @@
 		font-weight: 650;
 		margin: 0 4px 8px;
 	}
-	ul {
-		list-style: none;
-		margin: 0;
-		padding: 4px;
-		border-radius: var(--r3);
-		background: var(--elev1);
-	}
-	a,
-	button {
+	.out {
 		display: flex;
 		align-items: center;
 		gap: 14px;
-		width: 100%;
-		min-height: 52px;
-		padding: 0 14px;
-		border-radius: var(--r2);
-		text-align: left;
-	}
-	a:hover,
-	button:hover {
-		background: var(--elev2);
-	}
-	.label {
-		flex: 1;
-		font-weight: 600;
-	}
-	a :global(svg:last-child) {
-		color: var(--text-lo);
-	}
-	.badge {
-		padding: 2px 8px;
-		border-radius: var(--pill);
-		font-size: var(--fs-xs);
-		font-weight: 600;
-		background: color-mix(in srgb, var(--acc-down) 18%, transparent);
-		color: var(--acc-down);
-	}
-	.badge.warn {
-		background: color-mix(in srgb, var(--err) 18%, transparent);
+		min-height: 50px;
+		padding: 0 16px;
 		color: var(--err);
-	}
-	button {
-		color: var(--err);
+		font-weight: 600;
 	}
 </style>

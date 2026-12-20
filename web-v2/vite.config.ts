@@ -8,7 +8,9 @@ export default defineConfig({
 	plugins: [
 		sveltekit({
 			preprocess: vitePreprocess(),
-			adapter: adapter({ fallback: '200.html' })
+			adapter: adapter({ fallback: '200.html' }),
+			// Registered in shell/worker.ts, where a refusal is handled.
+			serviceWorker: { register: false }
 		})
 	],
 	optimizeDeps: { include: ['foliate-js/view.js'] },

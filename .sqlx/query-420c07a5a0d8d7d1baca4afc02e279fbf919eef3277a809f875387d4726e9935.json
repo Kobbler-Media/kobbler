@@ -1,0 +1,23 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT EXISTS (SELECT 1 FROM movie_files WHERE file_path = $1)\n               OR EXISTS (SELECT 1 FROM tv_episode_files WHERE file_path = $1)\n               OR EXISTS (SELECT 1 FROM book_files WHERE file_path = $1)\n               OR EXISTS (SELECT 1 FROM audiobook_files WHERE file_path = $1) AS \"used!\"",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "used!",
+        "type_info": "Bool",
+        "origin": "Expression"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Text"
+      ]
+    },
+    "nullable": [
+      null
+    ]
+  },
+  "hash": "420c07a5a0d8d7d1baca4afc02e279fbf919eef3277a809f875387d4726e9935"
+}

@@ -55,8 +55,11 @@ pub struct UpdateGroup {
 // Operations
 // =============================================================================
 
-/// List all groups with channel counts (channels matching on category).
-pub async fn list_all_with_counts<'e, E>(exec: E) -> Result<Vec<GroupWithCount>>
+/// List all groups with their channel counts, over the languages the channel list shows.
+pub async fn list_all_with_counts<'e, E>(
+    exec: E,
+    languages: Option<&[String]>,
+) -> Result<Vec<GroupWithCount>>
 where
     E: Executor<'e, Database = Postgres>,
 {
@@ -67,9 +70,11 @@ where
                COUNT(DISTINCT c.id) AS "channel_count!"
         FROM iptv_channel_groups g
         LEFT JOIN iptv_channels c ON c.enabled AND c.category = ANY(g.auto_assign_categories)
+            AND ($1::text[] IS NULL OR c.language IS NULL OR c.language = ANY($1))
         GROUP BY g.id
         ORDER BY g.display_order ASC, g.name ASC
         "#,
+        languages,
     )
     .fetch_all(exec)
     .await?;

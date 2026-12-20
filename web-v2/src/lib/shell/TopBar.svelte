@@ -1,21 +1,30 @@
 <script lang="ts">
-	import type { Snippet } from 'svelte';
 	import Search from '@lucide/svelte/icons/search';
-	import Bell from '@lucide/svelte/icons/bell';
 	import ChevronLeft from '@lucide/svelte/icons/chevron-left';
+	import { page } from '$app/state';
 	import { shell } from '#lib/state/shell.svelte.js';
-	import AccountMenu from './AccountMenu.svelte';
 	import { ui } from '#lib/state/ui.svelte.js';
-	import { status } from '#lib/state/status.svelte.js';
-	import { link } from './link.js';
+	import AccountMenu from './AccountMenu.svelte';
+	import JobsButton from './JobsButton.svelte';
+	import NotificationsButton from './NotificationsButton.svelte';
+	import { routePath } from './active.js';
+	import { pageTitle } from './titles.js';
+	import { backClick } from './trail.js';
 
-	let { solid = false, title }: { solid?: boolean; title?: Snippet } = $props();
+	/** `hidden` slides the phone bar away while reading down a page. */
+	let { hidden = false }: { hidden?: boolean } = $props();
 	const mac = typeof navigator !== 'undefined' && /Mac|iPhone|iPad/.test(navigator.platform);
+	const title = $derived(page.data.barTitle ?? pageTitle(routePath(page.route.id)));
 </script>
 
-<header class="topbar" class:solid class:detail={!!shell.back}>
+<header class="topbar" class:detail={!!shell.back} class:over-art={shell.overArt} class:hidden>
 	{#if shell.back}
-		<a class="back icon-btn" href={shell.back.href} aria-label="Back to {shell.back.label}">
+		<a
+			class="back icon-btn"
+			href={shell.back.href}
+			aria-label="Back to {shell.back.label}"
+			onclick={(e) => backClick(e, true)}
+		>
 			<ChevronLeft size={22} />
 		</a>
 	{/if}
@@ -24,23 +33,15 @@
 		<span class="ph">Search or ask kobbler</span>
 		<kbd>{mac ? '⌘' : 'Ctrl'} K</kbd>
 	</button>
+	<div class="title">{title}</div>
 
-	<div class="title">
-		{#if solid && title}{@render title()}{/if}
-	</div>
-
-	<a
-		class="icon-btn ringed bell"
-		href={link('/notifications')}
-		aria-label="Notifications{status.unread ? `, ${status.unread} unread` : ''}"
-	>
-		<Bell size={20} />
-		{#if status.unread}<span class="count">{status.unread > 9 ? '9+' : status.unread}</span>{/if}
-	</a>
+	<JobsButton />
+	<NotificationsButton />
 	<AccountMenu />
 </header>
 
 <style>
+	/* Never a solid strip: the controls float over the page and carry their own backing. */
 	.topbar {
 		position: sticky;
 		top: 0;
@@ -51,14 +52,10 @@
 		height: var(--topbar-h);
 		padding: 0 clamp(16px, 2.4vw, 32px);
 		padding-top: env(safe-area-inset-top, 0px);
-		transition:
-			background 0.25s,
-			border-color 0.25s;
-		border-bottom: 1px solid transparent;
+		pointer-events: none;
 	}
-	.topbar.solid {
-		background: color-mix(in srgb, var(--bg) 94%, transparent);
-		border-bottom-color: var(--line-soft);
+	.topbar > :global(*) {
+		pointer-events: auto;
 	}
 	.search {
 		display: flex;
@@ -68,9 +65,9 @@
 		height: 44px;
 		padding: 0 8px 0 18px;
 		border-radius: var(--pill);
-		background: color-mix(in srgb, var(--bg) 62%, transparent);
+		background: color-mix(in srgb, var(--bg) 88%, transparent);
 		border: 1px solid color-mix(in srgb, var(--text-hi) 16%, transparent);
-		color: var(--text-lo);
+		color: var(--text-md);
 		text-align: left;
 	}
 	.search:hover {
@@ -90,43 +87,49 @@
 	.back {
 		display: none;
 	}
-	.title {
+	.topbar > .title {
 		flex: 1;
 		min-width: 0;
-		display: flex;
-		align-items: center;
-		justify-content: center;
+		pointer-events: none;
 	}
-	.bell {
-		position: relative;
+	@media (min-width: 700px) {
+		.title {
+			visibility: hidden;
+		}
 	}
-	.count {
-		position: absolute;
-		top: -2px;
-		right: -2px;
-		min-width: 20px;
-		height: 20px;
-		padding: 0 5px;
-		border-radius: var(--pill);
-		background: var(--action);
-		color: var(--on-action);
-		font-size: var(--fs-xs);
-		font-weight: 700;
-		display: grid;
-		place-items: center;
-	}
-	@media (max-width: 760px) {
-		.search {
+	@media (max-width: 699px) {
+		.topbar {
+			gap: 4px;
+			background: var(--bg);
+			transition: transform 0.22s var(--ease);
+		}
+		.topbar.over-art {
+			background: none;
+		}
+		.topbar.hidden {
+			transform: translateY(-100%);
+		}
+		.title {
+			font-family: var(--font-display);
+			font-size: var(--fs-xl);
+			font-weight: 650;
+			overflow: hidden;
+			text-overflow: ellipsis;
+			white-space: nowrap;
+		}
+		/* The bottom tabs have Search, and everything in the account menu under More. */
+		.search,
+		.topbar > :global(.account) {
 			display: none;
 		}
-		/* The Search tab covers search on phones; a detail page keeps only the way back. */
+		/* A detail page keeps only the way back, floating on its art. */
 		.back {
 			display: inline-grid;
 			background: rgba(12, 10, 8, 0.55);
 			color: var(--cover-text);
 		}
-		.detail .bell,
-		.detail :global(.account) {
+		.detail > :global(.bell),
+		.detail > :global(.jobs) {
 			display: none;
 		}
 	}

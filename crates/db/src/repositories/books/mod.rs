@@ -2,11 +2,13 @@
 //!
 //! This module is split into submodules for maintainability:
 //! - `crud`: Create, update, delete operations
+//! - `listing`: The library list, its count and alphabet bar
 //! - `queries`: Complex queries, recommendations, Kobo sync data
 //! - `linking`: Author linking operations
 
 mod crud;
 mod linking;
+mod listing;
 mod queries;
 
 // Re-export all types
@@ -23,20 +25,22 @@ pub use crud::{
     want_all_pending_for_author, want_all_pending_for_series, want_format_again,
 };
 pub use linking::{clear_authors, link_author, set_authors};
+pub use listing::{
+    BookCursor, BookListFilter, BookSortField, SearchTerm, available_letters, count_before,
+    count_with_filters, first_by_letter, genre_counts, list_with_filters,
+};
 pub use queries::{
-    BookCursor, BookEditData, BookListFilter, BookSortField, BookSummary, BookSyncState,
-    BookWantState, DiscoveredBookMatchInfo, ExistingBookInfo, IN_LIBRARY, KoboMetadataInfo,
-    LibraryBookRow, MetadataWriteBookInfo, NOT_IN_LIBRARY, RecommendationRow, SearchTerm,
-    UnavailableBookRow, WantedBookMetadata, WantedItemRow, WantedSyncRow, count_with_filters,
+    BookEditData, BookSummary, BookSyncState, BookWantState, DiscoveredBookMatchInfo,
+    ExistingBookInfo, KoboMetadataInfo, LibraryBookRow, MetadataWriteBookInfo, RecommendationRow,
+    UnavailableBookRow, WantedBookMetadata, WantedItemRow, WantedSyncRow,
     find_by_hardcover_or_series_title, find_library_book_by_title_and_author_id,
     find_library_book_by_title_and_author_names, find_library_book_by_title_in_media_root,
-    find_library_match_by_title, first_by_letter, format_condition, get_by_id, get_by_id_for_user,
-    get_for_edit, get_for_kobo_sync, get_for_metadata_write, get_ids_by_series, get_page_count,
-    get_recommendations, get_summary, get_wanted_for_sync, get_wanted_item, get_wanted_metadata,
-    get_wanted_state, is_wanted_book, list_by_author, list_by_genre, list_by_series, list_by_shelf,
-    list_discovered_for_matching, list_fully_unavailable_ids, list_library_files,
-    list_syncable_wanted, list_unavailable, list_wanted, list_with_filters,
-    match_discovered_to_library, match_series_discovered_to_library, sync_states,
+    find_library_match_by_title, get_by_id, get_by_id_for_user, get_for_edit, get_for_kobo_sync,
+    get_for_metadata_write, get_ids_by_series, get_page_count, get_recommendations, get_summary,
+    get_wanted_for_sync, get_wanted_item, get_wanted_metadata, get_wanted_state, is_wanted_book,
+    list_by_author, list_by_genre, list_by_series, list_by_shelf, list_discovered_for_matching,
+    list_fully_unavailable_ids, list_library_files, list_syncable_wanted, list_unavailable,
+    list_wanted, match_discovered_to_library, match_series_discovered_to_library, sync_states,
     titles_by_same_authors,
 };
 

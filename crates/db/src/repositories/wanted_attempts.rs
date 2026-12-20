@@ -306,7 +306,6 @@ where
 /// Status counts for wanted books.
 #[derive(Debug, Default)]
 pub struct WantedStatusCounts {
-    pub pending: i64,
     pub wanted: i64,
     pub searching: i64,
     pub downloading: i64,
@@ -329,7 +328,6 @@ where
         r#"
         WITH book_counts AS (
             SELECT
-                SUM(CASE WHEN b.want_status = 'pending' THEN 1 ELSE 0 END) as pending,
                 SUM(CASE WHEN b.want_status = 'wanted' THEN 1 ELSE 0 END) as wanted,
                 SUM(CASE WHEN b.want_status = 'searching' THEN 1 ELSE 0 END) as searching,
                 SUM(CASE WHEN b.want_status = 'downloading' THEN 1 ELSE 0 END) as downloading,
@@ -337,7 +335,7 @@ where
                 SUM(CASE WHEN b.want_status = 'search_failed' THEN 1 ELSE 0 END) as search_failed
             FROM books b
             WHERE NOT (EXISTS (SELECT 1 FROM book_files bf WHERE bf.book_id = b.id) OR EXISTS (SELECT 1 FROM audiobook_files af WHERE af.book_id = b.id))
-              AND b.want_status IN ('pending', 'wanted', 'searching', 'downloading', 'watching', 'search_failed')
+              AND b.want_status IN ('wanted', 'searching', 'downloading', 'watching', 'search_failed')
         ),
         attempt_counts AS (
             SELECT
@@ -357,7 +355,6 @@ where
             )
         )
         SELECT
-            COALESCE(bc.pending, 0) as "pending!",
             COALESCE(bc.wanted, 0) as "wanted!",
             COALESCE(bc.searching, 0) as "searching!",
             COALESCE(bc.downloading, 0) as "downloading!",
@@ -376,7 +373,6 @@ where
     .await?;
 
     Ok(WantedStatusCounts {
-        pending: row.pending,
         wanted: row.wanted,
         searching: row.searching,
         downloading: row.downloading,

@@ -143,6 +143,11 @@ impl From<iptv_providers::ProviderRow> for ProviderResponse {
 // =============================================================================
 
 #[derive(Debug, Deserialize)]
+pub struct GroupListParams {
+    pub language: Option<String>,
+}
+
+#[derive(Debug, Deserialize)]
 pub struct ChannelListParams {
     pub search: Option<String>,
     pub category: Option<String>,
@@ -910,89 +915,65 @@ pub async fn sync_provider(
 // Channel Handlers
 // =============================================================================
 
+/// The languages lists are held to. `None` shows every one.
+async fn shown_languages(state: &AppState, requested: Option<&str>) -> Option<Vec<String>> {
+    let filter = state.runtime_config.get().await.iptv_language_filter;
+    (requested != Some("all") && !filter.is_empty()).then_some(filter)
+}
+
 pub async fn list_channels(
     State(state): State<AppState>,
     _user: AuthUser,
     Query(params): Query<ChannelListParams>,
 ) -> Result<impl IntoResponse, AppError> {
-    let mut rows = iptv_channels::list_with_source_counts(&state.pool)
-        .await
-        .map_err(|e| AppError::Internal(e.to_string()))?;
+    let languages = shown_languages(&state, params.language.as_deref()).await;
+    let categories = match params.category {
+        Some(category) => Some(
+            match iptv_groups::get_by_slug(&state.pool, &category)
+                .await
+                .map_err(|e| AppError::Internal(e.to_string()))?
+            {
+                Some(group) => group.auto_assign_categories,
+                None => vec![category],
+            },
+        ),
+        None => None,
+    };
+    let limit = params.limit.unwrap_or(100).max(0);
+    let offset = params.offset.unwrap_or(0).max(0);
 
-    // Apply language filter from runtime config unless ?language=all
-    let config = state.runtime_config.get().await;
-    if params.language.as_deref() != Some("all") && !config.iptv_language_filter.is_empty() {
-        let filter = &config.iptv_language_filter;
-        rows.retain(|r| {
-            r.language
-                .as_ref()
-                .is_none_or(|l| filter.iter().any(|f| f == l))
-        });
-    }
-
-    // Apply category/enabled filters in-memory
-    if let Some(ref category) = params.category {
-        rows.retain(|r| r.category.as_deref() == Some(category.as_str()));
-    }
-    if let Some(enabled) = params.enabled {
-        rows.retain(|r| r.enabled == enabled);
-    }
-
-    // Use MeiliSearch for text search (fuzzy, typo-tolerant)
-    if let Some(ref search) = params.search {
-        let languages = if params.language.as_deref() != Some("all")
-            && !config.iptv_language_filter.is_empty()
-        {
-            Some(config.iptv_language_filter.clone())
-        } else {
-            None
-        };
-        let filters = kobbler_search::search::IptvChannelSearchFilters {
-            category: params.category.clone(),
+    let mut filter = iptv_channels::ChannelListFilter {
+        languages: languages.clone(),
+        categories: categories.clone(),
+        enabled: params.enabled,
+        ..Default::default()
+    };
+    if let Some(search) = params.search {
+        let search_filters = kobbler_search::search::IptvChannelSearchFilters {
+            categories,
             enabled: params.enabled,
             languages,
             ..Default::default()
         };
-        let limit = params.limit.unwrap_or(100) as usize;
-        let offset = params.offset.unwrap_or(0) as usize;
         match state
             .search
-            .search_iptv_channels(search, &filters, limit + offset, 0)
+            .search_iptv_channels(&search, &search_filters, (limit + offset) as usize, 0)
             .await
         {
             Ok(ids) => {
-                // Build relevance-ordered lookup from MeiliSearch results
-                let id_order: std::collections::HashMap<String, usize> = ids
-                    .iter()
-                    .enumerate()
-                    .map(|(i, id)| (id.clone(), i))
-                    .collect();
-                rows.retain(|r| id_order.contains_key(&r.id.to_string()));
-                // Sort by MeiliSearch relevance order
-                rows.sort_by_key(|r| {
-                    id_order
-                        .get(&r.id.to_string())
-                        .copied()
-                        .unwrap_or(usize::MAX)
-                });
+                filter.ranked_ids = Some(ids.iter().filter_map(|id| id.parse().ok()).collect());
             }
             Err(e) => {
                 tracing::warn!(error = %e, "MeiliSearch channel search failed, falling back to substring");
-                let q = search.to_lowercase();
-                rows.retain(|r| r.name.to_lowercase().contains(&q));
+                filter.name_contains = Some(search);
             }
         }
     }
 
-    let total = rows.len();
-    let offset = params.offset.unwrap_or(0) as usize;
-    let limit = params.limit.unwrap_or(100) as usize;
-    let page: Vec<ChannelResponse> = rows
-        .into_iter()
-        .skip(offset)
-        .take(limit)
-        .map(Into::into)
-        .collect();
+    let (rows, total) = iptv_channels::list_page(&state.pool, &filter, limit, offset)
+        .await
+        .map_err(|e| AppError::Internal(e.to_string()))?;
+    let page: Vec<ChannelResponse> = rows.into_iter().map(Into::into).collect();
 
     Ok(Json(json!({ "items": page, "total": total })))
 }
@@ -1252,8 +1233,10 @@ pub async fn rematch_channels(
 pub async fn list_groups(
     State(state): State<AppState>,
     _user: AuthUser,
+    Query(params): Query<GroupListParams>,
 ) -> Result<impl IntoResponse, AppError> {
-    let rows = iptv_groups::list_all_with_counts(&state.pool)
+    let languages = shown_languages(&state, params.language.as_deref()).await;
+    let rows = iptv_groups::list_all_with_counts(&state.pool, languages.as_deref())
         .await
         .map_err(|e| AppError::Internal(e.to_string()))?;
 

@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { isActivelyWanted } from '#lib/utils/want-status.js';
   import type { DiscoverItem } from '#lib/api/client.js';
   import MediaCard from '#lib/components/shared/MediaCard.svelte';
   import { setDiscoverPreview } from '#lib/stores/discover-preview.svelte.js';
@@ -46,7 +47,7 @@
       is_in_library: item.is_in_library
     });
   }
-  const isWanted = $derived(item.want_status != null && item.want_status !== 'none');
+  const isWanted = $derived(isActivelyWanted(item.want_status));
 
   const placeholderIcon = $derived(
     item.media_type === 'movie' ? 'movie' : item.media_type === 'tv' ? 'tv' : 'auto_stories'

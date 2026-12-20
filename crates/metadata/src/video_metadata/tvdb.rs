@@ -428,6 +428,8 @@ impl VideoMetadataProvider for TvdbProvider {
                 provider_id: ep.id.map(|id| id.to_string()),
                 country: None,
                 credits: None,
+                rating: None,
+                rating_count: None,
                 sport: None,
             })
             .collect();

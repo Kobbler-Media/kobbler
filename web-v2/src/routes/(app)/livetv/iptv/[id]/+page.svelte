@@ -5,7 +5,6 @@
 	import Heart from '@lucide/svelte/icons/heart';
 	import History from '@lucide/svelte/icons/history';
 	import Ellipsis from '@lucide/svelte/icons/ellipsis';
-	import ChevronLeft from '@lucide/svelte/icons/chevron-left';
 	import * as api from '#lib/api/index.js';
 	import { Menu, Tabs, toasts } from '@koblibs/ui';
 	import ChannelLogo from '#lib/livetv/ChannelLogo.svelte';
@@ -13,7 +12,9 @@
 	import ProgrammeSheet from '#lib/livetv/ProgrammeSheet.svelte';
 	import SlotRecordingDialog from '#lib/livetv/SlotRecordingDialog.svelte';
 	import { auth } from '#lib/state/auth.svelte.js';
+	import LiveHeader from '#lib/livetv/LiveHeader.svelte';
 	import { link } from '#lib/shell/link.js';
+	import { shell } from '#lib/state/shell.svelte.js';
 	import { joinMeta } from '#lib/media/format.js';
 	import {
 		airState,
@@ -31,6 +32,11 @@
 	let now = $state(Date.now());
 	const tick = setInterval(() => (now = Date.now()), 30_000);
 	onDestroy(() => clearInterval(tick));
+
+	$effect(() => {
+		shell.back = { label: 'Live TV', href: link('/livetv', { source: 'iptv' }) };
+		return () => (shell.back = null);
+	});
 
 	let tab = $state('schedule');
 	let menuOpen = $state(false);
@@ -62,10 +68,10 @@
 		try {
 			if (data.favourite) await api.removeIptvFavourite(ch.id);
 			else await api.addIptvFavourite(ch.id);
-			toasts.show(data.favourite ? 'Removed from your channels' : 'Added to your channels');
+			toasts.show(data.favourite ? 'Removed from favourites' : 'Added to favourites');
 			await invalidateAll();
 		} catch (e) {
-			toasts.error('Could not update your channels', e);
+			toasts.error('Could not update your favourites', e);
 		}
 	}
 
@@ -99,10 +105,10 @@
 
 <svelte:head><title>{ch.name} · IPTV · kobbler</title></svelte:head>
 
+<div class="bar-wide"><LiveHeader title="Live TV" current={null} source="iptv" /></div>
 <div class="page">
-	<a class="back" href={link('/livetv/iptv')}><ChevronLeft size={18} /> IPTV channels</a>
 	<header class="hero">
-		<ChannelLogo name={ch.name} logo={ch.logo} size={84} />
+		{#if ch.logo}<ChannelLogo name={ch.name} logo={ch.logo} size={84} />{/if}
 		<div class="info">
 			<h1>{ch.name}</h1>
 			<p class="muted">
@@ -130,7 +136,7 @@
 				</a>
 				<button class="btn btn-ghost big" aria-pressed={data.favourite} onclick={toggleFavourite}>
 					<Heart size={18} fill={data.favourite ? 'currentColor' : 'none'} />
-					{data.favourite ? 'In your channels' : 'Add to your channels'}
+					{data.favourite ? 'In favourites' : 'Favourite'}
 				</button>
 				<div class="more">
 					<button
@@ -263,22 +269,16 @@
 	.page {
 		--gutter: 0px;
 	}
-	.back {
-		display: inline-flex;
-		align-items: center;
-		gap: 4px;
-		min-height: 44px;
-		color: var(--text-lo);
-		font-weight: 600;
-	}
-	.back:hover {
-		color: var(--text-hi);
+	@media (max-width: 699px) {
+		.bar-wide {
+			display: none;
+		}
 	}
 	.hero {
 		display: flex;
 		gap: clamp(16px, 3vw, 36px);
 		align-items: flex-start;
-		padding: 20px 0 28px;
+		padding: 0 0 20px;
 		flex-wrap: wrap;
 	}
 	.info {

@@ -21,6 +21,7 @@
 	const tone = $derived(ratingTone(community, scale));
 	let open = $state(false);
 	let hover = $state(0);
+	let root = $state<HTMLElement>();
 	const shown = $derived(hover || mine || 0);
 	const label = $derived(
 		[
@@ -34,18 +35,43 @@
 	);
 </script>
 
+<svelte:window
+	onpointerdown={(e) => {
+		if (open && !root?.contains(e.target as Node)) open = false;
+	}}
+	onkeydown={(e) => {
+		if (open && e.key === 'Escape') open = false;
+	}}
+/>
+
 {#if community != null || onrate}
-	<div class="rating" class:inline>
+	<div class="rating" class:inline bind:this={root}>
+		{#snippet score()}
+			<Star size={16} class="star {tone ?? ''}" /><span class="score">{community?.toFixed(1)}</span>
+		{/snippet}
 		{#snippet face()}
-			<Star size={16} class="star {tone ?? ''}" />
-			{#if community != null}<span class="score">{community.toFixed(1)}</span>{:else}<span
+			{#if community != null}{@render score()}{:else}<Star size={16} class="star" /><span
 					class="score muted"
 				>
 					Rate it
 				</span>{/if}
 			{#if mine}<span class="mine-dot" aria-hidden="true"></span>{/if}
 		{/snippet}
-		{#if onrate}
+		{#if inline}
+			{#if community != null}<span class="chip" aria-label={label}>{@render score()}</span>{/if}
+			{#if onrate}
+				{#if community != null}<span aria-hidden="true">·</span>{/if}
+				<button
+					class="yours"
+					class:rated={!!mine}
+					aria-label={mine ? `You gave it ${mine} of ${STARS}. Change it` : 'Rate it'}
+					aria-expanded={open}
+					onclick={() => (open = !open)}
+				>
+					{#if mine}You gave it {mine}<Star size={14} />{:else}<Star size={14} />Rate it{/if}
+				</button>
+			{/if}
+		{:else if onrate}
 			<button
 				class="chip"
 				aria-label="{label || 'Not rated yet'}. Rate it"
@@ -170,8 +196,32 @@
 		font-size: inherit;
 		gap: 4px;
 	}
-	.inline button.chip:hover {
-		background: none;
+	.yours {
+		position: relative;
+		font-size: inherit;
+		line-height: inherit;
+		color: var(--text-md);
+	}
+	.yours :global(svg) {
+		display: inline;
+		width: 0.95em;
+		height: 0.95em;
+		margin-inline: 0.15em 0.25em;
+		vertical-align: -0.1em;
+	}
+	.yours::after {
+		content: '';
+		position: absolute;
+		inset: -12px -4px;
+	}
+	.yours.rated {
+		color: var(--text-hi);
+	}
+	.yours.rated :global(svg) {
+		color: var(--action);
+		fill: currentColor;
+	}
+	.yours:hover {
 		text-decoration: underline;
 	}
 	.inline .pick {

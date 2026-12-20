@@ -3,12 +3,12 @@
 	import { page } from '$app/state';
 	import { onDestroy, untrack } from 'svelte';
 	import type { JobEvent } from '#lib/api/types.js';
-	import FileInfoDialog from '#lib/settings/roots/detail/FileInfoDialog.svelte';
 	import FilesTab from '#lib/settings/roots/detail/FilesTab.svelte';
 	import OrganiseTab from '#lib/settings/roots/detail/OrganiseTab.svelte';
 	import OverviewTab from '#lib/settings/roots/detail/OverviewTab.svelte';
 	import RootHeader from '#lib/settings/roots/detail/RootHeader.svelte';
-	import SortIdentify from '#lib/settings/roots/sort/SortIdentify.svelte';
+	import { filterForStatus } from '#lib/settings/roots/sort/allFiles.js';
+	import type { SortFilter } from '#lib/settings/roots/sort/inbox.js';
 	import SortTab from '#lib/settings/roots/sort/SortTab.svelte';
 	import { off, onDebounced } from '#lib/state/events.svelte.js';
 	import { Tabs } from '@koblibs/ui';
@@ -31,21 +31,15 @@
 			? (initial as string)
 			: 'overview'
 	);
-	let status = $state(page.url.searchParams.get('status') ?? '');
+	let filter = $state<SortFilter>();
 	let version = $state(0);
 
-	let info = $state<string | null>(null);
-	let resolving = $state<{ ids: string[]; label: string } | null>(null);
-
-	// Keep the tab and filter in the address so reload and back land in the same place.
+	// Keep the tab in the address so reload and back land in the same place.
 	$effect(() => {
 		const t = tab;
-		const s = status;
 		untrack(() => {
 			const url = new URL(page.url.href);
 			url.searchParams.set('tab', t);
-			if (t === 'files' && s) url.searchParams.set('status', s);
-			else url.searchParams.delete('status');
 			if (url.search !== page.url.search)
 				void goto(url, { state: page.state, shallow: true, replace: true });
 		});
@@ -63,12 +57,6 @@
 		800
 	);
 	onDestroy(() => off('job', onJob));
-
-	async function changed() {
-		resolving = null;
-		version++;
-		await invalidateAll();
-	}
 </script>
 
 <svelte:head><title>{root.name || root.path} · Library · Settings · kobbler</title></svelte:head>
@@ -82,20 +70,12 @@
 			<OverviewTab
 				{root}
 				onfilter={(s) => {
-					status = s;
+					filter = filterForStatus(s);
 					tab = 'files';
 				}}
 			/>
 		{:else if tab === 'files'}
-			<FilesTab
-				{root}
-				counts={data.counts}
-				bind:status
-				{version}
-				oninfo={(id) => (info = id)}
-				onresolve={(ids, label) => (resolving = { ids, label })}
-				onreassign={(ids, label) => (resolving = { ids, label })}
-			/>
+			<FilesTab {root} {filter} {version} />
 		{:else if tab === 'sort'}
 			<SortTab {root} onchanged={(n) => (toSort = n)} />
 		{:else}
@@ -103,26 +83,6 @@
 		{/if}
 	</div>
 </div>
-
-{#if info}
-	<FileInfoDialog
-		fileId={info}
-		onclose={() => (info = null)}
-		onresolve={(f) => {
-			info = null;
-			resolving = { ids: [f.id], label: f.file_name };
-		}}
-	/>
-{/if}
-{#if resolving}
-	<SortIdentify
-		{root}
-		fileIds={resolving.ids}
-		label={resolving.label}
-		onclose={() => (resolving = null)}
-		ondone={changed}
-	/>
-{/if}
 
 <style>
 	.root {

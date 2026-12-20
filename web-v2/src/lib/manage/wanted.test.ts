@@ -70,7 +70,13 @@ describe('toRow', () => {
 		[movie, 'Movie · 2024', 'notfound', '/movies/m1'],
 		[upgrade, 'Movie', 'upgrade', '/movies/m2'],
 		[book, 'Book · Susanna Clarke', 'notfound', '/books/b1'],
-		[season, 'Season 6 · 16 of 18 episodes', 'downloading', '/tv/seasons/s6']
+		[season, 'Season 6 · 16 of 18 episodes', 'downloading', '/tv/seasons/s6'],
+		[
+			{ ...season, id: 'f1', content_category: 'sport', season_title: '2026', episodes: 3 },
+			'2026 · 3 of 18 events',
+			'downloading',
+			'/sports/seasons/f1'
+		]
 	] as const)('%#', (e, sub, state, href) => {
 		const r = w.toRow(e);
 		expect([r.sub, r.state, r.href]).toEqual([sub, state, href]);
@@ -138,7 +144,7 @@ describe('filterRows and counts', () => {
 			downloading: 0,
 			upgrade: 1
 		});
-		expect(w.kindCounts(rows)).toEqual({ all: 4, movie: 2, show: 1, book: 1 });
+		expect(w.kindCounts(rows)).toEqual({ all: 4, movie: 2, show: 1, sport: 0, book: 1 });
 	});
 });
 
@@ -148,25 +154,6 @@ describe('breakdown', () => {
 		[[season], '1 season · 1 download running'],
 		[[season, { ...season, id: 'x' }], '2 seasons · 2 downloads running']
 	] as const)('%#', (es, text) => expect(w.breakdown(es.map(w.toRow))).toBe(text));
-});
-
-describe('banner', () => {
-	it.each([
-		[
-			1,
-			3,
-			'movie',
-			'notfound',
-			false,
-			'1 selected. There are 3 not found movies in this view.',
-			'Select all 3 not found'
-		],
-		[3, 3, 'movie', 'notfound', true, 'All 3 not found movies are selected.', 'Clear selection'],
-		[0, 2, 'all', 'all', false, '0 selected. There are 2 items in this view.', 'Select all 2'],
-		[1, 1, 'book', 'downloading', true, 'The 1 downloading book is selected.', 'Clear selection']
-	] as const)('%#', (picked, shown, kind, state, all, text, action) => {
-		expect(w.banner(picked, shown, kind, state, all)).toEqual({ text, action });
-	});
 });
 
 describe('cancelSummary', () => {

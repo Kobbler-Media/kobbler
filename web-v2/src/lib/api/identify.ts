@@ -3,8 +3,8 @@
 
 import { buildQueryString, request } from './client.js';
 
-export type IdentifyDomain = 'video' | 'books';
-export type IdentifyKind = 'movie' | 'tv' | 'book' | 'audiobook';
+export type IdentifyDomain = 'video' | 'books' | 'sports';
+export type IdentifyKind = 'movie' | 'tv' | 'book' | 'audiobook' | 'league';
 
 export interface IdentifyProvider {
 	id: string;

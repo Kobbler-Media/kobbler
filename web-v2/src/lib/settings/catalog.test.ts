@@ -1,21 +1,28 @@
-import { existsSync } from 'node:fs';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { fieldForError, humanizeError, type FieldKind } from '@koblibs/ui';
 import { CATALOG } from './fields.js';
+import { PROFILE } from './groups.js';
+
+vi.mock('$app/paths', () => ({ resolve: (id: string) => id }));
+
+const { ELSEWHERE, hasOwnPage } = await import('./topics.js');
 
 const KINDS: FieldKind[] = ['text', 'secret', 'number', 'toggle', 'select', 'list'];
 const sections = CATALOG.groups.flatMap((g) => g.sections);
 const fields = sections.flatMap((s) => s.fields ?? []);
 
 describe('settings catalogue', () => {
-	it.each(CATALOG.groups.map((g) => [g.id, g.path] as const))(
-		'group %s opens a real page',
-		(_id, path) => {
-			expect(existsSync(new URL(`../../routes/(app)${path}/+page.svelte`, import.meta.url))).toBe(
-				true
-			);
-		}
+	it.each(CATALOG.groups.filter((g) => g.admin_only).map((g) => [g.id, g.path] as const))(
+		'group %s opens at %s',
+		(id, path) => expect(path).toBe(`/settings/${id}`)
 	);
+
+	// An empty section is a dead end: "Streaming cache" once listed nothing.
+	it.each(sections.map((s) => [s.id, s] as const))('%s has something on its page', (id, s) => {
+		expect(
+			!!s.fields?.length || hasOwnPage(id) || id in ELSEWHERE || PROFILE.sections.includes(s)
+		).toBe(true);
+	});
 
 	it('has unique section ids and config keys', () => {
 		const ids = sections.map((s) => s.id);

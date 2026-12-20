@@ -1,14 +1,8 @@
 // Audiobook API · Audiobook Chapter Management · Transcription & Text Search · Read-Along · Audiobook Bookmarks
 // Ported from the old web's src/lib/api/client.ts.
 
-import { ApiError, apiFetch, buildQueryString, request } from './client.js';
-import type {
-	Book,
-	PaginatedResponse,
-	PlaybackLoudness,
-	TranscriptBacklog,
-	UnifiedChapter
-} from './types.js';
+import { ApiError, apiFetch, request } from './client.js';
+import type { PlaybackLoudness, TranscriptBacklog, UnifiedChapter } from './types.js';
 import type { TtsStatus } from './voices.js';
 
 export function getAudioStreamUrl(bookId: string, fileId: string): string {
@@ -104,17 +98,6 @@ export async function updateAudiobookDetails(
 		method: 'PATCH',
 		body: JSON.stringify(patch)
 	});
-}
-
-export async function listAudiobooks(options: {
-	cursor?: string;
-	limit?: number;
-	search?: string;
-	sort?: 'title' | 'created_at';
-}): Promise<PaginatedResponse<Book>> {
-	return request(
-		`/api/v1/library/books${buildQueryString({ ...options, format: 'audiobook', in_library: true })}`
-	);
 }
 
 // Audiobook Chapter Management

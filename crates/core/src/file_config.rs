@@ -38,26 +38,14 @@ pub struct FileConfig {
     pub default_page_size: i64,
     #[serde(default = "default_max_page_size")]
     pub max_page_size: i64,
-    #[serde(default = "default_entitlement_mode")]
-    pub default_entitlement_mode: String,
     #[serde(default)]
     pub enrichment_enabled: bool,
-    #[serde(default)]
-    pub watcher_enabled: bool,
-    #[serde(default = "default_watcher_scan_interval")]
-    pub watcher_scan_interval_seconds: i32,
     #[serde(default = "default_media_root_scan_interval")]
     pub media_root_scan_interval_seconds: i32,
-    #[serde(default = "default_true")]
-    pub metadata_providers_enabled: bool,
     #[serde(default)]
     pub book_title_suggestions_enabled: bool,
-    #[serde(default = "default_metadata_cache_days")]
-    pub metadata_cache_days: i32,
     #[serde(default)]
     pub rewrite_kobo_urls: bool,
-    #[serde(default)]
-    pub wanted_default_provider: Option<String>,
     #[serde(default)]
     pub wanted_min_score: Option<f64>,
     #[serde(default)]
@@ -100,10 +88,6 @@ pub struct FileConfig {
     pub chat_llm_thinking: Option<String>,
 
     // Conversion tool paths (optional - defaults to searching PATH).
-    // EPUB→KEPUB and EPUB/MOBI/AZW3→EPUB are handled in-process via kob-ebook;
-    // ebook-convert (Calibre) is only the long-tail fallback for PDF/FB2/etc.
-    #[serde(default)]
-    pub ebook_convert_path: Option<String>,
     #[serde(default)]
     pub ebook_meta_path: Option<String>,
 
@@ -125,6 +109,10 @@ pub struct FileConfig {
     pub transcode_cache_dir: Option<String>,
     #[serde(default)]
     pub debrid_cache_dir: Option<String>,
+    #[serde(default = "default_debrid_cache_ttl_secs")]
+    pub debrid_cache_ttl_secs: i64,
+    #[serde(default = "default_debrid_cache_max_bytes")]
+    pub debrid_cache_max_bytes: i64,
     #[serde(default)]
     pub cache_dir: Option<String>,
     #[serde(default = "default_preferred_language")]
@@ -197,16 +185,12 @@ pub struct FileConfig {
     pub iptv_health_check_enabled: bool,
 
     // Live TV (HDHomeRun tuner) configuration
-    #[serde(default = "default_livetv_guide_source")]
-    pub livetv_guide_source: String,
     #[serde(default = "default_livetv_buffer_policy")]
     pub livetv_buffer_policy: String,
     #[serde(default = "default_livetv_buffer_cap_hours")]
     pub livetv_buffer_cap_hours: i64,
     #[serde(default = "default_true")]
     pub livetv_buffer_thumbnails: bool,
-    #[serde(default = "default_livetv_clash_policy")]
-    pub livetv_clash_policy: String,
     #[serde(default = "default_livetv_ad_posture")]
     pub livetv_ad_posture: String,
     #[serde(default = "default_livetv_ad_disable_genres")]
@@ -280,21 +264,20 @@ fn default_page_size() -> i64 {
 fn default_max_page_size() -> i64 {
     200
 }
-fn default_entitlement_mode() -> String {
-    "all_devices".to_string()
-}
-fn default_watcher_scan_interval() -> i32 {
-    60
-}
 fn default_media_root_scan_interval() -> i32 {
     1800
-}
-fn default_metadata_cache_days() -> i32 {
-    30
 }
 fn default_transcript_mode() -> String {
     "off".to_string()
 }
+fn default_debrid_cache_ttl_secs() -> i64 {
+    RuntimeConfig::default().debrid_cache_ttl_secs
+}
+
+fn default_debrid_cache_max_bytes() -> i64 {
+    RuntimeConfig::default().debrid_cache_max_bytes
+}
+
 fn default_preferred_language() -> String {
     "english".to_string()
 }
@@ -316,17 +299,11 @@ fn default_semantic_search_ratio() -> f64 {
 fn default_discover_region() -> String {
     "US".to_string()
 }
-fn default_livetv_guide_source() -> String {
-    "tuner".to_string()
-}
 fn default_livetv_buffer_policy() -> String {
     "tune_in".to_string()
 }
 fn default_livetv_buffer_cap_hours() -> i64 {
     3
-}
-fn default_livetv_clash_policy() -> String {
-    "keep_playing".to_string()
 }
 fn default_livetv_ad_posture() -> String {
     "shade".to_string()
@@ -351,16 +328,10 @@ impl Default for FileConfig {
             activity_limit: default_activity_limit(),
             default_page_size: default_page_size(),
             max_page_size: default_max_page_size(),
-            default_entitlement_mode: default_entitlement_mode(),
             enrichment_enabled: false,
-            watcher_enabled: false,
-            watcher_scan_interval_seconds: default_watcher_scan_interval(),
             media_root_scan_interval_seconds: default_media_root_scan_interval(),
-            metadata_providers_enabled: true,
             book_title_suggestions_enabled: false,
-            metadata_cache_days: default_metadata_cache_days(),
             rewrite_kobo_urls: false,
-            wanted_default_provider: None,
             wanted_min_score: None,
             kobload_base_url: None,
             kobload_api_key: None,
@@ -378,7 +349,6 @@ impl Default for FileConfig {
             chat_llm_api_key: None,
             chat_llm_model: None,
             chat_llm_thinking: None,
-            ebook_convert_path: None,
             ebook_meta_path: None,
             sonarr_url: None,
             sonarr_api_key: None,
@@ -387,6 +357,8 @@ impl Default for FileConfig {
             video_storage_root: None,
             transcode_cache_dir: None,
             debrid_cache_dir: None,
+            debrid_cache_ttl_secs: default_debrid_cache_ttl_secs(),
+            debrid_cache_max_bytes: default_debrid_cache_max_bytes(),
             cache_dir: None,
             preferred_audio_language: default_preferred_language(),
             preferred_subtitle_language: default_preferred_language(),
@@ -409,11 +381,9 @@ impl Default for FileConfig {
             iptv_language_filter: default_iptv_language_filter(),
             iptv_auto_create_channels: true,
             iptv_health_check_enabled: true,
-            livetv_guide_source: default_livetv_guide_source(),
             livetv_buffer_policy: default_livetv_buffer_policy(),
             livetv_buffer_cap_hours: default_livetv_buffer_cap_hours(),
             livetv_buffer_thumbnails: true,
-            livetv_clash_policy: default_livetv_clash_policy(),
             livetv_ad_posture: default_livetv_ad_posture(),
             livetv_ad_disable_genres: default_livetv_ad_disable_genres(),
             livetv_ad_train_from_corrections: true,
@@ -502,22 +472,21 @@ impl FileConfig {
                     doc["activity_limit"] = toml_edit::value(self.activity_limit);
                     doc["default_page_size"] = toml_edit::value(self.default_page_size);
                     doc["max_page_size"] = toml_edit::value(self.max_page_size);
-                    doc["default_entitlement_mode"] =
-                        toml_edit::value(&self.default_entitlement_mode);
                     doc["enrichment_enabled"] = toml_edit::value(self.enrichment_enabled);
-                    doc["watcher_enabled"] = toml_edit::value(self.watcher_enabled);
-                    doc["watcher_scan_interval_seconds"] =
-                        toml_edit::value(self.watcher_scan_interval_seconds as i64);
                     doc["media_root_scan_interval_seconds"] =
                         toml_edit::value(self.media_root_scan_interval_seconds as i64);
-                    doc["metadata_providers_enabled"] =
-                        toml_edit::value(self.metadata_providers_enabled);
                     doc["book_title_suggestions_enabled"] =
                         toml_edit::value(self.book_title_suggestions_enabled);
-                    doc["metadata_cache_days"] = toml_edit::value(self.metadata_cache_days as i64);
                     doc["rewrite_kobo_urls"] = toml_edit::value(self.rewrite_kobo_urls);
-                    doc["wanted_default_provider"] =
-                        toml_edit::value(self.wanted_default_provider.as_deref().unwrap_or(""));
+                    doc.remove("watcher_enabled");
+                    doc.remove("watcher_scan_interval_seconds");
+                    doc.remove("metadata_providers_enabled");
+                    doc.remove("metadata_cache_days");
+                    doc.remove("default_entitlement_mode");
+                    doc.remove("wanted_default_provider");
+                    doc.remove("livetv_guide_source");
+                    doc.remove("livetv_clash_policy");
+                    doc.remove("ebook_convert_path");
                     doc.remove("wanted_kobload_profile_type_ids");
                     doc.remove("wanted_kobload_profile_types");
                     doc.remove("wanted_kobload_profile_type");
@@ -554,8 +523,6 @@ impl FileConfig {
                         toml_edit::value(self.chat_llm_model.as_deref().unwrap_or(""));
                     doc["chat_llm_thinking"] =
                         toml_edit::value(self.chat_llm_thinking.as_deref().unwrap_or(""));
-                    doc["ebook_convert_path"] =
-                        toml_edit::value(self.ebook_convert_path.as_deref().unwrap_or(""));
                     doc["ebook_meta_path"] =
                         toml_edit::value(self.ebook_meta_path.as_deref().unwrap_or(""));
                     doc["sonarr_url"] = toml_edit::value(self.sonarr_url.as_deref().unwrap_or(""));
@@ -573,6 +540,8 @@ impl FileConfig {
                     if let Some(ref dir) = self.debrid_cache_dir {
                         doc["debrid_cache_dir"] = toml_edit::value(dir);
                     }
+                    doc["debrid_cache_ttl_secs"] = toml_edit::value(self.debrid_cache_ttl_secs);
+                    doc["debrid_cache_max_bytes"] = toml_edit::value(self.debrid_cache_max_bytes);
                     doc["cache_dir"] = toml_edit::value(self.cache_dir.as_deref().unwrap_or(""));
                     doc["preferred_audio_language"] =
                         toml_edit::value(&self.preferred_audio_language);
@@ -633,12 +602,10 @@ impl FileConfig {
                         toml_edit::value(self.iptv_health_check_enabled);
 
                     // Live TV configuration
-                    doc["livetv_guide_source"] = toml_edit::value(&self.livetv_guide_source);
                     doc["livetv_buffer_policy"] = toml_edit::value(&self.livetv_buffer_policy);
                     doc["livetv_buffer_cap_hours"] = toml_edit::value(self.livetv_buffer_cap_hours);
                     doc["livetv_buffer_thumbnails"] =
                         toml_edit::value(self.livetv_buffer_thumbnails);
-                    doc["livetv_clash_policy"] = toml_edit::value(&self.livetv_clash_policy);
                     doc["livetv_ad_posture"] = toml_edit::value(&self.livetv_ad_posture);
                     let mut genre_arr = toml_edit::Array::new();
                     for g in &self.livetv_ad_disable_genres {
@@ -747,11 +714,6 @@ impl FileConfig {
         output.push_str(
             "# =============================================================================\n\n",
         );
-        output.push_str("# Default metadata provider for Wanted searches (optional)\n");
-        output.push_str(&format!(
-            "wanted_default_provider = {:?}\n",
-            self.wanted_default_provider.as_deref().unwrap_or("")
-        ));
         output.push_str(
             "# Minimum score for fuzzy matching in watch patterns (0.0-1.0, default 0.65)\n",
         );
@@ -842,22 +804,6 @@ impl FileConfig {
         output.push_str(&format!("default_page_size = {}\n", self.default_page_size));
         output.push_str(&format!("max_page_size = {}\n\n", self.max_page_size));
 
-        // Book Entitlements section
-        output.push_str(
-            "# =============================================================================\n",
-        );
-        output.push_str("# Book Entitlements\n");
-        output.push_str(
-            "# =============================================================================\n\n",
-        );
-        output.push_str("# Default entitlement mode for new books\n");
-        output.push_str("#   all_devices - New books are available to all devices (recommended)\n");
-        output.push_str("#   none        - New books must be manually assigned to devices\n");
-        output.push_str(&format!(
-            "default_entitlement_mode = {:?}\n\n",
-            self.default_entitlement_mode
-        ));
-
         // Media Enrichment section
         output.push_str(
             "# =============================================================================\n",
@@ -872,22 +818,14 @@ impl FileConfig {
             self.enrichment_enabled
         ));
 
-        // Directory Watcher section
+        // Media Folder Scans section
         output.push_str(
             "# =============================================================================\n",
         );
-        output.push_str("# Directory Watcher\n");
+        output.push_str("# Media Folder Scans\n");
         output.push_str(
             "# =============================================================================\n\n",
         );
-        output.push_str("# Enable automatic directory watching for new books\n");
-        output.push_str(&format!("watcher_enabled = {}\n\n", self.watcher_enabled));
-        output.push_str("# Interval for directory scanning in seconds\n");
-        output.push_str("# (used as fallback when filesystem events aren't available)\n");
-        output.push_str(&format!(
-            "watcher_scan_interval_seconds = {}\n\n",
-            self.watcher_scan_interval_seconds
-        ));
         output.push_str(
             "# Default interval (seconds) between periodic media-root filesystem scans.\n",
         );
@@ -906,23 +844,12 @@ impl FileConfig {
         output.push_str(
             "# =============================================================================\n\n",
         );
-        output.push_str("# Enable automatic metadata lookups from external providers\n");
-        output.push_str("# (OpenLibrary, Google Books, Hardcover)\n");
-        output.push_str(&format!(
-            "metadata_providers_enabled = {}\n\n",
-            self.metadata_providers_enabled
-        ));
         output.push_str("# Suggest the 100,000 most-read Hardcover books while typing a search.\n");
         output
             .push_str("# Needs a Hardcover API key; fetched weekly, off-peak, in ~100 requests.\n");
         output.push_str(&format!(
             "book_title_suggestions_enabled = {}\n\n",
             self.book_title_suggestions_enabled
-        ));
-        output.push_str("# Number of days to cache metadata lookup results\n");
-        output.push_str(&format!(
-            "metadata_cache_days = {}\n\n",
-            self.metadata_cache_days
         ));
 
         // URL Rewriting section
@@ -1037,16 +964,7 @@ impl FileConfig {
         output.push_str(
             "# =============================================================================\n\n",
         );
-        output.push_str("# Paths to conversion tools (leave empty to search PATH).\n");
-        output.push_str("# EPUB/MOBI/AZW3 -> EPUB and EPUB -> KEPUB are now in-process via\n");
-        output.push_str("# kob-ebook (boko + native kepubifier); ebook-convert is only the\n");
-        output.push_str("# fallback for PDF/FB2/RTF/TXT/HTML/DOCX/LIT/PDB.\n");
-        output.push_str("# ebook-convert: Format conversion (Calibre)\n");
-        output.push_str(&format!(
-            "ebook_convert_path = {:?}\n",
-            self.ebook_convert_path.as_deref().unwrap_or("")
-        ));
-        output.push_str("# ebook-meta: Metadata extraction (Calibre)\n");
+        output.push_str("# ebook-meta: Metadata extraction (Calibre). Empty searches PATH.\n");
         output.push_str(&format!(
             "ebook_meta_path = {:?}\n",
             self.ebook_meta_path.as_deref().unwrap_or("")
@@ -1109,6 +1027,11 @@ impl FileConfig {
         output.push_str(&format!(
             "transcode_cache_dir = {:?}\n",
             self.transcode_cache_dir.as_deref().unwrap_or("")
+        ));
+        output.push_str("# How long, and how many bytes of, played streams are kept\n");
+        output.push_str(&format!(
+            "debrid_cache_ttl_secs = {}\ndebrid_cache_max_bytes = {}\n",
+            self.debrid_cache_ttl_secs, self.debrid_cache_max_bytes
         ));
         output.push_str(
             "# General-purpose cache directory (skip detection, etc). Leave empty for {storage_root}/cache\n",
@@ -1216,13 +1139,6 @@ impl FileConfig {
 
     /// Convert to RuntimeConfig.
     pub fn to_runtime_config(&self) -> RuntimeConfig {
-        let wanted_default_provider = self.wanted_default_provider.as_ref().and_then(|val| {
-            if val.is_empty() {
-                None
-            } else {
-                Some(val.clone())
-            }
-        });
         let kobload_base_url = self.kobload_base_url.as_ref().and_then(|val| {
             if val.is_empty() {
                 None
@@ -1277,16 +1193,10 @@ impl FileConfig {
             activity_limit: self.activity_limit,
             default_page_size: self.default_page_size,
             max_page_size: self.max_page_size,
-            default_entitlement_mode: self.default_entitlement_mode.clone(),
             enrichment_enabled: self.enrichment_enabled,
-            watcher_enabled: self.watcher_enabled,
-            watcher_scan_interval_seconds: self.watcher_scan_interval_seconds,
             media_root_scan_interval_seconds: self.media_root_scan_interval_seconds,
-            metadata_providers_enabled: self.metadata_providers_enabled,
             book_title_suggestions_enabled: self.book_title_suggestions_enabled,
-            metadata_cache_days: self.metadata_cache_days,
             rewrite_kobo_urls: self.rewrite_kobo_urls,
-            wanted_default_provider,
             wanted_min_score: self.wanted_min_score,
             kobload_base_url,
             kobload_api_key,
@@ -1352,7 +1262,6 @@ impl FileConfig {
                     Some(val.clone())
                 }
             }),
-            ebook_convert_path: self.ebook_convert_path.clone(),
             ebook_meta_path: self.ebook_meta_path.clone(),
             sonarr_url: self.sonarr_url.as_ref().and_then(|val| {
                 if val.is_empty() {
@@ -1457,11 +1366,9 @@ impl FileConfig {
             iptv_language_filter: self.iptv_language_filter.clone(),
             iptv_auto_create_channels: self.iptv_auto_create_channels,
             iptv_health_check_enabled: self.iptv_health_check_enabled,
-            livetv_guide_source: self.livetv_guide_source.clone(),
             livetv_buffer_policy: self.livetv_buffer_policy.clone(),
             livetv_buffer_cap_hours: self.livetv_buffer_cap_hours,
             livetv_buffer_thumbnails: self.livetv_buffer_thumbnails,
-            livetv_clash_policy: self.livetv_clash_policy.clone(),
             livetv_ad_posture: self.livetv_ad_posture.clone(),
             livetv_ad_disable_genres: self.livetv_ad_disable_genres.clone(),
             livetv_ad_train_from_corrections: self.livetv_ad_train_from_corrections,
@@ -1481,8 +1388,8 @@ impl FileConfig {
                 if map.is_empty() { None } else { Some(map) }
             },
             debrid_cache_dir: self.debrid_cache_dir.clone(),
-            debrid_cache_ttl_secs: 7 * 24 * 3600,
-            debrid_cache_max_bytes: 50 * 1024 * 1024 * 1024,
+            debrid_cache_ttl_secs: self.debrid_cache_ttl_secs,
+            debrid_cache_max_bytes: self.debrid_cache_max_bytes,
             preferred_audio_language: self.preferred_audio_language.clone(),
             preferred_subtitle_language: self.preferred_subtitle_language.clone(),
             mkv_cue_trim_enabled: self.mkv_cue_trim_enabled,
@@ -1507,16 +1414,10 @@ impl FileConfig {
             activity_limit: config.activity_limit,
             default_page_size: config.default_page_size,
             max_page_size: config.max_page_size,
-            default_entitlement_mode: config.default_entitlement_mode.clone(),
             enrichment_enabled: config.enrichment_enabled,
-            watcher_enabled: config.watcher_enabled,
-            watcher_scan_interval_seconds: config.watcher_scan_interval_seconds,
             media_root_scan_interval_seconds: config.media_root_scan_interval_seconds,
-            metadata_providers_enabled: config.metadata_providers_enabled,
             book_title_suggestions_enabled: config.book_title_suggestions_enabled,
-            metadata_cache_days: config.metadata_cache_days,
             rewrite_kobo_urls: config.rewrite_kobo_urls,
-            wanted_default_provider: config.wanted_default_provider.clone(),
             wanted_min_score: config.wanted_min_score,
             kobload_base_url: config.kobload_base_url.clone(),
             kobload_api_key: config.kobload_api_key.clone(),
@@ -1534,7 +1435,6 @@ impl FileConfig {
             chat_llm_api_key: config.chat_llm_api_key.clone(),
             chat_llm_model: config.chat_llm_model.clone(),
             chat_llm_thinking: config.chat_llm_thinking.clone(),
-            ebook_convert_path: config.ebook_convert_path.clone(),
             ebook_meta_path: config.ebook_meta_path.clone(),
             sonarr_url: config.sonarr_url.clone(),
             sonarr_api_key: config.sonarr_api_key.clone(),
@@ -1543,6 +1443,8 @@ impl FileConfig {
             video_storage_root: config.video_storage_root.clone(),
             transcode_cache_dir: config.transcode_cache_dir.clone(),
             debrid_cache_dir: config.debrid_cache_dir.clone(),
+            debrid_cache_ttl_secs: config.debrid_cache_ttl_secs,
+            debrid_cache_max_bytes: config.debrid_cache_max_bytes,
             cache_dir: config.cache_dir.clone(),
             preferred_audio_language: config.preferred_audio_language.clone(),
             preferred_subtitle_language: config.preferred_subtitle_language.clone(),
@@ -1568,11 +1470,9 @@ impl FileConfig {
             iptv_language_filter: config.iptv_language_filter.clone(),
             iptv_auto_create_channels: config.iptv_auto_create_channels,
             iptv_health_check_enabled: config.iptv_health_check_enabled,
-            livetv_guide_source: config.livetv_guide_source.clone(),
             livetv_buffer_policy: config.livetv_buffer_policy.clone(),
             livetv_buffer_cap_hours: config.livetv_buffer_cap_hours,
             livetv_buffer_thumbnails: config.livetv_buffer_thumbnails,
-            livetv_clash_policy: config.livetv_clash_policy.clone(),
             livetv_ad_posture: config.livetv_ad_posture.clone(),
             livetv_ad_disable_genres: config.livetv_ad_disable_genres.clone(),
             livetv_ad_train_from_corrections: config.livetv_ad_train_from_corrections,
@@ -1642,6 +1542,48 @@ mod tests {
         assert_eq!(loaded.public_proxy_url, "https://example.com/kobo");
         assert_eq!(loaded.kobo_mode, "local");
         assert!(!loaded.proxy_logging_enabled);
+    }
+
+    #[test]
+    fn saving_drops_retired_settings() {
+        let temp_dir = TempDir::new().unwrap();
+        let path = temp_dir.path().join("kobbler.toml");
+        let path = path.to_str().unwrap();
+        std::fs::write(
+            path,
+            "activity_limit = 7\nwatcher_enabled = false\nlivetv_clash_policy = \"ask\"\n",
+        )
+        .unwrap();
+
+        let loaded = FileConfig::load(path).unwrap();
+        loaded.save(path).unwrap();
+        let saved = std::fs::read_to_string(path).unwrap();
+        assert!(saved.contains("activity_limit = 7"));
+        assert!(!saved.contains("watcher_enabled"));
+        assert!(!saved.contains("livetv_clash_policy"));
+    }
+
+    #[test]
+    fn the_streaming_cache_limits_survive_a_restart() {
+        let temp_dir = TempDir::new().unwrap();
+        let path = temp_dir.path().join("kobbler.toml");
+        let path = path.to_str().unwrap();
+        let chosen = RuntimeConfig {
+            debrid_cache_ttl_secs: 3600,
+            debrid_cache_max_bytes: 1024,
+            ..Default::default()
+        };
+
+        FileConfig::from_runtime_config(&chosen).save(path).unwrap();
+        let reloaded = FileConfig::load(path).unwrap().to_runtime_config();
+        assert_eq!(reloaded.debrid_cache_ttl_secs, 3600);
+        assert_eq!(reloaded.debrid_cache_max_bytes, 1024);
+
+        std::fs::write(path, "kobo_mode = \"local\"\n").unwrap();
+        let unset = FileConfig::load(path).unwrap().to_runtime_config();
+        let default = RuntimeConfig::default();
+        assert_eq!(unset.debrid_cache_ttl_secs, default.debrid_cache_ttl_secs);
+        assert_eq!(unset.debrid_cache_max_bytes, default.debrid_cache_max_bytes);
     }
 
     #[test]

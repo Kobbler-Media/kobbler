@@ -4,10 +4,11 @@ vi.mock('$app/paths', () => ({
 	resolve: (id: string, params: Record<string, string> = {}) =>
 		id.replace(/\[(\w+)\]/g, (_, k) => params[k])
 }));
-const { watchlistRails } = await import('./watchlist.js');
+const { upcomingTiles, watchlistTiles } = await import('./watchlist.js');
+import type { UpcomingItem } from '#lib/api/discover.js';
 import type { WatchlistEntry } from '#lib/api/tv.js';
 
-const e = (media_type: 'movie' | 'show', id: string, added_at: string): WatchlistEntry => ({
+const entry = (media_type: 'movie' | 'show', id: string, added_at: string): WatchlistEntry => ({
 	media_type,
 	media_id: id,
 	title: id,
@@ -17,24 +18,63 @@ const e = (media_type: 'movie' | 'show', id: string, added_at: string): Watchlis
 	added_at
 });
 
-describe('watchlistRails', () => {
-	it('splits by type, newest first, and maps v1 links', () => {
-		const rails = watchlistRails([
-			e('movie', 'a', '2026-12-01'),
-			e('show', 's', '2026-12-02'),
-			e('movie', 'b', '2026-12-03')
+describe('watchlistTiles', () => {
+	it('mixes movies and shows, newest first, and maps v1 links', () => {
+		const tiles = watchlistTiles([
+			entry('movie', 'a', '2026-12-01'),
+			entry('show', 's', '2026-12-02'),
+			entry('movie', 'b', '2026-12-03'),
+			{ ...entry('show', 'l', '2026-11-01'), link: '/sports/l' }
+		]).map((x) => x.tile);
+		expect(tiles.map((t) => [t.key, t.href, t.meta])).toEqual([
+			['movie:b', '/movies/b', '2023'],
+			['show:s', '/tv/s', 'TV show'],
+			['movie:a', '/movies/a', '2023'],
+			['show:l', '/sports/l', 'Sports league']
 		]);
-		expect(rails.map((r) => r.title)).toEqual(['Movies', 'TV shows']);
-		expect(rails[0].items.map((i) => i.tile.key)).toEqual(['movie:b', 'movie:a']);
-		expect(rails[0].items[0].tile).toMatchObject({
-			href: '/movies/b',
-			poster: '/img/b',
-			meta: '2023'
-		});
-		expect(rails[1].items[0].tile.href).toBe('/tv/s');
 	});
-	it('leaves out empty types', () => {
-		expect(watchlistRails([e('show', 's', '2026-12-02')]).map((r) => r.type)).toEqual(['show']);
-		expect(watchlistRails([])).toEqual([]);
+});
+
+describe('upcomingTiles', () => {
+	const item = (over: Partial<UpcomingItem>): UpcomingItem => ({
+		media_type: 'tv',
+		id: 'e1',
+		show_id: 's1',
+		title: 'Show',
+		subtitle: 'S02E05 - Five',
+		image_url: null,
+		backdrop_url: null,
+		logo_url: null,
+		date: '2026-12-21',
+		link: '/tv/episodes/e1',
+		reason: 'watching',
+		...over
+	});
+	it.each([
+		[item({}), 'Tomorrow', 'S2 E5 · Five', '/tv/episodes/e1', 'episode'],
+		[
+			item({
+				media_type: 'movie',
+				id: 'm1',
+				subtitle: '2027',
+				date: '2027-03-02',
+				link: '/movies/m1'
+			}),
+			'2 Mar 2027',
+			'2027',
+			'/movies/m1',
+			'movie'
+		],
+		[
+			item({ media_type: 'sport', subtitle: '2026 Monaco GP', link: '/sports/events/e1' }),
+			'Tomorrow',
+			'2026 Monaco GP',
+			'/sports/events/e1',
+			'event'
+		]
+	])('%#', (i, tag, meta, href, kind) => {
+		const [{ tile, target }] = upcomingTiles([i], '2026-12-20');
+		expect(tile).toMatchObject({ tag, meta, href });
+		expect(target).toEqual({ kind: 'up-next', media_type: kind, media_id: i.id });
 	});
 });

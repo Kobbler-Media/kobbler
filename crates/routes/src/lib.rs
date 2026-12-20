@@ -2,6 +2,7 @@ pub mod admin;
 pub mod discover_art;
 pub mod events;
 pub mod health;
+pub mod image_cache;
 pub mod jobs;
 pub mod jobs_concurrency;
 pub mod kids_guard;

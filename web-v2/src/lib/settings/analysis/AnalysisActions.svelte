@@ -4,7 +4,7 @@
 		runIntegrityCheck,
 		triggerEnrichmentBackfill
 	} from '#lib/api/search.js';
-	import { ActionRow, advanced, SettingRow } from '@koblibs/ui';
+	import { ActionRow, SettingRow } from '@koblibs/ui';
 	import {
 		BACKFILL_SCOPES,
 		DETECT_SCOPES,
@@ -21,11 +21,9 @@
 	let backfillScope = $state<BackfillScope>('all');
 	let detectScope = $state<DetectScope>('all');
 
-	const withJob = (line: string, jobId: string) => (advanced.on ? `${line} Job ${jobId}.` : line);
-
 	async function backfill() {
-		const r = await triggerEnrichmentBackfill({ mediaType: scopeParam(backfillScope) });
-		return withJob(backfillResult(backfillScope), r.job_id);
+		await triggerEnrichmentBackfill({ mediaType: scopeParam(backfillScope) });
+		return backfillResult(backfillScope);
 	}
 
 	async function detect(force: boolean) {
@@ -33,11 +31,8 @@
 	}
 
 	async function integrity() {
-		const r = await runIntegrityCheck({ stampOnly: false });
-		return withJob(
-			'Integrity check queued. Its findings are listed with the job when it finishes.',
-			r.job_id
-		);
+		await runIntegrityCheck({ stampOnly: false });
+		return 'Integrity check queued. Its findings are listed with the job when it finishes.';
 	}
 </script>
 

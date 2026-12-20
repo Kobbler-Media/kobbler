@@ -58,8 +58,8 @@
 		}
 	}
 
-	async function saveName(e: SubmitEvent) {
-		e.preventDefault();
+	async function saveName() {
+		if (name.trim() === (auth.me?.display_name ?? '')) return;
 		busy = true;
 		nameError = '';
 		try {
@@ -67,7 +67,8 @@
 			await auth.refresh();
 			toasts.show(name.trim() ? 'Name saved' : 'Name cleared');
 		} catch (err) {
-			nameError = errorText(err, 'Could not save.');
+			nameError = errorText(err, 'Could not save your name, so it was put back.');
+			name = auth.me?.display_name ?? '';
 		} finally {
 			busy = false;
 		}
@@ -76,7 +77,7 @@
 
 <div class="acct">
 	<div class="pic">
-		<Avatar name={auth.name} src={auth.me?.avatar_url} size={96} />
+		<Avatar name={auth.name} src={auth.me?.avatar_url} size={72} />
 		<div class="btns">
 			<button class="btn btn-quiet btn-sm" disabled={busy} onclick={() => input?.click()}>
 				{auth.me?.avatar_url ? 'Change picture' : 'Add a picture'}
@@ -98,26 +99,21 @@
 		/>
 		{#if avatarError}<p class="err" role="alert">{avatarError}</p>{/if}
 	</div>
-	<form onsubmit={saveName}>
+	<div class="who">
 		<label>
-			Display name <input
+			Name
+			<input
 				class="input"
 				bind:value={name}
 				maxlength="64"
 				placeholder={auth.me?.email.split('@')[0]}
+				onblur={saveName}
+				onkeydown={(e) => e.key === 'Enter' && e.currentTarget.blur()}
 			/>
 		</label>
 		{#if nameError}<p class="err" role="alert">{nameError}</p>{/if}
-		<button class="btn btn-quiet" disabled={busy || name.trim() === (auth.me?.display_name ?? '')}>
-			Save name
-		</button>
-		<dl>
-			<dt>Email</dt>
-			<dd>{auth.me?.email}</dd>
-			<dt>Role</dt>
-			<dd>{auth.roleLabel}</dd>
-		</dl>
-	</form>
+		<p class="muted">{auth.me?.email} · {auth.roleLabel}</p>
+	</div>
 </div>
 
 <style>
@@ -126,11 +122,6 @@
 		grid-template-columns: auto minmax(0, 1fr);
 		gap: 24px;
 		align-items: start;
-	}
-	@media (max-width: 559px) {
-		.acct {
-			grid-template-columns: 1fr;
-		}
 	}
 	.pic {
 		display: flex;
@@ -144,11 +135,11 @@
 		flex-wrap: wrap;
 		justify-content: center;
 	}
-	form {
+	.who {
 		display: flex;
 		flex-direction: column;
-		gap: 10px;
-		align-items: flex-start;
+		gap: 8px;
+		min-width: 0;
 	}
 	label {
 		display: flex;
@@ -158,18 +149,8 @@
 		font-size: var(--fs-sm);
 		color: var(--text-lo);
 	}
-	dl {
-		display: grid;
-		grid-template-columns: max-content 1fr;
-		gap: 4px 16px;
-		margin: 6px 0 0;
+	.muted {
 		font-size: var(--fs-sm);
-	}
-	dt {
-		color: var(--text-lo);
-	}
-	dd {
-		margin: 0;
 		overflow-wrap: anywhere;
 	}
 	.err {

@@ -58,6 +58,7 @@
 	import TopBar from './TopBar.svelte';
 	import TrackPanel from './TrackPanel.svelte';
 	import UpNext from './UpNext.svelte';
+	import IptvRecord from '#lib/livetv/player/IptvRecord.svelte';
 	import { bindStream } from './stream/bind.svelte.js';
 	import { streamSource } from './stream/create.js';
 	import StreamMenu from './stream/StreamMenu.svelte';
@@ -848,6 +849,11 @@
 				onAspect={() => prefs.cycleAspect()}
 				onFullscreen={toggleFs}
 			>
+				{#snippet extra()}
+					{#if live && req.source === 'iptv' && auth.canManage}<IptvRecord
+							channelId={req.id}
+						/>{/if}
+				{/snippet}
 				{#snippet settings()}
 					<SettingsMenu
 						rate={prefs.rate}

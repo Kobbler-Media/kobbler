@@ -1,5 +1,6 @@
 //! Shared types for library routes.
 
+use kobbler_db::repositories::books::BookListFilter;
 use kobbler_db::repositories::series::AuthorRef;
 use kobbler_db::repositories::shelf_items::ShelfRef;
 use serde::{Deserialize, Serialize};
@@ -33,6 +34,9 @@ pub struct PaginatedResponse<T> {
     pub prev_cursor: Option<String>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub total_count: Option<i64>,
+    /// How many rows of the filtered list come before `items`; set when `around` was asked.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub offset: Option<i64>,
 }
 
 // =============================================================================
@@ -47,7 +51,7 @@ pub struct ListBooksQuery {
     pub filter: Option<String>, // all | synced | pending (for entitlement status)
     /// Filter by in_library status. If None, show all books. If true, only library books. If false, only non-library books.
     pub in_library: Option<bool>,
-    /// Filter by want_status (e.g., "wanted", "pending", "queued", "downloading", "needs_review", "completed", "failed", "skipped")
+    /// Filter by want_status: a group ("active", "library_visible") or one status (e.g., "wanted", "pending", "queued", "downloading", "needs_review", "completed", "failed", "skipped")
     /// Prefix with ! to exclude (e.g., "!skipped" excludes skipped books)
     pub want_status: Option<String>,
     /// Center results around this book ID (for deep linking)
@@ -57,10 +61,9 @@ pub struct ListBooksQuery {
     pub around_before: Option<i64>,
     /// Pagination direction: "forward" (default) or "backward"
     pub direction: Option<String>,
-    /// Sort order: "title" (alphabetical, default), "created_at" (recent first), or a storage
-    /// order: "size", "file_date" or "watched" with "_desc" or "_asc", or several stacked with
-    /// commas. A storage order does
-    /// not apply to a search, which ranks by relevance, nor to "around", which needs a key.
+    /// Sort order: "title" (alphabetical, default), "created_at" (recent first), or any other
+    /// order `ListSort` knows, such as "size_desc,title". Those do not apply to a search, which
+    /// ranks by relevance, nor to "around", which needs a key.
     pub sort: Option<String>,
     /// Offset for search pagination (0-indexed). When searching, use this instead of cursor
     /// to page through MeiliSearch results. Each page should increment by limit.
@@ -72,6 +75,36 @@ pub struct ListBooksQuery {
     pub format: Option<String>,
     /// Filter to books with no media root (orphaned)
     pub orphaned: Option<bool>,
+    /// Filter by genre name
+    pub genre: Option<String>,
+}
+
+/// The filters of the books list, for the alphabet bar, facets and genres that go with it.
+#[derive(Deserialize)]
+pub struct BookFilterQuery {
+    /// Filter type (all | synced | pending)
+    pub filter: Option<String>,
+    /// Filter by in_library status
+    pub in_library: Option<bool>,
+    /// Filter by media format: "ebook" or "audiobook"
+    pub format: Option<String>,
+    /// One want status, or a group: "active", "library_visible"
+    pub want_status: Option<String>,
+    pub genre: Option<String>,
+}
+
+impl BookFilterQuery {
+    pub fn for_user(self, user_id: Uuid) -> BookListFilter {
+        BookListFilter {
+            user_id,
+            filter_type: self.filter.unwrap_or_default(),
+            in_library: self.in_library,
+            format: self.format,
+            want_status: self.want_status,
+            genre: self.genre,
+            ..Default::default()
+        }
+    }
 }
 
 /// Query parameters for finding first book by letter (alphabet bar jump)
@@ -79,12 +112,6 @@ pub struct ListBooksQuery {
 pub struct FirstByLetterQuery {
     /// Letter to find (A-Z or # for non-alphabetic)
     pub letter: String,
-    /// Filter type (all | synced | pending)
-    pub filter: Option<String>,
-    /// Filter by in_library status
-    pub in_library: Option<bool>,
-    /// Filter by media format: "ebook" or "audiobook"
-    pub format: Option<String>,
 }
 
 /// Response for first-by-letter endpoint
@@ -93,17 +120,6 @@ pub struct FirstByLetterResponse {
     pub id: Uuid,
     /// Title of the book (needed to create a cursor for forward pagination)
     pub title: String,
-}
-
-/// Query parameters for available letters endpoint
-#[derive(Deserialize)]
-pub struct AvailableLettersQuery {
-    /// Filter type (all | synced | pending)
-    pub filter: Option<String>,
-    /// Filter by in_library status
-    pub in_library: Option<bool>,
-    /// Filter by media format: "ebook" or "audiobook"
-    pub format: Option<String>,
 }
 
 /// Response for available letters endpoint

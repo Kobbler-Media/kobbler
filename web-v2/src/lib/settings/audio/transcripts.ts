@@ -36,7 +36,7 @@ export function refreshAction(b: TranscriptBacklog, mode: string): RefreshAction
 		return {
 			label,
 			disabled: true,
-			reason: 'Transcription is off. Turn it on above and save first.'
+			reason: 'Transcription is off. Turn it on above first.'
 		};
 	if (b.outdated.files + b.missing.files === 0)
 		return { label, disabled: true, reason: 'Every audiobook has an up-to-date transcript.' };
@@ -52,6 +52,6 @@ export function refreshAction(b: TranscriptBacklog, mode: string): RefreshAction
 export function refreshErrorText(status: number, message: string): string {
 	if (status === 409 && /already running/i.test(message))
 		return 'A transcript run is already going.';
-	if (status === 409) return 'Transcription is off. Turn it on above and save first.';
+	if (status === 409) return 'Transcription is off. Turn it on above first.';
 	return message;
 }

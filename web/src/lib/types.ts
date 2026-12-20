@@ -442,7 +442,6 @@ export type WantedItem = {
 };
 
 export type WantedStatusCounts = {
-  pending: number;
   wanted: number;
   searching: number;
   downloading: number;

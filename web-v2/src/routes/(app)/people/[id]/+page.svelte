@@ -1,4 +1,6 @@
 <script lang="ts">
+	import { onDestroy } from 'svelte';
+	import ChevronLeft from '@lucide/svelte/icons/chevron-left';
 	import Ellipsis from '@lucide/svelte/icons/ellipsis';
 	import Art from '#lib/ui/Art.svelte';
 	import Rail from '#lib/ui/Rail.svelte';
@@ -19,8 +21,16 @@
 	} from '#lib/library/filmography.js';
 	import { joinMeta } from '#lib/media/format.js';
 	import { auth } from '#lib/state/auth.svelte.js';
+	import { shell } from '#lib/state/shell.svelte.js';
+	import { link } from '#lib/shell/link.js';
+	import { backClick } from '#lib/shell/trail.js';
 
 	let { data } = $props();
+
+	shell.overArt = true;
+	shell.back = { label: 'People', href: link('/people') };
+	onDestroy(() => shell.reset());
+
 	const p = $derived(data.person);
 
 	let credits = $state<PersonFilmographyCredit[]>([]);
@@ -32,8 +42,10 @@
 	let bioOpen = $state(false);
 	let imageVersion = $state(0);
 
+	// A primitive, so a reload of the same person doesn't reset the tab.
+	const personId = $derived(p.id);
 	$effect(() => {
-		void p.id;
+		void personId;
 		credits = data.film.credits;
 		tab = 'films';
 	});
@@ -93,6 +105,7 @@
 <svelte:head><title>{p.name} · kobbler</title></svelte:head>
 
 <div class="person" style:--gutter="clamp(16px, 3vw, 48px)">
+	<a class="back" href={link('/people')} onclick={backClick}><ChevronLeft size={18} /> People</a>
 	<header class="hero">
 		<div class="portrait">
 			<Art src={image} alt="" ratio="2 / 3" seed={p.name} position="50% 20%" eager />
@@ -232,8 +245,20 @@
 	.hero {
 		display: flex;
 		gap: clamp(20px, 3vw, 40px);
-		padding: 32px var(--gutter) 28px;
+		padding: 16px var(--gutter) 28px;
 		align-items: flex-end;
+	}
+	.back {
+		display: inline-flex;
+		align-items: center;
+		gap: 4px;
+		min-height: 34px;
+		margin: 4px var(--gutter) 0;
+		padding: 0 14px 0 10px;
+		border-radius: var(--pill);
+		background: var(--elev1);
+		font-size: var(--fs-sm);
+		font-weight: 600;
 	}
 	.portrait {
 		flex: none;
@@ -303,6 +328,10 @@
 		padding: 24px var(--gutter) 0;
 	}
 	@media (max-width: 700px) {
+		/* The top bar's arrow is the way back on phones. */
+		.back {
+			display: none;
+		}
 		.hero {
 			flex-direction: column;
 			align-items: center;

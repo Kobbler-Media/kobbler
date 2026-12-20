@@ -1,6 +1,8 @@
 //! Movie repository operations.
 
-use super::storage_usage::{LibraryKind, StorageSort};
+use super::library_facets::{self, LibraryFacets, Scope};
+use super::list_sort::ListSort;
+use super::storage_usage::LibraryKind;
 use super::{PaginationDirection, Result, normalize_video_rating};
 use crate::images::ImageMap;
 use kobbler_core::release_dates::ReleaseDatesByRegion;
@@ -70,6 +72,8 @@ pub struct MovieRow {
     pub title: String,
     pub sort_title: Option<String>,
     pub year: Option<i32>,
+    pub runtime: Option<i32>,
+    pub rating: Option<f64>,
     pub images: ImageMap,
     pub identifiers: Value,
     pub is_in_library: bool,
@@ -120,9 +124,11 @@ pub struct MovieDetail {
 }
 
 /// Filters for movie listing.
-#[derive(Debug, Default)]
+#[derive(Debug, Clone, Default)]
 pub struct MovieListFilters {
     pub want_status: Option<String>,
+    /// Asked for and still being chased, whichever stage that is at.
+    pub wanted: Option<bool>,
     pub is_in_library: Option<bool>,
     pub search: Option<String>,
     pub limit: i64,
@@ -135,8 +141,8 @@ pub struct MovieListFilters {
     pub watched_by: Option<Uuid>,
     /// Rows to skip under every order but title, which pages by cursor instead.
     pub offset: i64,
-    /// "title" (default), "created_at" or a [`StorageSort`].
-    pub sort: Option<String>,
+    /// "title" (default) or a [`ListSort`].
+    pub sort: Option<ListSort>,
     pub genre: Option<String>,
     pub kids_only: bool,
 }
@@ -185,6 +191,8 @@ fn row_to_movie(r: sqlx::postgres::PgRow) -> MovieRow {
         title: r.get("title"),
         sort_title: r.get("sort_title"),
         year: r.get("year"),
+        runtime: r.get("runtime"),
+        rating: r.get("rating"),
         images,
         identifiers: r.get("identifiers"),
         is_in_library: r.get("is_in_library"),
@@ -263,7 +271,7 @@ where
 {
     let row = sqlx::query(
         r#"
-        SELECT id, title, sort_title, year, images, identifiers,
+        SELECT id, title, sort_title, year, runtime, rating, images, identifiers,
                EXISTS (SELECT 1 FROM movie_files mf WHERE mf.movie_id = movies.id) AS is_in_library,
                want_status, release_date, quality_profile_id,
                preferred_languages, alternate_titles, media_root_id, streamed_at, created_at, updated_at
@@ -348,6 +356,14 @@ fn push_list_filters(sql: &mut String, params: &mut Vec<String>, filters: &Movie
         sql.push_str(&format!(" AND want_status = ${}", params.len()));
     }
 
+    if let Some(wanted) = filters.wanted {
+        let negate = if wanted { "" } else { "NOT " };
+        sql.push_str(&format!(
+            " AND {negate}({})",
+            super::active_want_sql("want_status")
+        ));
+    }
+
     if let Some(in_lib) = filters.is_in_library {
         let negate = if in_lib { "" } else { "NOT " };
         sql.push_str(&format!(
@@ -374,23 +390,24 @@ pub async fn list<'e, E>(exec: E, filters: &MovieListFilters) -> Result<Vec<Movi
 where
     E: Executor<'e, Database = Postgres>,
 {
-    let sort_by_created = filters.sort.as_deref() == Some("created_at");
-    let storage_sort = filters.sort.as_deref().and_then(StorageSort::parse);
+    let sort = filters.sort.as_ref();
 
     let mut params: Vec<String> = Vec::new();
     let mut filter_sql = String::new();
     push_list_filters(&mut filter_sql, &mut params, filters);
 
-    let usage_join = storage_sort.as_ref().map_or_else(String::new, |_| {
+    let usage_join = if sort.is_some_and(ListSort::needs_usage) {
         LibraryKind::Movie.usage_join(
             "movies.id",
             &format!("SELECT movies.id FROM movies WHERE TRUE{filter_sql}"),
             filters.watched_by,
         )
-    });
+    } else {
+        String::new()
+    };
     let mut sql = format!(
         r#"
-        SELECT id, title, sort_title, year, images, identifiers,
+        SELECT id, title, sort_title, year, runtime, rating, images, identifiers,
                EXISTS (SELECT 1 FROM movie_files mf WHERE mf.movie_id = movies.id) AS is_in_library,
                want_status, release_date, quality_profile_id,
                preferred_languages, alternate_titles, media_root_id, streamed_at, created_at, updated_at
@@ -399,32 +416,21 @@ where
         "#,
     );
 
-    // Cursor-based pagination (only with title sort)
-    if !sort_by_created
-        && storage_sort.is_none()
-        && let (Some(cursor_title), Some(cursor_id)) = (&filters.cursor_title, filters.cursor_id)
+    if sort.is_none()
+        && let (Some(title), Some(id)) = (&filters.cursor_title, filters.cursor_id)
     {
-        let title_idx = params.len() + 1;
-        let id_idx = params.len() + 2;
-        let op = match (filters.direction, filters.cursor_inclusive) {
-            (PaginationDirection::Forward, false) => ">",
-            (PaginationDirection::Forward, true) => ">=",
-            (PaginationDirection::Backward, false) => "<",
-            (PaginationDirection::Backward, true) => "<=",
-        };
-        sql.push_str(&format!(
-            " AND (COALESCE(sort_title, title), id) {} (${}, ${}::uuid)",
-            op, title_idx, id_idx
-        ));
-        params.push(cursor_title.clone());
-        params.push(cursor_id.to_string());
+        super::push_title_cursor(
+            &mut sql,
+            &mut params,
+            (title, id),
+            filters.direction,
+            filters.cursor_inclusive,
+        );
     }
 
-    if let Some(sort) = storage_sort {
+    if let Some(sort) = sort {
         sql.push_str(" ORDER BY ");
-        sql.push_str(&sort.order_by("movies.id"));
-    } else if sort_by_created {
-        sql.push_str(" ORDER BY created_at DESC, id DESC");
+        sql.push_str(&sort.order_by("movies"));
     } else {
         match filters.direction {
             PaginationDirection::Forward => {
@@ -456,22 +462,47 @@ where
     Ok(result)
 }
 
-/// Count movies matching filters (for total_count on first page).
+/// Count movies matching filters, wherever the page starts.
 pub async fn count<'e, E>(exec: E, filters: &MovieListFilters) -> Result<i64>
 where
     E: Executor<'e, Database = Postgres>,
 {
-    let mut sql = String::from("SELECT COUNT(*) as count FROM movies WHERE TRUE");
+    count_where(exec, filters, None).await
+}
+
+/// How many of the filtered movies, in title order, come before the one at `(sort title, id)`.
+pub async fn count_before<'e, E>(
+    exec: E,
+    filters: &MovieListFilters,
+    position: (&str, Uuid),
+) -> Result<i64>
+where
+    E: Executor<'e, Database = Postgres>,
+{
+    count_where(exec, filters, Some(position)).await
+}
+
+async fn count_where<'e, E>(
+    exec: E,
+    filters: &MovieListFilters,
+    before: Option<(&str, Uuid)>,
+) -> Result<i64>
+where
+    E: Executor<'e, Database = Postgres>,
+{
+    let mut sql = String::from("SELECT COUNT(*) FROM movies WHERE TRUE");
     let mut params: Vec<String> = Vec::new();
     push_list_filters(&mut sql, &mut params, filters);
-
-    let mut q = sqlx::query(sqlx::AssertSqlSafe(sql.as_str()));
-    for param in &params {
-        q = q.bind(param);
+    if let Some(position) = before {
+        let direction = PaginationDirection::Backward;
+        super::push_title_cursor(&mut sql, &mut params, position, direction, false);
     }
 
-    let row = q.fetch_one(exec).await?;
-    Ok(row.get("count"))
+    let mut q = sqlx::query_scalar(sqlx::AssertSqlSafe(sql));
+    for param in params {
+        q = q.bind(param);
+    }
+    Ok(q.fetch_one(exec).await?)
 }
 
 // =============================================================================
@@ -987,6 +1018,23 @@ fn filter_where(filters: &MovieListFilters) -> (String, Vec<String>) {
     (sql, params)
 }
 
+pub async fn facets(pool: &PgPool, filters: &MovieListFilters) -> Result<LibraryFacets> {
+    let scope = |filters: MovieListFilters| {
+        let (sql, params) = filter_where(&filters);
+        Scope { sql, params }
+    };
+    let without_genre = scope(MovieListFilters {
+        genre: None,
+        ..filters.clone()
+    });
+    let without_status = scope(MovieListFilters {
+        want_status: None,
+        wanted: None,
+        ..filters.clone()
+    });
+    Ok(library_facets::count(pool, "movies", "want_status", without_genre, without_status).await?)
+}
+
 /// The alphabet bar's jump target: the first title under `letter` (A-Z or `#`) in the list
 /// `filters` narrows to, so the jump lands on a row that list holds. Paging fields are ignored.
 pub async fn first_by_letter<'e, E>(
@@ -1022,7 +1070,7 @@ where
 {
     let row = sqlx::query(
         r#"
-        SELECT id, title, sort_title, year, images, identifiers,
+        SELECT id, title, sort_title, year, runtime, rating, images, identifiers,
                EXISTS (SELECT 1 FROM movie_files mf WHERE mf.movie_id = movies.id) AS is_in_library,
                want_status, release_date, quality_profile_id,
                preferred_languages, alternate_titles, media_root_id, streamed_at, created_at, updated_at

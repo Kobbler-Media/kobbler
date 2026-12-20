@@ -170,15 +170,18 @@ export async function getIptvChannelSources(id: string): Promise<IptvSource[]> {
 	return request(`/api/v1/admin/iptv/channels/${id}/sources`);
 }
 
-export async function toggleIptvChannel(id: string, enabled: boolean): Promise<void> {
+export async function updateIptvChannel(
+	id: string,
+	patch: { name?: string; enabled?: boolean }
+): Promise<void> {
 	return request(`/api/v1/admin/iptv/channels/${id}`, {
 		method: 'PATCH',
-		body: JSON.stringify({ enabled })
+		body: JSON.stringify(patch)
 	});
 }
 
-export async function getIptvGroups(): Promise<IptvGroup[]> {
-	return request('/api/v1/admin/iptv/groups');
+export async function getIptvGroups(language?: 'all'): Promise<IptvGroup[]> {
+	return request(`/api/v1/admin/iptv/groups${buildQueryString({ language })}`);
 }
 
 export async function getIptvEpgGrid(params?: {

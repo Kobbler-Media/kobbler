@@ -250,7 +250,7 @@ pub struct VideoProviderRegistry {
     factories: HashMap<&'static str, Box<dyn VideoProviderFactory>>,
     http_client: reqwest::Client,
     pool: PgPool,
-    cooldown: &'static kobbler_core::http::ProviderCooldown,
+    cooldown: kobbler_core::http::ProviderCooldown,
 }
 
 impl VideoProviderRegistry {
@@ -1233,6 +1233,8 @@ mod cache_ttl_tests {
                     provider_id: None,
                     country: None,
                     credits: None,
+                    rating: None,
+                    rating_count: None,
                     sport: None,
                 })
                 .collect(),

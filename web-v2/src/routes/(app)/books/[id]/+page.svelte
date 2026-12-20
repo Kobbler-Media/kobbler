@@ -24,6 +24,8 @@
 	} from '#lib/books/tiles.js';
 	import { readingLabel, readLabel } from '#lib/books/reading.js';
 	import { Tabs, Menu, Confirm, StatusPill, toasts } from '@koblibs/ui';
+	import FactGrid from '#lib/ui/FactGrid.svelte';
+	import { facts, longDate } from '#lib/ui/facts.js';
 	import Rail from '#lib/ui/Rail.svelte';
 	import PosterCard from '#lib/ui/PosterCard.svelte';
 	import EndTile from '#lib/ui/EndTile.svelte';
@@ -39,7 +41,6 @@
 	const b = $derived(data.book);
 
 	shell.overArt = true;
-	shell.solidAfter = 120;
 	onDestroy(() => shell.reset());
 
 	// A primitive, so a reload of the same book (invalidateAll) doesn't reset the tab.
@@ -81,6 +82,37 @@
 						}
 					]
 				: []
+	);
+
+	const about = $derived(
+		facts(
+			[
+				b.authors.length > 1 ? 'Authors' : 'Author',
+				b.authors.every((a) => a.id)
+					? b.authors.map((a) => ({
+							text: a.name,
+							href: route('/authors/[id]', { id: a.id! })
+						}))
+					: authorNames(b)
+			],
+			[
+				'Series',
+				memberships.map((m) => ({
+					text: `${m.series_name}${m.series_index != null ? ` #${seriesIndex(m.series_index)}` : ''}`,
+					href: route('/series/[id]', { id: m.series_id })
+				}))
+			],
+			['Publisher', b.publisher],
+			['Published', longDate(b.pubdate)],
+			['Pages', b.page_count?.toLocaleString()],
+			['Language', b.language],
+			['Genres', b.genres?.join(', ')],
+			[
+				'Formats',
+				b.formats.length > 0 && joinMeta(b.formats.join(', '), formatBytes(b.size_bytes))
+			],
+			['Added', longDate(b.created_at)]
+		)
 	);
 
 	const tabs = $derived([
@@ -244,58 +276,13 @@
 					community={b.rating}
 					communityCount={b.rating_count}
 				/>
-				<dl>
-					{#if b.authors.length}
-						<dt>{b.authors.length > 1 ? 'Authors' : 'Author'}</dt>
-						<dd>
-							{#each b.authors as a, i (a.id ?? a.name)}{#if i},
-								{/if}{#if a.id}<a href={route('/authors/[id]', { id: a.id })}>
-										{a.name}
-									</a>{:else}{a.name}{/if}{/each}
-						</dd>
-					{/if}
-					{#if memberships.length}
-						<dt>Series</dt>
-						<dd>
-							{#each memberships as m, i (m.series_id)}{#if i},
-								{/if}<a href={route('/series/[id]', { id: m.series_id })}>
-									{m.series_name}
-								</a>{m.series_index != null ? ` #${seriesIndex(m.series_index)}` : ''}{/each}
-						</dd>
-					{/if}
-					{#if b.publisher}<dt>Publisher</dt>
-						<dd>{b.publisher}</dd>{/if}
-					{#if b.pubdate}<dt>Published</dt>
-						<dd>
-							{new Date(b.pubdate).toLocaleDateString('en-GB', {
-								day: 'numeric',
-								month: 'long',
-								year: 'numeric'
-							})}
-						</dd>{/if}
-					{#if b.page_count}<dt>Pages</dt>
-						<dd>{b.page_count.toLocaleString()}</dd>{/if}
-					{#if b.language}<dt>Language</dt>
-						<dd>{b.language}</dd>{/if}
-					{#if b.genres?.length}<dt>Genres</dt>
-						<dd>{b.genres.join(', ')}</dd>{/if}
-					{#if b.formats.length}<dt>Formats</dt>
-						<dd>{joinMeta(b.formats.join(', '), formatBytes(b.size_bytes))}</dd>{/if}
-					<dt>Added</dt>
-					<dd>
-						{new Date(b.created_at).toLocaleDateString('en-GB', {
-							day: 'numeric',
-							month: 'long',
-							year: 'numeric'
-						})}
-					</dd>
-				</dl>
+				<FactGrid facts={about} />
 			</div>
 			{#if b.series_id && seriesBooks.length > 1}
 				<div class="rail">
 					<Rail title="More in {b.series_name}">
 						{#each seriesBooks as s (s.id)}
-							<PosterCard tile={bookTile(s, 'series')} showStatus={false} />
+							<PosterCard tile={bookTile(s, 'series')} badge="none" />
 						{/each}
 						<EndTile href={route('/series/[id]', { id: b.series_id })} label="Whole series" />
 					</Rail>
@@ -379,27 +366,15 @@
 		grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
 		gap: 32px 48px;
 		align-items: start;
-		max-width: 1400px;
-	}
-	dl {
-		display: grid;
-		grid-template-columns: max-content 1fr;
-		gap: 8px 24px;
-		margin: 0;
-	}
-	dt {
-		color: var(--text-lo);
-	}
-	dd {
-		margin: 0;
-		overflow-wrap: anywhere;
-	}
-	dd a:hover {
-		color: var(--action);
 	}
 	.rail {
 		margin-top: 40px;
 		padding-left: var(--gutter);
+	}
+	@media (max-width: 700px) {
+		.big {
+			padding: 0 18px;
+		}
 	}
 	@media (max-width: 900px) {
 		.overview {

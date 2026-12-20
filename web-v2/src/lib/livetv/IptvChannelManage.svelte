@@ -16,7 +16,7 @@
 	async function toggle() {
 		busy = true;
 		try {
-			await api.toggleIptvChannel(channel.id, !channel.enabled);
+			await api.updateIptvChannel(channel.id, { enabled: !channel.enabled });
 			toasts.show(
 				channel.enabled
 					? `${channel.name} is hidden`

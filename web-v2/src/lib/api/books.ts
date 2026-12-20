@@ -31,6 +31,8 @@ export async function getBooks(options?: {
 	sort?: string;
 	/** 'ebook' | 'audiobook' */
 	format?: string;
+	genre?: string;
+	direction?: string;
 }): Promise<PaginatedResponse<Book>> {
 	return request(`/api/v1/library/books${buildQueryString(options ?? {})}`);
 }
@@ -153,8 +155,10 @@ export async function useExtractedCover(bookId: string): Promise<void> {
  * Avoids CORS issues when the browser can't fetch external CDN images.
  */
 
-export async function getBookGenres(): Promise<{ id: string; name: string; book_count: number }[]> {
-	return request('/api/v1/library/genres');
+export async function getBookGenres(
+	filters: Pick<BookLetterFilters, 'format' | 'in_library' | 'want_status'> = {}
+): Promise<{ id: string; name: string; book_count: number }[]> {
+	return request(`/api/v1/library/genres${buildQueryString({ ...filters })}`);
 }
 
 export async function setCoverFromUrl(bookId: string, url: string): Promise<void> {
@@ -203,42 +207,34 @@ export async function logReadingTime(bookId: string, data: LogReadingTimeRequest
 	});
 }
 
-/**
- * Find the first book starting with a given letter (for alphabet bar jump navigation).
- * Returns the book ID and title (for cursor creation) or null if no books found.
- */
+export interface BookLetterFilters {
+	in_library?: boolean;
+	want_status?: string;
+	/** Entitlement status: 'synced' | 'pending'. */
+	filter?: string;
+	format?: string;
+	genre?: string;
+}
 
+/** The first book under a letter, or null when there is none. */
 export async function getFirstBookByLetter(
 	letter: string,
-	filter?: string,
-	inLibrary?: boolean,
-	format?: string
+	filters: BookLetterFilters = {}
 ): Promise<{ id: string; title: string } | null> {
 	try {
 		return await request(
-			`/api/v1/library/books/first-by-letter${buildQueryString({
-				letter,
-				filter,
-				in_library: inLibrary,
-				format
-			})}`
+			`/api/v1/library/books/first-by-letter${buildQueryString({ letter, ...filters })}`
 		);
 	} catch (e) {
-		if (e instanceof ApiError && e.status === 404) {
-			return null;
-		}
+		if (e instanceof ApiError && e.status === 404) return null;
 		throw e;
 	}
 }
 
-/**
- * Get available letters that have at least one book (for alphabet bar).
- * Returns letters sorted A-Z then # (for non-alphabetic).
- */
-
-export async function getAvailableLetters(inLibrary?: boolean, format?: string): Promise<string[]> {
+/** The letters that have at least one book. */
+export async function getAvailableLetters(filters: BookLetterFilters = {}): Promise<string[]> {
 	const resp: { letters: string[] } = await request(
-		`/api/v1/library/books/available-letters${buildQueryString({ in_library: inLibrary, format })}`
+		`/api/v1/library/books/available-letters${buildQueryString({ ...filters })}`
 	);
 	return resp.letters;
 }

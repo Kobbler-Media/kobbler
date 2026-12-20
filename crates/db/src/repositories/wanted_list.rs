@@ -32,11 +32,13 @@ pub async fn movies(pool: &PgPool, statuses: &[&str]) -> Result<Vec<WantedMovieR
     Ok(rows)
 }
 
-/// One row per season holding wanted episodes. Sports keep their own wants.
+/// One row per season holding wanted episodes, a league's season of wanted events included.
 pub struct WantedSeasonRow {
     pub id: Uuid,
     pub show_id: Uuid,
     pub show_title: String,
+    pub content_category: String,
+    pub season_title: Option<String>,
     pub season_identifier: String,
     pub is_special: bool,
     pub season_images: Value,
@@ -52,7 +54,8 @@ pub async fn seasons(pool: &PgPool, statuses: &[&str]) -> Result<Vec<WantedSeaso
     let statuses: Vec<String> = statuses.iter().map(|s| s.to_string()).collect();
     let rows = sqlx::query_as!(
         WantedSeasonRow,
-        r#"SELECT s.id, s.show_id, sh.title AS show_title, s.season_identifier, s.is_special,
+        r#"SELECT s.id, s.show_id, sh.title AS show_title,
+                  sh.content_category, s.title AS season_title, s.season_identifier, s.is_special,
                   s.images AS season_images, sh.images AS show_images,
                   ARRAY_AGG(DISTINCT e.want_status) AS "statuses!",
                   COUNT(*) AS "episodes!",
@@ -64,8 +67,7 @@ pub async fn seasons(pool: &PgPool, statuses: &[&str]) -> Result<Vec<WantedSeaso
            FROM tv_episodes e
            JOIN tv_seasons s ON s.id = e.season_id
            JOIN tv_shows sh ON sh.id = s.show_id
-           WHERE e.want_status = ANY($1) AND sh.content_category <> 'sport'
-           GROUP BY s.id, sh.id"#,
+           WHERE e.want_status = ANY($1)           GROUP BY s.id, sh.id"#,
         &statuses,
     )
     .fetch_all(pool)

@@ -5,7 +5,7 @@ import { gate } from '#lib/manage/gate.js';
 
 export async function load() {
 	await gate('manage');
-	const [wanted, downloads] = await Promise.all([
+	const [entries, downloads] = await Promise.all([
 		must(listWantedItems()),
 		// Progress is a layer over the list; without Kobload the list still stands, and the
 		// Downloads page is where an unreachable Kobload gets explained.
@@ -14,5 +14,5 @@ export async function load() {
 			(): EnrichedDownload[] => []
 		)
 	]);
-	return { entries: wanted.items, downloads };
+	return { entries, downloads };
 }

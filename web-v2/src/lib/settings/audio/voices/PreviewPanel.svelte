@@ -1,6 +1,6 @@
 <script lang="ts">
 	import { onDestroy } from 'svelte';
-	import { FaTranscript, type FaEvent, advanced } from '@koblibs/ui';
+	import { FaTranscript, type FaEvent } from '@koblibs/ui';
 	import { SpeechTest } from '../speech.svelte.js';
 	import { PREVIEW_TEXT } from './preset.js';
 
@@ -44,7 +44,8 @@
 	</div>
 	{#if test.fa}
 		<div class="words"><FaTranscript text={said} activeWordIndex={test.fa.activeWordIndex} /></div>
-		{#if advanced.on}
+		<details>
+			<summary>Timings</summary>
 			<p class="meta">
 				{[
 					test.fa.state,
@@ -61,21 +62,18 @@
 					.join(', ')}
 			</p>
 			{#if test.fa.words.length}
-				<details>
-					<summary>Word timings</summary>
-					<table>
-						<thead><tr><th>#</th><th>Word</th><th>Start (ms)</th><th>End (ms)</th></tr></thead>
-						<tbody>
-							{#each test.fa.words as w (w.globalWordIndex)}
-								<tr class:on={w.globalWordIndex === test.fa.activeWordIndex}>
-									<td>{w.globalWordIndex}</td><td>{w.text}</td><td>{w.t0Ms}</td><td>{w.t1Ms}</td>
-								</tr>
-							{/each}
-						</tbody>
-					</table>
-				</details>
+				<table>
+					<thead><tr><th>#</th><th>Word</th><th>Start (ms)</th><th>End (ms)</th></tr></thead>
+					<tbody>
+						{#each test.fa.words as w (w.globalWordIndex)}
+							<tr class:on={w.globalWordIndex === test.fa.activeWordIndex}>
+								<td>{w.globalWordIndex}</td><td>{w.text}</td><td>{w.t0Ms}</td><td>{w.t1Ms}</td>
+							</tr>
+						{/each}
+					</tbody>
+				</table>
 			{/if}
-		{/if}
+		</details>
 	{/if}
 	{#if test.error}<p class="err" role="alert">{test.error}</p>{/if}
 </fieldset>

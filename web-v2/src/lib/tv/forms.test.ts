@@ -36,6 +36,9 @@ describe('show edit', () => {
 			alternate_titles: []
 		});
 	});
+	it('opens a show with no genres on file', () => {
+		expect(showForm({ ...show, genres: null })).toMatchObject({ genres: '' });
+	});
 	it('sends edited values', () => {
 		expect(
 			showPatch({

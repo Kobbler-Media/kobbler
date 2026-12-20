@@ -7,7 +7,7 @@
 	import type { LivetvSeriesRule, LivetvSeriesRuleInput } from '#lib/api/types.js';
 	import type { IptvSeriesRuleInfo } from '#lib/api/iptv.js';
 	import { Confirm, toasts } from '@koblibs/ui';
-	import RecordingsTabs from '#lib/livetv/RecordingsTabs.svelte';
+	import RecordingsHeader from '#lib/livetv/RecordingsHeader.svelte';
 	import TunerRuleDialog from '#lib/livetv/TunerRuleDialog.svelte';
 	import IptvRuleDialog from '#lib/livetv/IptvRuleDialog.svelte';
 	import { auth } from '#lib/state/auth.svelte.js';
@@ -69,12 +69,8 @@
 
 <svelte:head><title>Series rules · kobbler</title></svelte:head>
 
-<div class="page">
-	<div class="page-head">
-		<h1>Recordings</h1>
-	</div>
-	<RecordingsTabs current="rules" />
-
+<RecordingsHeader current="rules" />
+<div class="page body">
 	{#if !auth.canManage}
 		<p class="empty">Series rules are managed by an admin.</p>
 	{:else}
@@ -205,9 +201,11 @@
 {/if}
 
 <style>
+	.body {
+		padding-top: 8px;
+	}
 	section {
-		max-width: 980px;
-		margin-bottom: 32px;
+		margin-bottom: 28px;
 	}
 	.sec-head {
 		display: flex;
@@ -222,8 +220,8 @@
 		list-style: none;
 		margin: 0;
 		padding: 0;
-		display: flex;
-		flex-direction: column;
+		display: grid;
+		grid-template-columns: repeat(auto-fill, minmax(min(100%, 520px), 1fr));
 		gap: 8px;
 	}
 	li {
@@ -240,7 +238,7 @@
 	}
 	.main {
 		flex: 1;
-		min-width: 220px;
+		min-width: min(100%, 200px);
 		display: flex;
 		flex-direction: column;
 		gap: 2px;

@@ -1,7 +1,6 @@
 <script lang="ts">
-	import { section } from '#lib/settings/fields.js';
+	import ProfilePage from '#lib/profile/ProfilePage.svelte';
 	import type { TtsStatus, UserVoicePreset } from '#lib/api/voices.js';
-	import { SectionCard } from '@koblibs/ui';
 	import { MAX_PRESETS } from './preset.js';
 	import PresetEditor from './PresetEditor.svelte';
 	import PresetRow from './PresetRow.svelte';
@@ -22,7 +21,7 @@
 	const voices = $derived(status?.voices ?? []);
 </script>
 
-<SectionCard {...section('voices')}>
+<ProfilePage id="voices">
 	{#snippet actions()}
 		<button
 			class="btn btn-quiet btn-sm"
@@ -53,7 +52,7 @@
 				You have the most presets allowed ({MAX_PRESETS}). Delete one to add another.
 			</p>{/if}
 	{/if}
-</SectionCard>
+</ProfilePage>
 
 {#if editing === 'new' || editingPreset}
 	{#key editing}

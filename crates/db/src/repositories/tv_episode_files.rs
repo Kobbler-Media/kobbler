@@ -78,15 +78,12 @@ pub struct EpisodeFileRow {
 // Junction table: tv_episode_file_episodes
 // =============================================================================
 
-/// Replace all episode links for a file with the given set, superseding whatever
-/// was on those episodes before. Equivalent to `link_episodes_with_mode` in
-/// `FileLinkMode::Replace`, which is what every path except a regrab wants.
-pub async fn link_episodes(
-    pool: &sqlx::PgPool,
-    file_id: Uuid,
-    episode_ids: &[Uuid],
-) -> Result<Vec<String>> {
-    link_episodes_with_mode(pool, file_id, episode_ids, FileLinkMode::Replace).await
+/// Replace all episode links for a file with the given set, beside whatever files those
+/// episodes already have. This is for a file someone already had: a scan, adding by hand,
+/// moving one. Only a finished download may supersede, through `link_episodes_with_mode`.
+pub async fn link_episodes(pool: &sqlx::PgPool, file_id: Uuid, episode_ids: &[Uuid]) -> Result<()> {
+    link_episodes_with_mode(pool, file_id, episode_ids, FileLinkMode::AddCopy).await?;
+    Ok(())
 }
 
 /// Replace all episode links for a file with the given set.
@@ -585,8 +582,7 @@ pub async fn set_episodes(
         return Ok(false);
     }
 
-    let replaced = link_episodes(pool, file_id, episode_ids).await?;
-    super::cleanup_replaced_files(&replaced).await;
+    link_episodes(pool, file_id, episode_ids).await?;
     Ok(true)
 }
 

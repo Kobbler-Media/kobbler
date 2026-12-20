@@ -66,15 +66,19 @@ export function byDate(items: CalendarItem[], kinds: Set<string>): Map<string, C
 	return map;
 }
 
-/** The fetch window for a view: the whole padded month grid, or one week. */
-export function viewRange(view: 'month' | 'week', date: string): { from: string; to: string } {
+export type View = 'month' | 'week' | 'list';
+
+/** The fetch window for a view: the whole padded month grid, the month itself, or one week.
+ *  `to` is the day after the last one shown, because the API leaves that day out. */
+export function viewRange(view: View, date: string): { from: string; to: string } {
 	if (view === 'week') {
 		const w = weekOf(date);
-		return { from: w[0].date, to: w[6].date };
+		return { from: w[0].date, to: shiftDate(w[6].date, 1) };
 	}
 	const [y, m] = date.split('-').map(Number);
+	if (view === 'list') return { from: iso(new Date(y, m - 1, 1)), to: iso(new Date(y, m, 1)) };
 	const g = monthGrid(y, m - 1);
-	return { from: g[0][0].date, to: g.at(-1)!.at(-1)!.date };
+	return { from: g[0][0].date, to: shiftDate(g.at(-1)!.at(-1)!.date, 1) };
 }
 
 export function monthLabel(date: string): string {
@@ -88,4 +92,40 @@ export function weekLabel(days: Day[]): string {
 		return new Date(y, m - 1, d).toLocaleDateString('en-GB', { day: 'numeric', month: 'short' });
 	};
 	return `${f(days[0].date)} to ${f(days[6].date)}`;
+}
+
+const local = (date: string) => {
+	const [y, m, d] = date.slice(0, 10).split('-').map(Number);
+	return new Date(y, m - 1, d);
+};
+
+export function dayName(date: string, style: 'long' | 'short' = 'long'): string {
+	return local(date).toLocaleDateString('en-GB', { weekday: style, day: 'numeric', month: style });
+}
+
+/** "Today", "Tomorrow" or "Yesterday"; nothing for any other day. */
+export function relativeDay(date: string, today = iso(new Date())): string | null {
+	const days = Math.round((local(date).getTime() - local(today).getTime()) / 86_400_000);
+	return { '-1': 'Yesterday', '0': 'Today', '1': 'Tomorrow' }[String(days)] ?? null;
+}
+
+/** When something comes out, as short as it can be said: "Today", "Mon", "8 Jan", "8 Jan 2027". */
+export function comingLabel(date: string, today = iso(new Date())): string {
+	const near = relativeDay(date, today);
+	if (near) return near;
+	const d = local(date);
+	const week = date.slice(0, 10) > today && date.slice(0, 10) < shiftDate(today, 7);
+	if (week) return d.toLocaleDateString('en-GB', { weekday: 'short' });
+	return d.toLocaleDateString('en-GB', {
+		day: 'numeric',
+		month: 'short',
+		year: d.getFullYear() === local(today).getFullYear() ? undefined : 'numeric'
+	});
+}
+
+/** Home's "This week": only what is still to come, so nothing already here or already seen. */
+export function stillToCome(items: CalendarItem[], today = iso(new Date())): CalendarItem[] {
+	return items
+		.filter((i) => !i.in_library && !i.watched && i.date.slice(0, 10) >= today)
+		.sort((a, b) => a.date.localeCompare(b.date));
 }

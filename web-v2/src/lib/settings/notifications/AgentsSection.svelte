@@ -1,5 +1,5 @@
 <script lang="ts">
-	import { section } from '#lib/settings/fields.js';
+	import TopicPage from '#lib/settings/TopicPage.svelte';
 	import { invalidateAll } from '$app/navigation';
 	import {
 		deleteNotificationAgent,
@@ -8,7 +8,7 @@
 		type NotificationAgent,
 		type NotificationAgentType
 	} from '#lib/api/notifications.js';
-	import { SectionCard, SettingRow, Switch, toasts, Confirm, errorText } from '@koblibs/ui';
+	import { SettingRow, Switch, toasts, Confirm, errorText } from '@koblibs/ui';
 	import { triggerSummary } from './agents.js';
 	import AgentDialog from './AgentDialog.svelte';
 	import RowMenu from '#lib/manage/MoreMenu.svelte';
@@ -70,7 +70,7 @@
 	}
 </script>
 
-<SectionCard {...section('agents')}>
+<TopicPage id="agents">
 	{#snippet actions()}
 		<button class="btn btn-quiet btn-sm" onclick={() => (adding = true)}>Add service</button>
 	{/snippet}
@@ -97,7 +97,7 @@
 			No services yet. Add Pushover, Discord, Google Chat or Plex to hear about new downloads.
 		</p>
 	{/each}
-</SectionCard>
+</TopicPage>
 
 {#if adding}<AgentDialog {types} onClose={() => (adding = false)} />{/if}
 {#if editing}<AgentDialog {types} agent={editing} onClose={() => (editing = undefined)} />{/if}

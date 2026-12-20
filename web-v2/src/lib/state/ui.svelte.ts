@@ -1,12 +1,31 @@
+import type { Scope } from '#lib/shell/palette/scopes.js';
+
+export type PanelName = 'notifications' | 'jobs';
+
+/** What is open over the page: search, or one of the top bar's panels. */
 class Ui {
 	paletteOpen = $state(false);
-	paletteMode = $state<'search' | 'ask'>('search');
+	paletteScope = $state<Scope>('all');
 	paletteQuery = $state('');
+	panel = $state<PanelName | null>(null);
 
-	openPalette(mode: 'search' | 'ask' = 'search', query = '') {
-		this.paletteMode = mode;
+	openPalette(scope: Scope = 'all', query = '') {
+		this.panel = null;
+		this.paletteScope = scope;
 		this.paletteQuery = query;
 		this.paletteOpen = true;
+	}
+
+	closePalette() {
+		this.paletteOpen = false;
+	}
+
+	togglePanel(name: PanelName) {
+		this.panel = this.panel === name ? null : name;
+	}
+
+	closePanel() {
+		this.panel = null;
 	}
 }
 

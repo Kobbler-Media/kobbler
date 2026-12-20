@@ -68,7 +68,7 @@ describe('refreshErrorText', () => {
 		[
 			409,
 			'Transcription is disabled (transcript_mode=off)',
-			'Transcription is off. Turn it on above and save first.'
+			'Transcription is off. Turn it on above first.'
 		],
 		[500, 'failed to enqueue', 'failed to enqueue']
 	])('%s %s', (status, msg, want) => expect(refreshErrorText(status, msg)).toBe(want));

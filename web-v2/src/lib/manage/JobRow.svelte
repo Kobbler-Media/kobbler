@@ -4,6 +4,7 @@
 	import type { Job } from '#lib/api/types.js';
 	import Row from './Row.svelte';
 	import MoreMenu from './MoreMenu.svelte';
+	import RetryButton from './RetryButton.svelte';
 	import { StatusPill, toasts } from '@koblibs/ui';
 	import { isActive, jobPill, jobTitle, jobTypeNote, resultSummary } from './jobs.js';
 	import { entityHref, entityLabel } from './entity.js';
@@ -59,7 +60,9 @@
 			<span style:width="{job.progress}%"></span>
 		</div>
 	{/if}
-	{#if job.error}<div class="error">{job.error}</div>{:else if summary}<div class="muted">
+	{#if job.error}<div class="error" class:short={!details}>{job.error}</div>{:else if summary}<div
+			class="muted"
+		>
 			{summary}
 		</div>{/if}
 	{#if details}
@@ -86,14 +89,12 @@
 				Cancel
 			</button>
 		{:else if job.status === 'failed'}
-			<button
-				class="btn btn-quiet btn-sm"
+			<RetryButton
+				label="Retry"
 				disabled={busy}
 				onclick={() =>
 					act(() => api.retryJob(job.id), 'Job queued again', 'Could not retry the job')}
-			>
-				Retry
-			</button>
+			/>
 		{/if}
 		<MoreMenu label="More for {jobTitle(job)}" disabled={busy}>
 			<button role="menuitem" onclick={() => (details = !details)}>
@@ -134,6 +135,13 @@
 	.error {
 		color: var(--err);
 		overflow-wrap: anywhere;
+	}
+	.error.short {
+		display: -webkit-box;
+		-webkit-line-clamp: 2;
+		line-clamp: 2;
+		-webkit-box-orient: vertical;
+		overflow: hidden;
 	}
 	dl {
 		display: grid;

@@ -1,0 +1,49 @@
+/* App-wide layout on top of @koblibs/ui's tokens and base. */
+
+/* A real length, so scripts that read it get pixels and not the calc() below. */
+@property --topbar-h {
+	syntax: '<length>';
+	inherits: true;
+	initial-value: 64px;
+}
+
+:root {
+	--page-max: none;
+	/* Every poster grid uses the same cell, so a section change never resizes the covers. */
+	--poster-min: clamp(148px, 9vw + 20px, 210px);
+	--poster-gap: clamp(12px, 1.2vw, 20px);
+}
+
+.poster-grid {
+	list-style: none;
+	margin: 0;
+	padding: 0;
+	display: grid;
+	grid-template-columns: repeat(auto-fill, minmax(var(--poster-min), 1fr));
+	gap: var(--poster-gap);
+	--card-w: 100%;
+}
+
+@media (max-width: 699px) {
+	:root {
+		--topbar-h: calc(52px + env(safe-area-inset-top, 0px));
+	}
+	.page {
+		padding-top: 8px;
+	}
+	.page-head {
+		margin-bottom: 14px;
+		gap: 10px;
+	}
+	.page-head:not(:has(> :not(h1))) {
+		margin-bottom: 0;
+	}
+	/* The phone top bar already names the page. */
+	.page-head h1 {
+		position: absolute;
+		width: 1px;
+		height: 1px;
+		overflow: hidden;
+		clip-path: inset(50%);
+	}
+}

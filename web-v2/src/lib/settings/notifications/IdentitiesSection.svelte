@@ -1,5 +1,6 @@
 <script lang="ts">
-	import { section } from '#lib/settings/fields.js';
+	import { serverConfig } from '#lib/settings/config.svelte.js';
+	import TopicPage from '#lib/settings/TopicPage.svelte';
 	import { invalidateAll } from '$app/navigation';
 	import { deleteChatIdentity, rejectChatPairing, updateChatIdentity } from '#lib/api/chat.js';
 	import type { NotificationAgent } from '#lib/api/notifications.js';
@@ -10,7 +11,7 @@
 		UserSummary
 	} from '#lib/api/types.js';
 	import { ago } from '#lib/manage/time.js';
-	import { advanced, SectionCard, SettingRow, toasts, Confirm, StatusPill } from '@koblibs/ui';
+	import { SettingRow, toasts, Confirm, StatusPill } from '@koblibs/ui';
 	import ApproveDialog from './ApproveDialog.svelte';
 	import DiscordSetup from './DiscordSetup.svelte';
 	import GoogleChatSetup from './GoogleChatSetup.svelte';
@@ -28,13 +29,11 @@
 	let {
 		chat,
 		users,
-		agents,
-		publicUrl
+		agents
 	}: {
 		chat: ChatIdentitiesResponse;
 		users: UserSummary[];
 		agents: NotificationAgent[];
-		publicUrl: string | null | undefined;
 	} = $props();
 
 	let adding = $state(false);
@@ -95,7 +94,7 @@
 	}
 </script>
 
-<SectionCard {...section('identities')}>
+<TopicPage id="identities">
 	{#snippet actions()}
 		<button
 			class="btn btn-quiet btn-sm"
@@ -112,12 +111,7 @@
 			{@const left = pairingTimeLeft(p)}
 			<SettingRow
 				label="{p.display_name || p.external_id} sent code {p.code}"
-				help={[
-					service(p.transport),
-					left ?? 'expired',
-					advanced.on ? p.external_id : '',
-					p.space ?? ''
-				]
+				help={[service(p.transport), left ?? 'expired', p.external_id, p.space ?? '']
 					.filter(Boolean)
 					.join(' · ')}
 			>
@@ -145,7 +139,7 @@
 				<button role="menuitem" class="danger" onclick={() => (removing = i)}>Remove…</button>
 			</RowMenu>
 		</SettingRow>
-		{#if advanced.on && !i.external_id}
+		{#if !i.external_id}
 			<p class="note muted">
 				No stable account id learned yet; this link relies on the address staying the same.
 			</p>
@@ -159,8 +153,11 @@
 	{/each}
 
 	{#if has('discord')}<DiscordSetup {agents} />{/if}
-	{#if has('google_chat')}<GoogleChatSetup {agents} {publicUrl} />{/if}
-</SectionCard>
+	{#if has('google_chat')}<GoogleChatSetup
+			{agents}
+			publicUrl={serverConfig.value.public_url}
+		/>{/if}
+</TopicPage>
 
 {#if adding}<IdentityDialog
 		transports={chat.transports}

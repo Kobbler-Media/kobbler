@@ -1,21 +1,25 @@
 //! Genre-related route handlers.
 
 use axum::Json as AxumJson;
-use axum::extract::{Path, State};
+use axum::extract::{Path, Query, State};
 use axum::http::StatusCode;
 use axum::response::IntoResponse;
 use uuid::Uuid;
 
 use kobbler_app::request_auth::AuthUser;
 use kobbler_app::state::AppState;
-use kobbler_db::repositories::{books, genres, shelf_items};
+use kobbler_db::repositories::{books, shelf_items};
 
 use super::helpers::{book_cover_url, extracted_cover_url};
-use super::types::{GenreSummary, LibraryBook};
+use super::types::{BookFilterQuery, GenreSummary, LibraryBook};
 
-/// List all genres with book counts
-pub async fn list_genres(State(state): State<AppState>, _auth: AuthUser) -> impl IntoResponse {
-    match genres::list_with_counts(&state.pool).await {
+/// The genres of the books the filters let through, with how many books each has
+pub async fn list_genres(
+    State(state): State<AppState>,
+    auth: AuthUser,
+    Query(filters): Query<BookFilterQuery>,
+) -> impl IntoResponse {
+    match books::genre_counts(&state.pool, &filters.for_user(auth.user_id)).await {
         Ok(rows) => {
             let genres: Vec<GenreSummary> = rows
                 .into_iter()

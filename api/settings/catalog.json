@@ -3,7 +3,7 @@
 		{
 			"id": "library",
 			"label": "Library",
-			"help": "Media folders, where details and artwork come from, subtitles and Discover.",
+			"help": "Media folders, details and artwork, subtitles and streaming services.",
 			"path": "/settings/library",
 			"admin_only": true,
 			"aliases": [
@@ -26,54 +26,30 @@
 				},
 				{
 					"id": "watching",
-					"title": "Watching for new files",
-					"help": "Pick up files added to your media folders without a manual scan.",
+					"title": "Finding new files",
+					"help": "Folders are watched all the time, so new files show up within moments.",
 					"aliases": [
 						"File watcher",
 						"Auto scan",
-						"Inotify"
+						"Inotify",
+						"Rescan"
 					],
 					"fields": [
 						{
-							"key": "watcher_enabled",
-							"label": "Watch folders for changes",
-							"help": "New and removed files show up within moments.",
-							"kind": "toggle",
-							"aliases": [
-								"watcher",
-								"file watch",
-								"inotify",
-								"auto scan"
-							]
-						},
-						{
-							"key": "watcher_scan_interval_seconds",
-							"label": "Network share check interval",
-							"help": "For network shares that cannot report changes.",
-							"kind": "number",
-							"unit": "seconds",
-							"min": 10,
-							"max": 3600,
-							"advanced": true,
-							"show_if": {
-								"key": "watcher_enabled",
-								"is": true
-							},
-							"aliases": [
-								"scan interval",
-								"watcher interval",
-								"poll interval"
-							]
-						},
-						{
 							"key": "media_root_scan_interval_seconds",
 							"label": "Full rescan interval",
-							"help": "A safety net for missed changes. Each folder can override it.",
+							"help": "A safety net for changes the watcher missed. Each folder can override it.",
 							"kind": "number",
 							"unit": "seconds",
 							"min": 60,
 							"max": 86400,
-							"advanced": true
+							"aliases": [
+								"scan interval",
+								"rescan",
+								"watcher",
+								"poll interval",
+								"network share"
+							]
 						}
 					]
 				},
@@ -94,17 +70,6 @@
 					],
 					"fields": [
 						{
-							"key": "metadata_providers_enabled",
-							"label": "Look up details automatically",
-							"help": "Fills in titles, covers and descriptions when new books arrive.",
-							"kind": "toggle",
-							"aliases": [
-								"metadata enabled",
-								"provider toggle",
-								"auto metadata"
-							]
-						},
-						{
 							"key": "book_title_suggestions_enabled",
 							"label": "Suggest popular book titles",
 							"help": "Downloads the most-read books list weekly. Needs a Hardcover key.",
@@ -113,20 +78,6 @@
 								"autocomplete",
 								"search suggestions",
 								"hardcover titles"
-							]
-						},
-						{
-							"key": "metadata_cache_days",
-							"label": "Keep lookups for",
-							"help": "How long provider answers are reused before asking again.",
-							"kind": "number",
-							"unit": "days",
-							"min": 0,
-							"advanced": true,
-							"aliases": [
-								"metadata cache",
-								"cache days",
-								"cache duration"
 							]
 						}
 					]
@@ -223,13 +174,19 @@
 					]
 				},
 				{
-					"id": "discover",
-					"title": "Discover country",
-					"help": "Streaming availability differs by country.",
+					"id": "discoverServices",
+					"title": "Streaming services",
+					"help": "Home shows what is trending on the services you pick. Pick none for general trends.",
 					"aliases": [
+						"Watch providers",
+						"Netflix",
+						"Disney",
+						"Trending",
+						"Services",
 						"Region",
 						"Country",
-						"Discover"
+						"Discover",
+						"Trends"
 					],
 					"fields": [
 						{
@@ -240,21 +197,11 @@
 							"placeholder": "US",
 							"aliases": [
 								"region",
-								"locale"
+								"locale",
+								"country",
+								"where you live"
 							]
 						}
-					]
-				},
-				{
-					"id": "discoverServices",
-					"title": "Streaming services",
-					"help": "Discover shows what is trending on the services you pick. Pick none for general trends.",
-					"aliases": [
-						"Watch providers",
-						"Netflix",
-						"Disney",
-						"Trending",
-						"Services"
 					]
 				},
 				{
@@ -266,9 +213,11 @@
 						"Cleanup",
 						"Sidecars",
 						"Clear cache",
-						"Rewrite NFO"
-					],
-					"advanced": true
+						"Rewrite NFO",
+						"Clean up library",
+						"Orphans",
+						"Write metadata to files"
+					]
 				}
 			]
 		},
@@ -358,7 +307,8 @@
 							"kind": "text",
 							"placeholder": "en",
 							"aliases": [
-								"subtitles default"
+								"subtitles default",
+								"captions"
 							]
 						}
 					]
@@ -388,7 +338,7 @@
 						{
 							"key": "hw_encoder",
 							"label": "Hardware encoder",
-							"help": "Used when a video has to be converted while it plays. Needs a server restart.",
+							"help": "Used when a video has to be converted while it plays.",
 							"kind": "select",
 							"advanced": false,
 							"options": [
@@ -414,8 +364,13 @@
 								"transcoding",
 								"vaapi",
 								"nvenc",
-								"gpu encoder"
-							]
+								"gpu encoder",
+								"graphics card",
+								"quick sync",
+								"hardware acceleration"
+							],
+							"restart": true,
+							"placeholder": "Automatic"
 						}
 					]
 				},
@@ -460,7 +415,7 @@
 				{
 					"id": "debrid",
 					"title": "Streaming cache",
-					"help": "Space used to cache streamed and debrid files on the server.",
+					"help": "Space used to keep streamed and debrid files on the server.",
 					"aliases": [
 						"Debrid cache",
 						"Stream cache"
@@ -485,7 +440,6 @@
 							"unit": "GB",
 							"scale": 1073741824,
 							"min": 1,
-							"advanced": true,
 							"aliases": [
 								"cache size",
 								"max cache"
@@ -585,27 +539,6 @@
 							]
 						},
 						{
-							"key": "default_entitlement_mode",
-							"label": "New books go to",
-							"help": "Which devices get a book when it is added.",
-							"kind": "select",
-							"options": [
-								{
-									"value": "all_devices",
-									"label": "Every device"
-								},
-								{
-									"value": "none",
-									"label": "No device until chosen"
-								}
-							],
-							"aliases": [
-								"entitlement",
-								"device access",
-								"ebook access"
-							]
-						},
-						{
 							"key": "kobo_storeapi_base_url",
 							"label": "Kobo store API",
 							"help": "Upstream Kobo API. Devices can override it.",
@@ -658,7 +591,6 @@
 							"label": "Log device requests",
 							"help": "The log is under Manage, Health, Kobo log.",
 							"kind": "toggle",
-							"advanced": true,
 							"aliases": [
 								"proxy logging",
 								"request logging"
@@ -697,7 +629,7 @@
 		{
 			"id": "downloads",
 			"label": "Downloads and import",
-			"help": "Kobload, wanted books, importing from Sonarr and Radarr, and Plex.",
+			"help": "Kobload, importing from Sonarr and Radarr, and Plex.",
 			"path": "/settings/downloads",
 			"sections": [
 				{
@@ -753,7 +685,8 @@
 								"communication mode",
 								"nats",
 								"http mode"
-							]
+							],
+							"placeholder": "Default (NATS)"
 						},
 						{
 							"key": "kobload_ingest_url",
@@ -780,36 +713,6 @@
 					],
 					"fields": [
 						{
-							"key": "wanted_default_provider",
-							"label": "Metadata provider",
-							"help": "Where book details come from when searching for wanted books.",
-							"kind": "select",
-							"advanced": true,
-							"options": [
-								{
-									"value": "",
-									"label": "No default"
-								},
-								{
-									"value": "hardcover",
-									"label": "Hardcover"
-								},
-								{
-									"value": "googlebooks",
-									"label": "Google Books"
-								},
-								{
-									"value": "openlibrary",
-									"label": "Open Library"
-								}
-							],
-							"aliases": [
-								"wanted provider",
-								"default provider",
-								"search provider"
-							]
-						},
-						{
 							"key": "wanted_min_score",
 							"label": "Minimum match score",
 							"help": "From 0 to 1. Higher is stricter. Empty uses the default of 0.65.",
@@ -817,7 +720,6 @@
 							"min": 0,
 							"max": 1,
 							"step": 0.05,
-							"advanced": true,
 							"clear_as": 0,
 							"aliases": [
 								"match score",
@@ -846,7 +748,8 @@
 							"aliases": [
 								"sonarr",
 								"sonarr url"
-							]
+							],
+							"advanced": true
 						},
 						{
 							"key": "sonarr_api_key",
@@ -855,7 +758,8 @@
 							"kind": "secret",
 							"aliases": [
 								"sonarr key"
-							]
+							],
+							"advanced": true
 						},
 						{
 							"key": "radarr_url",
@@ -865,7 +769,8 @@
 							"aliases": [
 								"radarr",
 								"radarr url"
-							]
+							],
+							"advanced": true
 						},
 						{
 							"key": "radarr_api_key",
@@ -874,7 +779,8 @@
 							"kind": "secret",
 							"aliases": [
 								"radarr key"
-							]
+							],
+							"advanced": true
 						}
 					]
 				},
@@ -894,57 +800,24 @@
 		{
 			"id": "livetv",
 			"label": "Live TV",
-			"help": "Tuners, the guide, pausing and recording, and IPTV sources.",
+			"help": "Tuners, pausing and recording, ad breaks and IPTV.",
 			"path": "/settings/livetv",
 			"sections": [
 				{
 					"id": "tuners",
-					"title": "Tuners",
-					"help": "HDHomeRun tuners that bring in broadcast TV.",
+					"title": "Tuners and guide",
+					"help": "HDHomeRun tuners that bring in broadcast TV, and their programme listings.",
 					"aliases": [
 						"HDHomeRun",
 						"Antenna",
 						"Broadcast",
 						"Channel scan",
-						"Find tuners"
-					]
-				},
-				{
-					"id": "livetvGuide",
-					"title": "Guide",
-					"help": "Where programme data and artwork come from.",
-					"aliases": [
+						"Find tuners",
 						"EPG",
 						"Programme guide",
 						"TV guide",
-						"SiliconDust",
-						"XMLTV"
-					],
-					"fields": [
-						{
-							"key": "livetv_guide_source",
-							"label": "Guide source",
-							"help": "The tuner feed is free and covers 48 hours.",
-							"kind": "select",
-							"options": [
-								{
-									"value": "tuner",
-									"label": "Tuner guide feed (free, 48 hours)"
-								},
-								{
-									"value": "silicondust",
-									"label": "SiliconDust DVR subscription (about $35 a year, 14 days)"
-								},
-								{
-									"value": "xmltv",
-									"label": "XMLTV grabber"
-								}
-							],
-							"aliases": [
-								"epg source",
-								"listings"
-							]
-						}
+						"Sync guide",
+						"Guide"
 					]
 				},
 				{
@@ -1033,30 +906,6 @@
 							"advanced": true
 						},
 						{
-							"key": "livetv_clash_policy",
-							"label": "When a recording needs your tuner",
-							"help": "Recordings always win. This decides what happens to whoever is watching.",
-							"kind": "select",
-							"options": [
-								{
-									"value": "keep_playing",
-									"label": "Keep playing the buffer"
-								},
-								{
-									"value": "stop",
-									"label": "Stop playback"
-								},
-								{
-									"value": "ask",
-									"label": "Ask first"
-								}
-							],
-							"aliases": [
-								"tuner clash",
-								"conflict"
-							]
-						},
-						{
 							"key": "livetv_recording_path",
 							"label": "Recordings folder",
 							"help": "Empty follows the IPTV recordings folder.",
@@ -1127,7 +976,8 @@
 							"aliases": [
 								"ad training",
 								"fingerprints"
-							]
+							],
+							"advanced": true
 						}
 					]
 				},
@@ -1201,7 +1051,10 @@
 					"help": "How streams from your IPTV sources become channels.",
 					"aliases": [
 						"IPTV settings",
-						"Channel matching"
+						"Channel matching",
+						"Guide history",
+						"Catch-up",
+						"IPTV recordings folder"
 					],
 					"fields": [
 						{
@@ -1349,7 +1202,8 @@
 							"aliases": [
 								"chat",
 								"ai chat",
-								"conversational search"
+								"conversational search",
+								"ai"
 							]
 						},
 						{
@@ -1393,7 +1247,8 @@
 							"aliases": [
 								"llm key",
 								"chat key"
-							]
+							],
+							"advanced": true
 						},
 						{
 							"key": "chat_llm_model",
@@ -1403,7 +1258,8 @@
 							"aliases": [
 								"llm model",
 								"chat model"
-							]
+							],
+							"advanced": true
 						},
 						{
 							"key": "chat_llm_base_url",
@@ -1455,16 +1311,16 @@
 					"aliases": [
 						"Koblem",
 						"GPU",
-						"Local model"
+						"Local model",
+						"Graphics card"
 					],
 					"fields": [
 						{
 							"key": "koblem_service_url",
 							"label": "Koblem address",
-							"help": "When set, the assistant uses Koblem instead of the provider above.",
+							"help": "When set, the assistant uses Koblem instead of its own provider.",
 							"kind": "text",
 							"placeholder": "http://koblem:8090",
-							"advanced": true,
 							"aliases": [
 								"koblem",
 								"local llm",
@@ -1504,7 +1360,7 @@
 		{
 			"id": "audio",
 			"label": "Read aloud and transcripts",
-			"help": "Text to speech for ebooks, transcripts for audio, and book tools.",
+			"help": "Text to speech, transcripts and book tools.",
 			"path": "/settings/audio",
 			"admin_only": true,
 			"aliases": [
@@ -1558,7 +1414,8 @@
 							"aliases": [
 								"tts temperature",
 								"voice variation"
-							]
+							],
+							"advanced": true
 						},
 						{
 							"key": "tts_service_url",
@@ -1677,7 +1534,7 @@
 		{
 			"id": "notifications",
 			"label": "Notifications and chat",
-			"help": "Where news about downloads and problems is sent, and chat accounts for the assistant.",
+			"help": "Where news is sent, and chat accounts for the assistant.",
 			"path": "/settings/notifications",
 			"sections": [
 				{
@@ -1713,7 +1570,7 @@
 		{
 			"id": "server",
 			"label": "Server",
-			"help": "Server address, backups, background jobs and storage.",
+			"help": "Address, backups, background jobs and storage.",
 			"path": "/settings/server",
 			"admin_only": true,
 			"aliases": [
@@ -1768,8 +1625,7 @@
 						"Workers",
 						"Parallel",
 						"Queue"
-					],
-					"advanced": true
+					]
 				},
 				{
 					"id": "lists",
@@ -1874,19 +1730,6 @@
 							]
 						},
 						{
-							"key": "ebook_convert_path",
-							"label": "Calibre ebook-convert",
-							"help": "Only used for PDF, FB2, RTF, TXT, HTML and DOCX. Empty searches PATH.",
-							"kind": "text",
-							"placeholder": "ebook-convert",
-							"advanced": true,
-							"aliases": [
-								"ebook-convert",
-								"calibre",
-								"conversion tool"
-							]
-						},
-						{
 							"key": "ebook_meta_path",
 							"label": "Calibre ebook-meta",
 							"help": "Reads metadata from formats kobbler cannot parse itself.",
@@ -1955,7 +1798,7 @@
 				{
 					"id": "history",
 					"title": "Watch history",
-					"help": "What For you learns from, and importing what you watched on Stremio.",
+					"help": "What For you learns from. Leave titles out, or bring in what you watched on Stremio.",
 					"aliases": [
 						"Watched",
 						"History",
@@ -2018,7 +1861,7 @@
 				{
 					"id": "signedin",
 					"title": "Signed-in devices",
-					"help": "Apps and browsers signed in as you.",
+					"help": "Apps and browsers signed in as you, and linking a new one.",
 					"aliases": [
 						"Sessions",
 						"Sign out",

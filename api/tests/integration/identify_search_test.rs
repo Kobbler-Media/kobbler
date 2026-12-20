@@ -148,6 +148,60 @@ async fn video_search_filters_by_type_year_and_source() {
 }
 
 #[tokio::test]
+async fn sports_search_finds_leagues_and_says_which_are_followed() {
+    let server = TestServer::start_api_only().await;
+    only_providers(
+        &server,
+        "video_metadata_providers",
+        &["tmdb", "thesportsdb"],
+    )
+    .await;
+    seed(
+        &server,
+        "thesportsdb",
+        "video_tv:formula 1",
+        json!([{
+            "provider": "thesportsdb", "provider_id": "4370", "title": "Formula 1",
+            "network": "Motorsport", "identifiers": {}
+        }]),
+    )
+    .await;
+    seed(
+        &server,
+        "tmdb",
+        "video_tv:formula 1",
+        json!([{
+            "provider": "tmdb", "provider_id": "87083", "title": "Formula 1: Drive to Survive",
+            "identifiers": {"tmdb_id": "87083"}
+        }]),
+    )
+    .await;
+    let league = Uuid::now_v7();
+    sqlx::query(
+        "INSERT INTO tv_shows (id, title, content_category, identifiers)
+         VALUES ($1, 'Formula 1', 'sport', '{\"thesportsdb\":\"4370\"}')",
+    )
+    .bind(league)
+    .execute(&server.pool)
+    .await
+    .unwrap();
+    let c = server.admin_client();
+
+    for qs in ["domain=sports", "domain=sports&type=league"] {
+        let body = search(&c, &format!("q=Formula%201&{qs}")).await;
+        let results = body["results"].as_array().unwrap();
+        assert_eq!(results.len(), 1, "{body}");
+        assert_eq!(results[0]["kind"], "league");
+        assert_eq!(results[0]["sources"][0]["provider_id"], "4370");
+        assert_eq!(results[0]["library_id"], league.to_string());
+        assert_eq!(body["providers"].as_array().unwrap().len(), 1);
+    }
+    let video = search(&c, "q=Formula%201&domain=video").await;
+    assert_eq!(video["results"].as_array().unwrap().len(), 1, "{video}");
+    assert_eq!(video["results"][0]["kind"], "tv");
+}
+
+#[tokio::test]
 async fn book_search_folds_editions_that_share_an_isbn() {
     let server = TestServer::start_api_only().await;
     only_providers(&server, "metadata_providers", &["hardcover", "openlibrary"]).await;
@@ -253,6 +307,8 @@ async fn search_rejects_bad_queries() {
         "q=&domain=video",
         "q=x&domain=music",
         "q=x&domain=video&type=book",
+        "q=x&domain=video&type=league",
+        "q=x&domain=sports&type=tv",
         "q=x&domain=video&year=abc",
     ] {
         let resp = c.get(&format!("/api/v1/admin/identify/search?{qs}")).await;

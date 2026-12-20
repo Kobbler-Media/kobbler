@@ -1,6 +1,7 @@
 //! Search integration with pluggable backends (currently MeiliSearch).
 
 mod backend;
+mod federated;
 mod indexing;
 pub mod kids;
 mod meili;
@@ -9,10 +10,10 @@ pub mod semantic;
 
 // Re-export the trait and filter types
 pub use backend::{
-    AuthorSearchFilters, BookSearchFilters, FacetBucket, IptvChannelSearchFilters,
-    IptvEpgSearchFilters, LibraryFacets, LivetvChannelSearchFilters, LivetvGuideSearchFilters,
-    MovieSearchFilters, PersonSearchFilters, SearchBackend, SearchBackendStatus, SearchError,
-    SeriesSearchFilters, SqlFallbackBackend, TvShowSearchFilters,
+    AuthorSearchFilters, BookSearchFilters, IptvChannelSearchFilters, IptvEpgSearchFilters,
+    LivetvChannelSearchFilters, LivetvGuideSearchFilters, Matches, MovieSearchFilters,
+    PersonSearchFilters, SearchBackend, SearchBackendStatus, SearchError, SeriesSearchFilters,
+    SqlFallbackBackend, TvShowSearchFilters, UnifiedSearchRequest,
 };
 
 pub use selection::SearchBackendChoice;
@@ -687,7 +688,7 @@ impl SearchHit {
 /// Results are ranked by relevance score from MeiliSearch's federated search.
 /// `top_hits` contains the best hit of each type (ordered by relevance, not fixed type order).
 /// `remaining` contains all other results in relevance order.
-#[derive(Debug, Clone, Serialize, Deserialize)]
+#[derive(Debug, Clone, Default, Serialize, Deserialize)]
 pub struct UnifiedSearchResponse {
     /// Best hit per type, ordered by relevance score.
     /// e.g., if searching "Brandon Sanderson", this might be [Author, Series, Book]
@@ -695,6 +696,12 @@ pub struct UnifiedSearchResponse {
     pub top_hits: Vec<SearchHit>,
     /// Remaining results in relevance order (excludes top hits).
     pub remaining: Vec<SearchHit>,
+    /// The types with hits beyond these. Ask again with `types` and `offset` for them.
+    #[serde(default)]
+    pub has_more: Vec<String>,
+    /// How many of each type the words match, by Meilisearch's estimate.
+    #[serde(default)]
+    pub totals: std::collections::BTreeMap<String, usize>,
 }
 
 /// Legacy unified search result (kept for backward compatibility during migration).

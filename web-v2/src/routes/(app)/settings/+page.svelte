@@ -1,106 +1,98 @@
 <script lang="ts">
 	import ChevronRight from '@lucide/svelte/icons/chevron-right';
-	import { advanced, SettingsSearch } from '@koblibs/ui';
-	import { settingsSearch } from '#lib/settings/settingsSearch.js';
+	import { serverConfig } from '#lib/settings/config.svelte.js';
 	import { GROUPS } from '#lib/settings/groups.js';
+	import { GROUP_STATE } from '#lib/settings/peeks.js';
+	import { groupHref } from '#lib/settings/places.js';
 	import { link } from '#lib/shell/link.js';
 
-	let { data } = $props();
-	const shown = (g: (typeof GROUPS)[number]) =>
-		g.sections
-			.filter((s) => advanced.on || !s.advanced)
-			.map((s) => s.title)
-			.join(', ');
+	const states = $derived(GROUPS.map((g) => GROUP_STATE[g.id]?.(serverConfig.value)));
 </script>
 
 <svelte:head><title>Settings · kobbler</title></svelte:head>
 
-<div class="page-head">
+<header class="page-head">
 	<div>
 		<h1>Settings</h1>
 		<p class="muted">
-			Server-wide settings. Your own preferences are on <a href={link('/profile')}>your profile</a>.
+			For the whole server. Your own are on <a href={link('/profile')}>your profile</a>.
 		</p>
 	</div>
-</div>
+</header>
 
-<div class="find"><SettingsSearch {...settingsSearch} /></div>
-
-{#if data.missed}
-	<p class="missed" role="status">
-		No setting matches "{data.missed}". Try the search above, or pick a group.
-	</p>
-{/if}
-
-<ul class="groups">
-	{#each GROUPS as g (g.id)}
+<ul>
+	{#each GROUPS as g, i (g.id)}
 		<li>
-			<a href={link(g.href)}>
+			<a href={groupHref(g.id)}>
 				<span class="text">
 					<span class="label">{g.label}</span>
 					<span class="help">{g.help}</span>
-					<span class="sections">{shown(g)}</span>
 				</span>
-				<ChevronRight size={20} />
+				<span class="state">{#await states[i] then s}{s}{:catch}{/await}</span>
+				<ChevronRight size={18} />
 			</a>
 		</li>
 	{/each}
 </ul>
 
 <style>
+	.page-head {
+		margin-bottom: 12px;
+	}
 	.page-head a {
 		color: var(--action);
 	}
-	.find {
-		margin-bottom: 24px;
-	}
-	.groups {
+	ul {
 		list-style: none;
 		margin: 0;
 		padding: 0;
-		display: grid;
-		grid-template-columns: repeat(auto-fill, minmax(min(100%, 340px), 1fr));
-		gap: 12px;
+		max-width: 1080px;
 	}
-	.groups a {
+	li + li {
+		border-top: 1px solid var(--line-soft);
+	}
+	li a {
 		display: flex;
 		align-items: center;
-		gap: 12px;
-		height: 100%;
-		min-height: 96px;
-		padding: 16px 16px 16px 20px;
-		border-radius: var(--r3);
-		background: var(--elev1);
-		border: 1px solid var(--line-soft);
+		gap: 16px;
+		min-height: 64px;
+		padding: 10px 12px;
+		margin: 0 -12px;
+		border-radius: var(--r2);
 		color: var(--text-lo);
-		transition: background 0.15s;
 	}
-	.groups a:hover {
-		background: var(--elev2);
+	li a:hover {
+		background: var(--elev1);
 	}
 	.text {
 		flex: 1;
+		min-width: 0;
 		display: flex;
 		flex-direction: column;
-		gap: 4px;
-		min-width: 0;
+		gap: 2px;
 	}
 	.label {
-		font-family: var(--font-display);
-		font-size: var(--fs-lg);
 		font-weight: 650;
 		color: var(--text-hi);
 	}
-	.help {
-		color: var(--text-md);
+	.help,
+	.state {
 		font-size: var(--fs-sm);
 	}
-	.sections {
-		font-size: var(--fs-xs);
-		color: var(--text-lo);
+	.state {
+		color: var(--text-md);
+		text-align: right;
 	}
-	.missed {
-		margin-bottom: 16px;
-		color: var(--warn);
+	@media (max-width: 699px) {
+		li a {
+			min-height: 52px;
+			gap: 10px;
+		}
+		.help {
+			display: none;
+		}
+		.page-head .muted {
+			font-size: var(--fs-sm);
+		}
 	}
 </style>

@@ -42,13 +42,10 @@
         activity_limit: systemConfig.activity_limit,
         default_page_size: systemConfig.default_page_size,
         max_page_size: systemConfig.max_page_size,
-        watcher_enabled: systemConfig.watcher_enabled,
-        watcher_scan_interval_seconds: systemConfig.watcher_scan_interval_seconds,
         media_root_scan_interval_seconds: systemConfig.media_root_scan_interval_seconds,
         video_storage_root: systemConfig.video_storage_root,
         transcode_cache_dir: systemConfig.transcode_cache_dir,
         cache_dir: systemConfig.cache_dir,
-        ebook_convert_path: systemConfig.ebook_convert_path,
         ebook_meta_path: systemConfig.ebook_meta_path
       };
       systemConfig = await updateSystemConfig(updates);
@@ -138,32 +135,10 @@
         </div>
 
         <div class="config-card">
-          <h3>File Watcher</h3>
+          <h3>Media Folder Scans</h3>
           <p class="field-hint" style="margin-bottom: 4px;">
-            Automatically detect new files added to media roots.
+            New files in local folders are noticed straight away. These scans catch the rest.
           </p>
-          <div data-field="watcher_enabled">
-            <label class="checkbox-label">
-              <input type="checkbox" bind:checked={systemConfig.watcher_enabled} />
-              Enable file watcher
-            </label>
-          </div>
-          {#if systemConfig.watcher_enabled}
-            <div data-field="watcher_scan_interval_seconds">
-              <label>
-                Scan Interval (seconds)
-                <input
-                  type="number"
-                  bind:value={systemConfig.watcher_scan_interval_seconds}
-                  min="10"
-                  max="3600"
-                />
-                <span class="field-hint"
-                  >Fallback polling interval for filesystems without inotify support</span
-                >
-              </label>
-            </div>
-          {/if}
           <div data-field="media_root_scan_interval_seconds">
             <label>
               Media Root Scan Interval (seconds)
@@ -238,21 +213,6 @@
             invoked as a fallback for PDF / FB2 / RTF / TXT / HTML / DOCX / LIT / PDB. Leave empty
             to search PATH.
           </p>
-          <div data-field="ebook_convert_path">
-            <label>
-              ebook-convert Path
-              <input
-                type="text"
-                value={systemConfig.ebook_convert_path ?? ''}
-                oninput={(e) => {
-                  if (systemConfig)
-                    systemConfig.ebook_convert_path = (e.target as HTMLInputElement).value || null;
-                }}
-                placeholder="ebook-convert (uses PATH)"
-              />
-              <span class="field-hint">Calibre tool for format conversion</span>
-            </label>
-          </div>
           <div data-field="ebook_meta_path">
             <label>
               ebook-meta Path

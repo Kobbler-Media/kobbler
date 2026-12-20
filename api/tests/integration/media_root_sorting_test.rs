@@ -240,11 +240,15 @@ async fn disc_files(server: &TestServer, root: Uuid, n: usize) -> Vec<Uuid> {
     ids
 }
 
+/// Files in the order given become consecutive episodes.
 fn place_body(file_ids: &[Uuid], season: i64, start: i64) -> Value {
+    let placements: Vec<Value> = file_ids
+        .iter()
+        .zip(start..)
+        .map(|(id, n)| json!({"file_id": id, "season": season, "episodes": [n]}))
+        .collect();
     json!({
-        "file_ids": file_ids,
-        "season": season,
-        "start_episode": start,
+        "placements": placements,
         "provider": "tmdb",
         "provider_id": "95396",
         "title": "Severance",
@@ -254,29 +258,34 @@ fn place_body(file_ids: &[Uuid], season: i64, start: i64) -> Value {
 }
 
 #[tokio::test]
-async fn place_episodes_numbers_files_in_the_order_given() {
+async fn place_episodes_gives_each_file_its_episodes() {
     let server = TestServer::start_api_only().await;
     let (root, _dir) = create_root(&server, "tv", false).await;
     let ids = disc_files(&server, root, 3).await;
-    // The caller's order wins over file name order.
-    let order = vec![ids[2], ids[0], ids[1]];
+    let placed = [
+        (ids[2], 2, json!([7])),
+        (ids[0], 0, json!([1])),
+        (ids[1], 3, json!([4, 5])),
+    ];
+    let mut body = place_body(&ids, 1, 1);
+    body["placements"] = placed
+        .iter()
+        .map(|(id, season, eps)| json!({"file_id": id, "season": season, "episodes": eps}))
+        .collect();
 
     let resp = server
         .admin_client()
-        .post_json(
-            "/api/v1/admin/media-roots/files/place-episodes",
-            &place_body(&order, 2, 7),
-        )
+        .post_json("/api/v1/admin/media-roots/files/place-episodes", &body)
         .await;
     resp.assert_ok();
     assert_eq!(resp.json::<Value>()["placed"], 3);
 
-    for (i, id) in order.iter().enumerate() {
-        let f = file_row(&server, *id).await;
+    for (id, season, episodes) in placed {
+        let f = file_row(&server, id).await;
         assert_eq!(f.match_status, "review", "placed files wait to be added");
         let interp = f.interpretation.unwrap();
-        assert_eq!(interp["season"], 2);
-        assert_eq!(interp["episodes"], json!([7 + i]));
+        assert_eq!(interp["season"], season);
+        assert_eq!(interp["episodes"], episodes);
         assert_eq!(interp["placed_by_user"], true);
         let c = &f.match_candidates.unwrap()[0];
         assert_eq!(c["title"], "Severance");
@@ -345,7 +354,19 @@ async fn place_episodes_rejects_bad_requests() {
         .assert_status(StatusCode::BAD_REQUEST);
     c.post_json(path, &place_body(&ids, -1, 1))
         .await
+        .assert_status(StatusCode::UNPROCESSABLE_ENTITY);
+    c.post_json(path, &place_body(&[ids[0], ids[0]], 1, 1))
+        .await
         .assert_status(StatusCode::BAD_REQUEST);
+    let mut empty = place_body(&ids, 1, 1);
+    empty["placements"][0]["episodes"] = json!([]);
+    c.post_json(path, &empty)
+        .await
+        .assert_status(StatusCode::BAD_REQUEST);
+    // One bad file refuses them all.
+    c.post_json(path, &place_body(&[ids[0], Uuid::now_v7()], 1, 1))
+        .await
+        .assert_status(StatusCode::NOT_FOUND);
     c.post_json(path, &place_body(&movie_file, 1, 1))
         .await
         .assert_status(StatusCode::BAD_REQUEST);
@@ -579,4 +600,104 @@ async fn extra_identifiers_must_be_provider_ids() {
         .await
         .assert_status(StatusCode::BAD_REQUEST);
     assert_eq!(file_row(&server, id).await.match_status, "unmatched");
+}
+
+/// Identify hands a sport folder a league, and each file lands on that league's season.
+#[tokio::test]
+async fn a_league_match_puts_files_in_their_season() {
+    let server = TestServer::start_api_only().await;
+    let (root, _dir) = create_root(&server, "sport", true).await;
+    let league = Uuid::now_v7();
+    sqlx::query(
+        "INSERT INTO tv_shows (id, title, content_category, identifiers)
+         VALUES ($1, 'Formula 1', 'sport', '{\"thesportsdb\":\"4370\"}')",
+    )
+    .bind(league)
+    .execute(&server.pool)
+    .await
+    .unwrap();
+    let read = |season: Option<u32>| json!({"path": "", "success": true, "season": season});
+
+    for (name, interpretation, season) in [
+        ("F1 Monaco Race.mkv", read(Some(2023)), "2023"),
+        ("F1.2024.Monaco.1920x1080.mkv", read(None), "2024"),
+        ("F1 2025/Monaco/Race.mkv", read(None), "2025"),
+    ] {
+        let id = insert_file(
+            &server,
+            root,
+            name,
+            &interpretation,
+            "unmatched",
+            &json!([]),
+        )
+        .await;
+        server
+            .admin_client()
+            .post_json(
+                &format!("/api/v1/admin/media-roots/files/{id}/match"),
+                &json!({"provider": "thesportsdb", "provider_id": "4370", "title": "Formula 1"}),
+            )
+            .await
+            .assert_ok();
+        let landed: (Uuid, String) = sqlx::query_as(
+            "SELECT s.show_id, s.season_identifier
+             FROM tv_episode_files f
+             JOIN tv_episode_file_episodes fe ON fe.episode_file_id = f.id
+             JOIN tv_episodes e ON e.id = fe.episode_id
+             JOIN tv_seasons s ON s.id = e.season_id
+             WHERE f.file_path LIKE '%' || $1",
+        )
+        .bind(name)
+        .fetch_one(&server.pool)
+        .await
+        .unwrap();
+        assert_eq!(landed, (league, season.to_string()), "{name}");
+    }
+}
+
+/// A league that isn't followed yet is added under the id its events are fetched by.
+#[tokio::test]
+async fn a_new_league_is_added_once() {
+    let server = TestServer::start_api_only().await;
+    let (root, _dir) = create_root(&server, "sport", true).await;
+    for name in ["MotoGP 2025 Round 1.mkv", "MotoGP 2025 Round 2.mkv"] {
+        let read = json!({"path": "", "success": true});
+        let id = insert_file(&server, root, name, &read, "unmatched", &json!([])).await;
+        server
+            .admin_client()
+            .post_json(
+                &format!("/api/v1/admin/media-roots/files/{id}/match"),
+                &json!({"provider": "thesportsdb", "provider_id": "lg-46", "title": "MotoGP"}),
+            )
+            .await
+            .assert_ok();
+    }
+    let leagues: Vec<(String, String, Value)> =
+        sqlx::query_as("SELECT title, content_category, identifiers FROM tv_shows")
+            .fetch_all(&server.pool)
+            .await
+            .unwrap();
+    assert_eq!(
+        leagues,
+        [(
+            "MotoGP".to_string(),
+            "sport".to_string(),
+            json!({"thesportsdb": "lg-46"})
+        )]
+    );
+    let events: Vec<String> =
+        sqlx::query_scalar("SELECT title FROM tv_episodes ORDER BY episode_sort_order")
+            .fetch_all(&server.pool)
+            .await
+            .unwrap();
+    assert_eq!(events, ["MotoGP 2025 Round 1", "MotoGP 2025 Round 2"]);
+    let loading: Vec<bool> = sqlx::query_scalar(
+        "SELECT payload->>'league_id' = (SELECT id::text FROM tv_shows)
+         FROM job_status WHERE job_type = 'sports_league_enrich'",
+    )
+    .fetch_all(&server.pool)
+    .await
+    .unwrap();
+    assert_eq!(loading, [true], "its events are fetched, once");
 }

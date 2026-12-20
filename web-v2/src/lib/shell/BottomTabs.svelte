@@ -4,6 +4,8 @@
 	import { phoneTabs as allTabs } from './nav.js';
 	import { forProfile } from './navGate.js';
 	import { auth } from '#lib/state/auth.svelte.js';
+	import { status } from '#lib/state/status.svelte.js';
+	import { ui } from '#lib/state/ui.svelte.js';
 	import { activeHref, routePath } from './active.js';
 
 	const phoneTabs = $derived(forProfile(allTabs, !!auth.me?.is_kids));
@@ -11,21 +13,33 @@
 	const active = $derived(
 		activeHref(
 			path,
-			phoneTabs.map((t) => t.href)
+			phoneTabs.flatMap((t) => t.href ?? [])
 		)
 	);
 </script>
 
 <nav class="tabs" aria-label="Main" style:--n={phoneTabs.length}>
-	{#each phoneTabs as t (t.href)}
-		<a
-			href={link(t.href)}
-			class:active={active === t.href}
-			aria-current={active === t.href ? 'page' : undefined}
-		>
-			<t.icon size={22} strokeWidth={1.8} aria-hidden="true" />
-			<span>{t.label}</span>
-		</a>
+	{#each phoneTabs as t (t.label)}
+		{#if t.href}
+			<a
+				href={link(t.href)}
+				class:active={active === t.href}
+				aria-current={active === t.href ? 'page' : undefined}
+			>
+				<span class="icon">
+					<t.icon size={22} strokeWidth={1.8} aria-hidden="true" />
+					{#if t.href === '/more' && status.needsAttention}
+						<span class="dot" title="Something needs sorting"></span>
+					{/if}
+				</span>
+				{t.label}
+			</a>
+		{:else}
+			<button aria-haspopup="dialog" onclick={() => ui.openPalette()}>
+				<t.icon size={22} strokeWidth={1.8} aria-hidden="true" />
+				{t.label}
+			</button>
+		{/if}
 	{/each}
 </nav>
 
@@ -40,7 +54,8 @@
 		background: color-mix(in srgb, var(--bg) 96%, black);
 		border-top: 1px solid var(--line-soft);
 	}
-	a {
+	a,
+	button {
 		display: flex;
 		flex-direction: column;
 		align-items: center;
@@ -50,6 +65,19 @@
 		font-size: var(--fs-xs);
 		font-weight: 600;
 		color: var(--text-lo);
+	}
+	.icon {
+		position: relative;
+		display: grid;
+	}
+	.dot {
+		position: absolute;
+		top: -2px;
+		right: -5px;
+		width: 9px;
+		height: 9px;
+		border-radius: 50%;
+		background: var(--err);
 	}
 	a.active {
 		color: var(--action);

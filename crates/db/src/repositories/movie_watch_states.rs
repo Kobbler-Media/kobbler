@@ -14,10 +14,12 @@ use uuid::Uuid;
 pub struct WatchStateInput {
     pub movie_id: Uuid,
     pub user_id: Uuid,
-    pub watched: bool,
+    /// `None` keeps what is stored, or starts as not watched.
+    pub watched: Option<bool>,
     pub watched_at: Option<OffsetDateTime>,
     pub position_seconds: Option<i32>,
-    pub rating: Option<f64>,
+    /// `None` keeps what is stored, `Some(None)` clears it.
+    pub rating: Option<Option<f64>>,
 }
 
 /// Row returned from movie_watch_states queries.
@@ -80,14 +82,15 @@ where
         r#"
         INSERT INTO movie_watch_states (id, movie_id, user_id, watched, watched_at,
                                         position_seconds, rating)
-        VALUES ($1, $2, $3, $4, $5, $6, $7)
+        VALUES ($1, $2, $3, COALESCE($4::bool, FALSE), $5, $6, $7)
         ON CONFLICT (movie_id, user_id)
         DO UPDATE SET
-            source = 'local',
-            watched = EXCLUDED.watched,
+            -- A rating alone is not a play, so an import stays an import.
+            source = CASE WHEN $4::bool IS NULL AND $6::int IS NULL THEN movie_watch_states.source ELSE 'local' END,
+            watched = COALESCE($4::bool, movie_watch_states.watched),
             watched_at = COALESCE(EXCLUDED.watched_at, movie_watch_states.watched_at),
             position_seconds = COALESCE(EXCLUDED.position_seconds, movie_watch_states.position_seconds),
-            rating = COALESCE(EXCLUDED.rating, movie_watch_states.rating),
+            rating = CASE WHEN $8 THEN EXCLUDED.rating ELSE movie_watch_states.rating END,
             updated_at = NOW()
         RETURNING id
         "#,
@@ -97,7 +100,8 @@ where
         input.watched,
         input.watched_at,
         input.position_seconds,
-        input.rating,
+        input.rating.flatten(),
+        input.rating.is_some(),
     )
     .fetch_one(exec)
     .await?;

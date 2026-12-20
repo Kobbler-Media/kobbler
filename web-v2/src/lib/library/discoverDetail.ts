@@ -10,6 +10,7 @@ import {
 	type DiscoverDetailResponse
 } from '#lib/api/index.js';
 import { route } from '#lib/shell/link.js';
+import { showStatusLabel } from '#lib/tv/list.js';
 
 export interface DiscoverSeason {
 	season_number: number;
@@ -73,7 +74,8 @@ export function parseDiscoverDetail(detail: DiscoverDetailResponse): DiscoverTit
 		ratingCount: num('rating_count'),
 		runtime: num('runtime'),
 		releaseDate: str('release_date'),
-		status: str('status'),
+		// A film's status only says whether it is out, which its date says better.
+		status: showStatusLabel(str('status')?.toLowerCase()) ?? null,
 		network: str('network'),
 		contentRating: str('content_rating'),
 		identifiers: Object.fromEntries(
@@ -95,8 +97,8 @@ export function listedSeasons(seasons: DiscoverSeason[]): DiscoverSeason[] {
 	return [...seasons].sort((a, b) => seasonOrder(a.season_number) - seasonOrder(b.season_number));
 }
 
-export function seasonLabel(s: DiscoverSeason): string {
-	return s.title ?? (s.season_number === 0 ? 'Specials' : `Season ${s.season_number}`);
+export function seasonLabel(s: Pick<DiscoverSeason, 'season_number'>): string {
+	return s.season_number === 0 ? 'Specials' : `Season ${s.season_number}`;
 }
 
 export function libraryHref(mediaType: string, id: string): string | null {
@@ -194,7 +196,7 @@ export async function wantEpisode(
 	t: DiscoverTitle,
 	season: number,
 	episode: number
-): Promise<string> {
+): Promise<{ href: string; episodeId: string }> {
 	const r = await wantDiscoverEpisode({
 		...showSpec(t),
 		provider,
@@ -202,7 +204,7 @@ export async function wantEpisode(
 		season_number: season,
 		episode_number: episode
 	});
-	return route('/tv/[id]', { id: r.show_id });
+	return { href: route('/tv/[id]', { id: r.show_id }), episodeId: r.episode_id };
 }
 
 export async function wantSeason(

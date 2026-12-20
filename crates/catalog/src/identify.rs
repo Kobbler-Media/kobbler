@@ -30,7 +30,7 @@ fn bad(msg: &str) -> Response {
         .into_response()
 }
 
-/// GET /api/v1/admin/identify/search?q=&domain=video|books&type=&year=&sources=
+/// GET /api/v1/admin/identify/search?q=&domain=video|books|sports&type=&year=&sources=
 pub async fn search(
     State(state): State<AppState>,
     auth: AuthUser,
@@ -46,7 +46,8 @@ pub async fn search(
     let domain = match params.domain.as_str() {
         "video" => Domain::Video,
         "books" => Domain::Books,
-        _ => return bad("domain must be video or books"),
+        "sports" => Domain::Sports,
+        _ => return bad("domain must be video, books or sports"),
     };
     let kind = match params
         .kind
@@ -55,7 +56,7 @@ pub async fn search(
     {
         None => None,
         Some(k) => match Kind::parse(k) {
-            Some(kind) if kind.is_video() == (domain == Domain::Video) => Some(kind),
+            Some(kind) if kind.domain() == domain => Some(kind),
             _ => return bad("type does not belong to this domain"),
         },
     };

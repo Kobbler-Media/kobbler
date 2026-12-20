@@ -11,15 +11,16 @@ use sqlx::PgPool;
 
 use crate::metadata::types::Capability;
 use crate::metadata::{MetadataQuery, MetadataResult, ProviderRegistry};
-use crate::video_metadata::types::{VideoCapability, VideoIdentifiers};
+use crate::video_metadata::types::{TvShowResult, VideoCapability, VideoIdentifiers};
 use crate::video_metadata::{MovieQuery, TvQuery, VideoProviderRegistry};
-use kobbler_db::library_status::{batch_movie_status, batch_tv_status};
+use kobbler_db::library_status::{batch_league_status, batch_movie_status, batch_tv_status};
 use merge::{Hit, Kind, Merged};
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Domain {
     Video,
     Books,
+    Sports,
 }
 
 #[derive(Debug, Serialize)]
@@ -27,6 +28,9 @@ pub struct ProviderOption {
     pub id: String,
     pub label: String,
 }
+
+/// The provider that can search for a league by name.
+const LEAGUE_PROVIDER: &str = "thesportsdb";
 
 /// Sports providers answer TV searches with leagues, which are never what a
 /// title search wants.
@@ -64,6 +68,23 @@ fn video_ids(i: &VideoIdentifiers) -> BTreeMap<String, String> {
     .collect()
 }
 
+async fn league_providers(pool: &PgPool) -> Vec<ProviderOption> {
+    let registry = VideoProviderRegistry::new(pool.clone());
+    registry
+        .get_all_providers()
+        .await
+        .into_iter()
+        .filter(|p| p.enabled && p.provider_type == LEAGUE_PROVIDER)
+        .filter_map(|p| {
+            let info = registry.get_provider_info(&p.provider_type)?;
+            Some(ProviderOption {
+                id: p.provider_type,
+                label: info.display_name.to_string(),
+            })
+        })
+        .collect()
+}
+
 pub async fn video_providers(pool: &PgPool) -> Vec<ProviderOption> {
     let registry = VideoProviderRegistry::new(pool.clone());
     let mut stored = registry.get_all_providers().await;
@@ -84,6 +105,40 @@ pub async fn video_providers(pool: &PgPool) -> Vec<ProviderOption> {
         .collect()
 }
 
+fn show_hit(kind: Kind, r: TvShowResult, rank: usize) -> Hit {
+    Hit {
+        kind: Some(kind),
+        identifiers: ids_with(video_ids(&r.identifiers), &r.provider, &r.provider_id),
+        provider: r.provider,
+        provider_id: r.provider_id,
+        title: r.title,
+        year: r.year.map(i32::from),
+        description: r.description,
+        art: r.poster_url,
+        byline: r.network,
+        rank,
+        ..Default::default()
+    }
+}
+
+async fn league_hits(pool: &PgPool, q: &str, providers: &[ProviderOption]) -> Vec<Hit> {
+    let registry = VideoProviderRegistry::new(pool.clone());
+    let query = TvQuery {
+        title: q.to_string(),
+        ..Default::default()
+    };
+    join_all(
+        providers
+            .iter()
+            .map(|p| registry.search_tv(&query, Some(&p.id))),
+    )
+    .await
+    .into_iter()
+    .flat_map(|o| o.results.into_iter().enumerate())
+    .map(|(rank, r)| show_hit(Kind::League, r, rank))
+    .collect()
+}
+
 async fn video_hits(pool: &PgPool, q: &str, providers: &[ProviderOption]) -> Vec<Hit> {
     let registry = VideoProviderRegistry::new(pool.clone());
     let movie_q = MovieQuery {
@@ -101,19 +156,11 @@ async fn video_hits(pool: &PgPool, q: &str, providers: &[ProviderOption]) -> Vec
                 registry.search_tv(tv_q, Some(&p.id)),
                 registry.search_movies(movie_q, Some(&p.id))
             );
-            let tv = tv.results.into_iter().enumerate().map(|(rank, r)| Hit {
-                kind: Some(Kind::Tv),
-                identifiers: ids_with(video_ids(&r.identifiers), &r.provider, &r.provider_id),
-                provider: r.provider,
-                provider_id: r.provider_id,
-                title: r.title,
-                year: r.year.map(i32::from),
-                description: r.description,
-                art: r.poster_url,
-                byline: r.network,
-                rank,
-                ..Default::default()
-            });
+            let tv = tv
+                .results
+                .into_iter()
+                .enumerate()
+                .map(|(rank, r)| show_hit(Kind::Tv, r, rank));
             let movies = movies.results.into_iter().enumerate().map(|(rank, r)| Hit {
                 kind: Some(Kind::Movie),
                 identifiers: ids_with(video_ids(&r.identifiers), &r.provider, &r.provider_id),
@@ -258,6 +305,7 @@ pub async fn search(pool: &PgPool, s: Search<'_>) -> Outcome {
     let providers = match s.domain {
         Domain::Video => video_providers(pool).await,
         Domain::Books => book_providers(pool, as_asin(s.q).is_some()).await,
+        Domain::Sports => league_providers(pool).await,
     };
     let asked: Vec<ProviderOption> = providers
         .iter()
@@ -270,6 +318,7 @@ pub async fn search(pool: &PgPool, s: Search<'_>) -> Outcome {
     let hits = match s.domain {
         Domain::Video => video_hits(pool, s.q, &asked).await,
         Domain::Books => book_hits(pool, s.q, &asked).await,
+        Domain::Sports => league_hits(pool, s.q, &asked).await,
     };
     let mut results: Vec<Merged> = merge::merge(hits)
         .into_iter()
@@ -280,27 +329,33 @@ pub async fn search(pool: &PgPool, s: Search<'_>) -> Outcome {
 }
 
 async fn attach_library_ids(pool: &PgPool, results: &mut [Merged]) {
-    let tmdb = |kind: Kind| -> Vec<String> {
+    let id_key = |kind: Kind| match kind {
+        Kind::League => "thesportsdb_id",
+        _ => "tmdb_id",
+    };
+    let ids = |kind: Kind| -> Vec<String> {
         results
             .iter()
             .filter(|m| m.kind == kind)
-            .filter_map(|m| m.identifiers.get("tmdb_id").cloned())
+            .filter_map(|m| m.identifiers.get(id_key(kind)).cloned())
             .collect()
     };
-    let (movies, shows) = (tmdb(Kind::Movie), tmdb(Kind::Tv));
-    let (movies, shows) = futures::join!(
+    let (movies, shows, leagues) = (ids(Kind::Movie), ids(Kind::Tv), ids(Kind::League));
+    let (movies, shows, leagues) = futures::join!(
         batch_movie_status(pool, &movies),
-        batch_tv_status(pool, &shows)
+        batch_tv_status(pool, &shows),
+        batch_league_status(pool, &leagues)
     );
     for m in results.iter_mut() {
         let found = match m.kind {
             Kind::Movie => &movies,
             Kind::Tv => &shows,
-            _ => continue,
+            Kind::League => &leagues,
+            Kind::Book | Kind::Audiobook => continue,
         };
         m.library_id = m
             .identifiers
-            .get("tmdb_id")
+            .get(id_key(m.kind))
             .and_then(|id| found.get(id))
             .map(|s| s.id);
     }

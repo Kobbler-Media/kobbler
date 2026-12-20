@@ -32,6 +32,25 @@ export async function getVideoTvDetails(
 	);
 }
 
+export interface ProviderEpisode {
+	episode_number: number;
+	title: string | null;
+	air_date: string | null;
+	runtime: number | null;
+	still_url: string | null;
+	description: string | null;
+}
+
+export async function getVideoTvSeason(
+	providerId: string,
+	season: number,
+	provider: string
+): Promise<{ episodes: ProviderEpisode[] }> {
+	return request(
+		`/api/v1/admin/video-metadata/tv/${encodeURIComponent(providerId)}/season/${season}${buildQueryString({ provider })}`
+	);
+}
+
 export async function updateVideoMetadataProvider(
 	id: string,
 	data: {

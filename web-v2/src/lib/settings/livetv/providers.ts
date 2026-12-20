@@ -20,17 +20,15 @@ function every(secs: number): string {
 	return h <= 1 ? 'Syncs hourly' : `Syncs every ${h} hours`;
 }
 
-export function providerMeta(p: Provider, advanced: boolean, now = Date.now()): string[] {
+export function providerMeta(p: Provider, now = Date.now()): string[] {
 	const parts: string[] = [];
 	if (!p.enabled) parts.push('Off');
 	parts.push(p.last_sync_at ? `Synced ${since(p.last_sync_at, now)}` : 'Never synced');
 	if (p.enabled) parts.push(every(p.sync_interval_secs));
 	parts.push(formatLabel(p.preferred_format));
-	if (advanced) {
-		parts.push(p.url, `User ${p.username}`);
-		for (const [k, v] of Object.entries(p.account_info ?? {})) {
-			if (v !== null && typeof v !== 'object') parts.push(`${k} ${String(v)}`);
-		}
+	parts.push(p.url, `User ${p.username}`);
+	for (const [k, v] of Object.entries(p.account_info ?? {})) {
+		if (v !== null && typeof v !== 'object') parts.push(`${k} ${String(v)}`);
 	}
 	return parts;
 }

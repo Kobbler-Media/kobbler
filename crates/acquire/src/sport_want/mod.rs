@@ -136,6 +136,8 @@ mod tests {
             provider_id: Some(id.into()),
             country: country.map(String::from),
             credits: None,
+            rating: None,
+            rating_count: None,
             sport: Some(SportEventSource {
                 venue: venue.map(String::from),
                 city: city.map(String::from),

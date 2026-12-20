@@ -11,7 +11,7 @@
 		type KindleAccount,
 		type KindleTarget
 	} from '#lib/api/kindle.js';
-	import { toasts, Confirm, advanced, SettingRow, Switch, errorText } from '@koblibs/ui';
+	import { toasts, Confirm, SettingRow, Switch, errorText } from '@koblibs/ui';
 
 	let { deviceId, initial = null }: { deviceId: string; initial?: KindleAccount | null } = $props();
 
@@ -156,10 +156,7 @@
 		</div>
 	{/if}
 {:else}
-	<SettingRow
-		label="Amazon account"
-		help={advanced.on && account.account_id ? `Connected (${account.account_id})` : 'Connected'}
-	>
+	<SettingRow label="Amazon account" help="Connected">
 		<button class="btn btn-quiet btn-sm" disabled={busy} onclick={refresh}>
 			{busy ? 'Looking…' : 'Find Kindles'}
 		</button>
@@ -172,7 +169,7 @@
 	{#each account.targets as t (t.id)}
 		<SettingRow
 			label={t.device_name || t.device_serial}
-			help={advanced.on ? t.device_serial : t.enabled ? 'Gets books picked for this device' : 'Off'}
+			help={t.enabled ? 'Gets books picked for this device' : 'Off'}
 		>
 			<Switch
 				checked={t.enabled}

@@ -10,6 +10,7 @@ use serde::{Deserialize, Serialize};
 use kobbler_app::request_auth::AuthUser;
 use kobbler_app::state::AppState;
 use kobbler_db::repositories::search_suggestions;
+use kobbler_search::search::UnifiedSearchRequest;
 use kobbler_search::static_pages::{SearchReindexPayload, get_static_commands, get_static_pages};
 
 #[derive(Debug, Deserialize)]
@@ -19,6 +20,12 @@ pub struct SearchQuery {
     /// Max results per type (default: 5)
     #[serde(default = "default_limit")]
     pub limit: usize,
+    /// Comma separated hit types to narrow the search to, such as `movie,tv_show`
+    #[serde(default)]
+    pub types: String,
+    /// Hits of each type to skip. Only with `types`
+    #[serde(default)]
+    pub offset: usize,
 }
 
 fn default_limit() -> usize {
@@ -26,11 +33,11 @@ fn default_limit() -> usize {
 }
 
 /// Unified search across all entity types with relevance ranking.
-/// GET /api/v1/admin/search?q=...&limit=5
+/// GET /api/v1/admin/search?q=...&limit=5&types=movie,tv_show&offset=0
 ///
-/// Returns results ranked by relevance across all indexes.
 /// `top_hits` contains the best hit of each type (ordered by relevance).
-/// `remaining` contains all other results in relevance order.
+/// `remaining` contains all other results in relevance order. Every type is sure of `limit`
+/// places; without `types`, places the others leave are filled by relevance.
 pub async fn search(
     State(state): State<AppState>,
     auth: AuthUser,
@@ -44,13 +51,31 @@ pub async fn search(
             .into_response();
     }
 
+    let kinds: Vec<String> = query
+        .types
+        .split(',')
+        .map(str::trim)
+        .filter(|t| !t.is_empty())
+        .map(str::to_string)
+        .collect();
+    if query.offset > 0 && kinds.is_empty() {
+        return (
+            StatusCode::BAD_REQUEST,
+            Json(serde_json::json!({ "error": "offset needs types" })),
+        )
+            .into_response();
+    }
+
     let config = state.runtime_config.get().await;
     let semantic = kobbler_search::search::semantic::query_vector(&config, &query.q).await;
-    match state
-        .search
-        .unified_search(&query.q, query.limit, semantic.as_ref())
-        .await
-    {
+    let request = UnifiedSearchRequest {
+        query: &query.q,
+        limit: query.limit.clamp(1, 200),
+        offset: query.offset,
+        kinds: &kinds,
+        semantic: semantic.as_ref(),
+    };
+    match state.search.unified_search(request).await {
         Ok(mut result) => {
             if auth.is_kids
                 && let Err(e) =

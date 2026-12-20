@@ -1,14 +1,16 @@
 <script lang="ts">
-	import { section } from '#lib/settings/fields.js';
+	import TopicPage from '#lib/settings/TopicPage.svelte';
 	import { invalidateAll } from '$app/navigation';
 	import { deleteIptvProvider, syncIptvProvider, updateIptvProvider } from '#lib/api/iptv.js';
 	import MoreMenu from '#lib/manage/MoreMenu.svelte';
 	import { joinMeta } from '#lib/media/format.js';
-	import { toasts, Confirm, advanced, SectionCard, SettingRow } from '@koblibs/ui';
+	import { toasts, Confirm, SettingRow } from '@koblibs/ui';
+	import { followLivetv } from './live.js';
 	import ProviderDialog from './ProviderDialog.svelte';
 	import { providerError, providerMeta, type Provider } from './providers.js';
 
 	let { providers }: { providers: Provider[] } = $props();
+	followLivetv();
 
 	let busy = $state<string | null>(null);
 	let dialog = $state<{ provider?: Provider } | null>(null);
@@ -45,16 +47,12 @@
 	}
 </script>
 
-<SectionCard {...section('iptvSources')}>
+<TopicPage id="iptvSources">
 	{#snippet actions()}
 		<button class="btn btn-quiet btn-sm" onclick={() => (dialog = {})}>Add source</button>
 	{/snippet}
 	{#each providers as p (p.id)}
-		<SettingRow
-			label={p.name}
-			help={joinMeta(...providerMeta(p, advanced.on))}
-			error={providerError(p)}
-		>
+		<SettingRow label={p.name} help={joinMeta(...providerMeta(p))} error={providerError(p)}>
 			<MoreMenu label="More for {p.name}" disabled={busy === p.id}>
 				<button role="menuitem" onclick={() => (dialog = { provider: p })}>Edit</button>
 				<button
@@ -87,7 +85,7 @@
 			help="Add one with the server address and login from your provider."
 		/>
 	{/each}
-</SectionCard>
+</TopicPage>
 
 {#if dialog}
 	<ProviderDialog provider={dialog.provider} onClose={() => (dialog = null)} />

@@ -1,6 +1,6 @@
 <script lang="ts">
-	import { section } from '#lib/settings/fields.js';
-	import { copyText, toasts, ActionRow, advanced, SectionCard, SettingRow } from '@koblibs/ui';
+	import TopicPage from '#lib/settings/TopicPage.svelte';
+	import { copyText, toasts, ActionRow, SettingRow } from '@koblibs/ui';
 	import { invalidateAll } from '$app/navigation';
 	import { disconnectPlexServer, syncPlex, type PlexStatus } from '#lib/api/plex.js';
 	import type { UserSummary } from '#lib/api/types.js';
@@ -15,16 +15,11 @@
 	const copy = () => copyText(webhook, 'Webhook address copied');
 </script>
 
-<SectionCard {...section('plex')}>
+<TopicPage id="plex">
 	{#if !status.server}
 		<PlexConnect />
 	{:else}
-		<SettingRow
-			label="Server"
-			help={advanced.on
-				? `${status.server.base_url}, machine ${status.server.machine_id}`
-				: status.server.base_url}
-		/>
+		<SettingRow label="Server" help={status.server.base_url} />
 		<ActionRow
 			label="Sync now"
 			help="Runs a full sync for everyone who is linked."
@@ -69,7 +64,7 @@
 			}}
 		/>
 	{/if}
-</SectionCard>
+</TopicPage>
 
 <style>
 	.hook {

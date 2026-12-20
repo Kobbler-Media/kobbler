@@ -8,20 +8,25 @@
 		people
 	}: {
 		title?: string;
-		people: { id: string; name: string; role?: string | null; image?: string | null }[];
+		/** Without an id the person isn't in the library, so there is no page to open. */
+		people: { id?: string; name: string; role?: string | null; image?: string | null }[];
 	} = $props();
 </script>
 
 {#if people.length}
 	<Rail {title}>
-		{#each people as p (p.id + (p.role ?? ''))}
-			<a class="person" href={route('/people/[id]', { id: p.id })}>
+		{#each people as p, i (`${p.id ?? i}${p.name}${p.role ?? ''}`)}
+			<svelte:element
+				this={p.id ? 'a' : 'div'}
+				class="person"
+				href={p.id ? route('/people/[id]', { id: p.id }) : undefined}
+			>
 				<span class="ph">
 					<Art src={p.image} alt="" ratio="3 / 4" seed={p.name} position="50% 20%" />
 				</span>
 				<strong>{p.name}</strong>
 				{#if p.role}<span class="role">{p.role}</span>{/if}
-			</a>
+			</svelte:element>
 		{/each}
 	</Rail>
 {/if}
@@ -49,7 +54,7 @@
 		font-size: var(--fs-xs);
 		color: var(--text-lo);
 	}
-	.person:hover strong {
+	a.person:hover strong {
 		color: var(--action);
 	}
 </style>

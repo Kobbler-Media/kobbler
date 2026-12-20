@@ -23,6 +23,7 @@ describe('catchUpItems', () => {
 		number: null,
 		logo: null,
 		source: 'iptv',
+		group: null,
 		catchupDays: days
 	});
 	const p = (id: string, end: number): GuideProgramme => ({

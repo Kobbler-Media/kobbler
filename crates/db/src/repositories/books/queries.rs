@@ -2,7 +2,6 @@
 
 use super::Result;
 use crate::images::ImageMap;
-use crate::repositories::storage_usage::{LibraryKind, StorageSort};
 use serde_json::Value;
 use sqlx::{Executor, Postgres, Row};
 use time::OffsetDateTime;
@@ -914,7 +913,8 @@ pub struct WantedItemRow {
     pub updated_at: OffsetDateTime,
 }
 
-/// List wanted books with optional status and search filters.
+/// List wanted books with optional status and search filters. A 'pending' book was only
+/// discovered through an author or series, so it is not one.
 pub async fn list_wanted<'e, E>(
     exec: E,
     search: Option<&str>,
@@ -943,7 +943,7 @@ where
             ORDER BY wa.created_at DESC
             LIMIT 1
         ) la ON TRUE
-        WHERE NOT (EXISTS (SELECT 1 FROM book_files bf WHERE bf.book_id = b.id) OR EXISTS (SELECT 1 FROM audiobook_files af WHERE af.book_id = b.id)) AND b.want_status IN ('pending', 'wanted', 'searching', 'downloading', 'watching', 'search_failed')
+        WHERE NOT (EXISTS (SELECT 1 FROM book_files bf WHERE bf.book_id = b.id) OR EXISTS (SELECT 1 FROM audiobook_files af WHERE af.book_id = b.id)) AND b.want_status IN ('wanted', 'searching', 'downloading', 'watching', 'search_failed')
         "#,
     );
     let mut params: Vec<String> = Vec::new();
@@ -969,7 +969,7 @@ where
             // Map status filter to either want_status or attempt_status
             if matches!(
                 status_trimmed,
-                "pending" | "wanted" | "searching" | "downloading" | "watching" | "search_failed"
+                "wanted" | "searching" | "downloading" | "watching" | "search_failed"
             ) {
                 params.push(status_trimmed.to_string());
                 let param_idx = params.len();
@@ -1116,7 +1116,7 @@ where
         ) la ON TRUE
         WHERE b.id = $1
           AND NOT (EXISTS (SELECT 1 FROM book_files bf WHERE bf.book_id = b.id) OR EXISTS (SELECT 1 FROM audiobook_files af WHERE af.book_id = b.id))
-          AND b.want_status IN ('pending', 'wanted', 'searching', 'downloading', 'watching', 'search_failed')
+          AND b.want_status IN ('wanted', 'searching', 'downloading', 'watching', 'search_failed')
         "#,
         id,
     )
@@ -1342,7 +1342,7 @@ fn entitlement_visibility(user_param: &str) -> String {
     )
 }
 
-fn entitlement_join(user_param: &str) -> String {
+pub(super) fn entitlement_join(user_param: &str) -> String {
     format!(
         "LEFT JOIN entitlements e ON e.book_id = b.id AND {}",
         entitlement_visibility(user_param)
@@ -1363,10 +1363,10 @@ fn last_kobo_sync(user_param: &str) -> String {
     )
 }
 
-const SYNCED_EXPR: &str =
+pub(super) const SYNCED_EXPR: &str =
     "BOOL_OR(CASE WHEN e.id IS NOT NULL AND e.is_removed = FALSE THEN TRUE ELSE FALSE END)";
 
-fn pending_sync_expr(user_param: &str) -> String {
+pub(super) fn pending_sync_expr(user_param: &str) -> String {
     format!(
         "BOOL_OR(
                 CASE WHEN e.id IS NOT NULL AND e.is_removed = FALSE
@@ -1377,24 +1377,8 @@ fn pending_sync_expr(user_param: &str) -> String {
     )
 }
 
-/// `filter=all|synced|pending` as a HAVING predicate, with the filter type bound
-/// at `filter_param`.
-fn sync_filter_having(filter_param: usize, user_param: &str) -> String {
-    let pending = pending_sync_expr(user_param);
-    format!(
-        "(
-            ${f} = 'all'
-            OR (${f} = 'synced' AND {synced} = TRUE AND {pending} = FALSE)
-            OR (${f} = 'pending' AND {pending} = TRUE)
-        )",
-        f = filter_param,
-        synced = SYNCED_EXPR,
-        pending = pending,
-    )
-}
-
 /// Common SELECT columns for library book listings.
-fn library_book_select(user_param: &str) -> String {
+pub(super) fn library_book_select(user_param: &str) -> String {
     format!(
         r#"
     b.id,
@@ -1447,7 +1431,7 @@ fn library_book_select(user_param: &str) -> String {
 }
 
 /// Common FROM/JOIN clause for library book listings.
-fn library_book_joins(user_param: &str) -> String {
+pub(super) fn library_book_joins(user_param: &str) -> String {
     format!(
         r#"
     FROM books b
@@ -1462,7 +1446,7 @@ fn library_book_joins(user_param: &str) -> String {
     )
 }
 
-fn row_to_library_book(r: sqlx::postgres::PgRow) -> LibraryBookRow {
+pub(super) fn row_to_library_book(r: sqlx::postgres::PgRow) -> LibraryBookRow {
     let images_json: serde_json::Value = r.get("images");
     let images: ImageMap = serde_json::from_value(images_json).unwrap_or_default();
     LibraryBookRow {
@@ -1711,688 +1695,6 @@ where
         .await?;
 
     Ok(rows.into_iter().map(row_to_library_book).collect())
-}
-
-// =============================================================================
-// Book Listing with Filters
-// =============================================================================
-
-use super::super::PaginationDirection;
-
-/// Search term for book listing (supports negation and phrases).
-#[derive(Debug, Clone)]
-pub struct SearchTerm {
-    pub pattern: String,
-    pub negated: bool,
-}
-
-/// The expression every title-ordered book query sorts and paginates on. Cursors must
-/// carry this value (see `LibraryBookRow::sort_title`), not the raw title.
-const SORT_TITLE_EXPR: &str = "COALESCE(b.sort_title, b.title)";
-
-/// Sort field for book listing.
-#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
-pub enum BookSortField {
-    /// Sort by title alphabetically (A-Z).
-    #[default]
-    Title,
-    /// Sort by created_at (most recent first).
-    CreatedAt,
-}
-
-impl BookSortField {
-    /// Parse from string, defaulting to Title for unknown values.
-    pub fn parse(s: &str) -> Self {
-        match s.to_lowercase().as_str() {
-            "created_at" | "recent" => BookSortField::CreatedAt,
-            _ => BookSortField::Title,
-        }
-    }
-}
-
-/// Cursor value that can be either a title string or a timestamp.
-#[derive(Debug, Clone)]
-pub enum BookCursor {
-    /// Cursor for title-based pagination (title, id).
-    Title(String, Uuid),
-    /// Cursor for created_at-based pagination (timestamp, id).
-    CreatedAt(OffsetDateTime, Uuid),
-}
-
-/// Filter parameters for book listing.
-#[derive(Debug, Default)]
-pub struct BookListFilter {
-    /// Whose Synced/Pending state to compute. `Uuid::nil()` matches no user and
-    /// no device, leaving only ALL_USERS entitlements visible.
-    pub user_id: Uuid,
-    /// Cursor for pagination - type depends on sort_field.
-    pub cursor: Option<BookCursor>,
-    /// Sort field for pagination.
-    pub sort_field: BookSortField,
-    /// Pagination direction (forward or backward from cursor).
-    pub direction: PaginationDirection,
-    /// Search terms (will be wrapped with %). Used for ILIKE fallback.
-    pub search_terms: Vec<SearchTerm>,
-    /// Pre-filtered IDs from search backend (takes precedence over search_terms).
-    /// When provided, the query filters by these IDs instead of using ILIKE.
-    pub search_ids: Option<Vec<Uuid>>,
-    /// Filter by in_library status.
-    pub in_library: Option<bool>,
-    /// Filter by want_status.
-    pub want_status: Option<String>,
-    /// Filter type: "all", "synced", or "pending".
-    pub filter_type: String,
-    /// Filter to books that have audiobook files.
-    pub has_audiobook: Option<bool>,
-    /// Filter by media format: "ebook" or "audiobook".
-    /// For library books, checks file existence; for wanted books, checks want_format.
-    pub format: Option<String>,
-    /// Filter to books with no media root (orphaned).
-    pub orphaned: Option<bool>,
-    /// Orders by disk use instead of `sort_field`, starting this many rows in.
-    pub storage: Option<(StorageSort, i64)>,
-    /// Whose watching a watched order goes by; everyone's when `None`.
-    pub watched_by: Option<Uuid>,
-    /// Limit results (fetches limit+1 for has_more).
-    pub limit: i64,
-}
-
-/// List books with filters (for admin listing).
-/// Supports both forward and backward pagination via the direction field.
-pub async fn list_with_filters<'e, E>(
-    exec: E,
-    filter: &BookListFilter,
-) -> Result<Vec<LibraryBookRow>>
-where
-    E: Executor<'e, Database = Postgres>,
-{
-    // If search_ids is provided but empty, return early - no matches
-    if let Some(ref ids) = filter.search_ids
-        && ids.is_empty()
-    {
-        return Ok(vec![]);
-    }
-
-    // Check if we should use search relevance ordering (when search_ids provided)
-    let use_relevance_order = filter.search_ids.is_some();
-
-    // Determine sort column and order direction based on sort_field and pagination direction
-    // For title: ASC (A-Z)
-    // For created_at: DESC (most recent first)
-    // When search_ids is provided, we'll override with relevance ordering
-    // Title order follows sort_title, matching the alphabet bar and first-by-letter
-    // (both COALESCE the same way). Ordering by the raw title instead filed every
-    // "The ..." under T while the bar advertised it under its real letter.
-    let (sort_col, base_order, cursor_op, order_dir) = match filter.sort_field {
-        BookSortField::Title => match filter.direction {
-            PaginationDirection::Forward => (SORT_TITLE_EXPR, "ASC", ">", "ASC"),
-            PaginationDirection::Backward => (SORT_TITLE_EXPR, "ASC", "<", "DESC"),
-        },
-        BookSortField::CreatedAt => match filter.direction {
-            // For created_at, "forward" means getting older items (smaller timestamps)
-            // "backward" means getting newer items (larger timestamps)
-            PaginationDirection::Forward => ("b.created_at", "DESC", "<", "DESC"),
-            PaginationDirection::Backward => ("b.created_at", "DESC", ">", "ASC"),
-        },
-    };
-    let _ = base_order; // Used for reference, order_dir is what we use in query
-
-    // Build the query dynamically based on cursor, search_ids, and search terms
-    // Parameter indices: cursor uses $1, $2 if present, then search_ids, then search bindings, then other filters, then limit
-    let (cursor_where, mut param_offset) = if filter.cursor.is_some() {
-        (format!("({}, b.id) {} ($1, $2)", sort_col, cursor_op), 2)
-    } else {
-        (String::new(), 0)
-    };
-
-    // Handle search_ids (from search backend) or fall back to ILIKE search
-    let (search_ids_condition, search_ids_param_idx) = if filter.search_ids.is_some() {
-        param_offset += 1;
-        (
-            format!("b.id = ANY(${}::uuid[])", param_offset),
-            Some(param_offset),
-        )
-    } else {
-        (String::new(), None)
-    };
-
-    // Build ILIKE search conditions (only used when search_ids is not provided)
-    let (search_conditions, search_bindings) = if filter.search_ids.is_none() {
-        build_search_conditions(&filter.search_terms)
-    } else {
-        (String::new(), vec![])
-    };
-
-    // Remap search condition parameters to account for cursor and search_ids offset
-    let remapped_search = if !search_conditions.is_empty() {
-        let mut remapped = search_conditions.clone();
-        for i in (1..=search_bindings.len()).rev() {
-            remapped = remapped.replace(&format!("${}", i), &format!("${}", i + param_offset));
-        }
-        param_offset += search_bindings.len();
-        remapped
-    } else {
-        String::new()
-    };
-
-    // Build additional filter conditions
-    let mut extra_conditions = Vec::new();
-    let mut extra_bindings: Vec<String> = Vec::new();
-
-    // in_library filter
-    let in_library_condition = match filter.in_library {
-        Some(true) => "(EXISTS (SELECT 1 FROM book_files bf_lib WHERE bf_lib.book_id = b.id) OR EXISTS (SELECT 1 FROM audiobook_files af_lib WHERE af_lib.book_id = b.id))".to_string(),
-        Some(false) => "NOT (EXISTS (SELECT 1 FROM book_files bf_lib WHERE bf_lib.book_id = b.id) OR EXISTS (SELECT 1 FROM audiobook_files af_lib WHERE af_lib.book_id = b.id))".to_string(),
-        None => String::new(),
-    };
-
-    // want_status filter
-    if let Some(ref status) = filter.want_status {
-        if status == "library_visible" {
-            // Show owned books + explicitly wanted books
-            extra_conditions
-                .push("((EXISTS (SELECT 1 FROM book_files bf_lib WHERE bf_lib.book_id = b.id) OR EXISTS (SELECT 1 FROM audiobook_files af_lib WHERE af_lib.book_id = b.id)) OR b.want_status = 'wanted')".to_string());
-        } else {
-            param_offset += 1;
-            extra_conditions.push(format!("b.want_status = ${}", param_offset));
-            extra_bindings.push(status.clone());
-        }
-    }
-
-    // has_audiobook filter
-    if let Some(has_audio) = filter.has_audiobook {
-        if has_audio {
-            extra_conditions.push(
-                "EXISTS (SELECT 1 FROM audiobook_files af WHERE af.book_id = b.id)".to_string(),
-            );
-        } else {
-            extra_conditions.push(
-                "NOT EXISTS (SELECT 1 FROM audiobook_files af WHERE af.book_id = b.id)".to_string(),
-            );
-        }
-    }
-
-    if let Some(condition) = filter.format.as_deref().and_then(format_condition) {
-        extra_conditions.push(condition.to_string());
-    }
-
-    // orphaned filter (no media root)
-    if let Some(orphaned) = filter.orphaned {
-        if orphaned {
-            extra_conditions.push("b.media_root_id IS NULL".to_string());
-        } else {
-            extra_conditions.push("b.media_root_id IS NOT NULL".to_string());
-        }
-    }
-
-    let filter_param = param_offset + 1;
-    let limit_param = param_offset + 2;
-    let user_param = format!("${}", param_offset + 3);
-
-    // Build WHERE clause
-    let mut where_parts = Vec::new();
-    // Always exclude ingest queue items from library views
-    where_parts.push("b.ingest_status IS NULL".to_string());
-    if !in_library_condition.is_empty() {
-        where_parts.push(in_library_condition);
-    }
-    if filter.cursor.is_some() {
-        where_parts.push(cursor_where);
-    }
-    if !search_ids_condition.is_empty() {
-        where_parts.push(search_ids_condition);
-    }
-    if !remapped_search.is_empty() {
-        where_parts.push(remapped_search);
-    }
-    for cond in &extra_conditions {
-        where_parts.push(cond.clone());
-    }
-
-    let where_clause = if where_parts.is_empty() {
-        String::new()
-    } else {
-        format!("WHERE {}", where_parts.join(" AND "))
-    };
-
-    let usage_join = filter.storage.as_ref().map_or_else(String::new, |_| {
-        LibraryKind::Book.usage_join(
-            "b.id",
-            &format!("SELECT b.id FROM books b {where_clause}"),
-            filter.watched_by,
-        )
-    });
-    let usage_group = if filter.storage.is_some() {
-        ", usage.title_id, usage.size_bytes, usage.file_date, usage.last_watched"
-    } else {
-        ""
-    };
-
-    // Build ORDER BY clause - use relevance ordering when search_ids provided
-    let order_clause = if use_relevance_order {
-        // Use array_position to preserve MeiliSearch's relevance ordering
-        // The search_ids parameter index was captured in search_ids_param_idx
-        format!(
-            "array_position(${}::uuid[], b.id), b.id",
-            search_ids_param_idx.unwrap()
-        )
-    } else if let Some((sort, offset)) = &filter.storage {
-        format!("{} OFFSET {offset}", sort.order_by("b.id"))
-    } else {
-        format!("{} {}, b.id {}", sort_col, order_dir, order_dir)
-    };
-
-    let sql = format!(
-        r#"
-        SELECT {select}
-        {joins}
-        {usage_join}
-        {where_clause}
-        GROUP BY b.id, bs.series_id, bs.series_index, s.name{usage_group}
-        HAVING {having}
-        ORDER BY {order_clause}
-        LIMIT ${limit_param}
-        "#,
-        select = library_book_select(&user_param),
-        joins = library_book_joins(&user_param),
-        where_clause = where_clause,
-        having = sync_filter_having(filter_param, &user_param),
-        order_clause = order_clause,
-        limit_param = limit_param,
-    );
-
-    // Build and execute the query with dynamic bindings
-    let mut query = sqlx::query(sqlx::AssertSqlSafe(sql.as_str()));
-
-    // Bind cursor parameters if present
-    match &filter.cursor {
-        Some(BookCursor::Title(title, id)) => {
-            query = query.bind(title).bind(id);
-        }
-        Some(BookCursor::CreatedAt(ts, id)) => {
-            query = query.bind(ts).bind(id);
-        }
-        None => {}
-    }
-
-    // Bind search_ids if present (before ILIKE search params)
-    if let Some(ref ids) = filter.search_ids
-        && search_ids_param_idx.is_some()
-    {
-        query = query.bind(ids);
-    }
-
-    // Bind ILIKE search parameters
-    for pattern in &search_bindings {
-        query = query.bind(pattern);
-    }
-
-    // Bind extra filter parameters (e.g., want_status)
-    for binding in &extra_bindings {
-        query = query.bind(binding);
-    }
-
-    // Bind filter, limit and the user whose sync state is being computed
-    query = query
-        .bind(&filter.filter_type)
-        .bind(filter.limit + 1)
-        .bind(filter.user_id);
-
-    let rows = query.fetch_all(exec).await?;
-
-    Ok(rows.into_iter().map(row_to_library_book).collect())
-}
-
-/// Count books matching filters (for pagination total).
-/// This uses the same filtering logic as list_with_filters but returns only the count.
-pub async fn count_with_filters<'e, E>(exec: E, filter: &BookListFilter) -> Result<i64>
-where
-    E: Executor<'e, Database = Postgres>,
-{
-    // If search_ids is provided but empty, return 0
-    if let Some(ref ids) = filter.search_ids
-        && ids.is_empty()
-    {
-        return Ok(0);
-    }
-
-    let mut param_offset = 0;
-
-    // Handle search_ids (from search backend) or fall back to ILIKE search
-    let (search_ids_condition, search_ids_param_idx) = if filter.search_ids.is_some() {
-        param_offset += 1;
-        (
-            format!("b.id = ANY(${}::uuid[])", param_offset),
-            Some(param_offset),
-        )
-    } else {
-        (String::new(), None)
-    };
-
-    // Build ILIKE search conditions (only used when search_ids is not provided)
-    let (search_conditions, search_bindings) = if filter.search_ids.is_none() {
-        build_search_conditions(&filter.search_terms)
-    } else {
-        (String::new(), vec![])
-    };
-
-    // Remap search condition parameters
-    let remapped_search = if !search_conditions.is_empty() {
-        let mut remapped = search_conditions.clone();
-        for i in (1..=search_bindings.len()).rev() {
-            remapped = remapped.replace(&format!("${}", i), &format!("${}", i + param_offset));
-        }
-        param_offset += search_bindings.len();
-        remapped
-    } else {
-        String::new()
-    };
-
-    // Build additional filter conditions
-    let mut extra_conditions = Vec::new();
-    let mut extra_bindings: Vec<String> = Vec::new();
-
-    // in_library filter
-    let in_library_condition = match filter.in_library {
-        Some(true) => "(EXISTS (SELECT 1 FROM book_files bf_lib WHERE bf_lib.book_id = b.id) OR EXISTS (SELECT 1 FROM audiobook_files af_lib WHERE af_lib.book_id = b.id))".to_string(),
-        Some(false) => "NOT (EXISTS (SELECT 1 FROM book_files bf_lib WHERE bf_lib.book_id = b.id) OR EXISTS (SELECT 1 FROM audiobook_files af_lib WHERE af_lib.book_id = b.id))".to_string(),
-        None => String::new(),
-    };
-
-    // want_status filter
-    if let Some(ref status) = filter.want_status {
-        if status == "library_visible" {
-            // Show owned books + explicitly wanted books
-            extra_conditions
-                .push("((EXISTS (SELECT 1 FROM book_files bf_lib WHERE bf_lib.book_id = b.id) OR EXISTS (SELECT 1 FROM audiobook_files af_lib WHERE af_lib.book_id = b.id)) OR b.want_status = 'wanted')".to_string());
-        } else {
-            param_offset += 1;
-            extra_conditions.push(format!("b.want_status = ${}", param_offset));
-            extra_bindings.push(status.clone());
-        }
-    }
-
-    // has_audiobook filter
-    if let Some(has_audio) = filter.has_audiobook {
-        if has_audio {
-            extra_conditions.push(
-                "EXISTS (SELECT 1 FROM audiobook_files af WHERE af.book_id = b.id)".to_string(),
-            );
-        } else {
-            extra_conditions.push(
-                "NOT EXISTS (SELECT 1 FROM audiobook_files af WHERE af.book_id = b.id)".to_string(),
-            );
-        }
-    }
-
-    if let Some(condition) = filter.format.as_deref().and_then(format_condition) {
-        extra_conditions.push(condition.to_string());
-    }
-
-    // orphaned filter (no media root)
-    if let Some(orphaned) = filter.orphaned {
-        if orphaned {
-            extra_conditions.push("b.media_root_id IS NULL".to_string());
-        } else {
-            extra_conditions.push("b.media_root_id IS NOT NULL".to_string());
-        }
-    }
-
-    let filter_param = param_offset + 1;
-    let user_param = format!("${}", param_offset + 2);
-
-    // Build WHERE clause
-    let mut where_parts = Vec::new();
-    // Always exclude ingest queue items from count
-    where_parts.push("b.ingest_status IS NULL".to_string());
-    if !in_library_condition.is_empty() {
-        where_parts.push(in_library_condition);
-    }
-    if !search_ids_condition.is_empty() {
-        where_parts.push(search_ids_condition);
-    }
-    if !remapped_search.is_empty() {
-        where_parts.push(remapped_search);
-    }
-    for cond in &extra_conditions {
-        where_parts.push(cond.clone());
-    }
-
-    let where_clause = if where_parts.is_empty() {
-        String::new()
-    } else {
-        format!("WHERE {}", where_parts.join(" AND "))
-    };
-
-    let sql = format!(
-        r#"
-        SELECT COUNT(*) FROM (
-            SELECT b.id
-            FROM books b
-            LEFT JOIN book_series bs ON bs.book_id = b.id AND bs.is_primary = TRUE
-            LEFT JOIN series s ON s.id = bs.series_id
-            {joins}
-            {where_clause}
-            GROUP BY b.id
-            HAVING {having}
-        ) subq
-        "#,
-        joins = entitlement_join(&user_param),
-        where_clause = where_clause,
-        having = sync_filter_having(filter_param, &user_param),
-    );
-
-    let mut query = sqlx::query_scalar(sqlx::AssertSqlSafe(sql.as_str()));
-
-    // Bind search_ids if present
-    if let Some(ref ids) = filter.search_ids
-        && search_ids_param_idx.is_some()
-    {
-        query = query.bind(ids);
-    }
-
-    // Bind ILIKE search parameters
-    for pattern in &search_bindings {
-        query = query.bind(pattern);
-    }
-
-    // Bind extra filter parameters (e.g., want_status)
-    for binding in &extra_bindings {
-        query = query.bind(binding);
-    }
-
-    // Bind filter type and the user whose sync state is being computed
-    query = query.bind(&filter.filter_type).bind(filter.user_id);
-
-    let count: i64 = query.fetch_one(exec).await?;
-    Ok(count)
-}
-
-/// Build search conditions and bindings from search terms.
-/// Supports both UUID searches (book, series, or author ID) and text ILIKE searches.
-fn build_search_conditions(terms: &[SearchTerm]) -> (String, Vec<String>) {
-    if terms.is_empty() {
-        return (String::new(), Vec::new());
-    }
-
-    let mut conditions = Vec::new();
-    let mut bindings = Vec::new();
-
-    for term in terms {
-        let raw_term = term.pattern.trim();
-        if raw_term.is_empty() {
-            continue;
-        }
-
-        // Check if term looks like a UUID - match book ID, series ID, or author ID
-        if let Ok(uuid) = Uuid::parse_str(raw_term) {
-            let param_idx = bindings.len() + 1;
-            bindings.push(uuid.to_string());
-
-            // Cast the text parameter to UUID for comparison with UUID columns
-            let uuid_match = format!(
-                "(b.id = ${p}::uuid OR EXISTS (
-                    SELECT 1 FROM book_series bs_uuid
-                    WHERE bs_uuid.book_id = b.id AND bs_uuid.series_id = ${p}::uuid
-                ) OR EXISTS (
-                    SELECT 1 FROM book_authors ba_uuid
-                    WHERE ba_uuid.book_id = b.id AND ba_uuid.author_id = ${p}::uuid
-                ))",
-                p = param_idx
-            );
-
-            if term.negated {
-                conditions.push(format!("NOT {}", uuid_match));
-            } else {
-                conditions.push(uuid_match);
-            }
-            continue;
-        }
-
-        // Regular text search pattern
-        let pattern = format!("%{}%", raw_term);
-        if pattern.len() <= 2 {
-            // Skip empty patterns (just %%)
-            continue;
-        }
-
-        let param_idx = bindings.len() + 1;
-        bindings.push(pattern);
-
-        // Build condition that matches title, series name, OR author
-        // Use COALESCE for series name to handle NULLs (books without series)
-        let base_cond = format!(
-            "(b.title ILIKE ${p} OR COALESCE(s.name ILIKE ${p}, FALSE) OR EXISTS (
-                SELECT 1 FROM book_authors ba2 JOIN authors a2 ON a2.id = ba2.author_id
-                WHERE ba2.book_id = b.id AND a2.name ILIKE ${p}
-            ))",
-            p = param_idx
-        );
-
-        if term.negated {
-            conditions.push(format!("NOT {}", base_cond));
-        } else {
-            conditions.push(base_cond);
-        }
-    }
-
-    if conditions.is_empty() {
-        return (String::new(), Vec::new());
-    }
-
-    (conditions.join(" AND "), bindings)
-}
-
-// =============================================================================
-// First By Letter (Alphabet Bar Jump Navigation)
-// =============================================================================
-
-/// Result from first_by_letter query - includes title for cursor creation.
-#[derive(Debug)]
-pub struct FirstByLetterResult {
-    pub id: Uuid,
-    pub title: String,
-}
-
-/// A book is in the library once it has a file of either kind — a want with no file yet
-/// is a record of an intention, not a book on a shelf.
-///
-/// Written against the alias `b`, and shared with the alphabet bar so the bar and the
-/// list it belongs to cannot disagree about what the shelf holds.
-pub const IN_LIBRARY: &str = "(EXISTS (SELECT 1 FROM book_files bf_lib WHERE bf_lib.book_id = b.id) OR EXISTS (SELECT 1 FROM audiobook_files af_lib WHERE af_lib.book_id = b.id))";
-
-/// The complement of [`IN_LIBRARY`].
-pub const NOT_IN_LIBRARY: &str = "NOT (EXISTS (SELECT 1 FROM book_files bf_lib WHERE bf_lib.book_id = b.id) OR EXISTS (SELECT 1 FROM audiobook_files af_lib WHERE af_lib.book_id = b.id))";
-
-/// The SQL that decides whether a book counts as an ebook or an audiobook.
-///
-/// A book in the library is judged on the files it has; one that is only wanted has none
-/// yet, so it is judged on the format it was wanted in. Shared by the list queries and
-/// the alphabet bar, which have to agree on what the shelf contains or the bar jumps to
-/// a book the list does not show.
-pub fn format_condition(format: &str) -> Option<&'static str> {
-    match format {
-        "audiobook" => Some(
-            "(((EXISTS (SELECT 1 FROM book_files bf_lib WHERE bf_lib.book_id = b.id) OR EXISTS (SELECT 1 FROM audiobook_files af_lib WHERE af_lib.book_id = b.id)) AND EXISTS (SELECT 1 FROM audiobook_files af2 WHERE af2.book_id = b.id)) \
-             OR (NOT (EXISTS (SELECT 1 FROM book_files bf_lib2 WHERE bf_lib2.book_id = b.id) OR EXISTS (SELECT 1 FROM audiobook_files af_lib2 WHERE af_lib2.book_id = b.id)) AND b.want_format IN ('audiobook', 'both')))",
-        ),
-        "ebook" => Some(
-            "(((EXISTS (SELECT 1 FROM book_files bf_lib WHERE bf_lib.book_id = b.id) OR EXISTS (SELECT 1 FROM audiobook_files af_lib WHERE af_lib.book_id = b.id)) AND EXISTS (SELECT 1 FROM book_files bf2 WHERE bf2.book_id = b.id)) \
-             OR (NOT (EXISTS (SELECT 1 FROM book_files bf_lib2 WHERE bf_lib2.book_id = b.id) OR EXISTS (SELECT 1 FROM audiobook_files af_lib2 WHERE af_lib2.book_id = b.id)) AND b.want_format IN ('ebook', 'both')))",
-        ),
-        _ => None,
-    }
-}
-
-/// Find the first book starting with a given letter.
-/// Used for alphabet bar jump navigation in the library UI.
-///
-/// # Arguments
-/// * `letter` - The letter to search for (A-Z, or "#" for non-alphabetic)
-/// * `in_library` - Filter by library status (true = library books only)
-/// * `filter_type` - Filter type: "all", "synced", or "pending"
-/// * `format` - Media format: "ebook" or "audiobook" (None for either)
-pub async fn first_by_letter<'e, E>(
-    exec: E,
-    letter: &str,
-    in_library: Option<bool>,
-    filter_type: &str,
-    format: Option<&str>,
-    user_id: Uuid,
-) -> Result<Option<FirstByLetterResult>>
-where
-    E: Executor<'e, Database = Postgres>,
-{
-    // Build the letter matching condition using sort_title (falls back to title if null)
-    let letter_condition = if letter == "#" {
-        // Non-alphabetic: sort_title doesn't start with a letter
-        "COALESCE(b.sort_title, b.title) !~ '^[A-Za-z]'".to_string()
-    } else {
-        // Specific letter: sort_title starts with this letter (case-insensitive)
-        "UPPER(LEFT(COALESCE(b.sort_title, b.title), 1)) = $2".to_string()
-    };
-
-    // Build in_library filter
-    let library_condition = match in_library {
-        Some(true) => IN_LIBRARY,
-        Some(false) => NOT_IN_LIBRARY,
-        None => "TRUE",
-    };
-
-    // $2 is the letter, and it is only bound when there is one to bind.
-    let user_param = if letter == "#" { "$2" } else { "$3" };
-
-    let sql = format!(
-        r#"
-        SELECT b.id, b.title
-        FROM books b
-        {entitlement_join}
-        WHERE {letter_condition}
-          AND {library_condition}
-          AND {format_condition}
-          AND b.ingest_status IS NULL
-        GROUP BY b.id, b.title
-        HAVING {having}
-        ORDER BY COALESCE(b.sort_title, b.title) ASC
-        LIMIT 1
-        "#,
-        entitlement_join = entitlement_join(user_param),
-        letter_condition = letter_condition,
-        library_condition = library_condition,
-        format_condition = format.and_then(format_condition).unwrap_or("TRUE"),
-        having = sync_filter_having(1, user_param),
-    );
-
-    let mut query = sqlx::query(sqlx::AssertSqlSafe(sql)).bind(filter_type);
-    if letter != "#" {
-        query = query.bind(letter.to_uppercase());
-    }
-    let row = query.bind(user_id).fetch_optional(exec).await?;
-
-    Ok(row.map(|r| FirstByLetterResult {
-        id: r.get("id"),
-        title: r.get("title"),
-    }))
 }
 
 /// Get just the page_count for a book (for sync progress calculations).

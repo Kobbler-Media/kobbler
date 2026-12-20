@@ -1,6 +1,5 @@
 <script lang="ts">
   import { onMount } from 'svelte';
-  import { SearchSelect } from '@koblibs/ui';
   import { showMessage } from '#lib/context/app.svelte.js';
   import { getAuthState } from '#lib/stores/auth.svelte.js';
   import {
@@ -23,13 +22,6 @@
   // Kobload state
   let kobloadTesting = $state(false);
   let kobloadTestResult = $state<TestConnectionResult | null>(null);
-
-  const metadataProviderOptions = [
-    { value: '', label: 'No default' },
-    { value: 'hardcover', label: 'Hardcover' },
-    { value: 'googlebooks', label: 'Google Books' },
-    { value: 'openlibrary', label: 'Open Library' }
-  ];
 
   onMount(async () => {
     await loadSystemConfig();
@@ -66,7 +58,6 @@
     systemConfigError = null;
     try {
       const updates: SystemConfigUpdate = {
-        wanted_default_provider: systemConfig.wanted_default_provider ?? '',
         wanted_min_score: systemConfig.wanted_min_score,
         kobload_base_url: systemConfig.kobload_base_url ?? '',
         kobload_api_key: systemConfig.kobload_api_key ?? '',
@@ -215,19 +206,6 @@
           <p class="card-description muted">
             Default settings for searching and downloading books.
           </p>
-          <div class="field" data-field="wanted_default_provider">
-            <span class="field-label">Default Metadata Provider</span>
-            <SearchSelect
-              items={metadataProviderOptions}
-              value={systemConfig.wanted_default_provider ?? ''}
-              onchange={(v) => {
-                if (systemConfig) {
-                  systemConfig.wanted_default_provider = v || null;
-                }
-              }}
-            />
-            <span class="field-hint">Provider used to fetch book metadata when searching</span>
-          </div>
           <label>
             Minimum Match Score
             <input
@@ -349,16 +327,6 @@
     background: transparent;
     color: var(--ink);
     font-size: 13px;
-  }
-
-  .field {
-    display: grid;
-    gap: 6px;
-  }
-
-  .field-label {
-    font-size: 12px;
-    color: var(--muted);
   }
 
   .field-hint {

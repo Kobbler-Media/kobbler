@@ -33,13 +33,14 @@ const TEXTS_PER_REQUEST: usize = 32;
 /// meaningful total timeout: routed through koblem, an image request can wait
 /// minutes behind the GPU gate, and that wait is the backpressure. Interactive
 /// callers set their own per-request timeout.
-static HTTP: kobbler_core::http::RuntimeClient = kobbler_core::http::RuntimeClient::new(|| {
-    kobbler_core::http::builder()
-        .user_agent("Kobbler/1.0")
-        .timeout(Duration::from_secs(60 * 60))
-        .build()
-        .expect("Failed to create embedding HTTP client")
-});
+static HTTP: kobbler_core::http::PerRuntime<reqwest::Client> =
+    kobbler_core::http::PerRuntime::new(|| {
+        kobbler_core::http::builder()
+            .user_agent("Kobbler/1.0")
+            .timeout(Duration::from_secs(60 * 60))
+            .build()
+            .expect("Failed to create embedding HTTP client")
+    });
 
 /// Prompt vectors by `(model, prompt)`. Prompts are a fixed handful per caller,
 /// so this never grows past a few dozen entries.
@@ -216,7 +217,7 @@ impl EmbeddingClient {
 
 async fn health(base_url: &str) -> bool {
     let Ok(resp) = HTTP
-        .client()
+        .get()
         .get(format!("{base_url}/health"))
         .timeout(Duration::from_secs(10))
         .send()
@@ -248,7 +249,7 @@ async fn post_embeddings(
     let expected = input.len();
     let body = EmbeddingsRequest { input, model: None };
     let mut request = HTTP
-        .client()
+        .get()
         .post(format!("{base_url}/v1/embeddings"))
         .json(&body);
     if let Some(timeout) = timeout {

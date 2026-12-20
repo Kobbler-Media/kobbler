@@ -1,5 +1,5 @@
 <script lang="ts">
-	import { onDestroy, type Snippet } from 'svelte';
+	import { onDestroy } from 'svelte';
 	import Hero from '#lib/ui/Hero.svelte';
 	import Rail from '#lib/ui/Rail.svelte';
 	import PosterCard from '#lib/ui/PosterCard.svelte';
@@ -10,79 +10,66 @@
 	import { homeRows } from '#lib/media/discover.js';
 	import Hideable from '#lib/home/Hideable.svelte';
 	import { hideLabel, hideTargets } from '#lib/home/hide.js';
-	import { HiddenTiles } from '#lib/home/hidden.svelte.js';
+	import { home } from '#lib/home/feed.svelte.js';
+	import { stillToCome } from '#lib/manage/calendar.js';
 	import { spotlight } from '#lib/state/spotlight.svelte.js';
 	import { shell } from '#lib/state/shell.svelte.js';
-	import { link } from '#lib/shell/link.js';
 	import type { Tile } from '#lib/media/tile.js';
 
-	let { data } = $props();
 	let scrollY = $state(0);
 	let heroH = $state(0);
 
-	// The bar turns solid once the hero's text would slide under it.
-	$effect(() => {
-		if (heroH) shell.solidAfter = Math.max(120, heroH - 280);
-	});
-
-	const hidden = new HiddenTiles();
-	const targets = $derived(hideTargets(data.discover));
+	const targets = $derived(home.discover ? hideTargets(home.discover) : new Map());
 	const rows = $derived(
-		homeRows(data.discover)
-			.map((r) => ({ ...r, tiles: r.tiles.filter((t) => !hidden.has(t.key)) }))
+		(home.discover ? homeRows(home.discover) : [])
+			.map((r) => ({ ...r, tiles: r.tiles.filter((t) => !home.hidden.has(t.key)) }))
 			.filter((r) => r.tiles.length)
 	);
+	const week = $derived(home.calendar && stillToCome(home.calendar));
 	const first = $derived(
 		rows.find((r) => r.key !== 'up-next' && r.key !== 'recent')?.tiles[0] ?? rows[0]?.tiles[0]
 	);
+	// Looked up again in the rows, so a refresh updates it and a tile that has left gives way. One
+	// title can sit in two rows; the eyebrow tells which of them was pointed at.
+	const hero = $derived.by(() => {
+		const on = spotlight.tile;
+		if (!on) return undefined;
+		const same = rows.flatMap((r) => r.tiles.filter((t) => t.key === on.key));
+		return same.find((t) => t.spot?.eyebrow === on.spot?.eyebrow) ?? same[0];
+	});
 
 	$effect(() => {
-		if ((!spotlight.tile || hidden.has(spotlight.tile.key)) && first) spotlight.set(first);
+		if (!hero && first) spotlight.show(first);
 	});
 
 	shell.overArt = true;
-	shell.title = spotTitle as Snippet;
-	onDestroy(() => {
-		shell.reset();
-		spotlight.set(null);
-	});
+	onDestroy(() => shell.reset());
 
-	const focus = (t: Tile) => spotlight.request(t);
-	const seeAll: Record<string, string> = {
-		recent: link('/library'),
-		'up-next': link('/watchlist')
-	};
+	// Touch fires the same pointer events while a row is being swiped.
+	const canHover = matchMedia('(hover: hover)').matches;
+	const focus = (t: Tile) => canHover && spotlight.request(t);
 </script>
 
-{#snippet card(tile: Tile, shape: 'wide' | 'poster', showStatus: boolean)}
+{#snippet card(tile: Tile, shape: 'wide' | 'poster', badge: 'discover' | 'none', eager: boolean)}
 	{#if shape === 'wide'}
-		<WideCard {tile} onfocusitem={focus} />
+		<WideCard {tile} {eager} onfocusitem={focus} />
 	{:else}
-		<PosterCard {tile} {showStatus} onfocusitem={focus} />
+		<PosterCard {tile} {badge} {eager} titles="hover" onfocusitem={focus} />
 	{/if}
 {/snippet}
 
-{#snippet spotTitle()}
-	{#if spotlight.tile}
-		<span class="bar-title">
-			{#if spotlight.tile.logo}<img src={spotlight.tile.logo} alt="" />{/if}
-			<span>{spotlight.tile.title}</span>
-		</span>
-	{/if}
-{/snippet}
-
-<svelte:head><title>Discover · kobbler</title></svelte:head>
+<svelte:head><title>Home · kobbler</title></svelte:head>
 <svelte:window bind:scrollY />
 
 <SpotlightLayer scrim={scrollY > Math.max(200, heroH - 200)} />
 
 <div class="home">
-	{#if spotlight.tile}
+	{#if hero}
 		<div bind:clientHeight={heroH}>
 			<Hero
-				tile={spotlight.tile}
-				secondary={spotlight.tile.spot?.action?.label !== 'More info'
-					? { label: 'More info', href: spotlight.tile.href }
+				tile={hero}
+				secondary={hero.spot?.action?.label !== 'More info'
+					? { label: 'More info', href: hero.href }
 					: undefined}
 			/>
 		</div>
@@ -96,26 +83,34 @@
 	{/if}
 
 	{#each rows as row, i (row.key)}
-		<Rail title={row.title}>
-			{#each row.tiles as tile (tile.key)}
-				{@const target = targets.get(tile.key)}
-				{#if target}
-					<Hideable
-						label={hideLabel(target, tile.title)}
-						onhide={() => void hidden.hide(tile.key, target, tile.title)}
-					>
-						{@render card(tile, row.shape, row.showStatus)}
-					</Hideable>
-				{:else}
-					{@render card(tile, row.shape, row.showStatus)}
-				{/if}
-			{/each}
-			{#if seeAll[row.key]}
-				<EndTile href={seeAll[row.key]} shape={row.shape} />
+		<div class:later={i > 0}>
+			<Rail title={row.title}>
+				{#each row.tiles as tile, n (tile.key)}
+					{@const target = targets.get(tile.key)}
+					{@const eager = i === 0 && n < 8}
+					{#if target}
+						<Hideable
+							label={hideLabel(target, tile.title)}
+							onhide={() =>
+								void home.hidden.hide(tile.key, target, tile.title, () => home.refresh())}
+						>
+							{@render card(tile, row.shape, row.badge, eager)}
+						</Hideable>
+					{:else}
+						{@render card(tile, row.shape, row.badge, eager)}
+					{/if}
+				{/each}
+				{#each row.ends ?? [] as end (end.href)}
+					<EndTile href={end.href} label={end.label} shape={row.shape} />
+				{/each}
+			</Rail>
+		</div>
+		{#if i === 0}
+			{#if !week}
+				<div class="week-space"></div>
+			{:else if week.length}
+				<WeekStrip items={week} />
 			{/if}
-		</Rail>
-		{#if i === 0 && data.calendar.length}
-			<WeekStrip items={data.calendar} />
 		{/if}
 	{/each}
 </div>
@@ -125,6 +120,14 @@
 		position: relative;
 		--gutter: clamp(16px, 2.4vw, 32px);
 		padding-bottom: 64px;
+	}
+	/* Rows below the fold are skipped until they come near. */
+	.later {
+		content-visibility: auto;
+		contain-intrinsic-height: auto 330px;
+	}
+	.week-space {
+		height: 184px;
 	}
 	.empty {
 		margin: 40px var(--gutter);
@@ -136,19 +139,5 @@
 	.empty p {
 		color: var(--text-md);
 		margin-top: 8px;
-	}
-	.bar-title {
-		display: flex;
-		align-items: center;
-		gap: 10px;
-		font-weight: 650;
-	}
-	.bar-title img {
-		max-height: 28px;
-		max-width: 140px;
-		object-fit: contain;
-	}
-	.bar-title img + span {
-		display: none;
 	}
 </style>

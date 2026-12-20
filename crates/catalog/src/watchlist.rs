@@ -85,11 +85,12 @@ pub async fn list_watchlist(
             } else {
                 "/api/v1/admin/movies/"
             };
-            let link = if is_show {
-                format!("/tv/{}", r.media_id)
-            } else {
-                format!("/movies/{}", r.media_id)
+            let section = match r.content_category.as_deref() {
+                Some("sport") => "sports",
+                Some(_) => "tv",
+                None => "movies",
             };
+            let link = format!("/{section}/{}", r.media_id);
             WatchlistEntry {
                 media_type: r.media_type,
                 media_id: r.media_id.to_string(),

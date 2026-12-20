@@ -10,13 +10,16 @@
 	import { joinMeta } from '#lib/media/format.js';
 	import { auth } from '#lib/state/auth.svelte.js';
 	import { link } from '#lib/shell/link.js';
+	import { sortSessions } from '#lib/profile/summary.js';
 	import type { Settled } from './settle.js';
 
 	let { initial }: { initial: Settled<SessionSummary[]> } = $props();
 
+	const SHOWN = 8;
 	let sessions = $state<SessionSummary[]>([]);
+	let all = $state(false);
+	const sorted = $derived(sortSessions(sessions));
 	let error = $state('');
-	let everyone = $state(false);
 	let revoking = $state<SessionSummary | null>(null);
 
 	$effect(() => {
@@ -27,7 +30,7 @@
 	async function load() {
 		error = '';
 		try {
-			sessions = await api.getSessions(everyone && auth.isAdmin);
+			sessions = await api.getSessions();
 		} catch (e) {
 			error = errorText(e, 'Could not load sessions.');
 		}
@@ -43,30 +46,19 @@
 	};
 </script>
 
-<div class="top">
-	<p class="muted">
-		Every signed-in app, TV and browser. Signing one out takes effect straight away; the rest stay
-		signed in.
-	</p>
-	{#if auth.isAdmin}
-		<label class="check">
-			<input type="checkbox" bind:checked={everyone} onchange={load} /> Everyone's
-		</label>
-	{/if}
-</div>
+<p class="muted">Signing a device out takes effect straight away. The rest stay signed in.</p>
 {#if error}
 	<p class="err">{error}</p>
 {:else if sessions.length === 0}
 	<p class="empty">No signed-in devices.</p>
 {:else}
 	<Rows label="Signed-in devices">
-		{#each sessions as s (s.id)}
+		{#each all ? sorted : sorted.slice(0, SHOWN) as s (s.id)}
 			<Row
 				title={s.device_name?.trim() || clientLabel(s.client_kind)}
 				noArt
 				sub={joinMeta(
 					s.device_name ? clientLabel(s.client_kind) : null,
-					everyone ? s.display_name || s.email : null,
 					s.last_used_at ? `used ${ago(s.last_used_at)}` : 'not used yet',
 					`signed in ${ago(s.created_at)}`,
 					s.created_by_email ? `set up by ${s.created_by_email}` : null,
@@ -83,6 +75,11 @@
 			</Row>
 		{/each}
 	</Rows>
+	{#if sorted.length > SHOWN}
+		<button class="btn btn-quiet btn-sm more" onclick={() => (all = !all)}>
+			{all ? 'Show fewer' : `Show ${sorted.length - SHOWN} more`}
+		</button>
+	{/if}
 {/if}
 
 {#if revoking}
@@ -111,29 +108,12 @@
 {/if}
 
 <style>
-	.top {
-		display: flex;
-		justify-content: space-between;
-		align-items: center;
-		gap: 12px;
-		flex-wrap: wrap;
-		margin-bottom: 12px;
-	}
 	.muted {
 		font-size: var(--fs-sm);
-		max-width: 620px;
+		margin: 12px 0;
 	}
-	.check {
-		display: inline-flex;
-		align-items: center;
-		gap: 8px;
-		min-height: var(--hit);
-		font-size: var(--fs-sm);
-	}
-	.check input {
-		width: 18px;
-		height: 18px;
-		accent-color: var(--action);
+	.more {
+		margin: 8px 0 12px;
 	}
 	.err {
 		color: var(--err);

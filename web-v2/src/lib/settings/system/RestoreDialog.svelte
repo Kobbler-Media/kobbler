@@ -2,7 +2,7 @@
 	import { Modal, toasts, errorText } from '@koblibs/ui';
 	import { restoreBackup, type RestoreResult } from '#lib/api/ops.js';
 	import { formatBytes } from '#lib/media/format.js';
-	import DialogForm from '#lib/settings/notifications/DialogForm.svelte';
+	import DialogForm from '#lib/ui/DialogForm.svelte';
 	import { RESTORE_WORD } from './backup.js';
 
 	let {

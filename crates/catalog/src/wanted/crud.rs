@@ -18,7 +18,7 @@ use super::{
 };
 
 /// GET /api/v1/admin/wanted
-/// List wanted books (not in library, want_status in pending/wanted)
+/// List wanted books (not in library, want_status still active)
 pub async fn list_wanted(
     State(state): State<AppState>,
     auth: AuthUser,
@@ -30,7 +30,6 @@ pub async fn list_wanted(
     // Status counts
     let counts = match wanted_attempts::get_status_counts(&state.pool).await {
         Ok(c) => WantedStatusCounts {
-            pending: c.pending,
             wanted: c.wanted,
             searching: c.searching,
             downloading: c.downloading,

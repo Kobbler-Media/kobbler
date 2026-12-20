@@ -18,6 +18,22 @@ describe('activeHref', () => {
 	});
 });
 
+describe('pages without a link of their own', () => {
+	const sidebar = ['/', '/movies', '/books', '/watchlist'];
+	const tabs = ['/', '/library', '/livetv', '/more'];
+	it.each([
+		['/shelves/[id]', sidebar, '/books'],
+		['/authors', sidebar, '/books'],
+		['/discover/[mediaType]/[provider]/[providerId]', sidebar, '/'],
+		['/people/[id]', sidebar, undefined],
+		['/shelves', tabs, '/library'],
+		['/movies/[id]', tabs, '/library'],
+		['/livetv/recordings', tabs, '/livetv'],
+		['/watchlist', tabs, '/more'],
+		['/manage/sort', tabs, '/more']
+	])('%s in %o -> %s', (path, hrefs, want) => expect(activeHref(path, hrefs)).toBe(want));
+});
+
 describe('routePath', () => {
 	it.each([
 		['/(app)/movies/[id]', '/movies/[id]'],

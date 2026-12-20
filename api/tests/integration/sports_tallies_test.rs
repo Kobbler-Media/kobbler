@@ -94,7 +94,8 @@ struct Fixture {
     watched_event: Uuid,
 }
 
-/// Season 2025: one event in the library and watched, one wanted, one untouched.
+/// Season 2025: one event in the library and watched, one wanted, one untouched, one imported
+/// once whose file is gone.
 /// Season 2024: one wanted event, so league totals must span seasons.
 async fn fixture(server: &TestServer) -> Fixture {
     let pool = &server.pool;
@@ -107,6 +108,7 @@ async fn fixture(server: &TestServer) -> Fixture {
     mark_watched(server, watched_event).await;
     insert_event(pool, season, 2, "wanted").await;
     insert_event(pool, season, 3, "none").await;
+    insert_event(pool, season, 4, "imported").await;
     insert_event(pool, other_season, 1, "wanted").await;
 
     Fixture {
@@ -133,7 +135,7 @@ async fn test_season_list_reports_library_and_watched_counts() {
         .iter()
         .find(|s| s["id"] == f.season.to_string())
         .unwrap();
-    assert_eq!(season["actual_episode_count"], 3);
+    assert_eq!(season["actual_episode_count"], 4);
     assert_eq!(season["in_library_event_count"], 1);
     assert_eq!(season["wanted_event_count"], 1);
     assert_eq!(season["watched_event_count"], 1);
@@ -157,7 +159,7 @@ async fn test_league_detail_reports_totals_across_all_seasons() {
         &format!("/api/v1/admin/sports/leagues/{}", f.league),
     )
     .await;
-    assert_eq!(league["event_count"], 4);
+    assert_eq!(league["event_count"], 5);
     assert_eq!(league["in_library_event_count"], 1);
     assert_eq!(league["wanted_event_count"], 2);
     assert_eq!(league["watched_event_count"], 1);

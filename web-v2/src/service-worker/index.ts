@@ -15,7 +15,7 @@ self.addEventListener('push', (event) => {
 	} catch {
 		data = null;
 	}
-	const n = pushNotice(data, appLink, link('/notifications'));
+	const n = pushNotice(data, appLink, link('/', { notifications: 1 }));
 	const icon = link('/') + 'favicon.png';
 	event.waitUntil(
 		self.registration.showNotification(n.title, {

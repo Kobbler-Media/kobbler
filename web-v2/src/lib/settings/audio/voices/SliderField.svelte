@@ -1,11 +1,8 @@
 <script lang="ts">
-	import { advanced } from '@koblibs/ui';
-
 	let {
 		id,
 		label,
 		help = '',
-		field,
 		value,
 		min,
 		max,
@@ -18,8 +15,6 @@
 		id: string;
 		label: string;
 		help?: string;
-		/** API field name, shown in the Advanced view. */
-		field?: string;
 		value: number | null;
 		min: number;
 		max: number;
@@ -50,7 +45,6 @@
 		oninput={(e) => onchange(Number(e.currentTarget.value))}
 	/>
 	{#if help}<p class="help">{help}</p>{/if}
-	{#if field && advanced.on}<code class="key">{field}</code>{/if}
 </div>
 
 <style>
@@ -92,9 +86,5 @@
 	.help {
 		color: var(--text-lo);
 		font-size: var(--fs-sm);
-	}
-	.key {
-		font-size: var(--fs-xs);
-		color: var(--text-xlo);
 	}
 </style>

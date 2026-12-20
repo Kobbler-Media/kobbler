@@ -18,7 +18,6 @@
 	<SliderField
 		id="vp-top-p"
 		label="Top-p sampling"
-		field="top_p"
 		value={form.topP}
 		min={0.1}
 		max={1}
@@ -29,7 +28,6 @@
 	<SliderField
 		id="vp-top-k"
 		label="Top-k sampling"
-		field="top_k"
 		value={form.topK}
 		min={1}
 		max={200}
@@ -41,7 +39,6 @@
 	<SliderField
 		id="vp-rep"
 		label="Repetition penalty"
-		field="repetition_penalty"
 		value={form.repetitionPenalty}
 		min={1}
 		max={2}
@@ -53,7 +50,6 @@
 		id="vp-frames"
 		label="Longest sentence"
 		help="In 12.5 Hz frames. Longer sentences are cut off."
-		field="max_new_frames"
 		value={form.maxNewFrames}
 		min={256}
 		max={8192}

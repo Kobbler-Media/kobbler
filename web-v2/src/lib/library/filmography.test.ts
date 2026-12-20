@@ -68,6 +68,11 @@ describe('splitCredits', () => {
 		expect(s.missing.map((x) => x.title)).toEqual(missing);
 		expect(s.hidden.map((x) => x.title)).toEqual(hidden);
 	});
+	it.each(['pending', 'skipped', 'imported'])('%s is not wanted', (want_status) => {
+		const [g] = f.groupCredits([c({ want_status })]);
+		expect(f.creditTile(g).status).toBeUndefined();
+		expect(f.wantable([g])).toHaveLength(1);
+	});
 	it('only offers unwanted, unhidden cast credits for want-all', () => {
 		expect(f.wantable(g).map((x) => x.title)).toEqual(['Missing']);
 	});

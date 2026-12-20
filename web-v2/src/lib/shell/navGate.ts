@@ -5,6 +5,6 @@ export function kidsBlocked(href: string): boolean {
 	return KIDS_BLOCKED.some((p) => href === p || href.startsWith(p + '/'));
 }
 
-export function forProfile<T extends { href: string }>(items: T[], isKids: boolean): T[] {
-	return isKids ? items.filter((i) => !kidsBlocked(i.href)) : items;
+export function forProfile<T extends { href: string | null }>(items: T[], isKids: boolean): T[] {
+	return isKids ? items.filter((i) => !i.href || !kidsBlocked(i.href)) : items;
 }

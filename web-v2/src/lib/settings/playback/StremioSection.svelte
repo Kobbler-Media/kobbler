@@ -1,5 +1,5 @@
 <script lang="ts">
-	import { section } from '#lib/settings/fields.js';
+	import TopicPage from '#lib/settings/TopicPage.svelte';
 	import { invalidateAll } from '$app/navigation';
 	import {
 		deleteStremioKey,
@@ -8,7 +8,7 @@
 		type StremioAccount,
 		type StremioApiKey
 	} from '#lib/api/discover.js';
-	import { toasts, Confirm, SectionCard, SettingRow, copyText } from '@koblibs/ui';
+	import { toasts, Confirm, SettingRow, copyText } from '@koblibs/ui';
 	import LinkAccountDialog from './LinkAccountDialog.svelte';
 	import NewKeyDialog from './NewKeyDialog.svelte';
 	import { accountSummary, addonUrl, keyMeta } from './stremio.js';
@@ -49,7 +49,7 @@
 	}
 </script>
 
-<SectionCard {...section('stremio')}>
+<TopicPage id="stremio">
 	{#if account}
 		<SettingRow
 			label="Linked account"
@@ -91,7 +91,7 @@
 			</SettingRow>
 		</div>
 	{/each}
-</SectionCard>
+</TopicPage>
 
 {#if linking}<LinkAccountDialog onClose={() => (linking = false)} />{/if}
 {#if creating}<NewKeyDialog onClose={() => (creating = false)} />{/if}

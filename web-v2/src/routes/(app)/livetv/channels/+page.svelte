@@ -1,27 +1,35 @@
 <script lang="ts">
 	import { goto, invalidateAll } from '$app/navigation';
 	import { onDestroy, onMount } from 'svelte';
-	import { SvelteSet } from 'svelte/reactivity';
-	import Play from '@lucide/svelte/icons/play';
-	import Star from '@lucide/svelte/icons/star';
+	import Antenna from '@lucide/svelte/icons/antenna';
 	import Search from '@lucide/svelte/icons/search';
+	import SlidersHorizontal from '@lucide/svelte/icons/sliders-horizontal';
+	import { BulkBar, Modal, toasts } from '@koblibs/ui';
 	import * as api from '#lib/api/index.js';
 	import type { LivetvBulkAction, LivetvChannel } from '#lib/api/types.js';
-	import LiveTabs from '#lib/livetv/LiveTabs.svelte';
+	import LineupFilterSelects from '#lib/livetv/LineupFilters.svelte';
+	import LineupRow from '#lib/livetv/LineupRow.svelte';
+	import LiveHeader from '#lib/livetv/LiveHeader.svelte';
 	import TunersCard from '#lib/livetv/TunersCard.svelte';
-	import ChannelLogo from '#lib/livetv/ChannelLogo.svelte';
+	import type { LineupFilters } from '#lib/livetv/lineup.js';
+	import { toggleSelection } from '#lib/library/selection.js';
+	import { joinMeta } from '#lib/media/format.js';
+	import { link } from '#lib/shell/link.js';
 	import { auth } from '#lib/state/auth.svelte.js';
 	import { off, onDebounced } from '#lib/state/events.svelte.js';
-	import { toasts } from '@koblibs/ui';
-	import { link } from '#lib/shell/link.js';
-	import { joinMeta } from '#lib/media/format.js';
-	import { watchChannelHref } from '#lib/livetv/links.js';
-	import type { LineupFilters } from '#lib/livetv/lineup.js';
 
 	let { data } = $props();
-	const selected = new SvelteSet<string>();
+	let selected = $state.raw<ReadonlySet<string>>(new Set());
+	let anchor: string | null = null;
 	let busy = $state(false);
+	let sheet = $state<'filters' | 'tuners' | null>(null);
 	let query = $derived(data.filters.q);
+
+	const admin = $derived(auth.isAdmin);
+	const enabledCount = $derived(data.facets?.status?.find((f) => f.value === 'enabled')?.count);
+	const filtered = $derived(
+		!!(data.filters.network || data.filters.kind || data.filters.status || data.filters.guide)
+	);
 
 	const refresh = () => void invalidateAll();
 	onMount(() => {
@@ -29,13 +37,19 @@
 		onDebounced('livetv_guide_synced', refresh);
 	});
 	onDestroy(() => {
+		clearTimeout(typing);
 		off('livetv_scan_progress', refresh);
 		off('livetv_guide_synced', refresh);
 	});
 
-	function go(patch: Partial<LineupFilters>) {
+	function clear() {
+		selected = new Set();
+		anchor = null;
+	}
+
+	function go(patch: Partial<LineupFilters>, replace = false) {
 		const f = { ...data.filters, ...patch };
-		selected.clear();
+		clear();
 		void goto(
 			link('/livetv/channels', {
 				q: f.q || undefined,
@@ -44,13 +58,32 @@
 				status: f.status || undefined,
 				guide: f.guide || undefined
 			}),
-			{ reset: false }
+			{ reset: false, replace }
 		);
 	}
 
-	async function toggle(c: LivetvChannel, patch: { enabled?: boolean; favourite?: boolean }) {
+	let typing: ReturnType<typeof setTimeout> | undefined;
+	function search(wait = 250) {
+		clearTimeout(typing);
+		typing = setTimeout(() => {
+			if (query.trim() !== data.filters.q) go({ q: query.trim() }, !!data.filters.q);
+		}, wait);
+	}
+
+	function select(id: string, shift: boolean) {
+		selected = toggleSelection(
+			selected,
+			data.channels.map((c) => c.id),
+			id,
+			anchor,
+			shift
+		);
+		anchor = id;
+	}
+
+	async function patch(c: LivetvChannel, change: { enabled?: boolean; favourite?: boolean }) {
 		try {
-			await api.updateLivetvChannel(c.id, patch);
+			await api.updateLivetvChannel(c.id, change);
 			refresh();
 		} catch (e) {
 			toasts.error(`Could not update ${c.name}`, e);
@@ -62,7 +95,7 @@
 		try {
 			const r = await api.bulkUpdateLivetvChannels([...selected], action);
 			toasts.show(`${r.updated} channel${r.updated === 1 ? '' : 's'} updated`);
-			selected.clear();
+			clear();
 			refresh();
 		} catch (e) {
 			toasts.error('Could not update those channels', e);
@@ -70,121 +103,64 @@
 			busy = false;
 		}
 	}
-
-	const enabledCount = $derived(data.facets?.status?.find((f) => f.value === 'enabled')?.count);
-	const admin = $derived(auth.isAdmin);
 </script>
 
-<svelte:head><title>Channels · Live TV · kobbler</title></svelte:head>
+<svelte:head><title>Antenna channels · Live TV · kobbler</title></svelte:head>
 
-<div class="page">
-	<div class="page-head">
-		<h1>Live TV</h1>
-		<p class="muted">
+<LiveHeader title="Antenna channels" current={null} source="tuner">
+	{#snippet section()}
+		<p>
+			<strong class="wide">Antenna channels</strong>
 			{joinMeta(
-				`${data.everything} services found`,
-				enabledCount != null ? `${enabledCount} on` : null,
-				`${data.leases.in_use} of ${data.leases.total} tuners in use`
+				enabledCount != null ? `${enabledCount} of ${data.everything} on` : null,
+				`${data.leases.in_use} of ${data.leases.total} tuners busy`
 			)}
 		</p>
-	</div>
-	<LiveTabs current="channels" tuner />
+	{/snippet}
+	{#snippet tools()}
+		{#if admin}
+			<button class="icon-btn" aria-label="Tuners" onclick={() => (sheet = 'tuners')}>
+				<Antenna size={19} />
+			</button>
+		{/if}
+		<button
+			class="icon-btn narrow"
+			class:active={filtered}
+			aria-label="Filter"
+			onclick={() => (sheet = 'filters')}
+		>
+			<SlidersHorizontal size={19} />
+		</button>
+	{/snippet}
+</LiveHeader>
 
-	{#if admin}<TunersCard tuners={data.tuners} inUse={data.leases.in_use} />{/if}
-
+<div class="page body">
 	<div class="tools">
 		<form
 			class="search"
 			role="search"
 			onsubmit={(e) => {
 				e.preventDefault();
-				go({ q: query.trim() });
+				search(0);
 			}}
 		>
-			<Search size={18} aria-hidden="true" />
+			<Search size={17} aria-hidden="true" />
 			<input
 				class="input"
 				type="search"
 				placeholder="Search channels"
 				aria-label="Search channels"
 				bind:value={query}
+				oninput={() => search()}
 			/>
 		</form>
-		{#if data.facets?.network?.length}
-			<select
-				class="select"
-				aria-label="Network"
-				value={data.filters.network}
-				onchange={(e) => go({ network: e.currentTarget.value })}
-			>
-				<option value="">All networks</option>
-				{#each data.facets.network as f (f.value)}<option value={f.value}>
-						{f.label} ({f.count})
-					</option>{/each}
-			</select>
-		{/if}
-		{#if data.facets?.type?.length}
-			<select
-				class="select"
-				aria-label="Type"
-				value={data.filters.kind}
-				onchange={(e) => go({ kind: e.currentTarget.value })}
-			>
-				<option value="">All types</option>
-				{#each data.facets.type as f (f.value)}<option value={f.value}>
-						{f.label} ({f.count})
-					</option>{/each}
-			</select>
-		{/if}
-		<select
-			class="select"
-			aria-label="Status"
-			value={data.filters.status}
-			onchange={(e) => go({ status: e.currentTarget.value as LineupFilters['status'] })}
-		>
-			<option value="">On and hidden</option>
-			<option value="enabled">On</option>
-			<option value="hidden">Hidden</option>
-			<option value="favourite">Favourites</option>
-		</select>
-		<select
-			class="select"
-			aria-label="Guide data"
-			value={data.filters.guide}
-			onchange={(e) => go({ guide: e.currentTarget.value as LineupFilters['guide'] })}
-		>
-			<option value="">Any guide data</option>
-			<option value="yes">Has guide data</option>
-			<option value="no">No guide data</option>
-		</select>
+		<div class="wide">
+			<LineupFilterSelects filters={data.filters} facets={data.facets} onchange={go} />
+		</div>
 	</div>
 
-	{#if admin && data.channels.length}
-		<div class="bulk">
-			<span class="muted">{data.total} shown · {selected.size} selected</span>
-			<button
-				class="btn btn-quiet btn-sm"
-				onclick={() => data.channels.forEach((c) => selected.add(c.id))}
-			>
-				Select all
-			</button>
-			{#if selected.size}
-				<button class="btn btn-quiet btn-sm" onclick={() => selected.clear()}>Clear</button>
-				<span class="sep"></span>
-				<button class="btn btn-quiet btn-sm" disabled={busy} onclick={() => bulk('enable')}>
-					Turn on
-				</button>
-				<button class="btn btn-quiet btn-sm" disabled={busy} onclick={() => bulk('hide')}>
-					Hide
-				</button>
-				<button class="btn btn-quiet btn-sm" disabled={busy} onclick={() => bulk('favourite')}>
-					Favourite
-				</button>
-				<button class="btn btn-quiet btn-sm" disabled={busy} onclick={() => bulk('unfavourite')}>
-					Unfavourite
-				</button>
-			{/if}
-		</div>
+	{#if admin && !data.tuners.length}
+		<TunersCard tuners={data.tuners} inUse={data.leases.in_use} />
 	{/if}
 
 	{#if data.channels.length === 0}
@@ -193,87 +169,79 @@
 			<p>
 				{data.everything
 					? 'Clear a filter or change the search.'
-					: 'Add a tuner above and run a channel scan.'}
+					: 'Add a tuner and run a channel scan.'}
 			</p>
 		</div>
 	{:else}
 		<ul class="lineup">
 			{#each data.channels as c (c.id)}
-				<li class:off={!c.enabled}>
-					{#if admin}
-						<label class="check-hit">
-							<input
-								type="checkbox"
-								aria-label="Select {c.name}"
-								checked={selected.has(c.id)}
-								onchange={() => (selected.has(c.id) ? selected.delete(c.id) : selected.add(c.id))}
-							/>
-						</label>
-					{/if}
-					<ChannelLogo name={c.name} logo={c.logo_url} size={34} />
-					<div class="name">
-						<strong>
-							{c.lcn != null ? `${c.lcn} ` : ''}{c.name}{#if c.favourite}<Star
-									size={14}
-									fill="currentColor"
-									aria-label="Favourite"
-								/>{/if}
-						</strong>
-						<span class="muted">
-							{joinMeta(
-								c.network,
-								c.type_label,
-								c.region,
-								c.mux_label,
-								c.signal_quality != null ? `signal ${c.signal_quality}%` : null,
-								c.has_guide ? null : 'no guide data',
-								c.enabled ? null : 'hidden'
-							)}
-						</span>
-					</div>
-					<div class="acts">
-						{#if admin}
-							<button
-								class="btn btn-quiet btn-sm"
-								onclick={() => toggle(c, { favourite: !c.favourite })}
-								aria-pressed={c.favourite}
-							>
-								{c.favourite ? 'Unfavourite' : 'Favourite'}
-							</button>
-							<button
-								class="btn btn-quiet btn-sm"
-								onclick={() => toggle(c, { enabled: !c.enabled })}
-							>
-								{c.enabled ? 'Hide' : 'Turn on'}
-							</button>
-						{/if}
-						{#if c.enabled}<a class="btn btn-quiet btn-sm" href={watchChannelHref('tuner', c.id)}>
-								<Play size={16} fill="currentColor" /> Watch
-							</a>{/if}
-					</div>
-				</li>
+				<LineupRow
+					channel={c}
+					editable={admin}
+					selected={selected.has(c.id)}
+					selecting={selected.size > 0}
+					onselect={(shift) => select(c.id, shift)}
+					onpatch={(change) => patch(c, change)}
+				/>
 			{/each}
 		</ul>
 	{/if}
+
+	{#if selected.size}
+		<BulkBar
+			label="Selected channels"
+			count="{selected.size} channel{selected.size === 1 ? '' : 's'}"
+			onClear={clear}
+		>
+			{#snippet actions()}
+				<button class="btn btn-primary" disabled={busy} onclick={() => bulk('enable')}>
+					Turn on
+				</button>
+				<button class="btn btn-quiet" disabled={busy} onclick={() => bulk('hide')}>Hide</button>
+			{/snippet}
+			{#snippet more()}
+				<button role="menuitem" disabled={busy} onclick={() => bulk('favourite')}>
+					Add to favourites
+				</button>
+				<button role="menuitem" disabled={busy} onclick={() => bulk('unfavourite')}>
+					Remove from favourites
+				</button>
+				<hr />
+				<button
+					role="menuitem"
+					onclick={() => (selected = new Set(data.channels.map((c) => c.id)))}
+				>
+					Select all {data.channels.length}
+				</button>
+			{/snippet}
+		</BulkBar>
+	{/if}
 </div>
 
+{#if sheet === 'filters'}
+	<Modal title="Filter channels" onClose={() => (sheet = null)} width="420px" bottomSheet>
+		<LineupFilterSelects filters={data.filters} facets={data.facets} onchange={go} />
+	</Modal>
+{:else if sheet === 'tuners'}
+	<Modal title="Tuners" onClose={() => (sheet = null)} width="640px" bottomSheet>
+		<TunersCard tuners={data.tuners} inUse={data.leases.in_use} bare />
+	</Modal>
+{/if}
+
 <style>
-	.page-head p {
-		width: 100%;
+	.body {
+		padding-top: 4px;
 	}
 	.tools {
 		display: flex;
 		flex-wrap: wrap;
-		gap: 10px;
-		margin-bottom: 14px;
-	}
-	.tools .select {
-		width: auto;
+		gap: 8px;
+		margin-bottom: 10px;
 	}
 	.search {
 		position: relative;
 		flex: 1 1 220px;
-		max-width: 340px;
+		max-width: 320px;
 		display: flex;
 		align-items: center;
 	}
@@ -284,60 +252,37 @@
 		pointer-events: none;
 	}
 	.search .input {
-		padding-left: 38px;
-	}
-	.bulk {
-		display: flex;
-		align-items: center;
-		gap: 8px;
-		flex-wrap: wrap;
-		margin-bottom: 10px;
-	}
-	.sep {
-		width: 1px;
-		height: 24px;
-		background: var(--line);
+		width: 100%;
+		min-height: 40px;
+		padding-left: 36px;
+		border-radius: var(--pill);
 	}
 	.lineup {
 		list-style: none;
 		margin: 0;
 		padding: 0;
-		display: flex;
-		flex-direction: column;
-		gap: 6px;
-	}
-	.lineup li {
-		display: flex;
-		align-items: center;
-		gap: 12px;
-		padding: 8px 12px;
-		border-radius: var(--r2);
-		background: var(--elev1);
-		flex-wrap: wrap;
-	}
-	.lineup li.off {
-		opacity: 0.6;
-	}
-	.name {
-		flex: 1;
-		min-width: 180px;
-		display: flex;
-		flex-direction: column;
-	}
-	.name strong {
-		display: inline-flex;
-		align-items: center;
-		gap: 6px;
-	}
-	.name .muted {
-		font-size: var(--fs-sm);
-	}
-	.acts {
-		display: flex;
-		gap: 6px;
-		flex-wrap: wrap;
+		display: grid;
+		grid-template-columns: repeat(auto-fill, minmax(min(100%, 420px), 1fr));
+		column-gap: 20px;
 	}
 	.empty h2 {
 		color: var(--text-hi);
+	}
+	.narrow {
+		display: none;
+	}
+	.active {
+		color: var(--action);
+	}
+	@media (max-width: 699px) {
+		.wide {
+			display: none;
+		}
+		.narrow {
+			display: inline-grid;
+		}
+		.search {
+			max-width: none;
+		}
 	}
 </style>

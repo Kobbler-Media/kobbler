@@ -5,20 +5,21 @@
 	import { toasts } from '@koblibs/ui';
 	import NewTitleSheet from './NewTitleSheet.svelte';
 
-	let { mode, onClose }: { mode: 'movie' | 'book'; onClose: () => void } = $props();
+	let { mode, onClose }: { mode: 'movie' | 'tv' | 'book'; onClose: () => void } = $props();
 	let manual = $state(false);
 	const book = $derived(mode === 'book');
+	const noun = $derived(mode === 'tv' ? 'show' : mode);
 </script>
 
 {#if manual}
 	<NewTitleSheet kind={mode} {onClose} />
 {:else}
 	<IdentifyDialog
-		title="Add a {mode}"
+		title="Add a {noun}"
 		{onClose}
 		domain={book ? 'books' : 'video'}
-		kinds={book ? ['book', 'audiobook'] : ['movie']}
-		useLabel={(s) => (s.libraryId ? 'Open it' : `Add this ${mode}`)}
+		kinds={mode === 'book' ? ['book', 'audiobook'] : [mode]}
+		useLabel={(s) => (s.libraryId ? 'Open it' : `Add this ${noun}`)}
 		outcome={(s) =>
 			s.libraryId
 				? 'Already in your library. This opens it.'

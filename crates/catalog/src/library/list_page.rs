@@ -35,8 +35,7 @@ pub struct ListPage {
 }
 
 impl ListPage {
-    pub fn parse(sort: Option<&str>, cursor: Option<&str>, direction: Option<&str>) -> Self {
-        let by_title = sort.is_none_or(|s| s == "title");
+    pub fn parse(by_title: bool, cursor: Option<&str>, direction: Option<&str>) -> Self {
         if !by_title {
             return Self {
                 direction: PaginationDirection::Forward,

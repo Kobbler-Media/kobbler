@@ -423,7 +423,7 @@ async fn watched_ids(
 /// `whats_new` — the calendar, both directions, on demand.
 ///
 /// Pull, not push. No cron and no digest: nothing about this arrives uninvited.
-pub async fn whats_new(state: &AppState, args: &Value) -> ToolOutcome {
+pub async fn whats_new(state: &AppState, user_id: Uuid, args: &Value) -> ToolOutcome {
     let window = arg_str(args, "window").unwrap_or("past_week");
     let today = OffsetDateTime::now_utc().date();
     let (from, to) = match window {
@@ -432,7 +432,7 @@ pub async fn whats_new(state: &AppState, args: &Value) -> ToolOutcome {
         other => return ToolOutcome::failed(format!("{other} is not a window I know")),
     };
 
-    let items = match calendar::items_between(state, from, to).await {
+    let items = match calendar::items_between(state, user_id, from, to).await {
         Ok(items) => items,
         Err(e) => return ToolOutcome::failed(format!("the calendar query failed: {e}")),
     };

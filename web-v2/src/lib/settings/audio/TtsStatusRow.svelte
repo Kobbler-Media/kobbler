@@ -1,16 +1,13 @@
 <script lang="ts">
 	import type { TtsStatus } from '#lib/api/voices.js';
-	import { advanced, SettingRow } from '@koblibs/ui';
+	import { SettingRow } from '@koblibs/ui';
 	import { ttsStatusLine } from './tts.js';
 
 	let { status, enabled }: { status: TtsStatus | null; enabled: boolean } = $props();
 	const line = $derived(ttsStatusLine(status, enabled));
 </script>
 
-<SettingRow
-	label="Speech service"
-	help={advanced.on && status?.service_url ? status.service_url : ''}
->
+<SettingRow label="Speech service" help={status?.service_url ?? ''}>
 	<span class="status {line.tone}" role="status">
 		<span class="dot" aria-hidden="true"></span>{line.text}
 	</span>

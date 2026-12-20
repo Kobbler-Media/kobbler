@@ -3,11 +3,9 @@
 </script>
 
 <div class="row">
-	<p class="muted">
-		You're using the new look. The classic one has everything too, if you need something from it.
-	</p>
-	<button class="btn btn-quiet" onclick={() => switchLook('classic')}>
-		Switch to the classic look
+	<p class="muted">You're using the new look.</p>
+	<button class="btn btn-quiet btn-sm" onclick={() => switchLook('classic')}>
+		Use the classic look
 	</button>
 </div>
 
@@ -17,10 +15,12 @@
 		flex-wrap: wrap;
 		align-items: center;
 		justify-content: space-between;
-		gap: 12px 24px;
+		gap: 8px 16px;
+		margin-top: 16px;
+		padding-top: 12px;
+		border-top: 1px solid var(--line-soft);
 	}
 	p {
 		margin: 0;
-		flex: 1 1 16rem;
 	}
 </style>

@@ -2,7 +2,7 @@
 
 use axum::extract::{Json, Path, Query, State};
 use axum::http::{HeaderMap, StatusCode};
-use axum::response::IntoResponse;
+use axum::response::{IntoResponse, Response};
 use std::path::PathBuf;
 use tokio::fs;
 use uuid::Uuid;
@@ -132,67 +132,57 @@ pub async fn use_extracted_cover(
         Err(_) => return (StatusCode::NOT_FOUND, "no extracted cover").into_response(),
     };
 
-    // Write to primary cover location
-    let mut path = PathBuf::from(&state.config.storage_root);
-    path.push("covers");
-    if let Err(e) = fs::create_dir_all(&path).await {
-        tracing::error!("Failed to create covers directory: {}", e);
-        return (StatusCode::INTERNAL_SERVER_ERROR, "failed to save cover").into_response();
-    }
-    path.push(format!("{}.jpg", book_id));
-
-    if let Err(e) = fs::write(&path, &cover_bytes).await {
-        tracing::error!("Failed to write cover: {}", e);
-        return (StatusCode::INTERNAL_SERVER_ERROR, "failed to save cover").into_response();
-    }
-
-    let _ = images::mark_cached(&state.pool, "books", book_id, "cover").await;
-
-    StatusCode::NO_CONTENT.into_response()
+    store_cover_response(&state, book_id, &cover_bytes).await
 }
 
 /// Helper to serve cover bytes with correct content type
-fn serve_cover_bytes(bytes: Vec<u8>) -> axum::response::Response {
+fn serve_cover_bytes(bytes: Vec<u8>) -> Response {
     let content_type = infer::get(&bytes)
         .map(|t| t.mime_type())
         .unwrap_or("application/octet-stream");
     (StatusCode::OK, [("Content-Type", content_type)], bytes).into_response()
 }
 
-/// Download and save a cover from a URL.
-/// Can be called directly without going through the HTTP handler.
-pub async fn save_cover_from_url(
-    client: &reqwest::Client,
-    book_id: Uuid,
-    url: &str,
-) -> Result<(), String> {
-    let response = client
+/// Makes these bytes the book's cover.
+async fn store_cover(state: &AppState, book_id: Uuid, bytes: &[u8]) -> Result<(), String> {
+    let dir = PathBuf::from(&state.config.storage_root).join("covers");
+    fs::create_dir_all(&dir)
+        .await
+        .map_err(|e| format!("failed to create covers directory: {e}"))?;
+    fs::write(dir.join(format!("{book_id}.jpg")), bytes)
+        .await
+        .map_err(|e| format!("failed to write cover: {e}"))?;
+    images::mark_cached(&state.pool, "books", book_id, "cover")
+        .await
+        .map_err(|e| format!("failed to record cover: {e}"))
+}
+
+async fn store_cover_response(state: &AppState, book_id: Uuid, bytes: &[u8]) -> Response {
+    match store_cover(state, book_id, bytes).await {
+        Ok(()) => StatusCode::NO_CONTENT.into_response(),
+        Err(e) => {
+            tracing::error!(error = %e, %book_id, "Failed to save cover");
+            (StatusCode::INTERNAL_SERVER_ERROR, "failed to save cover").into_response()
+        }
+    }
+}
+
+async fn download(url: &str) -> Result<Vec<u8>, String> {
+    let response = kobbler_core::http::new_client()
         .get(url)
         .send()
         .await
-        .map_err(|e| format!("Failed to fetch cover: {}", e))?;
-
-    if !response.status().is_success() {
-        return Err(format!("Cover URL returned status: {}", response.status()));
-    }
-
-    let cover_bytes = response
+        .and_then(reqwest::Response::error_for_status)
+        .map_err(|e| format!("failed to fetch cover: {e}"))?;
+    let bytes = response
         .bytes()
         .await
-        .map_err(|e| format!("Failed to read cover bytes: {}", e))?;
+        .map_err(|e| format!("failed to read cover: {e}"))?;
+    Ok(bytes.to_vec())
+}
 
-    let mut path = PathBuf::from("data");
-    path.push("covers");
-    fs::create_dir_all(&path)
-        .await
-        .map_err(|e| format!("Failed to create covers directory: {}", e))?;
-    path.push(format!("{}.jpg", book_id));
-
-    fs::write(&path, &cover_bytes)
-        .await
-        .map_err(|e| format!("Failed to write cover: {}", e))?;
-
-    Ok(())
+pub async fn save_cover_from_url(state: &AppState, book_id: Uuid, url: &str) -> Result<(), String> {
+    store_cover(state, book_id, &download(url).await?).await
 }
 
 /// Set cover from a URL.
@@ -215,46 +205,15 @@ pub async fn cover_from_url(
         Ok(true) => {}
     }
 
-    // Fetch the cover from the URL
-    let client = kobbler_core::http::new_client();
-
-    let response = match client.get(&request.url).send().await {
-        Ok(resp) => resp,
+    let cover_bytes = match download(&request.url).await {
+        Ok(bytes) => bytes,
         Err(e) => {
-            tracing::warn!("Failed to fetch cover from URL: {}", e);
+            tracing::warn!(error = %e, "Failed to fetch cover from URL");
             return (StatusCode::BAD_REQUEST, "failed to fetch cover").into_response();
         }
     };
 
-    if !response.status().is_success() {
-        return (StatusCode::BAD_REQUEST, "failed to fetch cover").into_response();
-    }
-
-    let cover_bytes = match response.bytes().await {
-        Ok(bytes) => bytes.to_vec(),
-        Err(e) => {
-            tracing::warn!("Failed to read cover bytes: {}", e);
-            return (StatusCode::BAD_REQUEST, "failed to read cover").into_response();
-        }
-    };
-
-    // Save the cover
-    let mut path = PathBuf::from(&state.config.storage_root);
-    path.push("covers");
-    if let Err(e) = fs::create_dir_all(&path).await {
-        tracing::error!("Failed to create covers directory: {}", e);
-        return (StatusCode::INTERNAL_SERVER_ERROR, "failed to save cover").into_response();
-    }
-    path.push(format!("{}.jpg", book_id));
-
-    if let Err(e) = fs::write(&path, &cover_bytes).await {
-        tracing::error!("Failed to write cover: {}", e);
-        return (StatusCode::INTERNAL_SERVER_ERROR, "failed to save cover").into_response();
-    }
-
-    let _ = images::mark_cached(&state.pool, "books", book_id, "cover").await;
-
-    StatusCode::NO_CONTENT.into_response()
+    store_cover_response(&state, book_id, &cover_bytes).await
 }
 
 /// Upload a cover file via multipart form.
@@ -297,21 +256,5 @@ pub async fn upload_cover(
         None => return (StatusCode::BAD_REQUEST, "no cover file provided").into_response(),
     };
 
-    // Save the cover
-    let mut path = PathBuf::from(&state.config.storage_root);
-    path.push("covers");
-    if let Err(e) = fs::create_dir_all(&path).await {
-        tracing::error!("Failed to create covers directory: {}", e);
-        return (StatusCode::INTERNAL_SERVER_ERROR, "failed to save cover").into_response();
-    }
-    path.push(format!("{}.jpg", book_id));
-
-    if let Err(e) = fs::write(&path, &cover_bytes).await {
-        tracing::error!("Failed to write cover: {}", e);
-        return (StatusCode::INTERNAL_SERVER_ERROR, "failed to save cover").into_response();
-    }
-
-    let _ = images::mark_cached(&state.pool, "books", book_id, "cover").await;
-
-    StatusCode::NO_CONTENT.into_response()
+    store_cover_response(&state, book_id, &cover_bytes).await
 }

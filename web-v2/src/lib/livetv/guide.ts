@@ -9,6 +9,8 @@ export interface GuideChannel {
 	number: number | null;
 	logo: string | null;
 	source: Source;
+	/** Network on the antenna, group slug on IPTV. */
+	group: string | null;
 	/** IPTV channels whose provider keeps an archive; null when there is none. */
 	catchupDays: number | null;
 }
@@ -44,6 +46,7 @@ export function fromTuner(rows: LivetvGuideChannel[]): GuideRow[] {
 			number: channel.lcn,
 			logo: channel.logo_url,
 			source: 'tuner',
+			group: channel.network,
 			catchupDays: null
 		},
 		programmes: entries
@@ -88,6 +91,7 @@ export function fromIptv(grid: IptvGrid['grid']): GuideRow[] {
 			number: null,
 			logo: channel.icon_url,
 			source: 'iptv',
+			group: channel.category,
 			catchupDays: channel.has_catchup ? (channel.catchup_days ?? 0) : null
 		},
 		programmes: programs.map(iptvProgramme).sort((a, b) => a.start - b.start)
@@ -116,6 +120,7 @@ export function hitsFromIptvSearch(found: IptvProgramme[]): Hit[] {
 				number: null,
 				logo: null,
 				source: 'iptv' as const,
+				group: null,
 				catchupDays: null
 			}
 		}))
@@ -127,39 +132,11 @@ export interface Window {
 	to: number;
 }
 
-/** A window that opens half an hour before the anchor, on a half-hour line. */
-export function guideWindow(anchor: number, hours: number): Window {
-	const from = Math.floor(anchor / (30 * MIN)) * 30 * MIN - 30 * MIN;
-	return { from, to: from + hours * 60 * MIN };
-}
-
-export function shiftWindow(w: Window, hours: number): Window {
-	const d = hours * 60 * MIN;
-	return { from: w.from + d, to: w.to + d };
-}
-
 export function ticks(w: Window, stepMinutes = 30): number[] {
 	const out: number[] = [];
 	const step = stepMinutes * MIN;
 	for (let t = Math.ceil(w.from / step) * step; t < w.to; t += step) out.push(t);
 	return out;
-}
-
-/** Pixel position of a programme inside the window, clipped to its edges; null when it falls outside. */
-export function place(
-	p: { start: number; end: number },
-	w: Window,
-	pxPerMin: number
-): { left: number; width: number } | null {
-	const start = Math.max(p.start, w.from);
-	const end = Math.min(p.end, w.to);
-	if (end <= start) return null;
-	return { left: ((start - w.from) / MIN) * pxPerMin, width: ((end - start) / MIN) * pxPerMin };
-}
-
-export function offsetOf(t: number, w: Window, pxPerMin: number): number | null {
-	if (t < w.from || t > w.to) return null;
-	return ((t - w.from) / MIN) * pxPerMin;
 }
 
 export type AirState = 'past' | 'live' | 'future';
@@ -192,8 +169,10 @@ export function canCatchUp(p: GuideProgramme, channel: GuideChannel, now: number
 	return now - p.end <= days * 24 * 60 * MIN;
 }
 
+/** "09:05". Built by hand because the guide calls it for every cell it mounts and Intl is slow. */
 export function clock(t: number | string): string {
-	return new Date(t).toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' });
+	const d = new Date(t);
+	return `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`;
 }
 
 export function timeRange(start: number | string, end: number | string): string {

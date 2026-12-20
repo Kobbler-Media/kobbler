@@ -1,5 +1,5 @@
 <script lang="ts">
-	import { link } from '#lib/shell/link.js';
+	import { topicHref } from '#lib/settings/places.js';
 	import { SettingRow } from '@koblibs/ui';
 
 	let { kobloadUrl }: { kobloadUrl: string | null } = $props();
@@ -19,6 +19,6 @@
 		label="Debrid providers"
 		help="Debrid accounts live in Kobload. Connect Kobload first."
 	>
-		<a class="btn btn-quiet btn-sm" href={link('/settings/downloads')}>Connect Kobload</a>
+		<a class="btn btn-quiet btn-sm" href={topicHref('downloads', 'kobload')}>Connect Kobload</a>
 	</SettingRow>
 {/if}

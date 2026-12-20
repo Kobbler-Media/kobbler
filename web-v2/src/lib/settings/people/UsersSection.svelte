@@ -1,11 +1,11 @@
 <script lang="ts">
-	import { section } from '#lib/settings/fields.js';
+	import TopicPage from '#lib/settings/TopicPage.svelte';
 	import Plus from '@lucide/svelte/icons/plus';
 	import { invalidateAll } from '$app/navigation';
 	import type { UserSummary } from '#lib/api/types.js';
 	import { deleteUser, updateUser } from '#lib/api/users.js';
 	import { auth } from '#lib/state/auth.svelte.js';
-	import { toasts, Avatar, Confirm, SectionCard } from '@koblibs/ui';
+	import { toasts, Avatar, Confirm } from '@koblibs/ui';
 	import RowMenu from '#lib/manage/MoreMenu.svelte';
 	import PasswordDialog from './PasswordDialog.svelte';
 	import UserDialog from './UserDialog.svelte';
@@ -39,7 +39,7 @@
 	}
 </script>
 
-<SectionCard {...section('users')}>
+<TopicPage id="users">
 	{#snippet actions()}
 		<button class="btn btn-primary btn-sm" onclick={() => (editing = 'new')}>
 			<Plus size={16} /> Add person
@@ -66,7 +66,7 @@
 			</RowMenu>
 		</div>
 	{/each}
-</SectionCard>
+</TopicPage>
 
 {#if editing}
 	<UserDialog

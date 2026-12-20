@@ -1,26 +1,56 @@
 <script lang="ts">
 	import { invalidate } from '$app/navigation';
-	import X from '@lucide/svelte/icons/x';
+	import { toasts } from '@koblibs/ui';
 	import Rail from '#lib/ui/Rail.svelte';
 	import PosterCard from '#lib/ui/PosterCard.svelte';
-	import { addToWatchlist, removeFromWatchlist, type WatchlistEntry } from '#lib/api/index.js';
-	import { watchlistRails } from '#lib/library/watchlist.js';
-	import { toasts } from '@koblibs/ui';
-	import { link } from '#lib/shell/link.js';
+	import WideCard from '#lib/ui/WideCard.svelte';
+	import Hideable from '#lib/home/Hideable.svelte';
+	import { hideLabel, watchNextTarget, type HideTarget } from '#lib/home/hide.js';
+	import { home } from '#lib/home/feed.svelte.js';
+	import {
+		addToWatchlist,
+		removeFromWatchlist,
+		type UpcomingItem,
+		type WatchlistEntry
+	} from '#lib/api/index.js';
+	import { upcomingTiles, watchlistTiles } from '#lib/library/watchlist.js';
+	import { watchNextTile } from '#lib/media/discover.js';
+	import type { Tile } from '#lib/media/tile.js';
 
 	let { data } = $props();
-	const rails = $derived(watchlistRails(data.entries));
+
+	// Kept while a reload is under way, so the row doesn't blink out and back.
+	let upcoming = $state.raw<UpcomingItem[] | null>([]);
+	$effect(() => {
+		let current = true;
+		void data.upcoming.then((u) => current && (upcoming = u));
+		return () => (current = false);
+	});
+
+	const shown = (x: { tile: Tile }) => !home.hidden.has(x.tile.key);
+	const ready = $derived(
+		(home.discover?.watch_next ?? [])
+			.map((w) => ({ tile: watchNextTile(w), target: watchNextTarget(w) }))
+			.filter(shown)
+	);
+	const coming = $derived(upcomingTiles(upcoming ?? []).filter(shown));
+	const listed = $derived(watchlistTiles(data.entries));
+
+	const reload = async () => {
+		await invalidate('kob:watchlist');
+		await Promise.all([home.refresh(), data.upcoming]);
+	};
 
 	async function remove(e: WatchlistEntry) {
 		try {
 			await removeFromWatchlist(e.media_type, e.media_id);
-			await invalidate('kob:watchlist');
+			await reload();
 			toasts.show(`Removed ${e.title} from your watchlist`, {
 				action: {
 					label: 'Undo',
 					run: () =>
 						void addToWatchlist(e.media_type, e.media_id)
-							.then(() => invalidate('kob:watchlist'))
+							.then(reload)
 							.catch((err) => toasts.error(`Could not put ${e.title} back`, err))
 				}
 			});
@@ -30,82 +60,84 @@
 	}
 </script>
 
+{#snippet row(title: string, tiles: { tile: Tile; target: HideTarget }[])}
+	<Rail {title}>
+		{#each tiles as { tile, target } (tile.key)}
+			<Hideable
+				label={hideLabel(target, tile.title)}
+				onhide={() => void home.hidden.hide(tile.key, target, tile.title, reload)}
+			>
+				<WideCard {tile} />
+			</Hideable>
+		{/each}
+	</Rail>
+{/snippet}
+
 <svelte:head><title>Watchlist · kobbler</title></svelte:head>
 
 <div class="wl">
 	<header class="page-head"><h1>Watchlist</h1></header>
-	{#each rails as r (r.type)}
-		<Rail title={r.title}>
-			{#each r.items as { entry, tile } (tile.key)}
-				<div class="card">
-					<PosterCard {tile} showStatus={false} />
-					<button
-						class="rm"
-						aria-label="Remove {entry.title} from your watchlist"
-						title="Remove"
-						onclick={() => remove(entry)}
-					>
-						<X size={16} strokeWidth={2.6} />
-					</button>
-				</div>
-			{/each}
-		</Rail>
-	{:else}
-		<div class="empty">
-			<h2>Nothing on your watchlist</h2>
-			<p>Use Watchlist on any movie or show to keep it here for later.</p>
-			<a class="btn btn-quiet" href={link('/')}>Browse Discover</a>
-		</div>
-	{/each}
+	{#if ready.length}{@render row('Ready to watch', ready)}{/if}
+	{#if coming.length}{@render row('Coming up', coming)}{/if}
+	{#if upcoming === null}
+		<p class="note">What is coming up could not be loaded.</p>
+	{/if}
+
+	<section class="list" aria-labelledby="listed">
+		<h2 id="listed">On your watchlist</h2>
+		{#if listed.length}
+			<ul class="poster-grid">
+				{#each listed as { entry, tile } (tile.key)}
+					<li>
+						<Hideable
+							label="Remove {entry.title} from your watchlist"
+							onhide={() => void remove(entry)}
+						>
+							<PosterCard {tile} badge="none" />
+						</Hideable>
+					</li>
+				{/each}
+			</ul>
+		{:else}
+			<p class="note in">Press Watchlist on any movie or show to keep it here.</p>
+		{/if}
+	</section>
 </div>
 
 <style>
 	.wl {
-		--gutter: clamp(16px, 3vw, 40px);
+		--gutter: clamp(16px, 2.4vw, 32px);
 		padding: 24px 0 64px;
 	}
 	.page-head {
 		padding: 0 var(--gutter);
 		margin-bottom: 0;
 	}
-	.card {
-		position: relative;
-		flex: none;
-		scroll-snap-align: start;
+	.list {
+		margin-top: 28px;
+		padding: 0 var(--gutter);
 	}
-	/* A 32px disc inside a 44px target. */
-	.rm {
-		position: absolute;
-		top: 2px;
-		right: 2px;
-		width: var(--hit);
-		height: var(--hit);
-		padding: 6px;
-		background-clip: content-box;
-		border-radius: 50%;
-		display: grid;
-		place-items: center;
-		background: rgba(12, 10, 8, 0.72);
-		color: var(--cover-text);
-		opacity: 0;
-		transition: opacity 0.15s;
+	h2 {
+		font-size: var(--fs-xl);
+		margin-bottom: 14px;
 	}
-	.card:hover .rm,
-	.rm:focus-visible {
-		opacity: 1;
+	.note {
+		margin: 24px var(--gutter) 0;
+		color: var(--text-lo);
 	}
-	@media (hover: none) {
-		.rm {
-			opacity: 1;
+	.note.in {
+		margin: 0;
+	}
+	@media (max-width: 700px) {
+		.wl {
+			padding-top: 0;
 		}
-	}
-	.empty {
-		display: flex;
-		flex-direction: column;
-		align-items: center;
-		gap: 12px;
-	}
-	.empty h2 {
-		color: var(--text-hi);
+		.list {
+			margin-top: 20px;
+		}
+		h2 {
+			font-size: 19px;
+			margin-bottom: 10px;
+		}
 	}
 </style>

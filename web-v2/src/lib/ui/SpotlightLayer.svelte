@@ -1,34 +1,58 @@
 <script lang="ts">
+	import { untrack } from 'svelte';
 	import { spotlight } from '#lib/state/spotlight.svelte.js';
-	import { tintOf } from '#lib/media/tint.js';
+	import type { Art } from '#lib/home/art.js';
 
 	let { scrim = false }: { scrim?: boolean } = $props();
 
-	// Two stacked layers crossfade: the incoming one fades in over the last.
-	let layers = $state<{ src: string; key: number }[]>([]);
+	interface Layer {
+		key: number;
+		art: Art;
+		/** Already on screen before this page opened, so it doesn't fade in again. */
+		still: boolean;
+	}
+
+	// Each layer is opaque edge to edge (tint, masked picture, shade), so fading one in over the
+	// last animates only opacity and leaves nothing of the old one to show through.
+	let layers = $state.raw<Layer[]>(
+		spotlight.art ? [{ key: 0, art: spotlight.art, still: true }] : []
+	);
 	let n = 0;
 
 	$effect(() => {
-		const src = spotlight.tile?.backdrop ?? spotlight.tile?.poster;
-		if (!src || layers.at(-1)?.src === src) return;
-		layers = [...layers.slice(-1), { src, key: ++n }];
+		const art = spotlight.art;
+		if (!art) return;
+		untrack(() => {
+			const top = layers.at(-1)?.art;
+			if (top && (top === art || (art.img && top.img?.src === art.img.src))) return;
+			layers = [...layers, { key: ++n, art, still: false }];
+		});
 	});
+
+	/** A layer that has finished fading in covers everything under it. */
+	function settle(key: number) {
+		layers = layers.slice(layers.findIndex((l) => l.key === key));
+	}
+
+	const picture = (img: HTMLImageElement) => (node: HTMLElement) => node.replaceChildren(img);
 </script>
 
-<div class="spot" style:--tint={spotlight.tint ?? 'var(--bg)'} aria-hidden="true">
+<div class="spot" aria-hidden="true">
 	{#each layers as l (l.key)}
-		<img
-			src={l.src}
-			alt=""
+		<div
 			class="layer"
-			onload={(e) => {
-				const t = tintOf(e.currentTarget as HTMLImageElement);
-				if (t) spotlight.tint = t;
-				(e.currentTarget as HTMLImageElement).classList.add('in');
-			}}
-		/>
+			class:still={l.still}
+			style:--tint={l.art.tint ?? 'var(--bg)'}
+			onanimationend={() => settle(l.key)}
+		>
+			{#if l.art.img}<div
+					class="pic"
+					class:faint={l.art.faint}
+					{@attach picture(l.art.img)}
+				></div>{/if}
+			<div class="fade"></div>
+		</div>
 	{/each}
-	<div class="fade"></div>
 	<div class="scrim" class:on={scrim}></div>
 </div>
 
@@ -37,28 +61,49 @@
 		position: fixed;
 		inset: 0;
 		z-index: var(--z-spotlight);
-		background: var(--tint);
-		transition: background 0.6s var(--ease);
+		background: var(--bg);
 		pointer-events: none;
 		overflow: hidden;
 	}
 	.layer {
+		--page: var(--tint);
+		position: absolute;
+		inset: 0;
+		background: var(--page);
+		animation: show 0.55s ease-in-out;
+	}
+	/* Tints are dark; paper only takes a hint of one, or its dark text would vanish. */
+	:global([data-theme='light']) .layer {
+		--page: color-mix(in srgb, var(--tint) 14%, var(--bg));
+	}
+	.layer.still {
+		animation: none;
+	}
+	@keyframes show {
+		from {
+			opacity: 0;
+		}
+	}
+	.pic {
 		position: absolute;
 		top: 0;
 		right: 0;
 		width: max(72%, 900px);
-		height: clamp(560px, 40vw + 80px, 980px);
-		object-fit: cover;
-		object-position: 50% 30%;
-		opacity: 0;
-		transition: opacity 0.6s var(--ease);
+		height: clamp(520px, 36vw + 80px, 940px);
+		opacity: var(--art-op);
 		mask-image:
 			linear-gradient(to right, transparent 0%, black 38%),
 			linear-gradient(to bottom, black 45%, transparent 100%);
 		mask-composite: intersect;
 	}
-	.layer:global(.in) {
-		opacity: var(--art-op);
+	.pic.faint {
+		opacity: calc(var(--art-op) * 0.35);
+	}
+	.pic :global(img) {
+		width: 100%;
+		height: 100%;
+		object-fit: cover;
+		object-position: 50% 30%;
 	}
 	.fade {
 		position: absolute;
@@ -66,17 +111,16 @@
 		background:
 			linear-gradient(
 				to right,
-				color-mix(in srgb, var(--tint) 95%, transparent) 0%,
+				color-mix(in srgb, var(--page) 95%, transparent) 0%,
 				transparent 62%
 			),
 			linear-gradient(
 				to bottom,
 				transparent 0,
-				transparent clamp(300px, 26vw, 560px),
-				color-mix(in srgb, var(--tint) 55%, transparent) clamp(440px, 34vw, 760px),
-				var(--tint) clamp(560px, 40vw + 80px, 980px)
+				transparent clamp(280px, 24vw, 520px),
+				color-mix(in srgb, var(--page) 55%, transparent) clamp(410px, 32vw, 720px),
+				var(--page) clamp(520px, 36vw + 80px, 940px)
 			);
-		transition: background 0.6s var(--ease);
 	}
 	.scrim {
 		position: absolute;
@@ -89,10 +133,19 @@
 		opacity: 1;
 	}
 	@media (max-width: 700px) {
-		.layer {
+		.pic {
 			width: 100%;
-			height: 70vh;
-			mask-image: linear-gradient(to bottom, black 50%, transparent 100%);
+			height: max(340px, 46svh);
+			mask-image: linear-gradient(to bottom, black 45%, transparent 100%);
+		}
+		.fade {
+			background: linear-gradient(
+				to bottom,
+				transparent 30%,
+				color-mix(in srgb, var(--page) 70%, transparent) 65%,
+				var(--page)
+			);
+			height: max(340px, 46svh);
 		}
 	}
 </style>

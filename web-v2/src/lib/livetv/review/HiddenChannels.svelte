@@ -1,6 +1,6 @@
 <script lang="ts">
 	import { invalidateAll } from '$app/navigation';
-	import { toggleIptvChannel, type IptvChannelInfo } from '#lib/api/iptv.js';
+	import { updateIptvChannel, type IptvChannelInfo } from '#lib/api/iptv.js';
 	import ChannelLogo from '#lib/livetv/ChannelLogo.svelte';
 	import { route } from '#lib/shell/link.js';
 	import { toasts, SectionCard } from '@koblibs/ui';
@@ -11,7 +11,7 @@
 	async function show(c: IptvChannelInfo) {
 		busy = c.id;
 		try {
-			await toggleIptvChannel(c.id, true);
+			await updateIptvChannel(c.id, { enabled: true });
 			toasts.show(`${c.name} is back in the channel list`);
 			await invalidateAll();
 		} catch (e) {

@@ -5,7 +5,16 @@
 	import type { LivetvDiscoveredTuner, LivetvTuner } from '#lib/api/types.js';
 	import { dayLabel, clock } from './guide.js';
 
-	let { tuners, inUse }: { tuners: LivetvTuner[]; inUse: number | null } = $props();
+	let {
+		tuners,
+		inUse,
+		bare = false
+	}: {
+		tuners: LivetvTuner[];
+		inUse: number | null;
+		/** Inside a dialog that already has the title and the frame. */
+		bare?: boolean;
+	} = $props();
 
 	let adding = $state(false);
 	let url = $state('');
@@ -47,9 +56,9 @@
 	}
 </script>
 
-<section class="card">
+<section class="card" class:bare>
 	<div class="head">
-		<h2>Tuners</h2>
+		{#if !bare}<h2>Tuners</h2>{/if}
 		<button class="btn btn-quiet btn-sm" onclick={() => (adding = true)}>Add a tuner</button>
 	</div>
 	{#if tuners.length === 0}
@@ -172,6 +181,12 @@
 		background: var(--elev1);
 		border: 1px solid var(--line-soft);
 		margin-bottom: 24px;
+	}
+	.bare {
+		padding: 0;
+		border: 0;
+		background: none;
+		margin: 0;
 	}
 	.head {
 		display: flex;

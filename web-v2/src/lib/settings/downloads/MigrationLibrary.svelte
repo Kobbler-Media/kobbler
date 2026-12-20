@@ -2,8 +2,8 @@
 	import type { MigrationPreview } from '#lib/api/settings.js';
 	import type { MigrationService } from '#lib/api/types.js';
 	import type { MediaRoot } from '#lib/api/types.js';
-	import { link } from '#lib/shell/link.js';
-	import { advanced, SettingRow, Switch } from '@koblibs/ui';
+	import { topicHref } from '#lib/settings/places.js';
+	import { SettingRow, Switch } from '@koblibs/ui';
 	import {
 		FILTERS,
 		SERVICES,
@@ -95,7 +95,7 @@
 			{#if !choices.length}
 				<p class="warn small">
 					There is no {svc.rootType === 'tv' ? 'TV' : 'movie'} folder in kobbler yet.
-					<a href={link('/settings/library')}>Add one under Library</a>, then load again.
+					<a href={topicHref('library', 'roots')}>Add one under Library</a>, then load again.
 				</p>
 			{/if}
 			{#each preview.root_folders as f (f.path)}
@@ -108,7 +108,7 @@
 					>
 						<option value="" disabled>Choose a kobbler folder</option>
 						{#each choices as r (r.id)}
-							<option value={r.id}>{r.name}{advanced.on ? ` (${r.path})` : ''}</option>
+							<option value={r.id}>{r.name} ({r.path})</option>
 						{/each}
 					</select>
 				</SettingRow>
@@ -161,9 +161,7 @@
 					<span class="text">
 						<span class="title">{item.title}</span>
 						<span class="detail">
-							{itemDetail(service, item)}{advanced.on && item.tmdb_id
-								? ` · TMDB ${item.tmdb_id}`
-								: ''}
+							{itemDetail(service, item)}
 						</span>
 					</span>
 					<span class="badge {badge.tone}">{badge.label}</span>

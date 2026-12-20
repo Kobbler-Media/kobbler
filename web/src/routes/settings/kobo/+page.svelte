@@ -23,11 +23,6 @@
     { value: 'local', label: 'Local (no upstream)' }
   ];
 
-  const entitlementModeOptions = [
-    { value: 'all_devices', label: 'All Devices' },
-    { value: 'none', label: 'None' }
-  ];
-
   onMount(async () => {
     await loadSystemConfig();
   });
@@ -57,8 +52,7 @@
         proxy_log_retention_days: systemConfig.proxy_log_retention_days,
         blob_capture_enabled: systemConfig.blob_capture_enabled,
         rewrite_kobo_urls: systemConfig.rewrite_kobo_urls,
-        kobo_sync_batch_size: systemConfig.kobo_sync_batch_size,
-        default_entitlement_mode: systemConfig.default_entitlement_mode
+        kobo_sync_batch_size: systemConfig.kobo_sync_batch_size
       };
       systemConfig = await updateSystemConfig(updates);
       showMessage('Configuration saved');
@@ -172,16 +166,6 @@
               />
               <span class="field-hint">Max books per sync response</span>
             </label>
-          </div>
-          <div data-field="default_entitlement_mode">
-            <div class="field">
-              <span class="field-label">Default Entitlement Mode</span>
-              <SearchSelect
-                items={entitlementModeOptions}
-                bind:value={systemConfig.default_entitlement_mode}
-              />
-              <span class="field-hint">Default ebook access for new Kobo books</span>
-            </div>
           </div>
         </div>
 

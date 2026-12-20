@@ -1,0 +1,15 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "UPDATE media_root_files SET file_path = $2, updated_at = NOW()\n         WHERE id = $1 AND match_status <> 'added'",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Text"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "762f64c9417a741d5d352e7bb6c952580abe5cd7d6067515d8249a3d143612d5"
+}

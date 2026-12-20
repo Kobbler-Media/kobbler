@@ -1,5 +1,5 @@
 <script lang="ts">
-	import { section } from '#lib/settings/fields.js';
+	import TopicPage from '#lib/settings/TopicPage.svelte';
 	import { onDestroy, onMount } from 'svelte';
 	import { invalidateAll } from '$app/navigation';
 	import Ellipsis from '@lucide/svelte/icons/ellipsis';
@@ -16,7 +16,7 @@
 	import type { JobEvent, MediaRoot } from '#lib/api/types.js';
 	import { route } from '#lib/shell/link.js';
 	import { off, onDebounced } from '#lib/state/events.svelte.js';
-	import { toasts, Confirm, Menu, StatusPill, SectionCard, advanced } from '@koblibs/ui';
+	import { toasts, Confirm, Menu, StatusPill } from '@koblibs/ui';
 	import AddRootDialog from './AddRootDialog.svelte';
 	import { fileCounts, lastScanLabel, rootJobSettled, rootStatus, typeLabel } from './roots.js';
 
@@ -89,7 +89,7 @@
 	}
 </script>
 
-<SectionCard {...section('roots')}>
+<TopicPage id="roots">
 	{#snippet actions()}
 		<button class="btn btn-quiet btn-sm" onclick={() => (adding = true)}>
 			<Plus size={18} /> Add folder
@@ -115,7 +115,6 @@
 							.filter(Boolean)
 							.join(' · ')}
 					</span>
-					{#if advanced.on}<code class="id">{r.id}</code>{/if}
 				</a>
 				<span class="side">
 					<StatusPill label={st.label} tone={st.tone} />
@@ -160,7 +159,7 @@
 			</li>
 		{/each}
 	</ul>
-</SectionCard>
+</TopicPage>
 
 {#if adding}<AddRootDialog onclose={() => (adding = false)} />{/if}
 
@@ -236,10 +235,6 @@
 	.meta {
 		color: var(--text-lo);
 		font-size: var(--fs-sm);
-	}
-	.id {
-		font-size: var(--fs-xs);
-		color: var(--text-xlo);
 	}
 	.off .main {
 		opacity: 0.6;

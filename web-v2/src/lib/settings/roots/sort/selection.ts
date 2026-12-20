@@ -16,8 +16,3 @@ export function tap(
 	}
 	return { sel: sel.includes(id) ? sel.filter((x) => x !== id) : [...sel, id], anchor: id };
 }
-
-/** Selected ids in the order they appear on screen, which is the order episodes get numbered in. */
-export function inOrder(sel: string[], order: string[]): string[] {
-	return order.filter((id) => sel.includes(id));
-}

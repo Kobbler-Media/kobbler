@@ -13,18 +13,10 @@ use uuid::Uuid;
 use super::SOURCE_SYSTEM;
 use crate::kobload::build_kobload_client;
 use kobbler_core::runtime_config::RuntimeConfigManager;
-
-pub const ACTIVE_STATUSES: [&str; 6] = [
-    "wanted",
-    "searching",
-    "downloading",
-    "watching",
-    "ingesting",
-    "search_failed",
-];
+use kobbler_db::repositories::ACTIVE_WANT_STATUSES;
 
 pub fn is_active(want_status: &str) -> bool {
-    ACTIVE_STATUSES.contains(&want_status)
+    ACTIVE_WANT_STATUSES.contains(&want_status)
 }
 
 /// A want Kobload has not yet taken up, or could not act on, is worth sending

@@ -38,6 +38,11 @@ describe('discoverHref', () => {
 			discoverHref({ media_type: 'tv', provider: 'tmdb', provider_id: '9', library_id: null })
 		).toBe('/discover/tv/tmdb/9');
 	});
+	it('encodes ids that are paths, as OpenLibrary gives', () => {
+		expect(
+			discoverHref({ media_type: 'book', provider: 'openlibrary', provider_id: '/works/OL1W' })
+		).toBe('/discover/book/openlibrary/%2Fworks%2FOL1W');
+	});
 });
 
 describe('recentTiles', () => {
@@ -62,7 +67,6 @@ describe('homeRows', () => {
 	it('orders up next, recent, for you, then sections by sort_order and drops empty rows', () => {
 		const rows = homeRows({
 			watch_next: [],
-			stremio_continue: [],
 			recently_added: [recent('/tv/s1', new Date().toISOString())],
 			for_you: [],
 			sections: [
@@ -87,5 +91,23 @@ describe('homeRows', () => {
 			]
 		});
 		expect(rows.map((r) => r.key)).toEqual(['recent', 'a', 'b']);
+	});
+});
+
+describe('the end of Recently added', () => {
+	const now = new Date().toISOString();
+	const films = '/movies?filter=library&sort=created_at';
+	const shows = '/tv?filter=library&sort=file_date_desc';
+	it.each([
+		[
+			'films and episodes',
+			[recent('/movies/m1', now, 'movie'), recent('/tv/s1', now)],
+			[films, shows]
+		],
+		['films alone', [recent('/movies/m1', now, 'movie')], [films]],
+		['episodes alone', [recent('/tv/s1', now)], [shows]]
+	])('%s', (_, recently_added, want) => {
+		const [row] = homeRows({ watch_next: [], recently_added, for_you: [], sections: [] });
+		expect(row.ends?.map((e) => e.href)).toEqual(want);
 	});
 });

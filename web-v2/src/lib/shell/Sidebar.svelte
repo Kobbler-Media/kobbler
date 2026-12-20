@@ -11,14 +11,7 @@
 
 	const path = $derived(routePath(page.route.id));
 	const primaryNav = $derived(forProfile(allPrimary, !!auth.me?.is_kids));
-	const allHrefs = $derived(
-		[...primaryNav, ...secondaryNav].flatMap((i) => [
-			i.href,
-			...(i.children ?? []).map((c) => c.href)
-		])
-	);
-	const active = $derived(activeHref(path, allHrefs));
-	const topActive = $derived(
+	const active = $derived(
 		activeHref(
 			path,
 			[...primaryNav, ...secondaryNav].map((i) => i.href)
@@ -34,34 +27,17 @@
 
 	<ul>
 		{#each primaryNav as item (item.href)}
-			{@const open = topActive === item.href || item.children?.some((c) => c.href === active)}
 			<li>
 				<a
 					href={link(item.href)}
 					class="item"
-					class:active={topActive === item.href && (!item.children || active === item.href || rail)}
-					class:parent={open && item.children}
-					aria-current={topActive === item.href ? 'page' : undefined}
+					class:active={active === item.href}
+					aria-current={active === item.href ? 'page' : undefined}
 					title={rail ? item.label : undefined}
 				>
 					<item.icon size={20} strokeWidth={1.8} aria-hidden="true" />
 					<span class="label">{item.label}</span>
 				</a>
-				{#if item.children && !rail}
-					<ul class="sub">
-						{#each item.children as child (child.href)}
-							<li>
-								<a
-									href={link(child.href)}
-									class="subitem"
-									class:active={active === child.href && open}
-								>
-									{child.label}
-								</a>
-							</li>
-						{/each}
-					</ul>
-				{/if}
 			</li>
 		{/each}
 	</ul>
@@ -74,8 +50,8 @@
 				<a
 					href={link(item.href)}
 					class="item"
-					class:active={topActive === item.href}
-					aria-current={topActive === item.href ? 'page' : undefined}
+					class:active={active === item.href}
+					aria-current={active === item.href ? 'page' : undefined}
 					title={rail ? item.label : undefined}
 				>
 					<item.icon size={20} strokeWidth={1.8} aria-hidden="true" />
@@ -141,29 +117,6 @@
 	.item.active {
 		background: var(--action);
 		color: var(--on-action);
-	}
-	.item.parent:not(.active) {
-		color: var(--text-hi);
-	}
-	.sub {
-		margin: 2px 0 6px;
-	}
-	.subitem {
-		display: flex;
-		align-items: center;
-		height: 38px;
-		padding-left: 42px;
-		border-radius: var(--r2);
-		color: var(--text-lo);
-		font-size: var(--fs-sm);
-	}
-	.subitem:hover {
-		color: var(--text-hi);
-		background: var(--elev1);
-	}
-	.subitem.active {
-		color: var(--text-hi);
-		background: var(--elev2);
 	}
 	hr {
 		border: 0;

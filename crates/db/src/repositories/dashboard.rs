@@ -77,7 +77,7 @@ pub struct WatchlistShowRow {
     pub season_identifier: String,
     pub episode_identifier: String,
     pub episode_title: Option<String>,
-    pub added_at: OffsetDateTime,
+    pub surfaced_at: OffsetDateTime,
 }
 
 pub struct WatchlistMovieRow {
@@ -85,7 +85,7 @@ pub struct WatchlistMovieRow {
     pub title: String,
     pub year: Option<i32>,
     pub images: serde_json::Value,
-    pub added_at: OffsetDateTime,
+    pub surfaced_at: OffsetDateTime,
 }
 
 pub async fn in_progress_movies<'e, E>(
@@ -119,6 +119,7 @@ where
           AND ws.position_seconds IS NOT NULL
           AND ws.position_seconds >= 60
           AND ws.watched = FALSE
+          AND ws.source <> 'stremio'
           AND ws.updated_at >= NOW() - INTERVAL '14 days'
           AND ($2 = FALSE OR kids_allowed(m.kids_override, m.content_rating))
           AND NOT EXISTS (
@@ -149,8 +150,12 @@ where
 ///     doesn't hinge on a download ahead surviving eviction, and an episode the watch
 ///     gave up on isn't hidden for good.
 ///
+/// Imported Stremio history says how far into a show the viewer is, but never puts it
+/// here: `show_activity` needs something watched in Kobbler or Plex.
+///
 /// A sport league is followed live, so `sport_next` replaces `up_next` for it: the
-/// newest available event, and only while every watched event is older.
+/// newest available event, only while every watched event is older and it aired within
+/// `RECENT_EVENT_DAYS`. An event left half way is dropped once a newer one is watched.
 pub async fn watch_next_episodes<'e, E>(
     exec: E,
     user_id: Uuid,
@@ -193,6 +198,20 @@ where
             WHERE ws.user_id = $1
               AND ws.position_seconds >= 60
               AND ws.watched = FALSE
+              AND ws.source <> 'stremio'
+              AND NOT EXISTS (
+                  SELECT 1
+                  FROM tv_shows sh
+                  JOIN tv_seasons ts2 ON ts2.show_id = sh.id AND NOT ts2.is_special
+                  JOIN tv_episodes te2 ON te2.season_id = ts2.id
+                  JOIN tv_watch_states ws2 ON ws2.episode_id = te2.id
+                  WHERE sh.id = ts.show_id AND sh.content_category = 'sport'
+                    AND ws2.user_id = $1 AND ws2.watched AND ws2.updated_at > ws.updated_at
+                    AND (COALESCE(te2.air_date, '-infinity'), COALESCE(te2.air_time, '-infinity'),
+                         ts2.season_sort_order, te2.episode_sort_order)
+                        > (COALESCE(te.air_date, '-infinity'), COALESCE(te.air_time, '-infinity'),
+                           ts.season_sort_order, te.episode_sort_order)
+              )
             ORDER BY ts.show_id, ws.updated_at DESC
         ),
         sport_events AS (
@@ -203,6 +222,11 @@ where
                 ts.season_identifier,
                 te.episode_identifier,
                 te.title AS episode_title,
+                COALESCE(te.air_date, (
+                    SELECT MAX(ef.created_at)::date FROM tv_episode_file_episodes efe
+                    JOIN tv_episode_files ef ON ef.id = efe.episode_file_id
+                    WHERE efe.episode_id = te.id
+                )) AS out_on,
                 ROW_NUMBER() OVER (
                     PARTITION BY ts.show_id
                     ORDER BY te.air_date ASC NULLS FIRST, te.air_time ASC NULLS FIRST,
@@ -240,6 +264,7 @@ where
             FROM sport_ranked se
             WHERE se.available
               AND NOT se.watched
+              AND se.out_on >= CURRENT_DATE - $4::int
               AND NOT EXISTS (SELECT 1 FROM in_progress ip WHERE ip.show_id = se.show_id)
               AND se.recency > se.last_watched_recency
             ORDER BY se.show_id, se.recency DESC
@@ -301,7 +326,7 @@ where
             FROM tv_watch_states ws
             JOIN tv_episodes te ON te.id = ws.episode_id
             JOIN tv_seasons ts ON ts.id = te.season_id
-            WHERE ws.user_id = $1
+            WHERE ws.user_id = $1 AND ws.source <> 'stremio'
             GROUP BY ts.show_id
         )
         SELECT
@@ -339,7 +364,7 @@ where
             sa.last_activity >= NOW() - INTERVAL '14 days'
             OR (tshow.content_category = 'sport' AND EXISTS (
                 SELECT 1 FROM tv_episodes te5
-                WHERE te5.id = c.episode_id AND te5.air_date >= CURRENT_DATE - 14
+                WHERE te5.id = c.episode_id AND te5.air_date >= CURRENT_DATE - $4::int
             ))
             OR (
                   c.season_sort_order > lw.last_season_sort
@@ -376,7 +401,8 @@ where
         "#,
         user_id,
         kids_only,
-        crate::repositories::dashboard::NEW_EPISODE_WAIT_DAYS,
+        NEW_EPISODE_WAIT_DAYS,
+        RECENT_EVENT_DAYS,
     )
     .fetch_all(exec)
     .await
@@ -572,12 +598,16 @@ where
     .await
 }
 
+/// Days a watchlisted title stays on Up Next once it could be watched, counted from the
+/// latest of being listed, coming out and arriving in the library.
+const WATCHLIST_DAYS: i32 = 30;
+
 /// Watchlisted shows the user has not started, resolved to the episode they
 /// would start on: the first non-special episode with no watched state, or for a sport
 /// league its newest available event.
 ///
-/// Shows with any watch history are excluded — `dashboard::watch_next_episodes`
-/// already covers those through its `last_watched` branch, and surfacing both
+/// Shows watched in Kobbler or Plex are excluded — `dashboard::watch_next_episodes`
+/// already covers those through its `show_activity` branch, and surfacing both
 /// would double up the card.
 pub async fn watchlist_shows<'e, E>(
     exec: E,
@@ -587,64 +617,83 @@ pub async fn watchlist_shows<'e, E>(
 where
     E: Executor<'e, Database = Postgres>,
 {
-    let rows = sqlx::query_as!(
+    sqlx::query_as!(
         WatchlistShowRow,
         r#"
-        SELECT DISTINCT ON (w.media_id)
-            tshow.id AS "show_id!",
-            tshow.title AS "show_title!",
-            tshow.images AS "show_images!: serde_json::Value",
-            tshow.content_category AS "content_category!",
-            te.id AS "episode_id!",
-            ts.season_identifier AS "season_identifier!",
-            te.episode_identifier AS "episode_identifier!",
-            te.title AS episode_title,
-            w.added_at AS "added_at!"
-        FROM watchlist_items w
-        JOIN tv_shows tshow ON tshow.id = w.media_id
-        JOIN tv_seasons ts ON ts.show_id = tshow.id AND NOT ts.is_special
-        JOIN tv_episodes te ON te.season_id = ts.id
-        WHERE w.user_id = $1
-          AND w.media_type = 'show'
-          AND (
-              tshow.content_category = 'tv'
-              OR (tshow.content_category = 'sport' AND (
-                  EXISTS (
-                      SELECT 1 FROM tv_episode_file_episodes efe
-                      JOIN tv_episode_files ef ON ef.id = efe.episode_file_id
-                      WHERE efe.episode_id = te.id
-                  )
-                  OR (te.want_status = 'none'
-                      AND te.air_date IS NOT NULL
-                      AND (te.air_date::timestamp + INTERVAL '1 day') <= NOW())
-              ))
-          )
-          AND ($2 = FALSE OR kids_allowed(tshow.kids_override, tshow.content_rating))
-          AND NOT EXISTS (
-              SELECT 1 FROM up_next_dismissals d
-              WHERE d.user_id = $1 AND d.kind = 'show' AND d.target = tshow.id::text
-                AND d.dismissed_at >= w.added_at
-          )
-          AND NOT EXISTS (
-              SELECT 1
-              FROM tv_watch_states ws
-              JOIN tv_episodes te2 ON te2.id = ws.episode_id
-              JOIN tv_seasons ts2 ON ts2.id = te2.season_id
-              WHERE ws.user_id = $1 AND ts2.show_id = tshow.id
-          )
-        ORDER BY w.media_id,
-                 (CASE WHEN tshow.content_category = 'sport' THEN te.air_date END) DESC NULLS LAST,
-                 (CASE WHEN tshow.content_category = 'sport' THEN te.air_time END) DESC NULLS LAST,
-                 (CASE WHEN tshow.content_category = 'sport' THEN ts.season_sort_order END) DESC,
-                 (CASE WHEN tshow.content_category = 'sport' THEN te.episode_sort_order END) DESC,
-                 ts.season_sort_order, te.episode_sort_order
+        WITH start AS (
+            SELECT DISTINCT ON (w.media_id)
+                tshow.id AS show_id,
+                tshow.title AS show_title,
+                tshow.images AS show_images,
+                tshow.content_category,
+                te.id AS episode_id,
+                ts.season_identifier,
+                te.episode_identifier,
+                te.title AS episode_title,
+                w.added_at,
+                COALESCE(te.air_date, tshow.first_aired) AS out_on,
+                (SELECT MAX(ef.created_at) FROM tv_episode_file_episodes efe
+                 JOIN tv_episode_files ef ON ef.id = efe.episode_file_id
+                 WHERE efe.episode_id = te.id) AS file_at
+            FROM watchlist_items w
+            JOIN tv_shows tshow ON tshow.id = w.media_id
+            JOIN tv_seasons ts ON ts.show_id = tshow.id AND NOT ts.is_special
+            JOIN tv_episodes te ON te.season_id = ts.id
+            WHERE w.user_id = $1
+              AND w.media_type = 'show'
+              AND (
+                  tshow.content_category = 'tv'
+                  OR (tshow.content_category = 'sport' AND (
+                      EXISTS (
+                          SELECT 1 FROM tv_episode_file_episodes efe
+                          JOIN tv_episode_files ef ON ef.id = efe.episode_file_id
+                          WHERE efe.episode_id = te.id
+                      )
+                      OR (te.want_status = 'none'
+                          AND te.air_date IS NOT NULL
+                          AND (te.air_date::timestamp + INTERVAL '1 day') <= NOW())
+                  ))
+              )
+              AND ($2 = FALSE OR kids_allowed(tshow.kids_override, tshow.content_rating))
+              AND NOT EXISTS (
+                  SELECT 1 FROM up_next_dismissals d
+                  WHERE d.user_id = $1 AND d.kind = 'show' AND d.target = tshow.id::text
+                    AND d.dismissed_at >= w.added_at
+              )
+              AND NOT EXISTS (
+                  SELECT 1
+                  FROM tv_watch_states ws
+                  JOIN tv_episodes te2 ON te2.id = ws.episode_id
+                  JOIN tv_seasons ts2 ON ts2.id = te2.season_id
+                  WHERE ws.user_id = $1 AND ts2.show_id = tshow.id AND ws.source <> 'stremio'
+              )
+              AND NOT EXISTS (
+                  SELECT 1 FROM tv_watch_states ws
+                  WHERE ws.user_id = $1 AND ws.episode_id = te.id AND ws.watched
+              )
+            ORDER BY w.media_id,
+                     (CASE WHEN tshow.content_category = 'sport' THEN te.air_date END) DESC NULLS LAST,
+                     (CASE WHEN tshow.content_category = 'sport' THEN te.air_time END) DESC NULLS LAST,
+                     (CASE WHEN tshow.content_category = 'sport' THEN ts.season_sort_order END) DESC,
+                     (CASE WHEN tshow.content_category = 'sport' THEN te.episode_sort_order END) DESC,
+                     ts.season_sort_order, te.episode_sort_order
+        )
+        SELECT show_id, show_title, show_images AS "show_images: serde_json::Value",
+               content_category, episode_id, season_identifier, episode_identifier,
+               episode_title,
+               GREATEST(added_at, file_at, out_on::timestamptz) AS "surfaced_at!"
+        FROM start
+        WHERE (file_at IS NOT NULL OR out_on <= CURRENT_DATE)
+          AND GREATEST(added_at, file_at, out_on::timestamptz) >= NOW() - make_interval(days => $3)
+          AND (content_category <> 'sport' OR out_on >= CURRENT_DATE - $4::int)
         "#,
         user_id,
         kids_only,
+        WATCHLIST_DAYS,
+        RECENT_EVENT_DAYS,
     )
     .fetch_all(exec)
-    .await?;
-    Ok(rows)
+    .await
 }
 
 /// Watchlisted movies the user has neither watched nor started. In-progress
@@ -657,42 +706,51 @@ pub async fn watchlist_movies<'e, E>(
 where
     E: Executor<'e, Database = Postgres>,
 {
-    let rows = sqlx::query_as!(
+    sqlx::query_as!(
         WatchlistMovieRow,
         r#"
-        SELECT
-            m.id AS "movie_id!",
-            m.title AS "title!",
-            m.year,
-            m.images AS "images!: serde_json::Value",
-            w.added_at AS "added_at!"
-        FROM watchlist_items w
-        JOIN movies m ON m.id = w.media_id
-        WHERE w.user_id = $1
-          AND w.media_type = 'movie'
-          AND ($2 = FALSE OR kids_allowed(m.kids_override, m.content_rating))
-          AND NOT EXISTS (
-              SELECT 1 FROM up_next_dismissals d
-              WHERE d.user_id = $1 AND d.kind = 'movie' AND d.target = m.id::text
-                AND d.dismissed_at >= w.added_at
-          )
-          AND NOT EXISTS (
-              SELECT 1 FROM movie_watch_states ws
-              WHERE ws.movie_id = m.id
-                AND ws.user_id = $1
-                AND (ws.watched = TRUE OR COALESCE(ws.position_seconds, 0) >= 60)
-          )
-        ORDER BY w.added_at DESC
+        WITH listed AS (
+            SELECT m.id, m.title, m.year, m.images, m.is_released, w.added_at,
+                   movie_home_release(m.release_dates, m.release_date) AS out_on,
+                   (SELECT MAX(mf.created_at) FROM movie_files mf WHERE mf.movie_id = m.id)
+                       AS file_at
+            FROM watchlist_items w
+            JOIN movies m ON m.id = w.media_id
+            WHERE w.user_id = $1
+              AND w.media_type = 'movie'
+              AND ($2 = FALSE OR kids_allowed(m.kids_override, m.content_rating))
+              AND NOT EXISTS (
+                  SELECT 1 FROM up_next_dismissals d
+                  WHERE d.user_id = $1 AND d.kind = 'movie' AND d.target = m.id::text
+                    AND d.dismissed_at >= w.added_at
+              )
+              AND NOT EXISTS (
+                  SELECT 1 FROM movie_watch_states ws
+                  WHERE ws.movie_id = m.id
+                    AND ws.user_id = $1
+                    AND (ws.watched = TRUE OR COALESCE(ws.position_seconds, 0) >= 60)
+              )
+        )
+        SELECT id AS movie_id, title, year, images AS "images: serde_json::Value",
+               GREATEST(added_at, file_at, out_on::timestamptz) AS "surfaced_at!"
+        FROM listed
+        WHERE (file_at IS NOT NULL OR out_on <= CURRENT_DATE
+               OR (out_on IS NULL AND is_released IS NOT FALSE))
+          AND GREATEST(added_at, file_at, out_on::timestamptz) >= NOW() - make_interval(days => $3)
         "#,
         user_id,
         kids_only,
+        WATCHLIST_DAYS,
     )
     .fetch_all(exec)
-    .await?;
-    Ok(rows)
+    .await
 }
 
 /// How long after a debrid episode airs Up Next holds it back for a download, and the
 /// new-episode watch keeps looking for one: releases trickle in over the first day or
 /// two, and past a week nothing usable is coming.
 pub const NEW_EPISODE_WAIT_DAYS: i32 = 7;
+
+/// How long a sport event stays worth offering by itself, in Up Next or as what plays next.
+/// Nobody works through a league's backlog.
+pub const RECENT_EVENT_DAYS: i32 = 14;

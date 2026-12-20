@@ -1,8 +1,10 @@
-import { route } from '#lib/shell/link.js';
-import type { DiscoverItem, DiscoverResponse, StremioContinueItem } from '#lib/api/discover.js';
+import { link, route } from '#lib/shell/link.js';
+import { recentList } from '#lib/library/recent.js';
+import type { DiscoverItem, DiscoverResponse } from '#lib/api/discover.js';
 import type { RecentItem, WatchNextItem } from '#lib/api/types.js';
 import { appLink } from './links.js';
 import { dayTag, episodeLabel, formatLeft, joinMeta } from './format.js';
+import { isActivelyWanted } from './status.js';
 import type { Tile } from './tile.js';
 
 export function discoverHref(
@@ -16,19 +18,13 @@ export function discoverHref(
 	return route('/discover/[mediaType]/[provider]/[providerId]', {
 		mediaType: i.media_type,
 		provider: i.provider,
-		providerId: i.provider_id
+		providerId: encodeURIComponent(i.provider_id)
 	});
 }
 
 function libraryStatus(i: DiscoverItem): Tile['status'] {
 	if (i.is_in_library) return 'library';
-	if (
-		i.want_status === 'wanted' ||
-		i.want_status === 'searching' ||
-		i.want_status === 'downloading'
-	)
-		return 'wanted';
-	return undefined;
+	return isActivelyWanted(i.want_status) ? 'wanted' : undefined;
 }
 
 const KIND = { movie: 'Movie', tv: 'TV series', book: 'Book' } as const;
@@ -79,24 +75,6 @@ export function watchNextTile(w: WatchNextItem): Tile {
 	};
 }
 
-export function stremioTile(s: StremioContinueItem): Tile {
-	const href = discoverHref(s);
-	return {
-		key: `s:${s.provider}:${s.provider_id}:${s.season ?? ''}:${s.episode ?? ''}`,
-		href,
-		title: s.title,
-		meta: s.subtitle ?? undefined,
-		poster: s.poster_url,
-		backdrop: s.backdrop_url,
-		progress: s.progress_percent,
-		spot: {
-			eyebrow: 'Continue from Stremio',
-			overview: s.description,
-			action: { label: 'More info', href }
-		}
-	};
-}
-
 /** Recently added, grouped by what it links to so a season drop is one card. */
 export function recentTiles(items: RecentItem[], now = new Date()): Tile[] {
 	const groups = new Map<string, RecentItem[]>();
@@ -125,36 +103,49 @@ export function recentTiles(items: RecentItem[], now = new Date()): Tile[] {
 	});
 }
 
+/** Films and shows have a list each, so a row with both ends in two cards. */
+function recentEnds(items: RecentItem[]): { label: string; href: string }[] {
+	const has = (type: RecentItem['item_type']) => items.some((r) => r.item_type === type);
+	return [
+		...(has('movie') ? [{ label: 'All movies', href: recentList.movies() }] : []),
+		...(has('episode') ? [{ label: 'All shows', href: recentList.tv() }] : [])
+	];
+}
+
 export interface HomeRow {
 	key: string;
 	title: string;
 	shape: 'wide' | 'poster';
 	tiles: Tile[];
-	showStatus: boolean;
+	badge: 'discover' | 'none';
+	/** Cards at the end of the row that open the whole list. */
+	ends?: { label: string; href: string }[];
 }
 
 export function homeRows(d: DiscoverResponse, now = new Date()): HomeRow[] {
 	const rows: HomeRow[] = [];
-	const upNext = [...d.watch_next.map(watchNextTile), ...d.stremio_continue.map(stremioTile)];
+	const upNext = d.watch_next.map(watchNextTile);
 	if (upNext.length)
 		rows.push({
 			key: 'up-next',
 			title: 'Up next',
 			shape: 'wide',
 			tiles: upNext,
-			showStatus: false
+			badge: 'none',
+			ends: [{ label: 'See all', href: link('/watchlist') }]
 		});
-	const recent = recentTiles(
-		d.recently_added.filter((r) => r.item_type === 'movie' || r.item_type === 'episode'),
-		now
+	const added = d.recently_added.filter(
+		(r) => r.item_type === 'movie' || r.item_type === 'episode'
 	);
+	const recent = recentTiles(added, now);
 	if (recent.length)
 		rows.push({
 			key: 'recent',
 			title: 'Recently added to your library',
 			shape: 'poster',
 			tiles: recent,
-			showStatus: false
+			badge: 'none',
+			ends: recentEnds(added)
 		});
 	if (d.for_you.length)
 		rows.push({
@@ -166,14 +157,14 @@ export function homeRows(d: DiscoverResponse, now = new Date()): HomeRow[] {
 				if (t.spot && i.because.length) t.spot.eyebrow = `Because you watched ${i.because[0]}`;
 				return t;
 			}),
-			showStatus: true
+			badge: 'discover'
 		});
 	for (const s of [...d.sections].sort((a, b) => a.sort_order - b.sort_order)) {
 		const tiles = s.items
 			.filter((i) => i.media_type !== 'book')
 			.map((i) => discoverTile(i, s.title));
 		if (tiles.length)
-			rows.push({ key: s.section_key, title: s.title, shape: 'poster', tiles, showStatus: true });
+			rows.push({ key: s.section_key, title: s.title, shape: 'poster', tiles, badge: 'discover' });
 	}
 	return rows;
 }

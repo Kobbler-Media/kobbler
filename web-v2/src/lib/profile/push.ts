@@ -1,7 +1,7 @@
 export interface PushNotice {
 	title: string;
 	body: string;
-	/** Where a click goes: the item when the push names one, else the notifications list. */
+	/** Where a click goes: the item when the push names one, else the notifications panel. */
 	open: string;
 }
 

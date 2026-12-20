@@ -79,7 +79,7 @@ export function bulkMessage(o: BulkOutcome): string {
 	const files = (n: number) => `${n} ${n === 1 ? 'file' : 'files'}`;
 	const parts: string[] = [];
 	if (o.resolved) parts.push(`Added ${files(o.resolved)} to the library`);
-	if (o.reviewed) parts.push(`${parts.length ? 'identified' : 'Identified'} ${files(o.reviewed)}`);
+	if (o.reviewed) parts.push(`${files(o.reviewed)} ready to add`);
 	if (o.failed)
 		parts.push(
 			`${parts.length ? '' : 'Could not match '}${files(o.failed)}${parts.length ? ' failed' : ''}`

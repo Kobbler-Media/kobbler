@@ -1,0 +1,35 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "\n        INSERT INTO movie_watch_states (id, movie_id, user_id, watched, watched_at,\n                                        position_seconds, rating)\n        VALUES ($1, $2, $3, COALESCE($4::bool, FALSE), $5, $6, $7)\n        ON CONFLICT (movie_id, user_id)\n        DO UPDATE SET\n            -- A rating alone is not a play, so an import stays an import.\n            source = CASE WHEN $4::bool IS NULL AND $6::int IS NULL THEN movie_watch_states.source ELSE 'local' END,\n            watched = COALESCE($4::bool, movie_watch_states.watched),\n            watched_at = COALESCE(EXCLUDED.watched_at, movie_watch_states.watched_at),\n            position_seconds = COALESCE(EXCLUDED.position_seconds, movie_watch_states.position_seconds),\n            rating = CASE WHEN $8 THEN EXCLUDED.rating ELSE movie_watch_states.rating END,\n            updated_at = NOW()\n        RETURNING id\n        ",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "id",
+        "type_info": "Uuid",
+        "origin": {
+          "Table": {
+            "table": "movie_watch_states",
+            "name": "id"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Uuid",
+        "Uuid",
+        "Bool",
+        "Timestamptz",
+        "Int4",
+        "Float8",
+        "Bool"
+      ]
+    },
+    "nullable": [
+      false
+    ]
+  },
+  "hash": "427ed2dd9d1762648fd93f242fc066f9be66b6cc66890cff25d1343a2380817c"
+}

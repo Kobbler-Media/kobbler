@@ -1,406 +1,460 @@
 <script lang="ts">
+	import { untrack } from 'svelte';
 	import SearchIcon from '@lucide/svelte/icons/search';
 	import Sparkles from '@lucide/svelte/icons/sparkles';
-	import Plus from '@lucide/svelte/icons/plus';
-	import Check from '@lucide/svelte/icons/check';
-	import BookmarkIcon from '@lucide/svelte/icons/bookmark';
+	import ArrowUp from '@lucide/svelte/icons/arrow-up';
+	import ChevronLeft from '@lucide/svelte/icons/chevron-left';
+	import Telescope from '@lucide/svelte/icons/telescope';
+	import X from '@lucide/svelte/icons/x';
 	import { goto } from '$app/navigation';
 	import { registerOverlay, unregisterOverlay } from '@koblibs/ui';
-	import {
-		getSearchSuggestions,
-		searchSettings,
-		unifiedSearch,
-		type SearchSuggestion,
-		type SettingHit,
-		type UnifiedSearchResponse
-	} from '#lib/api/search.js';
 	import { ui } from '#lib/state/ui.svelte.js';
 	import { auth } from '#lib/state/auth.svelte.js';
 	import { chat } from '#lib/state/chat.svelte.js';
 	import { link } from '#lib/shell/link.js';
-	import { askFrom, parseQuery, shape, type ResultItem } from './results.js';
-	import { addSuggestions } from './addSuggestions.js';
+	import { FIND_KINDS, notInLibrary, type FindKind } from './find.js';
+	import { forgetRecents, loadRecents, remember } from './recents.js';
+	import { hasMore, scoped, sections, type ResultItem } from './results.js';
+	import { isLink, namesKinds, type Row, type RowSection } from './rows.js';
+	import { scopeDef, scopesFor, stepScope, takePrefix, type Scope } from './scopes.js';
+	import { PaletteSearch } from './search.svelte.js';
+	import { QUESTIONS, quickJumps, recentsIn } from './start.js';
+	import AskPanel from './AskPanel.svelte';
+	import FindBar from './FindBar.svelte';
+	import PaletteRow from './PaletteRow.svelte';
+	import ScopeChips from './ScopeChips.svelte';
 
+	let dialog = $state<HTMLDialogElement>();
 	let input = $state<HTMLInputElement>();
-	let res = $state<UnifiedSearchResponse | null>(null);
-	let settingHits = $state<SettingHit[]>([]);
-	let suggestions = $state<SearchSuggestion[]>([]);
-	let searching = $state(false);
-	let failed = $state(false);
+	let list = $state<HTMLDivElement>();
 	let sel = $state(0);
-	let seq = 0;
+	let kind = $state<FindKind | null>(null);
+	let provider = $state('');
+	let recents = $state.raw<ResultItem[]>([]);
+	const search = new PaletteSearch();
 
-	const parsed = $derived(parseQuery(ui.paletteQuery));
-	const mode = $derived(parsed.scope === 'ask' ? 'ask' : ui.paletteMode);
-	const shaped = $derived(
-		res
-			? shape(
-					res,
-					parsed.scope,
-					{ canManage: auth.canManage, isAdmin: auth.isAdmin },
-					3,
-					settingHits
-				)
-			: { top: [], sections: [] }
+	const user = $derived(auth.me?.user_id ?? '');
+	const access = $derived({ canManage: auth.canManage, isAdmin: auth.isAdmin });
+	const canFind = $derived(!auth.isKids);
+	// An admin keeps the Ask chip without a chat model, because it says where to set one up.
+	const scopes = $derived(
+		scopesFor({ isKids: auth.isKids, canAsk: auth.isAdmin || chat.available !== false })
 	);
+	const scope = $derived(ui.paletteScope);
+	const q = $derived(ui.paletteQuery.trim());
+	const asking = $derived(scope === 'ask');
 
-	interface Action {
-		key: string;
-		title: string;
-		hint: string;
-		run: () => void;
-	}
-	const actions = $derived<Action[]>(
-		parsed.q
-			? [{ key: 'ask', title: `Ask kobbler about "${parsed.q}"`, hint: 'Tab', run: () => ask() }]
-			: []
-	);
-	const shownTitles = $derived(
-		[...shaped.top, ...shaped.sections.flatMap((s) => s.items)].map((i) => i.title)
-	);
-	// Adding is managers' work; titles come from the suggestions endpoint, which knows TMDB and Hardcover beyond the library.
-	const adds = $derived<Action[]>(
-		parsed.q && auth.canManage
-			? [
-					{
-						key: 'add',
-						title: `Find "${parsed.q}" to add`,
-						hint: 'TMDB, Hardcover, indexers',
-						run: () => open(link('/search', { q: parsed.q, add: 1 }))
-					},
-					...addSuggestions(suggestions, shownTitles).map((s) => ({
-						key: s.key,
-						title: s.title,
-						hint: s.kind,
-						run: () => open(s.href)
-					}))
-				]
-			: []
-	);
-	const flat = $derived<(ResultItem | Action)[]>([
-		...shaped.top,
-		...shaped.sections.flatMap((s) => s.items),
-		...actions,
-		...adds
-	]);
+	$effect(() => {
+		if (!auth.isKids) void chat.checkAvailable();
+	});
+
+	$effect(() => {
+		if (!ui.paletteOpen || !dialog) return;
+		const el = dialog;
+		const close = () => ui.closePalette();
+		registerOverlay('palette', close);
+		untrack(() => (recents = loadRecents(user)));
+		el.showModal();
+		input?.focus();
+		return () => {
+			unregisterOverlay('palette');
+			el.close();
+		};
+	});
+
+	$effect(() => {
+		void [q, scope, kind, provider, ui.paletteOpen];
+		untrack(() => {
+			sel = q ? 0 : -1;
+			list?.scrollTo({ top: 0 });
+		});
+	});
 
 	$effect(() => {
 		if (!ui.paletteOpen) return;
-		registerOverlay('palette', close);
-		queueMicrotask(() => input?.focus());
-		return () => unregisterOverlay('palette');
+		const kinds = kind ? [kind] : FIND_KINDS.map((k) => k.id);
+		const request = { q, scope, canFind, kinds, provider: provider || undefined };
+		return untrack(() => search.schedule(request));
 	});
 
-	$effect(() => {
-		const { q, scope } = parsed;
-		if (!ui.paletteOpen || mode === 'ask' || scope === 'ask') return;
-		sel = 0;
-		if (!q) {
-			res = null;
-			suggestions = [];
-			return;
-		}
-		const my = ++seq;
-		const wantAdds = auth.canManage && scope === 'all';
-		const t = setTimeout(async () => {
-			searching = true;
-			failed = false;
-			if (wantAdds)
-				void getSearchSuggestions(q, 'movie,tv,book').then(
-					(s) => my === seq && (suggestions = s),
-					() => my === seq && (suggestions = [])
-				);
-			else suggestions = [];
-			try {
-				// Settings search is its own typo-tolerant, role-filtered index; a failure there leaves the rest.
-				const settings =
-					scope === 'all' || scope === 'settings'
-						? searchSettings(q, 8).catch((): SettingHit[] => [])
-						: Promise.resolve([]);
-				const [r, s] = await Promise.all([unifiedSearch(q, 8), settings]);
-				if (my === seq) {
-					settingHits = s;
-					res = r;
+	function setScope(s: Scope) {
+		ui.paletteScope = s;
+		input?.focus();
+	}
+
+	function type(raw: string) {
+		const hit = asking ? null : takePrefix(raw, scopes);
+		if (hit) ui.paletteScope = hit.scope;
+		ui.paletteQuery = hit ? hit.q : raw;
+	}
+
+	function ask(question = q) {
+		setScope('ask');
+		ui.paletteQuery = '';
+		void chat.send(question);
+	}
+
+	const start = $derived.by<RowSection[]>(() => {
+		const recent = recentsIn(recents, scope);
+		const out: RowSection[] = [];
+		if (recent.length)
+			out.push({
+				key: 'recent',
+				label: 'Recent',
+				mixed: true,
+				rows: recent,
+				action: {
+					label: 'Clear',
+					run: () => {
+						forgetRecents(user);
+						recents = [];
+					}
 				}
-			} catch {
-				if (my === seq) failed = true;
-			} finally {
-				if (my === seq) searching = false;
-			}
-		}, 120);
-		return () => clearTimeout(t);
+			});
+		if (scope !== 'all') return out;
+		out.push({
+			key: 'jump',
+			label: 'Go to',
+			tiles: true,
+			rows: quickJumps(access, auth.isKids).map((j) => ({
+				key: 'jump:' + j.href,
+				title: j.label,
+				icon: j.icon,
+				run: () => go(link(j.href))
+			}))
+		});
+		if (chat.available && !auth.isKids)
+			out.push({
+				key: 'questions',
+				label: 'Ask kobbler',
+				rows: QUESTIONS.slice(0, 3).map((title) => ({
+					key: 'ask:' + title,
+					title,
+					icon: Sparkles,
+					run: () => ask(title)
+				}))
+			});
+		return out;
 	});
 
-	function close() {
-		ui.paletteOpen = false;
+	const inLibrary = $derived.by<RowSection[]>(() => {
+		if (scope === 'find' || scope === 'ask') return [];
+		const opts = { access, settings: search.settings };
+		if (scope === 'all')
+			return sections(search.library, { ...opts, q }).map((s) => ({
+				key: s.scope,
+				label: s.label,
+				rows: s.items,
+				action: s.more
+					? {
+							label: s.total ? `See all ${s.total.toLocaleString('en-GB')}` : 'See all',
+							run: () => setScope(s.scope)
+						}
+					: undefined
+			}));
+		const within = scope;
+		const rows: Row[] = scoped(search.library, within, opts);
+		if (rows.length && !search.searching && hasMore(search.library, within))
+			rows.push({
+				key: 'more',
+				title: search.loadingMore ? 'Loading' : 'Show more',
+				run: () => search.loadingMore || void search.more(q, within)
+			});
+		return [
+			...(rows.length ? [{ key: scope, rows }] : []),
+			...(search.passages.length
+				? [{ key: 'passages', label: 'Lines in your books', rows: search.passages }]
+				: [])
+		];
+	});
+
+	const fromProviders = $derived.by<RowSection[]>(() => {
+		const f = search.found;
+		if (!f) return [];
+		if (scope !== 'find') {
+			const shown = inLibrary.flatMap((s) => s.rows).flatMap((r) => (isLink(r) ? [r.href] : []));
+			const rows = notInLibrary(f, shown);
+			if (!rows.length) return [];
+			return [
+				{
+					key: 'new',
+					label: 'Not in your library',
+					mixed: true,
+					rows,
+					action: { label: 'Find more', run: () => setScope('find') }
+				}
+			];
+		}
+		return f.groups.map((g) => ({
+			key: 'find-' + g.kind,
+			label: f.groups.length > 1 ? FIND_KINDS.find((k) => k.id === g.kind)?.label : undefined,
+			rows: kind ? g.items : g.items.slice(0, 6),
+			showOwned: true,
+			action:
+				!kind && g.items.length > 6
+					? { label: `See all ${g.items.length}`, run: () => void (kind = g.kind) }
+					: undefined
+		}));
+	});
+
+	const completions = $derived<RowSection[]>(
+		search.suggestions.length
+			? [
+					{
+						key: 'titles',
+						label: 'Finish the title',
+						rows: search.suggestions.map((s) => ({
+							key: 'title:' + s.title,
+							title: s.title,
+							hint: s.kind,
+							icon: SearchIcon,
+							run: () => {
+								ui.paletteQuery = s.title;
+								input?.focus();
+							}
+						}))
+					}
+				]
+			: []
+	);
+
+	const elsewhere = $derived.by<RowSection[]>(() => {
+		if (scope !== 'all') return [];
+		const rows: Row[] = [];
+		if (canFind && !search.finding && !fromProviders.length)
+			rows.push({
+				key: 'find',
+				title: `Find "${q}" outside your library`,
+				icon: Telescope,
+				run: () => setScope('find')
+			});
+		if (chat.available && !auth.isKids)
+			rows.push({
+				key: 'ask',
+				title: `Ask kobbler "${q}"`,
+				icon: Sparkles,
+				run: () => ask()
+			});
+		return rows.length ? [{ key: 'elsewhere', rows }] : [];
+	});
+
+	const view = $derived(q ? [...inLibrary, ...completions, ...fromProviders, ...elsewhere] : start);
+	const flat = $derived(view.flatMap((s) => s.rows));
+	const none = $derived(
+		!!q &&
+			!asking &&
+			!search.failed &&
+			!search.searching &&
+			!search.loadingMore &&
+			!(scope === 'find' ? search.finding || fromProviders.length : inLibrary.length)
+	);
+
+	/** Links opened from here are remembered; a click with a modifier still opens a tab. */
+	function openRow(row: Row, e?: MouseEvent) {
+		if (!isLink(row)) return row.run();
+		remember(user, row);
+		if (e && (e.ctrlKey || e.metaKey || e.shiftKey || e.button !== 0)) return;
+		e?.preventDefault();
+		go(row.href);
 	}
 
-	function open(href: string) {
-		close();
-		void goto(href);
+	function go(href: string) {
+		ui.closePalette();
+		if (href === link('/notifications')) ui.togglePanel('notifications');
+		else void goto(href);
 	}
 
-	function ask() {
-		const { q, mode, query } = askFrom(ui.paletteQuery);
-		ui.paletteMode = mode;
-		ui.paletteQuery = query;
-		if (q) void chat.send(q);
-	}
-
-	function activate(i: number) {
-		const it = flat[i];
-		if (!it) return;
-		if ('href' in it) open(it.href);
-		else it.run();
+	function move(by: 1 | -1) {
+		sel = Math.max(0, Math.min(flat.length - 1, sel + by));
+		document.getElementById('pi-' + sel)?.scrollIntoView({ block: 'nearest' });
 	}
 
 	function onKeydown(e: KeyboardEvent) {
-		const topN = shaped.top.length;
-		if (e.key === 'Tab') {
-			e.preventDefault();
-			ui.paletteMode = mode === 'ask' ? 'search' : 'ask';
-			return;
-		}
-		if (mode === 'ask') {
-			if (e.key === 'Enter' && !e.shiftKey) {
-				e.preventDefault();
-				ask();
-			}
-			return;
-		}
-		if (e.key === 'ArrowDown') sel = sel < topN ? topN : Math.min(flat.length - 1, sel + 1);
-		else if (e.key === 'ArrowUp') sel = sel <= topN ? 0 : sel - 1;
-		else if (e.key === 'ArrowRight' && sel < topN && input?.selectionStart === input?.value.length)
-			sel = Math.min(topN - 1, sel + 1);
-		else if (
-			e.key === 'ArrowLeft' &&
-			sel < topN &&
-			sel > 0 &&
-			input?.selectionStart === input?.value.length
-		)
-			sel -= 1;
-		else if (e.key === 'Enter') activate(sel);
-		else return;
+		if (e.isComposing) return;
+		const empty = !ui.paletteQuery;
+		if (e.key === 'Tab') setScope(stepScope(scopes, scope, e.shiftKey ? -1 : 1));
+		else if (empty && e.key === 'ArrowRight') setScope(stepScope(scopes, scope, 1));
+		else if (empty && e.key === 'ArrowLeft') setScope(stepScope(scopes, scope, -1));
+		else if (empty && e.key === 'Backspace' && scope !== 'all') setScope('all');
+		else if (asking) {
+			if (e.key !== 'Enter') return;
+			ask();
+		} else if (e.key === 'ArrowDown') move(1);
+		else if (e.key === 'ArrowUp') move(-1);
+		else if (e.key === 'Enter') {
+			const row = flat[sel];
+			if (!row || search.searching) return e.preventDefault();
+			if (e.shiftKey && isLink(row) && row.want && auth.canManage) void search.want(row);
+			else openRow(row);
+		} else return;
 		e.preventDefault();
 	}
-
-	function highlight(text: string, q: string): { t: string; hit: boolean }[] {
-		if (!q) return [{ t: text, hit: false }];
-		const i = text.toLowerCase().indexOf(q.toLowerCase());
-		if (i < 0) return [{ t: text, hit: false }];
-		return [
-			{ t: text.slice(0, i), hit: false },
-			{ t: text.slice(i, i + q.length), hit: true },
-			{ t: text.slice(i + q.length), hit: false }
-		];
-	}
-	const idx = (item: ResultItem | Action) => flat.indexOf(item);
 </script>
 
-{#snippet title(text: string)}
-	{#each highlight(text, parsed.q) as part, i (i)}{#if part.hit}<mark>
-				{part.t}
-			</mark>{:else}{part.t}{/if}{/each}
-{/snippet}
-
-{#snippet statusIcon(s: ResultItem['status'])}
-	{#if s === 'library'}<span class="st" title="In your library">
-			<Check size={13} strokeWidth={2.6} />
-		</span>
-	{:else if s === 'wanted'}<span class="st" title="Wanted">
-			<BookmarkIcon size={12} strokeWidth={2.4} />
-		</span>{/if}
-{/snippet}
-
-{#if ui.paletteOpen}
-	<div
-		class="backdrop"
-		role="presentation"
-		onpointerdown={(e) => e.target === e.currentTarget && close()}
-	>
-		<div class="palette" role="dialog" aria-modal="true" aria-label="Search and ask">
+<dialog
+	bind:this={dialog}
+	aria-label="Search and ask"
+	oncancel={(e) => {
+		e.preventDefault();
+		ui.closePalette();
+	}}
+	onclick={(e) => e.target === e.currentTarget && ui.closePalette()}
+>
+	{#if ui.paletteOpen}
+		<div class="palette">
 			<div class="field">
-				{#if mode === 'ask'}<Sparkles size={20} />{:else}<SearchIcon size={20} />{/if}
+				<button class="icon-btn back" aria-label="Close search" onclick={() => ui.closePalette()}>
+					<ChevronLeft size={24} />
+				</button>
+				<span class="glass" aria-hidden="true">
+					{#if asking}<Sparkles size={20} />{:else}<SearchIcon size={20} />{/if}
+				</span>
 				<input
 					bind:this={input}
-					bind:value={ui.paletteQuery}
+					bind:value={() => ui.paletteQuery, type}
 					onkeydown={onKeydown}
-					placeholder={mode === 'ask'
-						? 'Ask about your library'
-						: 'Search movies, shows, books, people, settings'}
+					placeholder={scopeDef(scope).placeholder}
+					aria-label={scopeDef(scope).placeholder}
 					role="combobox"
-					aria-expanded={flat.length > 0}
+					aria-expanded={!asking && flat.length > 0}
 					aria-controls="palette-results"
-					aria-activedescendant={mode === 'search' && flat[sel] ? `pi-${sel}` : undefined}
+					aria-activedescendant={!asking && flat[sel] ? `pi-${sel}` : undefined}
 					autocomplete="off"
+					autocapitalize="off"
+					enterkeyhint={asking ? 'send' : 'go'}
 					spellcheck="false"
 				/>
-				<button class="esc" onclick={close}>Esc</button>
+				{#if asking}
+					<button
+						class="icon-btn send"
+						aria-label="Send"
+						disabled={!q || chat.streaming}
+						onclick={() => ask()}
+					>
+						<ArrowUp size={20} />
+					</button>
+				{:else if ui.paletteQuery}
+					<button class="icon-btn" aria-label="Clear" onclick={() => type('')}>
+						<X size={18} />
+					</button>
+				{/if}
+				<button class="esc" onclick={() => ui.closePalette()}>Esc</button>
 			</div>
-			<div class="scopes">
-				<span class="muted">Narrow with</span>
-				<button onclick={() => (ui.paletteQuery = '> ' + parsed.q)}><kbd>&gt;</kbd> actions</button>
-				<button onclick={() => (ui.paletteQuery = '# ' + parsed.q)}><kbd>#</kbd> settings</button>
-				<button onclick={() => (ui.paletteQuery = '@ ' + parsed.q)}><kbd>@</kbd> people</button>
-				<span class="grow"></span>
-				<button onclick={() => (ui.paletteQuery = '? ' + parsed.q)}><kbd>?</kbd> ask</button>
-			</div>
-			<div class="modes" role="tablist">
-				<button
-					role="tab"
-					aria-selected={mode === 'search'}
-					class:on={mode === 'search'}
-					onclick={() => (ui.paletteMode = 'search')}
-				>
-					<SearchIcon size={16} /> Search
-				</button>
-				<button
-					role="tab"
-					aria-selected={mode === 'ask'}
-					class:on={mode === 'ask'}
-					onclick={() => (ui.paletteMode = 'ask')}
-				>
-					<Sparkles size={16} /> Ask kobbler
-				</button>
-			</div>
+			<ScopeChips {scopes} value={scope} onpick={setScope} />
+			{#if scope === 'find'}
+				<FindBar
+					{kind}
+					{provider}
+					onchange={(k, p) => {
+						kind = k;
+						provider = p;
+					}}
+				/>
+			{/if}
 
-			{#if mode === 'ask'}
-				{#await import('./AskPanel.svelte') then { default: AskPanel }}<AskPanel
-						onnavigate={close}
-					/>{/await}
+			{#if asking}
+				<AskPanel onask={ask} onnavigate={go} />
 			{:else}
-				<div class="results" id="palette-results" role="listbox">
-					{#if shaped.top.length}
-						<div class="label">Top matches</div>
-						<div class="tops">
-							{#each shaped.top as t (t.key)}
-								<a
-									id="pi-{idx(t)}"
-									role="option"
-									aria-selected={sel === idx(t)}
-									class="top"
-									class:sel={sel === idx(t)}
-									href={t.href}
-									onclick={close}
-									onpointermove={() => (sel = idx(t))}
-								>
-									<span class="thumb" class:round={t.round}>
-										{#if t.thumb}<img src={t.thumb} alt="" />{/if}
-									</span>
-									<span class="tx">
-										<small>{t.kind}</small>
-										<strong>{@render title(t.title)}</strong>
-										<span class="d">{@render statusIcon(t.status)}{t.detail ?? ''}</span>
-									</span>
-								</a>
-							{/each}
-						</div>
-					{/if}
-					{#each shaped.sections as s (s.key)}
-						<div class="label">{s.label} <span>{s.items.length + s.more}</span></div>
-						{#each s.items as it (it.key)}
-							<a
-								id="pi-{idx(it)}"
-								role="option"
-								aria-selected={sel === idx(it)}
-								class="row"
-								class:sel={sel === idx(it)}
-								href={it.href}
-								onclick={close}
-								onpointermove={() => (sel = idx(it))}
-							>
-								<span class="thumb sm" class:round={it.round}>
-									{#if it.thumb}<img src={it.thumb} alt="" />{/if}
-								</span>
-								<span class="rt">{@render title(it.title)}</span>
-								<span class="d">{it.detail ?? ''}</span>
-								{@render statusIcon(it.status)}
-								<span class="kind">{it.kind}</span>
-							</a>
-						{/each}
-						{#if s.more}
-							<a class="more" href={link('/search', { q: parsed.q })} onclick={close}>
-								{s.more} more {s.label.toLowerCase()}
-							</a>
-						{/if}
-					{/each}
-					{#if actions.length}
-						<div class="label">Actions</div>
-						{#each actions as a (a.key)}
-							<button
-								id="pi-{idx(a)}"
-								role="option"
-								aria-selected={sel === idx(a)}
-								class="row"
-								class:sel={sel === idx(a)}
-								onclick={a.run}
-								onpointermove={() => (sel = idx(a))}
-							>
-								<span class="thumb sm icon"><Sparkles size={16} /></span>
-								<span class="rt">{a.title}</span>
-								<span class="kind">{a.hint}</span>
-							</button>
-						{/each}
-					{/if}
-					{#if adds.length}
-						<div class="label">Find to add</div>
-						{#each adds as a (a.key)}
-							<button
-								id="pi-{idx(a)}"
-								role="option"
-								aria-selected={sel === idx(a)}
-								class="row"
-								class:sel={sel === idx(a)}
-								onclick={a.run}
-								onpointermove={() => (sel = idx(a))}
-							>
-								<span class="thumb sm icon"><Plus size={16} /></span>
-								<span class="rt">
-									{#if a.key === 'add'}{a.title}{:else}{@render title(a.title)}{/if}
-								</span>
-								<span class="kind">{a.hint}</span>
-							</button>
-						{/each}
-					{/if}
-					{#if !parsed.q}
-						<p class="empty-hint">
-							Type to search everything in kobbler. Press Tab to ask a question instead.
+				<div
+					class="results"
+					class:stale={search.searching && !!q}
+					id="palette-results"
+					role="listbox"
+					aria-label="Results"
+					bind:this={list}
+				>
+					{#if search.failed}
+						<p class="note err" role="alert">Search isn't responding. Try again in a moment.</p>
+					{:else if none}
+						<p class="note">
+							{scope === 'find' ? 'No matches' : 'Nothing in your library matches'} "{q}"{scope ===
+							'find'
+								? ' from your metadata sources.'
+								: '.'}
 						</p>
-					{:else if failed}
-						<p class="empty-hint err">Search isn't responding. Try again in a moment.</p>
-					{:else if !searching && res && !shaped.top.length && !shaped.sections.length}
-						<p class="empty-hint">Nothing in your library matches "{parsed.q}".</p>
+					{:else if !q && scope !== 'all' && !start.length}
+						<p class="note">
+							{scopeDef(scope).placeholder}. Results show up as you type.
+						</p>
+					{/if}
+					{#if scope === 'find'}
+						{#each search.found?.errors ?? [] as e (e.kind)}
+							<p class="note err" role="alert">
+								{FIND_KINDS.find((k) => k.id === e.kind)?.label}: {e.message}
+							</p>
+						{/each}
+					{/if}
+					{#if search.addError}<p class="note err" role="alert">{search.addError}</p>{/if}
+					{#each view as s (s.key)}
+						<div role="group" aria-label={s.label}>
+							{#if s.label || s.action}
+								<div class="head">
+									<h2>{s.label ?? ''}</h2>
+									{#if s.action}
+										<button tabindex="-1" onclick={s.action.run}>{s.action.label}</button>
+									{/if}
+								</div>
+							{/if}
+							<div class:tiles={s.tiles}>
+								{#each s.rows as row (row.key)}
+									{@const i = flat.indexOf(row)}
+									<PaletteRow
+										{row}
+										{q}
+										id="pi-{i}"
+										selected={sel === i}
+										showOwned={s.showOwned}
+										showKind={namesKinds(s)}
+										tile={s.tiles}
+										onpoint={() => (sel = i)}
+										onopen={(e) => openRow(row, e)}
+										adding={search.adding.includes(row.key)}
+										onadd={auth.canManage && isLink(row) ? () => search.want(row) : undefined}
+									/>
+								{/each}
+							</div>
+						</div>
+					{/each}
+					{#if q && search.finding}
+						<p class="note looking" role="status">
+							{scope === 'find' ? 'Searching' : 'Looking outside your library'}
+						</p>
 					{/if}
 				</div>
 			{/if}
 
 			<footer>
-				<span><kbd>↑</kbd><kbd>↓</kbd> move</span>
-				<span><kbd>↵</kbd> open</span>
-				<span><kbd>←</kbd><kbd>→</kbd> across top matches</span>
-				<span><kbd>Tab</kbd> switch to {mode === 'ask' ? 'Search' : 'Ask'}</span>
-				<a class="all" href={link('/search', { q: parsed.q })} onclick={close}>See all results</a>
+				{#if asking}
+					<span><kbd>↵</kbd> ask</span>
+				{:else}
+					<span><kbd>↑</kbd><kbd>↓</kbd> move</span>
+					<span><kbd>↵</kbd> open</span>
+					{#if scope === 'find' && auth.canManage}<span><kbd>Shift ↵</kbd> add as wanted</span>{/if}
+				{/if}
+				<span><kbd>Tab</kbd> next section</span>
 			</footer>
 		</div>
-	</div>
-{/if}
+	{/if}
+</dialog>
 
 <style>
-	.backdrop {
-		position: fixed;
-		inset: 0;
-		z-index: var(--z-palette);
-		background: rgba(10, 8, 6, 0.55);
-		display: flex;
-		justify-content: center;
-		align-items: flex-start;
-		padding: 10vh 16px 16px;
+	dialog {
+		width: min(800px, calc(100vw - 32px));
+		max-width: none;
+		max-height: none;
+		margin: 9vh auto 0;
+		padding: 0;
+		border: 0;
+		background: none;
+		color: inherit;
+	}
+	dialog::backdrop {
+		background: rgba(10, 8, 6, 0.6);
 	}
 	.palette {
-		width: min(720px, 100%);
-		max-height: 84vh;
 		display: flex;
 		flex-direction: column;
+		max-height: 80vh;
 		border-radius: var(--r4);
 		background: var(--elev1);
 		border: 1px solid var(--line);
@@ -417,266 +471,141 @@
 	.field {
 		display: flex;
 		align-items: center;
-		gap: 12px;
-		padding: 0 16px 0 20px;
+		gap: 10px;
+		flex: none;
 		height: 60px;
-		border-bottom: 1px solid var(--line-soft);
+		padding: 0 14px 0 20px;
 		color: var(--text-lo);
 	}
-	.field input {
+	.glass {
+		display: grid;
+	}
+	input {
 		flex: 1;
+		min-width: 0;
 		height: 100%;
-		background: none;
 		border: 0;
-		font-size: var(--fs-lg);
-		color: var(--text-hi);
 		outline: none;
+		background: none;
+		color: var(--text-hi);
+		font-size: var(--fs-lg);
+		text-overflow: ellipsis;
 	}
-	.esc,
-	kbd {
-		font-family: inherit;
-		font-size: var(--fs-xs);
-		padding: 2px 7px;
-		border-radius: 6px;
-		border: 1px solid var(--line);
-		color: var(--text-md);
+	.back {
+		display: none;
 	}
-	.scopes {
-		display: flex;
-		align-items: center;
-		gap: 14px;
-		padding: 8px 20px;
-		font-size: var(--fs-sm);
-		border-bottom: 1px solid var(--line-soft);
-		color: var(--text-md);
-	}
-	.scopes button {
-		display: inline-flex;
-		gap: 6px;
-		align-items: center;
-		color: var(--text-md);
-	}
-	.grow {
-		flex: 1;
-	}
-	.modes {
-		display: flex;
-		gap: 6px;
-		padding: 10px 14px 4px;
-	}
-	.modes button {
-		position: relative;
-		display: inline-flex;
-		align-items: center;
-		gap: 6px;
-		height: 34px;
-		padding: 0 14px;
-		border-radius: var(--pill);
-		color: var(--text-md);
-		font-weight: 600;
-	}
-	.modes button::after {
-		content: '';
-		position: absolute;
-		inset: -5px 0;
-	}
-	.modes button.on {
+	.send {
+		width: 36px;
+		height: 36px;
 		background: var(--action);
 		color: var(--on-action);
 	}
-	.results {
-		overflow-y: auto;
-		padding: 4px 8px 8px;
-	}
-	.label {
-		padding: 12px 12px 6px;
-		font-size: var(--fs-xs);
-		font-weight: 700;
-		letter-spacing: 0.06em;
-		text-transform: uppercase;
-		color: var(--text-lo);
-	}
-	.label span {
-		margin-left: 6px;
-		font-weight: 500;
-	}
-	.tops {
-		display: grid;
-		grid-template-columns: repeat(3, minmax(0, 1fr));
-		gap: 8px;
-		padding: 0 4px;
-	}
-	.top {
-		display: flex;
-		gap: 12px;
-		align-items: center;
-		padding: 10px;
-		border-radius: var(--r3);
-		background: var(--elev2);
-		border: 1px solid transparent;
-	}
-	.top.sel {
-		border-color: var(--action);
-		background: color-mix(in srgb, var(--action) 12%, var(--elev2));
-	}
-	.top .tx {
-		display: flex;
-		flex-direction: column;
-		min-width: 0;
-	}
-	.top small {
-		font-size: var(--fs-xs);
-		text-transform: uppercase;
-		letter-spacing: 0.06em;
-		color: var(--text-lo);
-	}
-	.top strong {
-		white-space: nowrap;
-		overflow: hidden;
-		text-overflow: ellipsis;
-	}
-	.d {
-		display: flex;
-		align-items: center;
-		gap: 6px;
-		color: var(--text-lo);
-		font-size: var(--fs-sm);
-		white-space: nowrap;
-		overflow: hidden;
-		text-overflow: ellipsis;
-	}
-	.thumb {
-		flex: none;
-		width: 46px;
-		height: 68px;
-		border-radius: 6px;
-		overflow: hidden;
-		background: var(--elev3);
-		display: grid;
-		place-items: center;
-	}
-	.thumb.sm {
-		width: 26px;
-		height: 36px;
-		border-radius: 4px;
-	}
-	.thumb.round {
-		border-radius: 50%;
-		width: 52px;
-		height: 52px;
-	}
-	.thumb.sm.round {
-		width: 30px;
-		height: 30px;
-	}
-	.thumb.icon {
-		background: none;
+	.esc,
+	kbd {
+		padding: 2px 7px;
+		border: 1px solid var(--line);
+		border-radius: var(--r1);
 		color: var(--text-md);
+		font-family: inherit;
+		font-size: var(--fs-xs);
 	}
-	.thumb img {
-		width: 100%;
-		height: 100%;
-		object-fit: cover;
+	.results {
+		flex: 1;
+		min-height: 0;
+		overflow-y: auto;
+		overscroll-behavior: contain;
+		padding: 6px 8px 12px;
+		transition: opacity 0.15s 0.25s;
 	}
-	.row {
+	.results.stale {
+		opacity: 0.6;
+	}
+	.head {
 		display: flex;
 		align-items: center;
-		gap: 12px;
-		width: 100%;
-		min-height: 44px;
-		padding: 4px 12px;
-		border-radius: var(--r2);
-		text-align: left;
+		justify-content: space-between;
+		min-height: 36px;
+		padding: 6px 12px 2px 8px;
 	}
-	.row.sel {
-		background: var(--elev2);
-	}
-	.rt {
-		font-weight: 550;
-		white-space: nowrap;
-		overflow: hidden;
-		text-overflow: ellipsis;
-		min-width: 0;
-		flex: 0 1 auto;
-	}
-	/* Block, not flex, so a long detail ends in an ellipsis instead of being cut. */
-	.row .d {
-		flex: 1;
-		min-width: 0;
-		display: block;
-	}
-	.row .d :global(svg) {
-		vertical-align: -3px;
-		margin-right: 6px;
-	}
-	.kind {
-		margin-left: auto;
-		color: var(--text-lo);
+	h2 {
+		font-family: var(--font);
 		font-size: var(--fs-sm);
-		flex: none;
+		font-weight: 650;
+		color: var(--text-lo);
 	}
-	.st {
-		width: 22px;
-		height: 22px;
-		border-radius: 50%;
-		display: inline-grid;
-		place-items: center;
-		background: var(--elev3);
-		color: var(--text-hi);
-		flex: none;
-	}
-	mark {
-		background: none;
-		color: var(--action);
-	}
-	.more {
-		display: block;
-		padding: 8px 12px 8px 50px;
+	.head button {
+		position: relative;
 		color: var(--action);
 		font-size: var(--fs-sm);
+		font-weight: 600;
 	}
-	.empty-hint {
-		padding: 20px 12px;
+	.head button::after {
+		content: '';
+		position: absolute;
+		inset: -12px;
+	}
+	.tiles {
+		display: grid;
+		grid-template-columns: repeat(auto-fill, minmax(156px, 1fr));
+		gap: 6px;
+		padding: 2px 4px 6px;
+	}
+	.note {
+		padding: 16px 12px;
 		color: var(--text-lo);
+	}
+	.looking {
+		animation: breathe 1.4s ease-in-out infinite;
+	}
+	@keyframes breathe {
+		50% {
+			opacity: 0.45;
+		}
 	}
 	.err {
 		color: var(--err);
 	}
 	footer {
 		display: flex;
-		align-items: center;
+		flex: none;
 		gap: 18px;
-		padding: 10px 16px;
+		padding: 9px 18px;
 		border-top: 1px solid var(--line-soft);
-		font-size: var(--fs-sm);
 		color: var(--text-lo);
-		flex-wrap: wrap;
+		font-size: var(--fs-sm);
 	}
-	footer kbd + kbd {
-		margin-left: 4px;
+	footer kbd {
+		margin-right: 4px;
 	}
-	footer span kbd:last-of-type {
-		margin-right: 6px;
-	}
-	.all {
-		margin-left: auto;
-		color: var(--action);
-	}
-	@media (max-width: 700px) {
-		.backdrop {
-			padding: 0;
+	@media (max-width: 699px) {
+		dialog {
+			width: 100%;
+			height: 100dvh;
+			margin: 0;
 		}
 		.palette {
-			max-height: 100dvh;
-			height: 100dvh;
+			height: 100%;
+			max-height: none;
+			border: 0;
 			border-radius: 0;
+			background: var(--bg);
+			padding-top: env(safe-area-inset-top, 0px);
 		}
-		.tops {
-			grid-template-columns: 1fr;
+		.field {
+			height: 54px;
+			padding: 0 8px 0 4px;
+			gap: 4px;
 		}
-		footer span,
-		.scopes {
+		.back {
+			display: inline-grid;
+		}
+		.glass,
+		.esc,
+		footer {
 			display: none;
+		}
+		.results {
+			padding-bottom: calc(16px + env(safe-area-inset-bottom, 0px));
 		}
 	}
 </style>

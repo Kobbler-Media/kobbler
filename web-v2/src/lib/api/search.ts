@@ -206,9 +206,31 @@ export interface SearchMediaRootFileDocument {
  * `remaining` contains all other results in relevance order.
  */
 
+export interface TitleSuggestion {
+	title: string;
+	media_type: string;
+	source: string;
+}
+
+/** Popular titles that start the way the query does, for finishing it. */
+export async function getTitleSuggestions(
+	q: string,
+	media: string[],
+	limit: number
+): Promise<TitleSuggestion[]> {
+	const r = await request<{ suggestions: TitleSuggestion[] }>(
+		`/api/v1/admin/search/suggestions${buildQueryString({ q, media: media.join(','), limit })}`
+	);
+	return r.suggestions;
+}
+
 export interface UnifiedSearchResponse {
 	top_hits: SearchHit[];
 	remaining: SearchHit[];
+	/** Types with hits beyond these; ask again with `types` and `offset`. */
+	has_more?: SearchHit['type'][];
+	/** Matches per type, estimated. Types with none are absent, and Kids profiles get none. */
+	totals?: Partial<Record<SearchHit['type'] | 'audiobook' | 'audiobook_only', number>>;
 }
 
 /** Legacy types for backward compatibility */
@@ -225,17 +247,17 @@ export type UnifiedSearchSeries = SearchSeriesDocument;
  * hit of each type and remaining containing everything else.
  */
 
-export async function unifiedSearch(query: string, limit = 5): Promise<UnifiedSearchResponse> {
-	return request(`/api/v1/admin/search${buildQueryString({ q: query, limit })}`);
+export async function unifiedSearch(
+	query: string,
+	limit = 5,
+	types: SearchHit['type'][] = [],
+	offset = 0
+): Promise<UnifiedSearchResponse> {
+	return request(
+		`/api/v1/admin/search${buildQueryString({ q: query, limit, types: types.join(','), offset: offset || undefined })}`
+	);
 }
 
-export interface SearchSuggestion {
-	title: string;
-	media_type: 'movie' | 'tv' | 'sports' | 'book' | 'author' | 'livetv' | 'iptv';
-	source: 'library' | 'tmdb' | 'guide' | 'hardcover' | (string & {});
-}
-
-/** Title completions from the library, TMDB and Hardcover; titles only, no ids. */
 /** A settings group, section or field from the API's settings catalogue. */
 export interface SettingHit {
 	id: string;
@@ -258,17 +280,6 @@ export async function searchSettings(query: string, limit = 20): Promise<Setting
 		`/api/v1/admin/settings/search${buildQueryString({ q: query, limit })}`
 	);
 	return res.hits;
-}
-
-export async function getSearchSuggestions(
-	query: string,
-	media: string,
-	limit = 8
-): Promise<SearchSuggestion[]> {
-	const res = await request<{ suggestions: SearchSuggestion[] }>(
-		`/api/v1/admin/search/suggestions${buildQueryString({ q: query, media, limit })}`
-	);
-	return res.suggestions;
 }
 
 /**

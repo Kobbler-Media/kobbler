@@ -37,6 +37,7 @@
 		onAspect: () => void;
 		onFullscreen: () => void;
 		settings: Snippet;
+		extra?: Snippet;
 	}
 
 	let p: Props = $props();
@@ -96,6 +97,7 @@
 		/>
 	</div>
 	<div class="spacer"></div>
+	{@render p.extra?.()}
 	{#if p.quality}
 		<span class="chip" title={p.quality.title}>{p.quality.label}</span>
 	{/if}

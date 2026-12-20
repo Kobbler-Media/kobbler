@@ -50,9 +50,15 @@ where
              FROM tv_episode_file_episodes tefe
              JOIN tv_episode_files tef ON tef.id = tefe.episode_file_id AND tef.available
             ) AS "episodes_available!",
-            (SELECT COUNT(*) FROM books WHERE want_status NOT IN ('none', 'skipped')) AS "books_wanted!",
-            (SELECT COUNT(*) FROM movies WHERE want_status NOT IN ('none', 'skipped')) AS "movies_wanted!",
-            (SELECT COUNT(*) FROM tv_episodes WHERE want_status NOT IN ('none', 'skipped')) AS "episodes_wanted!"
+            (SELECT COUNT(*) FROM books
+             WHERE want_status IN ('wanted', 'searching', 'downloading', 'watching', 'ingesting',
+                                   'search_failed')) AS "books_wanted!",
+            (SELECT COUNT(*) FROM movies
+             WHERE want_status IN ('wanted', 'searching', 'downloading', 'watching', 'ingesting',
+                                   'search_failed')) AS "movies_wanted!",
+            (SELECT COUNT(*) FROM tv_episodes
+             WHERE want_status IN ('wanted', 'searching', 'downloading', 'watching', 'ingesting',
+                                   'search_failed')) AS "episodes_wanted!"
         "#,
     )
     .fetch_one(exec)

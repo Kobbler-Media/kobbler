@@ -28,12 +28,13 @@ const FALLBACK_CONTEXT: usize = 16_384;
 /// model's own reply — the Tier 1 window gets what is left.
 const CONTEXT_RESERVE: usize = 4_096;
 
-static CLIENT: kobbler_core::http::RuntimeClient = kobbler_core::http::RuntimeClient::new(|| {
-    reqwest::Client::builder()
-        .connect_timeout(Duration::from_secs(10))
-        .build()
-        .expect("chatbot llm client")
-});
+static CLIENT: kobbler_core::http::PerRuntime<reqwest::Client> =
+    kobbler_core::http::PerRuntime::new(|| {
+        reqwest::Client::builder()
+            .connect_timeout(Duration::from_secs(10))
+            .build()
+            .expect("chatbot llm client")
+    });
 
 #[derive(Debug, Clone, PartialEq)]
 pub struct LlmConfig {
@@ -517,7 +518,7 @@ where
     F: FnMut(String) -> Fut,
     Fut: std::future::Future<Output = ()>,
 {
-    let mut request = CLIENT.client().post(cfg.completions_url()).json(&body);
+    let mut request = CLIENT.get().post(cfg.completions_url()).json(&body);
     if let Some(key) = &cfg.api_key {
         request = request.bearer_auth(key);
     }
@@ -623,7 +624,7 @@ async fn probe_context(cfg: &LlmConfig) -> Option<usize> {
 }
 
 async fn get_json(cfg: &LlmConfig, url: &str) -> Option<Value> {
-    let mut request = CLIENT.client().get(url).timeout(Duration::from_secs(5));
+    let mut request = CLIENT.get().get(url).timeout(Duration::from_secs(5));
     if let Some(key) = &cfg.api_key {
         request = request.bearer_auth(key);
     }

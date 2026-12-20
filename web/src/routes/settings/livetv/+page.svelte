@@ -27,10 +27,8 @@
 
   const AD_GENRES = ['News', 'Sports'];
 
-  const guideSource = $derived(config?.livetv_guide_source ?? 'tuner');
   const bufferPolicy = $derived(config?.livetv_buffer_policy ?? 'tune_in');
   const bufferCap = $derived(config?.livetv_buffer_cap_hours ?? 3);
-  const clashPolicy = $derived(config?.livetv_clash_policy ?? 'keep_playing');
   const adPosture = $derived(config?.livetv_ad_posture ?? 'shade');
   const adDisableGenres = $derived(config?.livetv_ad_disable_genres ?? AD_GENRES);
   const adTrain = $derived(config?.livetv_ad_train_from_corrections ?? true);
@@ -260,41 +258,6 @@
 
         <section class="card block">
           <div class="block-head">
-            <span class="block-title">Guide</span>
-          </div>
-          <span class="block-sub">Where programme data and artwork come from.</span>
-          <div class="options" role="radiogroup" aria-label="Guide source">
-            <OptionRow
-              label="Tuner guide feed"
-              meta={['free', '48 h', 'artwork + episode numbers']}
-              selected={guideSource === 'tuner'}
-              isDefault
-              disabled={savingKey === 'guide'}
-              onSelect={() => save('guide', { livetv_guide_source: 'tuner' })}
-            />
-            <OptionRow
-              label="SiliconDust DVR subscription"
-              meta={['~$35/yr', '14 days']}
-              selected={guideSource === 'silicondust'}
-              disabled={savingKey === 'guide'}
-              onSelect={() => save('guide', { livetv_guide_source: 'silicondust' })}
-            />
-            <OptionRow
-              label="XMLTV grabber"
-              meta="bring your own"
-              selected={guideSource === 'xmltv'}
-              disabled={savingKey === 'guide'}
-              onSelect={() => save('guide', { livetv_guide_source: 'xmltv' })}
-            />
-          </div>
-          <span class="fine">
-            A 48 h horizon means series rules re-evaluate on every refresh rather than scheduling
-            ahead. Worth revisiting if rules start missing episodes.
-          </span>
-        </section>
-
-        <section class="card block">
-          <div class="block-head">
             <span class="block-title">Ad detection</span>
           </div>
           <span class="block-sub"> Breaks are always marked. What happens next is up to you. </span>
@@ -386,38 +349,6 @@
               {/each}
             </select>
           </div>
-        </section>
-
-        <section class="card block">
-          <div class="block-head">
-            <span class="block-title">When a recording needs your tuner</span>
-          </div>
-          <span class="block-sub">Recordings outrank viewers. Four tuners is a hard cap.</span>
-          <div class="options" role="radiogroup" aria-label="Tuner clash policy">
-            <OptionRow
-              label="Keep playing the buffer, disable jump-to-live"
-              selected={clashPolicy === 'keep_playing'}
-              isDefault
-              disabled={savingKey === 'clash'}
-              onSelect={() => save('clash', { livetv_clash_policy: 'keep_playing' })}
-            />
-            <OptionRow
-              label="Stop playback"
-              selected={clashPolicy === 'stop'}
-              disabled={savingKey === 'clash'}
-              onSelect={() => save('clash', { livetv_clash_policy: 'stop' })}
-            />
-            <OptionRow
-              label="Ask before taking the tuner"
-              selected={clashPolicy === 'ask'}
-              disabled={savingKey === 'clash'}
-              onSelect={() => save('clash', { livetv_clash_policy: 'ask' })}
-            />
-          </div>
-          <span class="fine">
-            If the recording is on the channel you are already watching there is no clash at all —
-            the buffer just keeps growing.
-          </span>
         </section>
 
         <section class="card block">

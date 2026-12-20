@@ -4,16 +4,19 @@
 	import Art from './Art.svelte';
 	import { tintOf } from '#lib/media/tint.js';
 	import { shell } from '#lib/state/shell.svelte.js';
+	import { backClick } from '#lib/shell/trail.js';
 
 	let {
 		title,
 		backdrop,
 		poster,
 		logo,
+		heading,
 		back,
 		facts,
 		pills,
 		rating,
+		ratingLast = false,
 		overview,
 		actions,
 		progress,
@@ -23,23 +26,29 @@
 		backdrop?: string | null;
 		poster?: string | null;
 		logo?: string | null;
+		/** What this page is about within the title: the episode, under the show's name. */
+		heading?: string;
 		back?: { label: string; href: string };
 		facts?: string;
 		pills?: Snippet;
 		rating?: Snippet;
+		/** For a page with only your own rating, which shouldn't lead the facts. */
+		ratingLast?: boolean;
 		overview?: string | null;
 		actions?: Snippet;
 		progress?: number | null;
 		tint?: string;
 	} = $props();
 
-	let logoFailed = $state(false);
+	let failedLogo = $state<string>();
 
 	$effect(() => {
 		shell.back = back ?? null;
 	});
 	let expanded = $state(false);
 </script>
+
+{#snippet sep()}<span class="sep" aria-hidden="true">·</span>{/snippet}
 
 <section class="hero" style:--tint={tint ?? 'var(--bg)'}>
 	<div class="art wide">
@@ -64,20 +73,20 @@
 	<div class="scrim"></div>
 
 	{#if back}
-		<a class="back" href={back.href}><ChevronLeft size={18} /> {back.label}</a>
+		<a class="back" href={back.href} onclick={backClick}><ChevronLeft size={18} /> {back.label}</a>
 	{/if}
 
 	<div class="content">
-		{#if logo && !logoFailed}
-			<img class="logo" src={logo} alt={title} onerror={() => (logoFailed = true)} />
+		{#if logo && failedLogo !== logo}
+			<img class="logo" src={logo} alt={title} onerror={() => (failedLogo = logo)} />
 			<h1 class="sr-only">{title}</h1>
 		{:else}
 			<h1 class="title">{title}</h1>
 		{/if}
+		{#if heading}<p class="heading">{heading}</p>{/if}
 		{#if facts || rating}<p class="facts">
-				{#if rating}{@render rating()}{#if facts}<span class="sep" aria-hidden="true">
-							·
-						</span>{/if}{/if}{facts}
+				{#if ratingLast}{facts}{#if facts && rating}{@render sep()}{/if}{@render rating?.()}{:else}
+					{@render rating?.()}{#if facts && rating}{@render sep()}{/if}{facts}{/if}
 			</p>{/if}
 		{#if pills}<div class="pills">{@render pills()}</div>{/if}
 		{#if overview}
@@ -198,13 +207,24 @@
 		font-weight: 700;
 		letter-spacing: -0.02em;
 	}
+	.heading {
+		font-family: var(--font-display);
+		font-size: var(--fs-xl);
+		font-weight: 650;
+		line-height: 1.2;
+	}
 	.facts {
 		color: var(--text-hi);
 	}
 	.sep {
-		margin: 0 0.25em 0 0.1em;
+		margin: 0 0.3em;
 	}
-	.pills:empty {
+	.actions :global(.btn) {
+		min-height: 48px;
+		padding: 0 24px;
+		font-size: var(--fs-lg);
+	}
+	.pills:not(:has(:global(*))) {
 		display: none;
 	}
 	.pills {

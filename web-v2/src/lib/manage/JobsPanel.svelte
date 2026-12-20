@@ -2,7 +2,6 @@
 	import { auth } from '#lib/state/auth.svelte.js';
 	import { EmptyState, StatusPill, Confirm, toasts } from '@koblibs/ui';
 	import { onDestroy } from 'svelte';
-	import { invalidateAll } from '$app/navigation';
 	import ChevronRight from '@lucide/svelte/icons/chevron-right';
 	import * as api from '#lib/api/index.js';
 	import type { JobEvent } from '#lib/api/types.js';
@@ -10,30 +9,33 @@
 	import Segmented from './Segmented.svelte';
 	import Rows from './Rows.svelte';
 	import JobRow from './JobRow.svelte';
-	import { applyJobEvents, groupJobs, jobPill, JOBS_PAGE } from './jobs.js';
+	import MoreMenu from './MoreMenu.svelte';
+	import Endless from '#lib/ui/Endless.svelte';
+	import { applyJobEvents, groupJobs, jobPill, mergeJobs, JOBS_PAGE } from './jobs.js';
 	import { setQuery } from './query.js';
 	import { on, off, onReconnect, offReconnect } from '#lib/state/events.svelte.js';
 
 	let {
 		jobs: res,
-		counts,
-		page,
+		counts: firstCounts,
 		status,
 		routine
 	}: {
 		jobs: JobsResponse;
 		counts: JobCounts;
-		page: number;
 		status: string;
 		routine: boolean;
 	} = $props();
 
 	let jobs = $derived(res.jobs);
+	let counts = $derived(firstCounts);
+	let asked = $derived(JOBS_PAGE);
+	// The server's total ignores the status filter, so a short page is what marks the end.
+	let done = $derived(res.jobs.length < JOBS_PAGE);
 	let openGroups = $state<string[]>([]);
 	let clearing = $state(false);
 
 	const groups = $derived(groupJobs(jobs));
-	const pages = $derived(Math.max(1, Math.ceil(res.total / JOBS_PAGE)));
 
 	let buffer: JobEvent[] = [];
 	let timer: ReturnType<typeof setTimeout> | undefined;
@@ -43,13 +45,33 @@
 			jobs = applyJobEvents(jobs, buffer, {
 				status: status || undefined,
 				routine,
-				firstPage: page === 0
+				firstPage: true
 			});
 			buffer = [];
 			timer = undefined;
 		}, 300);
 	};
-	const refresh = () => void invalidateAll();
+	const list = (limit: number, offset: number) =>
+		api.getJobs({ limit, offset, status: status || undefined, exclude_routine: !routine });
+
+	async function more() {
+		const next = await list(JOBS_PAGE, asked);
+		asked += JOBS_PAGE;
+		done = next.jobs.length < JOBS_PAGE;
+		jobs = mergeJobs(jobs, next.jobs);
+	}
+
+	/** Everything loaded so far again, so the page stays where it was scrolled to. */
+	async function refresh() {
+		try {
+			const [next, n] = await Promise.all([list(asked, 0), api.getJobCounts()]);
+			jobs = next.jobs;
+			done = next.jobs.length < asked;
+			counts = n;
+		} catch (e) {
+			toasts.error('Could not refresh the jobs', e);
+		}
+	}
 	on('job', onJob);
 	on('jobs_resync', refresh);
 	const resync = onReconnect(refresh);
@@ -60,6 +82,7 @@
 		clearTimeout(timer);
 	});
 
+	const toggleRoutine = () => setQuery({ routine: routine ? null : '1' });
 	const toggle = (k: string) =>
 		(openGroups = openGroups.includes(k) ? openGroups.filter((x) => x !== k) : [...openGroups, k]);
 </script>
@@ -68,7 +91,7 @@
 	<Segmented
 		label="Job status"
 		value={status}
-		onchange={(s) => setQuery({ status: s || null, page: null })}
+		onchange={(s) => setQuery({ status: s || null })}
 		options={[
 			{ id: '', label: 'All' },
 			{ id: 'running', label: 'Running', count: counts.running },
@@ -77,13 +100,9 @@
 			{ id: 'completed', label: 'Done', count: counts.completed }
 		]}
 	/>
-	<div class="right">
+	<div class="right wide">
 		<label class="check">
-			<input
-				type="checkbox"
-				checked={routine}
-				onchange={(e) => setQuery({ routine: e.currentTarget.checked ? '1' : null, page: null })}
-			/> Show routine jobs
+			<input type="checkbox" checked={routine} onchange={toggleRoutine} /> Show routine jobs
 		</label>
 		{#if auth.isAdmin}<button
 				class="btn btn-quiet btn-sm"
@@ -92,6 +111,22 @@
 			>
 				Clear finished
 			</button>{/if}
+	</div>
+	<div class="phone">
+		<MoreMenu label="Job options">
+			<button role="menuitemcheckbox" aria-checked={routine} onclick={toggleRoutine}>
+				{routine ? 'Hide routine jobs' : 'Show routine jobs'}
+			</button>
+			{#if auth.isAdmin}
+				<button
+					role="menuitem"
+					disabled={!(counts.completed + counts.failed)}
+					onclick={() => (clearing = true)}
+				>
+					Clear finished…
+				</button>
+			{/if}
+		</MoreMenu>
 	</div>
 </div>
 
@@ -133,25 +168,7 @@
 			{/each}
 		</Rows>
 	</div>
-	{#if pages > 1}
-		<nav class="pager" aria-label="Pages">
-			<button
-				class="btn btn-quiet btn-sm"
-				disabled={page === 0}
-				onclick={() => setQuery({ page: page - 1 ? String(page - 1) : null })}
-			>
-				Previous
-			</button>
-			<span class="muted">Page {page + 1} of {pages}</span>
-			<button
-				class="btn btn-quiet btn-sm"
-				disabled={page >= pages - 1}
-				onclick={() => setQuery({ page: String(page + 1) })}
-			>
-				Next
-			</button>
-		</nav>
-	{/if}
+	<Endless {more} {done} />
 {/if}
 
 {#if clearing}
@@ -166,7 +183,7 @@
 			toasts.show(
 				r.deleted ? `Cleared ${r.deleted} job${r.deleted === 1 ? '' : 's'}` : 'Nothing to clear'
 			);
-			await invalidateAll();
+			await refresh();
 		}}
 	/>
 {/if}
@@ -178,6 +195,9 @@
 		justify-content: space-between;
 		gap: 12px;
 		align-items: center;
+	}
+	.phone {
+		display: none;
 	}
 	.right {
 		display: flex;
@@ -199,7 +219,7 @@
 		accent-color: var(--action);
 	}
 	.list {
-		margin-top: 20px;
+		margin-top: 16px;
 	}
 	.group {
 		border-bottom: 1px solid var(--line-soft);
@@ -236,11 +256,33 @@
 		padding: 0;
 		border-left: 2px solid var(--line-soft);
 	}
-	.pager {
-		display: flex;
-		justify-content: center;
-		align-items: center;
-		gap: 16px;
-		margin-top: 20px;
+	@media (max-width: 699px) {
+		.bar {
+			flex-wrap: nowrap;
+			gap: 4px;
+		}
+		.bar > :global(.seg) {
+			flex: 1;
+			min-width: 0;
+			margin-right: 0;
+		}
+		.wide {
+			display: none;
+		}
+		.phone {
+			display: block;
+			flex: none;
+		}
+		.list {
+			margin-top: 10px;
+		}
+		.head {
+			padding: 8px 0;
+			gap: 4px 8px;
+		}
+		.kids {
+			margin-left: 8px;
+			padding-left: 10px;
+		}
 	}
 </style>

@@ -1,99 +1,100 @@
 import { describe, expect, it } from 'vitest';
+import { readState } from '#lib/library/list/query.js';
 import type { TvShow } from '#lib/api/types.js';
+import { SPORT } from '#lib/sports/kind.js';
+import { leagues } from '#lib/sports/leagues.js';
 import {
-	apiFilters,
-	apiParams,
-	appendUnique,
-	canJump,
 	libraryCount,
-	listQuery,
-	parseListState,
+	showParams,
+	shows,
+	showStatus,
 	showStatusLabel,
 	showTile,
-	yearSpan,
-	type ListState
+	yearSpan
 } from './list.js';
 
-const base: ListState = { filter: 'all', sort: 'title', q: '', genre: '' };
+const set = (o: object) => Object.fromEntries(Object.entries(o).filter(([, v]) => v !== undefined));
 
-describe('parseListState', () => {
+describe('showParams', () => {
 	it.each([
-		['', base],
-		['filter=wanting&sort=created_at', { ...base, filter: 'wanting', sort: 'created_at' }],
-		['filter=bogus&sort=bogus', base],
-		['q=%20scrubs%20&genre=Comedy', { ...base, q: 'scrubs', genre: 'Comedy' }],
-		['sort=size_desc', { ...base, sort: 'size_desc' }]
-	])('%s', (qs, want) => {
-		expect(parseListState(new URLSearchParams(qs))).toEqual(want);
+		['', {}],
+		['filter=library', { is_in_library: true }],
+		['filter=wanted', { wanted: true }],
+		['filter=returning&genre=Drama', { status: 'continuing', genre: 'Drama' }],
+		['filter=ended&q=abc', { status: 'ended', search: 'abc' }],
+		['sort=next_airing', { sort: 'next_airing' }],
+		['sort=rating_desc,year_desc', { sort: 'rating_desc,year_desc' }]
+	])('%s', (qs, want) =>
+		expect(
+			set(showParams(readState(new URLSearchParams(qs), shows.spec), { limit: 100, offset: 5 }))
+		).toEqual({ limit: 100, ...want })
+	);
+});
+
+describe('showStatus', () => {
+	it.each([
+		[
+			'episodes on disk',
+			{ in_library_count: 3, auto_want_mode: 'none', streamed_at: null },
+			'library'
+		],
+		['wanted', { in_library_count: 0, auto_want_mode: 'new_only', streamed_at: null }, 'wanted'],
+		[
+			'streamed',
+			{ in_library_count: 0, auto_want_mode: 'none', streamed_at: '2026-01-01' },
+			undefined
+		],
+		[
+			'streamed and wanted',
+			{ in_library_count: 0, auto_want_mode: 'all', streamed_at: '2026-01-01' },
+			undefined
+		],
+		['neither', { in_library_count: 0, auto_want_mode: 'none', streamed_at: null }, undefined]
+	] as const)('%s', (_, s, want) => expect(showStatus(s)).toBe(want));
+});
+
+describe('showTile', () => {
+	const show = {
+		id: 'x',
+		title: 'X',
+		year: 2001,
+		status: 'ended',
+		size_bytes: 1024 ** 4
+	} as TvShow;
+	it('says the year and status, or what the list is ordered by', () => {
+		expect(showTile(show).meta).toBe('2001 · Ended');
+		expect(showTile(show, 'size_desc').meta).toBe('1.0 TB');
 	});
 });
 
-describe('listQuery', () => {
-	it('leaves defaults out and round-trips', () => {
-		expect(listQuery(base)).toEqual({
-			filter: undefined,
-			sort: undefined,
-			q: undefined,
-			genre: undefined
+describe('leagues', () => {
+	it.each([
+		['filter=wanted', { wanted: true }],
+		['filter=library', { is_in_library: true }],
+		['filter=returning&sort=next_airing', { status: 'continuing', sort: 'next_airing' }],
+		['filter=ended&sort=size_desc', { status: 'ended', sort: 'size_desc' }]
+	])('%s', (qs, want) =>
+		expect(
+			set(showParams(readState(new URLSearchParams(qs), leagues.spec), { limit: 100, offset: 0 }))
+		).toEqual({ limit: 100, ...want })
+	);
+	it('counts events and links to the league', () => {
+		const league = {
+			id: 'l',
+			title: 'F1',
+			year: 1950,
+			status: 'continuing',
+			in_library_count: 3,
+			aired_episode_count: 10
+		} as TvShow;
+		expect(showTile(league, 'title', SPORT)).toMatchObject({
+			meta: '1950 · 3 of 10 events',
+			status: 'library'
 		});
-		const s: ListState = { filter: 'ended', sort: 'next_airing', q: 'x', genre: 'Drama' };
-		const qs = new URLSearchParams(
-			Object.entries(listQuery(s)).filter(([, v]) => v) as [string, string][]
+		expect(showTile({ ...league, in_library_count: 0 }, 'title', SPORT).meta).toBe(
+			'1950 · Running'
 		);
-		expect(parseListState(qs)).toEqual(s);
 	});
-});
-
-describe('apiFilters', () => {
-	it.each([
-		['all', {}],
-		['wanting', { wanting: true }],
-		['returning', { status: 'continuing' }],
-		['ended', { status: 'ended' }]
-	] as const)('%s', (filter, want) => {
-		const got = Object.fromEntries(
-			Object.entries(apiFilters({ ...base, filter })).filter(([, v]) => v !== undefined)
-		);
-		expect(got).toEqual(want);
-	});
-
-	it('passes search and genre', () => {
-		expect(apiFilters({ ...base, q: 'abc', genre: 'Comedy' })).toMatchObject({
-			search: 'abc',
-			genre: 'Comedy'
-		});
-	});
-});
-
-describe('apiParams', () => {
-	it('pages forward from a cursor', () => {
-		expect(apiParams(base, { cursor: 'c1' })).toMatchObject({
-			cursor: 'c1',
-			direction: 'forward',
-			sort: undefined
-		});
-	});
-	it('pages backward', () => {
-		expect(apiParams(base, { cursor: 'c0', backward: true })).toMatchObject({
-			cursor: 'c0',
-			direction: 'backward'
-		});
-	});
-	it('starts a letter window at the target', () => {
-		expect(apiParams(base, { around: 'id' })).toMatchObject({ around: 'id', around_before: 0 });
-	});
-	it('sends non-title sorts', () => {
-		expect(apiParams({ ...base, sort: 'created_at' }).sort).toBe('created_at');
-	});
-});
-
-describe('canJump', () => {
-	it.each([
-		[base, true],
-		[{ ...base, sort: 'created_at' as const }, false],
-		[{ ...base, q: 'x' }, false],
-		[{ ...base, filter: 'ended' as const }, true]
-	])('%o', (s, want) => expect(canJump(s)).toBe(want));
 });
 
 describe('showStatusLabel', () => {
@@ -135,22 +136,4 @@ describe('yearSpan', () => {
 		],
 		[{ year: null, first_aired: null, last_aired: null, status: 'ended' }, undefined]
 	])('%o', (s, want) => expect(yearSpan(s)).toBe(want));
-});
-
-describe('showTile', () => {
-	it.each([
-		[{ in_library_count: 3, auto_want_mode: 'none' }, 'library'],
-		[{ in_library_count: 0, auto_want_mode: 'new_only' }, 'wanted'],
-		[{ in_library_count: 0, auto_want_mode: 'none' }, undefined]
-	])('%o', (s, want) =>
-		expect(showTile({ id: 'x', title: 'X', ...s } as TvShow).status).toBe(want)
-	);
-});
-
-describe('appendUnique', () => {
-	it('drops ids already listed', () => {
-		expect(
-			appendUnique([{ id: 'a' }, { id: 'b' }], [{ id: 'b' }, { id: 'c' }]).map((x) => x.id)
-		).toEqual(['a', 'b', 'c']);
-	});
 });

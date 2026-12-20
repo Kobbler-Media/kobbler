@@ -21,12 +21,7 @@
 	{#each hits as h (h.channel.id + h.programme.id)}
 		<li>
 			<button onclick={() => onselect(h.programme, h.channel)}>
-				<ChannelLogo
-					name={h.channel.name}
-					logo={h.channel.logo}
-					number={h.channel.number}
-					size={32}
-				/>
+				<ChannelLogo name={h.channel.name} logo={h.channel.logo} size={36} />
 				<span class="txt">
 					<span class="t">{h.programme.title}</span>
 					<span class="m">
@@ -47,10 +42,9 @@
 		list-style: none;
 		margin: 0;
 		padding: 0;
-		display: flex;
-		flex-direction: column;
-		gap: 4px;
-		max-width: 860px;
+		display: grid;
+		grid-template-columns: repeat(auto-fill, minmax(min(100%, 420px), 1fr));
+		gap: 4px 16px;
 	}
 	button {
 		display: flex;
