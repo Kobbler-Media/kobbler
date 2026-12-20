@@ -1009,7 +1009,7 @@ async fn run(tracker: Arc<PollTracker>) {
         );
     }
 
-    if let Err(err) = axum::serve(listener, app).await {
+    if let Err(err) = api::serve(listener, app).await {
         error!("Server failed: {err}");
     }
 }

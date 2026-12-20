@@ -465,7 +465,7 @@ impl TestServer {
         // Spawn API server
         let (api_shutdown_tx, api_shutdown_rx) = tokio::sync::oneshot::channel();
         tokio::spawn(async move {
-            axum::serve(api_listener, router)
+            api::serve(api_listener, router)
                 .with_graceful_shutdown(async {
                     api_shutdown_rx.await.ok();
                 })

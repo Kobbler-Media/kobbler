@@ -27,7 +27,8 @@ fn exit_now_ignores_exit_handlers_that_hang() {
         exit_now(3);
     }
 
-    let mut child = Command::new(std::env::current_exe().unwrap())
+    // Not current_exe(): another build may have replaced the file since this one started.
+    let mut child = Command::new("/proc/self/exe")
         .args([
             "watchdog_test::exit_now_ignores_exit_handlers_that_hang",
             "--exact",

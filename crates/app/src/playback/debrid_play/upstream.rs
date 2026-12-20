@@ -18,6 +18,7 @@ use crate::playback::debrid_errors::StreamFailure;
 use crate::playback::debrid_open::episode;
 use crate::state::AppState;
 use kobbler_acquire::kobload::build_kobload_client;
+use kobbler_core::http::PerRuntime;
 use kobbler_db::repositories::debrid_stream_sessions;
 use kobbler_media::ffmpeg::cue_gate::{CueGate, gated};
 use kobbler_media::streaming::byte_range::{ByteRange, content_range_start, requested_range};
@@ -167,15 +168,17 @@ pub(super) fn fail_session(state: &AppState, session_id: Uuid, code: &'static st
     }
 }
 
-fn streaming_client() -> reqwest::Client {
-    // No total timeout (transfers are large), but read_timeout catches debrid servers
-    // that hang mid-stream.
+/// No total timeout (transfers are large), but read_timeout catches debrid servers that hang
+/// mid-stream. HTTP/1 so that each transfer has a connection to itself: over HTTP/2 a seek
+/// would share one with the read it replaces.
+static STREAMING: PerRuntime<reqwest::Client> = PerRuntime::new(|| {
     kobbler_core::http::builder()
         .timeout(Duration::MAX)
         .read_timeout(Duration::from_secs(10))
+        .http1_only()
         .build()
         .expect("proxy stream client")
-}
+});
 
 pub(super) enum Proxied {
     Served(Response),
@@ -207,7 +210,7 @@ pub(super) async fn proxy_stream(
         ));
     }
 
-    let mut req = streaming_client().get(url);
+    let mut req = STREAMING.get().get(url);
     if let Some(range) = incoming_headers.get(header::RANGE) {
         req = req.header(header::RANGE, range);
     }
@@ -276,7 +279,8 @@ impl Remainder {
         let url = playable_url(&self.state, &self.session)
             .await
             .map_err(|r| std::io::Error::other(format!("no upstream URL ({})", r.status())))?;
-        let resp = streaming_client()
+        let resp = STREAMING
+            .get()
             .get(&url)
             .header(
                 reqwest::header::RANGE,

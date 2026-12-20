@@ -41,6 +41,32 @@ async fn art_is_fetched_once_and_served_from_disk() {
     assert_eq!(second, first);
 }
 
+/// A TMDB address always names the same picture, so a browser need never ask again.
+#[tokio::test]
+async fn art_a_browser_holds_is_not_asked_for_again() {
+    use kobbler_metadata::discover_art::art_key;
+
+    let server = TestServer::start_api_only().await;
+    let src = "https://image.tmdb.org/t/p/w500/held.jpg";
+    let dir = std::path::Path::new(&server.storage_root()).join("images/discover");
+    std::fs::create_dir_all(&dir).unwrap();
+    std::fs::write(dir.join(art_key(src)), minimal_jpeg()).unwrap();
+    let url = format!("/api/v1/discover/art?src={}", urlencoding::encode(src));
+    let client = TestClient::new(&server.api_url);
+
+    let first = client.get(&url).await;
+    first.assert_ok();
+    let etag = first.headers["etag"].to_str().unwrap().to_string();
+    let again = client.get_with_header(&url, "If-None-Match", &etag).await;
+    again.assert_status(StatusCode::NOT_MODIFIED);
+    for headers in [&first.headers, &again.headers] {
+        assert_eq!(
+            headers["cache-control"],
+            "public, max-age=31536000, immutable"
+        );
+    }
+}
+
 #[tokio::test]
 async fn the_art_route_is_not_an_open_proxy() {
     let server = TestServer::start_api_only().await;

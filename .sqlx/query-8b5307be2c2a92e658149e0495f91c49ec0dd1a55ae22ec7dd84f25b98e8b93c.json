@@ -1,0 +1,15 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "DELETE FROM plex_sync_baselines\n         WHERE user_id = $1 AND COALESCE(movie_id, episode_id) = ANY($2)",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "UuidArray"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "8b5307be2c2a92e658149e0495f91c49ec0dd1a55ae22ec7dd84f25b98e8b93c"
+}

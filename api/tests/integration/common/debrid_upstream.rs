@@ -10,6 +10,7 @@ use axum::extract::State;
 use axum::http::{HeaderMap, StatusCode, Uri, header};
 use axum::response::{IntoResponse, Response};
 use bytes::Bytes;
+use std::sync::atomic::{AtomicUsize, Ordering};
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
@@ -114,6 +115,7 @@ pub struct Upstream {
     busy: Arc<Mutex<Option<Busy>>>,
     misplaced: Arc<Mutex<Option<u64>>>,
     outages: tokio::sync::mpsc::UnboundedSender<Duration>,
+    connections: Arc<AtomicUsize>,
 }
 
 impl Upstream {
@@ -139,7 +141,13 @@ impl Upstream {
         let front = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
         let addr = front.local_addr().unwrap();
         let (outages, requested) = tokio::sync::mpsc::unbounded_channel();
-        tokio::spawn(run_front(front, backend_addr, requested));
+        let connections = Arc::<AtomicUsize>::default();
+        tokio::spawn(run_front(
+            front,
+            backend_addr,
+            requested,
+            connections.clone(),
+        ));
         Self {
             base: format!("http://{addr}"),
             size,
@@ -150,7 +158,13 @@ impl Upstream {
             busy: shared.busy,
             misplaced: shared.misplaced,
             outages,
+            connections,
         }
+    }
+
+    /// How many connections have been opened to the host so far.
+    pub fn connections(&self) -> usize {
+        self.connections.load(Ordering::Relaxed)
     }
 
     /// Every connection open now is cut, and new ones are refused for `outage`.
@@ -334,6 +348,7 @@ async fn run_front(
     front: tokio::net::TcpListener,
     backend: std::net::SocketAddr,
     mut outages: tokio::sync::mpsc::UnboundedReceiver<Duration>,
+    connections: Arc<AtomicUsize>,
 ) {
     let addr = front.local_addr().unwrap();
     let mut front = front;
@@ -342,6 +357,7 @@ async fn run_front(
         tokio::select! {
             accepted = front.accept() => {
                 let Ok((mut client, _)) = accepted else { continue };
+                connections.fetch_add(1, Ordering::Relaxed);
                 let cut = cut.clone();
                 tokio::spawn(async move {
                     let Ok(mut server) = tokio::net::TcpStream::connect(backend).await else {

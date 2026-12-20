@@ -14,10 +14,22 @@ use axum::Router;
 use axum::extract::DefaultBodyLimit;
 use axum::http::header::{ACCEPT, AUTHORIZATION, CONTENT_TYPE};
 use axum::http::{HeaderValue, Method};
+use axum::routing::IntoMakeService;
+use axum::serve::Serve;
 use std::sync::Arc;
 use std::sync::atomic::AtomicBool;
+use tokio::net::TcpListener;
 use tokio::sync::broadcast;
 use tower_http::cors::{Any, CorsLayer};
+
+/// Serves `app` on `listener`. Handed a bare `Router`, axum rebuilds every route for each
+/// connection, which holds up the next one; `into_make_service` builds them once.
+pub fn serve(
+    listener: TcpListener,
+    app: Router,
+) -> Serve<TcpListener, IntoMakeService<Router>, Router> {
+    axum::serve(listener, app.into_make_service())
+}
 
 /// Create the API router with the given state.
 /// This is extracted so tests can create a router without running the full server.

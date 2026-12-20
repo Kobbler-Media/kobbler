@@ -69,8 +69,7 @@ async fn make_channel(pool: &sqlx::PgPool, tuner_id: Uuid, s: &Svc) -> Uuid {
     .id
 }
 
-async fn seed_guide(pool: &sqlx::PgPool, channel_id: Uuid, titles: &[&str]) {
-    let now = OffsetDateTime::now_utc();
+async fn seed_guide(pool: &sqlx::PgPool, channel_id: Uuid, now: OffsetDateTime, titles: &[&str]) {
     for (i, title) in titles.iter().enumerate() {
         let start = now + time::Duration::minutes(i as i64 * 60 - 10);
         livetv_guide::upsert(
@@ -112,6 +111,8 @@ struct Lineup {
 async fn lineup(server: &TestServer) -> Lineup {
     let pool = &server.pool;
     let tuner = make_tuner(pool).await;
+    // One clock for all: guides stack only when their times are the same.
+    let now = OffsetDateTime::now_utc();
     let seven = ["News", "Sunrise", "The Chase", "Home and Away", "Movie"];
     let svc = |lcn, name, hd, codec, quality| Svc {
         lcn,
@@ -127,11 +128,11 @@ async fn lineup(server: &TestServer) -> Lineup {
     let short = make_channel(pool, tuner, &svc(31, "Short", true, "H264", 90)).await;
     let short_twin = make_channel(pool, tuner, &svc(32, "Short Twin", true, "H264", 90)).await;
     for id in [hd7, hd7_weak, sd7] {
-        seed_guide(pool, id, &seven).await;
+        seed_guide(pool, id, now, &seven).await;
     }
-    seed_guide(pool, nine, &["A", "B", "C", "D"]).await;
-    seed_guide(pool, short, &["Placeholder", "Placeholder"]).await;
-    seed_guide(pool, short_twin, &["Placeholder", "Placeholder"]).await;
+    seed_guide(pool, nine, now, &["A", "B", "C", "D"]).await;
+    seed_guide(pool, short, now, &["Placeholder", "Placeholder"]).await;
+    seed_guide(pool, short_twin, now, &["Placeholder", "Placeholder"]).await;
     sqlx::query("UPDATE livetv_channels SET favourite = TRUE WHERE id = $1")
         .bind(sd7)
         .execute(pool)

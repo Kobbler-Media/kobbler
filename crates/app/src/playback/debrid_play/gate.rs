@@ -5,10 +5,18 @@ use std::time::Duration;
 use uuid::Uuid;
 
 use crate::state::AppState;
+use kobbler_core::http::PerRuntime;
 use kobbler_media::ffmpeg::cue_gate::CueGate;
 use kobbler_media::ffmpeg::mkv_cue_cache::{
     ByteSource, CueTrimPolicy, FileByteSource, HttpByteSource, LocalFirstByteSource, is_matroska,
 };
+
+static CUE_READS: PerRuntime<reqwest::Client> = PerRuntime::new(|| {
+    kobbler_core::http::builder()
+        .timeout(Duration::from_secs(60))
+        .build()
+        .expect("cue read client")
+});
 
 pub struct GateSpec<'a> {
     /// The release file's key, as `debrid_open::release_key` makes it.
@@ -40,12 +48,9 @@ pub async fn session_cue_gate(
         CueGate::off()
     } else {
         let total = spec.filesize.max(0) as u64;
-        let remote = spec.url.and_then(|url| {
-            kobbler_core::http::builder()
-                .timeout(Duration::from_secs(60))
-                .build()
-                .ok()
-                .map(|client| HttpByteSource { client, url })
+        let remote = spec.url.map(|url| HttpByteSource {
+            client: CUE_READS.get(),
+            url,
         });
         let source: Box<dyn ByteSource> = Box::new(LocalFirstByteSource {
             local: spec.local.map(|p| FileByteSource {

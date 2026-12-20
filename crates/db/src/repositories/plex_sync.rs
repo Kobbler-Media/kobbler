@@ -41,6 +41,14 @@ pub enum Title {
     Episode(Uuid),
 }
 
+impl Title {
+    fn id(self) -> Uuid {
+        match self {
+            Self::Movie(id) | Self::Episode(id) => id,
+        }
+    }
+}
+
 #[derive(Debug, Clone, Copy)]
 pub struct KobblerState {
     pub state: WatchState,
@@ -297,16 +305,28 @@ pub async fn baselines(pool: &PgPool, user_id: Uuid) -> Result<HashMap<Title, Wa
         .collect())
 }
 
+/// Writes only what differs from the states already held: a sync covers the whole library every
+/// half minute, and nearly every title agrees as it did before.
 pub async fn replace_baselines(
     pool: &PgPool,
     user_id: Uuid,
     agreed: &HashMap<Title, WatchState>,
 ) -> Result<()> {
+    let held = baselines(pool, user_id).await?;
+    let wanted = |title: &Title| agreed.get(title).filter(|s| !s.is_empty());
+    let stale: Vec<Uuid> = held
+        .iter()
+        .filter(|(title, state)| wanted(title) != Some(*state))
+        .map(|(title, _)| title.id())
+        .collect();
     let mut movie_ids = Vec::new();
     let mut episode_ids = Vec::new();
     let mut watched = Vec::new();
     let mut positions: Vec<Option<i32>> = Vec::new();
-    for (title, state) in agreed.iter().filter(|(_, s)| !s.is_empty()) {
+    for (title, state) in agreed
+        .iter()
+        .filter(|(title, state)| !state.is_empty() && held.get(*title) != Some(*state))
+    {
         match title {
             Title::Movie(id) => {
                 movie_ids.push(Some(*id));
@@ -320,10 +340,15 @@ pub async fn replace_baselines(
         watched.push(state.watched);
         positions.push(state.position_seconds);
     }
+    if stale.is_empty() && watched.is_empty() {
+        return Ok(());
+    }
     let mut tx = pool.begin().await?;
     sqlx::query!(
-        "DELETE FROM plex_sync_baselines WHERE user_id = $1",
-        user_id
+        "DELETE FROM plex_sync_baselines
+         WHERE user_id = $1 AND COALESCE(movie_id, episode_id) = ANY($2)",
+        user_id,
+        &stale,
     )
     .execute(&mut *tx)
     .await?;

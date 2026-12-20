@@ -247,6 +247,29 @@ async fn a_seek_far_past_the_download_goes_straight_to_the_proxy() {
     assert_eq!(status["feed"]["source"], "proxy", "{status}");
 }
 
+/// Each new connection to the host costs a lookup and a TLS handshake before the first byte.
+#[tokio::test]
+async fn seeks_reuse_the_connection_to_the_host() {
+    let data = noise(8 * MB);
+    let mut plan = UpstreamPlan::new(data.clone());
+    plan.whole = WholeBody::Stall { first: MB };
+    let rig = Rig::start(plan, "film.mp4").await;
+    let session_id = rig.resolve("reusehash").await;
+    rig.wait_for_local("reusehash", MB as u64).await;
+
+    let seek = async |from: usize| {
+        let range = format!("bytes={from}-{}", from + 65_535);
+        let played = play(&rig.server, session_id, &range).await;
+        assert!(played.body == data[from..from + 65_536]);
+    };
+    seek(7 * MB).await;
+    let opened = rig.upstream.connections();
+    for from in [4 * MB, 6 * MB, 5 * MB] {
+        seek(from).await;
+    }
+    assert_eq!(rig.upstream.connections(), opened);
+}
+
 async fn trimmed_fixture(server: &TestServer, session_id: Uuid) -> Vec<u8> {
     let resp = server
         .admin_client()

@@ -353,6 +353,59 @@ async fn sync_carries_watches_and_positions_both_ways() {
     );
 }
 
+/// The sync runs every half minute over the whole library, so a run that finds nothing new must
+/// not write every title's agreed state again.
+#[tokio::test]
+async fn a_sync_rewrites_only_the_agreed_states_that_changed() {
+    let (server, mock) = connected_server().await;
+    let owner = get_admin_user_id(&server).await;
+    link(&server, owner, OWNER, None).await.assert_ok();
+    let kept = add_movie(&server, "Kept", "/media/kept.mkv", "1").await;
+    let moved = add_movie(&server, "Moved", "/media/moved.mkv", "2").await;
+    let dropped = add_movie(&server, "Dropped", "/media/dropped.mkv", "3").await;
+    let episodes = add_show(&server, "Show", "77", &["/media/show/s01e01.mkv"]).await;
+    let mut library = PlexLibrary {
+        movies: vec![
+            watched(movie("11", "/media/kept.mkv", &[]), 3),
+            part_watched(movie("12", "/media/moved.mkv", &[]), 1200, 2),
+            watched(movie("13", "/media/dropped.mkv", &[]), 2),
+        ],
+        shows: vec![show("50", &["tvdb://77"])],
+        episodes: vec![watched(
+            episode("51", "50", 1, 1, "/media/show/s01e01.mkv"),
+            5,
+        )],
+    };
+    // The transaction that last wrote each title's agreed state.
+    let written = async || -> std::collections::HashMap<Uuid, String> {
+        sqlx::query_as::<_, (Uuid, String)>(
+            "SELECT COALESCE(movie_id, episode_id), xmin::text FROM plex_sync_baselines",
+        )
+        .fetch_all(&server.pool)
+        .await
+        .unwrap()
+        .into_iter()
+        .collect()
+    };
+
+    serve(&mock, ADMIN_TOKEN, &library).await;
+    run_sync(&server).await;
+    let first = written().await;
+    assert_eq!(first.len(), 4);
+    run_sync(&server).await;
+    assert_eq!(written().await, first, "nothing changed, nothing to write");
+
+    library.movies[1] = part_watched(movie("12", "/media/moved.mkv", &[]), 2400, 0);
+    library.movies[2] = movie("13", "/media/dropped.mkv", &[]);
+    serve(&mock, ADMIN_TOKEN, &library).await;
+    run_sync(&server).await;
+    let last = written().await;
+    assert_eq!(last.get(&kept), first.get(&kept));
+    assert_eq!(last.get(&episodes[0]), first.get(&episodes[0]));
+    assert_ne!(last.get(&moved), first.get(&moved));
+    assert!(!last.contains_key(&dropped));
+}
+
 #[tokio::test]
 async fn each_profile_syncs_with_its_own_plex_account() {
     let (server, mock) = connected_server().await;

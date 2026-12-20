@@ -495,12 +495,19 @@ pub fn image_map_from_media_images(images: &[MediaImage], base: ImageMap) -> Ima
     map
 }
 
-/// Build an image response with caching headers.
-///
-/// Sets `Cache-Control: public, max-age=86400` (24h) and an `ETag` derived from the
-/// entity ID and `cached_at` timestamp. If the request includes a matching
-/// `If-None-Match` header, returns 304 Not Modified without the body.
-pub fn image_response(bytes: Vec<u8>, etag: &str, request_headers: &HeaderMap) -> Response {
+/// An entity keeps its image's address when the image is replaced, so browsers check daily.
+pub const REPLACEABLE: &str = "public, max-age=86400";
+/// For an address that only ever names one picture.
+pub const IMMUTABLE: &str = "public, max-age=31536000, immutable";
+
+/// Build an image response with an `ETag` and the given `Cache-Control`. If the request
+/// includes a matching `If-None-Match` header, returns 304 Not Modified without the body.
+pub fn image_response(
+    bytes: Vec<u8>,
+    etag: &str,
+    cache_control: &'static str,
+    request_headers: &HeaderMap,
+) -> Response {
     let etag_value = format!("\"{etag}\"");
 
     // Check If-None-Match for conditional request
@@ -510,10 +517,7 @@ pub fn image_response(bytes: Vec<u8>, etag: &str, request_headers: &HeaderMap) -
     {
         return (
             StatusCode::NOT_MODIFIED,
-            [
-                (CACHE_CONTROL, "public, max-age=86400"),
-                (ETAG, &etag_value),
-            ],
+            [(CACHE_CONTROL, cache_control), (ETAG, &etag_value)],
         )
             .into_response();
     }
@@ -521,7 +525,7 @@ pub fn image_response(bytes: Vec<u8>, etag: &str, request_headers: &HeaderMap) -
     (
         [
             (CONTENT_TYPE, detect_content_type(&bytes)),
-            (CACHE_CONTROL, "public, max-age=86400"),
+            (CACHE_CONTROL, cache_control),
             (ETAG, etag_value.as_str()),
         ],
         bytes,
@@ -564,16 +568,13 @@ pub async fn serve_entity_image(
         {
             return Ok((
                 StatusCode::NOT_MODIFIED,
-                [
-                    (CACHE_CONTROL, "public, max-age=86400"),
-                    (ETAG, etag_value.as_str()),
-                ],
+                [(CACHE_CONTROL, REPLACEABLE), (ETAG, etag_value.as_str())],
             )
                 .into_response());
         }
 
         let bytes = load_cached_image(storage_root, image_type, entity_id).await?;
-        return Ok(image_response(bytes, &etag, request_headers));
+        return Ok(image_response(bytes, &etag, REPLACEABLE, request_headers));
     }
 
     let bytes = fetch_uncached_image(
@@ -588,7 +589,7 @@ pub async fn serve_entity_image(
     .await?;
     // Use a fresh timestamp for the etag since we just cached
     let etag = format!("{entity_id}-fresh");
-    Ok(image_response(bytes, &etag, request_headers))
+    Ok(image_response(bytes, &etag, REPLACEABLE, request_headers))
 }
 
 /// An entity's image bytes, from the disk cache when the DB agrees it is current,
