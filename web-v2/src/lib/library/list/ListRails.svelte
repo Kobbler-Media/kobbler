@@ -51,7 +51,7 @@
 								badge="none"
 							/>{/if}
 					{/each}
-					{#if row.seeAll}<EndTile href={row.seeAll} shape={row.shape} />{/if}
+					{#if row.seeAll}<EndTile href={row.seeAll} />{/if}
 				</Rail>
 			{/each}
 		{:else}
@@ -68,7 +68,6 @@
 <style>
 	.rails {
 		--gutter: clamp(16px, 3vw, 40px);
-		--card-w: var(--poster-min);
 		margin: -8px calc(-1 * var(--gutter)) 24px;
 	}
 	.beside {
@@ -82,12 +81,12 @@
 		background: var(--elev1);
 	}
 	.ghost.poster {
-		width: var(--card-w);
+		width: var(--poster-min);
 		aspect-ratio: 2 / 3;
 		border-radius: var(--r2);
 	}
 	.ghost.wide {
-		width: var(--wide-w, clamp(260px, 19vw, 440px));
+		width: var(--wide-w);
 		aspect-ratio: 16 / 9;
 		border-radius: 12px;
 	}

@@ -63,7 +63,7 @@
 <style>
 	.card {
 		position: relative;
-		width: var(--wide-w, clamp(260px, 19vw, 440px));
+		width: var(--wide-w);
 		flex: none;
 		scroll-snap-align: start;
 	}

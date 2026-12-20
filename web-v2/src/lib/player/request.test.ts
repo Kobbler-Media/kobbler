@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
+	forLibrary,
 	isLiveKind,
 	isTunerChannel,
 	openPlan,
@@ -55,10 +56,27 @@ describe('debrid streams', () => {
 		['episode', 'debrid=1', { discover: null, season: null, episode: null }],
 		['movie', 'discover=tmdb', { discover: 'tmdb', season: null, episode: null }],
 		['episode', 'discover=tmdb&season=2&episode=5', { discover: 'tmdb', season: 2, episode: 5 }],
+		['event', 'debrid=1', { discover: null, season: null, episode: null }],
 		['channel', 'debrid=1', null],
 		['movie', 'extra=f1&debrid=1', null]
 	])('%s ?%s', (kind, qs, want) => {
 		expect(req(kind, 'x1', qs).debrid).toEqual(want);
+	});
+});
+
+describe('a plain link to a title with no file streams it', () => {
+	const stream = { discover: null, season: null, episode: null };
+	it.each([
+		['movie', '', false, stream],
+		['episode', 'from=0', false, stream],
+		['movie', '', true, null],
+		['movie', 'file=f1', false, null],
+		['event', '', false, stream],
+		['event', '', true, null],
+		['recording', '', false, null],
+		['movie', 'extra=f1', false, null]
+	])('%s ?%s, has a file: %s', (kind, qs, hasFile, want) => {
+		expect(forLibrary(req(kind, 'x1', qs), hasFile).debrid).toEqual(want);
 	});
 });
 

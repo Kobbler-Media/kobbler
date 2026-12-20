@@ -5,8 +5,9 @@ vi.mock('$app/paths', () => ({
 		id.replace(/\[(\w+)\]/g, (_, k) => params[k])
 }));
 
-const { discoverHref, homeRows, recentTiles } = await import('./discover.js');
-import type { RecentItem } from '#lib/api/types.js';
+const { discoverHref, homeRows, opening, recentTiles, watchNextTile } =
+	await import('./discover.js');
+import type { RecentItem, WatchNextItem } from '#lib/api/types.js';
 
 const recent = (
 	link: string,
@@ -60,6 +61,65 @@ describe('recentTiles', () => {
 			['/tv/s1', '2 new episodes', 'Yesterday'],
 			['/movies/m1', 'S1 E1 · Pilot', '8 Dec']
 		]);
+	});
+});
+
+const next = (w: Partial<WatchNextItem> = {}): WatchNextItem => ({
+	media_type: 'episode',
+	media_id: 'e1',
+	title: 'Cape Fear',
+	subtitle: 'S1 E2 · Pilot',
+	image_url: null,
+	backdrop_url: null,
+	logo_url: null,
+	link: '/tv/episodes/e1',
+	progress_percent: null,
+	position_seconds: null,
+	duration_seconds: null,
+	updated_at: '2026-12-20T00:00:00Z',
+	...w
+});
+
+describe('watchNextTile', () => {
+	it.each([
+		['an episode', next(), 'Play', '/play/episode/e1', '/tv/episodes/e1'],
+		[
+			'a film part way through',
+			next({
+				media_type: 'movie',
+				media_id: 'm1',
+				link: '/movies/m1',
+				position_seconds: 600,
+				duration_seconds: 4200
+			}),
+			'Resume · 1h 0m',
+			'/play/movie/m1',
+			'/movies/m1'
+		]
+	])('%s plays from the hero and has its page beside it', (_, w, label, play, page) => {
+		const { href, spot } = watchNextTile(w);
+		expect([spot?.action?.label, spot?.action?.href]).toEqual([label, play]);
+		expect([href, spot?.details?.href]).toEqual([page, page]);
+	});
+});
+
+describe('opening', () => {
+	const recently_added = [recent('/tv/s1', new Date().toISOString())];
+	const sections = [
+		{
+			title: 'Popular',
+			section_key: 'p',
+			sort_order: 1,
+			items: [{ provider: 'tmdb', provider_id: '2', media_type: 'tv' as const, title: 'y' }]
+		}
+	];
+	it.each([
+		['the first thing up next', { watch_next: [next()], recently_added, sections }, 'w:episode:e1'],
+		['what was just added', { watch_next: [], recently_added, sections }, 'r:/tv/s1'],
+		['a discover title', { watch_next: [], recently_added: [], sections }, 'd:tv:tmdb:2'],
+		['nothing', { watch_next: [], recently_added: [], sections: [] }, undefined]
+	])('%s', (_, d, want) => {
+		expect(opening(homeRows({ for_you: [], ...d }))?.key).toBe(want);
 	});
 });
 

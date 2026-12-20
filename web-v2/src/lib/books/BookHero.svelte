@@ -36,9 +36,7 @@
 	// Books have no backdrop: the page takes a flat tint of the cover instead.
 	let tint = $state<string>();
 	let expanded = $state(false);
-	$effect(() => {
-		shell.back = back ?? null;
-	});
+	$effect(() => shell.showBack(back ?? null));
 	$effect(() => {
 		void cover;
 		tint = undefined;

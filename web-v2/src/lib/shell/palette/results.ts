@@ -284,6 +284,27 @@ export function sections(
 	return [...out.filter(strong), ...out.filter((s) => !strong(s))];
 }
 
+/** The best title from each section whose titles match, so a film, its show and its book are all in
+ *  reach without scrolling. Nothing is listed twice; one kind alone needs no summary. */
+export function topOfEach(
+	all: ResultSection[],
+	q: string
+): { top: ResultItem[]; rest: ResultSection[] } {
+	const best = new Map<ResultSection, ResultItem>();
+	for (const s of all) {
+		const match = s.items.filter((i) => titleMatches(i.title, q));
+		const pick = match.find((i) => fold(i.title) === fold(q)) ?? match[0];
+		if (pick) best.set(s, pick);
+	}
+	if (best.size < 2) return { top: [], rest: all };
+	return {
+		top: [...best.values()],
+		rest: all
+			.map((s) => ({ ...s, items: s.items.filter((i) => i !== best.get(s)) }))
+			.filter((s) => s.items.length)
+	};
+}
+
 /** Everything found in one scope, best first. */
 export function scoped(
 	res: UnifiedSearchResponse | null,

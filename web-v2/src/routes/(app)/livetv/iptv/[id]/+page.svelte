@@ -33,10 +33,7 @@
 	const tick = setInterval(() => (now = Date.now()), 30_000);
 	onDestroy(() => clearInterval(tick));
 
-	$effect(() => {
-		shell.back = { label: 'Live TV', href: link('/livetv', { source: 'iptv' }) };
-		return () => (shell.back = null);
-	});
+	$effect(() => shell.showBack({ label: 'Live TV', href: link('/livetv', { source: 'iptv' }) }));
 
 	let tab = $state('schedule');
 	let menuOpen = $state(false);

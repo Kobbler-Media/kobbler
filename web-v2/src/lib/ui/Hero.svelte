@@ -4,7 +4,7 @@
 	import Play from '@lucide/svelte/icons/play';
 	import type { Tile } from '#lib/media/tile.js';
 
-	let { tile, secondary }: { tile: Tile; secondary?: { label: string; href: string } } = $props();
+	let { tile }: { tile: Tile } = $props();
 	let failedLogo = $state<string>();
 	const ms = (n: number) => (prefersReducedMotion.current ? 0 : n);
 </script>
@@ -39,7 +39,9 @@
 						{tile.spot.action.label}
 					</a>
 				{/if}
-				{#if secondary}<a class="btn btn-ghost big" href={secondary.href}>{secondary.label}</a>{/if}
+				{#if tile.spot?.details}
+					<a class="btn btn-ghost big" href={tile.spot.details.href}>{tile.spot.details.label}</a>
+				{/if}
 			</div>
 			{#if tile.progress}<div class="progress">
 					<span style:width="{tile.progress}%"></span>

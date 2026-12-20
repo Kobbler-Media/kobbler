@@ -69,7 +69,7 @@
 	.poster {
 		position: relative;
 		display: block;
-		width: var(--card-w, clamp(128px, 8.5vw + 40px, 230px));
+		width: var(--card-w, var(--poster-min));
 		flex: none;
 		border-radius: var(--r2);
 		overflow: hidden;
@@ -145,6 +145,23 @@
 		white-space: nowrap;
 		overflow: hidden;
 		text-overflow: ellipsis;
+	}
+	@media (max-width: 699px) {
+		.scrim {
+			padding: 24px 8px 8px;
+		}
+		.t {
+			font-size: 12px;
+		}
+		.m {
+			font-size: 11px;
+		}
+		.tag {
+			top: 6px;
+			left: 6px;
+			padding: 1px 7px;
+			font-size: 11px;
+		}
 	}
 	.bar {
 		position: absolute;

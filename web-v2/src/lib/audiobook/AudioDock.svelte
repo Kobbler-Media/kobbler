@@ -43,7 +43,7 @@
 
 {#if owner && audio.active}
 	<div class="spacer" aria-hidden="true"></div>
-	<div style:--mini-bottom={phone ? 'calc(64px + env(safe-area-inset-bottom, 0px))' : '0px'}>
+	<div style:--mini-bottom="var(--tabs-h)">
 		<MiniPlayer {left} />
 	</div>
 	{#if audio.expanded}

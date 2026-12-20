@@ -54,13 +54,12 @@
 			<span class="t">{parts[0]}<mark>{parts[1]}</mark>{parts[2]}</span>
 			{#if row.detail}<span class="d">{row.detail}</span>{/if}
 		</span>
+		{#if showKind}<span class="kind">{row.kind}</span>{/if}
 		{#if status}
 			<span class="status" class:wanted={status === 'wanted'}>
 				{#if status === 'library'}<Check size={14} strokeWidth={2.6} /> In library
 				{:else}<BookmarkIcon size={13} strokeWidth={2.4} /> Wanted{/if}
 			</span>
-		{:else if showKind}
-			<span class="kind">{row.kind}</span>
 		{/if}
 	{:else}
 		{#if row.icon}<span class="icon"><row.icon size={18} aria-hidden="true" /></span>{/if}

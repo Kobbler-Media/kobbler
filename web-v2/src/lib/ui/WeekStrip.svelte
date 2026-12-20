@@ -23,7 +23,7 @@
 				</span>
 			</a>
 		{/each}
-		<EndTile href={link('/calendar')} label="Calendar" shape="fill" />
+		<EndTile href={link('/calendar')} label="Calendar" />
 	</Rail>
 </div>
 

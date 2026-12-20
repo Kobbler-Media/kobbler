@@ -123,7 +123,7 @@
 	}
 	.frame.phone {
 		margin-left: 0;
-		padding-bottom: calc(64px + env(safe-area-inset-bottom, 0px));
+		padding-bottom: var(--tabs-h);
 	}
 	main {
 		margin-top: calc(-1 * var(--topbar-h));

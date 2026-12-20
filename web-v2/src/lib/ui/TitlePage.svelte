@@ -27,8 +27,7 @@
 		children: Snippet;
 	} = $props();
 
-	shell.overArt = true;
-	onDestroy(() => shell.reset());
+	onDestroy(shell.runArtUnderBar());
 
 	let tint = $state<string>();
 	const art = $derived(hero.backdrop ?? hero.poster);

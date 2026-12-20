@@ -41,8 +41,7 @@
 		extra?: Snippet;
 	} = $props();
 
-	shell.overArt = true;
-	onDestroy(() => shell.reset());
+	onDestroy(shell.runArtUnderBar());
 
 	let tab = $state('books');
 	let menuOpen = $state(false);

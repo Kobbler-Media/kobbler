@@ -49,7 +49,7 @@
 	.wide {
 		position: relative;
 		display: block;
-		width: var(--wide-w, clamp(260px, 19vw, 440px));
+		width: var(--wide-w);
 		flex: none;
 		border-radius: 12px;
 		overflow: hidden;

@@ -10,7 +10,7 @@ vi.mock('#lib/settings/places.js', () => ({
 	settingPlace: () => 'Playback · Converting video'
 }));
 
-const { appendPage, hasMore, ownStatus, scoped, sections, titleMatches, totalIn } =
+const { appendPage, hasMore, ownStatus, scoped, sections, titleMatches, topOfEach, totalIn } =
 	await import('./results.js');
 import type { SearchHit, SettingHit } from '#lib/api/search.js';
 
@@ -165,6 +165,43 @@ describe('sections', () => {
 	it('sends a page to its own route, once', () => {
 		const res = found(page('a', 'Live TV', '/livetv'), page('b', 'TV Guide', '/livetv/guide'));
 		expect(sections(res, { q: 'live' })[0].items.map((i) => i.href)).toEqual(['/livetv']);
+	});
+});
+
+describe('topOfEach', () => {
+	const keys = (items: { key: string }[]) => items.map((i) => i.key);
+	it.each<[string, string, SearchHit[], string[], string[]]>([
+		[
+			'one of each kind, an exact title before a longer one',
+			'dune',
+			[
+				movie('m1', 'Dune: Part Two'),
+				movie('m2', 'Dune'),
+				show('s1', 'Dune: Prophecy'),
+				book('b1', 'Dune'),
+				book('b2', 'Dune Messiah')
+			],
+			['movie:m2', 'tv_show:s1', 'book:b1'],
+			['movie:m1', 'book:b2']
+		],
+		[
+			'a loose match is no top result',
+			'dune',
+			[movie('m1', 'Dune'), book('b1', 'Dune'), person('p1')],
+			['movie:m1', 'book:b1'],
+			['person:p1']
+		],
+		[
+			'one kind alone stays in its own section',
+			'mistborn',
+			[movie('m1', 'Misbehaviour'), book('b1', 'Mistborn')],
+			[],
+			['book:b1', 'movie:m1']
+		]
+	])('%s', (_, q, hits, top, rest) => {
+		const got = topOfEach(sections(found(...hits), { q }), q);
+		expect(keys(got.top)).toEqual(top);
+		expect(keys(got.rest.flatMap((s) => s.items))).toEqual(rest);
 	});
 });
 

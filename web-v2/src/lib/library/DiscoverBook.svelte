@@ -15,8 +15,7 @@
 	/** A book that isn't in the library yet, on the same page as one that is. */
 	let { title: t }: { title: DiscoverTitle } = $props();
 
-	shell.overArt = true;
-	onDestroy(() => shell.reset());
+	onDestroy(shell.runArtUnderBar());
 
 	let busy = $state(false);
 

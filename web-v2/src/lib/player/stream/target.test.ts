@@ -16,7 +16,8 @@ const title = {
 describe('libraryTarget', () => {
 	it.each([
 		['movie', { mediaType: 'movie', mediaId: 'm1', search: { movie_id: 'm1' } }],
-		['episode', { mediaType: 'episode', mediaId: 'm1', search: { episode_id: 'm1' } }]
+		['episode', { mediaType: 'episode', mediaId: 'm1', search: { episode_id: 'm1' } }],
+		['event', { mediaType: 'episode', mediaId: 'm1', search: { episode_id: 'm1' } }]
 	])('%s', (kind, want) => {
 		expect(libraryTarget(req(kind, 'm1', 'debrid=1'))).toEqual(want);
 	});

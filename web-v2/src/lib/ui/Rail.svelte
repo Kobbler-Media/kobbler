@@ -102,7 +102,7 @@
 			font-size: 19px;
 		}
 		.scroller {
-			gap: 12px;
+			gap: var(--poster-gap);
 		}
 		.nav {
 			display: none;

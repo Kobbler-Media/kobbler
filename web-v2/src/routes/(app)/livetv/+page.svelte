@@ -567,7 +567,7 @@
 			padding-bottom: 16px;
 		}
 		.fill {
-			height: calc(100dvh - var(--topbar-h) - 64px - env(safe-area-inset-bottom, 0px));
+			height: calc(100dvh - var(--topbar-h) - var(--tabs-h));
 			padding-bottom: 0;
 		}
 	}

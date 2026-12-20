@@ -40,8 +40,7 @@
 	let { data } = $props();
 	const b = $derived(data.book);
 
-	shell.overArt = true;
-	onDestroy(() => shell.reset());
+	onDestroy(shell.runArtUnderBar());
 
 	// A primitive, so a reload of the same book (invalidateAll) doesn't reset the tab.
 	const bookId = $derived(b.id);

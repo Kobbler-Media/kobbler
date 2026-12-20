@@ -7,11 +7,19 @@
 	initial-value: 64px;
 }
 
+/* What the phone's bottom tabs cover. */
+@property --tabs-h {
+	syntax: '<length>';
+	inherits: true;
+	initial-value: 0px;
+}
+
 :root {
 	--page-max: none;
-	/* Every poster grid uses the same cell, so a section change never resizes the covers. */
-	--poster-min: clamp(148px, 9vw + 20px, 210px);
+	/* Every poster grid and rail uses the same card, so a section change never resizes the covers. */
+	--poster-min: clamp(132px, 8.5vw + 30px, 220px);
 	--poster-gap: clamp(12px, 1.2vw, 20px);
+	--wide-w: clamp(260px, 19vw, 440px);
 }
 
 .poster-grid {
@@ -27,6 +35,17 @@
 @media (max-width: 699px) {
 	:root {
 		--topbar-h: calc(52px + env(safe-area-inset-top, 0px));
+		--tabs-h: calc(64px + env(safe-area-inset-bottom, 0px));
+		/* Whole cards and the edge of the next, as in kobapp: an exact fit reads as a complete row
+		   and nobody swipes it. Grids share that edge out between the same number of columns. */
+		--poster-across: 4;
+		--poster-edge: 44px;
+		--poster-gap: 10px;
+		--poster-min: calc(
+			(100vw - 32px - var(--poster-edge) - var(--poster-across) * var(--poster-gap)) /
+				var(--poster-across)
+		);
+		--wide-w: calc((100vw - 44px) * 0.62);
 	}
 	.page {
 		padding-top: 8px;
@@ -45,5 +64,12 @@
 		height: 1px;
 		overflow: hidden;
 		clip-path: inset(50%);
+	}
+}
+
+@media (max-width: 559px) {
+	:root {
+		--poster-across: 3;
+		--poster-edge: 24px;
 	}
 }

@@ -27,9 +27,8 @@
 
 	let { data } = $props();
 
-	shell.overArt = true;
-	shell.back = { label: 'People', href: link('/people') };
-	onDestroy(() => shell.reset());
+	onDestroy(shell.runArtUnderBar());
+	onDestroy(shell.showBack({ label: 'People', href: link('/people') }));
 
 	const p = $derived(data.person);
 

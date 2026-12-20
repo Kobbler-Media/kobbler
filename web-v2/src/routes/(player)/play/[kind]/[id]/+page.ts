@@ -1,7 +1,7 @@
 import { error } from '@sveltejs/kit';
 import { must } from '#lib/api/load.js';
 import { loadTuner } from '#lib/livetv/player/loadTuner.js';
-import { loadPlayMeta } from '#lib/player/meta.js';
+import { loadPlay } from '#lib/player/meta.js';
 import { isTunerChannel, parsePlayRequest } from '#lib/player/request.js';
 
 // Each player's code loads beside its data, so only the one in use is fetched.
@@ -15,9 +15,9 @@ export async function load({ params, url }) {
 		]);
 		return { req, meta: null, tuner, TunerPlayer: view.default, Player: null };
 	}
-	const [meta, view] = await Promise.all([
-		must(loadPlayMeta(req)),
+	const [play, view] = await Promise.all([
+		must(loadPlay(req)),
 		import('#lib/player/Player.svelte')
 	]);
-	return { req, meta, tuner: null, TunerPlayer: null, Player: view.default };
+	return { ...play, tuner: null, TunerPlayer: null, Player: view.default };
 }

@@ -1,6 +1,6 @@
 import * as api from '#lib/api/index.js';
 import { maybe } from '#lib/api/load.js';
-import type { PlayRequest } from './request.js';
+import { forLibrary, type PlayRequest } from './request.js';
 import type { StreamTarget } from './stream/source.svelte.js';
 import { discoverMeta, libraryTarget } from './stream/target.js';
 
@@ -13,6 +13,8 @@ export interface PlayMeta {
 	saved: { position: number | null; watched: boolean | null } | null;
 	seasonId: string | null;
 	showId: string | null;
+	/** False when the library knows the title but holds no file of it. */
+	hasFile?: boolean;
 	/** Set when the title plays from the debrid service instead of a file. */
 	stream?: StreamTarget;
 }
@@ -39,6 +41,7 @@ async function movie(id: string, extra: PlayRequest['extra']): Promise<PlayMeta>
 	const x = extra ? extras?.find((e) => e.disc_playlist === extra.playlist) : undefined;
 	return {
 		...none,
+		hasFile: m.is_in_library ?? undefined,
 		title: m.title,
 		subtitle: extra ? (x?.name ?? (x?.kind === 'trailer' ? 'Trailer' : 'Extra')) : null,
 		art: m.backdrop_url,
@@ -59,6 +62,7 @@ async function episode(id: string, event: boolean): Promise<PlayMeta> {
 	const season = await api.getSeason(ep.season_id);
 	const show = await api.getTvShow(season.show_id);
 	return {
+		hasFile: ep.is_in_library,
 		title: show.title,
 		subtitle: event
 			? ep.title
@@ -96,10 +100,11 @@ async function channel(id: string): Promise<PlayMeta> {
 	return { ...none, title: c.name, subtitle: c.category, art: null, poster: c.icon_url };
 }
 
-export async function loadPlayMeta(req: PlayRequest): Promise<PlayMeta> {
-	if (req.debrid?.discover) return discoverMeta(req, req.debrid);
-	const meta = await titleMeta(req);
-	return req.debrid ? { ...meta, stream: libraryTarget(req) } : meta;
+export async function loadPlay(asked: PlayRequest): Promise<{ req: PlayRequest; meta: PlayMeta }> {
+	if (asked.debrid?.discover) return { req: asked, meta: await discoverMeta(asked, asked.debrid) };
+	const meta = await titleMeta(asked);
+	const req = forLibrary(asked, meta.hasFile ?? true);
+	return { req, meta: req.debrid ? { ...meta, stream: libraryTarget(req) } : meta };
 }
 
 function titleMeta(req: PlayRequest): Promise<PlayMeta> {

@@ -21,5 +21,7 @@ export interface Spot {
 	overview?: string | null;
 	facts?: string;
 	action?: { label: string; href: string; icon?: 'play' | 'trailer' | 'read' | 'listen' };
+	/** Beside an action that plays, the way to the title's page. */
+	details?: { label: string; href: string };
 	progressLabel?: string;
 }

@@ -67,9 +67,10 @@ export function watchNextTile(w: WatchNextItem): Tile {
 			facts: episodeLabel(w.subtitle),
 			action: {
 				label: left ? `Resume · ${left.replace(' left', '')}` : 'Play',
-				href,
+				href: route('/play/[kind]/[id]', { kind: w.media_type, id: w.media_id }),
 				icon: 'play'
 			},
+			details: { label: 'Details', href },
 			progressLabel: left
 		}
 	};
@@ -121,6 +122,9 @@ export interface HomeRow {
 	/** Cards at the end of the row that open the whole list. */
 	ends?: { label: string; href: string }[];
 }
+
+/** What the page opens on: the thing most likely wanted, as in kobapp. */
+export const opening = (rows: HomeRow[]): Tile | undefined => rows[0]?.tiles[0];
 
 export function homeRows(d: DiscoverResponse, now = new Date()): HomeRow[] {
 	const rows: HomeRow[] = [];

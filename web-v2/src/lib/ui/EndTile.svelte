@@ -1,14 +1,11 @@
 <script lang="ts">
 	import ArrowRight from '@lucide/svelte/icons/arrow-right';
-	let {
-		href,
-		label = 'See all',
-		shape = 'poster'
-	}: { href: string; label?: string; shape?: 'poster' | 'wide' | 'fill' } = $props();
+	let { href, label = 'See all' }: { href: string; label?: string } = $props();
 </script>
 
-<a class="end {shape}" {href}>
-	<span class="circle"><ArrowRight size={20} /></span>
+<!-- As tall as the cards beside it, with nothing drawn behind: the way on, not another card. -->
+<a class="end" {href}>
+	<span class="circle"><ArrowRight size={18} /></span>
 	<span>{label}</span>
 </a>
 
@@ -19,41 +16,29 @@
 		flex-direction: column;
 		align-items: center;
 		justify-content: center;
-		gap: 12px;
-		border-radius: var(--r2);
-		background: var(--elev1);
-		border: 1px solid var(--line-soft);
+		gap: 8px;
+		width: 76px;
 		color: var(--text-md);
+		font-size: var(--fs-xs);
 		font-weight: 600;
+		text-align: center;
 		scroll-snap-align: start;
-		transition: background 0.15s;
-	}
-	.end:hover {
-		background: var(--elev2);
-		color: var(--text-hi);
-	}
-	.poster {
-		width: var(--card-w, clamp(128px, 8.5vw + 40px, 230px));
-		aspect-ratio: 2 / 3;
-	}
-	.wide {
-		width: var(--wide-w, clamp(260px, 19vw, 440px));
-		aspect-ratio: 16 / 9;
-		border-radius: 12px;
-	}
-	/* As tall as the cards beside it. */
-	.fill {
-		padding: 0 20px;
-		gap: 6px;
-		font-size: var(--fs-sm);
+		transition: color 0.15s;
 	}
 	.circle {
-		width: 44px;
-		height: 44px;
+		width: 40px;
+		height: 40px;
 		border-radius: 50%;
 		display: grid;
 		place-items: center;
-		background: var(--elev3);
+		border: 1px solid color-mix(in srgb, var(--text-hi) 22%, transparent);
+		background: color-mix(in srgb, var(--bg) 45%, transparent);
+		transition: background 0.15s;
+	}
+	.end:hover {
 		color: var(--text-hi);
+	}
+	.end:hover .circle {
+		background: var(--elev3);
 	}
 </style>

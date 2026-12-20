@@ -20,7 +20,7 @@ export interface PlayRequest {
 	/** ?catchup=<guide entry id>: a channel's past programme instead of live. */
 	catchup: string | null;
 	/**
-	 * ?debrid=1: a movie or episode with no file, played from the debrid service.
+	 * ?debrid=1: a movie, episode or sports event with no file, played from the debrid service.
 	 * ?discover=<provider> is a title not in the library yet: the id is the
 	 * provider's (the show's, with ?season and ?episode) and the first stream adds it.
 	 */
@@ -53,15 +53,27 @@ export function parsePlayRequest(kind: string, id: string, q: URLSearchParams): 
 	};
 }
 
+/** Sports events are episodes to the debrid search. */
+const STREAMS: readonly PlayKind[] = ['movie', 'episode', 'event'];
+
 function debridOf(kind: PlayKind, q: URLSearchParams): PlayRequest['debrid'] {
-	if (kind !== 'movie' && kind !== 'episode') return null;
-	const discover = q.get('discover') || null;
+	if (!STREAMS.includes(kind)) return null;
+	const discover = kind === 'event' ? null : q.get('discover') || null;
 	if (!discover && q.get('debrid') !== '1') return null;
 	return {
 		discover,
 		season: discover ? num(q.get('season')) : null,
 		episode: discover ? num(q.get('episode')) : null
 	};
+}
+
+/** A title with no file plays from the debrid service even when its link didn't know to say so:
+ *  Up next lists both. */
+export function forLibrary(req: PlayRequest, hasFile: boolean): PlayRequest {
+	const streams = !hasFile && !req.fileId && STREAMS.includes(req.kind);
+	return streams && !req.debrid
+		? { ...req, debrid: { discover: null, season: null, episode: null } }
+		: req;
 }
 
 /** What this request saves progress against; extras, recordings and channels save nothing. */

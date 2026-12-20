@@ -42,9 +42,7 @@
 
 	let failedLogo = $state<string>();
 
-	$effect(() => {
-		shell.back = back ?? null;
-	});
+	$effect(() => shell.showBack(back ?? null));
 	let expanded = $state(false);
 </script>
 

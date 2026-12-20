@@ -14,7 +14,7 @@
 	import { link } from '#lib/shell/link.js';
 	import { FIND_KINDS, notInLibrary, type FindKind } from './find.js';
 	import { forgetRecents, loadRecents, remember } from './recents.js';
-	import { hasMore, scoped, sections, type ResultItem } from './results.js';
+	import { hasMore, scoped, sections, topOfEach, type ResultItem } from './results.js';
 	import { isLink, namesKinds, type Row, type RowSection } from './rows.js';
 	import { scopeDef, scopesFor, stepScope, takePrefix, type Scope } from './scopes.js';
 	import { PaletteSearch } from './search.svelte.js';
@@ -140,18 +140,24 @@
 	const inLibrary = $derived.by<RowSection[]>(() => {
 		if (scope === 'find' || scope === 'ask') return [];
 		const opts = { access, settings: search.settings };
-		if (scope === 'all')
-			return sections(search.library, { ...opts, q }).map((s) => ({
-				key: s.scope,
-				label: s.label,
-				rows: s.items,
-				action: s.more
-					? {
-							label: s.total ? `See all ${s.total.toLocaleString('en-GB')}` : 'See all',
-							run: () => setScope(s.scope)
-						}
-					: undefined
-			}));
+		if (scope === 'all') {
+			const { top, rest } = topOfEach(sections(search.library, { ...opts, q }), q);
+			const best = top.length ? [{ key: 'top', label: 'Top results', mixed: true, rows: top }] : [];
+			return [
+				...best,
+				...rest.map((s) => ({
+					key: s.scope,
+					label: s.label,
+					rows: s.items,
+					action: s.more
+						? {
+								label: s.total ? `See all ${s.total.toLocaleString('en-GB')}` : 'See all',
+								run: () => setScope(s.scope)
+							}
+						: undefined
+				}))
+			];
+		}
 		const within = scope;
 		const rows: Row[] = scoped(search.library, within, opts);
 		if (rows.length && !search.searching && hasMore(search.library, within))

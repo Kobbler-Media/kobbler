@@ -30,8 +30,7 @@
 	let { data } = $props();
 	const book = $derived(data.book);
 
-	shell.overArt = true;
-	onDestroy(() => shell.reset());
+	onDestroy(shell.runArtUnderBar());
 
 	let tab = $state('chapters');
 	let menuOpen = $state(false);
