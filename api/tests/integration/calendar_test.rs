@@ -223,6 +223,43 @@ async fn test_calendar_tv_link_uses_episodes_route() {
 }
 
 #[tokio::test]
+async fn episodes_out_on_the_same_day_are_in_episode_order() {
+    let server = TestServer::start_api_only().await;
+    let pool = &server.pool;
+    let air = date!(2024 - 06 - 15);
+
+    for category in ["tv", "sport"] {
+        let show = create_show(&server, &format!("Drop {category}")).await;
+        sqlx::query("UPDATE tv_shows SET content_category = $1 WHERE id = $2")
+            .bind(category)
+            .bind(show)
+            .execute(pool)
+            .await
+            .unwrap();
+        let second = create_season(pool, show, 2).await;
+        let first = create_season(pool, show, 1).await;
+        let s2e1 = create_episode_with_air_date(pool, second, 1, air).await;
+        let s1e10 = create_episode_with_air_date(pool, first, 10, air).await;
+        let s1e2 = create_episode_with_air_date(pool, first, 2, air).await;
+        let s1e1 = create_episode_with_air_date(pool, first, 1, air).await;
+
+        let json = get_calendar(&server, "2024-06-01", "2024-07-01").await;
+        let ids: Vec<&str> = json["items"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .filter(|i| i["media_type"] == category)
+            .map(|i| i["id"].as_str().unwrap())
+            .collect();
+        assert_eq!(
+            ids,
+            [s1e1, s1e2, s1e10, s2e1].map(|id| id.to_string()),
+            "{category}"
+        );
+    }
+}
+
+#[tokio::test]
 async fn test_calendar_book_link_uses_books_route() {
     // Book calendar items must link to /library/books/{id}; the route
     // /library/{id} doesn't exist on the frontend.

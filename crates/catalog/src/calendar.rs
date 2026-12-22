@@ -198,7 +198,8 @@ async fn fetch_tv_episodes(
         WHERE te.air_date >= $1 AND te.air_date < $2
           AND tshow.content_category = $3
           AND ts.is_special = FALSE
-        ORDER BY te.air_date ASC, tshow.title ASC
+        ORDER BY te.air_date ASC, tshow.title ASC, tshow.id ASC,
+                 ts.season_sort_order ASC, te.episode_sort_order ASC
         "#,
     )
     .bind(from)
