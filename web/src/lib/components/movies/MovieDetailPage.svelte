@@ -305,12 +305,11 @@
   {#snippet headerActions()}
     <button
       type="button"
-      class="glass-btn"
-      class:syncing
+      class={['glass-btn', { syncing }]}
       onclick={onRefresh}
       title={syncing ? 'Syncing metadata...' : 'Refresh'}
     >
-      <span class="material-icons-outlined" class:spin={syncing}>refresh</span>
+      <span class={['material-icons-outlined', { spin: syncing }]}>refresh</span>
     </button>
     {#if onReanalyze}
       <button

@@ -8,8 +8,8 @@
 
 <div class="week">
 	{#each week as d (d.date)}
-		{@const items = byDay.get(d.date) ?? []}
-		<section class:today={d.today} class:bare={!items.length}>
+		{const items = $derived(byDay.get(d.date) ?? [])}
+		<section class={{ today: d.today, bare: !items.length }}>
 			<h2>{dayName(d.date, 'short')}</h2>
 			{#if items.length}
 				<div class="cards">

@@ -63,13 +63,13 @@
             </div>
             <div class="members">
               {#each cluster.members as member (member.guide_id)}
-                <div class="member" class:record={member.action === 'record'}>
-                  <span class="action" class:record={member.action === 'record'}>
+                <div class={['member', { record: member.action === 'record' }]}>
+                  <span class={['action', { record: member.action === 'record' }]}>
                     {member.action === 'record' ? 'RECORD' : 'SKIP'}
                   </span>
                   <span class="lcn">{member.lcn ?? ''}</span>
                   <span class="channel">{member.channel_name}</span>
-                  <span class="quality" class:hd={member.hd}>{member.hd ? 'HD' : 'SD'}</span>
+                  <span class={['quality', { hd: member.hd }]}>{member.hd ? 'HD' : 'SD'}</span>
                   <span class="start">{clock(member.start_time)}</span>
                   <span class="reason">{member.reason ?? ''}</span>
                 </div>

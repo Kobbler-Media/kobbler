@@ -91,7 +91,7 @@
 	<Sidebar {rail} />
 {/if}
 
-<div class="frame" class:rail class:phone style:--topbar-now={barHidden ? '0px' : null}>
+<div class={['frame', { rail, phone }]} style:--topbar-now={barHidden ? '0px' : null}>
 	<TopBar hidden={barHidden} />
 	{#if stream.gaveUp}
 		<div class="banner" role="status">

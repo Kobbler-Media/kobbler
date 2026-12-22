@@ -237,13 +237,16 @@
           {/if}
           <div class="seasons-grid">
             {#each seasons as season (season.id)}
-              {@const seasonLabel = season.title || `${season.season_sort_order}`}
-              {@const seasonEventCount = season.actual_episode_count ?? season.episode_count ?? 0}
-              {@const watchedCount = season.watched_event_count ?? 0}
-              {@const autoWantBadge =
+              {const seasonLabel = $derived(season.title || `${season.season_sort_order}`)}
+              {const seasonEventCount = $derived(
+                season.actual_episode_count ?? season.episode_count ?? 0
+              )}
+              {const watchedCount = $derived(season.watched_event_count ?? 0)}
+              {const autoWantBadge = $derived(
                 season.auto_want_mode && season.auto_want_mode !== 'inherit'
                   ? (MODE_LABELS[season.auto_want_mode] ?? season.auto_want_mode)
-                  : null}
+                  : null
+              )}
               {#snippet seasonSummary()}
                 {#if season.poster_url}
                   <img class="season-poster" src={season.poster_url} alt="" />
@@ -265,7 +268,7 @@
                   </div>
                 </div>
               {/snippet}
-              <div class="season-card" class:selected={bulk.active && bulk.has(season.id)}>
+              <div class={['season-card', { selected: bulk.active && bulk.has(season.id) }]}>
                 {#if bulk.active}
                   <label class="season-select">
                     <input

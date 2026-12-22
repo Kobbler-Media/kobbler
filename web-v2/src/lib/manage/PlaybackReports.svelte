@@ -45,7 +45,7 @@
 {:else}
 	<Rows label="Playback reports">
 		{#each reports as r (r.id)}
-			{@const path = streamPath(r.stream_url)}
+			{const path = $derived(streamPath(r.stream_url))}
 			<Row
 				title={reportHeadline(r.detail)}
 				noArt
@@ -59,7 +59,7 @@
 				tone="bad"
 			>
 				{#if open === r.id}
-					{@const h = href(r)}
+					{const h = $derived(href(r))}
 					{#if r.media_type}<p class="media">
 							{r.media_type}
 							{#if h}<a href={h}>Open</a>{:else}<span class="mono">{r.media_id}</span>{/if}

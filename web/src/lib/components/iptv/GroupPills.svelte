@@ -24,8 +24,7 @@
 <div class="group-pills">
   <div class="pills-scroll">
     <button
-      class="pill"
-      class:active={selected === null}
+      class={['pill', { active: selected === null }]}
       type="button"
       onclick={() => onselect(null)}
     >
@@ -34,8 +33,7 @@
     {#each groups as group (group.id)}
       <div class="pill-wrapper">
         <button
-          class="pill"
-          class:active={selected === group.id}
+          class={['pill', { active: selected === group.id }]}
           type="button"
           onclick={() => onselect(group.id)}
         >
@@ -49,8 +47,7 @@
         </button>
         {#if onfavouritetoggle}
           <button
-            class="pill-fav"
-            class:active={isFavourite(group.id)}
+            class={['pill-fav', { active: isFavourite(group.id) }]}
             type="button"
             onclick={(e) => handleFavClick(e, group.id)}
             title={isFavourite(group.id) ? 'Remove from favourites' : 'Add to favourites'}

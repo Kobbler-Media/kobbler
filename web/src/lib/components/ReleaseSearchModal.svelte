@@ -189,16 +189,14 @@
         <div class="mode-tabs">
           <button
             type="button"
-            class="tab-btn"
-            class:active={mode === 'recommended'}
+            class={['tab-btn', { active: mode === 'recommended' }]}
             onclick={() => (mode = 'recommended')}
           >
             Recommended
           </button>
           <button
             type="button"
-            class="tab-btn"
-            class:active={mode === 'manual'}
+            class={['tab-btn', { active: mode === 'manual' }]}
             onclick={() => (mode = 'manual')}
           >
             Manual Search
@@ -256,11 +254,11 @@
         </div>
       {:else if activeResults.length === 0 && hasSearched}
         <div class="empty-state">
-          <span
-            >No releases found{mode === 'recommended'
+          <span>
+            No releases found{mode === 'recommended'
               ? ' matching metadata'
-              : ` for "${manualQuery}"`}.</span
-          >
+              : ` for "${manualQuery}"`}.
+          </span>
           {#if mode === 'recommended' && smartSearchFn}
             <button class="link-btn" onclick={switchToManual}>Try a manual search</button>
           {/if}
@@ -274,12 +272,16 @@
       {:else}
         <div class="results-list">
           {#each activeResults as release, i (release.guid ?? release.title + ':' + i)}
-            {@const isDownloading = downloading === (release.guid ?? release.title)}
-            {@const score = showScores ? getScore(release) : null}
+            {const isDownloading = $derived(downloading === (release.guid ?? release.title))}
+            {const score = $derived(showScores ? getScore(release) : null)}
             <div
-              class="release-item"
-              class:previously-downloaded={release.previously_downloaded}
-              class:rejected-release={release.rejected_release}
+              class={[
+                'release-item',
+                {
+                  'previously-downloaded': release.previously_downloaded,
+                  'rejected-release': release.rejected_release
+                }
+              ]}
             >
               <div class="release-info">
                 <div class="release-title-row">

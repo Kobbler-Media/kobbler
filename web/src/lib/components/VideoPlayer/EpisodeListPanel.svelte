@@ -72,13 +72,12 @@
       <div class="panel-header">Episodes</div>
       <div class="episode-list" bind:this={listEl}>
         {#each episodes as ep (ep.id)}
-          {@const isCurrent = ep.id === currentEpisodeId}
-          {@const available =
-            ep.is_in_library || (ep.air_date != null && new Date(ep.air_date) <= new Date())}
+          {const isCurrent = $derived(ep.id === currentEpisodeId)}
+          {const available = $derived(
+            ep.is_in_library || (ep.air_date != null && new Date(ep.air_date) <= new Date())
+          )}
           <button
-            class="episode-item"
-            class:active={isCurrent}
-            class:unavailable={!available}
+            class={['episode-item', { active: isCurrent, unavailable: !available }]}
             type="button"
             disabled={!available || isCurrent}
             onclick={() => {

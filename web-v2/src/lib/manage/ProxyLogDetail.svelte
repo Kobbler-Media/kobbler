@@ -115,7 +115,7 @@
 	{#if refs.length}
 		<div class="refs">
 			{#each refs as r (r.uuid)}
-				{@const h = entityHref(r.entity_type, r.uuid)}
+				{const h = $derived(entityHref(r.entity_type, r.uuid))}
 				<span class="ref">
 					<span class="muted">{entityLabel(r.entity_type)}</span>
 					{#if h}<a href={h}>{r.name}</a>{:else}{r.name}{/if}

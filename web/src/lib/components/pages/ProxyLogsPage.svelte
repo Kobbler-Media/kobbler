@@ -152,9 +152,7 @@
       oninput={() => loadLogs()}
     />
     <button
-      class="icon-btn"
-      class:active={alertFilterEnabled}
-      class:alert-active={alertFilterEnabled}
+      class={['icon-btn', { active: alertFilterEnabled, 'alert-active': alertFilterEnabled }]}
       type="button"
       onclick={() => {
         alertFilterEnabled = !alertFilterEnabled;

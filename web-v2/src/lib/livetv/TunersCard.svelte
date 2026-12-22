@@ -56,7 +56,7 @@
 	}
 </script>
 
-<section class="card" class:bare>
+<section class={['card', { bare }]}>
 	<div class="head">
 		{#if !bare}<h2>Tuners</h2>{/if}
 		<button class="btn btn-quiet btn-sm" onclick={() => (adding = true)}>Add a tuner</button>
@@ -156,7 +156,7 @@
 {/if}
 
 {#if removing}
-	{@const t = removing}
+	{const t = $derived(removing)}
 	<Confirm
 		title="Remove {t.friendly_name || t.device_id}?"
 		message="Its channels, guide and scheduled recordings go with it. Finished recordings stay. If it is busy right now it is removed anyway."

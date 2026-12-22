@@ -232,7 +232,7 @@
 -->
 <!-- svelte-ignore a11y_click_events_have_key_events -->
 <!-- svelte-ignore a11y_no_static_element_interactions -->
-<div class="controls-overlay" class:visible ontouchstart={onInteraction} onclick={onInteraction}>
+<div class={['controls-overlay', { visible }]} ontouchstart={onInteraction} onclick={onInteraction}>
   <!-- Media info (top left) -->
   {#if mediaTitle}
     <div class="media-info">
@@ -265,8 +265,7 @@
     <!-- Seek bar (hidden for live streams) -->
     {#if !isLive}
       <div
-        class="seek-container"
-        class:scrubbing
+        class={['seek-container', { scrubbing }]}
         bind:this={seekBarEl}
         onmousemove={handleSeekBarHover}
         onmouseleave={handleSeekBarLeave}
@@ -277,11 +276,10 @@
           <div class="seek-buffered" style="width: {bufferedPercent}%"></div>
           {#each skipSegments as seg, i (i)}
             {#if duration > 0 && isVisibleSkipSegment(seg) && seg.end_seconds > seg.start_seconds}
-              {@const editable = onEditSkipSegment !== undefined}
+              {const editable = $derived(onEditSkipSegment !== undefined)}
               <!-- svelte-ignore a11y_no_static_element_interactions -->
               <div
-                class="seek-segment"
-                class:editable
+                class={['seek-segment', { editable }]}
                 style="left: {(seg.start_seconds / duration) * 100}%; width: {((seg.end_seconds -
                   seg.start_seconds) /
                   duration) *
@@ -437,9 +435,9 @@
             aria-label={keep.label}
             title={keep.label}
           >
-            <span class="material-icons-outlined"
-              >{keep.saved ? 'library_add_check' : 'library_add'}</span
-            >
+            <span class="material-icons-outlined">
+              {keep.saved ? 'library_add_check' : 'library_add'}
+            </span>
             {#if keep.busy || keep.saved}
               <span class="keep-status" aria-live="polite">{keep.label}</span>
             {/if}
@@ -497,8 +495,7 @@
               <div class="speed-menu">
                 {#each SPEED_OPTIONS as speed (speed)}
                   <button
-                    class="speed-option"
-                    class:active={playbackSpeed === speed}
+                    class={['speed-option', { active: playbackSpeed === speed }]}
                     type="button"
                     onclick={() => {
                       onSpeedChange(speed);
@@ -525,9 +522,9 @@
             aria-label={isPip ? 'Exit picture-in-picture' : 'Picture-in-picture'}
             title={isPip ? 'Exit picture-in-picture' : 'Picture-in-picture'}
           >
-            <span class="material-icons-outlined"
-              >{isPip ? 'pip_exit' : 'picture_in_picture_alt'}</span
-            >
+            <span class="material-icons-outlined">
+              {isPip ? 'pip_exit' : 'picture_in_picture_alt'}
+            </span>
           </button>
         {/if}
 
@@ -539,19 +536,18 @@
           aria-label="Aspect ratio: {aspectMode}"
           title="Aspect: {aspectMode} (tap to cycle)"
         >
-          <span class="material-icons-outlined"
-            >{aspectMode === 'fill'
+          <span class="material-icons-outlined">
+            {aspectMode === 'fill'
               ? 'crop_landscape'
               : aspectMode === 'fit'
                 ? 'fit_screen'
-                : 'aspect_ratio'}</span
-          >
+                : 'aspect_ratio'}
+          </span>
         </button>
 
         {#if onTrimBarsToggle}
           <button
-            class="ctrl-btn"
-            class:active={trimBars}
+            class={['ctrl-btn', { active: trimBars }]}
             type="button"
             onclick={onTrimBarsToggle}
             aria-label="Trim black bars"
@@ -569,9 +565,9 @@
           onclick={onFullscreenToggle}
           aria-label={isFullscreen ? 'Exit fullscreen' : 'Fullscreen'}
         >
-          <span class="material-icons-outlined"
-            >{isFullscreen ? 'fullscreen_exit' : 'fullscreen'}</span
-          >
+          <span class="material-icons-outlined">
+            {isFullscreen ? 'fullscreen_exit' : 'fullscreen'}
+          </span>
         </button>
       </div>
     </div>

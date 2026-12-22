@@ -173,8 +173,7 @@
           {#each speeds as s (s)}
             <button
               type="button"
-              class="speed-option"
-              class:active={readAlongState.speed === s}
+              class={['speed-option', { active: readAlongState.speed === s }]}
               onclick={() => {
                 setSpeed(s);
                 showSpeedMenu = false;
@@ -207,8 +206,7 @@
                 {#each presets as preset (preset.id)}
                   <button
                     type="button"
-                    class="preset-item"
-                    class:active={readAlongState.activePresetId === preset.id}
+                    class={['preset-item', { active: readAlongState.activePresetId === preset.id }]}
                     onclick={() => selectPreset(preset)}
                   >
                     <span class="preset-item-check">
@@ -229,26 +227,27 @@
               <div class="lang-toggle">
                 <button
                   type="button"
-                  class="lang-btn"
-                  class:active={readAlongState.lang === 'a'}
+                  class={['lang-btn', { active: readAlongState.lang === 'a' }]}
                   onclick={() => handleLangSwitch('a')}
-                  title="American English">US</button
+                  title="American English"
                 >
+                  US
+                </button>
                 <button
                   type="button"
-                  class="lang-btn"
-                  class:active={readAlongState.lang === 'b'}
+                  class={['lang-btn', { active: readAlongState.lang === 'b' }]}
                   onclick={() => handleLangSwitch('b')}
-                  title="British English">GB</button
+                  title="British English"
                 >
+                  GB
+                </button>
               </div>
             </div>
             <div class="voice-list">
               {#each langVoices as v (v.id)}
                 <button
                   type="button"
-                  class="voice-item"
-                  class:selected={selectedVoiceIds.includes(v.id)}
+                  class={['voice-item', { selected: selectedVoiceIds.includes(v.id) }]}
                   onclick={() => toggleVoice(v.id)}
                 >
                   <span class="voice-item-check">
@@ -302,8 +301,7 @@
     <!-- Continuous toggle -->
     <button
       type="button"
-      class="ctrl-btn"
-      class:active={readAlongState.continuous}
+      class={['ctrl-btn', { active: readAlongState.continuous }]}
       onclick={() => setContinuous(!readAlongState.continuous)}
       title={readAlongState.continuous ? 'Continuous reading (on)' : 'Page-at-a-time (on)'}
     >

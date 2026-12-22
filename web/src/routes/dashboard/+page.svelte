@@ -241,7 +241,7 @@
   </div>
 
   {#if nasBannerVisible && nasHealth}
-    <div class="nas-banner" class:unreachable={nasHealth.status === 'unreachable'}>
+    <div class={['nas-banner', { unreachable: nasHealth.status === 'unreachable' }]}>
       <span class="material-icons-outlined">warning</span>
       <div class="nas-banner-body">
         {#if nasHealth.status === 'unreachable'}
@@ -259,7 +259,7 @@
   {/if}
 
   {#if visionBannerVisible && visionHealth}
-    <div class="nas-banner" class:unreachable={visionHealth.status === 'failing'}>
+    <div class={['nas-banner', { unreachable: visionHealth.status === 'failing' }]}>
       <span class="material-icons-outlined">warning</span>
       <div class="nas-banner-body">
         {#if visionHealth.status === 'failing'}
@@ -474,15 +474,15 @@
         <div class="activity-list">
           {#each recentProxyLogs as log (log.id)}
             <div class="activity-item">
-              <span class="method-badge {getMethodClass(log.request_method)}"
-                >{log.request_method}</span
-              >
+              <span class="method-badge {getMethodClass(log.request_method)}">
+                {log.request_method}
+              </span>
               <div class="activity-content">
                 <span class="activity-description proxy-path">{log.request_path}</span>
               </div>
-              <span class="status-badge {getStatusClass(log.response_status)}"
-                >{log.response_status ?? '—'}</span
-              >
+              <span class="status-badge {getStatusClass(log.response_status)}">
+                {log.response_status ?? '—'}
+              </span>
               <div class="activity-time muted">
                 {formatRelativeTime(log.created_at)}
               </div>

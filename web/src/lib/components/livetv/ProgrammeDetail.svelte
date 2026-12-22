@@ -55,9 +55,9 @@
       {/if}
       <span class="timing"><MetaLine items={timing} /></span>
       {#if entry.repeat_count > 0}
-        <span class="repeat"
-          >{entry.repeat_count} other airing{entry.repeat_count === 1 ? '' : 's'}</span
-        >
+        <span class="repeat">
+          {entry.repeat_count} other airing{entry.repeat_count === 1 ? '' : 's'}
+        </span>
       {/if}
     </div>
     {#if subtitle}

@@ -229,7 +229,7 @@
 	}}
 />
 
-<div class="page" class:lettered>
+<div class={['page', { lettered }]}>
 	<h1 class="sr-only">{title}</h1>
 	{#if subnav}{@render subnav()}{/if}
 

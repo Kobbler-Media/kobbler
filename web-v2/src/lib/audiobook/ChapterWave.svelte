@@ -56,8 +56,8 @@
 		<svg viewBox="0 0 {N} 40" preserveAspectRatio="none" aria-hidden="true">
 			{#each levels as v, i (i)}
 				{#if v !== null}
-					{@const h = Math.max(1, v * 38)}
-					<rect class:after={i >= N / 2} x={i + 0.15} y={20 - h / 2} width="0.7" height={h} />
+					{const h = $derived(Math.max(1, v * 38))}
+					<rect class={{ after: i >= N / 2 }} x={i + 0.15} y={20 - h / 2} width="0.7" height={h} />
 				{/if}
 			{/each}
 			{#if hover !== null}<line class="ghost" x1={hover * N} x2={hover * N} y1="0" y2="40" />{/if}

@@ -48,8 +48,8 @@
 
 <div class="seasons" role="group" aria-label="Seasons" bind:this={scroller}>
 	{#each seasons as s (s.id)}
-		{@const on = s.id === value}
-		<div class="chip" class:on class:split={on && !!menu}>
+		{const on = $derived(s.id === value)}
+		<div class={['chip', { on, split: on && !!menu }]}>
 			<button
 				class="pick"
 				aria-pressed={on}

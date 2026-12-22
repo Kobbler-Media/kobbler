@@ -121,13 +121,13 @@
       >
         <section class="series-grid">
           {#each seriesGroups() as group (group.id)}
-            {@const totalBooks = Math.max(group.total_book_count || 0, group.book_count)}
-            {@const ownedBooks = group.book_count}
-            {@const progressPercent =
-              totalBooks > 0 ? Math.round((ownedBooks / totalBooks) * 100) : 0}
+            {const totalBooks = $derived(Math.max(group.total_book_count || 0, group.book_count))}
+            {const ownedBooks = $derived(group.book_count)}
+            {const progressPercent = $derived(
+              totalBooks > 0 ? Math.round((ownedBooks / totalBooks) * 100) : 0
+            )}
             <button
-              class:selected={selectedId === group.id}
-              class="series-card"
+              class={['series-card', { selected: selectedId === group.id }]}
               type="button"
               data-series-id={group.id}
               onclick={() => onSelectSeries(group)}
@@ -149,10 +149,11 @@
               <div class="series-info">
                 <div class="meta-primary">{group.name}</div>
                 {#if group.authors.length > 0}
-                  {@const authorDisplay =
+                  {const authorDisplay = $derived(
                     group.authors.length > 1
                       ? `by ${group.authors[0].name} + ${group.authors.length - 1} other${group.authors.length > 2 ? 's' : ''}`
-                      : `by ${group.authors[0].name}`}
+                      : `by ${group.authors[0].name}`
+                  )}
                   <div class="series-authors">{authorDisplay}</div>
                 {/if}
                 <div class="meta-secondary">

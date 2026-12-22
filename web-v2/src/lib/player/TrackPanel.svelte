@@ -50,7 +50,7 @@
 			<h3>Audio</h3>
 			<ul role="listbox" aria-label="Audio track">
 				{#each audio as a (a.stream_index)}
-					{@const l = audioLabel(a)}
+					{const l = $derived(audioLabel(a))}
 					<li>
 						<button
 							role="option"
@@ -82,7 +82,7 @@
 				</button>
 			</li>
 			{#each subtitles as s (s.track_id)}
-				{@const l = subtitleLabel(s)}
+				{const l = $derived(subtitleLabel(s))}
 				<li>
 					<button
 						role="option"

@@ -160,11 +160,12 @@
         <button
           type="button"
           role="tab"
-          class="tab"
-          class:active={source === value}
+          class={['tab', { active: source === value }]}
           aria-selected={source === value}
-          onclick={() => (source = value)}>{label}</button
+          onclick={() => (source = value)}
         >
+          {label}
+        </button>
       {/each}
     </div>
     {#if selectable.length > 0}
@@ -188,7 +189,7 @@
     </div>
     <div class="history-list">
       {#each items as item (keyOf(item))}
-        <label class="history-row" class:picked={picked.has(keyOf(item))}>
+        <label class={['history-row', { picked: picked.has(keyOf(item)) }]}>
           {#if item.tmdb_id == null}
             <span class="check-spacer"></span>
           {:else}
@@ -204,7 +205,7 @@
             <span class="poster"></span>
           {/if}
           <span class="info">
-            <span class="title" class:excluded={item.excluded}>
+            <span class={['title', { excluded: item.excluded }]}>
               {item.title}{#if item.year}<span class="muted"> ({item.year})</span>{/if}
               {#if item.excluded}<span class="pill">Hidden</span>{/if}
             </span>

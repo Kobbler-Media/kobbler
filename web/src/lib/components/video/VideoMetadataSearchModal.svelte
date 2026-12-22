@@ -163,15 +163,14 @@
         <div class="results-grid">
           {#each results as result, index (`${result.provider}:${result.external_id}`)}
             <button
-              class="result-card"
-              class:selected={mergeMode && selectedForMerge.includes(index)}
+              class={['result-card', { selected: mergeMode && selectedForMerge.includes(index) }]}
               type="button"
               onclick={() => (mergeMode ? toggleMergeSelection(index) : handleSelectSingle(result))}
             >
               {#if mergeMode}
-                <div class="merge-checkbox" class:checked={selectedForMerge.includes(index)}>
+                <div class={['merge-checkbox', { checked: selectedForMerge.includes(index) }]}>
                   {#if selectedForMerge.includes(index)}
-                    {@const priority = selectedForMerge.indexOf(index) + 1}
+                    {const priority = $derived(selectedForMerge.indexOf(index) + 1)}
                     <span class="priority-badge">{priority}</span>
                   {/if}
                 </div>
@@ -181,9 +180,9 @@
                 style={result.poster_url ? `background-image: url(${result.poster_url})` : ''}
               >
                 {#if !result.poster_url}
-                  <span class="material-icons-outlined no-poster"
-                    >{mode === 'movie' ? 'movie' : 'tv'}</span
-                  >
+                  <span class="material-icons-outlined no-poster">
+                    {mode === 'movie' ? 'movie' : 'tv'}
+                  </span>
                 {/if}
               </div>
               <div class="result-info">

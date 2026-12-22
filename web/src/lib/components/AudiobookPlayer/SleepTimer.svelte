@@ -46,8 +46,7 @@
 <div class="sleep-timer">
   <button
     type="button"
-    class="timer-btn"
-    class:active={isActive}
+    class={['timer-btn', { active: isActive }]}
     onclick={() => (showMenu = !showMenu)}
     title="Sleep timer"
   >
@@ -66,8 +65,7 @@
       {#each options as opt (opt.value)}
         <button
           type="button"
-          class="timer-option"
-          class:active={player.sleepTimerMode === opt.value}
+          class={['timer-option', { active: player.sleepTimerMode === opt.value }]}
           onclick={() => handleSelect(opt.value)}
         >
           {opt.label}

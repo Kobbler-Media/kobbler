@@ -47,7 +47,7 @@
       </span>
     {/if}
     {#if statusBadge}
-      {@const chip = movieStatusChip(statusBadge.class)}
+      {const chip = $derived(movieStatusChip(statusBadge.class))}
       <span class="chip-pos">
         <IconChip icon={chip.icon} label={chip.label} color={chip.color} />
       </span>

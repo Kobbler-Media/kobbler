@@ -102,11 +102,11 @@
 				<p class="para">
 					{#each p.pieces as piece, i (i)}
 						{#if piece.line}
-							{@const who = piece.line.character_id ? byId.get(piece.line.character_id) : undefined}
+							{const who = $derived(
+								piece.line.character_id ? byId.get(piece.line.character_id) : undefined
+							)}
 							<span
-								class="quote"
-								class:focus={isFocus(piece.line)}
-								class:narrated={!who}
+								class={['quote', { focus: isFocus(piece.line), narrated: !who }]}
 								data-focus={isFocus(piece.line) || undefined}
 								style:--hue={who ? speakerHue(who.id) : null}
 								title={who?.name ?? (piece.line.not_speech ? 'Not speech' : 'Narration')}

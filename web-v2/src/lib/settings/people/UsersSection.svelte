@@ -46,7 +46,7 @@
 		</button>
 	{/snippet}
 	{#each sorted as u (u.id)}
-		{@const isMe = u.id === meId}
+		{const isMe = $derived(u.id === meId)}
 		<div class="row">
 			<Avatar name={userName(u)} src={u.avatar_url} size={36} />
 			<div class="text">
@@ -79,7 +79,7 @@
 	<PasswordDialog user={resetting} onClose={() => (resetting = null)} />
 {/if}
 {#if deleting}
-	{@const u = deleting}
+	{const u = $derived(deleting)}
 	<Confirm
 		title="Delete {userName(u)}?"
 		message="Their account, reading and watching progress, lists and devices are deleted. This cannot be undone."

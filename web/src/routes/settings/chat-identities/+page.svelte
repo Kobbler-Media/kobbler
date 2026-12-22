@@ -404,7 +404,7 @@
       {:else}
         <div class="list">
           {#each data.identities as identity (identity.id)}
-            <div class="row" class:editing={editingId === identity.id}>
+            <div class={['row', { editing: editingId === identity.id }]}>
               {#if editingId === identity.id}
                 <div class="form">
                   <label>
@@ -455,10 +455,14 @@
                   <div class="row-title">
                     {identityLabel(identity)}
                     <span
-                      class="badge"
-                      class:ok={identity.status === 'active'}
-                      class:warn={identity.status === 'awaiting_first_message'}
-                      class:off={identity.status === 'disabled'}
+                      class={[
+                        'badge',
+                        {
+                          ok: identity.status === 'active',
+                          warn: identity.status === 'awaiting_first_message',
+                          off: identity.status === 'disabled'
+                        }
+                      ]}
                     >
                       {statusLabel(identity)}
                     </span>

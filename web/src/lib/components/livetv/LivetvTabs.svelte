@@ -15,7 +15,7 @@
 
 <nav class="tabs">
   {#each tabs as tab (tab.id)}
-    <a href={tab.href} class="tab" class:active={tab.id === active}>{tab.label}</a>
+    <a href={tab.href} class={['tab', { active: tab.id === active }]}>{tab.label}</a>
   {/each}
 </nav>
 

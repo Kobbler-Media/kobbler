@@ -19,7 +19,7 @@
 	);
 </script>
 
-<nav class="sidebar" class:rail aria-label="Main">
+<nav class={['sidebar', { rail }]} aria-label="Main">
 	<a class="brand" href={link('/')} aria-label="kobbler home">
 		<img src={asset('brand.png')} alt="" width="34" height="34" />
 		<span class="label">kobbler</span>
@@ -30,8 +30,7 @@
 			<li>
 				<a
 					href={link(item.href)}
-					class="item"
-					class:active={active === item.href}
+					class={['item', { active: active === item.href }]}
 					aria-current={active === item.href ? 'page' : undefined}
 					title={rail ? item.label : undefined}
 				>
@@ -49,8 +48,7 @@
 			<li>
 				<a
 					href={link(item.href)}
-					class="item"
-					class:active={active === item.href}
+					class={['item', { active: active === item.href }]}
 					aria-current={active === item.href ? 'page' : undefined}
 					title={rail ? item.label : undefined}
 				>

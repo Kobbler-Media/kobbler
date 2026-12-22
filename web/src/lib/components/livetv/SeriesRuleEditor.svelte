@@ -78,7 +78,7 @@
             checked={value.channel_ids.includes(channel.id)}
             onchange={() => toggleChannel(channel.id)}
           />
-          <span class="channel-name" class:on={value.channel_ids.includes(channel.id)}>
+          <span class={['channel-name', { on: value.channel_ids.includes(channel.id) }]}>
             {channel.name}
           </span>
           <span class="lcn">{channel.lcn ? `ch${channel.lcn}` : channel.type_label}</span>
@@ -100,8 +100,7 @@
       {#each WEEKDAYS as label, day (label)}
         <button
           type="button"
-          class="chip"
-          class:on={value.weekdays.includes(day)}
+          class={['chip', { on: value.weekdays.includes(day) }]}
           onclick={() => toggleWeekday(day)}
         >
           {label}
@@ -131,22 +130,25 @@
     <div class="chips">
       <button
         type="button"
-        class="chip"
-        class:on={episodeMode === 'new'}
-        onclick={() => setEpisodeMode('new')}>New only</button
+        class={['chip', { on: episodeMode === 'new' }]}
+        onclick={() => setEpisodeMode('new')}
       >
+        New only
+      </button>
       <button
         type="button"
-        class="chip"
-        class:on={episodeMode === 'all'}
-        onclick={() => setEpisodeMode('all')}>All</button
+        class={['chip', { on: episodeMode === 'all' }]}
+        onclick={() => setEpisodeMode('all')}
       >
+        All
+      </button>
       <button
         type="button"
-        class="chip"
-        class:on={episodeMode === 'season'}
-        onclick={() => setEpisodeMode('season')}>From season…</button
+        class={['chip', { on: episodeMode === 'season' }]}
+        onclick={() => setEpisodeMode('season')}
       >
+        From season…
+      </button>
       {#if episodeMode === 'season'}
         <input
           class="num-input"
@@ -169,10 +171,11 @@
       {#each CLASH as option (option.id)}
         <button
           type="button"
-          class="chip"
-          class:on={value.on_clash === option.id}
-          onclick={() => patch({ on_clash: option.id })}>{option.label}</button
+          class={['chip', { on: value.on_clash === option.id }]}
+          onclick={() => patch({ on_clash: option.id })}
         >
+          {option.label}
+        </button>
       {/each}
     </div>
     <span class="hint">
@@ -195,11 +198,11 @@
       <span class="to">most recent</span>
       <button
         type="button"
-        class="chip"
-        class:on={value.keep_until === 'watched'}
+        class={['chip', { on: value.keep_until === 'watched' }]}
         onclick={() => patch({ keep_until: value.keep_until === 'watched' ? null : 'watched' })}
-        >until watched</button
       >
+        until watched
+      </button>
     </div>
   </div>
 

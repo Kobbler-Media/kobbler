@@ -172,7 +172,7 @@
     {:else}
       <div class="token-list">
         {#each ingestTokens as token (token.id)}
-          <div class="token-row" class:revoked={token.revoked}>
+          <div class={['token-row', { revoked: token.revoked }]}>
             <div class="token-info">
               {#if editingTokenId === token.id}
                 <input

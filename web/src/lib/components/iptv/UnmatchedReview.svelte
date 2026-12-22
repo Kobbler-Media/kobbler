@@ -71,7 +71,7 @@
 {:else}
   <div class="unmatched-list">
     {#each sources as source (source.id)}
-      <div class="unmatched-item" class:busy={busyIds.has(source.id)}>
+      <div class={['unmatched-item', { busy: busyIds.has(source.id) }]}>
         <div class="source-info">
           <span class="source-name">{source.name ?? 'Unnamed source'}</span>
           {#if source.language}

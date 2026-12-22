@@ -25,12 +25,10 @@
 
 <!-- The circle is the control; this only widens its target once something is ticked. -->
 <div
-	class="cell"
-	class:selectable={!!ontoggle}
-	class:checked
-	use:longpress={() => {
+	class={['cell', { selectable: !!ontoggle, checked }]}
+	{@attach longpress(() => {
 		if (!active) ontoggle?.(false);
-	}}
+	})}
 	onclickcapture={(e) => {
 		if (!active || (e.target as HTMLElement).closest('[role=checkbox]')) return;
 		e.preventDefault();

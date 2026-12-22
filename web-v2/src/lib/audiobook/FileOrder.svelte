@@ -94,12 +94,11 @@
 	</p>
 {/if}
 
-<ul class="files" class:editing={!!draft} bind:this={list}>
+<ul class={['files', { editing: !!draft }]} bind:this={list}>
 	{#each shown as f, i (f.id)}
 		<li
 			data-id={f.id}
-			class:dragging={dragging === i}
-			class:over={over === i && dragging !== i}
+			class={{ dragging: dragging === i, over: over === i && dragging !== i }}
 			draggable={draft ? 'true' : undefined}
 			ondragstart={(e) => {
 				dragging = i;

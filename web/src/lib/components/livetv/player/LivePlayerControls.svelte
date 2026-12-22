@@ -104,8 +104,7 @@
 
   <button
     type="button"
-    class="pill panel"
-    class:active={panelOpen}
+    class={['pill panel', { active: panelOpen }]}
     onclick={onTogglePanel}
     aria-pressed={panelOpen}
     title="Browse channels without leaving the picture"

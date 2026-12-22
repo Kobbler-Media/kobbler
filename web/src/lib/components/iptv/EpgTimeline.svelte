@@ -53,9 +53,10 @@
 <div class="epg-timeline">
   {#each programs as program (program.id)}
     <button
-      class="program-block"
-      class:current={isCurrentProgram(program)}
-      class:past={isPastProgram(program)}
+      class={[
+        'program-block',
+        { current: isCurrentProgram(program), past: isPastProgram(program) }
+      ]}
       type="button"
       onclick={() => onselect?.(program)}
     >

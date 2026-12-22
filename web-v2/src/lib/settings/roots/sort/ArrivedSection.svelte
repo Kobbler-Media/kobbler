@@ -118,8 +118,8 @@
 	{#if list.length}
 		<ul class="list">
 			{#each list as g (g.primary_item_id)}
-				{@const b = primary(g)}
-				<li class:on={sel.includes(b.id)}>
+				{const b = $derived(primary(g))}
+				<li class={{ on: sel.includes(b.id) }}>
 					{#if !showRejected}<Tick
 							on={sel.includes(b.id)}
 							label="Select {displayTitle(b)}"
@@ -225,7 +225,7 @@
 {/if}
 
 {#if approving}
-	{@const items = approving}
+	{const items = $derived(approving)}
 	<ApproveDialog
 		title={items.length === 1 ? displayTitle(items[0]) : plural(items.length, 'book')}
 		onClose={() => (approving = null)}

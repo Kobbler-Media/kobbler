@@ -41,7 +41,7 @@
 
 {#snippet body()}
 	{#if isLink(row)}
-		<span class="thumb" class:round={row.round} class:logo={row.logo}>
+		<span class={['thumb', { round: row.round, logo: row.logo }]}>
 			<Art
 				src={row.thumb}
 				alt=""
@@ -56,7 +56,7 @@
 		</span>
 		{#if showKind}<span class="kind">{row.kind}</span>{/if}
 		{#if status}
-			<span class="status" class:wanted={status === 'wanted'}>
+			<span class={['status', { wanted: status === 'wanted' }]}>
 				{#if status === 'library'}<Check size={14} strokeWidth={2.6} /> In library
 				{:else}<BookmarkIcon size={13} strokeWidth={2.4} /> Wanted{/if}
 			</span>
@@ -69,7 +69,7 @@
 {/snippet}
 
 {#if isLink(row)}
-	<div class="line" class:sel={selected} role="presentation" onpointermove={onpoint}>
+	<div class={['line', { sel: selected }]} role="presentation" onpointermove={onpoint}>
 		<a
 			{id}
 			class="row"
@@ -99,9 +99,7 @@
 {:else}
 	<button
 		{id}
-		class="row action"
-		class:tile
-		class:sel={selected}
+		class={['row action', { tile, sel: selected }]}
 		role="option"
 		aria-selected={selected}
 		tabindex="-1"

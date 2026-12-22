@@ -129,8 +129,8 @@
 			{#if g.rows.length === 0}<p class="muted">No chapters in this file.</p>{/if}
 			<ol>
 				{#each g.rows as d, i (d.key)}
-					{@const err = problem(d)}
-					<li class:bad={!!err}>
+					{const err = $derived(problem(d))}
+					<li class={{ bad: !!err }}>
 						<span class="n">{i + 1}</span>
 						<input
 							class="input title"

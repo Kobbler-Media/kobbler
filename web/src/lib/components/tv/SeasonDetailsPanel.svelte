@@ -93,8 +93,7 @@
       <div class="panel-section-actions">
         {#if onBulkWatchToggle}
           <button
-            class="panel-icon-btn"
-            class:watched={allWatched}
+            class={['panel-icon-btn', { watched: allWatched }]}
             type="button"
             title={allWatched ? 'Mark unwatched' : 'Mark watched'}
             onclick={() => onBulkWatchToggle!(!allWatched)}
@@ -123,22 +122,22 @@
     </div>
     <div class="episodes-list">
       {#each sortedEpisodes as episode (episode.id)}
-        {@const status = getWantStatusDisplay(episode.is_in_library, episode.want_status)}
+        {const status = $derived(getWantStatusDisplay(episode.is_in_library, episode.want_status))}
         <button class="episode-item" type="button" onclick={() => onEpisodeClick?.(episode.id)}>
           <div class="episode-number">{episode.episode_sort_order}</div>
           <div class="episode-info">
-            <span class="episode-title"
-              >{episode.title || `Episode ${episode.episode_sort_order}`}</span
-            >
+            <span class="episode-title">
+              {episode.title || `Episode ${episode.episode_sort_order}`}
+            </span>
             {#if episode.air_date}
               <span class="episode-date">{episode.air_date}</span>
             {/if}
           </div>
           <div class="episode-status">
             {#if status}
-              <span class="material-icons-outlined status-icon {status.cssClass}"
-                >{status.icon}</span
-              >
+              <span class="material-icons-outlined status-icon {status.cssClass}">
+                {status.icon}
+              </span>
             {/if}
           </div>
         </button>

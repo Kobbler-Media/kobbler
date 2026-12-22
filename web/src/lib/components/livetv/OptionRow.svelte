@@ -15,14 +15,13 @@
 
 <button
   type="button"
-  class="option"
-  class:selected
+  class={['option', { selected }]}
   role="radio"
   aria-checked={selected}
   {disabled}
   onclick={onSelect}
 >
-  <span class="radio" class:on={selected}></span>
+  <span class={['radio', { on: selected }]}></span>
   <span class="label">{label}</span>
   {#if isDefault}
     <span class="default-chip">DEFAULT</span>

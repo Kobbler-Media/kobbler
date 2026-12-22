@@ -133,8 +133,8 @@
 		</h2>
 	{/each}
 	{#each cells as c (c.section + c.index)}
-		{@const row = rowOf(c.section, c.index)}
-		{@const key = c.section + c.index}
+		{const row = $derived(rowOf(c.section, c.index))}
+		{const key = $derived(c.section + c.index)}
 		<div
 			class="cell"
 			style:height="{layout.rowH}px"

@@ -518,9 +518,9 @@
     <!-- Toolbar -->
     <div class="editor-toolbar">
       <div class="toolbar-left">
-        <span class="chapter-count"
-          >{chapters.length} chapter{chapters.length !== 1 ? 's' : ''}</span
-        >
+        <span class="chapter-count">
+          {chapters.length} chapter{chapters.length !== 1 ? 's' : ''}
+        </span>
         {#if totalDuration > 0}
           <span class="total-duration">{formatTime(totalDuration)}</span>
         {/if}
@@ -528,39 +528,36 @@
       <div class="toolbar-actions">
         <button
           type="button"
-          class="tool-btn"
-          class:active={probing}
+          class={['tool-btn', { active: probing }]}
           title={probing ? 'Probing...' : 'Re-probe metadata & embedded chapters'}
           disabled={probing}
           onclick={handleProbe}
         >
-          <span class="material-icons-outlined" class:spin={probing}
-            >{probing ? 'sync' : 'hearing'}</span
-          >
+          <span class={['material-icons-outlined', { spin: probing }]}>
+            {probing ? 'sync' : 'hearing'}
+          </span>
         </button>
         <button
           type="button"
-          class="tool-btn"
-          class:active={detecting}
+          class={['tool-btn', { active: detecting }]}
           title={detecting ? 'Detecting...' : 'Detect chapters (silence analysis)'}
           disabled={detecting}
           onclick={handleDetect}
         >
-          <span class="material-icons-outlined" class:spin={detecting}
-            >{detecting ? 'sync' : 'graphic_eq'}</span
-          >
+          <span class={['material-icons-outlined', { spin: detecting }]}>
+            {detecting ? 'sync' : 'graphic_eq'}
+          </span>
         </button>
         <button
           type="button"
-          class="tool-btn"
-          class:active={detectingText}
+          class={['tool-btn', { active: detectingText }]}
           title={detectingText ? 'Detecting...' : 'Detect chapters (text cues from transcript)'}
           disabled={detectingText}
           onclick={handleDetectText}
         >
-          <span class="material-icons-outlined" class:spin={detectingText}
-            >{detectingText ? 'sync' : 'text_fields'}</span
-          >
+          <span class={['material-icons-outlined', { spin: detectingText }]}>
+            {detectingText ? 'sync' : 'text_fields'}
+          </span>
         </button>
         <button
           type="button"
@@ -569,14 +566,13 @@
           disabled={generating}
           onclick={() => handleGenerate(chapters.length > 0)}
         >
-          <span class="material-icons-outlined" class:spin={generating}
-            >{generating ? 'sync' : 'auto_fix_high'}</span
-          >
+          <span class={['material-icons-outlined', { spin: generating }]}>
+            {generating ? 'sync' : 'auto_fix_high'}
+          </span>
         </button>
         <button
           type="button"
-          class="tool-btn"
-          class:active={showAsinInput}
+          class={['tool-btn', { active: showAsinInput }]}
           title="Fetch from Audnexus by ASIN"
           onclick={() => (showAsinInput = !showAsinInput)}
         >
@@ -616,25 +612,24 @@
         </div>
       {:else}
         {#each fileGroups as group (group.fileId)}
-          <div class="file-header" class:multi={isMultiFile}>
+          <div class={['file-header', { multi: isMultiFile }]}>
             {#if isMultiFile}
               <span class="material-icons-outlined file-icon">audio_file</span>
               <span class="file-name">{group.fileName}</span>
             {/if}
             <button
               type="button"
-              class="player-toggle"
-              class:active={expandedPlayers.has(group.fileId)}
+              class={['player-toggle', { active: expandedPlayers.has(group.fileId) }]}
               title={expandedPlayers.has(group.fileId) ? 'Hide player' : 'Show player'}
               onclick={() => togglePlayer(group.fileId)}
             >
-              <span class="material-icons-outlined"
-                >{expandedPlayers.has(group.fileId) ? 'graphic_eq' : 'play_circle'}</span
-              >
+              <span class="material-icons-outlined">
+                {expandedPlayers.has(group.fileId) ? 'graphic_eq' : 'play_circle'}
+              </span>
             </button>
           </div>
           {#if expandedPlayers.has(group.fileId)}
-            {@const fid = group.fileId}
+            {const fid = $derived(group.fileId)}
             <ChapterEditorPlayer
               {bookId}
               fileId={fid}
@@ -651,9 +646,10 @@
           {/if}
           {#each group.chapters as chapter, i (chapter.id)}
             <div
-              class="chapter-row"
-              class:dirty={chapter.dirty}
-              class:drag-over={dragOverId === chapter.id}
+              class={[
+                'chapter-row',
+                { dirty: chapter.dirty, 'drag-over': dragOverId === chapter.id }
+              ]}
               draggable="true"
               role="listitem"
               ondragstart={() => handleDragStart(chapter)}
@@ -683,8 +679,7 @@
               />
               <input
                 type="text"
-                class="row-time"
-                class:time-error={chapter.startError}
+                class={['row-time', { 'time-error': chapter.startError }]}
                 title="Start time (H:MM:SS or M:SS)"
                 value={formatTime(chapter.start_seconds)}
                 onchange={(e) => updateStart(chapter, e.currentTarget.value)}
@@ -692,8 +687,7 @@
               <span class="row-dash">&ndash;</span>
               <input
                 type="text"
-                class="row-time"
-                class:time-error={chapter.endError}
+                class={['row-time', { 'time-error': chapter.endError }]}
                 title="End time (H:MM:SS or M:SS)"
                 value={formatTime(chapter.end_seconds)}
                 onchange={(e) => updateEnd(chapter, e.currentTarget.value)}

@@ -71,8 +71,7 @@
   {#if open}
     <div class="panel-menu">
       <button
-        class="panel-item"
-        class:active={tracks.every((t) => !t.active)}
+        class={['panel-item', { active: tracks.every((t) => !t.active) }]}
         type="button"
         onclick={() => select(null)}
       >
@@ -86,8 +85,7 @@
 
       {#each tracks as track (track.id)}
         <button
-          class="panel-item"
-          class:active={track.active}
+          class={['panel-item', { active: track.active }]}
           type="button"
           onclick={() => select(track.id)}
         >

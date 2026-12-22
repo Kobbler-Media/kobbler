@@ -168,7 +168,7 @@
 	style:grid-auto-rows="{Math.max(0, grid.rowH - gap)}px"
 >
 	{#each { length: drawn[1] - drawn[0] } as _, n (items[drawn[0] + n]?.id ?? `ghost${n}`)}
-		{@const i = drawn[0] + n}
+		{const i = $derived(drawn[0] + n)}
 		<li style:grid-column-start={i === 0 && skip ? skip + 1 : undefined}>
 			{#if items[i]}{@render cell(items[i])}{:else}<span class="ghost"></span>{/if}
 		</li>

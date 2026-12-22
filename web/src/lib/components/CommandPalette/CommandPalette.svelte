@@ -27,7 +27,7 @@
   import { commands as commandRegistry } from './registry';
   import CommandResults from './CommandResults.svelte';
   import { useSearchSuggestions } from '#lib/composables/useSearchSuggestions.svelte.js';
-  import { ghostText } from '#lib/actions/ghostText.js';
+  import { ghostText } from '#lib/attachments/ghostText.svelte.js';
   import ChatResults from './ChatResults.svelte';
   import {
     getChatState,
@@ -480,10 +480,10 @@
           value={ui.commandPaletteQuery}
           oninput={handleInput}
           onkeydown={handleKeydown}
-          use:ghostText={{
+          {@attach ghostText(() => ({
             suggestion: suggestions.open ? suggestions.items[0]?.title : undefined,
             onaccept: acceptSuggestion
-          }}
+          }))}
           autocomplete="off"
           spellcheck="false"
         />

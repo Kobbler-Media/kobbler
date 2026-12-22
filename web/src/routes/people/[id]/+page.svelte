@@ -439,22 +439,22 @@
                 {#each [{ value: 'all', label: 'All' }, { value: 'cast', label: 'Cast' }, { value: 'crew', label: 'Crew' }] as tab (tab.value)}
                   <button
                     type="button"
-                    class="filter-chip"
-                    class:active={creditTypeFilter === tab.value}
+                    class={['filter-chip', { active: creditTypeFilter === tab.value }]}
                     onclick={() => (creditTypeFilter = tab.value as 'all' | 'cast' | 'crew')}
-                    >{tab.label}</button
                   >
+                    {tab.label}
+                  </button>
                 {/each}
               </div>
               <div class="filter-group">
                 {#each [{ value: 'all', label: 'All' }, { value: 'movie', label: 'Movies' }, { value: 'tv', label: 'TV' }] as tab (tab.value)}
                   <button
                     type="button"
-                    class="filter-chip"
-                    class:active={mediaTypeFilter === tab.value}
+                    class={['filter-chip', { active: mediaTypeFilter === tab.value }]}
                     onclick={() => (mediaTypeFilter = tab.value as 'all' | 'movie' | 'tv')}
-                    >{tab.label}</button
                   >
+                    {tab.label}
+                  </button>
                 {/each}
               </div>
             </div>
@@ -472,15 +472,21 @@
           {:else}
             <div class="credit-list">
               {#each filteredCredits as credit (creditKey(credit))}
-                {@const isWanting = wantingCredits.has(creditKey(credit))}
-                {@const isDismissing = dismissingCredits.has(creditKey(credit))}
-                {@const badge = credit.in_library ? getWantStatusBadge(credit.want_status) : null}
+                {const isWanting = $derived(wantingCredits.has(creditKey(credit)))}
+                {const isDismissing = $derived(dismissingCredits.has(creditKey(credit)))}
+                {const badge = $derived(
+                  credit.in_library ? getWantStatusBadge(credit.want_status) : null
+                )}
                 <!-- svelte-ignore a11y_no_noninteractive_tabindex -->
                 <div
-                  class="credit-item"
-                  class:in-library={credit.in_library}
-                  class:dismissed={credit.dismissed}
-                  class:clickable={!!credit.library_id}
+                  class={[
+                    'credit-item',
+                    {
+                      'in-library': credit.in_library,
+                      dismissed: credit.dismissed,
+                      clickable: !!credit.library_id
+                    }
+                  ]}
                   role={credit.library_id ? 'button' : undefined}
                   tabindex={credit.library_id ? 0 : undefined}
                   onclick={() => handleCreditClick(credit)}
@@ -582,8 +588,10 @@
               type="button"
               class="show-dismissed-toggle"
               onclick={() => (showDismissed = !showDismissed)}
-              >{showDismissed ? 'Hide' : 'Show'} {dismissedCount} dismissed</button
             >
+              {showDismissed ? 'Hide' : 'Show'}
+              {dismissedCount} dismissed
+            </button>
           {/if}
         </div>
       </div>
@@ -617,12 +625,11 @@
 
           {#if authState.canManageContent}
             <div class="auto-want-row">
-              <div class="segmented-toggle" class:disabled={updatingAutoWant}>
+              <div class={['segmented-toggle', { disabled: updatingAutoWant }]}>
                 {#each PERSON_WANT_OPTIONS as mode (mode.value)}
                   <button
                     type="button"
-                    class="segment"
-                    class:active={effectiveAutoWantMode === mode.value}
+                    class={['segment', { active: effectiveAutoWantMode === mode.value }]}
                     disabled={updatingAutoWant}
                     onclick={() => handleAutoWantModeChange(mode.value)}
                   >

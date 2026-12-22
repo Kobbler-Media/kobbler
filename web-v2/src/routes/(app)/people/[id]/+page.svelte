@@ -119,7 +119,7 @@
 				)}
 			</p>
 			{#if p.bio}
-				<p class="bio" class:open={bioOpen}>{p.bio}</p>
+				<p class={['bio', { open: bioOpen }]}>{p.bio}</p>
 				{#if p.bio.length > 360}<button class="more-link" onclick={() => (bioOpen = !bioOpen)}>
 						{bioOpen ? 'Less' : 'More'}
 					</button>{/if}

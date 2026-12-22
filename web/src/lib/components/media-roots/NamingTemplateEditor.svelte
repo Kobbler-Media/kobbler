@@ -256,7 +256,7 @@
     {/if}
   </div>
 
-  <div class="textarea-wrap" class:is-default={isUsingDefault}>
+  <div class={['textarea-wrap', { 'is-default': isUsingDefault }]}>
     <textarea
       bind:this={textareaEl}
       class="template-input"

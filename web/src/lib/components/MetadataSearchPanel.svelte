@@ -60,24 +60,21 @@
   {#if !restrictedMode}
     <div class="mode-toggle">
       <button
-        class="mode-btn"
-        class:active={searchMode === 'book'}
+        class={['mode-btn', { active: searchMode === 'book' }]}
         type="button"
         onclick={() => switchMode('book')}
       >
         Book
       </button>
       <button
-        class="mode-btn"
-        class:active={searchMode === 'series'}
+        class={['mode-btn', { active: searchMode === 'series' }]}
         type="button"
         onclick={() => switchMode('series')}
       >
         Series
       </button>
       <button
-        class="mode-btn"
-        class:active={searchMode === 'author'}
+        class={['mode-btn', { active: searchMode === 'author' }]}
         type="button"
         onclick={() => switchMode('author')}
       >

@@ -23,10 +23,7 @@
 
 <button
   type="button"
-  class="programme"
-  class:live
-  class:selected
-  class:narrow
+  class={['programme', { live, selected, narrow }]}
   style:left="{left}px"
   style:width="{Math.max(width - 2, 4)}px"
   title={entry.title}

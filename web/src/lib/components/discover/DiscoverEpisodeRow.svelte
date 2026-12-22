@@ -45,9 +45,9 @@
         disabled={wanting}
         onclick={onWant}
       >
-        <span class="material-icons-outlined"
-          >{wanting ? 'hourglass_empty' : 'add_circle_outline'}</span
-        >
+        <span class="material-icons-outlined">
+          {wanting ? 'hourglass_empty' : 'add_circle_outline'}
+        </span>
       </button>
     {/if}
   </div>

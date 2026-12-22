@@ -144,8 +144,8 @@
       </p>
 
       {#each providers as provider (provider.provider_type)}
-        {@const info = getProviderInfo(provider.provider_type)}
-        <div class="provider-card" class:disabled={!provider.enabled}>
+        {const info = $derived(getProviderInfo(provider.provider_type))}
+        <div class={['provider-card', { disabled: !provider.enabled }]}>
           {#if editingProvider === provider.provider_type}
             <div class="provider-edit-form">
               <div class="provider-edit-header">
@@ -177,9 +177,9 @@
                   {#if info.website}
                     <span class="field-hint">
                       Get your API key from
-                      <a href="https://{info.website}/account/api" target="_blank" rel="noopener"
-                        >{info.website}/account/api</a
-                      >
+                      <a href="https://{info.website}/account/api" target="_blank" rel="noopener">
+                        {info.website}/account/api
+                      </a>
                     </span>
                   {/if}
                 </label>
@@ -219,7 +219,7 @@
                   {#if provider.has_api_key}
                     <span class="config-badge">API Key Set</span>
                   {/if}
-                  <span class="status-badge" class:enabled={provider.enabled}>
+                  <span class={['status-badge', { enabled: provider.enabled }]}>
                     {provider.enabled ? 'Enabled' : 'Disabled'}
                   </span>
                 </div>

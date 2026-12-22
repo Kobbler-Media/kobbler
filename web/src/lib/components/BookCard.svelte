@@ -52,7 +52,7 @@
 >
   {#snippet posterOverlay()}
     {#if statusBadge}
-      {@const chip = statusChip(statusBadge.class)}
+      {const chip = $derived(statusChip(statusBadge.class))}
       <span class="chip-pos">
         <IconChip icon={chip.icon} label={chip.label} color={chip.color} />
       </span>

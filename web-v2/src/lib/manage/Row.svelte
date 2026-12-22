@@ -29,7 +29,7 @@
 	} = $props();
 </script>
 
-<li class="row {tone ?? ''}" class:no-art={noArt}>
+<li class={['row', tone ?? '', { 'no-art': noArt }]}>
 	{#if !noArt}
 		<span class="thumb" style:aspect-ratio={artRatio}><Art src={art} alt="" seed={title} /></span>
 	{/if}

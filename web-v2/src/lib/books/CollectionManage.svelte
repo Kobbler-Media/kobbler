@@ -198,7 +198,7 @@
 {/if}
 
 {#if mergeTarget}
-	{@const t = mergeTarget}
+	{const t = $derived(mergeTarget)}
 	<Confirm
 		title="Merge into {t.name}?"
 		message="Every book of {entity.name} moves to {t.name}, and {entity.name} is deleted. This can't be undone."

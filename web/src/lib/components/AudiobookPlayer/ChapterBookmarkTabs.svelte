@@ -19,13 +19,12 @@
   let expanded = $state(untrack(() => defaultExpanded));
 </script>
 
-<div class="cb-tabs" class:expanded>
+<div class={['cb-tabs', { expanded }]}>
   <div class="cb-header">
     <div class="cb-tab-row">
       <button
         type="button"
-        class="cb-tab"
-        class:active={tab === 'chapters'}
+        class={['cb-tab', { active: tab === 'chapters' }]}
         onclick={() => {
           if (tab === 'chapters' && expanded) {
             expanded = false;
@@ -40,8 +39,7 @@
       </button>
       <button
         type="button"
-        class="cb-tab"
-        class:active={tab === 'bookmarks'}
+        class={['cb-tab', { active: tab === 'bookmarks' }]}
         onclick={() => {
           if (tab === 'bookmarks' && expanded) {
             expanded = false;

@@ -206,7 +206,10 @@
 >
 	<header
 		class="bar"
-		use:roving={{ selector: '.bar > .side > button, .bar > .side > a', orientation: 'horizontal' }}
+		{@attach roving({
+			selector: '.bar > .side > button, .bar > .side > a',
+			orientation: 'horizontal'
+		})}
 	>
 		<div class="side">
 			<a class="tb" href={bookHref} aria-label="Close reader"><X size={22} /></a>

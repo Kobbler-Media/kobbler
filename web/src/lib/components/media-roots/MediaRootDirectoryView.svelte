@@ -171,12 +171,12 @@
 
 {#snippet dirEntries(entries: DirectoryEntry[], depth: number)}
   {#each entries as entry (entry.path)}
-    {@const state = getState(entry.path)}
-    {@const expanded = state?.expanded ?? false}
+    {const state = $derived(getState(entry.path))}
+    {const expanded = $derived(state?.expanded ?? false)}
     <div class="dir-entry">
       <div class="dir-summary-row" style="padding-left: {depth * 16 + 8}px">
         <button class="dir-summary" onclick={() => toggleDir(entry.path)} type="button">
-          <span class="dir-chevron" class:expanded></span>
+          <span class={['dir-chevron', { expanded }]}></span>
           <span class="material-icons-outlined dir-icon">folder</span>
           <span class="dir-name">{entry.name}</span>
           <span class="dir-status-badges">
@@ -265,7 +265,7 @@
   {#if topLoading}
     <div class="empty">Loading directories...</div>
   {:else}
-    {@const rootState = getState('')}
+    {const rootState = $derived(getState(''))}
     {#if rootState}
       {#each rootState.files as file (file.id)}
         <div style="padding-left: 8px">

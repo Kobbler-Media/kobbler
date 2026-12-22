@@ -69,7 +69,7 @@
 							{d.device_type === 'kobo' ? 'Kobo' : d.device_type === 'kindle' ? 'Kindle' : 'Reader'}
 						</span>
 					</label>
-					{#if on(d)}<span class="state" class:ok={synced}>
+					{#if on(d)}<span class={['state', { ok: synced }]}>
 							{synced ? 'Synced' : 'Waiting to sync'}
 						</span>{/if}
 				</li>

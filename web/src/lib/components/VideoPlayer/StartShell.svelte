@@ -27,7 +27,7 @@
   );
 </script>
 
-<div class="start-shell" class:has-art={!!artUrl}>
+<div class={['start-shell', { 'has-art': !!artUrl }]}>
   {#if artUrl}
     <div class="art" style="background-image: url({artUrl})"></div>
   {/if}
@@ -35,7 +35,7 @@
     {#if caching}
       <h2 class="heading">Preparing stream</h2>
       {#if title}<p class="sub">{title}</p>{/if}
-      <div class="bar" class:indeterminate={percent === 0}>
+      <div class={['bar', { indeterminate: percent === 0 }]}>
         <div class="fill" style="width: {percent === 0 ? 30 : percent}%"></div>
       </div>
       <p class="note">{cachingLine}</p>

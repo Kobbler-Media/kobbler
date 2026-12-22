@@ -27,16 +27,14 @@
     const mutate = new MutationObserver(mark);
     mutate.observe(node, { childList: true, subtree: true, characterData: true });
     mark();
-    return {
-      destroy() {
-        resize.disconnect();
-        mutate.disconnect();
-      }
+    return () => {
+      resize.disconnect();
+      mutate.disconnect();
     };
   }
 </script>
 
-<span class="meta-line" use:markLineEnds>
+<span class="meta-line" {@attach markLineEnds}>
   {#each shown as item, i (i)}<span>{item}</span>{/each}{@render children?.()}
 </span>
 

@@ -26,7 +26,7 @@
 
 <div class="list">
 	{#each visible as sc (sc.key)}
-		{@const open = sc.lines.filter((l) => !answers.has(lineKey(l))).length}
+		{const open = $derived(sc.lines.filter((l) => !answers.has(lineKey(l))).length)}
 		<section class="scene">
 			<div class="head">
 				<h3>{sc.title}</h3>

@@ -26,9 +26,10 @@
     <h2>{character.name}</h2>
     {#if label}<span class="badge">{label}</span>{/if}
     {#if !character.narrator}
-      <span class="count"
-        >{character.line_count} {character.line_count === 1 ? 'line' : 'lines'}</span
-      >
+      <span class="count">
+        {character.line_count}
+        {character.line_count === 1 ? 'line' : 'lines'}
+      </span>
     {/if}
     <span class="spacer"></span>
     {@render actions?.()}

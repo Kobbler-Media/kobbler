@@ -128,32 +128,28 @@
   <div class="toolbar-left">
     <div class="view-controls">
       <button
-        class="view-tab"
-        class:active={browseFilter === 'recent'}
+        class={['view-tab', { active: browseFilter === 'recent' }]}
         type="button"
         onclick={() => setFilter('recent')}
       >
         Recent
       </button>
       <button
-        class="view-tab"
-        class:active={browseFilter === 'all'}
+        class={['view-tab', { active: browseFilter === 'all' }]}
         type="button"
         onclick={() => setFilter('all')}
       >
         All
       </button>
       <button
-        class="view-tab"
-        class:active={browseFilter === 'pending'}
+        class={['view-tab', { active: browseFilter === 'pending' }]}
         type="button"
         onclick={() => setFilter('pending')}
       >
         Pending
       </button>
       <button
-        class="view-tab"
-        class:active={browseFilter === 'synced'}
+        class={['view-tab', { active: browseFilter === 'synced' }]}
         type="button"
         onclick={() => setFilter('synced')}
       >
@@ -163,24 +159,21 @@
 
     <div class="ownership-toggle">
       <button
-        class="ownership-btn"
-        class:active={ownershipFilter === 'all'}
+        class={['ownership-btn', { active: ownershipFilter === 'all' }]}
         type="button"
         onclick={() => setOwnership('all')}
       >
         All
       </button>
       <button
-        class="ownership-btn"
-        class:active={ownershipFilter === 'owned'}
+        class={['ownership-btn', { active: ownershipFilter === 'owned' }]}
         type="button"
         onclick={() => setOwnership('owned')}
       >
         Owned
       </button>
       <button
-        class="ownership-btn"
-        class:active={ownershipFilter === 'wanted'}
+        class={['ownership-btn', { active: ownershipFilter === 'wanted' }]}
         type="button"
         onclick={() => setOwnership('wanted')}
       >
@@ -188,8 +181,7 @@
       </button>
       {#if hasOrphanedBooks}
         <button
-          class="ownership-btn"
-          class:active={ownershipFilter === 'orphaned'}
+          class={['ownership-btn', { active: ownershipFilter === 'orphaned' }]}
           type="button"
           onclick={() => setOwnership('orphaned')}
         >
@@ -256,8 +248,7 @@
     </button>
 
     <button
-      class:active={multiSelect}
-      class="icon-btn"
+      class={['icon-btn', { active: multiSelect }]}
       type="button"
       aria-label="Toggle multi-select"
       title="Toggle multi-select"
@@ -326,7 +317,7 @@
       {onLoadMore}
       {onLoadPrevious}
     >
-      <section class="library-grid" class:large={viewSize === 'large'}>
+      <section class={['library-grid', { large: viewSize === 'large' }]}>
         {#each books as book (book.id)}
           <BookCard {book} selected={selected.has(book.id)} {showStorage} onSelect={onToggleBook} />
         {/each}
@@ -336,7 +327,7 @@
 
   <!-- Alpha Jump Bar (fixed right edge) -->
   {#if browseFilter === 'all' && storageSort === null}
-    {@const availableSet = new Set(availableLetters)}
+    {const availableSet = $derived(new Set(availableLetters))}
     <aside class="alpha-jump">
       <button type="button" class="alpha-btn" onclick={() => handleLetterClick(null)}>*</button>
       {#each ALPHABET as letter (letter)}

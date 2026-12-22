@@ -176,8 +176,8 @@
 			<div class="list">
 				<Rows label="{tab} downloads">
 					{#each shown as d (d.id)}
-						{@const sp = statusPill(d)}
-						{@const target = rejectTarget(d)}
+						{const sp = $derived(statusPill(d))}
+						{const target = $derived(rejectTarget(d))}
 						<Row
 							title={title(d)}
 							href={mediaHref(d)}
@@ -291,7 +291,7 @@
 										</button>
 									{/if}
 									{#if d.media}
-										{@const href = mediaHref(d)}
+										{const href = $derived(mediaHref(d))}
 										{#if href}<a role="menuitem" {href}>Open {title(d)}</a>{/if}
 									{/if}
 								</MoreMenu>
@@ -306,7 +306,7 @@
 </div>
 
 {#if confirm}
-	{@const c = confirm}
+	{const c = $derived(confirm)}
 	<Confirm
 		title={c.title}
 		message={c.message}

@@ -212,7 +212,7 @@
 {/if}
 
 {#if moving}
-	{@const f = moving}
+	{const f = $derived(moving)}
 	<MoveToTitle
 		title="Move this file to another movie"
 		hint="Use this when a file was matched to the wrong movie."
@@ -230,7 +230,7 @@
 {/if}
 
 {#if deleting}
-	{@const f = deleting}
+	{const f = $derived(deleting)}
 	<Confirm
 		title="Delete this file?"
 		message={`${f.file_path} will be deleted from disk. This can't be undone.`}

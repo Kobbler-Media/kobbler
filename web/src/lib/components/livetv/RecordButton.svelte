@@ -20,9 +20,7 @@
 
 <button
   type="button"
-  class="record-btn"
-  class:recording
-  class:overlay={variant === 'overlay'}
+  class={['record-btn', { recording, overlay: variant === 'overlay' }]}
   disabled={disabled || busy}
   {title}
   {onclick}

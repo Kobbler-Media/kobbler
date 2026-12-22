@@ -277,9 +277,9 @@
         <div class="action-footer">
           <div class="spacer"></div>
 
-          <button type="button" class="btn btn-sec" onclick={handleEditCancel} disabled={saving}
-            >Cancel</button
-          >
+          <button type="button" class="btn btn-sec" onclick={handleEditCancel} disabled={saving}>
+            Cancel
+          </button>
 
           <button
             type="button"
@@ -328,9 +328,9 @@
 {:else}
   <div class="error-container">
     <p>Item not found</p>
-    <button class="btn btn-sec" type="button" onclick={() => goto('/ingest-queue')}
-      >Back to Ingest Queue</button
-    >
+    <button class="btn btn-sec" type="button" onclick={() => goto('/ingest-queue')}>
+      Back to Ingest Queue
+    </button>
   </div>
 {/if}
 

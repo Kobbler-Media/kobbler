@@ -102,8 +102,8 @@
 	{/if}
 	<ul class="list">
 		{#each roots as r (r.id)}
-			{@const st = rootStatus(r)}
-			<li class="root" class:off={!r.enabled}>
+			{const st = $derived(rootStatus(r))}
+			<li class={['root', { off: !r.enabled }]}>
 				<a class="main" href={route('/settings/library/roots/[id]', { id: r.id })}>
 					<span class="name">
 						{r.name}
@@ -164,7 +164,7 @@
 {#if adding}<AddRootDialog onclose={() => (adding = false)} />{/if}
 
 {#if deleting}
-	{@const r = deleting}
+	{const r = $derived(deleting)}
 	<Confirm
 		title="Remove {r.name}?"
 		message="All {r.media_type === 'tv'

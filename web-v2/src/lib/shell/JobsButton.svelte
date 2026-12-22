@@ -12,8 +12,7 @@
 {#if auth.canManage && (n || open)}
 	<div class="jobs">
 		<button
-			class="icon-btn ringed"
-			class:busy={n > 0}
+			class={['icon-btn ringed', { busy: n > 0 }]}
 			aria-haspopup="dialog"
 			aria-expanded={open}
 			aria-label="{n} {n === 1 ? 'job' : 'jobs'} running or waiting"

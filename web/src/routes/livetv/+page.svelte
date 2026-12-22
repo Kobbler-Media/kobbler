@@ -351,7 +351,7 @@
     />
 
     {#if selected}
-      {@const chosen = selected}
+      {const chosen = $derived(selected)}
       <div bind:this={detailEl}>
         <ProgrammeDetail
           entry={chosen.entry}

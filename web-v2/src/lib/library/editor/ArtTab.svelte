@@ -53,7 +53,7 @@
 <div class="art">
 	<div class="slots" role="radiogroup" aria-label="Artwork">
 		{#each slots as s (s.key)}
-			{@const url = form[s.key] as string | null}
+			{const url = $derived(form[s.key] as string | null)}
 			<button
 				type="button"
 				class="slot"
@@ -62,7 +62,7 @@
 				onclick={() => (slotKey = s.key)}
 			>
 				<span class="label">{s.label}</span>
-				<span class="thumb" style:aspect-ratio={s.ratio} class:empty={!url}>
+				<span class={['thumb', { empty: !url }]} style:aspect-ratio={s.ratio}>
 					{#if url}<Art
 							src={url === s.current ? fresh(url) : url}
 							ratio={s.ratio}
@@ -81,7 +81,7 @@
 	<section class="pick" aria-labelledby="art-pick-h">
 		<div class="pick-head">
 			<h3 id="art-pick-h">Pick a {slot.label.toLowerCase()}</h3>
-			<label class="btn btn-quiet btn-sm upload" class:busy>
+			<label class={['btn btn-quiet btn-sm upload', { busy }]}>
 				{busy ? 'Uploading…' : 'Upload your own'}
 				<input type="file" accept="image/*" class="sr-only" disabled={busy} onchange={upload} />
 			</label>
@@ -89,11 +89,10 @@
 		{#if choices(slot).length}
 			<div class="alts" role="radiogroup" aria-label="{slot.label} choices">
 				{#each choices(slot) as c (c.url)}
-					{@const on = form[slot.key] === c.url}
+					{const on = $derived(form[slot.key] === c.url)}
 					<button
 						type="button"
-						class="alt"
-						class:wide={slot.ratio !== '2 / 3' && slot.ratio !== '1 / 1'}
+						class={['alt', { wide: slot.ratio !== '2 / 3' && slot.ratio !== '1 / 1' }]}
 						role="radio"
 						aria-checked={on}
 						onclick={() => (form = { ...form, [slot.key]: c.url })}

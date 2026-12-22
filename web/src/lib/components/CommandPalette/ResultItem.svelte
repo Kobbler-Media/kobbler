@@ -58,7 +58,12 @@
   }
 </script>
 
-<button bind:this={buttonRef} class="result-item" class:selected onclick={onSelect} type="button">
+<button
+  bind:this={buttonRef}
+  class={['result-item', { selected }]}
+  onclick={onSelect}
+  type="button"
+>
   <div class="result-icon">
     {#if result.coverUrl}
       <img
@@ -83,7 +88,7 @@
         <path d={result.icon}></path>
       </svg>
     {:else}
-      {@const chip = resultTypeChip(result.type)}
+      {const chip = $derived(resultTypeChip(result.type))}
       <IconChip icon={chip.icon} label={chip.label} color={chip.color} />
     {/if}
   </div>
@@ -97,11 +102,11 @@
 
   <div class="result-meta">
     {#if result.isInLibrary}
-      {@const chip = resultMetaChip('in-library')}
+      {const chip = $derived(resultMetaChip('in-library'))}
       {#if chip}<IconChip icon={chip.icon} label={chip.label} color={chip.color} />{/if}
     {/if}
     {#if result.wantStatus === 'wanted'}
-      {@const chip = resultMetaChip('wanted')}
+      {const chip = $derived(resultMetaChip('wanted'))}
       {#if chip}<IconChip icon={chip.icon} label={chip.label} color={chip.color} />{/if}
     {/if}
     {#if result.hasEbook || result.hasAudiobook}

@@ -20,8 +20,7 @@
 			<li>
 				<button
 					type="button"
-					class="step {s.status}"
-					class:active={active === s.id}
+					class={['step', s.status, { active: active === s.id }]}
 					aria-current={active === s.id ? 'step' : undefined}
 					disabled={s.status === 'locked'}
 					title={s.detail}
@@ -45,8 +44,7 @@
 		{#each extras as x (x.id)}
 			<button
 				type="button"
-				class="extra"
-				class:active={active === x.id}
+				class={['extra', { active: active === x.id }]}
 				aria-pressed={active === x.id}
 				onclick={() => onSelect(x.id)}
 			>

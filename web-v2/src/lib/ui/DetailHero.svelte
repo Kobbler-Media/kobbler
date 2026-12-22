@@ -88,7 +88,7 @@
 			</p>{/if}
 		{#if pills}<div class="pills">{@render pills()}</div>{/if}
 		{#if overview}
-			<p class="overview" class:expanded>
+			<p class={['overview', { expanded }]}>
 				{overview}
 			</p>
 			{#if overview.length > 260}

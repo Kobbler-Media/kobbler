@@ -30,11 +30,11 @@
 {/if}
 
 {#each shown as date (date)}
-	{@const near = relativeDay(date)}
-	<section class="day" class:today={date === today}>
+	{const near = $derived(relativeDay(date))}
+	<section class={['day', { today: date === today }]}>
 		<h2>
 			{#if near}<span class="near">{near}</span>{/if}
-			<span class="date" class:quiet={near}>{dayName(date)}</span>
+			<span class={['date', { quiet: near }]}>{dayName(date)}</span>
 		</h2>
 		<CalendarItems items={byDay.get(date) ?? []} />
 	</section>

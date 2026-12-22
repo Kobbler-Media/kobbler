@@ -980,12 +980,10 @@
   // any containing block (backdrop-filter, transform) from parent components
   function portal(node: HTMLElement) {
     document.body.appendChild(node);
-    return {
-      destroy() {
-        // When PiP is active, the global store owns the overlay div — don't remove it
-        if (!enteredPip) {
-          node.remove();
-        }
+    return () => {
+      // When PiP is active, the global store owns the overlay div — don't remove it
+      if (!enteredPip) {
+        node.remove();
       }
     };
   }
@@ -3055,10 +3053,8 @@
 </script>
 
 <div
-  class="video-player-overlay"
-  class:pip-active={isPip}
-  class:trimmed={frameRect !== null}
-  use:portal
+  class={['video-player-overlay', { 'pip-active': isPip, trimmed: frameRect !== null }]}
+  {@attach portal}
   bind:this={containerEl}
   bind:clientWidth={containerWidth}
   bind:clientHeight={containerHeight}
@@ -3129,8 +3125,7 @@
   {#if sessionReady}
     <video
       bind:this={videoEl}
-      class="video-element {castingMode ? 'hidden' : ''}"
-      class:framed={frameRect !== null}
+      class={['video-element', castingMode ? 'hidden' : '', { framed: frameRect !== null }]}
       style={frameRect ? frameStyle(frameRect) : `object-fit: ${effectiveObjectFit};`}
       ontimeupdate={handleTimeUpdate}
       onplay={handlePlay}
@@ -3149,9 +3144,10 @@
 
     {#if skipIndicator}
       <div
-        class="skip-indicator"
-        class:left={skipIndicator === 'rewind'}
-        class:right={skipIndicator === 'forward'}
+        class={[
+          'skip-indicator',
+          { left: skipIndicator === 'rewind', right: skipIndicator === 'forward' }
+        ]}
       >
         <div class="skip-indicator-content">
           <span class="material-icons-outlined skip-indicator-icon">
@@ -3200,8 +3196,9 @@
         <div class="skip-editor-row">
           <span class="skip-editor-label">Start</span>
 
-          <button type="button" onclick={() => (editStart = Math.max(0, editStart - 1))}>-1s</button
-          >
+          <button type="button" onclick={() => (editStart = Math.max(0, editStart - 1))}>
+            -1s
+          </button>
 
           <span class="time-value">{formatSkipTime(editStart)}</span>
           <button type="button" onclick={() => (editStart += 1)}>+1s</button>
@@ -3209,9 +3206,9 @@
         <div class="skip-editor-row">
           <span class="skip-editor-label">End</span>
 
-          <button type="button" onclick={() => (editEnd = Math.max(editStart + 1, editEnd - 1))}
-            >-1s</button
-          >
+          <button type="button" onclick={() => (editEnd = Math.max(editStart + 1, editEnd - 1))}>
+            -1s
+          </button>
 
           <span class="time-value">{formatSkipTime(editEnd)}</span>
           <button type="button" onclick={() => (editEnd += 1)}>+1s</button>
@@ -3219,15 +3216,13 @@
         <div class="skip-editor-actions">
           <button type="button" class="save-btn" onclick={saveSkipEdit}>Save</button>
 
-          <button type="button" class="delete-btn" onclick={deleteSkipSegment}
-            >{editSegment.segment_type === 'ad_break'
-              ? 'Not an ad break'
-              : 'Not an intro/credits'}</button
-          >
+          <button type="button" class="delete-btn" onclick={deleteSkipSegment}>
+            {editSegment.segment_type === 'ad_break' ? 'Not an ad break' : 'Not an intro/credits'}
+          </button>
 
-          <button type="button" class="cancel-btn" onclick={() => (editingSkipSegment = false)}
-            >Cancel</button
-          >
+          <button type="button" class="cancel-btn" onclick={() => (editingSkipSegment = false)}>
+            Cancel
+          </button>
         </div>
       </div>
     {/if}
@@ -3251,7 +3246,7 @@
     {/if}
 
     {#if bottomPanel}
-      <div class="bottom-panel" class:visible={controlsVisible || editingSkipSegment}>
+      <div class={['bottom-panel', { visible: controlsVisible || editingSkipSegment }]}>
         {@render bottomPanel()}
       </div>
     {/if}

@@ -124,7 +124,7 @@
 </ManageCard>
 
 {#if deleting}
-	{@const f = deleting}
+	{const f = $derived(deleting)}
 	<Confirm
 		title="Delete this {f.format.toUpperCase()} file?"
 		message={`${f.file_path} will be deleted from disk. This can't be undone.`}
@@ -141,7 +141,7 @@
 {/if}
 
 {#if moving}
-	{@const f = moving}
+	{const f = $derived(moving)}
 	<MoveToTitle
 		title="Move this {f.format.toUpperCase()} file to another book"
 		hint="Use this when a file was matched to the wrong book."

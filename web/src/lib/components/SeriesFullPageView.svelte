@@ -152,11 +152,10 @@
         <div class="label">Books in Series</div>
         <div class="book-list">
           {#each sortedBooks as book (book.id)}
-            {@const status = getStatusBadge(book)}
-            {@const isOwned = book.is_in_library !== false}
+            {const status = $derived(getStatusBadge(book))}
+            {const isOwned = $derived(book.is_in_library !== false)}
             <div
-              class="book-list-item"
-              class:not-owned={!isOwned}
+              class={['book-list-item', { 'not-owned': !isOwned }]}
               role="button"
               tabindex="0"
               onclick={() => onBookClick?.(book)}
@@ -182,9 +181,9 @@
                   />
                 </div>
               </div>
-              <span class="status-pill {status.class}" class:pulse={isActive(status.class)}
-                >{status.text}</span
-              >
+              <span class={['status-pill', status.class, { pulse: isActive(status.class) }]}>
+                {status.text}
+              </span>
               {#if !isOwned && (canWant(status.class) || canSkip(status.class))}
                 <div class="action-btns">
                   {#if canWant(status.class)}

@@ -98,11 +98,12 @@
     <!-- Field overrides -->
     <div class="fields">
       {#each fields as { key, label } (key)}
-        {@const options = getFieldOptions(key, selectedIndices, results)}
+        {const options = $derived(getFieldOptions(key, selectedIndices, results))}
         {#if options.length > 0}
-          {@const activeIdx =
-            fieldOverrides[key] !== undefined ? fieldOverrides[key]! : options[0].index}
-          {@const activeResult = results[activeIdx]}
+          {const activeIdx = $derived(
+            fieldOverrides[key] !== undefined ? fieldOverrides[key]! : options[0].index
+          )}
+          {const activeResult = $derived(results[activeIdx])}
           <div class="field-row">
             <span class="field-label">{label}</span>
             <button
@@ -140,20 +141,22 @@
     </div>
 
     <!-- Genres (union from all selected, shown for preview) -->
-    {@const allGenres = (() => {
-      const seen = new Set<string>();
-      const merged: string[] = [];
-      for (const idx of selectedIndices) {
-        for (const g of results[idx].genres || []) {
-          const lower = g.toLowerCase();
-          if (!seen.has(lower)) {
-            seen.add(lower);
-            merged.push(g);
+    {const allGenres = $derived(
+      (() => {
+        const seen = new Set<string>();
+        const merged: string[] = [];
+        for (const idx of selectedIndices) {
+          for (const g of results[idx].genres || []) {
+            const lower = g.toLowerCase();
+            if (!seen.has(lower)) {
+              seen.add(lower);
+              merged.push(g);
+            }
           }
         }
-      }
-      return merged;
-    })()}
+        return merged;
+      })()
+    )}
     {#if allGenres.length > 0}
       <div class="genres-section">
         <span class="field-label">Genres</span>

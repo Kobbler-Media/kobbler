@@ -70,9 +70,7 @@
 </script>
 
 <button
-  class:selected
-  class:multi-select-active={multiSelectActive}
-  class="card"
+  class={['card', { selected, 'multi-select-active': multiSelectActive }]}
   type="button"
   onclick={handleClick}
   in:fade={{ duration: 220 }}

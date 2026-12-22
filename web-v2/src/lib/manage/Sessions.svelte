@@ -83,7 +83,7 @@
 {/if}
 
 {#if revoking}
-	{@const s = revoking}
+	{const s = $derived(revoking)}
 	<Confirm
 		title={s.is_current
 			? 'Sign out of this browser?'

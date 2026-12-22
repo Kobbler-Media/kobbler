@@ -333,7 +333,7 @@
     <!-- Mobile: simplified list -->
     <div class="epg-mobile">
       {#each channels as channel (channel.id)}
-        {@const chData = mobileChannelPrograms.get(channel.id)}
+        {const chData = $derived(mobileChannelPrograms.get(channel.id))}
         <button
           type="button"
           class="mobile-channel-item"

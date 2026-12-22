@@ -43,7 +43,7 @@
 	<ManageCard title="Send to Kindle">
 		<ul>
 			{#each targets as t (t.id)}
-				{@const sent = deliveries.find((d) => d.target_id === t.id)}
+				{const sent = $derived(deliveries.find((d) => d.target_id === t.id))}
 				<li>
 					<span>{t.device_name || t.device_serial}</span>
 					{#if sent}

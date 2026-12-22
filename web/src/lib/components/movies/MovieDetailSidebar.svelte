@@ -283,8 +283,7 @@
 
     {#snippet actions()}
       <button
-        class="panel-pill"
-        class:active={watchState?.watched}
+        class={['panel-pill', { active: watchState?.watched }]}
         type="button"
         onclick={toggleWatched}
         disabled={loadingWatch}
@@ -346,7 +345,7 @@
   {#if movie.description}
     <div class="panel-section">
       <h4 class="panel-section-title">Overview</h4>
-      <p class="panel-overview" class:collapsed={!descriptionExpanded && descriptionNeedsExpand}>
+      <p class={['panel-overview', { collapsed: !descriptionExpanded && descriptionNeedsExpand }]}>
         {movie.description}
       </p>
       {#if descriptionNeedsExpand}

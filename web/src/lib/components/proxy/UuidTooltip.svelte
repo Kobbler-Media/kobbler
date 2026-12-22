@@ -99,16 +99,18 @@
   class="uuid-tooltip-wrapper"
   onmouseenter={handleMouseEnter}
   onmouseleave={handleMouseLeave}
-  ><span
-    class="uuid-link"
-    class:uuid-external={!entityFromRefs && resolved === null && !loading}
+>
+  <span
+    class={['uuid-link', { 'uuid-external': !entityFromRefs && resolved === null && !loading }]}
     data-uuid={uuid}
     role="button"
     tabindex="0"
     onclick={handleClick}
-    onkeydown={handleKeydown}>{uuid}</span
-  >{#if showTooltip && displayLabel}<span class="uuid-tooltip">{displayLabel}</span>{/if}</span
->
+    onkeydown={handleKeydown}
+  >
+    {uuid}
+  </span>{#if showTooltip && displayLabel}<span class="uuid-tooltip">{displayLabel}</span>{/if}
+</span>
 
 <style>
   .uuid-tooltip-wrapper {

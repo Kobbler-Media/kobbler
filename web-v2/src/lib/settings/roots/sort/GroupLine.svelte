@@ -65,16 +65,14 @@
 
 <div
 	{id}
-	class="group selectable"
-	class:active
-	class:selecting
+	class={['group selectable', { active, selecting }]}
 	style:--level={level}
 	role="treeitem"
 	aria-level={level + 1}
 	aria-selected={selectedCount === group.all.length}
 	aria-expanded={open}
 	data-line
-	use:longpress={() => ontoggle(false)}
+	{@attach longpress(() => ontoggle(false))}
 >
 	<SelectDot
 		checked={selectedCount === group.all.length}
@@ -82,7 +80,7 @@
 		label="everything in {group.label}"
 		{ontoggle}
 	/>
-	<span class="chev" class:open aria-hidden="true"><ChevronRight size={18} /></span>
+	<span class={['chev', { open }]} aria-hidden="true"><ChevronRight size={18} /></span>
 	{#if match}
 		<span class="poster"><Art src={match.poster_url} alt="" seed={match.title} ratio="2/3" /></span>
 	{:else if group.kind === 'folder'}
@@ -91,7 +89,7 @@
 	<span class="text">
 		<span class="label">
 			{#each parts as p, i (i)}{#if i}<span class="sep">/</span>{/if}<span
-					class:last={i === parts.length - 1}
+					class={{ last: i === parts.length - 1 }}
 				>
 					{p}
 				</span>{/each}

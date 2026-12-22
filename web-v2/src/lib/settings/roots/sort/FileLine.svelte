@@ -47,17 +47,14 @@
 
 <div
 	{id}
-	class="file selectable"
-	class:active
-	class:selected
-	class:selecting
+	class={['file selectable', { active, selected, selecting }]}
 	style:--level={level}
 	role="treeitem"
 	aria-level={level + 1}
 	aria-selected={selected}
 	aria-expanded={open}
 	data-line
-	use:longpress={() => ontoggle(false)}
+	{@attach longpress(() => ontoggle(false))}
 >
 	<SelectDot checked={selected} active={selecting} label={row.item.file_name} {ontoggle} />
 	<div class="main">
@@ -69,7 +66,7 @@
 				{joinMeta(reading, size)}
 			</span>
 		</span>
-		<span class="reading" class:nothing={!row.title}>{reading}</span>
+		<span class={['reading', { nothing: !row.title }]}>{reading}</span>
 		<span class="size">{size}</span>
 		<span class="state {row.kind}">
 			{row.item.available ? STATE[row.kind] : 'Not on disk'}

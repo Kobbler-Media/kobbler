@@ -51,9 +51,7 @@
 
 {#snippet posterContent()}
   <div
-    class="poster"
-    class:wanted-poster={wanted}
-    class:no-placeholder={hidePlaceholder}
+    class={['poster', { 'wanted-poster': wanted, 'no-placeholder': hidePlaceholder }]}
     style:aspect-ratio={aspectRatio}
   >
     {#if !hidePlaceholder}
@@ -82,14 +80,12 @@
 {/snippet}
 
 {#if href}
-  <a class="media-card" class:wanted {href} data-item-id={itemId} {onclick}>
+  <a class={['media-card', { wanted }]} {href} data-item-id={itemId} {onclick}>
     {@render posterContent()}
   </a>
 {:else}
   <button
-    class="media-card"
-    class:selected
-    class:wanted
+    class={['media-card', { selected, wanted }]}
     type="button"
     data-item-id={itemId}
     {onclick}

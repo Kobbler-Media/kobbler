@@ -120,8 +120,7 @@
         <section class="author-grid">
           {#each authors as author (author.id)}
             <button
-              class:selected={selectedId === author.id}
-              class="author-card"
+              class={['author-card', { selected: selectedId === author.id }]}
               type="button"
               data-author-id={author.id}
               onclick={() => onSelectAuthor(author)}

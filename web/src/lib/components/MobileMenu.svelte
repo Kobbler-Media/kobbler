@@ -522,7 +522,7 @@
 
     <nav class="menu-nav" role="presentation" onclick={handleNavClick} onkeydown={() => {}}>
       <!-- Home link -->
-      <a href="/" class="home-link" class:active={isHomeActive()} title="Home">
+      <a href="/" class={['home-link', { active: isHomeActive() }]} title="Home">
         <svg viewBox="0 0 24 24" width="18" height="18" fill="currentColor">
           <path d="M10 20v-6h4v6h5v-8h3L12 3 2 12h3v8z"></path>
         </svg>
@@ -532,8 +532,7 @@
       <!-- Dashboard link -->
       <a
         href="/dashboard"
-        class="home-link"
-        class:active={page.url.pathname === '/dashboard'}
+        class={['home-link', { active: page.url.pathname === '/dashboard' }]}
         title="Dashboard"
       >
         <svg viewBox="0 0 24 24" width="18" height="18" fill="currentColor">
@@ -596,8 +595,7 @@
               onkeydown={() => {}}
             >
               <button
-                class="fmt-chip"
-                class:active={formatFilter === 'all'}
+                class={['fmt-chip', { active: formatFilter === 'all' }]}
                 type="button"
                 title="All formats"
                 onclick={() => setFormatFilter('all')}
@@ -609,8 +607,7 @@
                 </svg>
               </button>
               <button
-                class="fmt-chip"
-                class:active={formatFilter === 'ebook'}
+                class={['fmt-chip', { active: formatFilter === 'ebook' }]}
                 type="button"
                 title="Ebooks"
                 onclick={() => setFormatFilter(formatFilter === 'ebook' ? 'all' : 'ebook')}
@@ -618,8 +615,7 @@
                 <span class="material-icons-outlined">auto_stories</span>
               </button>
               <button
-                class="fmt-chip"
-                class:active={formatFilter === 'audiobook'}
+                class={['fmt-chip', { active: formatFilter === 'audiobook' }]}
                 type="button"
                 title="Audiobooks"
                 onclick={() => setFormatFilter(formatFilter === 'audiobook' ? 'all' : 'audiobook')}

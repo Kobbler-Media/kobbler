@@ -54,7 +54,7 @@
 	}
 </script>
 
-<div class="card" class:on={ticked}>
+<div class={['card', { on: ticked }]}>
 	<button type="button" class="main" aria-pressed={ticked} onclick={ontoggle}>
 		<span class="box" aria-hidden="true">
 			{#if ticked}<Check size={14} strokeWidth={3} />{/if}

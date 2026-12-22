@@ -644,9 +644,7 @@
 
 <!-- svelte-ignore a11y_no_noninteractive_element_interactions -->
 <div
-  class="epub-reader"
-  class:theme-dark={theme === 'dark'}
-  class:theme-sepia={theme === 'sepia'}
+  class={['epub-reader', { 'theme-dark': theme === 'dark', 'theme-sepia': theme === 'sepia' }]}
   bind:this={containerEl}
   role="application"
   tabindex="-1"

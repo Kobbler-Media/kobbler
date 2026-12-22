@@ -38,9 +38,10 @@
 	<div class="sources" role="group" aria-label="Chapter sources">
 		{#each available as s (s)}
 			<button
-				class="btn btn-sm"
-				class:btn-primary={sources.includes(s)}
-				class:btn-quiet={!sources.includes(s)}
+				class={[
+					'btn btn-sm',
+					{ 'btn-primary': sources.includes(s), 'btn-quiet': !sources.includes(s) }
+				]}
 				aria-pressed={sources.includes(s)}
 				onclick={() => toggle(s)}
 			>
@@ -60,8 +61,7 @@
 			{/if}
 			<li>
 				<button
-					class="row"
-					class:now={c.id === currentId}
+					class={['row', { now: c.id === currentId }]}
 					aria-current={c.id === currentId ? 'true' : undefined}
 					onclick={() => onjump(c)}
 				>

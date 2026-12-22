@@ -47,15 +47,14 @@
     <div class="merge-preview-content">
       <!-- Cover Selection -->
       {#if getOptions('cover_url').length > 0}
-        {@const coverOptions = getOptions('cover_url')}
+        {const coverOptions = $derived(getOptions('cover_url'))}
         <div class="merge-field-row">
           <span class="merge-label">Cover</span>
           <div class="cover-selector">
             {#each coverOptions as opt (opt.index)}
               <button
                 type="button"
-                class="cover-option"
-                class:selected={getSelectedIndex('cover_url') === opt.index}
+                class={['cover-option', { selected: getSelectedIndex('cover_url') === opt.index }]}
                 onclick={() => handleSetOverride('cover_url', opt.index)}
               >
                 <img src={opt.value as string} alt="" />
@@ -68,7 +67,7 @@
 
       <!-- Title -->
       {#if getOptions('title').length > 1}
-        {@const titleOptions = getOptions('title')}
+        {const titleOptions = $derived(getOptions('title'))}
         <div class="merge-field-row">
           <span class="merge-label">Title</span>
           <div class="field-dropdown-wrapper">
@@ -78,20 +77,22 @@
               onclick={() => toggleDropdown('title')}
             >
               <span class="field-value">{mergePreview.title}</span>
-              <span class="field-source"
-                >{getProviderName(results[getSelectedIndex('title')!].provider)}</span
-              >
-              <svg class="dropdown-arrow" viewBox="0 0 24 24" width="12" height="12"
-                ><path d="M7 10l5 5 5-5H7z" fill="currentColor"></path></svg
-              >
+              <span class="field-source">
+                {getProviderName(results[getSelectedIndex('title')!].provider)}
+              </span>
+              <svg class="dropdown-arrow" viewBox="0 0 24 24" width="12" height="12">
+                <path d="M7 10l5 5 5-5H7z" fill="currentColor"></path>
+              </svg>
             </button>
             {#if openDropdown === 'title'}
               <div class="field-dropdown-menu">
                 {#each titleOptions as opt (opt.index)}
                   <button
                     type="button"
-                    class="dropdown-option"
-                    class:selected={getSelectedIndex('title') === opt.index}
+                    class={[
+                      'dropdown-option',
+                      { selected: getSelectedIndex('title') === opt.index }
+                    ]}
                     onclick={() => handleSetOverride('title', opt.index)}
                   >
                     <span class="option-value">{opt.value}</span>
@@ -111,7 +112,7 @@
 
       <!-- Authors -->
       {#if getOptions('authors').length > 1}
-        {@const authorOptions = getOptions('authors')}
+        {const authorOptions = $derived(getOptions('authors'))}
         <div class="merge-field-row">
           <span class="merge-label">Authors</span>
           <div class="field-dropdown-wrapper">
@@ -121,20 +122,22 @@
               onclick={() => toggleDropdown('authors')}
             >
               <span class="field-value">{mergePreview.authors.join(', ')}</span>
-              <span class="field-source"
-                >{getProviderName(results[getSelectedIndex('authors')!].provider)}</span
-              >
-              <svg class="dropdown-arrow" viewBox="0 0 24 24" width="12" height="12"
-                ><path d="M7 10l5 5 5-5H7z" fill="currentColor"></path></svg
-              >
+              <span class="field-source">
+                {getProviderName(results[getSelectedIndex('authors')!].provider)}
+              </span>
+              <svg class="dropdown-arrow" viewBox="0 0 24 24" width="12" height="12">
+                <path d="M7 10l5 5 5-5H7z" fill="currentColor"></path>
+              </svg>
             </button>
             {#if openDropdown === 'authors'}
               <div class="field-dropdown-menu">
                 {#each authorOptions as opt (opt.index)}
                   <button
                     type="button"
-                    class="dropdown-option"
-                    class:selected={getSelectedIndex('authors') === opt.index}
+                    class={[
+                      'dropdown-option',
+                      { selected: getSelectedIndex('authors') === opt.index }
+                    ]}
                     onclick={() => handleSetOverride('authors', opt.index)}
                   >
                     <span class="option-value">{(opt.value as string[]).join(', ')}</span>
@@ -154,7 +157,7 @@
 
       <!-- Description -->
       {#if getOptions('description').length > 0}
-        {@const descOptions = getOptions('description')}
+        {const descOptions = $derived(getOptions('description'))}
         <div class="merge-field-row merge-field-description">
           <span class="merge-label">Description</span>
           <div class="description-selector">
@@ -164,24 +167,27 @@
               onclick={() => toggleDropdown('description')}
             >
               <span class="description-preview">{mergePreview.description?.slice(0, 80)}...</span>
-              <span class="field-source"
-                >{getProviderName(results[getSelectedIndex('description')!].provider)}</span
-              >
+              <span class="field-source">
+                {getProviderName(results[getSelectedIndex('description')!].provider)}
+              </span>
               <svg
-                class="dropdown-arrow"
-                class:rotated={openDropdown === 'description'}
+                class={['dropdown-arrow', { rotated: openDropdown === 'description' }]}
                 viewBox="0 0 24 24"
                 width="12"
-                height="12"><path d="M7 10l5 5 5-5H7z" fill="currentColor"></path></svg
+                height="12"
               >
+                <path d="M7 10l5 5 5-5H7z" fill="currentColor"></path>
+              </svg>
             </button>
             {#if openDropdown === 'description'}
               <div class="description-dropdown">
                 {#each descOptions as opt (opt.index)}
                   <button
                     type="button"
-                    class="description-option"
-                    class:selected={getSelectedIndex('description') === opt.index}
+                    class={[
+                      'description-option',
+                      { selected: getSelectedIndex('description') === opt.index }
+                    ]}
                     onclick={() => handleSetOverride('description', opt.index)}
                   >
                     <div class="description-option-header">
@@ -201,7 +207,7 @@
 
       <!-- Series -->
       {#if getOptions('series').length > 1}
-        {@const seriesOptions = getOptions('series')}
+        {const seriesOptions = $derived(getOptions('series'))}
         <div class="merge-field-row">
           <span class="merge-label">Series</span>
           <div class="field-dropdown-wrapper">
@@ -210,31 +216,33 @@
               class="field-dropdown-trigger"
               onclick={() => toggleDropdown('series')}
             >
-              <span class="field-value"
-                >{mergePreview.series}{mergePreview.series_index
+              <span class="field-value">
+                {mergePreview.series}{mergePreview.series_index
                   ? ` #${mergePreview.series_index}`
-                  : ''}</span
-              >
-              <span class="field-source"
-                >{getProviderName(results[getSelectedIndex('series')!].provider)}</span
-              >
-              <svg class="dropdown-arrow" viewBox="0 0 24 24" width="12" height="12"
-                ><path d="M7 10l5 5 5-5H7z" fill="currentColor"></path></svg
-              >
+                  : ''}
+              </span>
+              <span class="field-source">
+                {getProviderName(results[getSelectedIndex('series')!].provider)}
+              </span>
+              <svg class="dropdown-arrow" viewBox="0 0 24 24" width="12" height="12">
+                <path d="M7 10l5 5 5-5H7z" fill="currentColor"></path>
+              </svg>
             </button>
             {#if openDropdown === 'series'}
               <div class="field-dropdown-menu">
                 {#each seriesOptions as opt (opt.index)}
-                  {@const r = results[opt.index]}
+                  {const r = $derived(results[opt.index])}
                   <button
                     type="button"
-                    class="dropdown-option"
-                    class:selected={getSelectedIndex('series') === opt.index}
+                    class={[
+                      'dropdown-option',
+                      { selected: getSelectedIndex('series') === opt.index }
+                    ]}
                     onclick={() => handleSetOverride('series', opt.index)}
                   >
-                    <span class="option-value"
-                      >{opt.value}{r.series_index ? ` #${r.series_index}` : ''}</span
-                    >
+                    <span class="option-value">
+                      {opt.value}{r.series_index ? ` #${r.series_index}` : ''}
+                    </span>
                     <span class="option-provider">{getProviderName(opt.provider)}</span>
                   </button>
                 {/each}
@@ -245,17 +253,15 @@
       {:else if mergePreview.series}
         <div class="merge-field-row">
           <span class="merge-label">Series</span>
-          <span class="merge-value-static"
-            >{mergePreview.series}{mergePreview.series_index
-              ? ` #${mergePreview.series_index}`
-              : ''}</span
-          >
+          <span class="merge-value-static">
+            {mergePreview.series}{mergePreview.series_index ? ` #${mergePreview.series_index}` : ''}
+          </span>
         </div>
       {/if}
 
       <!-- Rating -->
       {#if getOptions('rating').length > 1}
-        {@const ratingOptions = getOptions('rating')}
+        {const ratingOptions = $derived(getOptions('rating'))}
         <div class="merge-field-row">
           <span class="merge-label">Rating</span>
           <div class="field-dropdown-wrapper">
@@ -264,33 +270,35 @@
               class="field-dropdown-trigger"
               onclick={() => toggleDropdown('rating')}
             >
-              <span class="field-value"
-                >{mergePreview.rating?.toFixed(1)}/5{mergePreview.rating_count
+              <span class="field-value">
+                {mergePreview.rating?.toFixed(1)}/5{mergePreview.rating_count
                   ? ` (${mergePreview.rating_count.toLocaleString()})`
-                  : ''}</span
-              >
-              <span class="field-source"
-                >{getProviderName(results[getSelectedIndex('rating')!].provider)}</span
-              >
-              <svg class="dropdown-arrow" viewBox="0 0 24 24" width="12" height="12"
-                ><path d="M7 10l5 5 5-5H7z" fill="currentColor"></path></svg
-              >
+                  : ''}
+              </span>
+              <span class="field-source">
+                {getProviderName(results[getSelectedIndex('rating')!].provider)}
+              </span>
+              <svg class="dropdown-arrow" viewBox="0 0 24 24" width="12" height="12">
+                <path d="M7 10l5 5 5-5H7z" fill="currentColor"></path>
+              </svg>
             </button>
             {#if openDropdown === 'rating'}
               <div class="field-dropdown-menu">
                 {#each ratingOptions as opt (opt.index)}
-                  {@const r = results[opt.index]}
+                  {const r = $derived(results[opt.index])}
                   <button
                     type="button"
-                    class="dropdown-option"
-                    class:selected={getSelectedIndex('rating') === opt.index}
+                    class={[
+                      'dropdown-option',
+                      { selected: getSelectedIndex('rating') === opt.index }
+                    ]}
                     onclick={() => handleSetOverride('rating', opt.index)}
                   >
-                    <span class="option-value"
-                      >{(opt.value as number).toFixed(1)}/5{r.rating_count
+                    <span class="option-value">
+                      {(opt.value as number).toFixed(1)}/5{r.rating_count
                         ? ` (${r.rating_count.toLocaleString()})`
-                        : ''}</span
-                    >
+                        : ''}
+                    </span>
                     <span class="option-provider">{getProviderName(opt.provider)}</span>
                   </button>
                 {/each}
@@ -301,11 +309,11 @@
       {:else if mergePreview.rating}
         <div class="merge-field-row">
           <span class="merge-label">Rating</span>
-          <span class="merge-value-static"
-            >{mergePreview.rating.toFixed(1)}/5{mergePreview.rating_count
+          <span class="merge-value-static">
+            {mergePreview.rating.toFixed(1)}/5{mergePreview.rating_count
               ? ` (${mergePreview.rating_count.toLocaleString()})`
-              : ''}</span
-          >
+              : ''}
+          </span>
         </div>
       {/if}
 

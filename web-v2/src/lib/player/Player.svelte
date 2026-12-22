@@ -760,8 +760,7 @@
 </script>
 
 <div
-	class="player"
-	class:idle={!controls}
+	class={['player', { idle: !controls }]}
 	data-theme="dark"
 	bind:clientWidth={width}
 	bind:clientHeight={height}
@@ -772,7 +771,7 @@
 >
 	<video
 		bind:this={video}
-		class:framed={!!frame}
+		class={{ framed: !!frame }}
 		style={frame ? frameStyle(frame) : undefined}
 		style:object-fit={frame ? undefined : fit}
 		playsinline
@@ -789,7 +788,7 @@
 		</div>
 	{/if}
 
-	<div class="chrome" class:hidden={!controls}>
+	<div class={['chrome', { hidden: !controls }]}>
 		<div class="scrim"></div>
 		<TopBar
 			title={meta.title}
@@ -898,7 +897,7 @@
 	{/if}
 
 	{#if showSkip && activeSkip}
-		<button class="skip btn" class:lifted={controls} onclick={skip}>
+		<button class={['skip btn', { lifted: controls }]} onclick={skip}>
 			Skip {(SEGMENT_LABELS[activeSkip.segment_type] ?? 'segment').toLowerCase()}
 		</button>
 	{/if}

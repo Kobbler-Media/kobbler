@@ -126,13 +126,14 @@
   {:else}
     <div class="session-list">
       {#each sessions as session (session.id)}
-        <div class="session-row" class:current={session.is_current}>
+        <div class={['session-row', { current: session.is_current }]}>
           <div class="session-info">
             <div class="session-title">
               {label(session)}
               {#if session.is_current}<span class="pill current-pill">This device</span>{/if}
-              {#if expiringSoon(session.expires_at)}<span class="pill warn-pill">Expiring</span
-                >{/if}
+              {#if expiringSoon(session.expires_at)}<span class="pill warn-pill">
+                  Expiring
+                </span>{/if}
             </div>
             <div class="session-meta muted">
               <MetaLine

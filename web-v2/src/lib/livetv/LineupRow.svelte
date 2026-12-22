@@ -26,12 +26,8 @@
 </script>
 
 <li
-	class="selectable"
-	class:off={!c.enabled}
-	class:on={selected}
-	class:selecting
-	class:editable
-	use:longpress={() => editable && !selecting && onselect(false)}
+	class={['selectable', { off: !c.enabled, on: selected, selecting, editable }]}
+	{@attach longpress(() => editable && !selecting && onselect(false))}
 >
 	{#if editable}
 		<SelectDot checked={selected} active={selecting} label={c.name} ontoggle={onselect} />

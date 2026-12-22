@@ -189,9 +189,7 @@
           <div class="status-item">
             <span class="status-label">Connection</span>
             <span
-              class="status-value"
-              class:connected={status.connected}
-              class:error={!status.connected}
+              class={['status-value', { connected: status.connected, error: !status.connected }]}
             >
               {status.connected ? 'Connected' : 'Disconnected'}
             </span>
@@ -317,7 +315,7 @@
             {testing ? 'Testing...' : 'Test Connection'}
           </button>
           {#if testResult}
-            <div class="test-result" class:success={testResult.success}>
+            <div class={['test-result', { success: testResult.success }]}>
               <span class="result-icon">{testResult.success ? '✓' : '✗'}</span>
               <span class="result-message">{testResult.message}</span>
               {#if testResult.version}
@@ -427,12 +425,12 @@
               <option value="medium">Medium</option>
               <option value="high">High</option>
             </select>
-            <span class="field-hint"
-              >Applies to the Koblem route; auto is medium for Qwen models, off otherwise</span
-            >
+            <span class="field-hint">
+              Applies to the Koblem route; auto is medium for Qwen models, off otherwise
+            </span>
           </label>
 
-          <fieldset class="external-provider" disabled={koblemActive} class:dimmed={koblemActive}>
+          <fieldset class={['external-provider', { dimmed: koblemActive }]} disabled={koblemActive}>
             <legend>External LLM provider {koblemActive ? '(unused — Koblem active)' : ''}</legend>
             <label>
               LLM Provider
@@ -482,9 +480,9 @@
                 placeholder="https://api.example.com/v1/"
                 disabled={systemConfig.chat_llm_provider !== 'custom'}
               />
-              <span class="field-hint"
-                >API endpoint URL (auto-set for known providers, editable for custom)</span
-              >
+              <span class="field-hint">
+                API endpoint URL (auto-set for known providers, editable for custom)
+              </span>
             </label>
 
             <label>
@@ -562,9 +560,9 @@
               }}
               placeholder="(required for tier-2 streaming TTS)"
             />
-            <span class="field-hint"
-              >Matches koblem's KOBLEM_API_KEY env. Required for streaming TTS with word timings.</span
-            >
+            <span class="field-hint">
+              Matches koblem's KOBLEM_API_KEY env. Required for streaming TTS with word timings.
+            </span>
           </label>
         </div>
       {/if}

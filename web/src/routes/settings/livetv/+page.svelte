@@ -210,8 +210,9 @@
             <div class="tuner-list">
               {#each livetv.tuners as t (t.id)}
                 <div class="tuner-item">
-                  <span class="tuner-name">{t.friendly_name || t.model_number} · {t.device_id}</span
-                  >
+                  <span class="tuner-name">
+                    {t.friendly_name || t.model_number} · {t.device_id}
+                  </span>
                   <button type="button" class="btn-danger small" onclick={() => removeTuner(t.id)}>
                     Remove
                   </button>

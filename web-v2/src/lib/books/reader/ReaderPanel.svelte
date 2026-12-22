@@ -84,7 +84,7 @@
 			{#if flat.length === 0}
 				<p class="empty">This book has no table of contents.</p>
 			{:else}
-				<ul class="list" use:roving={{ selector: '.list button' }}>
+				<ul class="list" {@attach roving({ selector: '.list button' })}>
 					{#each flat as row (row.key)}
 						<li>
 							<button
@@ -104,7 +104,7 @@
 				in this browser.
 			</p>
 		{:else}
-			<ul class="list marks" use:roving={{ selector: '.list .go' }}>
+			<ul class="list marks" {@attach roving({ selector: '.list .go' })}>
 				{#each bookmarks as b (b.cfi)}
 					<li>
 						<button class="go" onclick={() => onGo(b.cfi)}>

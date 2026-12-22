@@ -184,9 +184,9 @@
               <input type="checkbox" bind:checked={systemConfig.enrichment_enabled} />
               Enable media enrichment
             </label>
-            <span class="field-hint"
-              >Generate seek bar thumbnails and measure loudness (LUFS) for video and audio files.</span
-            >
+            <span class="field-hint">
+              Generate seek bar thumbnails and measure loudness (LUFS) for video and audio files.
+            </span>
           </div>
           <div class="action-list">
             <div class="action">
@@ -260,7 +260,7 @@
           </div>
 
           {#if visionHealth && (visionHealth.status === 'failing' || visionHealth.status === 'degraded')}
-            <div class="vision-alert" class:failing={visionHealth.status === 'failing'}>
+            <div class={['vision-alert', { failing: visionHealth.status === 'failing' }]}>
               <span class="material-icons-outlined">warning</span>
               <div>
                 <strong>
@@ -291,12 +291,12 @@
                 onchange={saveSystemConfig}
                 placeholder="http://embed-vision:8080"
               />
-              <span class="field-hint"
-                >Required for "Full" mode and semantic search. Points at the EmbeddingGemma-2 image
+              <span class="field-hint">
+                Required for "Full" mode and semantic search. Points at the EmbeddingGemma-2 image
                 embedder (compose service <code>embed-vision</code>){systemConfig.koblem_ui_enabled
                   ? ', or at koblem when GPU routing is enabled'
-                  : ''}.</span
-              >
+                  : ''}.
+              </span>
             </div>
           </div>
 
@@ -310,12 +310,12 @@
                 onchange={saveSystemConfig}
                 placeholder="http://embed-text:8080"
               />
-              <span class="field-hint"
-                >Optional. An always-on EmbeddingGemma-2 text embedder (compose service
+              <span class="field-hint">
+                Optional. An always-on EmbeddingGemma-2 text embedder (compose service
                 <code>embed-text</code>) for semantic search queries and summaries, so they never
                 wait on the GPU instance. It must serve the same model as the Embedding Service URL.
-                Skip detection never uses it. Empty = use the Embedding Service URL.</span
-              >
+                Skip detection never uses it. Empty = use the Embedding Service URL.
+              </span>
             </div>
           </div>
 

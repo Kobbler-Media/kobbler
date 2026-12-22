@@ -9,8 +9,7 @@
 </script>
 
 <button
-  class="select-toggle"
-  class:active
+  class={['select-toggle', { active }]}
   type="button"
   title={active ? 'Exit selection' : title}
   onclick={onToggle}

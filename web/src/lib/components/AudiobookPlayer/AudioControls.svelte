@@ -49,7 +49,7 @@
   }
 </script>
 
-<div class="audio-controls" class:large>
+<div class={['audio-controls', { large }]}>
   <!-- Speed control -->
   <div class="speed-control">
     <button
@@ -65,8 +65,7 @@
         {#each speeds as speed (speed)}
           <button
             type="button"
-            class="speed-option"
-            class:active={player.playbackRate === speed}
+            class={['speed-option', { active: player.playbackRate === speed }]}
             onclick={() => handleSpeedSelect(speed)}
           >
             {speed}x
@@ -83,7 +82,7 @@
     onclick={() => skipBackward(30)}
     title="Back 30 seconds"
   >
-    <span class="material-icons-outlined" class:icon-lg={large}>replay_30</span>
+    <span class={['material-icons-outlined', { 'icon-lg': large }]}>replay_30</span>
   </button>
 
   <!-- Play/Pause -->
@@ -97,7 +96,7 @@
     {#if player.loading}
       <div class="spinner"></div>
     {:else}
-      <span class="material-icons-outlined" class:icon-lg={large}>
+      <span class={['material-icons-outlined', { 'icon-lg': large }]}>
         {player.playing ? 'pause' : 'play_arrow'}
       </span>
     {/if}
@@ -110,14 +109,13 @@
     onclick={() => skipForward(30)}
     title="Forward 30 seconds"
   >
-    <span class="material-icons-outlined" class:icon-lg={large}>forward_30</span>
+    <span class={['material-icons-outlined', { 'icon-lg': large }]}>forward_30</span>
   </button>
 
   <!-- Skip silence toggle -->
   <button
     type="button"
-    class="control-btn silence-btn"
-    class:active={player.skipSilence}
+    class={['control-btn silence-btn', { active: player.skipSilence }]}
     onclick={() => setSkipSilence(!player.skipSilence)}
     title={player.skipSilence ? 'Skip silence: on' : 'Skip silence: off'}
   >
@@ -127,8 +125,7 @@
   <!-- Volume normalize -->
   <button
     type="button"
-    class="control-btn silence-btn"
-    class:active={player.normalizeVolume}
+    class={['control-btn silence-btn', { active: player.normalizeVolume }]}
     onclick={() => setNormalizeVolume(!player.normalizeVolume)}
     title={player.normalizeVolume ? 'Volume normalization on' : 'Volume normalization off'}
   >
@@ -138,8 +135,7 @@
   <!-- Night mode (dynamic range compression) -->
   <button
     type="button"
-    class="control-btn silence-btn"
-    class:active={player.nightMode}
+    class={['control-btn silence-btn', { active: player.nightMode }]}
     onclick={() => setNightMode(!player.nightMode)}
     title={player.nightMode
       ? 'Night mode on (compresses loud peaks)'

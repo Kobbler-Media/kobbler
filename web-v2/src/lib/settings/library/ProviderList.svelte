@@ -108,7 +108,7 @@
 {/each}
 
 {#if editing}
-	{@const p = editing}
+	{const p = $derived(editing)}
 	<ProviderDialog provider={p} save={(u) => saveEdit(p, u)} onclose={() => (editing = null)} />
 {/if}
 

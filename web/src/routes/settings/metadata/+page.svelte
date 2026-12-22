@@ -357,7 +357,7 @@
         </p>
         <div class="provider-list">
           {#each sortedMetadataProviders as provider (provider.id)}
-            <div class="provider-row" class:disabled={!provider.enabled}>
+            <div class={['provider-row', { disabled: !provider.enabled }]}>
               {#if editingProviderId === provider.id}
                 <div class="provider-edit-form">
                   <div class="provider-edit-header">
@@ -414,9 +414,9 @@
                           <span class="field-hint">{field.description}</span>
                         {/if}
                         {#if field.help_url}
-                          <a href={field.help_url} target="_blank" class="field-help-link"
-                            >Get value</a
-                          >
+                          <a href={field.help_url} target="_blank" class="field-help-link">
+                            Get value
+                          </a>
                         {/if}
                       </label>
                     {/each}
@@ -503,7 +503,7 @@
         </p>
         <div class="provider-list">
           {#each sortedVideoProviders as provider (provider.id)}
-            <div class="provider-row" class:disabled={!provider.enabled}>
+            <div class={['provider-row', { disabled: !provider.enabled }]}>
               {#if editingVideoProviderId === provider.id}
                 <div class="provider-edit-form">
                   <div class="provider-edit-header">
@@ -566,9 +566,9 @@
                           <span class="field-hint">{field.description}</span>
                         {/if}
                         {#if field.help_url}
-                          <a href={field.help_url} target="_blank" class="field-help-link"
-                            >Get value</a
-                          >
+                          <a href={field.help_url} target="_blank" class="field-help-link">
+                            Get value
+                          </a>
                         {/if}
                       </label>
                     {/each}
@@ -640,9 +640,9 @@
         <div class="tool-item">
           <div class="tool-info">
             <span class="tool-name">Clear Cache</span>
-            <span class="tool-description muted"
-              >Clears the metadata cache to purge stale or incorrect cached metadata from providers.</span
-            >
+            <span class="tool-description muted">
+              Clears the metadata cache to purge stale or incorrect cached metadata from providers.
+            </span>
           </div>
           <button class="btn alt small" onclick={handleClearCache} disabled={clearingCache}>
             {clearingCache ? 'Clearing...' : 'Clear Cache'}
@@ -651,11 +651,11 @@
         <div class="tool-item">
           <div class="tool-info">
             <span class="tool-name">Clean Up Library</span>
-            <span class="tool-description muted"
-              >Removes orphaned records (books, movies, episodes without files or active wants),
+            <span class="tool-description muted">
+              Removes orphaned records (books, movies, episodes without files or active wants),
               their orphaned parents (authors, series, genres, people), and cleans up orphaned files
-              from storage. Runs as a background job.</span
-            >
+              from storage. Runs as a background job.
+            </span>
           </div>
           <button class="btn alt small" onclick={handleLibraryCleanup} disabled={cleaningLibrary}>
             {cleaningLibrary ? 'Starting...' : 'Clean Up Library'}
@@ -664,10 +664,10 @@
         <div class="tool-item">
           <div class="tool-info">
             <span class="tool-name">Write Metadata to Files</span>
-            <span class="tool-description muted"
-              >Writes current library metadata (title, authors, series, etc.) to all ebook files.
-              Use after fixing metadata issues to ensure files match the library database.</span
-            >
+            <span class="tool-description muted">
+              Writes current library metadata (title, authors, series, etc.) to all ebook files. Use
+              after fixing metadata issues to ensure files match the library database.
+            </span>
           </div>
           <button class="btn alt small" onclick={handleWriteMetadata} disabled={writingMetadata}>
             {writingMetadata ? 'Enqueuing...' : 'Write to All Files'}
@@ -676,11 +676,11 @@
         <div class="tool-item">
           <div class="tool-info">
             <span class="tool-name">Rewrite All Sidecars</span>
-            <span class="tool-description muted"
-              >Regenerates all sidecar files (NFO, metadata.json, metadata.opf) across the library.
+            <span class="tool-description muted">
+              Regenerates all sidecar files (NFO, metadata.json, metadata.opf) across the library.
               TV shows are re-enriched first to populate episode-level identifiers. Use after fixing
-              sidecar bugs or changing sidecar settings.</span
-            >
+              sidecar bugs or changing sidecar settings.
+            </span>
           </div>
           <button class="btn alt small" onclick={handleSidecarRewrite} disabled={rewritingSidecars}>
             {rewritingSidecars ? 'Starting...' : 'Rewrite Sidecars'}

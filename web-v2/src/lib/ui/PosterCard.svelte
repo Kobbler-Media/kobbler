@@ -37,8 +37,7 @@
 </script>
 
 <a
-	class="poster"
-	class:quiet={titles === 'hover' && !!tile.poster}
+	class={['poster', { quiet: titles === 'hover' && !!tile.poster }]}
 	href={tile.href}
 	onpointerenter={() => onfocusitem?.(tile)}
 	onfocus={() => onfocusitem?.(tile)}

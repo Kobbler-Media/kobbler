@@ -449,11 +449,10 @@
   <div class="filter-bar">
     <div class="filter-tabs">
       {#each STATUSES as s (s)}
-        {@const count = s === 'all' ? allCount : (statusCounts[s] ?? 0)}
+        {const count = $derived(s === 'all' ? allCount : (statusCounts[s] ?? 0))}
         <button
           type="button"
-          class="filter-tab"
-          class:active={statusFilter === s}
+          class={['filter-tab', { active: statusFilter === s }]}
           onclick={() => onStatusFilterChange(s)}
         >
           {s === 'all' ? 'All' : s.charAt(0).toUpperCase() + s.slice(1)}
@@ -464,7 +463,9 @@
       {/each}
     </div>
     {#if statusFilter !== 'pending'}
-      {@const filterCount = statusFilter === 'all' ? allCount : (statusCounts[statusFilter] ?? 0)}
+      {const filterCount = $derived(
+        statusFilter === 'all' ? allCount : (statusCounts[statusFilter] ?? 0)
+      )}
       {#if filterCount > 0}
         <button
           type="button"
@@ -583,7 +584,7 @@
         </thead>
         <tbody>
           {#each files as file (file.id)}
-            <tr class:selected={selectedIds.has(file.id)}>
+            <tr class={{ selected: selectedIds.has(file.id) }}>
               <td class="col-check">
                 <input
                   type="checkbox"
@@ -599,16 +600,16 @@
                     style="color: {STATUS_ICONS[file.match_status].color}"
                     title={file.match_status}
                   >
-                    <span class="material-icons-outlined"
-                      >{STATUS_ICONS[file.match_status].icon}</span
-                    >
+                    <span class="material-icons-outlined">
+                      {STATUS_ICONS[file.match_status].icon}
+                    </span>
                   </span>
                 {/if}
               </td>
               <td class="cell-name" title={file.file_name}>{file.file_name}</td>
-              <td class="col-path cell-path" title={file.file_path}
-                >{truncatePath(file.file_path)}</td
-              >
+              <td class="col-path cell-path" title={file.file_path}>
+                {truncatePath(file.file_path)}
+              </td>
               <td class="col-type-icon">
                 {#if file.entity_type && TYPE_ICONS[file.entity_type]}
                   <span class="type-icon" title={file.entity_type}>

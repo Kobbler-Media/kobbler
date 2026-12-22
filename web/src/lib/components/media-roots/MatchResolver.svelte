@@ -447,16 +447,14 @@
       <!-- Tab switcher -->
       <div class="tabs">
         <button
-          class="tab"
-          class:active={activeTab === 'provider'}
+          class={['tab', { active: activeTab === 'provider' }]}
           type="button"
           onclick={() => (activeTab = 'provider')}
         >
           Provider Search
         </button>
         <button
-          class="tab"
-          class:active={activeTab === 'library'}
+          class={['tab', { active: activeTab === 'library' }]}
           type="button"
           onclick={() => (activeTab = 'library')}
         >

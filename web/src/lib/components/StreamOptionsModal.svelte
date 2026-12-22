@@ -107,20 +107,20 @@
             <div class="section-title">{section.title}</div>
           {/if}
           {#each section.options as option (option.id)}
-            {@const resolution = getResolution(option.quality)}
-            {@const codec = getCodec(option.quality)}
-            {@const hdr = getHdr(option.quality)}
-            {@const audio = getAudio(option.quality)}
-            {@const sourceLabel = getSourceLabel(option.indexer)}
-            {@const reportLabel = option.reported_bad ? 'Undo report' : 'Report bad copy'}
+            {const resolution = $derived(getResolution(option.quality))}
+            {const codec = $derived(getCodec(option.quality))}
+            {const hdr = $derived(getHdr(option.quality))}
+            {const audio = $derived(getAudio(option.quality))}
+            {const sourceLabel = $derived(getSourceLabel(option.indexer))}
+            {const reportLabel = $derived(option.reported_bad ? 'Undo report' : 'Report bad copy')}
             <div class="stream-item">
               <button type="button" class="stream-play" onclick={() => onPlay(option)}>
                 <div class="stream-info">
                   <div class="stream-title-row">
                     <span class="stream-title">{option.release_title}</span>
-                    <span class="score-pill {scoreClass(option.total_score)}"
-                      >{formatScore(option.total_score)}</span
-                    >
+                    <span class="score-pill {scoreClass(option.total_score)}">
+                      {formatScore(option.total_score)}
+                    </span>
                   </div>
                   <div class="stream-badges">
                     {#if sourceLabel}

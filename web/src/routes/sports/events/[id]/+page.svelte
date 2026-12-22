@@ -375,9 +375,9 @@
         {/if}
         <div class="spacer"></div>
 
-        <button type="button" class="btn btn-sec" onclick={handleEditCancel} disabled={saving}
-          >Cancel</button
-        >
+        <button type="button" class="btn btn-sec" onclick={handleEditCancel} disabled={saving}>
+          Cancel
+        </button>
 
         <button
           type="button"
@@ -412,9 +412,9 @@
             <a href="/sports/{parentLeague.id}" class="breadcrumb-link">{parentLeague.title}</a>
           {/if}
           {#if parentSeason}
-            <a href="/sports/seasons/{parentSeason.id}" class="breadcrumb-link"
-              >Season {parentSeason.season_sort_order}</a
-            >
+            <a href="/sports/seasons/{parentSeason.id}" class="breadcrumb-link">
+              Season {parentSeason.season_sort_order}
+            </a>
           {/if}
 
           <span>Event {event!.episode_sort_order}</span>
@@ -510,9 +510,9 @@
                 <span class="material-icons-outlined breadcrumb-arrow">chevron_right</span>
               {/if}
               {#if parentSeason}
-                <a href="/sports/seasons/{parentSeason.id}" class="breadcrumb-link"
-                  >Season {parentSeason.season_sort_order}</a
-                >
+                <a href="/sports/seasons/{parentSeason.id}" class="breadcrumb-link">
+                  Season {parentSeason.season_sort_order}
+                </a>
               {/if}
             </div>
           </div>

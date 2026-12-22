@@ -48,7 +48,7 @@
 	</header>
 	<ul bind:this={list}>
 		{#each shown as c (c.id)}
-			{@const on = c.now?.now}
+			{const on = $derived(c.now?.now)}
 			<li>
 				<button class="row" aria-current={c.id === activeId} onclick={() => onPick(c)}>
 					<span class="num">{c.lcn ?? ''}</span>

@@ -48,7 +48,7 @@
 		<a class="back" href={back.href} onclick={backClick}><ChevronLeft size={18} /> {back.label}</a>
 	{/if}
 	<div class="inner">
-		<div class="cover" class:round>
+		<div class={['cover', { round }]}>
 			<Art
 				src={cover}
 				alt=""
@@ -66,7 +66,7 @@
 			{#if facts}<p class="facts">{facts}</p>{/if}
 			{#if pills}<div class="pills">{@render pills()}</div>{/if}
 			{#if overview}
-				<p class="overview" class:expanded>{overview}</p>
+				<p class={['overview', { expanded }]}>{overview}</p>
 				{#if overview.length > 280}
 					<button class="more" onclick={() => (expanded = !expanded)} aria-expanded={expanded}>
 						{expanded ? 'Less' : 'More'}

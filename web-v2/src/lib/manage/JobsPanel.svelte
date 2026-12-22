@@ -144,7 +144,7 @@
 				{#if g.jobs.length === 1}
 					<JobRow job={g.jobs[0]} onChanged={refresh} />
 				{:else}
-					{@const sp = jobPill(g.status)}
+					{const sp = $derived(jobPill(g.status))}
 					<li class="group">
 						<button
 							class="head"

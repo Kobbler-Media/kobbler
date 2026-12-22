@@ -45,7 +45,7 @@
 	}
 </script>
 
-<div class="row" class:long={spec.kind === 'long'}>
+<div class={['row', { long: spec.kind === 'long' }]}>
 	<label class="name" for={uid}>
 		{spec.label}
 		{#if changed}<span class="tag">Will change</span>{/if}
@@ -60,7 +60,7 @@
 		{#if isEmpty(spec.kind, value)}
 			<span class="none">{spec.kind === 'art' ? 'No image' : 'Nothing here'}</span>
 		{:else if spec.kind === 'art'}
-			<span class="thumb" class:wide={spec.key !== 'poster' && spec.key !== 'cover'}>
+			<span class={['thumb', { wide: spec.key !== 'poster' && spec.key !== 'cover' }]}>
 				<Art
 					src={String(value)}
 					ratio={spec.key === 'poster' || spec.key === 'cover' ? artRatio : '16 / 9'}

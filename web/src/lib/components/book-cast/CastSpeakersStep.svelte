@@ -220,19 +220,19 @@
         </span>
       </div>
       {#if attachTo !== undefined}
-        {@const to = attachTo}
+        {const to = $derived(attachTo)}
         <div class="confirm">
           <span>Give every “{item.speaker}” line to <strong>{attachTarget(to)}</strong>?</span>
           <button type="button" class="btn small" disabled={busy} onclick={() => attach(to)}>
             <kbd>↵</kbd> Confirm
           </button>
-          <button type="button" class="btn alt small" onclick={() => (attachTo = undefined)}
-            >Cancel</button
-          >
+          <button type="button" class="btn alt small" onclick={() => (attachTo = undefined)}>
+            Cancel
+          </button>
         </div>
       {/if}
     {:else}
-      {@const l = item.line}
+      {const l = $derived(item.line)}
       <div class="card">
         <p class="eyebrow">
           Chapter {l.chapter_index + 1}{l.chapter_title ? ` · ${l.chapter_title}` : ''}

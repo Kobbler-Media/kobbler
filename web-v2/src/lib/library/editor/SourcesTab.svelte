@@ -176,7 +176,7 @@
 							.map((m) => m.label)
 							.join(' and ')} list.
 					{:else}
-						{@const m = withCredits.find((x) => x.provider === credits)}
+						{const m = $derived(withCredits.find((x) => x.provider === credits))}
 						{m ? `Replaced with ${m.label}: ${creditLine(m)}` : ''}
 					{/if}
 				</p>

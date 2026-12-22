@@ -767,24 +767,21 @@
     <div class="toolbar-left">
       <div class="view-controls">
         <button
-          class="view-tab"
-          class:active={filter === 'all'}
+          class={['view-tab', { active: filter === 'all' }]}
           type="button"
           onclick={() => handleFilterChange('all')}
         >
           All
         </button>
         <button
-          class="view-tab"
-          class:active={filter === 'wanting'}
+          class={['view-tab', { active: filter === 'wanting' }]}
           type="button"
           onclick={() => handleFilterChange('wanting')}
         >
           Wanting
         </button>
         <button
-          class="view-tab"
-          class:active={filter === 'ended'}
+          class={['view-tab', { active: filter === 'ended' }]}
           type="button"
           onclick={() => handleFilterChange('ended')}
         >
@@ -840,8 +837,7 @@
 
       {#if authState.isAdmin}
         <button
-          class="icon-btn"
-          class:active={selection.active}
+          class={['icon-btn', { active: selection.active }]}
           type="button"
           title={selection.active ? 'Exit selection' : 'Select leagues'}
           aria-label={selection.active ? 'Exit selection' : 'Select leagues'}
@@ -898,24 +894,25 @@
       >
         <section class="leagues-grid">
           {#each leagues as league (league.id)}
-            {@const badge = statusBadge(league)}
-            {@const posterUrl = league.poster_url
-              ? `${league.poster_url}?t=${encodeURIComponent(league.updated_at || '')}`
-              : null}
+            {const badge = $derived(statusBadge(league))}
+            {const posterUrl = $derived(
+              league.poster_url
+                ? `${league.poster_url}?t=${encodeURIComponent(league.updated_at || '')}`
+                : null
+            )}
             <button
-              class="league-card"
+              class={['league-card', { selected: selection.has(league.id) }]}
               type="button"
               data-item-id={league.id}
               onclick={(event) => handleSelectLeague(league, event)}
-              class:selected={selection.has(league.id)}
               in:fade={{ duration: 220 }}
             >
               <div class="poster" style={posterUrl ? `background-image: url(${posterUrl});` : ''}>
                 {#if !posterUrl}
                   <div class="poster-placeholder">
-                    <span class="material-icons-outlined" style="font-size: 32px;"
-                      >emoji_events</span
-                    >
+                    <span class="material-icons-outlined" style="font-size: 32px;">
+                      emoji_events
+                    </span>
                   </div>
                 {/if}
                 {#if badge}
@@ -952,7 +949,7 @@
     </div>
 
     {#if filter === 'all' && sort === 'title'}
-      {@const availableSet = new Set(availableLetters)}
+      {const availableSet = $derived(new Set(availableLetters))}
       <aside class="alpha-jump">
         <button type="button" class="alpha-btn" onclick={() => handleJumpToLetter(null)}>*</button>
         {#each ALPHABET as letter (letter)}
@@ -1007,9 +1004,9 @@
           <div class="spacer"></div>
         {/if}
 
-        <button class="btn-sec" type="button" onclick={handleEditCancel} disabled={loading}
-          >Cancel</button
-        >
+        <button class="btn-sec" type="button" onclick={handleEditCancel} disabled={loading}>
+          Cancel
+        </button>
 
         <button
           class="btn-primary"

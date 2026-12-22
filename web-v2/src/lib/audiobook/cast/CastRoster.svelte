@@ -290,8 +290,8 @@
 				{/if}
 
 				{#each groups as g (g.id)}
-					{@const limit = shown[g.id] ?? FIRST}
-					{@const rest = g.characters.length - limit}
+					{const limit = $derived(shown[g.id] ?? FIRST)}
+					{const rest = $derived(g.characters.length - limit)}
 					<section class="group">
 						<div class="ghead">
 							<h3>{g.title}</h3>
@@ -485,7 +485,7 @@
 	{/if}
 
 	{#if merging && picked.length > 1}
-		{@const into = picked.toSorted((a, b) => b.line_count - a.line_count)[0]}
+		{const into = $derived(picked.toSorted((a, b) => b.line_count - a.line_count)[0])}
 		<Confirm
 			title="Merge into one character"
 			message="{n(

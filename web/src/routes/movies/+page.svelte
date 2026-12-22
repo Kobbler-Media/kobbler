@@ -622,9 +622,9 @@
         {/if}
         <div class="spacer"></div>
 
-        <button class="btn-sec" type="button" onclick={handleEditCancel} disabled={loading}
-          >Cancel</button
-        >
+        <button class="btn-sec" type="button" onclick={handleEditCancel} disabled={loading}>
+          Cancel
+        </button>
 
         <button
           class="btn-primary"
@@ -703,7 +703,7 @@
 {/if}
 
 {#if showReleaseSearch && nav.current?.type === 'movie' && nav.current.data}
-  {@const movieData = nav.current.data as Movie}
+  {const movieData = $derived(nav.current.data as Movie)}
   <ReleaseSearchModal
     entityTitle={movieData.title}
     initialQuery={movieData.title}

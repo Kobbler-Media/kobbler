@@ -292,14 +292,18 @@
                 <button
                   class="btn-watch"
                   type="button"
-                  onclick={() => goto(`/iptv/${match.channel_id}`)}>Watch</button
+                  onclick={() => goto(`/iptv/${match.channel_id}`)}
                 >
+                  Watch
+                </button>
                 <button
                   class="btn-record"
                   type="button"
                   disabled={recordingInProgress.has(match.channel_id + match.start_time)}
-                  onclick={() => handleRecord(match)}>Record</button
+                  onclick={() => handleRecord(match)}
                 >
+                  Record
+                </button>
               </div>
             </div>
           {/each}
@@ -329,22 +333,26 @@
               </div>
               <div class="now-card-body">
                 <span class="programme-title">{match.epg_title}</span>
-                <span class="start-time"
-                  >{formatStartsIn(match.start_time)} — {formatTime(match.start_time)}</span
-                >
+                <span class="start-time">
+                  {formatStartsIn(match.start_time)} — {formatTime(match.start_time)}
+                </span>
               </div>
               <div class="now-card-actions">
                 <button
                   class="btn-record primary"
                   type="button"
                   disabled={recordingInProgress.has(match.channel_id + match.start_time)}
-                  onclick={() => handleRecord(match)}>Record</button
+                  onclick={() => handleRecord(match)}
                 >
+                  Record
+                </button>
                 <button
                   class="btn-watch secondary"
                   type="button"
-                  onclick={() => goto(`/iptv/${match.channel_id}`)}>Channel</button
+                  onclick={() => goto(`/iptv/${match.channel_id}`)}
                 >
+                  Channel
+                </button>
               </div>
             </div>
           {/each}
@@ -356,13 +364,13 @@
     {#if liveMatches.length === 0 && upcomingMatches.length === 0}
       <section class="section">
         <div class="empty-hint">
-          <span class="material-icons-outlined" style="font-size: 28px; color: var(--muted);"
-            >notifications_none</span
-          >
+          <span class="material-icons-outlined" style="font-size: 28px; color: var(--muted);">
+            notifications_none
+          </span>
           <p>
-            No watch alerts configured. Set up EPG watches in <a href="/settings/iptv"
-              >IPTV Settings</a
-            > to see live and upcoming matches here.
+            No watch alerts configured. Set up EPG watches in <a href="/settings/iptv">
+              IPTV Settings
+            </a> to see live and upcoming matches here.
           </p>
         </div>
       </section>
@@ -399,9 +407,9 @@
       <section class="section">
         <h2 class="section-title">My Channels</h2>
         <div class="empty-hint">
-          <span class="material-icons-outlined" style="font-size: 28px; color: var(--muted);"
-            >favorite_border</span
-          >
+          <span class="material-icons-outlined" style="font-size: 28px; color: var(--muted);">
+            favorite_border
+          </span>
           <p>
             No favourite channels yet. Browse <a href="/iptv/channels">Channels</a> and favourite the
             ones you watch regularly.
@@ -425,25 +433,26 @@
                 <div class="catchup-info">
                   <span class="catchup-channel">{entry.channel_name}</span>
                   <span class="catchup-title">{entry.program.title}</span>
-                  <span class="catchup-time"
-                    >{formatTime(entry.program.start_time)} — {formatTime(
-                      entry.program.stop_time
-                    )}</span
-                  >
+                  <span class="catchup-time">
+                    {formatTime(entry.program.start_time)} — {formatTime(entry.program.stop_time)}
+                  </span>
                 </div>
                 <div class="catchup-actions">
                   <button
                     class="btn-watch small"
                     type="button"
                     onclick={() => goto(`/iptv/${entry.channel_id}?catchup=${entry.program.id}`)}
-                    >Watch</button
                   >
+                    Watch
+                  </button>
                   <button
                     class="btn-record small"
                     type="button"
                     disabled={recordingInProgress.has(entry.channel_id + entry.program.start_time)}
-                    onclick={() => handleRecordCatchup(entry)}>Record</button
+                    onclick={() => handleRecordCatchup(entry)}
                   >
+                    Record
+                  </button>
                 </div>
               </div>
             {/each}

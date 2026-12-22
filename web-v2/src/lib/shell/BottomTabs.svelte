@@ -23,7 +23,7 @@
 		{#if t.href}
 			<a
 				href={link(t.href)}
-				class:active={active === t.href}
+				class={{ active: active === t.href }}
 				aria-current={active === t.href ? 'page' : undefined}
 			>
 				<span class="icon">

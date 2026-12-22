@@ -75,7 +75,7 @@
   const failed = $derived(recording.status === 'failed');
 </script>
 
-<article class="row" class:live={inProgress} class:failed>
+<article class={['row', { live: inProgress, failed }]}>
   <div class="thumb">
     {#if recording.image_url}
       <img src={recording.image_url} alt="" loading="lazy" />
@@ -96,7 +96,7 @@
       {#if failed}{recording.error ?? 'Recording failed'}{:else}<MetaLine items={detail} />{/if}
     </span>
     <div class="progress-track">
-      <div class="progress-fill" class:live={inProgress} style:width="{progressPct}%"></div>
+      <div class={['progress-fill', { live: inProgress }]} style:width="{progressPct}%"></div>
     </div>
   </div>
 
@@ -108,8 +108,7 @@
     {/if}
     <button
       type="button"
-      class="play-btn"
-      class:primary={inProgress}
+      class={['play-btn', { primary: inProgress }]}
       disabled={busy || failed || (inProgress && !recording.playable_from_start)}
       onclick={() => onPlay(recording)}
     >

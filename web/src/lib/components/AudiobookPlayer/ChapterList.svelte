@@ -132,8 +132,7 @@
         {#each availableSources as source (source)}
           <button
             type="button"
-            class="source-btn"
-            class:active={activeSources.has(source)}
+            class={['source-btn', { active: activeSources.has(source) }]}
             title={sourceLabel(source)}
             onclick={() => toggleSource(source)}
           >
@@ -163,16 +162,15 @@
           <li>
             <button
               type="button"
-              class="chapter-item"
-              class:active={isCurrentChapter(chapter)}
+              class={['chapter-item', { active: isCurrentChapter(chapter) }]}
               onclick={() => seekToUnifiedChapter(chapter)}
             >
               <span class="chapter-index">{chapter.chapter_index + 1}</span>
               <span class="chapter-info">
                 <span class="chapter-title-row">
-                  <span class="chapter-title"
-                    >{chapter.title || `Chapter ${chapter.chapter_index + 1}`}</span
-                  >
+                  <span class="chapter-title">
+                    {chapter.title || `Chapter ${chapter.chapter_index + 1}`}
+                  </span>
                   {#if showSourceFilter && chapter.source && chapter.source !== 'embedded'}
                     <span class="source-badge" title={sourceLabel(chapter.source)}>
                       <span class="material-icons-outlined">{sourceIcon(chapter.source)}</span>

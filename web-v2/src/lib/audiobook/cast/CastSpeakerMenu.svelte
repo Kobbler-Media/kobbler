@@ -49,9 +49,7 @@
 <span class="anchor">
 	<button
 		type="button"
-		class="speaker"
-		class:compact
-		class:unset={value === null || value === ''}
+		class={['speaker', { compact, unset: value === null || value === '' }]}
 		style:--hue={hue}
 		aria-haspopup="menu"
 		aria-expanded={open}

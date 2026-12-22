@@ -40,7 +40,7 @@
   ]);
 </script>
 
-<article class="card" class:compact>
+<article class={['card', { compact }]}>
   <div
     class="banner"
     style:background="radial-gradient(120% 105% at 25% 18%, {tint}33 0%, rgba(0,0,0,0) 62%),

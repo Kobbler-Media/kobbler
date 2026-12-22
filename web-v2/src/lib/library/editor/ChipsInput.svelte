@@ -82,7 +82,7 @@
 </script>
 
 <div class="wrap">
-	<div class="box" class:focused>
+	<div class={['box', { focused }]}>
 		{#each items as item, i (item + i)}
 			<span class="chip">
 				{item}<button type="button" aria-label="Remove {item}" onclick={() => remove(i)}>
@@ -115,7 +115,7 @@
 					type="button"
 					role="option"
 					aria-selected={i === active}
-					class:on={i === active}
+					class={{ on: i === active }}
 					onmousedown={(e) => e.preventDefault()}
 					onclick={() => add(m.name)}
 				>
@@ -127,8 +127,7 @@
 					type="button"
 					role="option"
 					aria-selected={active === matches.length}
-					class="new"
-					class:on={active === matches.length}
+					class={['new', { on: active === matches.length }]}
 					onmousedown={(e) => e.preventDefault()}
 					onclick={() => add(typed)}
 				>

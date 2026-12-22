@@ -151,8 +151,7 @@
   <button
     bind:this={triggerEl}
     type="button"
-    class="overflow-trigger {variant}"
-    class:with-text={!!text}
+    class={['overflow-trigger', variant, { 'with-text': !!text }]}
     aria-haspopup="menu"
     aria-expanded={open}
     aria-controls={open ? menuId : undefined}
@@ -166,8 +165,9 @@
     }}
     onkeydown={onTriggerKeydown}
   >
-    <span class="material-icons-outlined" aria-hidden="true">{busy ? 'hourglass_empty' : icon}</span
-    >
+    <span class="material-icons-outlined" aria-hidden="true">
+      {busy ? 'hourglass_empty' : icon}
+    </span>
     {#if text}<span class="trigger-text">{text}</span>{/if}
   </button>
 {/if}
@@ -183,7 +183,7 @@
     style={position
       ? `top: ${position.top}px; left: ${position.left}px;`
       : 'top: 0; left: 0; visibility: hidden;'}
-    use:portal
+    {@attach portal}
     onkeydown={onMenuKeydown}
   >
     {#each visible as item, i (i)}
@@ -194,8 +194,7 @@
       {/if}
       <button
         type="button"
-        class="menu-item"
-        class:danger={item.danger}
+        class={['menu-item', { danger: item.danger }]}
         role={item.checked === undefined ? 'menuitem' : 'menuitemradio'}
         aria-checked={item.checked}
         title={item.title}

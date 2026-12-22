@@ -44,7 +44,7 @@
 
 <div class="up">
 	<div class="frame"><Art {src} {ratio} {fit} seed={label} /></div>
-	<label class="btn btn-quiet btn-sm" class:busy>
+	<label class={['btn btn-quiet btn-sm', { busy }]}>
 		{busy
 			? 'Uploading…'
 			: current

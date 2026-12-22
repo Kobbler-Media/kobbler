@@ -95,9 +95,9 @@
                 bind:value={systemConfig.public_proxy_url}
                 placeholder="https://kobbler.example.com/kobo"
               />
-              <span class="field-hint"
-                >URL for Kobo device sync (include mount point like /kobo)</span
-              >
+              <span class="field-hint">
+                URL for Kobo device sync (include mount point like /kobo)
+              </span>
             </label>
           </div>
           <div data-field="kobo_storeapi_base_url">

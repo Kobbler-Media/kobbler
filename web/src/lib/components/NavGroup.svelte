@@ -60,9 +60,13 @@
   const hasActiveItem = $derived(items.some((item) => isActive(item.href)));
 </script>
 
-<div class="nav-group" class:collapsed>
+<div class={['nav-group', { collapsed }]}>
   {#if !collapsed}
-    <button class="group-header" type="button" onclick={onToggle} class:has-active={hasActiveItem}>
+    <button
+      class={['group-header', { 'has-active': hasActiveItem }]}
+      type="button"
+      onclick={onToggle}
+    >
       <span class="group-title">{title}</span>
       {#if headerExtra}
         <!-- svelte-ignore a11y_click_events_have_key_events -->
@@ -72,8 +76,7 @@
         </span>
       {/if}
       <svg
-        class="chevron"
-        class:expanded
+        class={['chevron', { expanded }]}
         viewBox="0 0 24 24"
         width="12"
         height="12"
@@ -84,9 +87,13 @@
     </button>
   {/if}
   {#if expanded || collapsed}
-    <nav class="group-items" class:hidden={!expanded && !collapsed}>
+    <nav class={['group-items', { hidden: !expanded && !collapsed }]}>
       {#each items as item (item.href)}
-        <a href={item.href} class="nav-item" class:active={isActive(item.href)} title={item.label}>
+        <a
+          href={item.href}
+          class={['nav-item', { active: isActive(item.href) }]}
+          title={item.label}
+        >
           <svg viewBox="0 0 24 24" width="16" height="16" fill="currentColor">
             <path d={item.icon}></path>
           </svg>

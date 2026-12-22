@@ -83,7 +83,7 @@
 			class="seg-bar"
 			role="radiogroup"
 			aria-labelledby="reading-status"
-			use:roving={{ selector: 'button', orientation: 'horizontal' }}
+			{@attach roving({ selector: 'button', orientation: 'horizontal' })}
 		>
 			{#each READING_STATUSES as s (s.id)}
 				<button

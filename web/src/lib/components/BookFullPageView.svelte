@@ -211,12 +211,13 @@
             {#if onAuthorClick && author.id}
               <button
                 type="button"
-                class="author-link"
-                class:separated={i < book.authors.length - 1}
-                onclick={() => onAuthorClick?.(author.name, author.id!)}>{author.name}</button
+                class={['author-link', { separated: i < book.authors.length - 1 }]}
+                onclick={() => onAuthorClick?.(author.name, author.id!)}
               >
+                {author.name}
+              </button>
             {:else}
-              <span class:separated={i < book.authors.length - 1}>{author.name}</span>
+              <span class={{ separated: i < book.authors.length - 1 }}>{author.name}</span>
             {/if}
           {/each}
         {/if}
@@ -234,13 +235,15 @@
                 onclick={() => onSeriesClick?.(book.series_id!)}
               >
                 {book.series_name}
-                {#if book.series_index != null}<span class="series-index">#{book.series_index}</span
-                  >{/if}
+                {#if book.series_index != null}<span class="series-index">
+                    #{book.series_index}
+                  </span>{/if}
               </button>
             {:else}
               {book.series_name}
-              {#if book.series_index != null}<span class="series-index">#{book.series_index}</span
-                >{/if}
+              {#if book.series_index != null}<span class="series-index">
+                  #{book.series_index}
+                </span>{/if}
             {/if}
           </div>
         {/if}
@@ -419,9 +422,9 @@
               {#if book.ingest_info.source_format}
                 <span class="format-badge">{book.ingest_info.source_format.toUpperCase()}</span>
               {/if}
-              <span class="source-file-size"
-                >{formatSize(book.ingest_info.file_size, 'Unknown')}</span
-              >
+              <span class="source-file-size">
+                {formatSize(book.ingest_info.file_size, 'Unknown')}
+              </span>
             </div>
           </div>
         </div>
@@ -429,8 +432,8 @@
 
       <!-- Sync Status per device (library only) -->
       {#if context === 'library' && bookDeviceStatus && hasDevices}
-        {@const entitledDevices = bookDeviceStatus.devices.filter(
-          (d: any) => d.entitled && !d.is_removed
+        {const entitledDevices = $derived(
+          bookDeviceStatus.devices.filter((d: any) => d.entitled && !d.is_removed)
         )}
         <div class="section card-section">
           <div class="section-title-row">
@@ -466,9 +469,13 @@
                   <div class="device-row-right">
                     <div class="sync-status">
                       <div
-                        class="sync-dot"
-                        class:synced={book.synced && !book.pending_sync}
-                        class:pending={!book.synced || book.pending_sync}
+                        class={[
+                          'sync-dot',
+                          {
+                            synced: book.synced && !book.pending_sync,
+                            pending: !book.synced || book.pending_sync
+                          }
+                        ]}
                       ></div>
                       <span>{book.synced && !book.pending_sync ? 'Synced' : 'Pending'}</span>
                     </div>
@@ -496,9 +503,13 @@
                   <div class="device-row-right">
                     <div class="sync-status">
                       <div
-                        class="sync-dot"
-                        class:synced={book.synced && !book.pending_sync}
-                        class:pending={!book.synced || book.pending_sync}
+                        class={[
+                          'sync-dot',
+                          {
+                            synced: book.synced && !book.pending_sync,
+                            pending: !book.synced || book.pending_sync
+                          }
+                        ]}
                       ></div>
                       <span>{book.synced && !book.pending_sync ? 'Synced' : 'Pending'}</span>
                     </div>

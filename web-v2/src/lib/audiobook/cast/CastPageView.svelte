@@ -265,7 +265,7 @@
 					>
 						{#snippet after(segment)}
 							{#if openLine && openLine.segment_index === segment}
-								{@const l = openLine}
+								{const l = $derived(openLine)}
 								<div class="slot">
 									<CastLinePicker
 										{bookId}

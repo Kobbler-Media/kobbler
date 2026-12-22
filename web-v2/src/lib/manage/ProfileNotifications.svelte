@@ -255,7 +255,7 @@
 			</div>
 		</div>
 	{/if}
-	{#if msg}<p class:err={!msg.ok} class:ok={msg.ok} role={msg.ok ? 'status' : 'alert'}>
+	{#if msg}<p class={{ err: !msg.ok, ok: msg.ok }} role={msg.ok ? 'status' : 'alert'}>
 			{msg.text}
 		</p>{/if}
 </div>

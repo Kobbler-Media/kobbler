@@ -289,7 +289,7 @@
 </div>
 
 {#if stopping}
-	{@const r = stopping}
+	{const r = $derived(stopping)}
 	<Confirm
 		title="Stop looking for {r.title}?"
 		message="It comes off the wanted list and Kobload stops searching. You can want it again from its page."
@@ -303,7 +303,7 @@
 {/if}
 
 {#if cancelling}
-	{@const list = chosen.filter((r) => r.state === 'downloading')}
+	{const list = $derived(chosen.filter((r) => r.state === 'downloading'))}
 	<Confirm
 		title="Cancel {plural(list.length, 'download')}?"
 		message={cancelMessage(list.length, cancel.fetched)}
@@ -318,7 +318,7 @@
 {/if}
 
 {#if byHand}
-	{@const r = byHand}
+	{const r = $derived(byHand)}
 	<ReleaseDialog
 		entityTitle={r.title}
 		scopeLabel={r.kind === 'movie' ? 'movie' : 'book'}

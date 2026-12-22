@@ -58,13 +58,11 @@
 
   <div class="body">
     {#each channels as channel (channel.id)}
-      {@const selected = selectedIds.has(channel.id)}
-      {@const note = noteFor(channel)}
-      {@const previous = renamedFrom(channel)}
+      {const selected = $derived(selectedIds.has(channel.id))}
+      {const note = $derived(noteFor(channel))}
+      {const previous = $derived(renamedFrom(channel))}
       <div
-        class="row"
-        class:selected
-        class:off={!channel.enabled}
+        class={['row', { selected, off: !channel.enabled }]}
         role="row"
         tabindex="0"
         aria-selected={selected}
@@ -79,8 +77,7 @@
         <span class="col on" role="gridcell">
           <button
             type="button"
-            class="switch"
-            class:checked={channel.enabled}
+            class={['switch', { checked: channel.enabled }]}
             disabled={busyIds.has(channel.id)}
             role="switch"
             aria-checked={channel.enabled}
@@ -149,9 +146,7 @@
 
         <span class="col epg" role="gridcell">
           <span
-            class="material-icons-outlined"
-            class:yes={channel.has_guide}
-            class:no={!channel.has_guide}
+            class={['material-icons-outlined', { yes: channel.has_guide, no: !channel.has_guide }]}
           >
             {channel.has_guide ? 'check' : 'close'}
           </span>

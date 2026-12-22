@@ -66,7 +66,7 @@
 					<thead><tr><th>#</th><th>Word</th><th>Start (ms)</th><th>End (ms)</th></tr></thead>
 					<tbody>
 						{#each test.fa.words as w (w.globalWordIndex)}
-							<tr class:on={w.globalWordIndex === test.fa.activeWordIndex}>
+							<tr class={{ on: w.globalWordIndex === test.fa.activeWordIndex }}>
 								<td>{w.globalWordIndex}</td><td>{w.text}</td><td>{w.t0Ms}</td><td>{w.t1Ms}</td>
 							</tr>
 						{/each}

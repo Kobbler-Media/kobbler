@@ -106,11 +106,15 @@
   {#each list as action, i (i)}
     <button
       type="button"
-      class="hero-btn"
-      class:active={action.active}
-      class:primary={action.tone === 'primary'}
-      class:danger={action.tone === 'danger'}
-      class:icon-only={action.iconOnly}
+      class={[
+        'hero-btn',
+        {
+          active: action.active,
+          primary: action.tone === 'primary',
+          danger: action.tone === 'danger',
+          'icon-only': action.iconOnly
+        }
+      ]}
       data-collapsible={action.pinned ? undefined : ''}
       title={action.title ?? (action.iconOnly ? action.label : undefined)}
       aria-label={action.iconOnly ? action.label : undefined}

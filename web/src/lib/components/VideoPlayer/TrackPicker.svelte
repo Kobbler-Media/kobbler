@@ -61,8 +61,7 @@
     <div class="picker-menu">
       {#if showOff}
         <button
-          class="picker-item"
-          class:active={tracks.every((t) => !t.active)}
+          class={['picker-item', { active: tracks.every((t) => !t.active) }]}
           type="button"
           onclick={() => select(null)}
         >
@@ -76,8 +75,7 @@
       {/if}
       {#each tracks as track (track.id)}
         <button
-          class="picker-item"
-          class:active={track.active}
+          class={['picker-item', { active: track.active }]}
           type="button"
           onclick={() => select(track.id)}
         >

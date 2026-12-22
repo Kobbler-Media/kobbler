@@ -39,9 +39,7 @@
 </script>
 
 <div
-  class="book-list-item"
-  class:not-owned={!isOwned}
-  class:clickable={!!onBookClick}
+  class={['book-list-item', { 'not-owned': !isOwned, clickable: !!onBookClick }]}
   role="button"
   tabindex="0"
   onclick={() => onBookClick?.(book)}
@@ -67,7 +65,7 @@
       />
     </div>
   </div>
-  <span class="status-pill {statusClass}" class:pulse={showPulse}>{statusText}</span>
+  <span class={['status-pill', statusClass, { pulse: showPulse }]}>{statusText}</span>
   {#if showWant || showSkip}
     <div class="action-btns">
       {#if showWant}
@@ -78,8 +76,10 @@
           onclick={(e) => {
             e.stopPropagation();
             onWant?.(book);
-          }}>Want</button
+          }}
         >
+          Want
+        </button>
       {/if}
       {#if showSkip}
         <button
@@ -89,8 +89,10 @@
           onclick={(e) => {
             e.stopPropagation();
             onSkip?.(book);
-          }}>Skip</button
+          }}
         >
+          Skip
+        </button>
       {/if}
     </div>
   {/if}

@@ -178,8 +178,7 @@
 {#if results.length > 0}
   <div class="multi-select-toggle">
     <button
-      class="toggle-btn"
-      class:active={multiSelectMode}
+      class={['toggle-btn', { active: multiSelectMode }]}
       type="button"
       onclick={toggleMultiSelect}
     >

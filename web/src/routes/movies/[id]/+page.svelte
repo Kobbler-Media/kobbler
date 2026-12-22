@@ -343,9 +343,9 @@
         </button>
         <div class="spacer"></div>
 
-        <button type="button" class="btn btn-sec" onclick={handleEditCancel} disabled={saving}
-          >Cancel</button
-        >
+        <button type="button" class="btn btn-sec" onclick={handleEditCancel} disabled={saving}>
+          Cancel
+        </button>
 
         <button
           type="button"

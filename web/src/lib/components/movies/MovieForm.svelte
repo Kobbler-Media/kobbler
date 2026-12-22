@@ -552,9 +552,9 @@
               bind:value={preferredLanguages}
               placeholder="Leave blank for profile default, e.g. japanese"
             />
-            <span class="field-hint"
-              >Override the quality profile's language filter for this movie. Comma-separated.</span
-            >
+            <span class="field-hint">
+              Override the quality profile's language filter for this movie. Comma-separated.
+            </span>
           </div>
 
           {#if mediaRoots.length > 0}
@@ -644,7 +644,7 @@
   </div>
 
   {#if !hideFooter}
-    <div class="form-footer" class:fixed-footer={fixedFooter}>
+    <div class={['form-footer', { 'fixed-footer': fixedFooter }]}>
       <div class={fixedFooter ? 'fixed-footer-inner' : 'footer-content'}>
         {#if movie && onDelete}
           <button

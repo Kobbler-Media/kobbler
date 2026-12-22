@@ -8,9 +8,7 @@
 </script>
 
 <button
-	class="btn btn-quiet rec"
-	class:btn-sm={small}
-	class:on={recording}
+	class={['btn btn-quiet rec', { 'btn-sm': small, on: recording }]}
 	disabled={busy}
 	aria-pressed={recording}
 	{onclick}

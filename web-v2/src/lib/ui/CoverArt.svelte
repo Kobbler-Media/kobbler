@@ -22,7 +22,7 @@
 	}
 </script>
 
-<div class="cover" class:tinted={!!look?.tint} style:--tint={look?.tint}>
+<div class={['cover', { tinted: !!look?.tint }]} style:--tint={look?.tint}>
 	<Art
 		{src}
 		alt=""

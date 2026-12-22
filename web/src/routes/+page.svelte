@@ -34,7 +34,7 @@
   import DiscoverCard from '#lib/components/discover/DiscoverCard.svelte';
   import SearchSuggestions from '#lib/components/discover/SearchSuggestions.svelte';
   import { useSearchSuggestions } from '#lib/composables/useSearchSuggestions.svelte.js';
-  import { ghostText } from '#lib/actions/ghostText.js';
+  import { ghostText } from '#lib/attachments/ghostText.svelte.js';
   import { watchStateVersion } from '#lib/stores/watchState.svelte.js';
 
   type TypeFilter = 'all' | 'movies' | 'tv' | 'books';
@@ -590,8 +590,7 @@
     <div class="search-divider"></div>
     <div class="provider-select">
       <button
-        class="provider-chip"
-        class:active={selectedProvider.id !== '__all__'}
+        class={['provider-chip', { active: selectedProvider.id !== '__all__' }]}
         type="button"
         onclick={(e) => {
           e.stopPropagation();
@@ -604,8 +603,7 @@
           width="12"
           height="12"
           fill="currentColor"
-          class="provider-chevron"
-          class:open={providerDropdownOpen}
+          class={['provider-chevron', { open: providerDropdownOpen }]}
         >
           <path d="M7 10l5 5 5-5z"></path>
         </svg>
@@ -614,8 +612,7 @@
         <div class="provider-dropdown">
           {#each providers as p (p.id)}
             <button
-              class="provider-option"
-              class:active={selectedProvider.id === p.id}
+              class={['provider-option', { active: selectedProvider.id === p.id }]}
               type="button"
               onclick={(e) => {
                 e.stopPropagation();
@@ -658,10 +655,10 @@
         oninput={handleInput}
         onkeydown={handleKeydown}
         onblur={() => suggestions.close()}
-        use:ghostText={{
+        {@attach ghostText(() => ({
           suggestion: suggestions.open ? suggestions.items[0]?.title : undefined,
           onaccept: applyInput
-        }}
+        }))}
         role="combobox"
         aria-autocomplete="list"
         aria-controls="home-search-suggestions"
@@ -683,8 +680,7 @@
       <div class="type-filters">
         {#each filterOptions as f (f.value)}
           <button
-            class="type-filter-btn"
-            class:active={typeFilter === f.value}
+            class={['type-filter-btn', { active: typeFilter === f.value }]}
             type="button"
             onclick={() => setTypeFilter(f.value)}
             title={f.label}
@@ -727,12 +723,13 @@
       {:else}
         <div class="results-grid">
           {#each filteredResults as result (getResultId(result))}
-            {@const id = getResultId(result)}
-            {@const isAdding = addingIds.has(id)}
-            {@const libraryHref = resultLibraryHref(result)}
-            {@const detailHref =
+            {const id = $derived(getResultId(result))}
+            {const isAdding = $derived(addingIds.has(id))}
+            {const libraryHref = $derived(resultLibraryHref(result))}
+            {const detailHref = $derived(
               libraryHref ??
-              `/discover/${result.kind === 'book' ? 'book' : result.kind === 'tv' ? 'tv' : 'movie'}/${result.data.provider}/${result.data.external_id ?? ''}`}
+                `/discover/${result.kind === 'book' ? 'book' : result.kind === 'tv' ? 'tv' : 'movie'}/${result.data.provider}/${result.data.external_id ?? ''}`
+            )}
             <a class="result-card" href={detailHref}>
               <div class="card-poster">
                 {#if resultImage(result)}

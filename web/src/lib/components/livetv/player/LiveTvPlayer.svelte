@@ -585,10 +585,11 @@
 />
 
 <div
-  class="live-overlay"
-  class:panel-rail={panelOpen && layout === 'rail'}
-  class:panel-strip={panelOpen && layout === 'strip'}
-  use:portal
+  class={[
+    'live-overlay',
+    { 'panel-rail': panelOpen && layout === 'rail', 'panel-strip': panelOpen && layout === 'strip' }
+  ]}
+  {@attach portal}
   bind:this={containerEl}
   onmousemove={showControls}
   role="dialog"
@@ -596,6 +597,7 @@
   tabindex="-1"
 >
   <div class="stage">
+    <!-- svelte-ignore a11y_autoplay -->
     <video
       bind:this={videoEl}
       class="video"
@@ -639,7 +641,7 @@
       </div>
     {/if}
 
-    <div class="chrome" class:hidden={!controlsVisible}>
+    <div class={['chrome', { hidden: !controlsVisible }]}>
       <LivePlayerTopBar
         lcn={channel.lcn?.toString() ?? '—'}
         name={channel.name}

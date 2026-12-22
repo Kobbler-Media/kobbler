@@ -56,7 +56,7 @@
 </script>
 
 {#if choosing}
-	{@const c = choosing}
+	{const c = $derived(choosing)}
 	<IdentifyDialog
 		title="Which film is it?"
 		domain="video"
@@ -82,7 +82,7 @@
 		{#if error}<p class="bad" role="alert">{error}</p>{/if}
 		<ul>
 			{#each titles as c (c.key)}
-				{@const m = matchOf(c)}
+				{const m = $derived(matchOf(c))}
 				<li>
 					<label class="tick">
 						<input

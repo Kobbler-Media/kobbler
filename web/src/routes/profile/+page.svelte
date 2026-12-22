@@ -409,9 +409,9 @@
       <div class="avatar-content">
         <AvatarCropper currentAvatarUrl={authState.avatarUrl} onSaved={handleAvatarSaved} />
         {#if authState.avatarUrl}
-          <button type="button" class="btn-remove" onclick={handleDeleteAvatar}
-            >Remove avatar</button
-          >
+          <button type="button" class="btn-remove" onclick={handleDeleteAvatar}>
+            Remove avatar
+          </button>
         {/if}
       </div>
     </section>
@@ -437,7 +437,7 @@
             Quiet hours and "until tomorrow" are read on this clock. Unset means the server's.
           </p>
           {#if timezoneMsg}
-            <p class="notify-hint" class:notify-error={timezoneError}>{timezoneMsg}</p>
+            <p class={['notify-hint', { 'notify-error': timezoneError }]}>{timezoneMsg}</p>
           {/if}
         </div>
         <div class="timezone-controls">
@@ -480,8 +480,7 @@
         <div class="theme-toggle">
           <button
             type="button"
-            class="theme-btn"
-            class:active={ui.theme === 'dark'}
+            class={['theme-btn', { active: ui.theme === 'dark' }]}
             onclick={() => setTheme('dark')}
           >
             <svg viewBox="0 0 24 24" width="14" height="14" fill="currentColor">
@@ -493,8 +492,7 @@
           </button>
           <button
             type="button"
-            class="theme-btn"
-            class:active={ui.theme === 'light'}
+            class={['theme-btn', { active: ui.theme === 'light' }]}
             onclick={() => setTheme('light')}
           >
             <svg viewBox="0 0 24 24" width="14" height="14" fill="currentColor">
@@ -528,8 +526,7 @@
           <div class="theme-toggle">
             <button
               type="button"
-              class="theme-btn"
-              class:active={chatPrefs.enabled}
+              class={['theme-btn', { active: chatPrefs.enabled }]}
               disabled={chatPrefsBusy}
               onclick={() => changeChatPrefs({ action: 'resume' })}
             >
@@ -537,8 +534,7 @@
             </button>
             <button
               type="button"
-              class="theme-btn"
-              class:active={!chatPrefs.enabled}
+              class={['theme-btn', { active: !chatPrefs.enabled }]}
               disabled={chatPrefsBusy}
               onclick={() => changeChatPrefs({ action: 'mute', duration: 'indefinitely' })}
             >
@@ -660,7 +656,7 @@
         </div>
 
         {#if chatPrefsMsg}
-          <p class="chat-prefs-msg" class:notify-error={chatPrefsError}>{chatPrefsMsg}</p>
+          <p class={['chat-prefs-msg', { 'notify-error': chatPrefsError }]}>{chatPrefsMsg}</p>
         {/if}
       {/if}
     </section>
@@ -682,8 +678,7 @@
           </div>
           <button
             type="button"
-            class="theme-btn"
-            class:active={webPush.subscribed}
+            class={['theme-btn', { active: webPush.subscribed }]}
             disabled={webPush.loading}
             onclick={() => (webPush.subscribed ? webPush.unsubscribe() : webPush.subscribe())}
           >
@@ -715,7 +710,7 @@
           <input type="password" bind:value={confirmPassword} autocomplete="new-password" />
         </label>
         {#if passwordMsg}
-          <p class="password-msg" class:error={passwordError} class:success={!passwordError}>
+          <p class={['password-msg', { error: passwordError, success: !passwordError }]}>
             {passwordMsg}
           </p>
         {/if}
@@ -768,7 +763,7 @@
           />
         </label>
         {#if profilePinMsg}
-          <p class="password-msg" class:error={profilePinError} class:success={!profilePinError}>
+          <p class={['password-msg', { error: profilePinError, success: !profilePinError }]}>
             {profilePinMsg}
           </p>
         {/if}
@@ -825,7 +820,7 @@
           <input type="text" bind:value={pinApiUrl} placeholder="https://..." />
         </label>
         {#if pinMsg}
-          <p class="password-msg" class:error={pinError} class:success={!pinError}>
+          <p class={['password-msg', { error: pinError, success: !pinError }]}>
             {pinMsg}
           </p>
         {/if}

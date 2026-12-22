@@ -26,8 +26,7 @@
       <li>
         <button
           type="button"
-          class="step {s.status}"
-          class:active={active === s.id}
+          class={['step', s.status, { active: active === s.id }]}
           aria-current={active === s.id ? 'step' : undefined}
           disabled={s.status === 'locked'}
           onclick={() => onSelect(s.id)}
@@ -51,10 +50,11 @@
     {#each extras as x (x.id)}
       <button
         type="button"
-        class="extra"
-        class:active={active === x.id}
-        onclick={() => onSelect(x.id)}>{x.title}</button
+        class={['extra', { active: active === x.id }]}
+        onclick={() => onSelect(x.id)}
       >
+        {x.title}
+      </button>
     {/each}
   </div>
 </nav>

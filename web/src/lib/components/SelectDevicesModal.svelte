@@ -25,8 +25,7 @@
       {#each devices as device (device.id)}
         <button
           type="button"
-          class="device-picker-item"
-          class:selected={device.selected}
+          class={['device-picker-item', { selected: device.selected }]}
           onclick={() => onToggle(device.id)}
           {disabled}
         >

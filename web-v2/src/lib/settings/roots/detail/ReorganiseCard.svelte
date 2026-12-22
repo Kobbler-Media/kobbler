@@ -65,7 +65,7 @@
 	{:else if failed}
 		<p class="err" role="alert">{failed}</p>
 	{:else if result}
-		{@const s = result.summary}
+		{const s = $derived(result.summary)}
 		<p class="status" role="status">{reorgLine(s, result.preview)}</p>
 		{#if result.preview && clashCount(s)}
 			<p class="err">
@@ -76,7 +76,7 @@
 		{#if result.preview && s.moves.length}
 			<ul class="moves">
 				{#each s.moves as m (m.from)}
-					<li class:unconfirmed={m.unconfirmed} class:clash={m.clash}>
+					<li class={{ unconfirmed: m.unconfirmed, clash: m.clash }}>
 						<span class="from">{m.from}</span>
 						<ArrowRight size={16} aria-label="becomes" />
 						<span class="to">{m.to}</span>

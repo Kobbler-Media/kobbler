@@ -114,8 +114,8 @@
 	{#snippet badge()}
 		{#if field.restart}<span class="restart">Needs a restart</span>{/if}
 	{/snippet}
-	<div class="ctl" class:typed class:beside {@attach commitOnLeave}>
-		<span class="state" class:ok={phase === 'saved'} role="status">
+	<div class={['ctl', { typed, beside }]} {@attach commitOnLeave}>
+		<span class={['state', { ok: phase === 'saved' }]} role="status">
 			{#if phase === 'saved'}<Check size={16} /> Saved{:else if phase === 'saving'}Saving…{:else if unsaved && !error}Enter
 				to save{/if}
 		</span>

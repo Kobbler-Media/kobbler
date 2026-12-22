@@ -17,7 +17,7 @@
 	const title = $derived(page.data.barTitle ?? pageTitle(routePath(page.route.id)));
 </script>
 
-<header class="topbar" class:detail={!!shell.back} class:over-art={shell.overArt} class:hidden>
+<header class={['topbar', { detail: !!shell.back, 'over-art': shell.overArt, hidden }]}>
 	{#if shell.back}
 		<a
 			class="back icon-btn"

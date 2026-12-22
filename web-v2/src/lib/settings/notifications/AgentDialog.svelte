@@ -116,7 +116,7 @@
 				{#if errors.name}<span class="err">{errors.name}</span>{/if}
 			</label>
 			{#each type.config_fields as f (f.key)}
-				{@const stored = f.field_type === 'secret' && hasStoredSecret(agent, f.key)}
+				{const stored = $derived(f.field_type === 'secret' && hasStoredSecret(agent, f.key))}
 				<label class="field">
 					<span class="label">{f.label}{f.required ? '' : ' (optional)'}</span>
 					<input

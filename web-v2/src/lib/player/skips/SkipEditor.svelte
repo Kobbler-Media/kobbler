@@ -104,10 +104,10 @@
 		{/if}
 		<ul>
 			{#each spans as span (span.key)}
-				{@const problem = problems.get(span.key)}
-				<li class:bad={!!problem}>
+				{const problem = $derived(problems.get(span.key))}
+				<li class={{ bad: !!problem }}>
 					<div class="top">
-						<span class="dot" class:ad={span.type === 'ad_break'}></span>
+						<span class={['dot', { ad: span.type === 'ad_break' }]}></span>
 						<strong>{label(span)}</strong>
 						<button
 							class="icon-btn"

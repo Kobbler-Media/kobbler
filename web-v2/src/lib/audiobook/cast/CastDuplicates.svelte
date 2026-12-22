@@ -23,8 +23,8 @@
 	</div>
 	<div class="grid">
 		{#each duplicates as d (d.from + d.into)}
-			{@const a = byId.get(d.from)}
-			{@const b = byId.get(d.into)}
+			{const a = $derived(byId.get(d.from))}
+			{const b = $derived(byId.get(d.into))}
 			{#if a && b}
 				<div class="card">
 					<div class="pair">

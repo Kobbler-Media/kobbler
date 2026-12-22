@@ -83,8 +83,7 @@
             {#each chapters as chapter (chapter.index)}
               <li>
                 <button
-                  class="chapter-item"
-                  class:active={currentChapter?.index === chapter.index}
+                  class={['chapter-item', { active: currentChapter?.index === chapter.index }]}
                   type="button"
                   onclick={() => handleSelectChapter(chapter)}
                 >
@@ -109,9 +108,9 @@
                   ></span>
                   <span class="ch-body">
                     <span class="ch-title">{segmentTitle(seg)}</span>
-                    <span class="ch-range"
-                      >{formatTime(seg.start_seconds)}–{formatTime(seg.end_seconds)}</span
-                    >
+                    <span class="ch-range">
+                      {formatTime(seg.start_seconds)}–{formatTime(seg.end_seconds)}
+                    </span>
                   </span>
                 </button>
               </li>

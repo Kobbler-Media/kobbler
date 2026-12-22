@@ -44,7 +44,7 @@
 			loading={eager ? 'eager' : 'lazy'}
 			fetchpriority={eager ? 'high' : undefined}
 			decoding="async"
-			class:loaded={loadedSrc === src || shown.has(src)}
+			class={{ loaded: loadedSrc === src || shown.has(src) }}
 			style:object-fit={fit}
 			style:object-position={position}
 			onload={(e) => {

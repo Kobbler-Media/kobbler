@@ -94,24 +94,21 @@
     <div class="toolbar-left">
       <div class="view-controls">
         <button
-          class="view-tab"
-          class:active={filter === 'all'}
+          class={['view-tab', { active: filter === 'all' }]}
           type="button"
           onclick={() => onFilterChange('all')}
         >
           All
         </button>
         <button
-          class="view-tab"
-          class:active={filter === 'wanted'}
+          class={['view-tab', { active: filter === 'wanted' }]}
           type="button"
           onclick={() => onFilterChange('wanted')}
         >
           Wanted
         </button>
         <button
-          class="view-tab"
-          class:active={filter === 'in_library'}
+          class={['view-tab', { active: filter === 'in_library' }]}
           type="button"
           onclick={() => onFilterChange('in_library')}
         >
@@ -168,8 +165,7 @@
 
       {#if authState.isAdmin}
         <button
-          class="icon-btn"
-          class:active={selection.active}
+          class={['icon-btn', { active: selection.active }]}
           type="button"
           title={selection.active ? 'Exit selection' : 'Select movies'}
           aria-label={selection.active ? 'Exit selection' : 'Select movies'}
@@ -245,7 +241,7 @@
 
     <!-- Alpha Jump Bar (fixed right edge) -->
     {#if filter === 'all' && sort === 'title' && onJumpToLetter}
-      {@const availableSet = new Set(availableLetters)}
+      {const availableSet = $derived(new Set(availableLetters))}
       <aside class="alpha-jump">
         <button type="button" class="alpha-btn" onclick={() => handleLetterClick(null)}>*</button>
         {#each ALPHABET as letter (letter)}

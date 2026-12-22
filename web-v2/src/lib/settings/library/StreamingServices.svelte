@@ -117,10 +117,10 @@
 		{/if}
 		<ul class="grid">
 			{#each shown as p (p.provider_id)}
-				{@const on = selected.has(p.provider_id)}
-				{@const away = !available.some((a) => a.provider_id === p.provider_id)}
+				{const on = $derived(selected.has(p.provider_id))}
+				{const away = $derived(!available.some((a) => a.provider_id === p.provider_id))}
 				<li>
-					<button class="svc" class:on aria-pressed={on} onclick={() => toggle(p.provider_id)}>
+					<button class={['svc', { on }]} aria-pressed={on} onclick={() => toggle(p.provider_id)}>
 						{#if p.logo_url}<img src={p.logo_url} alt="" loading="lazy" />{:else}<span
 								class="ph"
 								aria-hidden="true"

@@ -27,7 +27,7 @@
   };
 </script>
 
-<div class="author-chips" class:small={size === 'small'}>
+<div class={['author-chips', { small: size === 'small' }]}>
   {#each displayedAuthors as author, i (author.id || author.name + ':' + i)}
     {#if clickable && author.id}
       <button

@@ -141,8 +141,7 @@
 <!-- Top sentinel for loading previous - always render but hide when not needed -->
 <div
   bind:this={topSentinel}
-  class="scroll-sentinel top-sentinel"
-  class:hidden={!hasPrevious}
+  class={['scroll-sentinel top-sentinel', { hidden: !hasPrevious }]}
   aria-hidden="true"
 >
   {#if loading && hasPrevious}
@@ -160,8 +159,7 @@
 <!-- Bottom sentinel for loading more - always render but hide when not needed -->
 <div
   bind:this={bottomSentinel}
-  class="scroll-sentinel bottom-sentinel"
-  class:hidden={!hasMore}
+  class={['scroll-sentinel bottom-sentinel', { hidden: !hasMore }]}
   aria-hidden="true"
 >
   {#if loading && hasMore}

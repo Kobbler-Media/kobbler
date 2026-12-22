@@ -288,13 +288,12 @@
 />
 
 <div
-	class="player"
-	class:idle={!controls}
-	class:paneled={panel}
+	class={['player', { idle: !controls, paneled: panel }]}
 	onpointermove={() => idle?.poke()}
 	role="application"
 	aria-label="Live TV player"
 >
+	<!-- svelte-ignore a11y_autoplay -->
 	<video
 		bind:this={video}
 		playsinline
@@ -319,7 +318,7 @@
 		</p>
 	{/if}
 
-	<div class="chrome" class:hidden={!controls}>
+	<div class={['chrome', { hidden: !controls }]}>
 		<div class="scrim"></div>
 		<TopBar
 			title={channelLabel(channel)}

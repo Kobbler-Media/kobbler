@@ -89,7 +89,7 @@
 		<h2 class="day">{d.day}</h2>
 		<Rows label={d.day}>
 			{#each d.items as e (e.id)}
-				{@const k = KIND[e.event_kind] ?? { label: e.event_kind, tone: 'quiet' as Tone }}
+				{const k = $derived(KIND[e.event_kind] ?? { label: e.event_kind, tone: 'quiet' as Tone })}
 				<Row
 					title={e.title}
 					href={href(e)}

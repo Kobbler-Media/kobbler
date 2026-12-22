@@ -47,7 +47,7 @@
 	const guess = $derived(firstPassName(line, character));
 </script>
 
-<li class="line" class:focus={focused} class:picked={selected} data-line={lineKey(line)}>
+<li class={['line', { focus: focused, picked: selected }]} data-line={lineKey(line)}>
 	<input type="checkbox" aria-label="Select line" checked={selected} onchange={onToggle} />
 	<button type="button" class="text" onclick={onFocus}>
 		<span class="where">
@@ -63,9 +63,9 @@
 		{/if}
 	</button>
 	{#if suggestion}
-		{@const s = suggestion}
-		{@const moves = changesSpeaker(s, character.id)}
-		<span class="suggestion" class:agrees={!moves} title={s.reason}>
+		{const s = $derived(suggestion)}
+		{const moves = $derived(changesSpeaker(s, character.id))}
+		<span class={['suggestion', { agrees: !moves }]} title={s.reason}>
 			<Brain size={15} />
 			{#if !moves}
 				{s.speaker === 'unknown' ? "Can't tell" : 'Agrees'}

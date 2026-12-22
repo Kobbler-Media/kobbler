@@ -241,9 +241,9 @@
       <section class="section">
         <div class="downloads-section-header">
           <span>Active</span>
-          <span class="section-count"
-            >({filter === 'active' ? allActiveDownloads.length : activeDownloads.length})</span
-          >
+          <span class="section-count">
+            ({filter === 'active' ? allActiveDownloads.length : activeDownloads.length})
+          </span>
           {#if showActiveViewAll}
             <button class="view-all" type="button" onclick={() => handleViewAll('active')}>
               View all &rarr;
@@ -259,15 +259,14 @@
         {:else}
           <div class="download-list">
             {#each activeDownloads as download (download.id)}
-              {@const mediaLink = getMediaLink(download)}
-              {@const size = getSize(download)}
-              {@const eta = getEta(download)}
-              {@const speed = getSpeed(download)}
+              {const mediaLink = $derived(getMediaLink(download))}
+              {const size = $derived(getSize(download))}
+              {const eta = $derived(getEta(download))}
+              {const speed = $derived(getSpeed(download))}
               <div class="download-item">
                 <a
                   href={mediaLink || '#'}
-                  class="cover"
-                  class:placeholder={!download.media?.cover_url}
+                  class={['cover', { placeholder: !download.media?.cover_url }]}
                 >
                   {#if download.media?.cover_url}
                     <img src={download.media.cover_url} alt={download.media.title} />
@@ -363,11 +362,9 @@
       <section class="section">
         <div class="downloads-section-header">
           <span>{filter === 'completed' ? 'Completed' : 'Recently Completed'}</span>
-          <span class="section-count"
-            >({filter === 'completed'
-              ? allCompletedDownloads.length
-              : completedDownloads.length})</span
-          >
+          <span class="section-count">
+            ({filter === 'completed' ? allCompletedDownloads.length : completedDownloads.length})
+          </span>
           {#if showCompletedViewAll}
             <button class="view-all" type="button" onclick={() => handleViewAll('completed')}>
               View all &rarr;
@@ -382,13 +379,12 @@
         {:else}
           <div class="download-list">
             {#each filter === 'completed' ? allCompletedDownloads : completedDownloads as download (download.id)}
-              {@const mediaLink = getMediaLink(download)}
-              {@const callbackFailed = hasCallbackError(download)}
-              <div class="download-item compact" class:callback-error={callbackFailed}>
+              {const mediaLink = $derived(getMediaLink(download))}
+              {const callbackFailed = $derived(hasCallbackError(download))}
+              <div class={['download-item compact', { 'callback-error': callbackFailed }]}>
                 <a
                   href={mediaLink || '#'}
-                  class="cover"
-                  class:placeholder={!download.media?.cover_url}
+                  class={['cover', { placeholder: !download.media?.cover_url }]}
                 >
                   {#if download.media?.cover_url}
                     <img src={download.media.cover_url} alt={download.media.title} />
@@ -415,9 +411,9 @@
                     </div>
                   {:else}
                     <div class="download-status complete">
-                      <span class="material-icons-outlined"
-                        >{download.status === 'needs_review' ? 'rate_review' : 'check'}</span
-                      >
+                      <span class="material-icons-outlined">
+                        {download.status === 'needs_review' ? 'rate_review' : 'check'}
+                      </span>
                       <MetaLine
                         items={[
                           download.status === 'needs_review'
@@ -456,9 +452,9 @@
       <section class="section">
         <div class="downloads-section-header">
           <span>Failed</span>
-          <span class="section-count"
-            >({filter === 'failed' ? allFailedDownloads.length : failedDownloads.length})</span
-          >
+          <span class="section-count">
+            ({filter === 'failed' ? allFailedDownloads.length : failedDownloads.length})
+          </span>
           {#if showFailedViewAll}
             <button class="view-all" type="button" onclick={() => handleViewAll('failed')}>
               View all &rarr;
@@ -473,12 +469,11 @@
         {:else}
           <div class="download-list">
             {#each filter === 'failed' ? allFailedDownloads : failedDownloads as download (download.id)}
-              {@const mediaLink = getMediaLink(download)}
+              {const mediaLink = $derived(getMediaLink(download))}
               <div class="download-item compact failed">
                 <a
                   href={mediaLink || '#'}
-                  class="cover"
-                  class:placeholder={!download.media?.cover_url}
+                  class={['cover', { placeholder: !download.media?.cover_url }]}
                 >
                   {#if download.media?.cover_url}
                     <img src={download.media.cover_url} alt={download.media.title} />

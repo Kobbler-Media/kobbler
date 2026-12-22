@@ -48,7 +48,7 @@
 	{:else}
 		<ul>
 			{#each status.matches as m (m.id)}
-				<li class:dim={m.rejected}>
+				<li class={{ dim: m.rejected }}>
 					<span class="t">{m.release_title}</span>
 					<span class="muted">
 						{m.held

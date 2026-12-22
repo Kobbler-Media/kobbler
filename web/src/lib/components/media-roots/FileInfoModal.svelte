@@ -113,9 +113,9 @@
         </div>
         <div class="info-row">
           <span class="info-label">Size</span>
-          <span class="info-value"
-            >{file.file_size != null ? formatSize(file.file_size) : '--'}</span
-          >
+          <span class="info-value">
+            {file.file_size != null ? formatSize(file.file_size) : '--'}
+          </span>
         </div>
         <div class="info-row">
           <span class="info-label">Status</span>
@@ -153,7 +153,7 @@
         </div>
         <div class="info-card">
           {#each fieldsForType(mediaType) as field (field.key)}
-            {@const val = interp[field.key]}
+            {const val = $derived(interp[field.key])}
             {#if val != null && val !== '' && !(Array.isArray(val) && val.length === 0)}
               <div class="info-row">
                 <span class="info-label">{field.label}</span>

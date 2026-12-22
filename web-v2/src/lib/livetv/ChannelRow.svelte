@@ -35,7 +35,7 @@
 	const done = $derived(on.now ? (now - on.now.start) / (on.now.end - on.now.start) : 0);
 </script>
 
-<div class="row" class:open={menuOpen}>
+<div class={['row', { open: menuOpen }]}>
 	<a
 		class="main"
 		href={watchChannelHref(channel.source, channel.id)}
@@ -43,7 +43,7 @@
 	>
 		<ChannelLogo name={channel.name} logo={channel.logo} size={44} />
 		<span class="txt">
-			<span class="t" class:quiet={!on.now}>
+			<span class={['t', { quiet: !on.now }]}>
 				{#if on.now?.recording}<span class="rec" title="Set to record"></span>{/if}
 				{on.now?.title ?? channel.name}
 			</span>

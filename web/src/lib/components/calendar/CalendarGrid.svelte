@@ -199,15 +199,19 @@
   <div class="calendar-grid">
     {#each calendarWeeks as week, weekIdx (weekIdx)}
       {#each week as cell (cell.date)}
-        {@const dayItems = itemsByDate.get(cell.date) ?? []}
-        {@const hasItems = dayItems.length > 0}
-        {@const isExpanded = expandedDate === cell.date}
+        {const dayItems = $derived(itemsByDate.get(cell.date) ?? [])}
+        {const hasItems = $derived(dayItems.length > 0)}
+        {const isExpanded = $derived(expandedDate === cell.date)}
         <button
-          class="day-cell"
-          class:out-of-month={!cell.inMonth}
-          class:today={cell.isToday}
-          class:has-items={hasItems}
-          class:expanded={isExpanded}
+          class={[
+            'day-cell',
+            {
+              'out-of-month': !cell.inMonth,
+              today: cell.isToday,
+              'has-items': hasItems,
+              expanded: isExpanded
+            }
+          ]}
           onclick={() => hasItems && toggleExpand(cell.date)}
           disabled={!hasItems}
           type="button"
@@ -216,15 +220,17 @@
           {#if hasItems}
             <div class="day-items">
               {#each dayItems.slice(0, MAX_VISIBLE) as item (item.id)}
-                {@const chip = mediaTypeChip(item.media_type)}
+                {const chip = $derived(mediaTypeChip(item.media_type))}
                 <div class="day-item" style="--type-color: {chip.color}">
                   {#if item.image_url}
                     <img class="day-poster" src={item.image_url} alt="" loading="lazy" />
                   {:else}
                     <span
                       class="day-poster-placeholder material-icons-outlined"
-                      style="color: {chip.color}">{chip.icon}</span
+                      style="color: {chip.color}"
                     >
+                      {chip.icon}
+                    </span>
                   {/if}
                   <span class="day-item-title">{item.title}</span>
                 </div>

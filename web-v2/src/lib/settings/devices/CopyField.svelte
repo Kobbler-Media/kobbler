@@ -23,7 +23,7 @@
 </script>
 
 <div class="field">
-	<label for={id} class:sr-only={hideLabel}>{label}</label>
+	<label for={id} class={{ 'sr-only': hideLabel }}>{label}</label>
 	<div class="row">
 		<input
 			bind:this={input}

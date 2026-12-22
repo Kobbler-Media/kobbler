@@ -45,7 +45,7 @@
 			class="seg"
 			role="radiogroup"
 			aria-labelledby="lbl-{label}"
-			use:roving={{ selector: 'button', orientation: 'horizontal' }}
+			{@attach roving({ selector: 'button', orientation: 'horizontal' })}
 		>
 			{#each list as o (o.id)}
 				<button

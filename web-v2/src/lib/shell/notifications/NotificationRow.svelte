@@ -27,7 +27,7 @@
 	});
 </script>
 
-<li class:unread={!n.read}>
+<li class={{ unread: !n.read }}>
 	<button class="open" onclick={onopen}>
 		<span class="ic"><Icon size={18} /></span>
 		<span class="body">

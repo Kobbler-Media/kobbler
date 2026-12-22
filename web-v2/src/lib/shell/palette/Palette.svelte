@@ -362,8 +362,7 @@
 				<AskPanel onask={ask} onnavigate={go} />
 			{:else}
 				<div
-					class="results"
-					class:stale={search.searching && !!q}
+					class={['results', { stale: search.searching && !!q }]}
 					id="palette-results"
 					role="listbox"
 					aria-label="Results"
@@ -401,9 +400,9 @@
 									{/if}
 								</div>
 							{/if}
-							<div class:tiles={s.tiles}>
+							<div class={{ tiles: s.tiles }}>
 								{#each s.rows as row (row.key)}
-									{@const i = flat.indexOf(row)}
+									{const i = $derived(flat.indexOf(row))}
 									<PaletteRow
 										{row}
 										{q}

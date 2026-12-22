@@ -29,10 +29,10 @@
   );
 </script>
 
-<div class="turn-row" class:expanded class:failed={!log.succeeded}>
+<div class={['turn-row', { expanded, failed: !log.succeeded }]}>
   <button class="turn-summary" type="button" onclick={onToggle}>
-    <span class="transport" class:google={log.transport === 'google_chat'}>{transportLabel}</span>
-    <span class="message" class:private={!log.content}>{summary}</span>
+    <span class={['transport', { google: log.transport === 'google_chat' }]}>{transportLabel}</span>
+    <span class={['message', { private: !log.content }]}>{summary}</span>
     {#if log.failed_stage}
       <span class="stage stage-{log.failed_stage}" title={STAGE_LABEL[log.failed_stage]}>
         {STAGE_LABEL[log.failed_stage]} failed

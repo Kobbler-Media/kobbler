@@ -80,11 +80,10 @@
 
 <div class="notif-indicator" bind:this={dropdownRef}>
   <button
-    class="notif-btn"
+    class={['notif-btn', { 'has-unread': notifState.unreadCount > 0 }]}
     type="button"
     aria-label="Notifications"
     onclick={toggleDropdown}
-    class:has-unread={notifState.unreadCount > 0}
   >
     <svg viewBox="0 0 24 24" width="16" height="16" fill="currentColor">
       <path
@@ -114,8 +113,7 @@
           {#each notifState.notifications as notif (notif.id)}
             <button
               type="button"
-              class="notif-item"
-              class:unread={!notif.read}
+              class={['notif-item', { unread: !notif.read }]}
               onclick={() => handleNotificationClick(notif.id, notif.entity_url)}
             >
               <div class="notif-icon">

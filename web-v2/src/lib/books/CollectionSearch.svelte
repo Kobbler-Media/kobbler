@@ -69,7 +69,7 @@
 <ul class="results">
 	{#each hits as h (h.key)}
 		<li>
-			<div class="pic" class:round={kind === 'author'}>
+			<div class={['pic', { round: kind === 'author' }]}>
 				<Art src={h.image} ratio={kind === 'author' ? '1 / 1' : '2 / 3'} seed={h.name} />
 			</div>
 			<div class="text">

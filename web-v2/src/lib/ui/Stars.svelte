@@ -45,7 +45,7 @@
 />
 
 {#if community != null || onrate}
-	<div class="rating" class:inline bind:this={root}>
+	<div class={['rating', { inline }]} bind:this={root}>
 		{#snippet score()}
 			<Star size={16} class="star {tone ?? ''}" /><span class="score">{community?.toFixed(1)}</span>
 		{/snippet}
@@ -62,8 +62,7 @@
 			{#if onrate}
 				{#if community != null}<span aria-hidden="true">·</span>{/if}
 				<button
-					class="yours"
-					class:rated={!!mine}
+					class={['yours', { rated: !!mine }]}
 					aria-label={mine ? `You gave it ${mine} of ${STARS}. Change it` : 'Rate it'}
 					aria-expanded={open}
 					onclick={() => (open = !open)}
@@ -96,7 +95,7 @@
 						role="radio"
 						aria-checked={mine === n}
 						aria-label="{n} star{n > 1 ? 's' : ''}"
-						class:on={n <= shown}
+						class={{ on: n <= shown }}
 						onpointerenter={() => (hover = n)}
 						onclick={() => {
 							onrate(mine === n ? null : n);

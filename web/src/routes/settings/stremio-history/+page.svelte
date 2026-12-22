@@ -127,11 +127,12 @@
           <button
             type="button"
             role="tab"
-            class="tab"
-            class:active={filter === value}
+            class={['tab', { active: filter === value }]}
             aria-selected={filter === value}
-            onclick={() => (filter = value as Filter)}>{label}</button
+            onclick={() => (filter = value as Filter)}
           >
+            {label}
+          </button>
         {/each}
       </div>
       {#if selectable.length > 0}
@@ -148,7 +149,7 @@
     {:else}
       <div class="history-list">
         {#each visible as item (item.stremio_id)}
-          <label class="history-row" class:picked={picked.has(item.stremio_id)}>
+          <label class={['history-row', { picked: picked.has(item.stremio_id) }]}>
             {#if item.imported}
               <span class="check-spacer"></span>
             {:else}

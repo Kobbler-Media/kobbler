@@ -40,7 +40,7 @@
 </script>
 
 {#if rows ? rows.length : expected.length}
-	<div class="rails" class:beside>
+	<div class={['rails', { beside }]}>
 		{#if rows}
 			{#each rows as row (row.key)}
 				<Rail title={row.title}>

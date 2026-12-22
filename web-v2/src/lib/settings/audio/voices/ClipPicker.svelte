@@ -29,7 +29,7 @@
 	<legend>{hasClip ? 'Replace the voice clip' : 'Clone a voice'}</legend>
 	<div class="tabs" role="radiogroup" aria-label="Voice source">
 		{#each tabs as t (t.value)}
-			<label class="tab" class:on={source === t.value}>
+			<label class={['tab', { on: source === t.value }]}>
 				<input type="radio" name="vp-source" value={t.value} bind:group={source} />
 				{t.label}
 			</label>

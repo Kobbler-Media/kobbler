@@ -2,7 +2,7 @@
   let { checked }: { checked: boolean } = $props();
 </script>
 
-<span class="select-check" class:checked>
+<span class={['select-check', { checked }]}>
   {#if checked}
     <span class="material-icons-outlined" style="font-size: 18px;">check</span>
   {/if}

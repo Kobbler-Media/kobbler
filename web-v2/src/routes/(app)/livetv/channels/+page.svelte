@@ -124,8 +124,7 @@
 			</button>
 		{/if}
 		<button
-			class="icon-btn narrow"
-			class:active={filtered}
+			class={['icon-btn narrow', { active: filtered }]}
 			aria-label="Filter"
 			onclick={() => (sheet = 'filters')}
 		>

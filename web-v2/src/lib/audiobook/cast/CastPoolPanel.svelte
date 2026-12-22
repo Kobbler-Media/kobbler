@@ -45,11 +45,10 @@
 	{:else}
 		<div class="grid">
 			{#each voices as v (v.key)}
-				{@const on = !off.includes(v.key)}
+				{const on = $derived(!off.includes(v.key))}
 				<button
 					type="button"
-					class="voice"
-					class:off={!on}
+					class={['voice', { off: !on }]}
 					aria-pressed={on}
 					onclick={() => flip(v.key)}
 				>

@@ -115,10 +115,9 @@
 {#if seriesResults.length > 0}
   <div class="results-list">
     {#each seriesResults as series, i (i)}
-      <div class="series-result" class:expanded={expandedSeriesIndex === i}>
+      <div class={['series-result', { expanded: expandedSeriesIndex === i }]}>
         <button
-          class="series-header"
-          class:selected={selectedIndex === i}
+          class={['series-header', { selected: selectedIndex === i }]}
           type="button"
           onclick={() => {
             expandedSeriesIndex = expandedSeriesIndex === i ? null : i;
@@ -139,17 +138,16 @@
               {#if series.book_count}
                 <span>{series.book_count} books</span>
               {/if}
-              <span class="provider-badge" style="background: {getProviderColor(series.provider)}"
-                >{getProviderName(series.provider)}</span
-              >
+              <span class="provider-badge" style="background: {getProviderColor(series.provider)}">
+                {getProviderName(series.provider)}
+              </span>
               <span class="confidence-badge {getConfidenceColor(series.confidence)}">
                 {Math.round(series.confidence * 100)}%
               </span>
             </div>
           </div>
           <svg
-            class="expand-icon"
-            class:rotated={expandedSeriesIndex === i}
+            class={['expand-icon', { rotated: expandedSeriesIndex === i }]}
             viewBox="0 0 24 24"
             width="16"
             height="16"
@@ -163,8 +161,10 @@
           <div class="series-books">
             {#each series.books as book, bi (bi)}
               <button
-                class="series-book-item"
-                class:selected={selectedIndex === i && selectedBookIndex === bi}
+                class={[
+                  'series-book-item',
+                  { selected: selectedIndex === i && selectedBookIndex === bi }
+                ]}
                 type="button"
                 onclick={() => {
                   selectedIndex = i;

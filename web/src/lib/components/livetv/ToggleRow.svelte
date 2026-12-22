@@ -18,8 +18,7 @@
   {/if}
   <button
     type="button"
-    class="switch"
-    class:checked
+    class={['switch', { checked }]}
     role="switch"
     aria-checked={checked}
     aria-label={label}

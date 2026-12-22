@@ -165,13 +165,17 @@
         <p class="para">
           {#each p.pieces as piece, i (i)}
             {#if piece.line}
-              {@const l = piece.line}
-              {@const who = l.character_id ? byId.get(l.character_id) : undefined}
+              {const l = $derived(piece.line)}
+              {const who = $derived(l.character_id ? byId.get(l.character_id) : undefined)}
               <span
-                class="line"
-                class:not-speech={l.not_speech}
-                class:unassigned={!who && !l.not_speech}
-                class:selected={selected.includes(key(l))}
+                class={[
+                  'line',
+                  {
+                    'not-speech': l.not_speech,
+                    unassigned: !who && !l.not_speech,
+                    selected: selected.includes(key(l))
+                  }
+                ]}
                 style:--hue={who ? speakerHue(who.id) : null}
               >
                 <button
@@ -179,8 +183,10 @@
                   class="quote"
                   title={details(l)}
                   disabled={!l.character_id}
-                  onclick={() => toggle(l)}>{piece.text}</button
-                ><select
+                  onclick={() => toggle(l)}
+                >
+                  {piece.text}
+                </button><select
                   class="tag"
                   aria-label="Speaker"
                   value={said(l) ?? ''}
@@ -202,8 +208,10 @@
                   {/each}
                 </select>{#if l.source === 'user'}<span
                     class="material-icons-outlined by-hand"
-                    title="Set by hand">edit</span
-                  >{/if}
+                    title="Set by hand"
+                  >
+                    edit
+                  </span>{/if}
               </span>
             {:else}
               {piece.text}

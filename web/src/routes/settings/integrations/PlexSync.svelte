@@ -162,8 +162,8 @@
 
     <div class="card links">
       {#each users as u (u.id)}
-        {@const linked = linkFor(u.id)}
-        {@const picked = plexUser(choice[u.id] ?? '')}
+        {const linked = $derived(linkFor(u.id))}
+        {const picked = $derived(plexUser(choice[u.id] ?? ''))}
         <div class="link-row">
           <div class="who">
             <div class="strong">{userName(u)}</div>
@@ -193,9 +193,9 @@
             />
           {/if}
           {#if choice[u.id] && String(linked?.plex_user_id) !== choice[u.id]}
-            <button class="btn small" type="button" onclick={() => link(u)} disabled={busy}
-              >Link</button
-            >
+            <button class="btn small" type="button" onclick={() => link(u)} disabled={busy}>
+              Link
+            </button>
           {:else if linked && !choice[u.id]}
             <button
               class="btn alt small danger"

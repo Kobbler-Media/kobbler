@@ -16,7 +16,7 @@
 	const near = new SvelteSet<number>([0, 1]);
 	const heights = new Map<number, number>();
 
-	function watch(node: HTMLElement, index: number) {
+	const watch = (index: number) => (node: HTMLElement) => {
 		const seen = new IntersectionObserver(
 			([e]) => {
 				if (e.isIntersecting) near.add(index);
@@ -28,8 +28,8 @@
 			{ rootMargin: MARGIN }
 		);
 		seen.observe(node);
-		return { destroy: () => seen.disconnect() };
-	}
+		return () => seen.disconnect();
+	};
 
 	export async function reveal(id: string) {
 		const i = items.findIndex((x) => x.id === id);
@@ -43,7 +43,7 @@
 {#each chunks as chunk, i (i)}
 	<div
 		role="presentation"
-		use:watch={i}
+		{@attach watch(i)}
 		style:height={near.has(i) ? undefined : `${heights.get(i) ?? chunk.length * LINE_GUESS}px`}
 	>
 		{#if near.has(i)}

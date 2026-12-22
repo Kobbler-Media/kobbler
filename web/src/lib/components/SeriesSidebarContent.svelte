@@ -145,8 +145,8 @@
         {series.authors[0].name}
       </button>
     {/if}
-  {/snippet}</EntityHero
->
+  {/snippet}
+</EntityHero>
 
 <!-- Identifiers Section -->
 <div class="section">
@@ -172,7 +172,7 @@
 {#if series.description}
   <div class="section">
     <h4 class="section-title">Description</h4>
-    <p class="description-text" class:expanded={descriptionExpanded}>{series.description}</p>
+    <p class={['description-text', { expanded: descriptionExpanded }]}>{series.description}</p>
     <button
       type="button"
       class="expand-link"

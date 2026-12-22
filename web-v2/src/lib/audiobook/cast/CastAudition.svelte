@@ -98,7 +98,7 @@
 		{:else}
 			<div class="choices" role="radiogroup" aria-label="Audition line">
 				{#each lines as l, i (`${l.segment_index}:${l.span_start}`)}
-					<label class="choice" class:picked={i === lineIndex}>
+					<label class={['choice', { picked: i === lineIndex }]}>
 						<input type="radio" name="line-{stepKey}" value={i} bind:group={lineIndex} />
 						<span class="quote">“{l.text}”</span>
 						<span class="meta">Ch. {l.chapter_index + 1}{l.cue ? ` · ${l.cue}` : ''}</span>
@@ -138,7 +138,7 @@
 						{#if take.url}
 							<audio controls src={take.url}></audio>
 							{#if designed && line}
-								{@const l = line}
+								{const l = $derived(line)}
 								<button
 									type="button"
 									class="btn btn-quiet btn-sm"

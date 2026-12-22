@@ -423,8 +423,7 @@
             {#each bookResults as result, i (i)}
               <button
                 type="button"
-                class="search-result"
-                class:selected={selectedIndices.has(i)}
+                class={['search-result', { selected: selectedIndices.has(i) }]}
                 onclick={() => toggleResult(i)}
               >
                 <div
@@ -434,9 +433,12 @@
                 <div class="search-result-info">
                   <div class="search-result-title">{result.title}</div>
                   <div class="search-result-meta">
-                    <span class="source-tag" style="background: {getProviderColor(result.provider)}"
-                      >{getProviderCode(result.provider)}</span
+                    <span
+                      class="source-tag"
+                      style="background: {getProviderColor(result.provider)}"
                     >
+                      {getProviderCode(result.provider)}
+                    </span>
                     <MetaLine
                       items={[
                         result.authors?.join(', ') || 'Unknown Author',
@@ -475,8 +477,7 @@
             {#each authorResults as result, i (i)}
               <button
                 type="button"
-                class="search-result"
-                class:selected={selectedIndices.has(i)}
+                class={['search-result', { selected: selectedIndices.has(i) }]}
                 onclick={() => toggleResult(i)}
               >
                 <div
@@ -486,9 +487,12 @@
                 <div class="search-result-info">
                   <div class="search-result-title">{result.name}</div>
                   <div class="search-result-meta">
-                    <span class="source-tag" style="background: {getProviderColor(result.provider)}"
-                      >{getProviderCode(result.provider)}</span
+                    <span
+                      class="source-tag"
+                      style="background: {getProviderColor(result.provider)}"
                     >
+                      {getProviderCode(result.provider)}
+                    </span>
                     <MetaLine
                       items={[
                         result.book_count ? `${result.book_count} books` : null,
@@ -518,8 +522,7 @@
             {#each seriesResults as result, i (i)}
               <button
                 type="button"
-                class="search-result"
-                class:selected={selectedIndices.has(i)}
+                class={['search-result', { selected: selectedIndices.has(i) }]}
                 onclick={() => toggleResult(i)}
               >
                 <div
@@ -529,9 +532,12 @@
                 <div class="search-result-info">
                   <div class="search-result-title">{result.name}</div>
                   <div class="search-result-meta">
-                    <span class="source-tag" style="background: {getProviderColor(result.provider)}"
-                      >{getProviderCode(result.provider)}</span
+                    <span
+                      class="source-tag"
+                      style="background: {getProviderColor(result.provider)}"
                     >
+                      {getProviderCode(result.provider)}
+                    </span>
                     <MetaLine
                       items={[
                         result.authors?.join(', ') || 'Unknown Author',
@@ -638,15 +644,15 @@
             <div class="search-row">
               <div class="provider-toggles">
                 {#each providers.filter((p) => p.supportsMode) as provider (provider.id)}
-                  <label class="provider-toggle" class:disabled={!provider.enabled}>
+                  <label class={['provider-toggle', { disabled: !provider.enabled }]}>
                     <input
                       type="checkbox"
                       checked={provider.enabled}
                       onchange={() => toggleProvider(provider.id)}
                     />
-                    <span class="provider-tag" style="background: {provider.color}"
-                      >{provider.code}</span
-                    >
+                    <span class="provider-tag" style="background: {provider.color}">
+                      {provider.code}
+                    </span>
                   </label>
                 {/each}
               </div>
@@ -684,8 +690,7 @@
                 {#each bookResults as result, i (i)}
                   <button
                     type="button"
-                    class="search-result"
-                    class:selected={selectedIndices.has(i)}
+                    class={['search-result', { selected: selectedIndices.has(i) }]}
                     onclick={() => toggleSelection(i)}
                   >
                     <div class="result-cover">
@@ -702,8 +707,9 @@
                         <span
                           class="provider-badge"
                           style="background: {getProviderColor(result.provider)}"
-                          >{getProviderCode(result.provider)}</span
                         >
+                          {getProviderCode(result.provider)}
+                        </span>
                         <span class="search-result-title">{result.title}</span>
                       </div>
                       {#if result.authors?.length}
@@ -726,8 +732,7 @@
                 {#each authorResults as result, i (i)}
                   <button
                     type="button"
-                    class="search-result"
-                    class:selected={selectedIndices.has(i)}
+                    class={['search-result', { selected: selectedIndices.has(i) }]}
                     onclick={() => toggleSelection(i)}
                   >
                     <div class="result-cover">
@@ -744,8 +749,9 @@
                         <span
                           class="provider-badge"
                           style="background: {getProviderColor(result.provider)}"
-                          >{getProviderCode(result.provider)}</span
                         >
+                          {getProviderCode(result.provider)}
+                        </span>
                         <span class="search-result-title">{result.name}</span>
                       </div>
                       {#if result.series_names && result.series_names.length > 0}
@@ -766,8 +772,7 @@
                 {#each seriesResults as result, i (i)}
                   <button
                     type="button"
-                    class="search-result"
-                    class:selected={selectedIndices.has(i)}
+                    class={['search-result', { selected: selectedIndices.has(i) }]}
                     onclick={() => toggleSelection(i)}
                   >
                     <div class="result-cover">
@@ -784,8 +789,9 @@
                         <span
                           class="provider-badge"
                           style="background: {getProviderColor(result.provider)}"
-                          >{getProviderCode(result.provider)}</span
                         >
+                          {getProviderCode(result.provider)}
+                        </span>
                         <span class="search-result-title">{result.name}</span>
                       </div>
                       {#if result.book_count}

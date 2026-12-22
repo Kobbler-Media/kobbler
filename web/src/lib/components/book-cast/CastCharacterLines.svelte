@@ -305,12 +305,10 @@
   {:else}
     <ol class="list">
       {#each lines as l (key(l))}
-        {@const s = suggestions[key(l)]}
-        {@const guess = firstPassName(l, character)}
+        {const s = $derived(suggestions[key(l)])}
+        {const guess = $derived(firstPassName(l, character))}
         <li
-          class="line"
-          class:focus={key(l) === focusKey}
-          class:picked={selected.includes(key(l))}
+          class={['line', { focus: key(l) === focusKey, picked: selected.includes(key(l)) }]}
           data-line={key(l)}
         >
           <input
@@ -320,9 +318,9 @@
             onchange={() => toggle(l)}
           />
           <button type="button" class="text" onclick={() => (focusKey = key(l))}>
-            <span class="where"
-              >Ch. {l.chapter_index + 1}{l.chapter_title ? ` · ${l.chapter_title}` : ''}</span
-            >
+            <span class="where">
+              Ch. {l.chapter_index + 1}{l.chapter_title ? ` · ${l.chapter_title}` : ''}
+            </span>
             <span class="quote">“{l.text ?? ''}”</span>
             {#if guess || l.source === 'user'}
               <span class="where">
@@ -332,7 +330,7 @@
             {/if}
           </button>
           {#if s}
-            <span class="suggestion" class:agrees={!changesSpeaker(s)} title={s.reason}>
+            <span class={['suggestion', { agrees: !changesSpeaker(s) }]} title={s.reason}>
               <span class="material-icons-outlined">psychology</span>
               {#if !changesSpeaker(s)}
                 {s.speaker === 'unknown' ? "Can't tell" : 'Agrees'}

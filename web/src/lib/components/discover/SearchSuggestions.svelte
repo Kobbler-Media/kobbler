@@ -21,7 +21,7 @@
       id="{id}-{i}"
       role="option"
       aria-selected={i === highlighted}
-      class:highlighted={i === highlighted}
+      class={{ highlighted: i === highlighted }}
       onmousedown={(e) => {
         e.preventDefault();
         onpick(item.title);

@@ -59,17 +59,22 @@
   };
 </script>
 
-<div class="dual-rating" class:small={size === 'small'} class:editable>
+<div class={['dual-rating', { small: size === 'small', editable }]}>
   <div class="stars" role="presentation" onmouseleave={handleMouseLeave}>
     {#each [1, 2, 3, 4, 5] as star (star)}
-      {@const communityFill = starFill(communityRating, communityScale, star)}
-      {@const showUserOutline =
-        hoverRating != null ? star <= hoverRating : userRating != null && star <= userRating}
+      {const communityFill = $derived(starFill(communityRating, communityScale, star))}
+      {const showUserOutline = $derived(
+        hoverRating != null ? star <= hoverRating : userRating != null && star <= userRating
+      )}
       <button
         type="button"
-        class="star"
-        class:has-user-rating={showUserOutline}
-        class:hovering={hoverRating != null && star <= hoverRating}
+        class={[
+          'star',
+          {
+            'has-user-rating': showUserOutline,
+            hovering: hoverRating != null && star <= hoverRating
+          }
+        ]}
         onclick={() => handleClick(star)}
         onmouseenter={() => handleMouseEnter(star)}
         disabled={!editable}

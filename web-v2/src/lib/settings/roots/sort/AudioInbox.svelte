@@ -85,11 +85,10 @@
 			<span class="cap">New folders · {folders.length}</span>
 		</div>
 		{#each folders as f (f.key)}
-			{@const st = folderStatus(f)}
+			{const st = $derived(folderStatus(f))}
 			<button
 				type="button"
-				class="folder"
-				class:on={f === folder}
+				class={['folder', { on: f === folder }]}
 				aria-current={f === folder}
 				onclick={() => pick(f.key)}
 			>
@@ -156,7 +155,7 @@
 									formatBytes(b.rows.reduce((n, r) => n + (r.item.file_size ?? 0), 0))
 								)}
 							</span>
-							<span class="match" class:ok={b.rows.every((r) => r.kind === 'ready')}>
+							<span class={['match', { ok: b.rows.every((r) => r.kind === 'ready') }]}>
 								{b.candidate
 									? b.rows.every((r) => r.kind === 'ready')
 										? 'Matched with confidence'
@@ -178,7 +177,7 @@
 					</div>
 					<ol class="files">
 						{#each shownFiles(b) as r, i (r.id)}
-							<li class:on={sel.includes(r.id)}>
+							<li class={{ on: sel.includes(r.id) }}>
 								<Tick
 									on={sel.includes(r.id)}
 									label="Select {r.item.file_name}"
@@ -205,7 +204,7 @@
 					{/if}
 				</div>
 				{#if bi < folder.books.length - 1 && b.candidate}
-					{@const next = folder.books[bi + 1]}
+					{const next = $derived(folder.books[bi + 1])}
 					<div class="join">
 						<button
 							type="button"

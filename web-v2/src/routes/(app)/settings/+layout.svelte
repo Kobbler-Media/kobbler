@@ -39,7 +39,7 @@
 		{/each}
 	</nav>
 	<div class="content">
-		<div class="bar" class:deep={path !== '/settings' && path !== '/settings/[group]'}>
+		<div class={['bar', { deep: path !== '/settings' && path !== '/settings/[group]' }]}>
 			{#if up}<a class="up" href={up.href}><ChevronLeft size={18} /> {up.label}</a>{/if}
 			<div class="find"><SearchBox /></div>
 		</div>

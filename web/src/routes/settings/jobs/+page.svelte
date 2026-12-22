@@ -100,10 +100,10 @@
         <h3 class="group-label">{group}</h3>
         <div class="concurrency-list">
           {#each jobs as job (job.job_type)}
-            {@const edited = pendingEdits[job.job_type]}
-            {@const currentVal = edited ?? job.concurrency}
-            {@const isDirty = edited != null && edited !== job.concurrency}
-            <div class="concurrency-row" class:modified={isDirty}>
+            {const edited = $derived(pendingEdits[job.job_type])}
+            {const currentVal = $derived(edited ?? job.concurrency)}
+            {const isDirty = $derived(edited != null && edited !== job.concurrency)}
+            <div class={['concurrency-row', { modified: isDirty }]}>
               <div class="concurrency-info">
                 <div class="concurrency-name">{job.name}</div>
                 <div class="concurrency-desc muted">{job.description}</div>

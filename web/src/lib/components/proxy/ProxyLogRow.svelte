@@ -54,38 +54,54 @@
 </script>
 
 <div
-  class="proxy-log-row"
-  class:expanded
-  class:severity-error={log.severity === 'error'}
-  class:severity-warning={log.severity === 'warning'}
+  class={[
+    'proxy-log-row',
+    {
+      expanded,
+      'severity-error': log.severity === 'error',
+      'severity-warning': log.severity === 'warning'
+    }
+  ]}
 >
   <button class="proxy-log-summary" type="button" onclick={onToggle}>
     <span
-      class="method"
-      class:get={log.request_method === 'GET'}
-      class:post={log.request_method === 'POST'}
-      class:put={log.request_method === 'PUT'}
-      class:delete={log.request_method === 'DELETE'}
+      class={[
+        'method',
+        {
+          get: log.request_method === 'GET',
+          post: log.request_method === 'POST',
+          put: log.request_method === 'PUT',
+          delete: log.request_method === 'DELETE'
+        }
+      ]}
     >
       {log.request_method}
     </span>
-    <span class="path"
-      >{#each getPathParts(log.request_path) as part, i (i)}{#if part.type === 'uuid'}<UuidTooltip
+    <span class="path">
+      {#each getPathParts(log.request_path) as part, i (i)}{#if part.type === 'uuid'}<UuidTooltip
             uuid={part.value}
             entityRefs={log.entity_refs}
-          />{:else}{part.value}{/if}{/each}</span
-    >
+          />{:else}{part.value}{/if}{/each}
+    </span>
     <span
-      class="status"
-      class:ok={(log.response_status ?? 0) >= 200 && (log.response_status ?? 0) < 300}
-      class:err={(log.response_status ?? 0) >= 400}
+      class={[
+        'status',
+        {
+          ok: (log.response_status ?? 0) >= 200 && (log.response_status ?? 0) < 300,
+          err: (log.response_status ?? 0) >= 400
+        }
+      ]}
     >
       {log.response_status ?? '—'}
     </span>
     <span
-      class="decision"
-      class:decision-intercept={log.decision === 'intercept'}
-      class:decision-modify={log.decision === 'modify'}
+      class={[
+        'decision',
+        {
+          'decision-intercept': log.decision === 'intercept',
+          'decision-modify': log.decision === 'modify'
+        }
+      ]}
       title={decision.title}
     >
       <span class="material-icons-outlined">{decision.icon}</span>

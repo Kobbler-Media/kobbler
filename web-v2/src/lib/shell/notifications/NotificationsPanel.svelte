@@ -66,8 +66,7 @@
 		/>
 		{#if anyRead && !inbox.unreadOnly}
 			<button
-				class="act"
-				class:sure
+				class={['act', { sure }]}
 				onblur={() => (sure = false)}
 				onclick={() => {
 					if (sure) void inbox.clearRead();

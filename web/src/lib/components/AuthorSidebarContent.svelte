@@ -189,8 +189,8 @@
         ]}
       />
     </div>
-  {/snippet}</EntityHero
->
+  {/snippet}
+</EntityHero>
 
 <!-- Identifiers Section -->
 <div class="section">
@@ -216,7 +216,7 @@
 {#if author.bio}
   <div class="section">
     <h4 class="section-title">Biography</h4>
-    <p class="description-text" class:expanded={bioExpanded}>{author.bio}</p>
+    <p class={['description-text', { expanded: bioExpanded }]}>{author.bio}</p>
     <button type="button" class="expand-link" onclick={() => (bioExpanded = !bioExpanded)}>
       {bioExpanded ? 'Show less' : 'Show more'}
     </button>
@@ -257,8 +257,8 @@
   {:else}
     <div class="series-list">
       {#each booksBySeries as series (series.name)}
-        {@const isCollapsed = collapsedSeries.has(series.name)}
-        <div class="series-section" class:collapsed={isCollapsed}>
+        {const isCollapsed = $derived(collapsedSeries.has(series.name))}
+        <div class={['series-section', { collapsed: isCollapsed }]}>
           <div class="series-section-header">
             <button
               type="button"
@@ -277,9 +277,9 @@
               onclick={() => toggleSeriesCollapsed(series.name)}
               title={isCollapsed ? 'Expand' : 'Collapse'}
             >
-              <span class="material-icons-outlined"
-                >{isCollapsed ? 'expand_more' : 'expand_less'}</span
-              >
+              <span class="material-icons-outlined">
+                {isCollapsed ? 'expand_more' : 'expand_less'}
+              </span>
             </button>
           </div>
 

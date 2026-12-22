@@ -72,7 +72,7 @@
 	<p class="hint">No reading trackers are available on this server.</p>
 {:else}
 	{#each providers as p (p.provider_type)}
-		{@const info = trackerInfo(p.provider_type)}
+		{const info = $derived(trackerInfo(p.provider_type))}
 		<div class="row">
 			<div>
 				<strong>{info.name}</strong> <span class="hint">· {trackerStatus(p)}</span>
@@ -99,7 +99,7 @@
 {/if}
 
 {#if keyFor}
-	{@const info = trackerInfo(keyFor.provider_type)}
+	{const info = $derived(trackerInfo(keyFor.provider_type))}
 	<Modal title="Connect {info.name}" onClose={() => (keyFor = null)} width="460px">
 		<form id="tracker-key" onsubmit={connect}>
 			<label class="field">
@@ -128,7 +128,7 @@
 {/if}
 
 {#if dropFor}
-	{@const p = dropFor}
+	{const p = $derived(dropFor)}
 	<Confirm
 		title="Disconnect {trackerInfo(p.provider_type).name}?"
 		message="Your key is removed and nothing more is sent. What is already on {trackerInfo(

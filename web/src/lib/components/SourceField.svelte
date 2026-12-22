@@ -140,9 +140,9 @@
           {disabled}
         >
           {#if currentSource}
-            <span class="source-tag" style="background: {getSourceColor(currentSource)}"
-              >{currentSource}</span
-            >
+            <span class="source-tag" style="background: {getSourceColor(currentSource)}">
+              {currentSource}
+            </span>
           {/if}
           <span class="material-icons-outlined">expand_more</span>
         </button>
@@ -152,14 +152,13 @@
             {#each uniqueSourceValues() as sv, i (`${sv.source}-${sv.value}-${i}`)}
               <button
                 type="button"
-                class="source-dropdown-item"
-                class:active={isSelected(sv)}
+                class={['source-dropdown-item', { active: isSelected(sv) }]}
                 onclick={() => selectSource(sv)}
               >
                 <div class="source-dropdown-header">
-                  <span class="source-tag" style="background: {getSourceColor(sv.source)}"
-                    >{sv.source}</span
-                  >
+                  <span class="source-tag" style="background: {getSourceColor(sv.source)}">
+                    {sv.source}
+                  </span>
                   {sv.sourceName}
                 </div>
                 <div class="source-dropdown-value">

@@ -61,7 +61,7 @@
       </span>
     {/if}
     {#if statusBadge}
-      {@const chip = tvStatusChip(statusBadge.class)}
+      {const chip = $derived(tvStatusChip(statusBadge.class))}
       <span class="chip-pos">
         <IconChip icon={chip.icon} label={chip.label} color={chip.color} />
       </span>
@@ -72,8 +72,7 @@
     {#if aired > 0}
       <div class="progress-track" title={progressTitle}>
         <div
-          class="progress-fill"
-          class:complete={progressPercent >= 100}
+          class={['progress-fill', { complete: progressPercent >= 100 }]}
           style="width: {Math.min(progressPercent, 100)}%"
         ></div>
       </div>

@@ -65,14 +65,14 @@
 		{#if p.newChapter && p.chapter_index !== null}<p class="chapter">
 				Chapter {p.chapter_index + 1}
 			</p>{/if}
-		<div class="para" class:here={p.hasCurrent}>
+		<div class={['para', { here: p.hasCurrent }]}>
 			<div class="labels">
 				{#each p.labels as lb (lb.key)}
 					<span
-						class="label"
-						class:open={lb.key === 'open'}
-						class:current={lb.key === 'current'}
-						class:quiet={lb.hue === null}
+						class={[
+							'label',
+							{ open: lb.key === 'open', current: lb.key === 'current', quiet: lb.hue === null }
+						]}
 						style:--hue={lb.hue}
 					>
 						{#if lb.hue !== null}<span class="dot"></span>{/if}<span class="lname">{lb.name}</span>
@@ -82,19 +82,21 @@
 			<p class="body">
 				{#each p.pieces as piece, i (i)}
 					{#if piece.line}
-						{@const l = piece.line}
-						{@const who = sayer(l, byId)}
-						{@const k = lineKey(l)}
+						{const l = $derived(piece.line)}
+						{const who = $derived(sayer(l, byId))}
+						{const k = $derived(lineKey(l))}
 						{#if clickable(l)}
 							<button
 								type="button"
-								class="q {who === 'open'
-									? 'open'
-									: who === 'narration' || who === 'not_speech'
-										? 'plain'
-										: 'said'}"
-								class:current={k === current}
-								class:dim={dim(l)}
+								class={[
+									'q',
+									who === 'open'
+										? 'open'
+										: who === 'narration' || who === 'not_speech'
+											? 'plain'
+											: 'said',
+									{ current: k === current, dim: dim(l) }
+								]}
 								style:--hue={labelOf(who, byId).hue}
 								aria-label={label(l)}
 								data-line={k}
@@ -104,13 +106,15 @@
 							</button>
 						{:else}
 							<span
-								class="q {who === 'open'
-									? 'open'
-									: who === 'narration' || who === 'not_speech'
-										? 'plain'
-										: 'said'}"
-								class:current={k === current}
-								class:dim={dim(l)}
+								class={[
+									'q',
+									who === 'open'
+										? 'open'
+										: who === 'narration' || who === 'not_speech'
+											? 'plain'
+											: 'said',
+									{ current: k === current, dim: dim(l) }
+								]}
 								style:--hue={labelOf(who, byId).hue}
 								data-line={k}
 							>
@@ -118,7 +122,7 @@
 							</span>
 						{/if}
 					{:else}
-						<span class="narr" class:dim={dim(undefined)}>{piece.text}</span>
+						<span class={['narr', { dim: dim(undefined) }]}>{piece.text}</span>
 					{/if}
 				{/each}
 			</p>

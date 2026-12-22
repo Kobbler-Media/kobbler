@@ -53,8 +53,7 @@
     {#each options as option (option.label)}
       <button
         type="button"
-        class="segment"
-        class:active={current === option.value}
+        class={['segment', { active: current === option.value }]}
         disabled={saving}
         aria-pressed={current === option.value}
         onclick={() => choose(option.value)}
@@ -63,7 +62,7 @@
       </button>
     {/each}
   </div>
-  <span class="verdict" class:allowed={effective}>
+  <span class={['verdict', { allowed: effective }]}>
     {effective ? 'Shown on Kids profiles' : 'Hidden from Kids profiles'}
   </span>
 </div>

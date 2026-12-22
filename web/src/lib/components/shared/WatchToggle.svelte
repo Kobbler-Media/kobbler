@@ -10,9 +10,7 @@
 </script>
 
 <button
-  class="watch-toggle"
-  class:watched
-  class:small={size === 'small'}
+  class={['watch-toggle', { watched, small: size === 'small' }]}
   type="button"
   onclick={onToggle}
   disabled={loading}

@@ -24,8 +24,7 @@
 <div class="season-actions">
   {#if onToggleWatched}
     <button
-      class="season-action icon-only"
-      class:watched={allWatched}
+      class={['season-action icon-only', { watched: allWatched }]}
       type="button"
       title={allWatched ? 'Mark season unwatched' : 'Mark season watched'}
       onclick={(e) => run(e, () => onToggleWatched(!allWatched))}

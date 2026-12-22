@@ -55,7 +55,7 @@
     <div class="label">Send to Kindle</div>
     <div class="kindle-targets">
       {#each targets as target (target.id)}
-        {@const delivery = isDelivered(target.id)}
+        {const delivery = $derived(isDelivered(target.id))}
         <div class="kindle-target">
           <span class="target-name">{target.device_name || target.device_serial}</span>
           {#if delivery}

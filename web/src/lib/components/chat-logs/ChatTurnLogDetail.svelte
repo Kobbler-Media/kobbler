@@ -72,7 +72,7 @@
     <div class="kv-grid">
       <span class="k">Transport</span><span class="v">{log.transport}</span>
       <span class="k">Status</span>
-      <span class="v" class:err={!log.succeeded}>{log.succeeded ? 'Succeeded' : 'Failed'}</span>
+      <span class={['v', { err: !log.succeeded }]}>{log.succeeded ? 'Succeeded' : 'Failed'}</span>
       <span class="k">User</span><span class="v mono">{log.user_id ?? '—'}</span>
       <span class="k">Session</span><span class="v mono">{log.session_id ?? '—'}</span>
       <span class="k">Total</span><span class="v">{log.total_ms ?? 0}ms</span>
@@ -98,7 +98,7 @@
     <h4>Stages</h4>
     <div class="stages">
       {#each stages as stage (stage.key)}
-        <div class="stage-card" class:failed={!!stage.error} class:idle={stage.ms === null}>
+        <div class={['stage-card', { failed: !!stage.error, idle: stage.ms === null }]}>
           <div class="stage-head">
             <span class="stage-name">{stage.label}</span>
             <span class="muted">{stage.ms === null ? 'not run' : `${stage.ms}ms`}</span>
@@ -118,7 +118,7 @@
           {#if stage.key === 'extract' && slots.length > 0}
             <ul class="slots">
               {#each slots as [slot, type] (slot)}
-                <li class:empty={type === null}>
+                <li class={{ empty: type === null }}>
                   <span class="slot-name mono">{slot}</span>
                   <span class="slot-type mono">{type ?? 'null'}</span>
                 </li>
@@ -156,7 +156,7 @@
       <p class="muted">No tools were called.</p>
     {:else if log.content}
       {#each log.content.tool_calls as call, i (i)}
-        <div class="tool-call" class:failed={!!call.error}>
+        <div class={['tool-call', { failed: !!call.error }]}>
           <div class="stage-head">
             <span class="stage-name mono">{call.name}</span>
             <span class="muted">{call.duration_ms}ms</span>

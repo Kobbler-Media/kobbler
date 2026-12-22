@@ -307,7 +307,7 @@
           width="12"
           height="12"
           fill="currentColor"
-          class:rotated={searchExpanded}
+          class={{ rotated: searchExpanded }}
         >
           <path d="M10 6L8.59 7.41 13.17 12l-4.58 4.59L10 18l6-6z"></path>
         </svg>
@@ -354,8 +354,7 @@
                 <span class="results-count">{searchResults.length} results</span>
                 <button
                   type="button"
-                  class="merge-toggle"
-                  class:active={multiSelectMode}
+                  class={['merge-toggle', { active: multiSelectMode }]}
                   onclick={() => {
                     multiSelectMode = !multiSelectMode;
                     selectedForMerge = [];
@@ -368,10 +367,14 @@
               {#each searchResults as result, i (i)}
                 <button
                   type="button"
-                  class="result-item"
-                  class:selected={multiSelectMode
-                    ? selectedForMerge.includes(i)
-                    : selectedResultIndex === i}
+                  class={[
+                    'result-item',
+                    {
+                      selected: multiSelectMode
+                        ? selectedForMerge.includes(i)
+                        : selectedResultIndex === i
+                    }
+                  ]}
                   onclick={() => {
                     if (multiSelectMode) {
                       toggleMergeSelection(i);
@@ -381,7 +384,7 @@
                   }}
                 >
                   {#if multiSelectMode}
-                    <div class="merge-checkbox" class:checked={selectedForMerge.includes(i)}>
+                    <div class={['merge-checkbox', { checked: selectedForMerge.includes(i) }]}>
                       {#if selectedForMerge.includes(i)}
                         <span class="priority">{selectedForMerge.indexOf(i) + 1}</span>
                       {/if}
@@ -399,8 +402,9 @@
                       <span
                         class="provider-badge"
                         style="background: {getProviderColor(result.provider)}"
-                        >{getProviderName(result.provider)}</span
                       >
+                        {getProviderName(result.provider)}
+                      </span>
                       <span class="confidence-badge {getConfidenceColor(result.confidence)}">
                         {Math.round(result.confidence * 100)}%
                       </span>

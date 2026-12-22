@@ -66,11 +66,11 @@
           </p>
         {/if}
         <div class="wizard-meta muted">
-          <span
-            >{currentItem.ingest_info?.source_format?.toUpperCase() ||
+          <span>
+            {currentItem.ingest_info?.source_format?.toUpperCase() ||
               currentItem.formats?.[0] ||
-              ''}</span
-          >
+              ''}
+          </span>
           <span>{formatSize(currentItem.ingest_info?.file_size ?? 0)}</span>
         </div>
       </div>

@@ -8,8 +8,7 @@
 </script>
 
 <button
-	class="btn btn-sm rec"
-	class:on={recording}
+	class={['btn btn-sm rec', { on: recording }]}
 	aria-pressed={recording}
 	disabled={busy || recording}
 	aria-label={recording ? 'Recording' : 'Record'}

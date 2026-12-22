@@ -146,7 +146,7 @@
   {#if league.description}
     <div class="panel-section">
       <h4 class="panel-section-title">Overview</h4>
-      <p class="panel-overview" class:collapsed={!descriptionExpanded && descriptionNeedsExpand}>
+      <p class={['panel-overview', { collapsed: !descriptionExpanded && descriptionNeedsExpand }]}>
         {league.description}
       </p>
       {#if descriptionNeedsExpand}
@@ -174,9 +174,9 @@
               <div class="season-poster-placeholder">{season.season_sort_order}</div>
             {/if}
             <div class="season-info">
-              <span class="season-title"
-                >{season.title || `Season ${season.season_sort_order}`}</span
-              >
+              <span class="season-title">
+                {season.title || `Season ${season.season_sort_order}`}
+              </span>
               <span class="season-meta">
                 {season.actual_episode_count ?? season.episode_count ?? 0} events
               </span>

@@ -31,8 +31,7 @@
 
 <div class="anchor">
 	<button
-		class="btn btn-quiet btn-sm"
-		class:on={audio.sleep !== 'off'}
+		class={['btn btn-quiet btn-sm', { on: audio.sleep !== 'off' }]}
 		aria-haspopup="menu"
 		aria-expanded={open}
 		aria-label={badge ? `Sleep timer, ${badge}` : 'Sleep timer'}

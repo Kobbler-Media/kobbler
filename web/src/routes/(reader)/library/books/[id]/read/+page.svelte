@@ -303,13 +303,16 @@
   <title>{book?.title ?? 'Reader'} — Kobbler</title>
 </svelte:head>
 
-<div class="reader-page" class:readalong-active={readAlong.mode !== 'off'} data-theme={readerTheme}>
+<div
+  class={['reader-page', { 'readalong-active': readAlong.mode !== 'off' }]}
+  data-theme={readerTheme}
+>
   <!-- Toolbar -->
   <header class="reader-toolbar">
     <div class="toolbar-left">
-      <button type="button" class="toolbar-btn" onclick={handleClose} title="Close reader"
-        ><span class="material-icons-outlined">close</span></button
-      >
+      <button type="button" class="toolbar-btn" onclick={handleClose} title="Close reader">
+        <span class="material-icons-outlined">close</span>
+      </button>
 
       <button
         type="button"
@@ -324,8 +327,7 @@
     <div class="toolbar-right">
       <button
         type="button"
-        class="toolbar-btn"
-        class:active={tracking}
+        class={['toolbar-btn', { active: tracking }]}
         onclick={toggleTracking}
         title={tracking ? 'Tracking progress (click to disable)' : 'Track reading progress'}
       >

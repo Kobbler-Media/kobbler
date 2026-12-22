@@ -24,8 +24,7 @@
   {#each rules as rule (rule.id)}
     <button
       type="button"
-      class="entry"
-      class:selected={rule.id === selectedId && !creating}
+      class={['entry', { selected: rule.id === selectedId && !creating }]}
       onclick={() => onSelect(rule)}
     >
       <span class="name">{rule.title}</span>
@@ -37,7 +36,7 @@
     <p class="none">No rules yet.</p>
   {/if}
 
-  <button type="button" class="new" class:selected={creating} onclick={onCreate}>
+  <button type="button" class={['new', { selected: creating }]} onclick={onCreate}>
     <span class="material-icons-outlined">add</span>
     New rule
   </button>

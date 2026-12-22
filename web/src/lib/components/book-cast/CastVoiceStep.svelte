@@ -131,7 +131,7 @@
   }
 </script>
 
-<div class="step" class:approved>
+<div class={['step', { approved }]}>
   <div class="step-head">
     <span class="step-title">
       {voice.from_chapter === 0 ? 'Voice' : `Voice from chapter ${voice.from_chapter + 1}`}
@@ -179,9 +179,9 @@
               })
             )}
         >
-          <option value=""
-            >A description{voice.preset_name && designed ? ` (${voice.preset_name})` : ''}</option
-          >
+          <option value="">
+            A description{voice.preset_name && designed ? ` (${voice.preset_name})` : ''}
+          </option>
           {#each presets as p (p.id)}
             <option value={p.id}>Preset: {p.name}{p.has_clip ? ' (clone)' : ''}</option>
           {/each}
@@ -229,7 +229,7 @@
       {:else}
         <div class="choices" role="radiogroup" aria-label="Audition line">
           {#each lines as l, i (`${l.segment_index}:${l.span_start}`)}
-            <label class="choice" class:picked={i === lineIndex}>
+            <label class={['choice', { picked: i === lineIndex }]}>
               <input
                 type="radio"
                 name="line-{voice.character_id}-{voice.from_chapter}"

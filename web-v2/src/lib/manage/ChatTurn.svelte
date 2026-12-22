@@ -62,7 +62,7 @@
 
 	<div class="stages">
 		{#each stages as s (s.key)}
-			<section class="stage" class:bad={!!s.error} class:idle={s.ms === null}>
+			<section class={['stage', { bad: !!s.error, idle: s.ms === null }]}>
 				<header>
 					<strong>{s.label}</strong><span class="muted">
 						{s.ms === null ? 'not run' : `${s.ms} ms`}
@@ -70,7 +70,7 @@
 				</header>
 				{#if s.key === 'extract' && slots.length}
 					<ul class="slots">
-						{#each slots as [slot, type] (slot)}<li class:empty={type === null}>
+						{#each slots as [slot, type] (slot)}<li class={{ empty: type === null }}>
 								<span class="mono">{slot}</span> <span class="mono muted">{type ?? 'null'}</span>
 							</li>{/each}
 					</ul>
@@ -111,7 +111,7 @@
 		<p class="muted">No tools were called.</p>
 	{:else if log.content}
 		{#each log.content.tool_calls as c, i (i)}
-			<section class="stage" class:bad={!!c.error}>
+			<section class={['stage', { bad: !!c.error }]}>
 				<header>
 					<strong class="mono">{c.name}</strong><span class="muted">{c.duration_ms} ms</span>
 				</header>

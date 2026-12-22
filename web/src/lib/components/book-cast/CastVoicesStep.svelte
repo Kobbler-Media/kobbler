@@ -116,9 +116,7 @@
         {/if}
         <button
           type="button"
-          class="rail-item"
-          class:active={i === at}
-          class:approved={s.approved}
+          class={['rail-item', { active: i === at, approved: s.approved }]}
           onclick={() => select(i)}
         >
           <span class="material-icons-outlined">

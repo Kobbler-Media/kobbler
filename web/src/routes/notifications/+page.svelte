@@ -118,16 +118,14 @@
       <div class="filter-tabs">
         <button
           type="button"
-          class="tab"
-          class:active={!unreadOnly}
+          class={['tab', { active: !unreadOnly }]}
           onclick={() => handleFilterChange(false)}
         >
           All
         </button>
         <button
           type="button"
-          class="tab"
-          class:active={unreadOnly}
+          class={['tab', { active: unreadOnly }]}
           onclick={() => handleFilterChange(true)}
         >
           Unread
@@ -150,8 +148,7 @@
       {#each notifications as notif (notif.id)}
         <button
           type="button"
-          class="notif-row"
-          class:unread={!notif.read}
+          class={['notif-row', { unread: !notif.read }]}
           onclick={() => handleClick(notif)}
         >
           <div class="notif-icon">

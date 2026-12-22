@@ -107,7 +107,7 @@
     </div>
     <div class="events-list">
       {#each sortedEvents as event (event.id)}
-        {@const status = getWantStatusDisplay(event.is_in_library, event.want_status)}
+        {const status = $derived(getWantStatusDisplay(event.is_in_library, event.want_status))}
         <div
           class="event-item"
           role="button"
@@ -142,9 +142,9 @@
           {/if}
           <div class="event-status">
             {#if status}
-              <span class="material-icons-outlined status-icon {status.cssClass}"
-                >{status.icon}</span
-              >
+              <span class="material-icons-outlined status-icon {status.cssClass}">
+                {status.icon}
+              </span>
             {/if}
           </div>
         </div>

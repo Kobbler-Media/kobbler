@@ -381,9 +381,9 @@
                       <span class="field-hint">
                         {field.description}
                         {#if field.help_url}
-                          &mdash; <a href={field.help_url} target="_blank" rel="noopener"
-                            >Learn more</a
-                          >
+                          &mdash; <a href={field.help_url} target="_blank" rel="noopener">
+                            Learn more
+                          </a>
                         {/if}
                       </span>
                     {:else if field.help_url}
@@ -425,10 +425,10 @@
 
       <!-- Agent Cards (webpush managed in dedicated section below) -->
       {#each nonWebPushAgents as agent (agent.id)}
-        <div class="provider-card" class:disabled={!agent.enabled}>
+        <div class={['provider-card', { disabled: !agent.enabled }]}>
           {#if editingId === agent.id}
             <!-- Edit Form -->
-            {@const typeInfo = getAgentType(agent)}
+            {const typeInfo = $derived(getAgentType(agent))}
             <div class="provider-edit-form">
               <div class="provider-edit-header">
                 <div class="provider-logo">
@@ -463,9 +463,9 @@
                         <span class="field-hint">
                           {field.description}
                           {#if field.help_url}
-                            &mdash; <a href={field.help_url} target="_blank" rel="noopener"
-                              >Learn more</a
-                            >
+                            &mdash; <a href={field.help_url} target="_blank" rel="noopener">
+                              Learn more
+                            </a>
                           {/if}
                         </span>
                       {:else if field.help_url}
@@ -516,7 +516,7 @@
                   </div>
                   <span class="provider-name">{agent.name}</span>
                   <span class="config-badge">{agent.display_name}</span>
-                  <span class="status-badge" class:enabled={agent.enabled}>
+                  <span class={['status-badge', { enabled: agent.enabled }]}>
                     {agent.enabled ? 'Enabled' : 'Disabled'}
                   </span>
                 </div>
@@ -585,7 +585,7 @@
         <span>Web push notifications are not supported in this browser.</span>
       </div>
     {:else}
-      <div class="provider-card" class:disabled={webPushAgent && !webPushAgent.enabled}>
+      <div class={['provider-card', { disabled: webPushAgent && !webPushAgent.enabled }]}>
         <div class="provider-row">
           <div class="provider-info">
             <div class="provider-header">
@@ -597,11 +597,11 @@
                 </svg>
               </div>
               <span class="provider-name">Browser Push</span>
-              <span class="status-badge" class:enabled={webPush.subscribed}>
+              <span class={['status-badge', { enabled: webPush.subscribed }]}>
                 {webPush.subscribed ? 'Subscribed' : 'Not Subscribed'}
               </span>
               {#if webPush.subscribed && webPushAgent}
-                <span class="status-badge" class:enabled={webPushAgent.enabled}>
+                <span class={['status-badge', { enabled: webPushAgent.enabled }]}>
                   {webPushAgent.enabled ? 'Enabled' : 'Disabled'}
                 </span>
               {/if}

@@ -57,7 +57,7 @@
   const finalBackdropUrl = $derived(backdropUrl || coverUrl);
 </script>
 
-<div class="entity-hero" class:embedded class:has-backdrop={!!finalBackdropUrl}>
+<div class={['entity-hero', { embedded, 'has-backdrop': !!finalBackdropUrl }]}>
   {#if embedded && finalBackdropUrl}
     <div class="hero-backdrop" style="background-image: url({finalBackdropUrl})"></div>
   {/if}
@@ -66,9 +66,7 @@
     <div class="hero-main">
       <div class="hero-visual">
         <div
-          class="hero-cover"
-          class:avatar
-          class:landscape
+          class={['hero-cover', { avatar, landscape }]}
           style={coverUrl ? `background-image: url(${coverUrl})` : ''}
         >
           {#if !coverUrl}
@@ -77,7 +75,7 @@
             </span>
           {/if}
           {#if statusBadge}
-            {@const chip = statusChip(statusBadge.class)}
+            {const chip = $derived(statusChip(statusBadge.class))}
             <span class="chip-pos">
               <IconChip icon={chip.icon} label={chip.label} color={chip.color} size="md" />
             </span>

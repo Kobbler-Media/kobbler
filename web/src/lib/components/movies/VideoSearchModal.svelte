@@ -245,7 +245,7 @@
       </div>
     </div>
 
-    <div class="results-layout" class:with-merge={mergeMode && selectedForMerge.length >= 2}>
+    <div class={['results-layout', { 'with-merge': mergeMode && selectedForMerge.length >= 2 }]}>
       <div class="results-area">
         {#if searching}
           <div class="results-message">Searching...</div>
@@ -255,16 +255,15 @@
           <div class="results-grid">
             {#each results as result, index (`${result.provider}:${result.external_id}`)}
               <button
-                class="result-card"
-                class:selected={mergeMode && selectedForMerge.includes(index)}
+                class={['result-card', { selected: mergeMode && selectedForMerge.includes(index) }]}
                 type="button"
                 onclick={() => (mergeMode ? toggleMergeSelection(index) : handleCreate(result))}
                 disabled={creating}
               >
                 {#if mergeMode}
-                  <div class="merge-checkbox" class:checked={selectedForMerge.includes(index)}>
+                  <div class={['merge-checkbox', { checked: selectedForMerge.includes(index) }]}>
                     {#if selectedForMerge.includes(index)}
-                      {@const priority = selectedForMerge.indexOf(index) + 1}
+                      {const priority = $derived(selectedForMerge.indexOf(index) + 1)}
                       <span class="priority-badge">{priority}</span>
                     {/if}
                   </div>

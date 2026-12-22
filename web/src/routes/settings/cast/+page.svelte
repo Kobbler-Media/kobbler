@@ -80,8 +80,10 @@
                   <a
                     href="https://cast.google.com/publish/"
                     target="_blank"
-                    rel="noopener noreferrer">cast.google.com/publish</a
-                  > — one-time $5 fee. Create a new "Custom Receiver" application.
+                    rel="noopener noreferrer"
+                  >
+                    cast.google.com/publish
+                  </a> — one-time $5 fee. Create a new "Custom Receiver" application.
                 </p>
               </div>
             </div>

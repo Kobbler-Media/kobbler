@@ -398,13 +398,13 @@
           </div>
         </div>
         <div class="form-actions">
-          <button type="button" class="btn-sec" onclick={() => (showNewRecording = false)}
-            >Cancel</button
-          >
+          <button type="button" class="btn-sec" onclick={() => (showNewRecording = false)}>
+            Cancel
+          </button>
 
-          <button type="submit" class="btn-primary" disabled={saving}
-            >{saving ? 'Scheduling...' : 'Schedule'}</button
-          >
+          <button type="submit" class="btn-primary" disabled={saving}>
+            {saving ? 'Scheduling...' : 'Schedule'}
+          </button>
         </div>
       </form>
     </div>
@@ -415,8 +415,7 @@
     <div class="filter-pills">
       {#each [undefined, ...VALID_STATUSES] as status (status ?? 'all')}
         <button
-          class="filter-pill"
-          class:active={statusFilter === status}
+          class={['filter-pill', { active: statusFilter === status }]}
           type="button"
           onclick={() => handleStatusFilter(status)}
         >
@@ -429,8 +428,7 @@
       <span class="sort-label">Sort:</span>
       {#each [['date', 'Date'], ['status', 'Status'], ['size', 'Size']] as [val, label] (val)}
         <button
-          class="sort-pill"
-          class:active={sort === val}
+          class={['sort-pill', { active: sort === val }]}
           type="button"
           onclick={() => handleSortChange(val as SortValue)}
         >
@@ -452,17 +450,16 @@
     </div>
   {:else if sortedRecordings.length === 0}
     <div class="empty-state">
-      <span class="material-icons-outlined" style="font-size: 40px; opacity: 0.2;"
-        >fiber_manual_record</span
-      >
+      <span class="material-icons-outlined" style="font-size: 40px; opacity: 0.2;">
+        fiber_manual_record
+      </span>
       <p>No recordings</p>
     </div>
   {:else}
     <div class="recordings-list">
       {#each sortedRecordings as rec (rec.id)}
         <div
-          class="recording-item"
-          class:deleting={deletingIds.has(rec.id)}
+          class={['recording-item', { deleting: deletingIds.has(rec.id) }]}
           role="button"
           tabindex="0"
           onclick={() => handleSelectRecording(rec)}
@@ -560,13 +557,13 @@
             Record new episodes only
           </label>
           <div class="form-actions">
-            <button type="button" class="btn-sec" onclick={() => (showNewRule = false)}
-              >Cancel</button
-            >
+            <button type="button" class="btn-sec" onclick={() => (showNewRule = false)}>
+              Cancel
+            </button>
 
-            <button type="submit" class="btn-primary" disabled={ruleSaving}
-              >{ruleSaving ? 'Creating...' : 'Create Rule'}</button
-            >
+            <button type="submit" class="btn-primary" disabled={ruleSaving}>
+              {ruleSaving ? 'Creating...' : 'Create Rule'}
+            </button>
           </div>
         </form>
       </div>
@@ -629,7 +626,7 @@
                   {#if rule.record_new_only}
                     <span>New only</span>
                   {/if}
-                  <span class="rule-status" class:disabled={!rule.enabled}>
+                  <span class={['rule-status', { disabled: !rule.enabled }]}>
                     {rule.enabled ? 'Enabled' : 'Disabled'}
                   </span>
                 </div>
@@ -670,18 +667,18 @@
     <div class="sidebar-content">
       <div class="sidebar-field">
         <span class="sidebar-label">Status</span>
-        <span class="status-badge {statusBadgeClass(selectedRecording.status)}"
-          >{selectedRecording.status}</span
-        >
+        <span class="status-badge {statusBadgeClass(selectedRecording.status)}">
+          {selectedRecording.status}
+        </span>
       </div>
 
       <div class="sidebar-field">
         <span class="sidebar-label">Time</span>
-        <span class="sidebar-value"
-          >{formatDateTime(selectedRecording.start_time)} - {formatDateTime(
+        <span class="sidebar-value">
+          {formatDateTime(selectedRecording.start_time)} - {formatDateTime(
             selectedRecording.end_time
-          )}</span
-        >
+          )}
+        </span>
       </div>
 
       <div class="sidebar-field">
@@ -747,13 +744,13 @@
         permanently removed from disk.
       </p>
       <div class="modal-actions">
-        <button type="button" class="btn-sec" onclick={() => (confirmDeleteRecId = null)}
-          >Cancel</button
-        >
+        <button type="button" class="btn-sec" onclick={() => (confirmDeleteRecId = null)}>
+          Cancel
+        </button>
 
-        <button type="button" class="btn-danger" onclick={handleConfirmDeleteRecording}
-          >Delete</button
-        >
+        <button type="button" class="btn-danger" onclick={handleConfirmDeleteRecording}>
+          Delete
+        </button>
       </div>
     </div>
   </div>
@@ -766,9 +763,9 @@
       <h3>Delete Series Rule</h3>
       <p>Are you sure you want to delete this series rule?</p>
       <div class="modal-actions">
-        <button type="button" class="btn-sec" onclick={() => (confirmDeleteRuleId = null)}
-          >Cancel</button
-        >
+        <button type="button" class="btn-sec" onclick={() => (confirmDeleteRuleId = null)}>
+          Cancel
+        </button>
 
         <button type="button" class="btn-danger" onclick={handleConfirmDeleteRule}>Delete</button>
       </div>

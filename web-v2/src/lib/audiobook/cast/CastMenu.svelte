@@ -40,7 +40,7 @@
 </div>
 
 {#if confirming}
-	{@const o = confirming}
+	{const o = $derived(confirming)}
 	<Confirm
 		title={o.title}
 		message={o.message}

@@ -149,9 +149,9 @@
 
 	<ul class="items">
 		{#each shown as item (item.source_id)}
-			{@const badge = importBadge(item)}
+			{const badge = $derived(importBadge(item))}
 			<li>
-				<label class="item" class:off={!item.tmdb_id}>
+				<label class={['item', { off: !item.tmdb_id }]}>
 					<input
 						type="checkbox"
 						checked={!!item.tmdb_id && selected.has(item.tmdb_id)}

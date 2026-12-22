@@ -227,13 +227,13 @@
     <div class="head-actions">
       <a class="link-chip" href="/livetv/recordings">Recordings</a>
       {#if !creating && selectedId}
-        <button type="button" class="btn-sec" onclick={togglePaused}
-          >{draft.enabled ? 'Pause rule' : 'Resume rule'}</button
-        >
+        <button type="button" class="btn-sec" onclick={togglePaused}>
+          {draft.enabled ? 'Pause rule' : 'Resume rule'}
+        </button>
 
-        <button type="button" class="btn-danger" onclick={() => (confirmDelete = true)}
-          >Delete</button
-        >
+        <button type="button" class="btn-danger" onclick={() => (confirmDelete = true)}>
+          Delete
+        </button>
       {/if}
       <button
         type="button"

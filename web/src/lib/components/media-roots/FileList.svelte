@@ -182,11 +182,11 @@
     {#each STATUSES as s (s)}
       <button
         type="button"
-        class="filter-tab"
-        class:active={statusFilter === s}
+        class={['filter-tab', { active: statusFilter === s }]}
         onclick={() => (statusFilter = s)}
-        >{s === 'all' ? 'All' : s.charAt(0).toUpperCase() + s.slice(1)}</button
       >
+        {s === 'all' ? 'All' : s.charAt(0).toUpperCase() + s.slice(1)}
+      </button>
     {/each}
   </div>
 
@@ -263,7 +263,7 @@
         </thead>
         <tbody>
           {#each files as file (file.id)}
-            <tr class:selected={selectedIds.has(file.id)}>
+            <tr class={{ selected: selectedIds.has(file.id) }}>
               <td class="col-check">
                 <input
                   type="checkbox"
@@ -279,9 +279,9 @@
                     style="color: {STATUS_ICONS[file.match_status].color}"
                     title={file.match_status}
                   >
-                    <span class="material-icons-outlined"
-                      >{STATUS_ICONS[file.match_status].icon}</span
-                    >
+                    <span class="material-icons-outlined">
+                      {STATUS_ICONS[file.match_status].icon}
+                    </span>
                   </span>
                 {/if}
               </td>

@@ -45,7 +45,7 @@
 			Server address the app should use <input class="input" bind:value={server} inputmode="url" />
 		</label>
 	</div>
-	{#if msg}<p class:err={!msg.ok} class:ok={msg.ok} role={msg.ok ? 'status' : 'alert'}>
+	{#if msg}<p class={{ err: !msg.ok, ok: msg.ok }} role={msg.ok ? 'status' : 'alert'}>
 			{msg.text}
 		</p>{/if}
 	<button class="btn btn-primary" disabled={busy || code.trim().length < 4 || !server.trim()}>

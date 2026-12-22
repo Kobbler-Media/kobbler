@@ -131,7 +131,7 @@
         </p>
         <div class="provider-list">
           {#each sortedProviders as provider (provider.id)}
-            <div class="provider-row" class:disabled={!provider.enabled}>
+            <div class={['provider-row', { disabled: !provider.enabled }]}>
               {#if editingId === provider.id}
                 <div class="provider-edit-form">
                   <div class="provider-edit-header">
@@ -173,9 +173,9 @@
                           <span class="field-hint">{field.description}</span>
                         {/if}
                         {#if field.help_url}
-                          <a href={field.help_url} target="_blank" class="field-help-link"
-                            >Get value</a
-                          >
+                          <a href={field.help_url} target="_blank" class="field-help-link">
+                            Get value
+                          </a>
                         {/if}
                       </label>
                     {/each}

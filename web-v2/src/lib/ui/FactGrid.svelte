@@ -7,7 +7,7 @@
 </script>
 
 {#if facts.length || long}
-	<div class="about" class:long>
+	<div class={['about', { long }]}>
 		{#if long}<p>{text}</p>{/if}
 		<dl>
 			{#each facts as f (f.label)}

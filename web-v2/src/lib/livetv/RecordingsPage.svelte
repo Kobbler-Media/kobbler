@@ -43,7 +43,7 @@
 </div>
 
 {#if removing && copy}
-	{@const r = removing}
+	{const r = $derived(removing)}
 	<Confirm
 		title={copy.title}
 		message={copy.message}

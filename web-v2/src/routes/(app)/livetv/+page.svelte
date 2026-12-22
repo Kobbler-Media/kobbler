@@ -242,7 +242,7 @@
 	</form>
 {/snippet}
 
-<div class="live" class:fill={view === 'guide' && !q && !!store?.total}>
+<div class={['live', { fill: view === 'guide' && !q && !!store?.total }]}>
 	{#if phone && (searching || q)}
 		<div class="search-row">
 			{@render searchBox()}
@@ -265,8 +265,7 @@
 						<Search size={19} />
 					</button>
 					<button
-						class="icon-btn filter"
-						class:active={!!group}
+						class={['icon-btn filter', { active: !!group }]}
 						aria-label={group ? `Filter: ${activeGroup?.label ?? group}` : 'Filter'}
 						onclick={() => (sheet = true)}
 					>
@@ -379,7 +378,7 @@
 			/>
 		{/key}
 	{:else}
-		<div class="body" class:column>
+		<div class={['body', { column }]}>
 			{#if column}
 				<aside>
 					<GroupList
@@ -403,7 +402,7 @@
 </div>
 
 {#snippet channelMenu(c: GuideChannel, close: () => void)}
-	{@const programmes = store?.programmes(c.id) ?? []}
+	{const programmes = $derived(store?.programmes(c.id) ?? [])}
 	<ChannelMenu
 		channel={c}
 		{programmes}

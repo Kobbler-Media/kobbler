@@ -32,7 +32,7 @@
 </script>
 
 <li class="item">
-	<span class="dot" class:open={!answer} style:--hue={answer?.hue}></span>
+	<span class={['dot', { open: !answer }]} style:--hue={answer?.hue}></span>
 	<p class="text">“{line.text ?? ''}”</p>
 	{#if answer}
 		<div class="acts">

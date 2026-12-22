@@ -19,8 +19,7 @@
 
 <button
 	type="button"
-	class="dot"
-	class:shown={active || checked}
+	class={['dot', { shown: active || checked }]}
 	role="checkbox"
 	aria-checked={checked}
 	aria-label="Select {label}"

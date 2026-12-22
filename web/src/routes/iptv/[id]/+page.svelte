@@ -184,8 +184,7 @@
       </div>
       <div class="info-actions">
         <button
-          class="action-btn"
-          class:active={isFavourite}
+          class={['action-btn', { active: isFavourite }]}
           type="button"
           aria-label={isFavourite ? 'Remove from favourites' : 'Add to favourites'}
           onclick={toggleFavourite}
@@ -209,7 +208,7 @@
       <div class="epg-section">
         <button class="section-header" type="button" onclick={() => (epgCollapsed = !epgCollapsed)}>
           <h2>Program Guide</h2>
-          <span class="material-icons-outlined toggle-icon" class:collapsed={epgCollapsed}>
+          <span class={['material-icons-outlined toggle-icon', { collapsed: epgCollapsed }]}>
             expand_more
           </span>
         </button>

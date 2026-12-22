@@ -203,9 +203,9 @@
             {#if loadingKeys}
               <span class="muted" style="font-size: 13px;">Loading keys...</span>
             {:else if stremioKeys.length === 0}
-              <span class="muted" style="font-size: 13px;"
-                >No API keys yet. Generate one to get started.</span
-              >
+              <span class="muted" style="font-size: 13px;">
+                No API keys yet. Generate one to get started.
+              </span>
             {:else}
               <div class="key-list">
                 {#each stremioKeys as key (key.id)}
@@ -414,9 +414,9 @@
                   if (systemConfig) systemConfig.debrid_cache_max_bytes = gb * 1073741824;
                 }}
               />
-              <span class="form-hint"
-                >Oldest cache files are evicted when this limit is reached.</span
-              >
+              <span class="form-hint">
+                Oldest cache files are evicted when this limit is reached.
+              </span>
             </div>
 
             <div class="form-group" data-field="debrid_cache_ttl_secs">

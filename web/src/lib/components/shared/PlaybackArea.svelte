@@ -45,8 +45,8 @@
   });
 </script>
 
-<div class="playback-area" class:hero={variant === 'hero'} class:panel={variant === 'panel'}>
-  <div class="play-row" class:split={mode === 'stream' && onPickStream}>
+<div class={['playback-area', { hero: variant === 'hero', panel: variant === 'panel' }]}>
+  <div class={['play-row', { split: mode === 'stream' && onPickStream }]}>
     <button class="play-btn" type="button" onclick={onPlay} disabled={loading}>
       {#if loading}
         <span class="material-icons-outlined spin">refresh</span>

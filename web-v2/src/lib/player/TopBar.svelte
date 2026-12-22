@@ -28,8 +28,7 @@
 	</div>
 	{#if cast}
 		<button
-			class="icon-btn"
-			class:on={cast.connected}
+			class={['icon-btn', { on: cast.connected }]}
 			aria-label={cast.connected ? `Casting to ${cast.device ?? 'a device'}` : 'Cast to a device'}
 			title={cast.connected ? `Casting to ${cast.device ?? 'a device'}` : 'Cast to a device'}
 			onclick={onCast}
@@ -39,8 +38,7 @@
 	{/if}
 	{#if onPip}
 		<button
-			class="icon-btn"
-			class:on={pip}
+			class={['icon-btn', { on: pip }]}
 			aria-label="Picture in picture"
 			aria-pressed={pip}
 			title="Picture in picture"

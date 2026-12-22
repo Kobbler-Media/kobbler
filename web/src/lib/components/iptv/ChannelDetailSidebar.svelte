@@ -111,8 +111,7 @@
       Watch Live
     </button>
     <button
-      class="icon-action"
-      class:active={isFavourite}
+      class={['icon-action', { active: isFavourite }]}
       type="button"
       aria-label={isFavourite ? 'Remove from favourites' : 'Add to favourites'}
       onclick={toggleFavourite}
@@ -130,7 +129,7 @@
   <section class="detail-section">
     <button class="section-header" type="button" onclick={() => (epgCollapsed = !epgCollapsed)}>
       <h4>Program Guide</h4>
-      <span class="material-icons-outlined toggle-icon" class:collapsed={epgCollapsed}>
+      <span class={['material-icons-outlined toggle-icon', { collapsed: epgCollapsed }]}>
         expand_more
       </span>
     </button>

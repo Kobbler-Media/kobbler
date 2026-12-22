@@ -167,12 +167,10 @@
 					{#if p.heading}<h3 class="chapter">{p.heading}</h3>{/if}
 					<p class="para">
 						{#each segs.slice(p.from, p.to) as s, k (s.id)}
-							{@const i = p.from + k}
+							{const i = $derived(p.from + k)}
 							<!-- Spans, not buttons: a button never breaks across lines, so the text would not flow as prose. -->
 							<span
-								class="seg"
-								class:now={i === current}
-								class:read={i < reached && i !== current}
+								class={['seg', { now: i === current, read: i < reached && i !== current }]}
 								role="button"
 								data-i={i}
 								tabindex={i === current || (current < 0 && i === 0) ? 0 : -1}

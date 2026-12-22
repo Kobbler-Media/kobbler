@@ -200,7 +200,7 @@
 		onClose={() => (moving = null)}
 	/>{/if}
 {#if deleting}
-	{@const f = deleting}
+	{const f = $derived(deleting)}
 	<Confirm
 		title="Delete this file?"
 		message={`${f.file_path} will be deleted from disk. This can't be undone.`}
@@ -214,7 +214,7 @@
 	/>
 {/if}
 {#if replacing}
-	{@const f = replacing}
+	{const f = $derived(replacing)}
 	<Confirm
 		title="Replace this file?"
 		message="The file is deleted, this release is remembered as bad, and kobbler searches for a different one."

@@ -98,10 +98,10 @@
 		{/if}
 	{/snippet}
 	{#snippet more(items: Book[])}
-		{@const missing = items.filter(
-			(b) => b.is_in_library === false && !isActivelyWanted(b.want_status)
+		{const missing = $derived(
+			items.filter((b) => b.is_in_library === false && !isActivelyWanted(b.want_status))
 		)}
-		{@const chasing = items.filter((b) => isActivelyWanted(b.want_status))}
+		{const chasing = $derived(items.filter((b) => isActivelyWanted(b.want_status)))}
 		{#if !audio}
 			<button role="menuitem" onclick={() => (dialog = { kind: 'devices', items })}>
 				Send to devices…

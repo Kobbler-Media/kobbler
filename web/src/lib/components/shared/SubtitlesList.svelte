@@ -19,7 +19,7 @@
 
 <div class="subtitles-section">
   <button class="section-toggle" type="button" onclick={() => (expanded = !expanded)}>
-    <span class="material-icons-outlined toggle-icon" class:open={expanded}>expand_more</span>
+    <span class={['material-icons-outlined toggle-icon', { open: expanded }]}>expand_more</span>
     <span class="section-label">Subtitles</span>
     <span class="section-count muted">{totalCount}</span>
     {#if onSearchSubtitles}
@@ -71,7 +71,7 @@
       {/each}
 
       {#each externalSubtitles as ext (ext.id)}
-        <div class="sub-item" class:unavailable={!ext.available}>
+        <div class={['sub-item', { unavailable: !ext.available }]}>
           <div class="sub-info">
             <span class="sub-lang">{languageLabel(ext)}</span>
             <span class="sub-codec">{ext.format.toUpperCase()}</span>

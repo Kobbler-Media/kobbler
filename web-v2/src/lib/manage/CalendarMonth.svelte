@@ -30,11 +30,9 @@
 		<div class="wh" aria-hidden="true">{w}</div>
 	{/each}
 	{#each grid.flat() as d (d.date)}
-		{@const items = byDay.get(d.date) ?? []}
+		{const items = $derived(byDay.get(d.date) ?? [])}
 		<button
-			class="cell"
-			class:out={!d.inMonth}
-			class:today={d.today}
+			class={['cell', { out: !d.inMonth, today: d.today }]}
 			aria-pressed={picked === d.date}
 			aria-label="{dayName(d.date)}: {items.length} item{items.length === 1 ? '' : 's'}"
 			onclick={() => onpick(d.date)}

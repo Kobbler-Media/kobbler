@@ -77,7 +77,7 @@
 				bind:value={pw.confirm}
 			/>
 		</label>
-		{#if pwMsg}<p class:err={!pwMsg.ok} class:ok={pwMsg.ok} role={pwMsg.ok ? 'status' : 'alert'}>
+		{#if pwMsg}<p class={{ err: !pwMsg.ok, ok: pwMsg.ok }} role={pwMsg.ok ? 'status' : 'alert'}>
 				{pwMsg.text}
 			</p>{/if}
 		<button class="btn btn-primary" disabled={pwBusy || !pw.current || !pw.next}>
@@ -113,11 +113,7 @@
 				bind:value={pin.confirm}
 			/>
 		</label>
-		{#if pinMsg}<p
-				class:err={!pinMsg.ok}
-				class:ok={pinMsg.ok}
-				role={pinMsg.ok ? 'status' : 'alert'}
-			>
+		{#if pinMsg}<p class={{ err: !pinMsg.ok, ok: pinMsg.ok }} role={pinMsg.ok ? 'status' : 'alert'}>
 				{pinMsg.text}
 			</p>{/if}
 		<div class="btns">

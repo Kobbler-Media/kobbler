@@ -234,8 +234,7 @@
     {#if hasAudioTranscript}
       <button
         type="button"
-        class="header-btn"
-        class:active={viewMode !== 'cover'}
+        class={['header-btn', { active: viewMode !== 'cover' }]}
         onclick={cycleViewMode}
         title={viewMode === 'cover'
           ? 'Show subtitles'
@@ -275,10 +274,10 @@
     </div>
   {:else}
     <div
-      class="listen-body"
-      class:two-col={viewMode === 'cover'}
-      class:scroll={viewMode === 'cover'}
-      class:fit={viewMode !== 'cover'}
+      class={[
+        'listen-body',
+        { 'two-col': viewMode === 'cover', scroll: viewMode === 'cover', fit: viewMode !== 'cover' }
+      ]}
     >
       <!-- Cross-format sync banner -->
       {#if syncOffer && !syncDismissed && syncOffer.seconds != null}
@@ -365,11 +364,9 @@
           />
           <div class="progress-times">
             <span>{formatTime(player.globalCurrentTime)}</span>
-            <span
-              >-{formatTime(
-                (player.totalDuration - player.globalCurrentTime) / player.playbackRate
-              )}</span
-            >
+            <span>
+              -{formatTime((player.totalDuration - player.globalCurrentTime) / player.playbackRate)}
+            </span>
           </div>
         </div>
 

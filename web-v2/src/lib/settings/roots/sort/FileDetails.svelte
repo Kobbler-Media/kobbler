@@ -61,7 +61,7 @@
 	</dl>
 	{#if video && probe?.width}
 		{#if playing !== null}
-			<!-- svelte-ignore a11y_media_has_caption -->
+			<!-- svelte-ignore a11y_media_has_caption, a11y_autoplay -->
 			<video
 				src={mediaRootClipUrl(row.id, playing)}
 				controls
@@ -78,7 +78,7 @@
 				{#each STILLS as at (at)}
 					<button
 						type="button"
-						class:on={playing === at}
+						class={{ on: playing === at }}
 						aria-label="Play 20 seconds from {Math.round(at * 100)}% in"
 						onclick={() => (playing = at)}
 					>

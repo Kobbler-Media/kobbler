@@ -31,12 +31,11 @@
   let label = $derived(partLabel(character));
 </script>
 
-<article class="character" class:open>
+<article class={['character', { open }]}>
   <button type="button" class="row" aria-expanded={open} onclick={() => (open = !open)}>
     {#if !character.generic}
       <span
-        class="material-icons-outlined status"
-        class:approved
+        class={['material-icons-outlined status', { approved }]}
         title={approved ? 'Voice approved' : 'Voice not approved yet'}
       >
         {approved ? 'check_circle' : 'radio_button_unchecked'}

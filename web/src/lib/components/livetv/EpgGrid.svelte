@@ -107,7 +107,7 @@
         {#each channels as row (row.channel.id)}
           <div class="row">
             {#each row.entries.filter(inWindow) as entry (entry.id)}
-              {@const place = placement(entry)}
+              {const place = $derived(placement(entry))}
               <EpgProgramme
                 {entry}
                 tint={networkTint(row.channel.network)}

@@ -120,9 +120,9 @@
     />
     <span class="help-text">
       Maximum simultaneous heavy-IO jobs (thumbnails, skip detect, extract) against this media root.
-      Lower this if you see IO stalls or job timeouts; raise it on fast local storage. Recommended: <strong
-        >1</strong
-      >
+      Lower this if you see IO stalls or job timeouts; raise it on fast local storage. Recommended: <strong>
+        1
+      </strong>
       for slow NAS over CIFS/NFS, <strong>2–4</strong> for fast NAS, <strong>4+</strong> for local SSD.
       Default: 1.
     </span>

@@ -63,7 +63,7 @@
 		);
 </script>
 
-<div class="row" class:active>
+<div class={['row', { active }]}>
 	<div class="text">
 		<div class="name">
 			<span>{preset.name}</span>

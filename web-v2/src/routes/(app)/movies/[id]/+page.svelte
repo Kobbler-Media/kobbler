@@ -187,7 +187,7 @@
 			</button>
 		{/if}
 		{#await data.extras then extras}
-			{@const trailer = extras.find((x) => x.kind === 'trailer')}
+			{const trailer = $derived(extras.find((x) => x.kind === 'trailer'))}
 			{#if trailer}
 				<a class="btn btn-ghost" href={extraHref(trailer)}><Clapperboard size={18} /> Trailer</a>
 			{/if}

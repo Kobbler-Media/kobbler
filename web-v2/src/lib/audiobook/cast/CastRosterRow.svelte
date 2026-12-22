@@ -28,15 +28,13 @@
 
 <button
 	type="button"
-	class="row"
-	class:on={selecting && selected}
-	class:active={!selecting && active}
+	class={['row', { on: selecting && selected, active: !selecting && active }]}
 	aria-pressed={selecting ? selected : active}
 	style:--hue={speakerHue(c.id)}
 	onclick={onTap}
 >
 	{#if selecting}
-		<span class="check" class:checked={selected} aria-hidden="true">
+		<span class={['check', { checked: selected }]} aria-hidden="true">
 			{#if selected}<Check size={14} strokeWidth={3.5} />{/if}
 		</span>
 	{/if}
@@ -45,12 +43,12 @@
 		<span class="name">{c.name}</span>
 		<span class="aka">{aka}</span>
 	</span>
-	<span class="voice" class:quiet={c.generic || c.pooled}>{voice}</span>
+	<span class={['voice', { quiet: c.generic || c.pooled }]}>{voice}</span>
 	<span class="lines">
 		<span class="n">
 			{c.line_count === 1 ? '1 line' : `${c.line_count.toLocaleString()} lines`}
 		</span>
-		<span class="vshort" class:quiet={c.generic || c.pooled}>{voice}</span>
+		<span class={['vshort', { quiet: c.generic || c.pooled }]}>{voice}</span>
 		<span class="track" aria-hidden="true">
 			<span style:width="{Math.max(2, Math.round((c.line_count / Math.max(most, 1)) * 100))}%"
 			></span>

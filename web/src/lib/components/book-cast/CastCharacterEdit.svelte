@@ -81,9 +81,9 @@
     <legend>Who they are</legend>
     <div class="grid">
       <label class="field"><span>Name</span><input bind:value={form.name} /></label>
-      <label class="field"
-        ><span>Also called (comma-separated)</span><input bind:value={form.aliases} /></label
-      >
+      <label class="field">
+        <span>Also called (comma-separated)</span><input bind:value={form.aliases} />
+      </label>
       {#each BIBLE_FIELDS as f (f)}
         <label class="field"><span>{f}</span><input bind:value={form.bible[f]} /></label>
       {/each}
@@ -214,10 +214,10 @@
           <span>What changes</span><input bind:value={changeWhat} placeholder="e.g. hoarse" />
         </label>
       </div>
-      <label class="field"
-        ><span>How they sound from then on</span><textarea rows="2" bind:value={changeVoice}
-        ></textarea></label
-      >
+      <label class="field">
+        <span>How they sound from then on</span><textarea rows="2" bind:value={changeVoice}
+        ></textarea>
+      </label>
       <div class="row">
         <button
           type="button"

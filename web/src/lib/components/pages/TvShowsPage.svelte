@@ -121,32 +121,28 @@
     <div class="toolbar-left">
       <div class="view-controls">
         <button
-          class="view-tab"
-          class:active={filter === 'all'}
+          class={['view-tab', { active: filter === 'all' }]}
           type="button"
           onclick={() => onFilterChange('all')}
         >
           All
         </button>
         <button
-          class="view-tab"
-          class:active={filter === 'wanting'}
+          class={['view-tab', { active: filter === 'wanting' }]}
           type="button"
           onclick={() => onFilterChange('wanting')}
         >
           Wanting
         </button>
         <button
-          class="view-tab"
-          class:active={filter === 'returning'}
+          class={['view-tab', { active: filter === 'returning' }]}
           type="button"
           onclick={() => onFilterChange('returning')}
         >
           Returning
         </button>
         <button
-          class="view-tab"
-          class:active={filter === 'ended'}
+          class={['view-tab', { active: filter === 'ended' }]}
           type="button"
           onclick={() => onFilterChange('ended')}
         >
@@ -202,8 +198,7 @@
       </div>
 
       <button
-        class="icon-btn"
-        class:active={selection.active}
+        class={['icon-btn', { active: selection.active }]}
         type="button"
         title={selection.active ? 'Exit selection' : 'Select shows'}
         aria-label={selection.active ? 'Exit selection' : 'Select shows'}
@@ -251,7 +246,7 @@
       <span class="count">{countDisplay}</span>
     </div>
 
-    <div class="grid-container" class:has-alpha={showAlphaJump}>
+    <div class={['grid-container', { 'has-alpha': showAlphaJump }]}>
       <BidirectionalScroll
         {hasMore}
         {hasPrevious}
@@ -275,7 +270,7 @@
 
     <!-- Alpha Jump Bar (fixed right edge) -->
     {#if showAlphaJump}
-      {@const availableSet = new Set(availableLetters)}
+      {const availableSet = $derived(new Set(availableLetters))}
       <aside class="alpha-jump">
         <button type="button" class="alpha-btn" onclick={() => handleLetterClick(null)}>*</button>
         {#each ALPHABET as letter (letter)}

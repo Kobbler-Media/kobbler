@@ -942,8 +942,9 @@
                       <span
                         class="source-tag"
                         style="background: {getSourceColor(authorsCurrentSource)}"
-                        >{authorsCurrentSource}</span
                       >
+                        {authorsCurrentSource}
+                      </span>
                     {/if}
                     <span class="material-icons-outlined">expand_more</span>
                   </button>
@@ -952,8 +953,7 @@
                       {#each getUniqueAuthorSourceValues(authorsSources) as src, i (`${src.source}-${src.value}-${i}`)}
                         <button
                           type="button"
-                          class="source-dropdown-item"
-                          class:active={authorsMatchSource(src)}
+                          class={['source-dropdown-item', { active: authorsMatchSource(src) }]}
                           onclick={() => {
                             handleAuthorsSourceSelect(src);
                             authorsDropdownOpen = false;
@@ -962,8 +962,10 @@
                           <div class="source-dropdown-header">
                             <span
                               class="source-tag"
-                              style="background: {getSourceColor(src.source)}">{src.source}</span
+                              style="background: {getSourceColor(src.source)}"
                             >
+                              {src.source}
+                            </span>
                             {src.sourceName}
                           </div>
                           <div class="source-dropdown-value">
@@ -988,14 +990,13 @@
                   <div class="series-membership-row">
                     <button
                       type="button"
-                      class="series-primary-btn"
-                      class:is-primary={membership.is_primary}
+                      class={['series-primary-btn', { 'is-primary': membership.is_primary }]}
                       title={membership.is_primary ? 'Primary series' : 'Set as primary'}
                       onclick={() => setMembershipPrimary(membership.series_id)}
                     >
-                      <span class="material-icons-outlined"
-                        >{membership.is_primary ? 'star' : 'star_outline'}</span
-                      >
+                      <span class="material-icons-outlined">
+                        {membership.is_primary ? 'star' : 'star_outline'}
+                      </span>
                     </button>
                     <span class="series-membership-name">{membership.series_name}</span>
                     <input
@@ -1071,8 +1072,9 @@
                         <span
                           class="source-tag"
                           style="background: {getSourceColor(seriesCurrentSource)}"
-                          >{seriesCurrentSource}</span
                         >
+                          {seriesCurrentSource}
+                        </span>
                       {/if}
                       <span class="material-icons-outlined">expand_more</span>
                     </button>
@@ -1081,8 +1083,7 @@
                         {#each getUniqueSeriesSourceValues(seriesSources) as src, i (`${src.source}-${src.value}-${i}`)}
                           <button
                             type="button"
-                            class="source-dropdown-item"
-                            class:active={seriesMatchesSource(src)}
+                            class={['source-dropdown-item', { active: seriesMatchesSource(src) }]}
                             onclick={() => {
                               handleSeriesSourceSelect(src);
                               seriesDropdownOpen = false;
@@ -1091,8 +1092,10 @@
                             <div class="source-dropdown-header">
                               <span
                                 class="source-tag"
-                                style="background: {getSourceColor(src.source)}">{src.source}</span
+                                style="background: {getSourceColor(src.source)}"
                               >
+                                {src.source}
+                              </span>
                               {src.sourceName}
                             </div>
                             <div class="source-dropdown-value">
@@ -1272,8 +1275,9 @@
                       <span
                         class="source-tag"
                         style="background: {getSourceColor(genresCurrentSource)}"
-                        >{genresCurrentSource}</span
                       >
+                        {genresCurrentSource}
+                      </span>
                     {/if}
                     <span class="material-icons-outlined">expand_more</span>
                   </button>
@@ -1282,8 +1286,7 @@
                       {#each getUniqueSourceValues(genresSources) as src, i (`${src.source}-${src.value}-${i}`)}
                         <button
                           type="button"
-                          class="source-dropdown-item"
-                          class:active={genresMatchSource(src)}
+                          class={['source-dropdown-item', { active: genresMatchSource(src) }]}
                           onclick={() => {
                             handleGenresSourceSelect(src.value, src.source);
                             genresDropdownOpen = false;
@@ -1292,8 +1295,10 @@
                           <div class="source-dropdown-header">
                             <span
                               class="source-tag"
-                              style="background: {getSourceColor(src.source)}">{src.source}</span
+                              style="background: {getSourceColor(src.source)}"
                             >
+                              {src.source}
+                            </span>
                             {src.sourceName}
                           </div>
                           <div class="source-dropdown-value">
@@ -1365,7 +1370,7 @@
 
   <!-- Footer (hidden when parent provides external footer via ExpandableSidebar snippet) -->
   {#if !hideFooter}
-    <div class="form-footer" class:fixed-footer={fixedFooter}>
+    <div class={['form-footer', { 'fixed-footer': fixedFooter }]}>
       <div class={fixedFooter ? 'fixed-footer-inner' : 'footer-inline-content'}>
         {#if onDelete && !isCreateMode}
           <button

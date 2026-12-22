@@ -12,14 +12,13 @@
 </script>
 
 <div class="pills">
-  <button type="button" class="pill" class:active={value === null} onclick={() => onChange(null)}>
+  <button type="button" class={['pill', { active: value === null }]} onclick={() => onChange(null)}>
     {allLabel}
   </button>
   {#each options as option (option.value)}
     <button
       type="button"
-      class="pill"
-      class:active={value === option.value}
+      class={['pill', { active: value === option.value }]}
       onclick={() => onChange(value === option.value ? null : option.value)}
     >
       {#if option.tint}

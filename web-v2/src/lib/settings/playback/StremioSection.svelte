@@ -105,7 +105,7 @@
 	/>
 {/if}
 {#if deleting}
-	{@const k = deleting}
+	{const k = $derived(deleting)}
 	<Confirm
 		title="Delete key {k.name}?"
 		message="Stremio apps using this key stop working with kobbler. This cannot be undone."

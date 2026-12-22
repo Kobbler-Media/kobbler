@@ -175,7 +175,7 @@
               {kobloadTesting ? 'Testing...' : 'Test Connection'}
             </button>
             {#if kobloadTestResult}
-              <div class="test-result" class:success={kobloadTestResult.success}>
+              <div class={['test-result', { success: kobloadTestResult.success }]}>
                 {kobloadTestResult.message}
               </div>
             {/if}
@@ -221,9 +221,9 @@
                     parseFloat((e.target as HTMLInputElement).value) || null;
               }}
             />
-            <span class="field-hint"
-              >Fuzzy matching threshold for wanted items (0.0-1.0, default 0.65)</span
-            >
+            <span class="field-hint">
+              Fuzzy matching threshold for wanted items (0.0-1.0, default 0.65)
+            </span>
           </label>
         </div>
 

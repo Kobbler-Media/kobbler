@@ -331,9 +331,9 @@
         {/if}
         <div class="spacer"></div>
 
-        <button type="button" class="btn btn-sec" onclick={handleEditCancel} disabled={saving}
-          >Cancel</button
-        >
+        <button type="button" class="btn btn-sec" onclick={handleEditCancel} disabled={saving}>
+          Cancel
+        </button>
 
         <button
           type="button"
@@ -355,9 +355,9 @@
     onClose={() => (addingEvent = false)}
   >
     {#snippet headerActions()}
-      <button type="button" class="glass-btn" onclick={() => (addingEvent = false)} title="Close"
-        ><span class="material-icons-outlined">close</span></button
-      >
+      <button type="button" class="glass-btn" onclick={() => (addingEvent = false)} title="Close">
+        <span class="material-icons-outlined">close</span>
+      </button>
     {/snippet}
 
     <div class="edit-hero">
@@ -513,14 +513,15 @@
               <span class="stat-label">Events</span>
             </div>
             <div class="stat">
-              <span class="stat-value">{season.episodes.filter((e) => e.is_in_library).length}</span
-              >
+              <span class="stat-value">
+                {season.episodes.filter((e) => e.is_in_library).length}
+              </span>
               <span class="stat-label">In Library</span>
             </div>
             <div class="stat">
-              <span class="stat-value"
-                >{season.episodes.filter((e) => e.want_status === 'wanted').length}</span
-              >
+              <span class="stat-value">
+                {season.episodes.filter((e) => e.want_status === 'wanted').length}
+              </span>
               <span class="stat-label">Wanted</span>
             </div>
             <div class="stat">

@@ -108,8 +108,7 @@
 <div class="scrubber">
 	<span class="time">{formatClock(shown)}</span>
 	<div
-		class="track"
-		class:editing
+		class={['track', { editing }]}
 		bind:this={track}
 		role="slider"
 		tabindex="0"
@@ -138,14 +137,13 @@
 		{/each}
 		{#each marks as m (m.segment_type + m.start_seconds)}
 			<div
-				class="mark"
-				class:ad={m.segment_type === 'ad_break'}
+				class={['mark', { ad: m.segment_type === 'ad_break' }]}
 				style:left="{pct(m.start_seconds)}%"
 				style:width="{pct(m.end_seconds) - pct(m.start_seconds)}%"
 				title={SEGMENT_LABELS[m.segment_type]}
 			></div>
 		{/each}
-		<div class="thumb" class:dragging style:left="{pct(shown)}%"></div>
+		<div class={['thumb', { dragging }]} style:left="{pct(shown)}%"></div>
 		{#if tipTime !== null}
 			<div class="hover-line" style:left="{pct(tipTime)}%"></div>
 			<div class="tip" style:left="clamp(96px, {pct(tipTime)}%, calc(100% - 96px))">

@@ -716,9 +716,9 @@
       />
     {/if}
     {#if hasClip}
-      <span class="form-hint"
-        >Custom clip overrides this — built-in voice has no effect when a clip is attached.</span
-      >
+      <span class="form-hint">
+        Custom clip overrides this — built-in voice has no effect when a clip is attached.
+      </span>
     {/if}
   </div>
 {/snippet}
@@ -840,8 +840,7 @@
               {#each abSelected.chapters as ch, i (ch.index)}
                 <button
                   type="button"
-                  class="ab-chapter-btn"
-                  class:active={abChapterIndex === i}
+                  class={['ab-chapter-btn', { active: abChapterIndex === i }]}
                   onclick={() => handleAbPickChapter(i)}
                   disabled={abFetchingPreview}
                 >
@@ -991,7 +990,7 @@
             </thead>
             <tbody>
               {#each testFa.words as w (w.globalWordIndex)}
-                <tr class:active={w.globalWordIndex === testFa.activeWordIndex}>
+                <tr class={{ active: w.globalWordIndex === testFa.activeWordIndex }}>
                   <td>{w.globalWordIndex}</td>
                   <td>{w.text}</td>
                   <td>{w.t0Ms}</td>
@@ -1232,9 +1231,9 @@
       <span class="material-icons-outlined empty-icon">record_voice_over</span>
       <p>No voice presets yet. Create one to customize how text-to-speech sounds for you.</p>
       <button class="btn" type="button" onclick={startCreate}>
-        <span class="material-icons-outlined" style="font-size: 16px; vertical-align: middle;"
-          >add</span
-        >
+        <span class="material-icons-outlined" style="font-size: 16px; vertical-align: middle;">
+          add
+        </span>
         New Voice Preset
       </button>
     </div>
@@ -1294,9 +1293,9 @@
                         }}
                         title="Reset to default"
                       >
-                        <span class="material-icons-outlined" style="font-size: 14px;"
-                          >restart_alt</span
-                        >
+                        <span class="material-icons-outlined" style="font-size: 14px;">
+                          restart_alt
+                        </span>
                       </button>
                     {/if}
                   </div>
@@ -1311,9 +1310,9 @@
                         formTemperature = parseFloat((e.target as HTMLInputElement).value);
                       }}
                     />
-                    <span class="slider-value"
-                      >{formTemperature != null ? formTemperature.toFixed(2) : 'default'}</span
-                    >
+                    <span class="slider-value">
+                      {formTemperature != null ? formTemperature.toFixed(2) : 'default'}
+                    </span>
                   </div>
                 </div>
               {/if}
@@ -1335,14 +1334,18 @@
                   {#if testing}
                     <span
                       class="material-icons-outlined"
-                      style="font-size: 14px; vertical-align: middle;">stop</span
+                      style="font-size: 14px; vertical-align: middle;"
                     >
+                      stop
+                    </span>
                     Testing...
                   {:else}
                     <span
                       class="material-icons-outlined"
-                      style="font-size: 14px; vertical-align: middle;">play_arrow</span
+                      style="font-size: 14px; vertical-align: middle;"
                     >
+                      play_arrow
+                    </span>
                     Test
                   {/if}
                 </button>
@@ -1351,7 +1354,7 @@
             </div>
           </div>
         {:else}
-          <div class="preset-card" class:active={preset.id === activePresetId}>
+          <div class={['preset-card', { active: preset.id === activePresetId }]}>
             <div class="preset-header">
               <span class="preset-name">{preset.name}</span>
               {#if preset.id === activePresetId}
@@ -1383,8 +1386,10 @@
                 >
                   <span
                     class="material-icons-outlined"
-                    style="font-size: 14px; vertical-align: middle;">transcribe</span
+                    style="font-size: 14px; vertical-align: middle;"
                   >
+                    transcribe
+                  </span>
                   {retranscribingPresetId === preset.id
                     ? 'Transcribing…'
                     : 'Auto-transcribe reference'}
@@ -1400,24 +1405,30 @@
                 >
                   <span
                     class="material-icons-outlined"
-                    style="font-size: 14px; vertical-align: middle;">check_circle</span
+                    style="font-size: 14px; vertical-align: middle;"
                   >
+                    check_circle
+                  </span>
                   Set Active
                 </button>
               {:else}
                 <button class="btn alt small" type="button" onclick={() => handleSetActive(null)}>
                   <span
                     class="material-icons-outlined"
-                    style="font-size: 14px; vertical-align: middle;">remove_circle_outline</span
+                    style="font-size: 14px; vertical-align: middle;"
                   >
+                    remove_circle_outline
+                  </span>
                   Unset Active
                 </button>
               {/if}
               <button class="btn alt small" type="button" onclick={() => startEdit(preset)}>
                 <span
                   class="material-icons-outlined"
-                  style="font-size: 14px; vertical-align: middle;">edit</span
+                  style="font-size: 14px; vertical-align: middle;"
                 >
+                  edit
+                </span>
                 Edit
               </button>
               <button
@@ -1465,8 +1476,9 @@
                     }}
                     title="Reset to default"
                   >
-                    <span class="material-icons-outlined" style="font-size: 14px;">restart_alt</span
-                    >
+                    <span class="material-icons-outlined" style="font-size: 14px;">
+                      restart_alt
+                    </span>
                   </button>
                 {/if}
               </div>
@@ -1481,9 +1493,9 @@
                     formTemperature = parseFloat((e.target as HTMLInputElement).value);
                   }}
                 />
-                <span class="slider-value"
-                  >{formTemperature != null ? formTemperature.toFixed(2) : 'default'}</span
-                >
+                <span class="slider-value">
+                  {formTemperature != null ? formTemperature.toFixed(2) : 'default'}
+                </span>
               </div>
             </div>
           {/if}
@@ -1510,14 +1522,18 @@
               {#if testing}
                 <span
                   class="material-icons-outlined"
-                  style="font-size: 14px; vertical-align: middle;">stop</span
+                  style="font-size: 14px; vertical-align: middle;"
                 >
+                  stop
+                </span>
                 Testing...
               {:else}
                 <span
                   class="material-icons-outlined"
-                  style="font-size: 14px; vertical-align: middle;">play_arrow</span
+                  style="font-size: 14px; vertical-align: middle;"
                 >
+                  play_arrow
+                </span>
                 Test
               {/if}
             </button>
@@ -1535,9 +1551,9 @@
         onclick={startCreate}
         title={atLimit ? `Maximum of ${MAX_PRESETS} presets reached` : ''}
       >
-        <span class="material-icons-outlined" style="font-size: 16px; vertical-align: middle;"
-          >add</span
-        >
+        <span class="material-icons-outlined" style="font-size: 16px; vertical-align: middle;">
+          add
+        </span>
         New Voice Preset
         {#if atLimit}
           <span class="limit-note">(limit reached)</span>

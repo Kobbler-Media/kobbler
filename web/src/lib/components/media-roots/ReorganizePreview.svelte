@@ -185,7 +185,7 @@
           {#if dryRunChanges.length > 0}
             <div class="changes-list">
               {#each dryRunChanges as change (change.from)}
-                <div class="change-row" class:unconfirmed={change.unconfirmed}>
+                <div class={['change-row', { unconfirmed: change.unconfirmed }]}>
                   <div class="change-from">{stripRootPath(change.from)}</div>
                   <span class="change-arrow material-icons-outlined">arrow_forward</span>
                   <div class="change-to">{stripRootPath(change.to)}</div>

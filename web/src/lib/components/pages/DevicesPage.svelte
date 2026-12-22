@@ -228,8 +228,7 @@
       <div class="device-grid">
         {#each devices as device (device.id)}
           <button
-            class="device-card"
-            class:selected={selectedDeviceId === device.id}
+            class={['device-card', { selected: selectedDeviceId === device.id }]}
             type="button"
             onclick={() => handleSelectDevice(device.id)}
           >

@@ -334,7 +334,7 @@
   ></button>
 {/if}
 
-<aside class="details-panel" class:embedded>
+<aside class={['details-panel', { embedded }]}>
   {#if normalizedData}
     <!-- Unified Hero Section -->
     <EntityHero
@@ -384,7 +384,7 @@
       {#snippet meta()}
         {#if normalizedData.seriesMemberships.length > 1}
           {#each normalizedData.seriesMemberships as membership (membership.series_id)}
-            <div class="hero-series" class:series-secondary={!membership.is_primary}>
+            <div class={['hero-series', { 'series-secondary': !membership.is_primary }]}>
               {#if onSeriesClick}
                 <button
                   type="button"
@@ -447,7 +447,7 @@
         <div class="section">
           <h4 class="section-title">Description</h4>
           <div class="description-box">
-            <p class="description-text" class:expanded={descriptionExpanded}>
+            <p class={['description-text', { expanded: descriptionExpanded }]}>
               {plainDescription}
             </p>
             <button
@@ -590,7 +590,9 @@
 
         <!-- Ingest To (device selection for approval) -->
         {#if devices.length > 0}
-          {@const selectedDevices = devices.filter((d) => selectedDeviceIds.includes(d.id))}
+          {const selectedDevices = $derived(
+            devices.filter((d) => selectedDeviceIds.includes(d.id))
+          )}
           <div class="section">
             <div class="section-title-row">
               <h4 class="section-title">Ingest To</h4>
@@ -648,12 +650,14 @@
 
       <!-- Sync Status per device (hidden when no devices exist) -->
       {#if context === 'library' && bookDeviceStatus && hasDevices}
-        {@const entitledDevices = bookDeviceStatus.devices.filter(
-          (d: any) => d.entitled && !d.is_removed
+        {const entitledDevices = $derived(
+          bookDeviceStatus.devices.filter((d: any) => d.entitled && !d.is_removed)
         )}
-        {@const koboDevices = bookDeviceStatus.devices.filter((d: any) => d.device_type === 'kobo')}
-        {@const kindleDevices = bookDeviceStatus.devices.filter(
-          (d: any) => d.device_type === 'kindle'
+        {const koboDevices = $derived(
+          bookDeviceStatus.devices.filter((d: any) => d.device_type === 'kobo')
+        )}
+        {const kindleDevices = $derived(
+          bookDeviceStatus.devices.filter((d: any) => d.device_type === 'kindle')
         )}
         <div class="section">
           <div class="section-title-row">
@@ -686,9 +690,9 @@
             <!-- ALL_USERS scope: show all devices -->
             <div class="device-list">
               {#each bookDeviceStatus.devices as device (device.device_id)}
-                {@const isKindle = device.device_type === 'kindle'}
-                {@const delivered = isKindle && isKindleDelivered(device.device_id)}
-                {@const sending = kindleSendingTargets.has(device.device_id)}
+                {const isKindle = $derived(device.device_type === 'kindle')}
+                {const delivered = $derived(isKindle && isKindleDelivered(device.device_id))}
+                {const sending = $derived(kindleSendingTargets.has(device.device_id))}
                 <div class="device-row">
                   <span class="device-name">{device.device_name || 'Unnamed device'}</span>
                   <div class="device-row-right">
@@ -721,15 +725,19 @@
                     {:else}
                       <div class="sync-status">
                         <div
-                          class="sync-dot"
-                          class:synced={normalizedData?.synced && !normalizedData?.pendingSync}
-                          class:pending={!normalizedData?.synced || normalizedData?.pendingSync}
+                          class={[
+                            'sync-dot',
+                            {
+                              synced: normalizedData?.synced && !normalizedData?.pendingSync,
+                              pending: !normalizedData?.synced || normalizedData?.pendingSync
+                            }
+                          ]}
                         ></div>
-                        <span
-                          >{normalizedData?.synced && !normalizedData?.pendingSync
+                        <span>
+                          {normalizedData?.synced && !normalizedData?.pendingSync
                             ? 'Synced'
-                            : 'Pending'}</span
-                        >
+                            : 'Pending'}
+                        </span>
                       </div>
                     {/if}
                     <button
@@ -751,9 +759,9 @@
           {:else}
             <div class="device-list">
               {#each entitledDevices as device (device.device_id)}
-                {@const isKindle = device.device_type === 'kindle'}
-                {@const delivered = isKindle && isKindleDelivered(device.device_id)}
-                {@const sending = kindleSendingTargets.has(device.device_id)}
+                {const isKindle = $derived(device.device_type === 'kindle')}
+                {const delivered = $derived(isKindle && isKindleDelivered(device.device_id))}
+                {const sending = $derived(kindleSendingTargets.has(device.device_id))}
                 <div class="device-row">
                   <span class="device-name">{device.device_name || 'Unnamed device'}</span>
                   <div class="device-row-right">
@@ -786,15 +794,19 @@
                     {:else}
                       <div class="sync-status">
                         <div
-                          class="sync-dot"
-                          class:synced={normalizedData.synced && !normalizedData.pendingSync}
-                          class:pending={!normalizedData.synced || normalizedData.pendingSync}
+                          class={[
+                            'sync-dot',
+                            {
+                              synced: normalizedData.synced && !normalizedData.pendingSync,
+                              pending: !normalizedData.synced || normalizedData.pendingSync
+                            }
+                          ]}
                         ></div>
-                        <span
-                          >{normalizedData.synced && !normalizedData.pendingSync
+                        <span>
+                          {normalizedData.synced && !normalizedData.pendingSync
                             ? 'Synced'
-                            : 'Pending'}</span
-                        >
+                            : 'Pending'}
+                        </span>
                       </div>
                     {/if}
                     <button
@@ -812,8 +824,8 @@
               {/each}
               <!-- Show un-entitled Kindle devices with send buttons -->
               {#each kindleDevices.filter((d: any) => !d.entitled || d.is_removed) as device (device.device_id)}
-                {@const delivered = isKindleDelivered(device.device_id)}
-                {@const sending = kindleSendingTargets.has(device.device_id)}
+                {const delivered = $derived(isKindleDelivered(device.device_id))}
+                {const sending = $derived(kindleSendingTargets.has(device.device_id))}
                 <div class="device-row not-entitled">
                   <span class="device-name">{device.device_name || 'Unnamed device'}</span>
                   <div class="device-row-right">

@@ -61,9 +61,10 @@
   {:else}
     {#each chat.messages as message, i (i)}
       <div
-        class="chat-message"
-        class:user={message.role === 'user'}
-        class:assistant={message.role === 'assistant'}
+        class={[
+          'chat-message',
+          { user: message.role === 'user', assistant: message.role === 'assistant' }
+        ]}
       >
         {#if message.role === 'user'}
           <div class="message-bubble user-bubble">

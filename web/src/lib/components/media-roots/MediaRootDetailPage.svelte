@@ -348,7 +348,7 @@
           {/if}
 
           {#each searchResults as result (result.id)}
-            <div class="search-result-row" class:selected={selectedSearchIds.has(result.id)}>
+            <div class={['search-result-row', { selected: selectedSearchIds.has(result.id) }]}>
               <input
                 type="checkbox"
                 checked={selectedSearchIds.has(result.id)}
@@ -425,8 +425,7 @@
         <div class="view-tabs">
           <button
             type="button"
-            class="view-tab"
-            class:active={viewMode === 'directory'}
+            class={['view-tab', { active: viewMode === 'directory' }]}
             onclick={() => (viewMode = 'directory')}
           >
             <span class="material-icons-outlined">folder</span>
@@ -434,8 +433,7 @@
           </button>
           <button
             type="button"
-            class="view-tab"
-            class:active={viewMode === 'entity'}
+            class={['view-tab', { active: viewMode === 'entity' }]}
             onclick={() => (viewMode = 'entity')}
           >
             <span class="material-icons-outlined">category</span>
@@ -443,8 +441,7 @@
           </button>
           <button
             type="button"
-            class="view-tab"
-            class:active={viewMode === 'status'}
+            class={['view-tab', { active: viewMode === 'status' }]}
             onclick={() => (viewMode = 'status')}
           >
             <span class="material-icons-outlined">list</span>

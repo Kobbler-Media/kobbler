@@ -23,7 +23,7 @@
 {#snippet heading(sub: string, described = true)}
 	<span class="text">
 		<span class="title">{section.title}</span>
-		<span class="help" class:extra={described && common.length > 0}>{sub}</span>
+		<span class={['help', { extra: described && common.length > 0 }]}>{sub}</span>
 	</span>
 {/snippet}
 

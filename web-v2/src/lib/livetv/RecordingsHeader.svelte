@@ -20,7 +20,7 @@
 		{#each tabs as t (t.id)}
 			<a
 				href={t.href}
-				class:on={t.id === current}
+				class={{ on: t.id === current }}
 				aria-current={t.id === current ? 'page' : undefined}
 			>
 				{t.label}

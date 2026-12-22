@@ -16,18 +16,18 @@ describe('nextIndex', () => {
 	])('%s from %i of %i (%s) -> %s', (k, i, n, o, out) => expect(nextIndex(k, i, n, o)).toBe(out));
 });
 
-describe('roving action', () => {
+describe('roving attachment', () => {
 	it('keeps one tab stop and moves it with the arrows', () => {
 		document.body.innerHTML =
 			'<nav><button>a</button><button aria-current="true">b</button><button>c</button></nav>';
 		const nav = document.querySelector('nav')!;
-		const a = roving(nav, { selector: 'button' });
+		const detach = roving({ selector: 'button' })(nav);
 		const [b0, b1, b2] = [...nav.querySelectorAll('button')];
 		expect([b0.tabIndex, b1.tabIndex, b2.tabIndex]).toEqual([-1, 0, -1]);
 		b1.focus();
 		b1.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowDown', bubbles: true }));
 		expect(document.activeElement).toBe(b2);
 		expect([b0.tabIndex, b1.tabIndex, b2.tabIndex]).toEqual([-1, -1, 0]);
-		a.destroy();
+		detach();
 	});
 });

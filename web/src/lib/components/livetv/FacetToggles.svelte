@@ -13,8 +13,7 @@
   {#each options as option (option.value)}
     <button
       type="button"
-      class="toggle"
-      class:active={option.active}
+      class={['toggle', { active: option.active }]}
       aria-pressed={option.active}
       onclick={() => onToggle(option.value)}
     >

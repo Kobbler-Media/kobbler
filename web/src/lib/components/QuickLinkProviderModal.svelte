@@ -162,9 +162,12 @@
                 <div class="search-result-info">
                   <div class="search-result-title">{result.title}</div>
                   <div class="search-result-meta">
-                    <span class="source-tag" style="background: {getProviderColor(result.provider)}"
-                      >{getProviderCode(result.provider)}</span
+                    <span
+                      class="source-tag"
+                      style="background: {getProviderColor(result.provider)}"
                     >
+                      {getProviderCode(result.provider)}
+                    </span>
                     <MetaLine
                       items={[
                         result.authors?.join(', ') || 'Unknown Author',

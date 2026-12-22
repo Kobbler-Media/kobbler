@@ -166,7 +166,7 @@
 			{/each}
 		</div>
 		{#each lines as i (i)}
-			{@const channel = store.channelAt(i)}
+			{const channel = $derived(store.channelAt(i))}
 			<div
 				class="line"
 				role="row"

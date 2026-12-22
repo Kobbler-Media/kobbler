@@ -105,7 +105,7 @@
 				<button
 					role="tab"
 					aria-selected={mode === 'best'}
-					class:on={mode === 'best'}
+					class={{ on: mode === 'best' }}
 					onclick={() => {
 						mode = 'best';
 						searched = false;
@@ -116,7 +116,7 @@
 				<button
 					role="tab"
 					aria-selected={mode === 'manual'}
-					class:on={mode === 'manual'}
+					class={{ on: mode === 'manual' }}
 					onclick={() => (mode = 'manual')}
 				>
 					Search by name
@@ -147,16 +147,12 @@
 	{:else if results.length}
 		<ul class="list">
 			{#each results as r (r.guid ?? r.title)}
-				{@const s = score(r)}
+				{const s = $derived(score(r))}
 				<li>
 					<div class="main">
 						<span class="t" title={r.title}>{r.title}</span>
 						<span class="meta">
-							{#if s !== null}<span
-									class="score"
-									class:hi={s >= 0.8}
-									class:mid={s >= 0.5 && s < 0.8}
-								>
+							{#if s !== null}<span class={['score', { hi: s >= 0.8, mid: s >= 0.5 && s < 0.8 }]}>
 									{Math.round(s * 100)}% match
 								</span>{/if}
 							{#if r.size}<span>{formatBytes(r.size)}</span>{/if}

@@ -62,7 +62,7 @@
     <span class="meta">{tunersInUse} of {tunerCount} tuners</span>
     <span class="bars" data-tone={signalTone} title="Signal quality">
       {#each bars as lit, i (i)}
-        <span class="bar" class:lit style:height="{4 + i * 2.7}px"></span>
+        <span class={['bar', { lit }]} style:height="{4 + i * 2.7}px"></span>
       {/each}
     </span>
   </div>

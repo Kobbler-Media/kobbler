@@ -102,8 +102,7 @@
 		<span class="chip" title={p.quality.title}>{p.quality.label}</span>
 	{/if}
 	<button
-		class="icon-btn"
-		class:active={p.panel === 'tracks'}
+		class={['icon-btn', { active: p.panel === 'tracks' }]}
 		aria-label="Audio and subtitles"
 		title="Audio and subtitles"
 		aria-expanded={p.panel === 'tracks'}
@@ -113,8 +112,7 @@
 	</button>
 	{#if p.hasEpisodes}
 		<button
-			class="icon-btn"
-			class:active={p.panel === 'episodes'}
+			class={['icon-btn', { active: p.panel === 'episodes' }]}
 			aria-label="Episodes"
 			title="Episodes"
 			aria-expanded={p.panel === 'episodes'}
@@ -133,8 +131,7 @@
 	</button>
 	<div class="anchor">
 		<button
-			class="icon-btn"
-			class:active={p.panel === 'settings'}
+			class={['icon-btn', { active: p.panel === 'settings' }]}
 			aria-label="Settings"
 			title="Settings"
 			aria-haspopup="menu"

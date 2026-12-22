@@ -406,9 +406,9 @@
                   </div>
                 {/if}
               </div>
-              <span class="field-hint"
-                >Merging will move all books to the target series and delete this one</span
-              >
+              <span class="field-hint">
+                Merging will move all books to the target series and delete this one
+              </span>
             </div>
           {/if}
 
@@ -463,7 +463,7 @@
 
   <!-- Footer -->
   {#if !hideFooter}
-    <div class="form-footer" class:fixed-footer={fixedFooter}>
+    <div class={['form-footer', { 'fixed-footer': fixedFooter }]}>
       <div class={fixedFooter ? 'fixed-footer-inner' : 'footer-content'}>
         {#if !isCreateMode && onDelete}
           <button

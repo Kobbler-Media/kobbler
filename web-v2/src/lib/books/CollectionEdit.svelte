@@ -47,7 +47,7 @@
 	{onClose}
 >
 	{#snippet art()}
-		<div class="pic" class:round={kind === 'author'}>
+		<div class={['pic', { round: kind === 'author' }]}>
 			<Art
 				src={f.image.trim() || null}
 				ratio={kind === 'author' ? '1 / 1' : '2 / 3'}

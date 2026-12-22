@@ -96,8 +96,7 @@
 		<label class="field">
 			<span>Genre</span>
 			<select
-				class="select"
-				class:on={!!view.genre}
+				class={['select', { on: !!view.genre }]}
 				value={view.genre}
 				onchange={(e) => onchange({ ...view, genre: e.currentTarget.value })}
 			>
@@ -115,8 +114,7 @@
 		<label class="field">
 			<span>{extra.label}</span>
 			<select
-				class="select"
-				class:on={view.extras[key] !== extra.options[0].id}
+				class={['select', { on: view.extras[key] !== extra.options[0].id }]}
 				value={view.extras[key]}
 				onchange={(e) =>
 					onchange({ ...view, extras: { ...view.extras, [key]: e.currentTarget.value } })}
@@ -174,7 +172,7 @@
 	</div>
 {/snippet}
 
-<div class="bar" class:phone={phone.current}>
+<div class={['bar', { phone: phone.current }]}>
 	{#if filters.length > 1}
 		<div class="chips" role="radiogroup" aria-label="Show">
 			{#each filters as f (f.id)}
@@ -195,8 +193,7 @@
 		<span class="grow"></span>
 		{#if adjustable}<button
 				type="button"
-				class="icon-btn tune"
-				class:on={narrowed > 0}
+				class={['icon-btn tune', { on: narrowed > 0 }]}
 				aria-haspopup="dialog"
 				aria-label="Filter and sort{narrowed ? `, ${narrowed} set` : ''}"
 				onclick={() => (sheet = true)}

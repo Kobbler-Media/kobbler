@@ -255,7 +255,7 @@
 	{#if open === 'merge'}
 		<div class="block">
 			{#if mergeInto}
-				{@const into = mergeInto}
+				{const into = $derived(mergeInto)}
 				<p>Fold {c.name}'s {count(c.line_count)} and names into <strong>{into.name}</strong>?</p>
 				<div class="acts">
 					<button

@@ -122,15 +122,14 @@
     <div class="results-list">
       {#each results as result, index (result.provider)}
         <button
-          class="provider-result"
-          class:selected={selectedIndices.includes(index)}
+          class={['provider-result', { selected: selectedIndices.includes(index) }]}
           type="button"
           onclick={() => toggleSelection(index)}
         >
           <div class="provider-header">
-            <span class="provider-badge" style="background: {getProviderColor(result.provider)}"
-              >{result.provider.toUpperCase()}</span
-            >
+            <span class="provider-badge" style="background: {getProviderColor(result.provider)}">
+              {result.provider.toUpperCase()}
+            </span>
             <span class="provider-title">{result.title || `Season ${result.season_number}`}</span>
             {#if selectedIndices.includes(index)}
               <span class="check-icon material-icons-outlined">check_circle</span>

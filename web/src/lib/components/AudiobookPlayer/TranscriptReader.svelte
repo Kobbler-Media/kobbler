@@ -118,8 +118,10 @@
           type="button"
           id="tr-seg-{seg.id}"
           class="sentence {segmentState(seg)}"
-          onclick={() => seekToGlobal(seg.global_start)}>{seg.text}</button
+          onclick={() => seekToGlobal(seg.global_start)}
         >
+          {seg.text}
+        </button>
       {/each}
     </p>
   {/each}

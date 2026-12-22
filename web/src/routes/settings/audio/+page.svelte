@@ -413,9 +413,9 @@
           <div class="field" data-field="transcript_mode">
             <span class="field-label">Mode</span>
             <SearchSelect items={transcriptModeOptions} bind:value={systemConfig.transcript_mode} />
-            <span class="field-hint"
-              >Auto transcribes on ingest, manual requires triggering from the book page</span
-            >
+            <span class="field-hint">
+              Auto transcribes on ingest, manual requires triggering from the book page
+            </span>
           </div>
           <div data-field="stt_service_url">
             <label>
@@ -429,9 +429,9 @@
                 }}
                 placeholder="e.g. http://stt-speaches:8000"
               />
-              <span class="field-hint"
-                >OpenAI-compatible STT service URL. See docker-compose.yml for service names.</span
-              >
+              <span class="field-hint">
+                OpenAI-compatible STT service URL. See docker-compose.yml for service names.
+              </span>
             </label>
           </div>
           <TranscriptRefresh transcriptionOff={systemConfig.transcript_mode === 'off'} />
@@ -511,10 +511,10 @@
                 }}
                 placeholder="http://tts:8880 (default)"
               />
-              <span class="field-hint"
-                >Used when NOT routing through koblem. Leave empty for Kokoro (http://tts:8880).
-                Chatterbox: http://tts-chatterbox:8000. BreezeTTS 2: http://tts-breeze:8203.</span
-              >
+              <span class="field-hint">
+                Used when NOT routing through koblem. Leave empty for Kokoro (http://tts:8880).
+                Chatterbox: http://tts-chatterbox:8000. BreezeTTS 2: http://tts-breeze:8203.
+              </span>
             </label>
           </div>
           <div class="field" data-field="tts_service_type">
@@ -526,12 +526,12 @@
                 if (systemConfig) systemConfig.tts_service_type = v;
               }}
             />
-            <span class="field-hint"
-              >Chatterbox and BreezeTTS 2 both support voice cloning and temperature control;
+            <span class="field-hint">
+              Chatterbox and BreezeTTS 2 both support voice cloning and temperature control;
               BreezeTTS 2 also supports voice-design from a text description, and is the only engine
               with a forced aligner — so the reader's word highlight needs it. Auto probes the
-              service on save.</span
-            >
+              service on save.
+            </span>
           </div>
           <div data-field="tts_default_voice">
             <label>
@@ -554,9 +554,9 @@
                   placeholder="af_heart"
                 />
               {/if}
-              <span class="field-hint"
-                >Select one or more voices to blend. Multiple voices are mixed equally.</span
-              >
+              <span class="field-hint">
+                Select one or more voices to blend. Multiple voices are mixed equally.
+              </span>
             </label>
           </div>
           {#if supportsEmotion}
@@ -577,13 +577,13 @@
                         );
                     }}
                   />
-                  <span class="slider-value"
-                    >{(systemConfig.tts_default_temperature ?? 0.8).toFixed(2)}</span
-                  >
+                  <span class="slider-value">
+                    {(systemConfig.tts_default_temperature ?? 0.8).toFixed(2)}
+                  </span>
                 </div>
-                <span class="field-hint"
-                  >Controls randomness in speech generation. Higher = more varied.</span
-                >
+                <span class="field-hint">
+                  Controls randomness in speech generation. Higher = more varied.
+                </span>
               </label>
             </div>
           {/if}
@@ -592,8 +592,10 @@
               <button class="btn alt" type="button" onclick={stopTtsTest}>
                 <span
                   class="material-icons-outlined"
-                  style="font-size: 16px; vertical-align: middle;">stop</span
+                  style="font-size: 16px; vertical-align: middle;"
                 >
+                  stop
+                </span>
                 Stop
               </button>
             {:else}
@@ -608,8 +610,10 @@
                 {:else}
                   <span
                     class="material-icons-outlined"
-                    style="font-size: 16px; vertical-align: middle;">play_arrow</span
+                    style="font-size: 16px; vertical-align: middle;"
                   >
+                    play_arrow
+                  </span>
                   Test Voice
                 {/if}
               </button>
@@ -631,9 +635,9 @@
                 if (systemConfig) systemConfig.hw_encoder = v;
               }}
             />
-            <span class="field-hint"
-              >Auto detects available hardware encoders. Requires restart to take effect.</span
-            >
+            <span class="field-hint">
+              Auto detects available hardware encoders. Requires restart to take effect.
+            </span>
           </div>
         </div>
 
@@ -654,10 +658,10 @@
               />
               <span class="field-label">TTS preempts STT</span>
             </label>
-            <span class="field-hint"
-              >When enabled, read-aloud pauses background transcription to free GPU VRAM. Disable if
-              you have enough VRAM to run both concurrently (~7 GB for Chatterbox Turbo + Parakeet).</span
-            >
+            <span class="field-hint">
+              When enabled, read-aloud pauses background transcription to free GPU VRAM. Disable if
+              you have enough VRAM to run both concurrently (~7 GB for Chatterbox Turbo + Parakeet).
+            </span>
           </div>
           {#if systemConfig.koblem_ui_enabled}
             <div class="field" data-field="route_gpu_via_koblem" style="margin-top: 12px;">
@@ -672,12 +676,12 @@
                 />
                 <span class="field-label">Route GPU services through koblem</span>
               </label>
-              <span class="field-hint"
-                >When enabled (and <code>koblem_service_url</code> is configured), vision/TTS/STT requests
+              <span class="field-hint">
+                When enabled (and <code>koblem_service_url</code> is configured), vision/TTS/STT requests
                 go through koblem's priority GPU lock — so koblem's reviews, kobbler's skip-detect, TTS,
                 and STT all serialise against one shared lock. Disable if running kobbler standalone (no
-                koblem) — kobbler's local GpuLock still handles gating in that mode.</span
-              >
+                koblem) — kobbler's local GpuLock still handles gating in that mode.
+              </span>
             </div>
           {/if}
         </div>

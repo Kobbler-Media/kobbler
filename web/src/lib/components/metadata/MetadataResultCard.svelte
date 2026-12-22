@@ -22,10 +22,10 @@
   }: Props = $props();
 </script>
 
-<button class="result-item" class:selected type="button" onclick={onSelect}>
+<button class={['result-item', { selected }]} type="button" onclick={onSelect}>
   <div class="result-main">
     {#if multiSelectMode}
-      <div class="merge-checkbox" class:checked={selected}>
+      <div class={['merge-checkbox', { checked: selected }]}>
         {#if mergePriority}
           <span class="priority-number">{mergePriority}</span>
         {:else}
@@ -48,9 +48,9 @@
         <div class="result-authors muted">{result.authors.join(', ')}</div>
       {/if}
       <div class="result-meta muted">
-        <span class="provider-badge" style="background: {getProviderColor(result.provider)}"
-          >{getProviderName(result.provider)}</span
-        >
+        <span class="provider-badge" style="background: {getProviderColor(result.provider)}">
+          {getProviderName(result.provider)}
+        </span>
         <span class="confidence-badge {getConfidenceColor(result.confidence)}">
           {Math.round(result.confidence * 100)}%
         </span>

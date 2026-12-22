@@ -110,8 +110,7 @@
 </script>
 
 <div
-  class="cover-selector"
-  class:landscape={isLandscape}
+  class={['cover-selector', { landscape: isLandscape }]}
   style="--img-w: {isLandscape ? 96 : 50}px; --img-h: {isLandscape
     ? 54
     : 72}px; --opt-w: {isLandscape ? 116 : 72}px; --url-w: {isLandscape
@@ -126,8 +125,7 @@
     {#if currentUrl}
       <button
         type="button"
-        class="cover-option"
-        class:selected={getSelectedSource() === 'current'}
+        class={['cover-option', { selected: getSelectedSource() === 'current' }]}
         onclick={handleCurrentSelect}
       >
         <img src={currentUrl} alt="Current" />
@@ -139,8 +137,7 @@
     {#if extractedCoverUrl}
       <button
         type="button"
-        class="cover-option"
-        class:selected={getSelectedSource() === 'extracted'}
+        class={['cover-option', { selected: getSelectedSource() === 'extracted' }]}
         onclick={handleExtractedSelect}
       >
         <img src={extractedCoverUrl} alt="Extracted cover" />
@@ -152,8 +149,7 @@
     {#each searchCovers as cover, i (cover.url + ':' + i)}
       <button
         type="button"
-        class="cover-option"
-        class:selected={selectedUrl === cover.url}
+        class={['cover-option', { selected: selectedUrl === cover.url }]}
         onclick={() => handleSearchSelect(cover.url)}
       >
         <img src={cover.url} alt={cover.provider} />
@@ -164,9 +160,10 @@
     <!-- URL input option -->
     <button
       type="button"
-      class="cover-option url-option"
-      class:url-focused={urlFocused}
-      class:selected={getSelectedSource() === 'url'}
+      class={[
+        'cover-option url-option',
+        { 'url-focused': urlFocused, selected: getSelectedSource() === 'url' }
+      ]}
       onclick={() => urlInputEl?.focus()}
     >
       <div class="url-preview">

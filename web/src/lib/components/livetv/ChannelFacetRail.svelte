@@ -37,16 +37,15 @@
   {:else}
     <div class="groups">
       {#each GROUPS as group (group.id)}
-        {@const items = itemsFor(group.id)}
+        {const items = $derived(itemsFor(group.id))}
         {#if items.length > 0}
           <div class="group">
             <span class="group-title">{group.title}</span>
             {#each items as item (item.value)}
-              {@const active = selected[group.id] === item.value}
+              {const active = $derived(selected[group.id] === item.value)}
               <button
                 type="button"
-                class="facet"
-                class:active
+                class={['facet', { active }]}
                 aria-pressed={active}
                 onclick={() => onSelect(group.id, active ? null : item.value)}
               >

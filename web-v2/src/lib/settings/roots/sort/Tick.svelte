@@ -6,7 +6,7 @@
 </script>
 
 <button type="button" class="tick" aria-pressed={on} aria-label={label} {onclick}>
-	<span class="mark" class:on>
+	<span class={['mark', { on }]}>
 		{#if on}<Check size={14} strokeWidth={3.2} aria-hidden="true" />{/if}
 	</span>
 </button>

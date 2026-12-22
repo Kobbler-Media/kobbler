@@ -35,7 +35,7 @@
 			<button
 				role="menuitemradio"
 				aria-checked={r === rate}
-				class:on={r === rate}
+				class={{ on: r === rate }}
 				onclick={() => onRate(r)}
 			>
 				{r === 1 ? 'Normal' : `${r}×`}

@@ -36,7 +36,7 @@
     {#each rows as row (row.label)}
       <div class="row">
         <dt>{row.label}</dt>
-        <dd class:emphasised={row.emphasised}>{row.value}</dd>
+        <dd class={{ emphasised: row.emphasised }}>{row.value}</dd>
       </div>
     {/each}
   </dl>

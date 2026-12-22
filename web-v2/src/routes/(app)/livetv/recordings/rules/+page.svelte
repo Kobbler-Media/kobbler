@@ -92,7 +92,7 @@
 				{:else}
 					<ul>
 						{#each data.tunerRules as r (r.id)}
-							<li class:paused={!r.enabled}>
+							<li class={{ paused: !r.enabled }}>
 								<button
 									class="main"
 									onclick={() => (tunerEdit = { id: r.id, initial: toInput(r) })}
@@ -131,7 +131,7 @@
 			{:else}
 				<ul>
 					{#each data.iptvRules as r (r.id)}
-						<li class:paused={!r.enabled}>
+						<li class={{ paused: !r.enabled }}>
 							<button class="main" onclick={() => (iptvEdit = { rule: r })}>
 								<strong>{r.title_pattern}</strong>
 								<span class="muted">
@@ -182,7 +182,7 @@
 	/>
 {/if}
 {#if deleting}
-	{@const d = deleting}
+	{const d = $derived(deleting)}
 	<Confirm
 		title="Delete this series rule?"
 		message={d.kind === 'tuner'

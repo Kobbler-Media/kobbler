@@ -469,9 +469,7 @@
     <!-- Step indicator -->
     <div class="steps-bar">
       <button
-        class="step-dot"
-        class:active={step === 1}
-        class:done={step > 1}
+        class={['step-dot', { active: step === 1, done: step > 1 }]}
         onclick={() => {
           if (step > 1) step = 1;
         }}
@@ -481,11 +479,9 @@
         </span>
         <span class="step-label">Connect</span>
       </button>
-      <div class="step-line" class:active={step >= 2}></div>
+      <div class={['step-line', { active: step >= 2 }]}></div>
       <button
-        class="step-dot"
-        class:active={step === 2}
-        class:done={step > 2}
+        class={['step-dot', { active: step === 2, done: step > 2 }]}
         disabled={!canPreview}
         onclick={() => {
           if (step > 2 && canPreview) step = 2;
@@ -496,8 +492,8 @@
         </span>
         <span class="step-label">Preview</span>
       </button>
-      <div class="step-line" class:active={step >= 3}></div>
-      <button class="step-dot" class:active={step === 3} disabled>
+      <div class={['step-line', { active: step >= 3 }]}></div>
+      <button class={['step-dot', { active: step === 3 }]} disabled>
         <span class="material-icons-outlined">download</span>
         <span class="step-label">Import</span>
       </button>
@@ -589,8 +585,7 @@
           <div class="tab-bar">
             {#each connectedServices as svc (svc)}
               <button
-                class="tab"
-                class:active={activeTab === svc}
+                class={['tab', { active: activeTab === svc }]}
                 onclick={() => {
                   activeTab = svc;
                 }}
@@ -630,7 +625,7 @@
           </div>
         {:else}
           <!-- Summary bar -->
-          {@const stats = summaryStats}
+          {const stats = $derived(summaryStats)}
           <div class="summary-bar">
             <span class="summary-stat">{stats.total} total</span>
             <span class="summary-divider"></span>
@@ -651,62 +646,69 @@
             <span class="filter-label">Auto-select:</span>
             {#if activeTab === 'sonarr'}
               <button
-                class="chip"
-                class:active={sonarrFilterAiring}
+                class={['chip', { active: sonarrFilterAiring }]}
                 onclick={() => {
                   sonarrFilterAiring = !sonarrFilterAiring;
                   applyFilterPresets('sonarr');
-                }}>Still Airing</button
+                }}
               >
+                Still Airing
+              </button>
               <button
-                class="chip"
-                class:active={sonarrFilterEnded}
+                class={['chip', { active: sonarrFilterEnded }]}
                 onclick={() => {
                   sonarrFilterEnded = !sonarrFilterEnded;
                   applyFilterPresets('sonarr');
-                }}>Ended</button
+                }}
               >
+                Ended
+              </button>
               <button
-                class="chip"
-                class:active={sonarrFilterMonitored}
+                class={['chip', { active: sonarrFilterMonitored }]}
                 onclick={() => {
                   sonarrFilterMonitored = !sonarrFilterMonitored;
                   applyFilterPresets('sonarr');
-                }}>Monitored</button
+                }}
               >
+                Monitored
+              </button>
               <button
-                class="chip"
-                class:active={sonarrFilterMissing}
+                class={['chip', { active: sonarrFilterMissing }]}
                 onclick={() => {
                   sonarrFilterMissing = !sonarrFilterMissing;
                   applyFilterPresets('sonarr');
-                }}>Has Missing Episodes</button
+                }}
               >
+                Has Missing Episodes
+              </button>
             {:else}
               <button
-                class="chip"
-                class:active={radarrFilterMissing}
+                class={['chip', { active: radarrFilterMissing }]}
                 onclick={() => {
                   radarrFilterMissing = !radarrFilterMissing;
                   applyFilterPresets('radarr');
-                }}>Missing Files</button
+                }}
               >
+                Missing Files
+              </button>
               <button
-                class="chip"
-                class:active={radarrFilterHasFiles}
+                class={['chip', { active: radarrFilterHasFiles }]}
                 onclick={() => {
                   radarrFilterHasFiles = !radarrFilterHasFiles;
                   applyFilterPresets('radarr');
-                }}>Has Files</button
+                }}
               >
+                Has Files
+              </button>
               <button
-                class="chip"
-                class:active={radarrFilterMonitored}
+                class={['chip', { active: radarrFilterMonitored }]}
                 onclick={() => {
                   radarrFilterMonitored = !radarrFilterMonitored;
                   applyFilterPresets('radarr');
-                }}>Monitored</button
+                }}
               >
+                Monitored
+              </button>
             {/if}
           </div>
 
@@ -793,7 +795,7 @@
               <tbody>
                 {#each filteredItems as item (item.source_id)}
                   <tr
-                    class:disabled-row={!item.tmdb_id}
+                    class={{ 'disabled-row': !item.tmdb_id }}
                     onclick={() => {
                       if (item.tmdb_id) toggleItem(item.tmdb_id);
                     }}
@@ -922,9 +924,9 @@
           <div class="info-banner want">
             <span class="material-icons-outlined">manage_search</span>
             <div>
-              <strong
-                >{importResult.wants_enqueued} search{importResult.wants_enqueued !== 1 ? 'es' : ''} enqueued</strong
-              >
+              <strong>
+                {importResult.wants_enqueued} search{importResult.wants_enqueued !== 1 ? 'es' : ''} enqueued
+              </strong>
               <p>Missing content will be searched for automatically via Kobload.</p>
             </div>
           </div>

@@ -63,8 +63,7 @@
 		<RotateCw size={22} />
 	</button>
 	<button
-		class="live"
-		class:at={p.atLive}
+		class={['live', { at: p.atLive }]}
 		disabled={p.atLive || !p.canGoLive}
 		title={p.canGoLive ? undefined : 'A recording is using this tuner, so live is paused'}
 		onclick={p.onLive}
@@ -103,8 +102,7 @@
 		</button>
 	{/if}
 	<button
-		class="icon-btn"
-		class:active={p.panelOpen}
+		class={['icon-btn', { active: p.panelOpen }]}
 		aria-label="Channels"
 		title="Channels"
 		aria-expanded={p.panelOpen}

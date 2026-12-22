@@ -603,9 +603,9 @@
   {#snippet footer()}
     {#if editMode && currentNavEntity?.type === 'book' && currentNavBook}
       <div class="sidebar-footer-actions">
-        <button class="btn-sec" type="button" onclick={handleEditCancel} disabled={savingEdit}
-          >Cancel</button
-        >
+        <button class="btn-sec" type="button" onclick={handleEditCancel} disabled={savingEdit}>
+          Cancel
+        </button>
 
         <button
           class="btn-primary"

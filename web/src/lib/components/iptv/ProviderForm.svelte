@@ -104,8 +104,7 @@
       <button
         id="pf-enabled"
         type="button"
-        class="toggle"
-        class:active={enabled}
+        class={['toggle', { active: enabled }]}
         onclick={() => (enabled = !enabled)}
         aria-pressed={enabled}
         aria-label="Toggle provider enabled"

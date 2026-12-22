@@ -37,7 +37,7 @@
 </SectionCard>
 
 {#if removing}
-	{@const b = removing}
+	{const b = $derived(removing)}
 	<Confirm
 		title="Take {b.title} off this device?"
 		message={type === 'kindle'

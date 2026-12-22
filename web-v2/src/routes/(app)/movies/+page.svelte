@@ -58,8 +58,10 @@
 		{/if}
 	{/snippet}
 	{#snippet more(items: Movie[])}
-		{@const missing = items.filter((m) => !m.is_in_library && !isActivelyWanted(m.want_status))}
-		{@const chasing = items.filter((m) => isActivelyWanted(m.want_status))}
+		{const missing = $derived(
+			items.filter((m) => !m.is_in_library && !isActivelyWanted(m.want_status))
+		)}
+		{const chasing = $derived(items.filter((m) => isActivelyWanted(m.want_status)))}
 		<button role="menuitem" onclick={() => watched(items, false)}>Mark not watched</button>
 		<button
 			role="menuitem"

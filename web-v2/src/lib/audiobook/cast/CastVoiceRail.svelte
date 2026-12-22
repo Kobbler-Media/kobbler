@@ -14,9 +14,7 @@
 		{/if}
 		<button
 			type="button"
-			class="item"
-			class:active={i === at}
-			class:approved={s.approved}
+			class={['item', { active: i === at, approved: s.approved }]}
 			aria-current={i === at ? 'true' : undefined}
 			onclick={() => onSelect(i)}
 		>

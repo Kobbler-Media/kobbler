@@ -92,7 +92,7 @@
 {/if}
 
 {#if deleting}
-	{@const p = deleting}
+	{const p = $derived(deleting)}
 	<Confirm
 		title="Delete {p.name}?"
 		message="Its streams are removed, along with channels that no other source carries."

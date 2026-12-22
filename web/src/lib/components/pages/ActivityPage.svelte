@@ -130,11 +130,13 @@
           <div class="day-label">{group.label}</div>
           <div class="day-events">
             {#each group.events as event (event.id)}
-              {@const config = EVENT_CONFIG[event.event_kind] ?? {
-                icon: 'info',
-                color: 'var(--muted)',
-                label: event.event_kind
-              }}
+              {const config = $derived(
+                EVENT_CONFIG[event.event_kind] ?? {
+                  icon: 'info',
+                  color: 'var(--muted)',
+                  label: event.event_kind
+                }
+              )}
               <div class="event-row">
                 <div class="event-icon" style:--icon-color={config.color}>
                   <span class="material-icons-outlined">{config.icon}</span>
@@ -142,8 +144,10 @@
 
                 {#if event.image_url}
                   <div
-                    class="event-thumb"
-                    class:poster={event.entity_type === 'movie' || event.entity_type === 'show'}
+                    class={[
+                      'event-thumb',
+                      { poster: event.entity_type === 'movie' || event.entity_type === 'show' }
+                    ]}
                     style:background-image="url({event.image_url})"
                   ></div>
                 {/if}
@@ -164,8 +168,9 @@
                   </div>
                   <div class="event-meta">
                     <MetaLine>
-                      <span class="event-kind-label" style:color={config.color}>{config.label}</span
-                      >
+                      <span class="event-kind-label" style:color={config.color}>
+                        {config.label}
+                      </span>
                       {#if event.entity_type}
                         <span>{ENTITY_LABELS[event.entity_type] ?? event.entity_type}</span>
                       {/if}

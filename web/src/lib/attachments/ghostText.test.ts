@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { ghostKey, ghostSuffix } from './ghostText';
+import { ghostKey, ghostSuffix } from './ghostText.svelte';
 
 function field(value: string, caret = value.length) {
   return { value, selectionStart: caret, selectionEnd: caret };

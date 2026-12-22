@@ -556,24 +556,21 @@
   <!-- Tab bar -->
   <div class="tab-bar">
     <button
-      class="tab-btn"
-      class:active={activeTab === 'providers'}
+      class={['tab-btn', { active: activeTab === 'providers' }]}
       type="button"
       onclick={() => switchTab('providers')}
     >
       Providers
     </button>
     <button
-      class="tab-btn"
-      class:active={activeTab === 'channels'}
+      class={['tab-btn', { active: activeTab === 'channels' }]}
       type="button"
       onclick={() => switchTab('channels')}
     >
       Channels
     </button>
     <button
-      class="tab-btn"
-      class:active={activeTab === 'unmatched'}
+      class={['tab-btn', { active: activeTab === 'unmatched' }]}
       type="button"
       onclick={() => switchTab('unmatched')}
     >
@@ -583,8 +580,7 @@
       {/if}
     </button>
     <button
-      class="tab-btn"
-      class:active={activeTab === 'watches'}
+      class={['tab-btn', { active: activeTab === 'watches' }]}
       type="button"
       onclick={() => switchTab('watches')}
     >
@@ -594,8 +590,7 @@
       {/if}
     </button>
     <button
-      class="tab-btn"
-      class:active={activeTab === 'recording'}
+      class={['tab-btn', { active: activeTab === 'recording' }]}
       type="button"
       onclick={() => switchTab('recording')}
     >
@@ -633,7 +628,7 @@
             saving={addingSaving}
           />
           {#if testResult}
-            <div class="test-result" class:success={testResult.ok} class:fail={!testResult.ok}>
+            <div class={['test-result', { success: testResult.ok, fail: !testResult.ok }]}>
               <span class="material-icons-outlined" style="font-size: 14px;">
                 {testResult.ok ? 'check_circle' : 'error'}
               </span>
@@ -665,7 +660,7 @@
                   <span class="provider-name">{provider.name}</span>
                   <span class="provider-url">{provider.url}</span>
                 </div>
-                <span class="enabled-badge" class:disabled={!provider.enabled}>
+                <span class={['enabled-badge', { disabled: !provider.enabled }]}>
                   {provider.enabled ? 'Enabled' : 'Disabled'}
                 </span>
               </div>
@@ -744,7 +739,7 @@
 
       <div class="channel-list">
         {#each channels as channel (channel.id)}
-          <div class="channel-row" class:disabled-channel={!channel.enabled}>
+          <div class={['channel-row', { 'disabled-channel': !channel.enabled }]}>
             <label class="channel-checkbox">
               <input
                 type="checkbox"
@@ -767,8 +762,7 @@
               </div>
             </div>
             <button
-              class="toggle-btn"
-              class:active={channel.enabled}
+              class={['toggle-btn', { active: channel.enabled }]}
               type="button"
               disabled={togglingIds.has(channel.id)}
               onclick={() => handleToggleChannel(channel.id, channel.enabled)}
@@ -849,9 +843,9 @@
               </div>
             </div>
             <div class="form-actions">
-              <button type="button" class="btn-sec" onclick={() => (showNewWatch = false)}
-                >Cancel</button
-              >
+              <button type="button" class="btn-sec" onclick={() => (showNewWatch = false)}>
+                Cancel
+              </button>
               <button
                 type="submit"
                 class="btn-primary"
@@ -872,7 +866,9 @@
       {:else}
         <div class="watches-list">
           {#each watches as watch (watch.id)}
-            {@const matchCount = watchMatches.filter((m) => m.watch_id === watch.id).length}
+            {const matchCount = $derived(
+              watchMatches.filter((m) => m.watch_id === watch.id).length
+            )}
             <div class="watch-item">
               <div class="watch-info">
                 <div class="watch-title-row">
@@ -883,7 +879,7 @@
                   {/if}
                 </div>
                 <div class="watch-meta">
-                  <span class="watch-status" class:disabled={!watch.enabled}>
+                  <span class={['watch-status', { disabled: !watch.enabled }]}>
                     {watch.enabled ? 'Enabled' : 'Disabled'}
                   </span>
                   <span>Created {formatDate(watch.created_at)}</span>
@@ -958,7 +954,7 @@
       <div class="sidebar-content">
         <div class="sidebar-field">
           <span class="sidebar-label">Status</span>
-          <span class="enabled-badge" class:disabled={!selectedProvider.enabled}>
+          <span class={['enabled-badge', { disabled: !selectedProvider.enabled }]}>
             {selectedProvider.enabled ? 'Enabled' : 'Disabled'}
           </span>
         </div>
@@ -980,9 +976,9 @@
 
         <div class="sidebar-field">
           <span class="sidebar-label">Sync Interval</span>
-          <span class="sidebar-value"
-            >{Math.round(selectedProvider.sync_interval_secs / 3600)}h</span
-          >
+          <span class="sidebar-value">
+            {Math.round(selectedProvider.sync_interval_secs / 3600)}h
+          </span>
         </div>
 
         {#if selectedProvider.account_info && Object.keys(selectedProvider.account_info).length > 0}
@@ -1049,12 +1045,12 @@
         removed.
       </p>
       <div class="modal-actions">
-        <button type="button" class="btn-sec" onclick={() => (confirmDeleteProviderId = null)}
-          >Cancel</button
-        >
-        <button type="button" class="btn-danger" onclick={handleConfirmDeleteProvider}
-          >Delete</button
-        >
+        <button type="button" class="btn-sec" onclick={() => (confirmDeleteProviderId = null)}>
+          Cancel
+        </button>
+        <button type="button" class="btn-danger" onclick={handleConfirmDeleteProvider}>
+          Delete
+        </button>
       </div>
     </div>
   </div>
@@ -1067,12 +1063,12 @@
       <h3>Disable Channel</h3>
       <p>Disable this channel? It will no longer appear in the guide or channel list.</p>
       <div class="modal-actions">
-        <button type="button" class="btn-sec" onclick={() => (confirmDisableChannelId = null)}
-          >Cancel</button
-        >
-        <button type="button" class="btn-danger" onclick={handleConfirmDisableChannel}
-          >Disable</button
-        >
+        <button type="button" class="btn-sec" onclick={() => (confirmDisableChannelId = null)}>
+          Cancel
+        </button>
+        <button type="button" class="btn-danger" onclick={handleConfirmDisableChannel}>
+          Disable
+        </button>
       </div>
     </div>
   </div>
@@ -1085,9 +1081,9 @@
       <h3>Delete Watch</h3>
       <p>Are you sure you want to delete this programme watch?</p>
       <div class="modal-actions">
-        <button type="button" class="btn-sec" onclick={() => (confirmDeleteWatchId = null)}
-          >Cancel</button
-        >
+        <button type="button" class="btn-sec" onclick={() => (confirmDeleteWatchId = null)}>
+          Cancel
+        </button>
         <button type="button" class="btn-danger" onclick={handleConfirmDeleteWatch}>Delete</button>
       </div>
     </div>
@@ -1122,9 +1118,9 @@
         />
         <span class="setting-value">{settings.epg_retention_days ?? 7} days</span>
       </div>
-      <span class="setting-hint"
-        >How long to keep EPG history for favourite channels (for catchup)</span
-      >
+      <span class="setting-hint">
+        How long to keep EPG history for favourite channels (for catchup)
+      </span>
     </div>
 
     <div class="setting-group">
@@ -1168,8 +1164,10 @@
           type="button"
           class="btn-primary"
           disabled={!mergeCanonicalName}
-          onclick={handleMerge}>Merge</button
+          onclick={handleMerge}
         >
+          Merge
+        </button>
       </div>
     </div>
   </div>

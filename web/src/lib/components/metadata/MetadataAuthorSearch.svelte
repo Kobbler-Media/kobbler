@@ -101,8 +101,7 @@
   <div class="results-list">
     {#each authorResults as result, i (i)}
       <button
-        class="result-item"
-        class:selected={selectedIndex === i}
+        class={['result-item', { selected: selectedIndex === i }]}
         type="button"
         onclick={() => (selectedIndex = i)}
       >
@@ -125,9 +124,9 @@
               </div>
             {/if}
             <div class="result-meta muted">
-              <span class="provider-badge" style="background: {getProviderColor(result.provider)}"
-                >{getProviderName(result.provider)}</span
-              >
+              <span class="provider-badge" style="background: {getProviderColor(result.provider)}">
+                {getProviderName(result.provider)}
+              </span>
               <span class="confidence-badge {getConfidenceColor(result.confidence)}">
                 {Math.round(result.confidence * 100)}%
               </span>

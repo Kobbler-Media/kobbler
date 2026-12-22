@@ -350,7 +350,7 @@
 
   <!-- Waveform -->
   <div
-    class="waveform"
+    class={['waveform', { dragging: seekDragging || !!dragMarker }]}
     bind:this={container}
     onpointerdown={handlePointerDown}
     onpointermove={handlePointerMove}
@@ -362,7 +362,6 @@
     aria-valuemin={0}
     aria-valuemax={effectiveDuration}
     aria-valuenow={currentTime}
-    class:dragging={seekDragging || !!dragMarker}
   >
     <canvas bind:this={canvas}></canvas>
     {#if hoverTime !== null}

@@ -101,10 +101,10 @@
 	{:else}
 		<ul>
 			{#each items as s (s.id)}
-				{@const suggestion = s.suggested_channel_id
-					? unmatched.suggested[s.suggested_channel_id]
-					: undefined}
-				<li class:busy={busy === s.id}>
+				{const suggestion = $derived(
+					s.suggested_channel_id ? unmatched.suggested[s.suggested_channel_id] : undefined
+				)}
+				<li class={{ busy: busy === s.id }}>
 					<ChannelLogo name={label(s)} logo={s.icon_url} size={44} />
 					<div class="text">
 						<strong>{label(s)}</strong>
@@ -115,7 +115,7 @@
 					</div>
 					<div class="acts">
 						{#if suggestion && s.suggested_channel_id}
-							{@const id = s.suggested_channel_id}
+							{const id = $derived(s.suggested_channel_id)}
 							<button
 								class="btn btn-ghost btn-sm"
 								disabled={busy === s.id}
@@ -155,7 +155,7 @@
 </SectionCard>
 
 {#if picking}
-	{@const s = picking}
+	{const s = $derived(picking)}
 	<AssignStreamDialog
 		stream={label(s)}
 		onClose={() => (picking = null)}

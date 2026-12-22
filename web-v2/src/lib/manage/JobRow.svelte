@@ -60,7 +60,7 @@
 			<span style:width="{job.progress}%"></span>
 		</div>
 	{/if}
-	{#if job.error}<div class="error" class:short={!details}>{job.error}</div>{:else if summary}<div
+	{#if job.error}<div class={['error', { short: !details }]}>{job.error}</div>{:else if summary}<div
 			class="muted"
 		>
 			{summary}

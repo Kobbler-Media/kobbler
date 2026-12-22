@@ -49,7 +49,7 @@
 	{:else if !file}
 		<p class="muted">Loading…</p>
 	{:else}
-		{@const f = file}
+		{const f = $derived(file)}
 		{@render rows(fileRows(f))}
 		{#if f.entity_type === 'movie' && f.entity_id}
 			<p><a class="lnk" href={route('/movies/[id]', { id: f.entity_id })}>Open the movie</a></p>
@@ -91,7 +91,7 @@
 	{/if}
 	{#snippet footer()}
 		{#if file && needsMatch(file.match_status)}
-			{@const f = file}
+			{const f = $derived(file)}
 			<button type="button" class="btn btn-quiet" onclick={() => onresolve(f)}>Find a match</button>
 		{/if}
 		<button type="button" class="btn btn-primary" onclick={onclose}>Done</button>

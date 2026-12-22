@@ -34,7 +34,7 @@
 	);
 </script>
 
-<li class="item selectable" class:picked use:longpress={() => onToggle(false)}>
+<li class={['item selectable', { picked }]} {@attach longpress(() => onToggle(false))}>
 	{#if selecting}
 		<button
 			type="button"

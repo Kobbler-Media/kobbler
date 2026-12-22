@@ -510,8 +510,7 @@
         <div class="view-controls">
           <button
             type="button"
-            class="view-tab"
-            class:active={statusFilter === 'pending'}
+            class={['view-tab', { active: statusFilter === 'pending' }]}
             onclick={() => handleStatusFilterChange('pending')}
           >
             Pending
@@ -520,8 +519,7 @@
           {#if extractingCount > 0 || statusFilter === 'extracting'}
             <button
               type="button"
-              class="view-tab"
-              class:active={statusFilter === 'extracting'}
+              class={['view-tab', { active: statusFilter === 'extracting' }]}
               onclick={() => handleStatusFilterChange('extracting')}
             >
               Extracting
@@ -531,8 +529,7 @@
           {#if errorCount > 0 || statusFilter === 'error'}
             <button
               type="button"
-              class="view-tab error"
-              class:active={statusFilter === 'error'}
+              class={['view-tab error', { active: statusFilter === 'error' }]}
               onclick={() => handleStatusFilterChange('error')}
             >
               Error
@@ -542,8 +539,7 @@
           {#if rejectedCount > 0 || statusFilter === 'rejected'}
             <button
               type="button"
-              class="view-tab error"
-              class:active={statusFilter === 'rejected'}
+              class={['view-tab error', { active: statusFilter === 'rejected' }]}
               onclick={() => handleStatusFilterChange('rejected')}
             >
               Rejected
@@ -587,8 +583,7 @@
           </div>
         {/if}
         <button
-          class="icon-btn"
-          class:active={multiSelectMode}
+          class={['icon-btn', { active: multiSelectMode }]}
           type="button"
           title={multiSelectMode ? 'Cancel selection' : 'Toggle multi-select'}
           aria-label={multiSelectMode ? 'Cancel selection' : 'Toggle multi-select'}
@@ -824,18 +819,17 @@
             {#each selectedGroup.items as formatItem (formatItem.id)}
               <button
                 type="button"
-                class="format-tab"
-                class:active={selectedItem.id === formatItem.id}
+                class={['format-tab', { active: selectedItem.id === formatItem.id }]}
                 onclick={() => (selectedItemId = formatItem.id)}
               >
-                <span class="format-name"
-                  >{formatItem.ingest_info?.source_format?.toUpperCase() ||
+                <span class="format-name">
+                  {formatItem.ingest_info?.source_format?.toUpperCase() ||
                     formatItem.formats?.[0] ||
-                    ''}</span
-                >
-                <span class="format-size"
-                  >{formatSize(formatItem.ingest_info?.file_size, 'Unknown')}</span
-                >
+                    ''}
+                </span>
+                <span class="format-size">
+                  {formatSize(formatItem.ingest_info?.file_size, 'Unknown')}
+                </span>
               </button>
             {/each}
           </div>

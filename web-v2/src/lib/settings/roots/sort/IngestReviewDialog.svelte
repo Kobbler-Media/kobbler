@@ -78,8 +78,8 @@
 	{:else if !b}
 		<p class="muted">Loading…</p>
 	{:else}
-		{@const item = b}
-		{@const sp = ingestPill(item.ingest_status)}
+		{const item = $derived(b)}
+		{const sp = $derived(ingestPill(item.ingest_status))}
 		<div class="head">
 			<div class="cover">
 				<Art

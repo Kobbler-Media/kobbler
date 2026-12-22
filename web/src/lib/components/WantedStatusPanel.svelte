@@ -132,35 +132,35 @@
     {/if}
   </div>
 {:else if status?.pattern}
-  {@const pat = status.pattern}
-  {@const heldMatch = status.matches.find((m: WantedMatch) => m.held)}
+  {const pat = $derived(status.pattern)}
+  {const heldMatch = $derived(status.matches.find((m: WantedMatch) => m.held))}
 
   <div class="wanted-status-panel" data-status={pat.status}>
     <div class="status-header">
       {#if pat.status === 'held' && heldMatch}
-        {@const chip = wantedPanelChip('held')}
+        {const chip = $derived(wantedPanelChip('held'))}
         <IconChip icon={chip.icon} label={chip.label} color={chip.color} />
         <span class="status-text">
           Torrent found — waiting for usenet ({formatTimeRemaining(heldMatch.hold_until ?? '')})
         </span>
       {:else if pat.status === 'searching'}
-        {@const chip = wantedPanelChip('searching')}
+        {const chip = $derived(wantedPanelChip('searching'))}
         <IconChip icon={chip.icon} label={chip.label} color={chip.color} />
         <span class="status-text">Searching for releases</span>
       {:else if pat.status === 'downloading'}
-        {@const chip = wantedPanelChip('downloading')}
+        {const chip = $derived(wantedPanelChip('downloading'))}
         <IconChip icon={chip.icon} label={chip.label} color={chip.color} />
         <span class="status-text">Download in progress</span>
       {:else if pat.status === 'upgrading'}
-        {@const chip = wantedPanelChip('upgrading')}
+        {const chip = $derived(wantedPanelChip('upgrading'))}
         <IconChip icon={chip.icon} label={chip.label} color={chip.color} />
         <span class="status-text">Downloaded — looking for better quality</span>
       {:else if pat.status === 'satisfied'}
-        {@const chip = wantedPanelChip('satisfied')}
+        {const chip = $derived(wantedPanelChip('satisfied'))}
         <IconChip icon={chip.icon} label={chip.label} color={chip.color} />
         <span class="status-text">Download complete</span>
       {:else if pat.status === 'paused'}
-        {@const chip = wantedPanelChip('paused')}
+        {const chip = $derived(wantedPanelChip('paused'))}
         <IconChip icon={chip.icon} label={chip.label} color={chip.color} />
         <span class="status-text">Search paused</span>
       {/if}
@@ -189,9 +189,9 @@
           <button class="btn btn-sm btn-primary" onclick={handleSearchNow}>Search Now</button>
         {/if}
         {#if pat.status === 'downloading'}
-          <button class="btn btn-sm btn-danger" onclick={handleReject}
-            >Reject & Find Alternative</button
-          >
+          <button class="btn btn-sm btn-danger" onclick={handleReject}>
+            Reject & Find Alternative
+          </button>
         {/if}
         {#if onSearchReleases}
           <button class="btn btn-sm" onclick={onSearchReleases}>Search Releases</button>

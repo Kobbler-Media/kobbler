@@ -151,7 +151,7 @@
 				</div>
 			{/if}
 			{#key active}
-				{@const p = previews[active]}
+				{const p = $derived(previews[active])}
 				{#if !p}
 					<div class="load">
 						<p class="muted">

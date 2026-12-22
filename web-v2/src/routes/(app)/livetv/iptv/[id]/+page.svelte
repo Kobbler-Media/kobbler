@@ -190,8 +190,8 @@
 					<h2>{d.label}</h2>
 					<ul>
 						{#each d.items as p (p.id)}
-							{@const st = airState(p, now)}
-							<li class:past={st === 'past'}>
+							{const st = $derived(airState(p, now))}
+							<li class={{ past: st === 'past' }}>
 								<button class="row" onclick={() => (selected = p)}>
 									<span class="time">{clock(p.start)}</span>
 									<span class="t">{p.title}</span>

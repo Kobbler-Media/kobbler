@@ -40,8 +40,8 @@ const MIRRORED = [
   'boxSizing'
 ] as const;
 
-export function ghostText(input: HTMLInputElement, initial: GhostTextParams) {
-  let params = initial;
+/** Takes a getter, so a new suggestion refreshes the overlay instead of rebuilding it. */
+export const ghostText = (params: () => GhostTextParams) => (input: HTMLInputElement) => {
   const overlay = document.createElement('div');
   const typed = document.createElement('span');
   const ghost = document.createElement('span');
@@ -64,7 +64,7 @@ export function ghostText(input: HTMLInputElement, initial: GhostTextParams) {
   if (parent && getComputedStyle(parent).position === 'static') parent.style.position = 'relative';
 
   function refresh() {
-    const suffix = document.activeElement === input ? ghostSuffix(input, params.suggestion) : '';
+    const suffix = document.activeElement === input ? ghostSuffix(input, params().suggestion) : '';
     overlay.hidden = !suffix;
     if (!suffix) return;
     const style = getComputedStyle(input);
@@ -81,28 +81,22 @@ export function ghostText(input: HTMLInputElement, initial: GhostTextParams) {
   }
 
   function keydown(e: KeyboardEvent) {
-    const accepted = ghostKey(e, input, params.suggestion);
+    const accepted = ghostKey(e, input, params().suggestion);
     if (accepted === null) return;
     e.preventDefault();
     e.stopPropagation();
-    params.onaccept(accepted);
+    params().onaccept(accepted);
     queueMicrotask(refresh);
   }
 
   const events = ['input', 'keyup', 'click', 'select', 'focus', 'blur'] as const;
   for (const name of events) input.addEventListener(name, refresh);
   input.addEventListener('keydown', keydown);
-  refresh();
+  $effect(refresh);
 
-  return {
-    update(next: GhostTextParams) {
-      params = next;
-      refresh();
-    },
-    destroy() {
-      for (const name of events) input.removeEventListener(name, refresh);
-      input.removeEventListener('keydown', keydown);
-      overlay.remove();
-    }
+  return () => {
+    for (const name of events) input.removeEventListener(name, refresh);
+    input.removeEventListener('keydown', keydown);
+    overlay.remove();
   };
-}
+};

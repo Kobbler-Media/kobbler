@@ -200,8 +200,7 @@
         <section class="shelf-grid">
           {#each shelves as shelf (shelf.id)}
             <button
-              class="shelf-card"
-              class:selected={selectedShelfId === shelf.id}
+              class={['shelf-card', { selected: selectedShelfId === shelf.id }]}
               type="button"
               onclick={() => selectShelf(shelf.id)}
             >

@@ -149,8 +149,7 @@
       {/if}
       {#if onBulkWatchToggle}
         <button
-          class="icon-btn small"
-          class:watched={allWatched}
+          class={['icon-btn small', { watched: allWatched }]}
           type="button"
           title={allWatched ? 'Mark all unwatched' : 'Mark all watched'}
           onclick={() => onBulkWatchToggle!(!allWatched)}
@@ -187,7 +186,7 @@
   {#if show.description}
     <div class="panel-section">
       <h4 class="panel-section-title">Overview</h4>
-      <p class="panel-overview" class:collapsed={!descriptionExpanded && descriptionNeedsExpand}>
+      <p class={['panel-overview', { collapsed: !descriptionExpanded && descriptionNeedsExpand }]}>
         {show.description}
       </p>
       {#if descriptionNeedsExpand}
@@ -215,12 +214,12 @@
               <div class="season-poster-placeholder">S{season.season_sort_order}</div>
             {/if}
             <div class="season-info">
-              <span class="season-title"
-                >{season.title || `Season ${season.season_sort_order}`}</span
-              >
-              <span class="season-meta"
-                >{season.episode_count || season.episodes?.length || 0} episodes</span
-              >
+              <span class="season-title">
+                {season.title || `Season ${season.season_sort_order}`}
+              </span>
+              <span class="season-meta">
+                {season.episode_count || season.episodes?.length || 0} episodes
+              </span>
             </div>
             <span class="material-icons-outlined chevron">chevron_right</span>
           </button>

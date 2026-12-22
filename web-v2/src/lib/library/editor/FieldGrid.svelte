@@ -20,9 +20,9 @@
 
 <div class="grid">
 	{#each fields as f (f.key)}
-		{@const id = `${uid}-${f.key}`}
+		{const id = $derived(`${uid}-${f.key}`)}
 		{#if f.input === 'check'}
-			<label class="check" class:wide={f.wide}>
+			<label class={['check', { wide: f.wide }]}>
 				<input
 					type="checkbox"
 					checked={!!form[f.key]}
@@ -31,7 +31,7 @@
 				{f.label}
 			</label>
 		{:else}
-			<div class="field" class:wide={f.wide}>
+			<div class={['field', { wide: f.wide }]}>
 				<label for={id}>{f.label}</label>
 				{#if f.input === 'textarea'}
 					<textarea

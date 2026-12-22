@@ -47,11 +47,10 @@
     <div class="toolbar-left">
       <div class="view-controls">
         {#each MEDIA_FILTERS as type (type)}
-          {@const chip = mediaTypeChip(type)}
-          {@const active = activeFilters.length === 0 || activeFilters.includes(type)}
+          {const chip = $derived(mediaTypeChip(type))}
+          {const active = $derived(activeFilters.length === 0 || activeFilters.includes(type))}
           <button
-            class="view-tab type-tab"
-            class:active
+            class={['view-tab type-tab', { active }]}
             type="button"
             style="--tab-color: {chip.color}"
             onclick={() => toggleFilter(type)}
@@ -66,8 +65,7 @@
     <div class="toolbar-right">
       <div class="view-controls">
         <button
-          class="view-tab icon-tab"
-          class:active={viewMode === 'timeline'}
+          class={['view-tab icon-tab', { active: viewMode === 'timeline' }]}
           type="button"
           aria-label="Timeline view"
           onclick={() => setViewMode('timeline')}
@@ -75,8 +73,7 @@
           <span class="material-icons-outlined">view_list</span>
         </button>
         <button
-          class="view-tab icon-tab"
-          class:active={viewMode === 'grid'}
+          class={['view-tab icon-tab', { active: viewMode === 'grid' }]}
           type="button"
           aria-label="Grid view"
           onclick={() => setViewMode('grid')}
@@ -87,7 +84,7 @@
     </div>
   </div>
 
-  <div class="calendar-content" class:timeline-mode={viewMode === 'timeline'}>
+  <div class={['calendar-content', { 'timeline-mode': viewMode === 'timeline' }]}>
     {#if viewMode === 'timeline'}
       <CalendarTimeline filter={filterList} />
     {:else}

@@ -15,7 +15,7 @@
   let { label, href, expanded, onToggle, leading, meta, actions, children }: Props = $props();
 </script>
 
-<div class="season-accordion" class:expanded>
+<div class={['season-accordion', { expanded }]}>
   <!-- A div rather than a button so the header can hold its own buttons. -->
   <div
     class="season-header"

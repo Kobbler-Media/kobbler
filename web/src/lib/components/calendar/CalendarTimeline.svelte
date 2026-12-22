@@ -203,12 +203,10 @@
   >
     {#each grouped as group (group.date)}
       <div
-        class="date-group"
-        class:past={isPast(group.date)}
-        class:today={group.isToday}
+        class={['date-group', { past: isPast(group.date), today: group.isToday }]}
         data-date={group.date}
       >
-        <div class="date-header" class:today-header={group.isToday}>
+        <div class={['date-header', { 'today-header': group.isToday }]}>
           <span class="date-label">{group.label}</span>
           {#if group.isToday}
             <span class="today-dot"></span>

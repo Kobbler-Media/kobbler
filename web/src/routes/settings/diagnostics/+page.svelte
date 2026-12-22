@@ -100,7 +100,7 @@
   {:else}
     <div class="report-list">
       {#each reports as report (report.id)}
-        {@const path = pathLabel(report.stream_url)}
+        {const path = $derived(pathLabel(report.stream_url))}
         <div class="report-row">
           <button
             class="report-head"

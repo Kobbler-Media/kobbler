@@ -939,9 +939,9 @@
           <div class="spacer"></div>
         {/if}
 
-        <button class="btn-sec" type="button" onclick={handleEditCancel} disabled={loading}
-          >Cancel</button
-        >
+        <button class="btn-sec" type="button" onclick={handleEditCancel} disabled={loading}>
+          Cancel
+        </button>
 
         <button
           class="btn-primary"

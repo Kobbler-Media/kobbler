@@ -176,7 +176,7 @@
 
 	{#if tab === 'overview'}
 		{#snippet about(cast: Awaited<typeof data.cast>)}
-			{@const crew = cast?.crew ?? []}
+			{const crew = $derived(cast?.crew ?? [])}
 			<FactGrid
 				text={e.description}
 				facts={facts(

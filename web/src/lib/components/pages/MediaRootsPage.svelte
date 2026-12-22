@@ -483,13 +483,17 @@
       <div class="directory-grid">
         {#each roots as root (root.id)}
           <button
-            class="directory-card"
-            class:selected={selectedId === root.id}
-            class:disabled={!root.enabled}
-            class:type-tv={root.media_type === 'tv'}
-            class:type-movie={root.media_type === 'movie'}
-            class:type-book={root.media_type === 'book' || root.media_type === 'audiobook'}
-            class:type-sport={root.media_type === 'sport'}
+            class={[
+              'directory-card',
+              {
+                selected: selectedId === root.id,
+                disabled: !root.enabled,
+                'type-tv': root.media_type === 'tv',
+                'type-movie': root.media_type === 'movie',
+                'type-book': root.media_type === 'book' || root.media_type === 'audiobook',
+                'type-sport': root.media_type === 'sport'
+              }
+            ]}
             type="button"
             onclick={() => {
               if (window.matchMedia('(max-width: 768px)').matches) {
@@ -503,14 +507,18 @@
           >
             <div class="dir-header">
               <span
-                class="dir-icon"
-                class:tv={root.media_type === 'tv'}
-                class:movie={root.media_type === 'movie'}
-                class:book={root.media_type === 'book' || root.media_type === 'audiobook'}
-                class:sport={root.media_type === 'sport'}
+                class={[
+                  'dir-icon',
+                  {
+                    tv: root.media_type === 'tv',
+                    movie: root.media_type === 'movie',
+                    book: root.media_type === 'book' || root.media_type === 'audiobook',
+                    sport: root.media_type === 'sport'
+                  }
+                ]}
               >
-                <span class="material-icons-outlined"
-                  >{root.media_type === 'tv'
+                <span class="material-icons-outlined">
+                  {root.media_type === 'tv'
                     ? 'tv'
                     : root.media_type === 'book'
                       ? 'menu_book'
@@ -518,8 +526,8 @@
                         ? 'headphones'
                         : root.media_type === 'sport'
                           ? 'sports_soccer'
-                          : 'movie'}</span
-                >
+                          : 'movie'}
+                </span>
               </span>
               <span class="dir-name">{root.name}</span>
               <IconChip chip={mediaTypeChip(root.media_type)} />
@@ -603,23 +611,21 @@
         <button class="btn alt btn-small" type="button" onclick={() => (viewMode = 'detail')}>
           Back
         </button>
-        <span class="files-title"
-          >Files in {selectedRoot.name} <span class="files-path">{selectedRoot.path}</span></span
-        >
+        <span class="files-title">
+          Files in {selectedRoot.name} <span class="files-path">{selectedRoot.path}</span>
+        </span>
       </div>
       <div class="file-view-tabs">
         <button
           type="button"
-          class="file-view-tab"
-          class:active={fileViewMode === 'list'}
+          class={['file-view-tab', { active: fileViewMode === 'list' }]}
           onclick={() => (fileViewMode = 'list')}
         >
           List
         </button>
         <button
           type="button"
-          class="file-view-tab"
-          class:active={fileViewMode === 'entity'}
+          class={['file-view-tab', { active: fileViewMode === 'entity' }]}
           onclick={() => (fileViewMode = 'entity')}
         >
           By Entity
@@ -658,10 +664,10 @@
         <button class="btn alt btn-small" type="button" onclick={() => (viewMode = 'detail')}>
           Back
         </button>
-        <span class="files-title"
-          >Scan Results for {selectedRoot.name}
-          <span class="files-path">{selectedRoot.path}</span></span
-        >
+        <span class="files-title">
+          Scan Results for {selectedRoot.name}
+          <span class="files-path">{selectedRoot.path}</span>
+        </span>
       </div>
       <ScanResults rootId={selectedRoot.id} mediaType={selectedRoot.media_type} />
     {:else}
@@ -686,8 +692,10 @@
               class="btn btn-danger btn-small"
               type="button"
               onclick={handleDelete}
-              disabled={loading || saving}>Delete</button
+              disabled={loading || saving}
             >
+              Delete
+            </button>
             <button
               class="btn alt btn-small"
               type="button"
@@ -702,11 +710,13 @@
               class="btn alt btn-small"
               type="button"
               onclick={() => (editMode = false)}
-              disabled={saving}>Cancel</button
+              disabled={saving}
             >
-            <button class="btn btn-small" type="button" onclick={saveEdit} disabled={saving}
-              >{saving ? 'Saving...' : 'Save'}</button
-            >
+              Cancel
+            </button>
+            <button class="btn btn-small" type="button" onclick={saveEdit} disabled={saving}>
+              {saving ? 'Saving...' : 'Save'}
+            </button>
           </div>
         </div>
       {/if}

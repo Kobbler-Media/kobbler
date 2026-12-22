@@ -151,9 +151,9 @@
                   title="Want"
                   onclick={() => handleWant(credit)}
                 >
-                  <span class="material-icons-outlined" style="font-size: 14px;"
-                    >add_circle_outline</span
-                  >
+                  <span class="material-icons-outlined" style="font-size: 14px;">
+                    add_circle_outline
+                  </span>
                 </button>
                 <button
                   class="action-btn dismiss-btn"

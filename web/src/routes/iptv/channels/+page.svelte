@@ -241,8 +241,7 @@
     <div class="toolbar-left">
       <div class="view-controls">
         <button
-          class="view-tab"
-          class:active={activeGroupSlug === null}
+          class={['view-tab', { active: activeGroupSlug === null }]}
           type="button"
           onclick={() => handleGroupChange(null)}
         >
@@ -251,8 +250,7 @@
         {#each groups as group (group.id)}
           <div class="tab-wrapper">
             <button
-              class="view-tab"
-              class:active={activeGroupSlug === group.slug}
+              class={['view-tab', { active: activeGroupSlug === group.slug }]}
               type="button"
               onclick={() => handleGroupChange(group.slug)}
             >
@@ -262,8 +260,7 @@
               {/if}
             </button>
             <button
-              class="tab-fav"
-              class:active={favouriteGroupIds.includes(group.id)}
+              class={['tab-fav', { active: favouriteGroupIds.includes(group.id) }]}
               type="button"
               onclick={() =>
                 handleGroupFavouriteToggle(group.id, !favouriteGroupIds.includes(group.id))}
@@ -291,8 +288,7 @@
 
     <div class="toolbar-right">
       <button
-        class="lang-pill"
-        class:active={showAllLanguages}
+        class={['lang-pill', { active: showAllLanguages }]}
         type="button"
         onclick={handleLanguageToggle}
       >

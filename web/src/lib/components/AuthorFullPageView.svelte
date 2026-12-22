@@ -228,10 +228,11 @@
         <div class="label">Series & Books</div>
         <div class="series-sections">
           {#each groupedBooks() as group (group.seriesId || 'standalone')}
-            {@const isCollapsed = collapsedSeries.has(group.seriesId)}
-            {@const groupProgressPercent =
-              group.totalCount > 0 ? Math.round((group.ownedCount / group.totalCount) * 100) : 0}
-            <div class="series-section" class:collapsed={isCollapsed}>
+            {const isCollapsed = $derived(collapsedSeries.has(group.seriesId))}
+            {const groupProgressPercent = $derived(
+              group.totalCount > 0 ? Math.round((group.ownedCount / group.totalCount) * 100) : 0
+            )}
+            <div class={['series-section', { collapsed: isCollapsed }]}>
               <div
                 class="series-section-header"
                 role="button"
@@ -268,25 +269,24 @@
                         onSeriesClick(group.seriesId!);
                       }}
                     >
-                      <span class="material-icons-outlined" style="font-size: 16px;"
-                        >open_in_new</span
-                      >
+                      <span class="material-icons-outlined" style="font-size: 16px;">
+                        open_in_new
+                      </span>
                     </button>
                   {/if}
                   <span class="series-section-toggle">
-                    <span class="material-icons-outlined"
-                      >{isCollapsed ? 'expand_more' : 'expand_less'}</span
-                    >
+                    <span class="material-icons-outlined">
+                      {isCollapsed ? 'expand_more' : 'expand_less'}
+                    </span>
                   </span>
                 </span>
               </div>
               {#if !isCollapsed}
                 <div class="book-list">
                   {#each group.books as book (book.id)}
-                    {@const status = getStatusBadge(book)}
+                    {const status = $derived(getStatusBadge(book))}
                     <div
-                      class="book-list-item"
-                      class:not-owned={book.is_in_library === false}
+                      class={['book-list-item', { 'not-owned': book.is_in_library === false }]}
                       role="button"
                       tabindex="0"
                       onclick={() => onBookClick?.(book)}
@@ -313,9 +313,11 @@
                           />
                         </div>
                       </div>
-                      <span class="status-pill {status.class}" class:pulse={isActive(status.class)}
-                        >{status.text}</span
+                      <span
+                        class={['status-pill', status.class, { pulse: isActive(status.class) }]}
                       >
+                        {status.text}
+                      </span>
                       {#if book.is_in_library === false && (canWant(status.class) || canSkip(status.class))}
                         <div class="action-btns">
                           {#if canWant(status.class)}
@@ -414,12 +416,11 @@
         {#if authState.canManageContent}
           <div class="auto-want-row">
             <span class="auto-want-label">Want this author's books</span>
-            <div class="segmented-toggle" class:disabled={updatingAutoWant}>
+            <div class={['segmented-toggle', { disabled: updatingAutoWant }]}>
               {#each AUTHOR_WANT_OPTIONS as mode (mode.value)}
                 <button
                   type="button"
-                  class="segment"
-                  class:active={effectiveAutoWantMode === mode.value}
+                  class={['segment', { active: effectiveAutoWantMode === mode.value }]}
                   disabled={updatingAutoWant}
                   onclick={() => handleAutoWantModeChange(mode.value)}
                 >

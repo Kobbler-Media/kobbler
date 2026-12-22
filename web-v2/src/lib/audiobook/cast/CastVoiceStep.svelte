@@ -58,7 +58,7 @@
 	}
 </script>
 
-<div class="voice" class:approved>
+<div class={['voice', { approved }]}>
 	<div class="head">
 		<h3>{voiceTitle(voice)}</h3>
 		{#if approved}<span class="pill ok"><Check size={14} /> Approved</span>{/if}

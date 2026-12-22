@@ -52,17 +52,15 @@
 			<Check size={14} strokeWidth={3} aria-hidden="true" /><span class="sr-only">{e.label}</span>
 			{e.copy || e.label}
 		</span>{/if}
-	{#if e.description}<span class="desc" class:open>{e.description}</span>{/if}
+	{#if e.description}<span class={['desc', { open }]}>{e.description}</span>{/if}
 {/snippet}
 
 <li
-	class="row"
-	class:selectable={!!onselect}
-	class:away={!here}
-	class:streams={e.state === 'stream'}
-	class:selected
-	class:selecting
-	use:longpress={hold}
+	class={[
+		'row',
+		{ selectable: !!onselect, away: !here, streams: e.state === 'stream', selected, selecting }
+	]}
+	{@attach longpress(hold)}
 >
 	{#if onselect}
 		<SelectDot checked={selected} active={selecting} label={e.heading} ontoggle={onselect} />

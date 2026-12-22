@@ -56,7 +56,7 @@
 
 {#snippet rows(season: number, episodes: DiscoverEpisode[])}
   {#each episodes as ep (ep.episode_number)}
-    {@const ref = { season, episode: ep.episode_number }}
+    {const ref = $derived({ season, episode: ep.episode_number })}
     <DiscoverEpisodeRow
       episode={ep}
       {canStream}
@@ -73,7 +73,7 @@
 {:else}
   <div class="seasons-list">
     {#each ordered as season (season.season_number)}
-      {@const n = season.season_number}
+      {const n = $derived(season.season_number)}
       <SeasonAccordionShell
         label={label(season)}
         expanded={expanded.has(n)}
@@ -83,7 +83,7 @@
           {#if season.episode_count}<span>{season.episode_count} episodes</span>{/if}
         {/snippet}
         {#if loader.episodes.has(n)}
-          {@const episodes = loader.episodes.get(n) ?? []}
+          {const episodes = $derived(loader.episodes.get(n) ?? [])}
           {#if episodes.length === 0}
             <div class="empty">No episodes found</div>
           {:else}

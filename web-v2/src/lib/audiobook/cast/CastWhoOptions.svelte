@@ -18,16 +18,14 @@
 	{#each options as o (o.key)}
 		<button
 			type="button"
-			class="opt"
-			class:best={o.best}
-			class:on={current !== undefined && current === o.character_id}
+			class={['opt', { best: o.best, on: current !== undefined && current === o.character_id }]}
 			aria-pressed={current !== undefined ? current === o.character_id : undefined}
 			aria-keyshortcuts={keys ? o.key : undefined}
 			{disabled}
 			onclick={() => onPick(o)}
 		>
 			{#if keys}<span class="key" aria-hidden="true">{o.key}</span>{/if}
-			<span class="dot" class:none={o.hue === null} style:--hue={o.hue}></span>
+			<span class={['dot', { none: o.hue === null }]} style:--hue={o.hue}></span>
 			<span class="text">
 				<span class="name">{o.name}</span>
 				{#if o.reason}<span class="why">{o.reason}</span>{/if}

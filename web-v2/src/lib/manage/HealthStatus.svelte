@@ -61,7 +61,7 @@
 			<StatusPill label="Can't check" tone="bad" />
 			<p class="err">{search.error}</p>
 		{:else}
-			{@const s = search.value}
+			{const s = $derived(search.value)}
 			<StatusPill
 				label={s.connected ? 'Connected' : 'Not connected'}
 				tone={s.connected ? 'ok' : 'bad'}
@@ -70,7 +70,7 @@
 			{#if s.error}<p class="err">{s.error}</p>{/if}
 			<dl>
 				{#each COUNTS as [k, label] (k)}
-					{@const n = s[k]}{#if typeof n === 'number'}<dt>{label}</dt>
+					{const n = $derived(s[k])}{#if typeof n === 'number'}<dt>{label}</dt>
 						<dd>{n.toLocaleString()}</dd>{/if}
 				{/each}
 			</dl>
@@ -78,7 +78,7 @@
 	</ManageCard>
 
 	<ManageCard title="Jobs">
-		{@const tone = jobs.failed ? 'bad' : jobs.running ? 'busy' : 'ok'}
+		{const tone = $derived(jobs.failed ? 'bad' : jobs.running ? 'busy' : 'ok')}
 		<StatusPill
 			label={jobs.failed
 				? `${jobs.failed} failed`
@@ -109,7 +109,7 @@
 			<StatusPill label="Can't check" tone="bad" />
 			<p class="err">{nas.error}</p>
 		{:else}
-			{@const p = healthPill(nas.value.status)}
+			{const p = $derived(healthPill(nas.value.status))}
 			<StatusPill label={p.label} tone={p.tone} />
 			<p class="muted">
 				{nas.value.reconnects_last_hour} reconnect{nas.value.reconnects_last_hour === 1 ? '' : 's'} in
@@ -124,7 +124,7 @@
 			<StatusPill label="Can't check" tone="bad" />
 			<p class="err">{vision.error}</p>
 		{:else}
-			{@const p = healthPill(vision.value.status)}
+			{const p = $derived(healthPill(vision.value.status))}
 			<StatusPill label={p.label} tone={p.tone} />
 			<p class="muted">
 				{vision.value.ok} of {vision.value.attempted} recent checks worked{vision.value.failed
@@ -141,7 +141,7 @@
 			<StatusPill label="Can't check" tone="bad" />
 			<p class="err">{chat.error}</p>
 		{:else}
-			{@const c = chat.value}
+			{const c = $derived(chat.value)}
 			<StatusPill
 				label={c.enabled ? 'On' : c.configured ? 'Off' : 'Not set up'}
 				tone={c.enabled ? 'ok' : 'quiet'}
@@ -153,7 +153,7 @@
 	</ManageCard>
 
 	{#if dev.ok && dev.value?.dev_mode}
-		{@const d = dev.value}
+		{const d = $derived(dev.value)}
 		<ManageCard title="Dev snapshot">
 			<StatusPill label={d.exists ? 'Saved' : 'None saved'} tone={d.exists ? 'ok' : 'quiet'} />
 			<p class="muted">

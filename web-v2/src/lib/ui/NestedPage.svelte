@@ -32,7 +32,7 @@
 	</div>
 	{#if actions}<div class="actions">{@render actions()}</div>{/if}
 </header>
-<div class:card={!plain}>
+<div class={{ card: !plain }}>
 	{@render children()}
 	{#if footer}<footer>{@render footer()}</footer>{/if}
 </div>

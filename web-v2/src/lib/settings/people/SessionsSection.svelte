@@ -33,7 +33,7 @@
 		<p class="empty-row">Nobody is signed in.</p>
 	{/if}
 	{#each groups as g (g.userId)}
-		{@const all = expanded[g.userId]}
+		{const all = $derived(expanded[g.userId])}
 		<div class="group">
 			<h3>{g.name} <span class="count">{g.sessions.length}</span></h3>
 			{#each all ? g.sessions : g.sessions.slice(0, SHOWN) as s (s.id)}
@@ -60,7 +60,7 @@
 </TopicPage>
 
 {#if revoking}
-	{@const s = revoking}
+	{const s = $derived(revoking)}
 	<Confirm
 		title={s.is_current ? 'Sign out of this browser?' : `Sign out ${sessionTitle(s)}?`}
 		message={s.is_current

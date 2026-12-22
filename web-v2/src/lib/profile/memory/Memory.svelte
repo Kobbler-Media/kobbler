@@ -93,7 +93,7 @@
 {#if adding}<FactDialog onClose={() => (adding = false)} />{/if}
 {#if editing}<FactDialog fact={editing} onClose={() => (editing = undefined)} />{/if}
 {#if deleting}
-	{@const d = deleting}
+	{const d = $derived(deleting)}
 	<Confirm
 		title="Forget this?"
 		message="“{d.value}” is removed from what the assistant remembers."

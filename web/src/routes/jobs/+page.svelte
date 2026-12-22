@@ -201,11 +201,10 @@
 </script>
 
 {#snippet jobRow({ job }: { job: Job })}
-  {@const entRoute = entityRoute(job.entity_type, job.entity_id)}
-  {@const resultSummary = job.result ? formatResultSummary(job.result) : null}
+  {const entRoute = $derived(entityRoute(job.entity_type, job.entity_id))}
+  {const resultSummary = $derived(job.result ? formatResultSummary(job.result) : null)}
   <div
-    class="job-row"
-    class:expanded={expandedJobId === job.id}
+    class={['job-row', { expanded: expandedJobId === job.id }]}
     onclick={() => toggleJobExpanded(job.id)}
     onkeydown={(e) => e.key === 'Enter' && toggleJobExpanded(job.id)}
     tabindex="0"
@@ -361,21 +360,22 @@
           {#if group.jobs.length === 1}
             {@render jobRow({ job: group.jobs[0] })}
           {:else}
-            {@const expanded = expandedGroups.has(group.key)}
-            {@const anyActive = group.jobs.some(
-              (j) => j.status === 'running' || j.status === 'pending'
+            {const expanded = $derived(expandedGroups.has(group.key))}
+            {const anyActive = $derived(
+              group.jobs.some((j) => j.status === 'running' || j.status === 'pending')
             )}
-            {@const anyFailed = group.jobs.some((j) => j.status === 'failed')}
-            {@const groupStatus = anyActive
-              ? 'running'
-              : anyFailed
-                ? 'failed'
-                : group.jobs.every((j) => j.status === 'completed' || j.status === 'failed')
-                  ? 'completed'
-                  : 'pending'}
+            {const anyFailed = $derived(group.jobs.some((j) => j.status === 'failed'))}
+            {const groupStatus = $derived(
+              anyActive
+                ? 'running'
+                : anyFailed
+                  ? 'failed'
+                  : group.jobs.every((j) => j.status === 'completed' || j.status === 'failed')
+                    ? 'completed'
+                    : 'pending'
+            )}
             <div
-              class="job-row group-row"
-              class:expanded
+              class={['job-row group-row', { expanded }]}
               onclick={() => toggleGroup(group.key)}
               onkeydown={(e) => e.key === 'Enter' && toggleGroup(group.key)}
               tabindex="0"

@@ -52,7 +52,7 @@
 		<p class="empty-row">No tokens yet.</p>
 	{/if}
 	{#each sorted as t (t.id)}
-		<div class="row" class:revoked={t.revoked}>
+		<div class={['row', { revoked: t.revoked }]}>
 			<div class="text">
 				<span class="label">{tokenTitle(t)}</span>
 				<span class="help">{tokenMeta(t)}</span>
@@ -83,7 +83,7 @@
 	<TokenDialog onClose={() => (creating = false)} />
 {/if}
 {#if renaming}
-	{@const t = renaming}
+	{const t = $derived(renaming)}
 	<NameDialog
 		title="Rename token"
 		label="Name"
@@ -94,7 +94,7 @@
 	/>
 {/if}
 {#if revoking}
-	{@const t = revoking}
+	{const t = $derived(revoking)}
 	<Confirm
 		title="Revoke {tokenTitle(t)}?"
 		message="Anything using this token can no longer send files to kobbler. This cannot be undone; make a new token instead."
@@ -104,7 +104,7 @@
 	/>
 {/if}
 {#if deleting}
-	{@const t = deleting}
+	{const t = $derived(deleting)}
 	<Confirm
 		title="Delete {tokenTitle(t)}?"
 		message="It no longer works, so this only removes it from the list."

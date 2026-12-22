@@ -126,8 +126,8 @@
 </script>
 
 {#snippet jobRow({ job }: { job: Job })}
-  {@const progress = formatJobProgress(job)}
-  {@const hasDesc = jobHasDescription(job)}
+  {const progress = $derived(formatJobProgress(job))}
+  {const hasDesc = $derived(jobHasDescription(job))}
   <button class="job-item" type="button" onclick={() => handleJobClick(job)}>
     {#if job.display?.image_url}
       <img class="job-thumb" src={job.display.image_url} alt="" loading="lazy" />
@@ -138,7 +138,7 @@
           width="14"
           height="14"
           fill="currentColor"
-          class:spinning={job.status === 'running'}
+          class={{ spinning: job.status === 'running' }}
         >
           <path d={getStatusIcon(job.status)}></path>
         </svg>
@@ -175,11 +175,10 @@
 
 <div class="jobs-indicator" bind:this={dropdownRef}>
   <button
-    class="jobs-btn"
+    class={['jobs-btn', { 'has-running': jobsState.runningCount > 0 }]}
     type="button"
     aria-label="Jobs"
     onclick={toggleDropdown}
-    class:has-running={jobsState.runningCount > 0}
   >
     {#if jobsState.runningCount > 0}
       <svg class="spinner" viewBox="0 0 24 24" width="14" height="14" fill="currentColor">
@@ -212,11 +211,11 @@
             {#if group.jobs.length === 1}
               {@render jobRow({ job: group.jobs[0] })}
             {:else}
-              {@const expanded = expandedGroups.has(group.key)}
-              {@const anyActive = group.jobs.some(
-                (j) => j.status === 'running' || j.status === 'pending'
+              {const expanded = $derived(expandedGroups.has(group.key))}
+              {const anyActive = $derived(
+                group.jobs.some((j) => j.status === 'running' || j.status === 'pending')
               )}
-              {@const anyFailed = group.jobs.some((j) => j.status === 'failed')}
+              {const anyFailed = $derived(group.jobs.some((j) => j.status === 'failed'))}
               <button
                 class="job-item group-summary"
                 type="button"
@@ -235,7 +234,7 @@
                     width="14"
                     height="14"
                     fill="currentColor"
-                    class:spinning={anyActive}
+                    class={{ spinning: anyActive }}
                   >
                     <path
                       d={getStatusIcon(anyActive ? 'running' : anyFailed ? 'failed' : 'completed')}

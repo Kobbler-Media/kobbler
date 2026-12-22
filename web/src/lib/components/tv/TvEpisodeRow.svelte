@@ -67,9 +67,7 @@
 {/snippet}
 
 <div
-  class="episode-row"
-  class:has-file={episode.is_in_library}
-  class:selected={selectable && selected}
+  class={['episode-row', { 'has-file': episode.is_in_library, selected: selectable && selected }]}
 >
   {#if selectable}
     <label class="episode-select">
@@ -111,7 +109,7 @@
     <span class="status-indicator {fileStatus}" title={statusLabel}></span>
   </div>
 
-  <div class="episode-actions" class:hidden={selectable}>
+  <div class={['episode-actions', { hidden: selectable }]}>
     {#if onPlay && episode.is_in_library}
       <button class="action-btn play-btn" type="button" title="Play" onclick={onPlay}>
         <span class="material-icons-outlined" style="font-size: 16px;">play_arrow</span>
@@ -131,15 +129,14 @@
 
     {#if episode.is_in_library || episode.watched}
       <button
-        class="action-btn watch-btn"
-        class:watched={isWatched}
+        class={['action-btn watch-btn', { watched: isWatched }]}
         type="button"
         title={isWatched ? 'Mark as unwatched' : 'Mark as watched'}
         onclick={onWatchToggle}
       >
-        <span class="material-icons-outlined" style="font-size: 16px;"
-          >{isWatched ? 'visibility' : 'visibility_off'}</span
-        >
+        <span class="material-icons-outlined" style="font-size: 16px;">
+          {isWatched ? 'visibility' : 'visibility_off'}
+        </span>
       </button>
     {/if}
 
@@ -155,8 +152,9 @@
           title="Remove from wanted"
           onclick={onUnwant}
         >
-          <span class="material-icons-outlined" style="font-size: 16px;">remove_circle_outline</span
-          >
+          <span class="material-icons-outlined" style="font-size: 16px;">
+            remove_circle_outline
+          </span>
         </button>
       {:else if !episode.is_in_library}
         <button class="action-btn want-btn" type="button" title="Want this {noun}" onclick={onWant}>

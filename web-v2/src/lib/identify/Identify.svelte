@@ -179,7 +179,7 @@
 						type="button"
 						role="radio"
 						aria-checked={src === s.primary}
-						class:on={src === s.primary}
+						class={{ on: src === s.primary }}
 						onclick={() => (pick = { ...pick, detailsFrom: src.provider })}
 					>
 						{label(src.provider)}
@@ -220,11 +220,10 @@
 			{#if providers.length > 1}
 				<div class="chips" role="group" aria-label="Sources">
 					{#each providers as p (p.id)}
-						{@const on = !off.includes(p.id)}
+						{const on = $derived(!off.includes(p.id))}
 						<button
 							type="button"
-							class="chip"
-							class:on
+							class={['chip', { on }]}
 							aria-pressed={on}
 							onclick={() =>
 								refilter(
@@ -247,7 +246,7 @@
 						type="button"
 						role="radio"
 						aria-checked={type === null}
-						class:on={type === null}
+						class={{ on: type === null }}
 						onclick={() => refilter(() => (type = null))}
 					>
 						Any
@@ -257,7 +256,7 @@
 							type="button"
 							role="radio"
 							aria-checked={type === k}
-							class:on={type === k}
+							class={{ on: type === k }}
 							onclick={() => refilter(() => (type = k))}
 						>
 							{KIND_LABEL[k]}s
@@ -293,10 +292,10 @@
 				</p>
 			{/if}
 			{#each shown as r (resultKey(r))}
-				{@const key = resultKey(r)}
-				{@const on = pick.picks.includes(key)}
-				{@const kept = keptSources(r, pick).map((s) => s.provider)}
-				<article class="card" class:on>
+				{const key = $derived(resultKey(r))}
+				{const on = $derived(pick.picks.includes(key))}
+				{const kept = $derived(keptSources(r, pick).map((s) => s.provider))}
+				<article class={['card', { on }]}>
 					<button
 						type="button"
 						class="check-hit"
@@ -304,7 +303,7 @@
 						aria-label="Pick {r.title}, {r.year ?? 'no year'}"
 						onclick={() => (pick = toggle(pick, key))}
 					>
-						<span class="box-mark" class:on>
+						<span class={['box-mark', { on }]}>
 							{#if on}<Check size={14} strokeWidth={3.2} aria-hidden="true" />{/if}
 						</span>
 					</button>
@@ -330,11 +329,10 @@
 						<div class="chips on-line">
 							<span class="muted small">On</span>
 							{#each r.sources as s (s.provider + s.provider_id)}
-								{@const k = on && kept.includes(s.provider)}
+								{const k = $derived(on && kept.includes(s.provider))}
 								<button
 									type="button"
-									class="chip"
-									class:on={k}
+									class={['chip', { on: k }]}
 									aria-pressed={k}
 									disabled={!on}
 									title={on

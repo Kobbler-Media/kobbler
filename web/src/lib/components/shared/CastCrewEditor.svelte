@@ -131,9 +131,10 @@
     </div>
     {#each cast as member, i (i)}
       <div
-        class="member-row cast-row"
-        class:dragging={dragIndex === i}
-        class:drop-target={dropIndex === i && dragIndex !== i}
+        class={[
+          'member-row cast-row',
+          { dragging: dragIndex === i, 'drop-target': dropIndex === i && dragIndex !== i }
+        ]}
         draggable="true"
         ondragstart={() => handleDragStart(i)}
         ondragover={(e) => handleDragOver(e, i)}

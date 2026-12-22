@@ -111,8 +111,7 @@
         <div class="program-row">
           {#each programsByChannel().get(channel.id) ?? [] as program (program.id)}
             <button
-              class="program-cell"
-              class:current={isCurrent(program)}
+              class={['program-cell', { current: isCurrent(program) }]}
               type="button"
               style={programStyle(program)}
               title="{program.title} ({formatSlotTime(

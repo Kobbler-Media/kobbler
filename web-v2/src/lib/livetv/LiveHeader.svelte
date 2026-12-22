@@ -49,7 +49,7 @@
 	]);
 </script>
 
-<header class="live-head" class:sectioned={!!section}>
+<header class={['live-head', { sectioned: !!section }]}>
 	<h1 class="sr-only">{title}</h1>
 	{#if section}
 		<a class="icon-btn back" href={back} aria-label="Back to Live TV">
@@ -71,7 +71,7 @@
 		{#each tabs as t (t.id)}
 			<a
 				href={t.href}
-				class:on={t.id === current}
+				class={{ on: t.id === current }}
 				aria-current={t.id === current ? 'page' : undefined}
 			>
 				{t.label}

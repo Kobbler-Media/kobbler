@@ -363,7 +363,7 @@
 {/if}
 
 {#if pending && pendingText}
-	{@const p = pending}
+	{const p = $derived(pending)}
 	<Confirm
 		{...pendingText}
 		onCancel={() => (pending = null)}

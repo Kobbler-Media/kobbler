@@ -46,7 +46,7 @@
 			</li>
 		{/if}
 		{#each found.slice(0, shown) as g (g.id)}
-			<li class:pinned={g.pinned}>
+			<li class={{ pinned: g.pinned }}>
 				<button class="pick" aria-pressed={current === g.value} onclick={() => onpick(g.value)}>
 					<span class="label">{g.label}</span>
 					<span class="count">{g.count.toLocaleString('en-GB')}</span>

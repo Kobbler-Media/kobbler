@@ -9,7 +9,7 @@
 
 <span class="dots" aria-label="{filled} of {total} confidence">
   {#each Array.from({ length: total }, (_, i) => i) as i (i)}
-    <span class="dot" class:on={i < filled}></span>
+    <span class={['dot', { on: i < filled }]}></span>
   {/each}
 </span>
 

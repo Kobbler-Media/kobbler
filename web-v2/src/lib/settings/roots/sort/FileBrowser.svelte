@@ -375,7 +375,7 @@
 		<WindowedList bind:this={list} items={lines}>
 			{#snippet line(l)}
 				{#if l.type === 'group'}
-					{@const g = l.group}
+					{const g = $derived(l.group)}
 					<GroupLine
 						id={l.id}
 						group={g}
@@ -392,7 +392,7 @@
 						onkeep={() => ignore(g.all.filter((r) => r !== better(g.all) && r.kind !== 'added'))}
 					/>
 				{:else}
-					{@const r = l.row}
+					{const r = $derived(l.row)}
 					<FileLine
 						id={l.id}
 						row={r}
@@ -552,7 +552,7 @@
 		}}
 	/>
 {:else if moving}
-	{@const files = moving}
+	{const files = $derived(moving)}
 	<MoveDialog
 		count={files.length}
 		rootPath={root.path}
@@ -577,7 +577,7 @@
 {/if}
 
 {#if deleting}
-	{@const files = deleting}
+	{const files = $derived(deleting)}
 	<Confirm
 		title="Delete {plural(files.length, 'file')} from disk?"
 		message="{files

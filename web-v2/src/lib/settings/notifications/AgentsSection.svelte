@@ -89,7 +89,7 @@
 				<button role="menuitem" class="danger" onclick={() => (deleting = a)}>Delete…</button>
 			</RowMenu>
 		</SettingRow>
-		{#if results[a.id]}<p class="result" class:bad={!results[a.id].ok} role="status">
+		{#if results[a.id]}<p class={['result', { bad: !results[a.id].ok }]} role="status">
 				{results[a.id].text}
 			</p>{/if}
 	{:else}
@@ -102,7 +102,7 @@
 {#if adding}<AgentDialog {types} onClose={() => (adding = false)} />{/if}
 {#if editing}<AgentDialog {types} agent={editing} onClose={() => (editing = undefined)} />{/if}
 {#if deleting}
-	{@const d = deleting}
+	{const d = $derived(deleting)}
 	<Confirm
 		title="Delete {d.name}?"
 		message="Kobbler stops sending to it straight away. Its settings, including any keys, are removed."

@@ -79,9 +79,7 @@
       {#each statusIcons as { key, icon, label } (key)}
         <button
           type="button"
-          class="status-btn"
-          class:active={status === key}
-          class:editable
+          class={['status-btn', { active: status === key, editable }]}
           onclick={() => handleStatusClick(key)}
           title={label}
           disabled={!editable}
@@ -94,8 +92,7 @@
 
     <button
       type="button"
-      class="progress-bar-wrapper"
-      class:clickable={editable}
+      class={['progress-bar-wrapper', { clickable: editable }]}
       onclick={handleProgressClick}
       title={editable ? 'Click to adjust progress' : undefined}
       disabled={!editable}
@@ -107,9 +104,9 @@
           style="width: {progressPercent !== null ? Math.min(100, progressPercent) : 0}%"
         ></div>
       </div>
-      <span class="progress-text"
-        >{progressPercent !== null ? Math.round(progressPercent) : 0}%</span
-      >
+      <span class="progress-text">
+        {progressPercent !== null ? Math.round(progressPercent) : 0}%
+      </span>
     </button>
   </div>
 

@@ -48,7 +48,7 @@
 	const manageable = $derived(auth.canManage && (removable || adBreaksEditable));
 </script>
 
-<article class="row" class:failed={rec.status === 'failed'}>
+<article class={['row', { failed: rec.status === 'failed' }]}>
 	<svelte:element
 		this={rec.playable ? 'a' : 'div'}
 		class="thumb"

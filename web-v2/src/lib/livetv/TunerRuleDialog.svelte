@@ -275,7 +275,7 @@
 						<li>
 							<strong>{cl.label}</strong>
 							{#each cl.members as m (m.guide_id)}
-								<span class="member" class:skip={m.action === 'skip'}>
+								<span class={['member', { skip: m.action === 'skip' }]}>
 									{dayLabel(m.start_time)}
 									{clock(m.start_time)} on {m.channel_name}{m.action === 'skip' && m.reason
 										? `, skipped: ${m.reason}`

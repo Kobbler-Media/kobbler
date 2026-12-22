@@ -1186,9 +1186,9 @@
         {/if}
         <div style="flex: 1;"></div>
 
-        <button class="btn-sec" type="button" onclick={handleEditCancel} disabled={loading}
-          >Cancel</button
-        >
+        <button class="btn-sec" type="button" onclick={handleEditCancel} disabled={loading}>
+          Cancel
+        </button>
 
         <button
           class="btn-primary"
@@ -1478,8 +1478,7 @@
           allowCustom
         />
         <button
-          class="btn"
-          class:alt={!isNewShelf()}
+          class={['btn', { alt: !isNewShelf() }]}
           type="button"
           onclick={handleAddToShelf}
           disabled={loading || !shelfTargetId}

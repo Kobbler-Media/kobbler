@@ -108,7 +108,7 @@
 	{#if chat.pending_pairings.length}
 		<h3 class="sub">Waiting for approval</h3>
 		{#each chat.pending_pairings as p (p.id)}
-			{@const left = pairingTimeLeft(p)}
+			{const left = $derived(pairingTimeLeft(p))}
 			<SettingRow
 				label="{p.display_name || p.external_id} sent code {p.code}"
 				help={[service(p.transport), left ?? 'expired', p.external_id, p.space ?? '']
@@ -127,7 +127,7 @@
 	{/if}
 
 	{#each chat.identities as i (i.id)}
-		{@const st = identityStatus(i)}
+		{const st = $derived(identityStatus(i))}
 		<SettingRow label={identityLabel(i)} help={sub(i)}>
 			<StatusPill label={st.label} tone={st.tone} />
 			<RowMenu label="More for {identityLabel(i)}">
@@ -177,7 +177,7 @@
 		onClose={() => (approving = undefined)}
 	/>{/if}
 {#if removing}
-	{@const r = removing}
+	{const r = $derived(removing)}
 	<Confirm
 		title="Remove {identityLabel(r)}?"
 		message="They will no longer be able to talk to the assistant from {service(

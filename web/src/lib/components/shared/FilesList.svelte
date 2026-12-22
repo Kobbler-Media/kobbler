@@ -48,8 +48,8 @@
   <UpgradeStatusBadge {upgradeUntil} />
   <div class="files-list">
     {#each files as file (file.id)}
-      {@const isDeleting = deletingFileId === file.id}
-      {@const isStarting = startingPlaybackFileId === file.id}
+      {const isDeleting = $derived(deletingFileId === file.id)}
+      {const isStarting = $derived(startingPlaybackFileId === file.id)}
       <div class="file-item">
         <div class="file-info">
           <span class="file-name" title={file.file_path}>{file.file_path.split('/').pop()}</span>

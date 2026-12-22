@@ -112,17 +112,17 @@
   {:else}
     <div class="group-grid">
       {#each groups as group (group.key)}
-        {@const busy = ignoringGroup === group.key}
-        <div class="group-card" class:busy>
+        {const busy = $derived(ignoringGroup === group.key)}
+        <div class={['group-card', { busy }]}>
           <div class="group-header">
             <h4 class="group-title">{group.title}</h4>
             <div class="group-meta">
               {#if group.year}
                 <span class="year">{group.year}</span>
               {/if}
-              <span class="file-count"
-                >{group.files.length} file{group.files.length !== 1 ? 's' : ''}</span
-              >
+              <span class="file-count">
+                {group.files.length} file{group.files.length !== 1 ? 's' : ''}
+              </span>
             </div>
           </div>
           <div class="group-actions">
@@ -130,14 +130,18 @@
               type="button"
               class="btn btn-add"
               disabled={busy}
-              onclick={() => handleAdd(group)}>Add to Library</button
+              onclick={() => handleAdd(group)}
             >
+              Add to Library
+            </button>
             <button
               type="button"
               class="btn btn-ignore"
               disabled={busy}
-              onclick={() => handleIgnoreGroup(group)}>{busy ? 'Ignoring...' : 'Ignore'}</button
+              onclick={() => handleIgnoreGroup(group)}
             >
+              {busy ? 'Ignoring...' : 'Ignore'}
+            </button>
           </div>
         </div>
       {/each}

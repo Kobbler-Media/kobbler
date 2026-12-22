@@ -334,8 +334,10 @@
           type="button"
           class="btn btn-sec"
           onclick={() => (editing = false)}
-          disabled={saving}>Cancel</button
+          disabled={saving}
         >
+          Cancel
+        </button>
 
         <button type="button" class="btn btn-primary" onclick={saveEdit} disabled={saving}>
           <span class="material-icons-outlined">save</span>

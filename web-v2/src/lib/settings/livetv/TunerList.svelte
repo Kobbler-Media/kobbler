@@ -83,7 +83,7 @@
 {/each}
 
 {#if removing}
-	{@const t = removing}
+	{const t = $derived(removing)}
 	<Confirm
 		title="Remove {tunerName(t)}?"
 		message="Its channels leave the guide. You can add the tuner again later, but channel choices start over."
@@ -94,7 +94,7 @@
 {/if}
 
 {#if conflict}
-	{@const c = conflict}
+	{const c = $derived(conflict)}
 	<Confirm
 		title="Remove the tuner and its recordings?"
 		message={c.text}

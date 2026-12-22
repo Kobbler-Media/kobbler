@@ -50,8 +50,7 @@
 			</span>{/if}
 	</a>
 	<button
-		class="rec"
-		class:on={recording}
+		class={['rec', { on: recording }]}
 		disabled={busy || recording}
 		onclick={() => onrecord(item)}
 		aria-label={recording ? `${g.title} is set to record` : `Record ${g.title}`}

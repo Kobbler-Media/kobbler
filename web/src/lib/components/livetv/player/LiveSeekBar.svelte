@@ -58,7 +58,7 @@
 <div class="seek-row">
   <span class="edge-label">{startLabel}</span>
 
-  <div class="seek" class:scrubbing>
+  <div class={['seek', { scrubbing }]}>
     <div class="track">
       <div
         class="available"
@@ -83,7 +83,7 @@
     />
   </div>
 
-  <span class="badge" class:live={atLive}>{atLive ? 'LIVE' : 'BEHIND'}</span>
+  <span class={['badge', { live: atLive }]}>{atLive ? 'LIVE' : 'BEHIND'}</span>
   <span class="edge-label right">{endLabel}</span>
 </div>
 

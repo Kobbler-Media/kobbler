@@ -82,11 +82,11 @@
 	{/if}
 
 	{#each rows as row, i (row.key)}
-		<div class:later={i > 0} data-row={row.key}>
+		<div class={{ later: i > 0 }} data-row={row.key}>
 			<Rail title={row.title}>
 				{#each row.tiles as tile, n (tile.key)}
-					{@const target = targets.get(tile.key)}
-					{@const eager = i === 0 && n < 8}
+					{const target = $derived(targets.get(tile.key))}
+					{const eager = $derived(i === 0 && n < 8)}
 					{#if target}
 						<Hideable
 							label={hideLabel(target, tile.title)}

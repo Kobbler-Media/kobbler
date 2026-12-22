@@ -43,21 +43,18 @@
 <div class="spot" aria-hidden="true">
 	{#each layers as l (l.key)}
 		<div
-			class="layer"
-			class:still={l.still}
-			class:tall={l.tall}
+			class={['layer', { still: l.still, tall: l.tall }]}
 			style:--tint={l.art.tint ?? 'var(--bg)'}
 			onanimationend={() => settle(l.key)}
 		>
 			{#if l.art.img}<div
-					class="pic"
-					class:faint={l.art.faint}
+					class={['pic', { faint: l.art.faint }]}
 					{@attach picture(l.art.img)}
 				></div>{/if}
 			<div class="fade"></div>
 		</div>
 	{/each}
-	<div class="scrim" class:on={scrim}></div>
+	<div class={['scrim', { on: scrim }]}></div>
 </div>
 
 <style>

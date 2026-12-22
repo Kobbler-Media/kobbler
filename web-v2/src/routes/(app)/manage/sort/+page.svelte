@@ -38,7 +38,7 @@
 						Uploads, the Calibre plugin, downloads and full-cast renders
 					</span>
 				</span>
-				<span class="count" class:none={!data.sentIn}>
+				<span class={['count', { none: !data.sentIn }]}>
 					{data.sentIn ? `${data.sentIn} to sort` : 'All sorted'}
 				</span>
 				<ChevronRight size={18} aria-hidden="true" />
@@ -46,14 +46,14 @@
 		</li>
 		{#each data.folders as f (f.root.id)}
 			<li>
-				<a href={route('/manage/sort/[id]', { id: f.root.id })} class:off={!f.root.enabled}>
+				<a href={route('/manage/sort/[id]', { id: f.root.id })} class={{ off: !f.root.enabled }}>
 					<span class="text">
 						<strong>{f.root.name || f.root.path}</strong>
 						<span class="muted small">
 							{typeLabel(f.root.media_type)} · {f.root.path}
 						</span>
 					</span>
-					<span class="count" class:none={!f.count}>
+					<span class={['count', { none: !f.count }]}>
 						{f.count ? `${f.count} to sort` : 'All sorted'}
 					</span>
 					<ChevronRight size={18} aria-hidden="true" />

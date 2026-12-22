@@ -29,7 +29,7 @@
   };
 </script>
 
-<div class="genre-chips" class:small={size === 'small'}>
+<div class={['genre-chips', { small: size === 'small' }]}>
   {#each displayedGenres as genre, i (`${i}-${genre}`)}
     {#if clickable}
       <button

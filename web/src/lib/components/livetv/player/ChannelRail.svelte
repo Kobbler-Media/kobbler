@@ -78,16 +78,16 @@
   );
 </script>
 
-<aside class="panel" class:strip={layout === 'strip'} aria-label="Channels">
+<aside class={['panel', { strip: layout === 'strip' }]} aria-label="Channels">
   <div class="head">
     <div class="head-line">
       <span class="head-title">Channels</span>
       <span class="head-count">
         <MetaLine>
           {#if layout === 'strip'}<span>{facetLabel}</span>{/if}
-          <span
-            >{rows.length} of {totalCount}{#if layout === 'rail'}&nbsp;shown{/if}</span
-          >
+          <span>
+            {rows.length} of {totalCount}{#if layout === 'rail'}&nbsp;shown{/if}
+          </span>
         </MetaLine>
       </span>
       <span class="grow"></span>
@@ -116,13 +116,11 @@
 
   <div class="list">
     {#each rows as row (row.id)}
-      {@const active = row.id === activeChannelId}
-      {@const focused = row.id === focusedChannelId}
+      {const active = $derived(row.id === activeChannelId)}
+      {const focused = $derived(row.id === focusedChannelId)}
       <button
         type="button"
-        class="row"
-        class:active
-        class:focused
+        class={['row', { active, focused }]}
         data-channel-row={row.id}
         onclick={() => onPick(row.channel)}
       >
@@ -136,10 +134,9 @@
           <span class="body">
             <span class="name">{row.name}</span>
             <span class="now">{row.nowTitle}</span>
-            <span class="bar"
-              ><span class="bar-fill" style:width="{row.pct}%" style:background={row.tint}
-              ></span></span
-            >
+            <span class="bar">
+              <span class="bar-fill" style:width="{row.pct}%" style:background={row.tint}></span>
+            </span>
           </span>
           <span class="left">{row.leftLine}</span>
         {:else}
@@ -154,10 +151,9 @@
           </span>
           <span class="now strong">{row.nowTitle}</span>
           <span class="times">{row.times}</span>
-          <span class="bar"
-            ><span class="bar-fill" style:width="{row.pct}%" style:background={row.tint}
-            ></span></span
-          >
+          <span class="bar">
+            <span class="bar-fill" style:width="{row.pct}%" style:background={row.tint}></span>
+          </span>
         {/if}
       </button>
     {/each}

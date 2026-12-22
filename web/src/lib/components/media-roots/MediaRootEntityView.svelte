@@ -640,10 +640,10 @@
 </script>
 
 {#snippet bookGroup(group: EntityGroupSummary)}
-  {@const hasAction = needsAction(group)}
-  {@const isAdding = addingGroups.has(group.group_key)}
-  {@const isRematching = rematchingGroups.has(group.group_key)}
-  {@const isLoadingFiles = loadingGroups.has(group.group_key)}
+  {const hasAction = $derived(needsAction(group))}
+  {const isAdding = $derived(addingGroups.has(group.group_key))}
+  {const isRematching = $derived(rematchingGroups.has(group.group_key))}
+  {const isLoadingFiles = $derived(loadingGroups.has(group.group_key))}
   <details
     class="entity-group"
     ontoggle={(e) => {
@@ -651,7 +651,7 @@
       handleGroupToggle(group.group_key, det.open);
     }}
   >
-    <summary class="group-header" class:has-review={hasAction}>
+    <summary class={['group-header', { 'has-review': hasAction }]}>
       {#if group.cover_url || group.poster_url}
         <img class="group-poster" src={group.cover_url || group.poster_url} alt="" />
       {:else}
@@ -703,9 +703,9 @@
             <span class="provider-badge">{group.provider}</span>
           {/if}
           {#if group.confidence != null}
-            <span class="confidence" class:low={group.confidence < 0.7}
-              >{Math.round(group.confidence * 100)}%</span
-            >
+            <span class={['confidence', { low: group.confidence < 0.7 }]}>
+              {Math.round(group.confidence * 100)}%
+            </span>
           {/if}
         </span>
       </span>
@@ -780,11 +780,11 @@
         <div class="loading-files">Loading files...</div>
       {:else if (mediaType === 'tv' || mediaType === 'sport') && group.subgroups.length > 0}
         {#each group.subgroups as sub (sub.season)}
-          {@const seasonKey = `${group.group_key}:${sub.season}`}
-          {@const seasonFiles = expandedSeasons.get(seasonKey)}
-          {@const isLoadingSeason = loadingSeasons.has(seasonKey)}
-          {@const subIsAdding = addingGroups.has(seasonKey)}
-          {@const subIsRematching = rematchingGroups.has(seasonKey)}
+          {const seasonKey = $derived(`${group.group_key}:${sub.season}`)}
+          {const seasonFiles = $derived(expandedSeasons.get(seasonKey))}
+          {const isLoadingSeason = $derived(loadingSeasons.has(seasonKey))}
+          {const subIsAdding = $derived(addingGroups.has(seasonKey))}
+          {const subIsRematching = $derived(rematchingGroups.has(seasonKey))}
           <details
             class="subgroup"
             ontoggle={(e) => {
@@ -906,8 +906,8 @@
           </details>
         {/each}
       {:else}
-        {@const groupFiles = expandedFiles.get(group.group_key) ?? []}
-        {@const groupSelected = selectedFiles.get(group.group_key) ?? new Set()}
+        {const groupFiles = $derived(expandedFiles.get(group.group_key) ?? [])}
+        {const groupSelected = $derived(selectedFiles.get(group.group_key) ?? new Set())}
         {#if groupFiles.length > 0}
           <div class="selection-toolbar">
             <label class="select-all-label">
@@ -985,24 +985,21 @@
       <div class="entity-filters">
         <button
           type="button"
-          class="filter-tab"
-          class:active={statusFilter === 'all'}
+          class={['filter-tab', { active: statusFilter === 'all' }]}
           onclick={() => (statusFilter = 'all')}
         >
           All ({allGroupsUnfiltered.length})
         </button>
         <button
           type="button"
-          class="filter-tab"
-          class:active={statusFilter === 'needs_action'}
+          class={['filter-tab', { active: statusFilter === 'needs_action' }]}
           onclick={() => (statusFilter = 'needs_action')}
         >
           Needs Action ({needsActionCount})
         </button>
         <button
           type="button"
-          class="filter-tab"
-          class:active={statusFilter === 'added'}
+          class={['filter-tab', { active: statusFilter === 'added' }]}
           onclick={() => (statusFilter = 'added')}
         >
           Added ({addedOnlyCount})
@@ -1020,10 +1017,11 @@
     {/if}
     {#if seriesNested}
       {#each seriesNested.seriesGroups as series (series.seriesName)}
-        {@const seriesHasAction =
-          series.reviewCount > 0 || series.unmatchedCount > 0 || series.ambiguousCount > 0}
+        {const seriesHasAction = $derived(
+          series.reviewCount > 0 || series.unmatchedCount > 0 || series.ambiguousCount > 0
+        )}
         <details class="entity-group series-group">
-          <summary class="group-header" class:has-review={seriesHasAction}>
+          <summary class={['group-header', { 'has-review': seriesHasAction }]}>
             {#if series.coverUrl}
               <img class="group-poster" src={series.coverUrl} alt="" />
             {:else}
@@ -1142,10 +1140,10 @@
               </div>
             {/if}
             {#each series.books as group (group.group_key)}
-              {@const hasAction = needsAction(group)}
-              {@const isAdding = addingGroups.has(group.group_key)}
-              {@const isRematching = rematchingGroups.has(group.group_key)}
-              {@const isLoadingFiles = loadingGroups.has(group.group_key)}
+              {const hasAction = $derived(needsAction(group))}
+              {const isAdding = $derived(addingGroups.has(group.group_key))}
+              {const isRematching = $derived(rematchingGroups.has(group.group_key))}
+              {const isLoadingFiles = $derived(loadingGroups.has(group.group_key))}
               <details
                 class="subgroup book-subgroup"
                 ontoggle={(e) => {
@@ -1153,10 +1151,10 @@
                   handleGroupToggle(group.group_key, det.open);
                 }}
               >
-                <summary class="subgroup-header" class:has-review={hasAction}>
-                  <span class="book-index"
-                    >{#if group.series_index != null}#{group.series_index}{/if}</span
-                  >
+                <summary class={['subgroup-header', { 'has-review': hasAction }]}>
+                  <span class="book-index">
+                    {#if group.series_index != null}#{group.series_index}{/if}
+                  </span>
                   <span class="subgroup-label">{group.label}</span>
                   <span class="subgroup-meta">
                     <span class="status-badge status-{group.group_status}">
@@ -1239,8 +1237,10 @@
                   {#if isLoadingFiles}
                     <div class="loading-files">Loading...</div>
                   {:else}
-                    {@const groupFiles = expandedFiles.get(group.group_key) ?? []}
-                    {@const groupSelected = selectedFiles.get(group.group_key) ?? new Set()}
+                    {const groupFiles = $derived(expandedFiles.get(group.group_key) ?? [])}
+                    {const groupSelected = $derived(
+                      selectedFiles.get(group.group_key) ?? new Set()
+                    )}
                     {#if groupFiles.length > 0}
                       <div class="selection-toolbar">
                         <label class="select-all-label">
@@ -1326,7 +1326,7 @@
 </div>
 
 {#if confirmingAdd}
-  {@const group = allGroupsFiltered.find((g) => g.group_key === confirmingAdd)}
+  {const group = $derived(allGroupsFiltered.find((g) => g.group_key === confirmingAdd))}
   {#if group}
     <!-- svelte-ignore a11y_click_events_have_key_events -->
     <!-- svelte-ignore a11y_no_static_element_interactions -->

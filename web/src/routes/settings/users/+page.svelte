@@ -201,7 +201,7 @@
     {:else}
       <div class="user-list">
         {#each users as user (user.id)}
-          <div class="user-row" class:editing={editingUserId === user.id}>
+          <div class={['user-row', { editing: editingUserId === user.id }]}>
             {#if editingUserId === user.id}
               <div class="user-edit-form">
                 <label>
@@ -277,10 +277,13 @@
                 <div class="user-email">
                   {user.display_name || user.email}
                   <span
-                    class="role-badge"
-                    class:admin={user.role === 'admin'}
-                    class:contributor={user.role === 'contributor'}>{user.role}</span
+                    class={[
+                      'role-badge',
+                      { admin: user.role === 'admin', contributor: user.role === 'contributor' }
+                    ]}
                   >
+                    {user.role}
+                  </span>
                   {#if user.is_kids}<span class="role-badge kids">Kids</span>{/if}
                 </div>
                 {#if user.display_name || user.timezone}

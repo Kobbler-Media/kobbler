@@ -118,7 +118,7 @@
 		}}
 	/>
 {:else if show}
-	{@const s = show}
+	{const s = $derived(show)}
 	<Modal
 		title="Check the episodes"
 		subtitle={autoAdd
@@ -184,8 +184,8 @@
 
 			<ul class="plan" aria-label="Files and their episodes">
 				{#each plan as p (p.row.id)}
-					{@const issue = issues.get(p.row.id)}
-					<li class:off={!p.include} class:issue>
+					{const issue = $derived(issues.get(p.row.id))}
+					<li class={{ off: !p.include, issue }}>
 						<label class="tick">
 							<input
 								type="checkbox"
@@ -220,7 +220,7 @@
 								/>
 							</label>
 						</span>
-						<span class="says" class:bad={!!issue}>
+						<span class={['says', { bad: !!issue }]}>
 							{issue ? WARNING[issue] : p.include ? titleOf(p) : 'Left to sort later'}
 						</span>
 					</li>

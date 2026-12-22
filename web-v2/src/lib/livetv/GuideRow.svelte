@@ -43,9 +43,7 @@
 </script>
 
 <a
-	class="ch"
-	class:focused
-	class:has-logo={!!channel.logo}
+	class={['ch', { focused, 'has-logo': !!channel.logo }]}
 	{href}
 	role="rowheader"
 	aria-label={channel.name}
@@ -57,10 +55,9 @@
 	</span>
 </a>
 {#each cells as p (p.id)}
-	{@const air = airState(p, now)}
+	{const air = $derived(airState(p, now))}
 	<button
-		class="prog {air}"
-		class:sel={selectedId === p.id}
+		class={['prog', air, { sel: selectedId === p.id }]}
 		style:left="{offset + ((p.start - origin) / HOUR) * pxPerHour}px"
 		style:width="{((p.end - p.start) / HOUR) * pxPerHour - 2}px"
 		role="gridcell"
@@ -69,7 +66,7 @@
 			: ''}"
 		onclick={() => onselect(p)}
 	>
-		<span class="label" class:follows={p.start < reach}>
+		<span class={['label', { follows: p.start < reach }]}>
 			<span class="t">
 				{#if p.recording}<span class="rec"></span>{/if}{p.title}
 			</span>

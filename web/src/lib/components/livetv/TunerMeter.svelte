@@ -22,7 +22,7 @@
 {#if compact}
   <span class="pips" title={`${leasesInUse} of ${tunerCount} tuners in use`}>
     {#each slots as slot, i (i)}
-      <span class="pip" class:busy={slot !== undefined} class:recording={slot?.kind === 'recording'}
+      <span class={['pip', { busy: slot !== undefined, recording: slot?.kind === 'recording' }]}
       ></span>
     {/each}
     <span class="count">{leasesInUse} / {tunerCount}</span>
@@ -36,9 +36,7 @@
     <div class="pips">
       {#each slots as slot, i (i)}
         <span
-          class="pip wide"
-          class:busy={slot !== undefined}
-          class:recording={slot?.kind === 'recording'}
+          class={['pip wide', { busy: slot !== undefined, recording: slot?.kind === 'recording' }]}
         ></span>
       {/each}
     </div>
@@ -46,7 +44,7 @@
       <div class="leases">
         {#each leases as lease (lease.id)}
           <div class="lease">
-            <span class="dot" class:recording={lease.kind === 'recording'}></span>
+            <span class={['dot', { recording: lease.kind === 'recording' }]}></span>
             <span class="lease-kind">{lease.kind === 'recording' ? 'Recording' : 'Watching'}</span>
             <span class="lease-label">{lease.label}</span>
           </div>

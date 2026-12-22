@@ -168,8 +168,8 @@
   {:else}
     <!-- Show files -->
     {#each files as file (file.id)}
-      {@const isDeleting = deletingFileId === file.id}
-      <div class="file-box" class:unavailable={!file.available}>
+      {const isDeleting = $derived(deletingFileId === file.id)}
+      <div class={['file-box', { unavailable: !file.available }]}>
         <div class="file-info">
           <div class="file-name" title={file.file_path}>{file.filename}</div>
           <div class="file-meta">
@@ -288,7 +288,7 @@
     </div>
     {#if audioExpanded}
       {#each audioFiles as af (af.id)}
-        <div class="file-box audio-file" class:unavailable={!af.available}>
+        <div class={['file-box audio-file', { unavailable: !af.available }]}>
           <div class="file-info">
             <div class="file-name">{af.filename}</div>
             <div class="file-meta">
