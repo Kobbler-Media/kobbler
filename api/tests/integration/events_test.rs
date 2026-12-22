@@ -66,6 +66,25 @@ async fn test_events_stream_connects() {
 }
 
 #[tokio::test]
+async fn test_events_stream_sends_a_byte_at_once_when_idle() {
+    let server = TestServer::start_api_only().await;
+
+    let mut response = reqwest::Client::new()
+        .get(format!("{}/api/v1/admin/events", server.api_url))
+        .header("Authorization", format!("Bearer {}", server.admin_token))
+        .send()
+        .await
+        .unwrap();
+
+    let chunk = tokio::time::timeout(Duration::from_secs(2), response.chunk())
+        .await
+        .expect("idle stream sent nothing")
+        .unwrap()
+        .unwrap();
+    assert!(chunk.starts_with(b":"), "expected an SSE comment");
+}
+
+#[tokio::test]
 async fn test_events_stream_receives_library_events() {
     let server = TestServer::start_api_only().await;
 

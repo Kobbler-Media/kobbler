@@ -47,6 +47,10 @@ pub async fn events_stream(
     let mut ingest_rx = state.ingest_queue_events.subscribe();
 
     let stream = async_stream::stream! {
+        // Ktor on iOS reports the response only once a body byte arrives, and the first
+        // keep-alive is 30 s away.
+        yield Ok(Event::default().comment("connected"));
+
         let mut flush_interval = tokio::time::interval(FLUSH_INTERVAL);
         // Skip the first immediate tick
         flush_interval.tick().await;
