@@ -2183,7 +2183,7 @@ impl SearchBackend for MeiliState {
         let (client, _url) = self.get_client().await;
         let embedder = |distribution: kobbler_media::embedding::profile::Distribution| {
             meilisearch_sdk::settings::Embedder {
-                source: meilisearch_sdk::settings::EmbedderSource::UserProvided,
+                source: Some(meilisearch_sdk::settings::EmbedderSource::UserProvided),
                 dimensions: Some(semantic::DIMENSIONS),
                 distribution: Some(meilisearch_sdk::settings::EmbedderDistribution {
                     mean: distribution.mean,

@@ -224,7 +224,7 @@ pub async fn write_nfo(path: &Path, meta: &SidecarMetadata) -> Result<(), std::i
 }
 
 fn build_nfo_xml(meta: &SidecarMetadata) -> Result<String, String> {
-    let mut writer = Writer::new_with_indent(Cursor::new(Vec::new()), b' ', 2);
+    let mut writer = Writer::new_with_indent(Cursor::new(Vec::new()), ' ', 2);
 
     // XML declaration
     writer

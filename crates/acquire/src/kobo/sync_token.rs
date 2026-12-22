@@ -41,7 +41,7 @@ impl SyncToken {
             return None;
         }
 
-        let key = DecodingKey::from_secret(JWT_SECRET);
+        let key = DecodingKey::from_secret(JWT_SECRET).expect("JWT_SECRET is not empty");
         let mut validation = Validation::default();
         validation.required_spec_claims.clear();
         validation.validate_exp = false;
@@ -54,25 +54,12 @@ impl SyncToken {
 
     /// Decode a sync token from a header value. Returns default on any error.
     pub fn decode(header: &str) -> Self {
-        let header = header.trim();
-        if header.is_empty() {
-            return Self::default();
-        }
-
-        let key = DecodingKey::from_secret(JWT_SECRET);
-        let mut validation = Validation::default();
-        validation.required_spec_claims.clear();
-        validation.validate_exp = false;
-        validation.validate_aud = false;
-
-        decode::<SyncToken>(header, &key, &validation)
-            .map(|data| data.claims)
-            .unwrap_or_default()
+        Self::try_decode(header).unwrap_or_default()
     }
 
     /// Encode this token as a JWT string.
     pub fn encode(&self) -> String {
-        let key = EncodingKey::from_secret(JWT_SECRET);
+        let key = EncodingKey::from_secret(JWT_SECRET).expect("JWT_SECRET is not empty");
         encode(&Header::default(), self, &key).unwrap_or_default()
     }
 

@@ -5,7 +5,6 @@
 //! left the old row in place forever. The sweep must now flag both.
 
 use crate::common::*;
-use filetime::{FileTime, set_file_mtime};
 use kobbler_db::queue::worker::JobHandler;
 use kobbler_db::repositories::book_files;
 use kobbler_jobs::handlers::ebook_repair::EbookRepairHandler;
@@ -273,10 +272,10 @@ async fn test_sweep_flags_stale_kepub_without_recorded_source() {
     .await
     .unwrap();
     // The KEPUB was made ten minutes ago; the original was written since.
-    let past = OffsetDateTime::now_utc() - time::Duration::minutes(10);
-    set_file_mtime(
+    std::fs::set_times(
         &kepub_path,
-        FileTime::from_unix_time(past.unix_timestamp(), 0),
+        std::fs::FileTimes::new()
+            .set_modified(std::time::SystemTime::now() - std::time::Duration::from_secs(600)),
     )
     .unwrap();
     let result = run_sweep(&server).await;

@@ -83,7 +83,7 @@ The default NATS configuration in docker-compose:
 
 ```yaml
 nats:
-  image: nats:2.15.2-alpine
+  image: nats:2.15.4-alpine
   command: ["--jetstream", "--store_dir=/data", "-m", "8222", "--auth", "${NATS_TOKEN}"]
   volumes:
     - nats_data:/data
@@ -116,7 +116,7 @@ Update your docker-compose to use this config:
 
 ```yaml
 nats:
-  image: nats:2.15.2-alpine
+  image: nats:2.15.4-alpine
   command: ["-c", "/etc/nats/nats.conf"]
   volumes:
     - nats_data:/data
@@ -172,7 +172,7 @@ tls {
 
 ```yaml
 nats:
-  image: nats:2.15.2-alpine
+  image: nats:2.15.4-alpine
   command: ["-c", "/etc/nats/nats.conf"]
   volumes:
     - nats_data:/data

@@ -163,7 +163,7 @@ pub async fn write_opf(path: &Path, meta: &SidecarMetadata) -> Result<(), std::i
 }
 
 fn build_opf_xml(meta: &SidecarMetadata) -> Result<String, String> {
-    let mut writer = Writer::new_with_indent(Cursor::new(Vec::new()), b' ', 2);
+    let mut writer = Writer::new_with_indent(Cursor::new(Vec::new()), ' ', 2);
 
     writer
         .write_event(Event::Decl(quick_xml::events::BytesDecl::new(

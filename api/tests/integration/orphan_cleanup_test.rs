@@ -151,10 +151,9 @@ async fn test_stale_transcode_cleanup() {
     let stale_id = Uuid::now_v7();
     let stale_dir = create_uuid_dir(tc_base.to_str().unwrap(), stale_id).await;
     // Backdate the mtime to 25 hours ago
-    let old_time = filetime::FileTime::from_system_time(
-        std::time::SystemTime::now() - std::time::Duration::from_secs(25 * 3600),
-    );
-    filetime::set_file_mtime(&stale_dir, old_time).unwrap();
+    let old_time = std::fs::FileTimes::new()
+        .set_modified(std::time::SystemTime::now() - std::time::Duration::from_secs(25 * 3600));
+    std::fs::set_times(&stale_dir, old_time).unwrap();
 
     // Create a "fresh" session dir (recent)
     let fresh_id = Uuid::now_v7();
