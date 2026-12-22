@@ -52,7 +52,7 @@
 
 <style>
 	.hero {
-		height: clamp(380px, 17vw + 130px, 540px);
+		height: clamp(300px, 8vw + 180px, 360px);
 		display: grid;
 		align-items: end;
 		padding: 16px var(--gutter) 8px;
@@ -63,7 +63,7 @@
 		max-width: min(640px, 92%);
 		display: flex;
 		flex-direction: column;
-		gap: 12px;
+		gap: 10px;
 		text-shadow: var(--hero-shadow);
 	}
 	.eyebrow {
@@ -81,7 +81,7 @@
 		filter: drop-shadow(0 4px 18px rgba(0, 0, 0, 0.55));
 	}
 	.title {
-		font-size: clamp(34px, 3.4vw, 56px);
+		font-size: clamp(32px, 2.6vw, 48px);
 		font-weight: 700;
 		line-height: 1.1;
 		letter-spacing: -0.02em;
@@ -130,12 +130,6 @@
 		display: block;
 		height: 100%;
 		background: var(--action);
-	}
-	@media (min-width: 1800px) {
-		.overview {
-			-webkit-line-clamp: 3;
-			line-clamp: 3;
-		}
 	}
 	@media (max-width: 700px) {
 		/* With the bar above it, about two fifths of the screen. */
