@@ -8,7 +8,9 @@ use kobbler_db::db::DbPool;
 use kobbler_db::repositories::media_roots;
 use nats_jobs::Publisher;
 use notify::{RecommendedWatcher, RecursiveMode};
-use notify_debouncer_mini::{DebouncedEventKind, Debouncer, new_debouncer};
+use notify_debouncer_mini::{
+    DebounceEventResult, DebouncedEventBatch, DebouncedEventKind, Debouncer, new_debouncer,
+};
 use std::collections::HashMap;
 use std::collections::hash_map::Entry;
 use std::path::{Path, PathBuf};
@@ -183,8 +185,7 @@ impl WatcherService {
         let media_type = root.media_type.clone();
         let debounce_delay = self.config.debounce_delay;
 
-        // Create event channel for file paths
-        let (tx, mut rx) = mpsc::channel::<PathBuf>(100);
+        let (tx, mut rx) = mpsc::channel::<Change>(100);
 
         // Spawn handler task that coalesces file events into batched scan jobs.
         // Instead of one scan job per file, we collect events over a short window:
@@ -203,33 +204,15 @@ impl WatcherService {
                 let coalesce_deadline = tokio::time::Instant::now() + Duration::from_secs(3);
                 loop {
                     match tokio::time::timeout_at(coalesce_deadline, rx.recv()).await {
-                        Ok(Some(path)) => batch.push(path),
+                        Ok(Some(change)) => batch.push(change),
                         Ok(None) => return, // Channel closed
                         Err(_) => break,    // Timeout — process batch
                     }
                 }
 
-                // Filter to media files only
-                // A change inside a Blu-ray folder is a change to that one movie.
-                let mut batch: Vec<PathBuf> = batch
-                    .into_iter()
-                    .map(|p| kobbler_media::bluray::folder_of(&p).unwrap_or(p))
-                    .collect();
-                batch.dedup();
-                let media_files: Vec<PathBuf> = batch
-                    .into_iter()
-                    .filter(|p| {
-                        let is_media = kobbler_media::file_types::is_media_file(p, &media_type);
-                        if !is_media {
-                            trace!("Skipping non-media file event: {}", p.display());
-                        }
-                        is_media
-                    })
-                    .collect();
-
-                if media_files.is_empty() {
+                let Some(scan) = plan_scan(batch, &media_type) else {
                     continue;
-                }
+                };
 
                 // Skip if there's already an active scan for this media root
                 let media_root_id_str = media_root_id.to_string();
@@ -258,9 +241,7 @@ impl WatcherService {
                     }
                 }
 
-                // Single file → single-file scan; multiple → full directory scan
-                let (payload, description) = if media_files.len() == 1 {
-                    let file_path = &media_files[0];
+                let (payload, description) = if let Scan::File(file_path) = &scan {
                     let relative = file_path
                         .strip_prefix(&root_path)
                         .map(|p| p.to_string_lossy().to_string())
@@ -294,12 +275,11 @@ impl WatcherService {
                         );
                     }
 
-                    let count = media_files.len();
                     (
                         serde_json::json!({
                             "media_root_id": media_root_id,
                         }),
-                        format!("Scanning '{}' ({} file events coalesced)", root_name, count),
+                        format!("Scanning '{}' ({})", root_name, scan.reason()),
                     )
                 };
 
@@ -320,10 +300,10 @@ impl WatcherService {
                 {
                     Ok(job_id) => {
                         debug!(
-                            "Enqueued media_root_scan job {} for {} file(s) in {}",
+                            "Enqueued media_root_scan job {} for {} ({})",
                             job_id,
-                            media_files.len(),
                             root_name,
+                            scan.reason(),
                         );
                     }
                     Err(e) => {
@@ -335,19 +315,11 @@ impl WatcherService {
 
         // Create debounced watcher - media roots use recursive mode
         let tx_clone = tx.clone();
-        match new_debouncer(
-            debounce_delay,
-            move |res: Result<Vec<notify_debouncer_mini::DebouncedEvent>, notify::Error>| {
-                if let Ok(events) = res {
-                    for event in events {
-                        if event.kind == DebouncedEventKind::Any {
-                            let tx = tx_clone.clone();
-                            let _ = tx.try_send(event.path);
-                        }
-                    }
-                }
-            },
-        ) {
+        match new_debouncer(debounce_delay, move |res: DebounceEventResult| {
+            for change in res.map(changes).unwrap_or_default() {
+                let _ = tx_clone.try_send(change);
+            }
+        }) {
             Ok(mut debouncer) => {
                 if let Err(e) = debouncer.watcher().watch(path, RecursiveMode::Recursive) {
                     warn!(
@@ -373,6 +345,69 @@ impl WatcherService {
     }
 }
 
+#[derive(Debug, Clone, PartialEq)]
+enum Change {
+    Path(PathBuf),
+    /// The kernel dropped events, so any file may have changed.
+    Missed,
+}
+
+fn changes(batch: DebouncedEventBatch) -> Vec<Change> {
+    match batch {
+        DebouncedEventBatch::Events(events) => events
+            .into_iter()
+            .filter(|e| e.kind == DebouncedEventKind::Any)
+            .map(|e| Change::Path(e.path))
+            .collect(),
+        DebouncedEventBatch::Rescan => vec![Change::Missed],
+        _ => Vec::new(),
+    }
+}
+
+#[derive(Debug, PartialEq)]
+enum Scan {
+    File(PathBuf),
+    /// The whole root, which avoids a job per file.
+    Root {
+        changed: usize,
+    },
+    RootAfterMissedEvents,
+}
+
+impl Scan {
+    fn reason(&self) -> String {
+        match self {
+            Scan::File(_) => "1 file event".to_string(),
+            Scan::Root { changed } => format!("{changed} file events coalesced"),
+            Scan::RootAfterMissedEvents => "some file changes were missed".to_string(),
+        }
+    }
+}
+
+fn plan_scan(batch: Vec<Change>, media_type: &str) -> Option<Scan> {
+    let mut paths = Vec::new();
+    for change in batch {
+        match change {
+            // A change inside a Blu-ray folder is a change to that one movie.
+            Change::Path(p) => paths.push(kobbler_media::bluray::folder_of(&p).unwrap_or(p)),
+            Change::Missed => return Some(Scan::RootAfterMissedEvents),
+        }
+    }
+    paths.dedup();
+    paths.retain(|p| {
+        let is_media = kobbler_media::file_types::is_media_file(p, media_type);
+        if !is_media {
+            trace!("Skipping non-media file event: {}", p.display());
+        }
+        is_media
+    });
+    match paths.len() {
+        0 => None,
+        1 => paths.pop().map(Scan::File),
+        changed => Some(Scan::Root { changed }),
+    }
+}
+
 /// Check if a path resides on a network filesystem (NFS or SMB/CIFS).
 ///
 /// inotify only works on local Linux filesystems. Network mounts (NFS, SMB)
@@ -389,5 +424,47 @@ fn is_network_mount(path: &Path) -> bool {
             fstype == NFS_SUPER_MAGIC || fstype == SMB_SUPER_MAGIC || fstype == SMB2_SUPER_MAGIC
         }
         Err(_) => false, // conservative: attempt inotify if detection fails
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use notify_debouncer_mini::DebouncedEvent;
+
+    fn events(paths: &[&str]) -> DebouncedEventBatch {
+        DebouncedEventBatch::Events(
+            paths
+                .iter()
+                .map(|p| DebouncedEvent::new(PathBuf::from(p), DebouncedEventKind::Any))
+                .collect(),
+        )
+    }
+
+    #[test]
+    fn plans_the_smallest_scan_that_covers_the_changes() {
+        let cases = [
+            (vec![events(&["/m/notes.txt"])], None),
+            (
+                vec![events(&["/m/a.mkv", "/m/notes.txt"])],
+                Some(Scan::File("/m/a.mkv".into())),
+            ),
+            (
+                vec![events(&["/m/a.mkv"]), events(&["/m/b.mkv"])],
+                Some(Scan::Root { changed: 2 }),
+            ),
+            (
+                vec![DebouncedEventBatch::Rescan],
+                Some(Scan::RootAfterMissedEvents),
+            ),
+            (
+                vec![events(&["/m/a.mkv"]), DebouncedEventBatch::Rescan],
+                Some(Scan::RootAfterMissedEvents),
+            ),
+        ];
+        for (batches, expected) in cases {
+            let batch = batches.into_iter().flat_map(changes).collect();
+            assert_eq!(plan_scan(batch, "movie"), expected);
+        }
     }
 }
