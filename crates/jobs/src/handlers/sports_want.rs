@@ -241,6 +241,7 @@ impl JobHandler for SportsWantHandler {
                 media_want: Some(media_want),
                 upgrade_allowed: Some(upgrade_allowed),
                 manual: payload.manual,
+                manual_episodes: None,
                 excluded_releases,
                 search_not_before: None,
             };

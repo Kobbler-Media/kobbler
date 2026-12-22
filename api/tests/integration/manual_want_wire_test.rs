@@ -8,6 +8,7 @@
 
 use crate::common::*;
 use kobbler_db::queue::worker::JobHandler;
+use kobbler_db::repositories::tv_episodes;
 use kobbler_jobs::handlers::movie_want::MovieWantHandler;
 use kobbler_jobs::handlers::tv_want::TvWantHandler;
 use serde_json::{Value, json};
@@ -73,6 +74,10 @@ async fn tv_want_carries_manual_out_to_kobload() {
     let show = create_show(&server, "manualWantShow").await;
     let season = create_season(&server.pool, show, 24).await;
     let episode = create_episode(&server.pool, season, 1).await;
+    let merged = create_episode(&server.pool, season, 2).await;
+    tv_episodes::set_want_status(&server.pool, merged, "wanted")
+        .await
+        .unwrap();
 
     let handler = TvWantHandler::new(
         server.pool.clone(),
@@ -107,6 +112,20 @@ async fn tv_want_carries_manual_out_to_kobload() {
             request["manual"],
             json!(manual),
             "manual={manual} did not reach the want request: {request}"
+        );
+        // The rest of the season rides along in the same want; without this list
+        // Kobload would reopen all of it.
+        assert_eq!(
+            request["media_want"]["episodes_needed"]
+                .as_array()
+                .map(Vec::len),
+            Some(2),
+            "{request}"
+        );
+        assert_eq!(
+            request["manual_episodes"],
+            if manual { json!(["1"]) } else { Value::Null },
+            "{request}"
         );
         // The two ride together on a regrab and are read at opposite ends —
         // `manual` by the search, `additional_copy` by the ingest callback

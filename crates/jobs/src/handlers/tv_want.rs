@@ -1,8 +1,8 @@
 //! TV want job handler - enqueues want_request jobs to Kobload via NATS.
 //!
 //! This job is enqueued when a user wants specific TV episodes or an entire season.
-//! It builds MediaWant::TvEpisode or MediaWant::TvSeason and enqueues want_request
-//! jobs to Kobload. Responses come back via events.want.response.kobbler subscriber.
+//! It always builds a MediaWant::TvSeason, because Kobload keeps one pattern per
+//! season, and enqueues want_request jobs to Kobload. Responses come back via events.want.response.kobbler subscriber.
 
 use async_trait::async_trait;
 use kobbler_acquire::auto_want;
@@ -339,6 +339,13 @@ impl JobHandler for TvWantHandler {
                 media_want: Some(media_want),
                 upgrade_allowed: Some(upgrade_allowed),
                 manual: payload.manual,
+                manual_episodes: payload.manual.then(|| {
+                    episodes
+                        .iter()
+                        .filter(|ep| episode_ids.contains(&ep.id))
+                        .map(|ep| ep.episode_identifier.clone())
+                        .collect()
+                }),
                 excluded_releases,
                 search_not_before: episodes.iter().filter_map(|ep| ep.air_date).min().and_then(
                     |d| {
@@ -526,6 +533,7 @@ impl JobHandler for TvWantHandler {
                 media_want: Some(media_want),
                 upgrade_allowed: Some(upgrade_allowed),
                 manual: payload.manual,
+                manual_episodes: None,
                 excluded_releases,
                 search_not_before: pattern_episodes
                     .iter()

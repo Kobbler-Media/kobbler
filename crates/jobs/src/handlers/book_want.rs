@@ -184,6 +184,7 @@ impl JobHandler for BookWantHandler {
                 media_want: Some(media_want.clone()),
                 upgrade_allowed: Some(false),
                 manual: payload.manual,
+                manual_episodes: None,
                 excluded_releases: excluded_releases.clone(),
                 search_not_before: None,
             };

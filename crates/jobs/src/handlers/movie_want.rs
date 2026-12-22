@@ -225,6 +225,7 @@ impl JobHandler for MovieWantHandler {
                 d >= cutoff
             })),
             manual: payload.manual,
+            manual_episodes: None,
             excluded_releases,
             search_not_before: movie_data.release_date.and_then(|d| {
                 let today = time::OffsetDateTime::now_utc().date();
