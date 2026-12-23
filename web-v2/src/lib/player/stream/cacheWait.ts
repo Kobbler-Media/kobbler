@@ -33,7 +33,7 @@ export class StreamAbortedError extends Error {
 }
 
 export function cachingNote(progress: number, elapsedMs: number, provider?: string): string {
-	const who = provider?.trim() || 'your debrid service';
+	const who = provider === 'torrent' ? 'Transmission' : provider?.trim() || 'your debrid service';
 	if (progress > 0) return `Downloading on ${who}`;
 	if (elapsedMs >= CACHING_QUEUED_AFTER_MS)
 		return `Waiting in line on ${who}. It hasn't started downloading yet.`;
@@ -45,8 +45,11 @@ export function waitForCache(
 	d: CacheWaitDeps
 ): Promise<PlaybackSessionResponse> {
 	const started = Date.now();
-	const report = (progress: number) =>
-		d.onProgress({ progress, note: cachingNote(progress, Date.now() - started, d.provider) });
+	const report = (progress: number, message?: string) =>
+		d.onProgress({
+			progress,
+			note: message ?? cachingNote(progress, Date.now() - started, d.provider)
+		});
 	return new Promise((resolve, reject) => {
 		let timer: ReturnType<typeof setTimeout> | undefined;
 		const onAbort = () => {
@@ -75,7 +78,7 @@ export function waitForCache(
 					if (d.signal.aborted) return;
 					if (!isStreamCaching(session)) return settle(() => resolve(session));
 				} else {
-					report(status.progress ?? 0);
+					report(status.progress ?? 0, status.message);
 				}
 				timer = setTimeout(tick, POLL_MS);
 			} catch (e) {

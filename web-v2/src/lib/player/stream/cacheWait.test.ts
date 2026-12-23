@@ -48,13 +48,23 @@ describe('cachingNote', () => {
 			"Waiting in line on Real-Debrid. It hasn't started downloading yet."
 		],
 		[0.3, 25_000, 'Real-Debrid', 'Downloading on Real-Debrid'],
-		[0, 0, ' ', 'Asking your debrid service to fetch it']
+		[0, 0, ' ', 'Asking your debrid service to fetch it'],
+		[0, 0, 'torrent', 'Asking Transmission to fetch it']
 	])('%d at %dms on %s', (progress, elapsed, provider, note) => {
 		expect(cachingNote(progress, elapsed, provider)).toBe(note);
 	});
 });
 
 describe('waitForCache', () => {
+	it("shows the server's own words for the wait", async () => {
+		vi.useFakeTimers();
+		const message = 'Transmission is looking for peers';
+		const h = harness([{ status: 'downloading', progress: 0.2, message }, { status: 'ready' }]);
+		await vi.advanceTimersByTimeAsync(7_000);
+		await h.done;
+		expect(h.states).toContainEqual({ progress: 0.2, note: message });
+	});
+
 	it('reports progress, then plays the release once the service has it', async () => {
 		vi.useFakeTimers();
 		const h = harness([{ status: 'downloading', progress: 0.4 }, { status: 'ready' }]);
