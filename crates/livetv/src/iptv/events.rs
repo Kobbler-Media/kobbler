@@ -44,6 +44,7 @@ static TRAILING_STAMP: LazyLock<Regex> = LazyLock::new(|| {
 });
 static SIDES: LazyLock<Regex> = LazyLock::new(|| re(r"\s+(?:vs?\.?|x|@)\s+"));
 static COMPETITION: LazyLock<Regex> = LazyLock::new(|| re(r"^([^:|]{2,30}):\s+(.+)$"));
+static SEASON_WEEK: LazyLock<Regex> = LazyLock::new(|| re(r"^\d{4} Week \d+\s+"));
 static SLOT_NUMBER: LazyLock<Regex> = LazyLock::new(|| re(r"\s+\d+$"));
 static CODE_PREFIX: LazyLock<Regex> =
     LazyLock::new(|| Regex::new(r"^[A-Z]{2,4} - ").expect("valid pattern"));
@@ -192,13 +193,19 @@ fn listing(
     while let Some(rest) = without_note(body) {
         body = rest;
     }
-    let mut competition = competition.map(str::to_string);
-    // "Jake Paul vs. Doumbe: Weigh-In" has a subject before its colon, not a competition.
-    if let Some(c) = COMPETITION.captures(body)
+    let mut named = None;
+    // The last label is the closest: "Football: NFL Football: …". A subject can sit before a
+    // colon too: "Jake Paul vs. Doumbe: Weigh-In".
+    while let Some(c) = COMPETITION.captures(body)
         && !SIDES.is_match(&c[1])
+        && let Some(rest) = c.get(2)
     {
-        competition.get_or_insert_with(|| c[1].trim().to_string());
-        body = c.get(2).map_or(body, |m| m.as_str());
+        named = Some(c[1].trim().to_string());
+        body = rest.as_str();
+    }
+    let mut competition = competition.map(str::to_string).or(named);
+    if let Some(week) = SEASON_WEEK.find(body) {
+        body = &body[week.end()..];
     }
     if several_at_once(body) {
         return None;
@@ -420,6 +427,11 @@ mod tests {
                 "US (ESPN+ 12) | NCAAM: Idaho vs. Arizona State (2026-12-23 20:00:00)",
                 "Idaho vs Arizona State",
                 "NCAAM",
+            ),
+            (
+                "US (ESPN+ 354) | Football: NFL Football: 2026 Week 16 Green Bay Packers vs. Chicago Bears (NFL Football: 2026 Week 16 Green Bay Packers vs. Chicago Bears) (2026-12-26 00:30:00)",
+                "Green Bay Packers vs Chicago Bears",
+                "NFL Football",
             ),
         ] {
             let got = parse(name, now()).unwrap_or_else(|| panic!("no parse: {name}"));
