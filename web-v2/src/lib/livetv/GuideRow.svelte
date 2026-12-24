@@ -276,7 +276,11 @@
 	}
 	.follow {
 		position: sticky;
-		left: calc(var(--ch-w) + 18px);
+		left: calc(var(--ch-w) + 28px);
+	}
+	/* Clear of the now line, which the guide opens with 108px in. */
+	.none .follow {
+		left: calc(var(--ch-w) + 104px);
 	}
 	img {
 		flex: none;

@@ -67,6 +67,9 @@
 	section h2 {
 		margin-bottom: 12px;
 	}
+	.muted {
+		margin-top: 20px;
+	}
 	.btn {
 		margin-top: 4px;
 	}
