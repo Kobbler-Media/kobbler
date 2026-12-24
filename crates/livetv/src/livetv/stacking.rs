@@ -30,6 +30,8 @@ struct Stack {
     /// The shown channel first. It always has listings, or its row would be blank.
     shown: Vec<Uuid>,
     best_first: Vec<Uuid>,
+    sort_order: i32,
+    lcn: Option<i32>,
 }
 
 #[derive(Debug, Default)]
@@ -61,6 +63,7 @@ impl Stacks {
             .iter()
             .map(|g| (g[0].kind.as_str(), g.iter().map(|c| base_name(c)).collect()))
             .collect();
+        let mut blank: HashMap<(&str, String), Vec<&livetv_channels::ChannelRow>> = HashMap::new();
         for row in channels
             .iter()
             .filter(|c| c.enabled && !listed.contains(&c.id))
@@ -71,10 +74,16 @@ impl Stacks {
                 .enumerate()
                 .filter(|(_, (kind, names))| *kind == row.kind && names.contains(&name))
                 .map(|(i, _)| i);
-            if let (Some(i), None) = (twins.next(), twins.next()) {
-                groups[i].push(row);
+            match (twins.next(), twins.next()) {
+                (Some(i), None) => groups[i].push(row),
+                (None, _) => blank
+                    .entry((row.kind.as_str(), name))
+                    .or_default()
+                    .push(row),
+                _ => {}
             }
         }
+        groups.extend(blank.into_values());
 
         let mut stacks = Stacks::default();
         for mut group in groups.into_iter().filter(|g| g.len() > 1) {
@@ -84,6 +93,8 @@ impl Stacks {
             let stack = Arc::new(Stack {
                 shown: group.iter().map(|c| c.id).collect(),
                 best_first,
+                sort_order: group.iter().map(|c| c.sort_order).min().unwrap_or_default(),
+                lcn: group.iter().filter_map(|c| c.lcn).min(),
             });
             if group.iter().any(|c| c.favourite) {
                 stacks.favourite.insert(stack.shown[0]);
@@ -93,6 +104,28 @@ impl Stacks {
             }
         }
         stacks
+    }
+
+    /// The number a stack goes by: its lowest, so ABC stays on 2 though its HD copy on 20
+    /// is the one shown.
+    pub fn lcn(&self, id: Uuid) -> Option<i32> {
+        self.members.get(&id)?.lcn
+    }
+
+    /// Drops all but the shown member of each stack, and puts what is left in guide order.
+    pub fn arrange(&self, channels: &mut Vec<livetv_channels::ChannelRow>) {
+        channels.retain(|c| !self.is_hidden(c.id));
+        channels.sort_by_key(|c| {
+            let sort_order = self
+                .members
+                .get(&c.id)
+                .map_or(c.sort_order, |s| s.sort_order);
+            (
+                sort_order,
+                self.lcn(c.id).or(c.lcn).unwrap_or(i32::MAX),
+                c.id,
+            )
+        });
     }
 
     pub fn is_hidden(&self, id: Uuid) -> bool {
@@ -299,9 +332,11 @@ mod tests {
         let stranger = named("SBS Food", false);
         let seven = [named("7 Regional", false), named("7 Regional", false)];
         let ambiguous = named("7HD Regional", true);
+        let shopping = [named("TVSN", false), named("TVSN", false)];
         let channels = [
             vec![sd.clone(), hd.clone(), stranger.clone(), ambiguous.clone()],
             seven.to_vec(),
+            shopping.to_vec(),
         ]
         .concat();
         let fp = vec![
@@ -310,15 +345,34 @@ mod tests {
             (seven[1].id, "c".to_string()),
         ];
         let stacks = Stacks::build(&channels, &fp);
-        assert_eq!(
-            stacks.hidden_ids(),
-            [hd.id],
-            "the row with listings is shown"
-        );
+        assert!(stacks.is_hidden(hd.id), "the row with listings is shown");
+        assert_eq!(stacks.hidden_ids().len(), 2, "blank namesakes share a row");
+        assert!(shopping.iter().any(|c| stacks.is_hidden(c.id)));
         assert_eq!(stacks.tune_order(sd.id), [hd.id, sd.id]);
         assert_eq!(stacks.tune_order(hd.id), [hd.id, sd.id]);
         assert_eq!(stacks.tune_order(stranger.id), [stranger.id]);
         assert_eq!(stacks.tune_order(ambiguous.id), [ambiguous.id]);
+    }
+
+    #[test]
+    fn a_stack_keeps_the_lowest_number_and_its_place() {
+        let (abc, abc_hd) = (
+            channel(2, false, "MPEG2", 100),
+            channel(20, true, "H264", 100),
+        );
+        let ten = channel(10, true, "H264", 100);
+        let mut channels = vec![abc.clone(), ten.clone(), abc_hd.clone()];
+        let fp = vec![
+            (abc.id, "a".to_string()),
+            (abc_hd.id, "a".to_string()),
+            (ten.id, "b".to_string()),
+        ];
+        let stacks = Stacks::build(&channels, &fp);
+        stacks.arrange(&mut channels);
+        let ids: Vec<Uuid> = channels.iter().map(|c| c.id).collect();
+        assert_eq!(ids, [abc_hd.id, ten.id]);
+        assert_eq!(stacks.lcn(abc_hd.id), Some(2));
+        assert_eq!(stacks.lcn(ten.id), None);
     }
 
     #[test]

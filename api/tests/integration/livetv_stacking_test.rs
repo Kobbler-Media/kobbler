@@ -190,6 +190,7 @@ async fn stacked_channel_list_shows_one_row_per_guide() {
         json!([l.hd7_weak.to_string(), l.sd7.to_string()])
     );
     assert_eq!(primary["favourite"], true);
+    assert_eq!(primary["lcn"], 6, "the lowest number in the stack");
     assert_eq!(find(items, l.nine)["alternate_ids"], json!([]));
     assert_eq!(find(items, l.nine)["favourite"], false);
 

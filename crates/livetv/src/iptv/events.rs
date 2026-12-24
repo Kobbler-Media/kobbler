@@ -45,7 +45,6 @@ static TRAILING_STAMP: LazyLock<Regex> = LazyLock::new(|| {
 static SIDES: LazyLock<Regex> = LazyLock::new(|| re(r"\s+(?:vs?\.?|x|@)\s+"));
 static COMPETITION: LazyLock<Regex> = LazyLock::new(|| re(r"^([^:|]{2,30}):\s+(.+)$"));
 static SLOT_NUMBER: LazyLock<Regex> = LazyLock::new(|| re(r"\s+\d+$"));
-static NOTE: LazyLock<Regex> = LazyLock::new(|| re(r"\s*[(\[][^()\[\]]*[)\]]\s*$"));
 static CODE_PREFIX: LazyLock<Regex> =
     LazyLock::new(|| Regex::new(r"^[A-Z]{2,4} - ").expect("valid pattern"));
 
@@ -64,7 +63,7 @@ pub fn parse(name: &str, now: DateTime<Utc>) -> Option<Listing> {
     if let Some(c) = STATUS_ZONED.captures(name) {
         let at = stated_zone(&c[7])?;
         let starts_at = nearest_year(now, &c[4], &c[3], hm(&c[5], &c[6], None)?, at)?;
-        return Some(listing(&c[2], None, &c[8], starts_at, ended(c.get(1))));
+        return listing(&c[2], None, &c[8], starts_at, ended(c.get(1)));
     }
     if let Some(c) = STATUS_GMT.captures(name) {
         let (y, m, d) = if c.get(6).is_some() {
@@ -79,32 +78,20 @@ pub fn parse(name: &str, now: DateTime<Utc>) -> Option<Listing> {
             .get(3)
             .map(|m| m.as_str())
             .filter(|s| !s.eq_ignore_ascii_case("all"));
-        return Some(listing(
-            &c[2],
-            competition,
-            &c[12],
-            starts_at,
-            ended(c.get(1)),
-        ));
+        return listing(&c[2], competition, &c[12], starts_at, ended(c.get(1)));
     }
     if let Some(c) = AT_DATE.captures(name) {
         let zone = feed_zone(&c[8])?;
         let time = hm(&c[4], &c[5], c.get(6).map(|m| m.as_str()))?;
         let starts_at = nearest_year(now, &c[2], &c[3], time, Zone::Named(zone))?;
-        return Some(listing(
-            &c[1],
-            c.get(7).map(|m| m.as_str()),
-            &c[8],
-            starts_at,
-            false,
-        ));
+        return listing(&c[1], c.get(7).map(|m| m.as_str()), &c[8], starts_at, false);
     }
     let c = TRAILING_STAMP.captures(name)?;
     let zone = feed_zone(&c[1])?;
     let date = NaiveDate::from_ymd_opt(num(&c, 3)? as i32, num(&c, 4)?, num(&c, 5)?)?;
     let (h, min) = hm(&c[6], &c[7], None)?;
     let starts_at = Zone::Named(zone).utc(date, h, min)?;
-    Some(listing(&c[2], None, &c[1], starts_at, false))
+    listing(&c[2], None, &c[1], starts_at, false)
 }
 
 #[derive(Clone, Copy)]
@@ -199,17 +186,22 @@ fn listing(
     feed: &str,
     starts_at: DateTime<Utc>,
     ended: bool,
-) -> Listing {
-    let mut body = raw.trim();
-    while let Some(note) = NOTE.find(body)
-        && note.start() > 0
-    {
-        body = &body[..note.start()];
+) -> Option<Listing> {
+    // "2nd Leg | Dessie vs. Burayu"
+    let mut body = raw.rsplit('|').next()?.trim();
+    while let Some(rest) = without_note(body) {
+        body = rest;
     }
     let mut competition = competition.map(str::to_string);
-    if let Some(c) = COMPETITION.captures(body) {
+    // "Jake Paul vs. Doumbe: Weigh-In" has a subject before its colon, not a competition.
+    if let Some(c) = COMPETITION.captures(body)
+        && !SIDES.is_match(&c[1])
+    {
         competition.get_or_insert_with(|| c[1].trim().to_string());
         body = c.get(2).map_or(body, |m| m.as_str());
+    }
+    if several_at_once(body) {
+        return None;
     }
     if feed.to_ascii_uppercase().contains("NBA") {
         competition = Some("NBA".to_string());
@@ -219,21 +211,44 @@ fn listing(
         [a, b] if !body.contains('•') => Some([tidy(a), tidy(b)]),
         _ => None,
     };
-    Listing {
+    Some(Listing {
         title: sides
             .as_ref()
             .map_or_else(|| tidy(body), |[a, b]| format!("{a} vs {b}")),
         sides,
-        competition: competition.map(|c| tidy(&c)),
+        competition: competition.map(|c| if c.contains(' ') { tidy(&c) } else { c }),
         starts_at,
         ended,
+    })
+}
+
+/// Drops a bracketed note from the end, along with any inside it: "(Nuggets vs. Warriors (ESP))".
+fn without_note(body: &str) -> Option<&str> {
+    let mut depth = 0;
+    for (i, c) in body.char_indices().rev() {
+        match c {
+            ')' | ']' => depth += 1,
+            '(' | '[' => depth -= 1,
+            _ => {}
+        }
+        if depth <= 0 {
+            return (depth == 0 && i > 0 && matches!(c, '(' | '[')).then(|| body[..i].trim_end());
+        }
     }
+    None
+}
+
+/// A whip-around channel lists its games in initials: "UTSA vs. AFA • STAN vs. ORST".
+fn several_at_once(body: &str) -> bool {
+    body.contains('•') && !SIDES.replace_all(body, " ").chars().any(char::is_lowercase)
 }
 
 /// "NYK - KNICKS" is Knicks, and shouting becomes a title; short all-capitals are initials.
 pub fn tidy(s: &str) -> String {
-    let s = CODE_PREFIX.replace(s.trim(), "");
-    if s.chars().any(char::is_lowercase) || s.chars().count() <= 4 {
+    let whole = s.trim();
+    let s = CODE_PREFIX.replace(whole, "");
+    let initials = s.len() == whole.len() && s.chars().count() <= 4;
+    if s.chars().any(char::is_lowercase) || initials {
         return s.into_owned();
     }
     let mut start = true;
@@ -394,11 +409,32 @@ mod tests {
     }
 
     #[test]
-    fn a_feed_with_no_known_zone_is_left_out() {
+    fn labels_and_shorthand_are_read_as_people_write_them() {
+        for (name, title, competition) in [
+            (
+                "Next | 2nd Leg | Dessie vs. Burayu | Higher League - Ethiopia | 2026-12-24 | 12:30 (GMT) | 8K EXCLUSIVE | ES: DAZN PPV 7",
+                "Dessie vs Burayu",
+                "Higher League - Ethiopia",
+            ),
+            (
+                "US (ESPN+ 12) | NCAAM: Idaho vs. Arizona State (2026-12-23 20:00:00)",
+                "Idaho vs Arizona State",
+                "NCAAM",
+            ),
+        ] {
+            let got = parse(name, now()).unwrap_or_else(|| panic!("no parse: {name}"));
+            assert_eq!(got.title, title, "{name}");
+            assert_eq!(got.competition.as_deref(), Some(competition), "{name}");
+        }
+    }
+
+    #[test]
+    fn unknown_zones_and_several_games_at_once_are_left_out() {
         for name in [
             "Studiolähetys: Teivo ja Bollnäs @ Dec 23 20:00 PM :Ruutu  01",
             "(Fanatiz 047) | Vitória vs Cruzeiro (2027-01-26 19:00:15)",
             "TNT Sports 2",
+            "US (ESPN+ 30) | NCAA Football: UTSA vs. AFA • STAN vs. ORST (2026-12-23 19:30:00)",
         ] {
             assert_eq!(parse(name, now()), None, "{name}");
         }

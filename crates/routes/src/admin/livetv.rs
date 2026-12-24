@@ -252,6 +252,7 @@ impl ChannelResponse {
     pub fn stacked(mut self, stacks: &Stacks) -> Self {
         self.alternate_ids = stacks.alternates(self.id).to_vec();
         self.favourite |= stacks.any_favourite(self.id);
+        self.lcn = stacks.lcn(self.id).or(self.lcn);
         self
     }
 }
@@ -983,7 +984,7 @@ pub async fn get_guide(
     let mut channels =
         livetv_channels::list_for_guide(&state.pool, channel_ids.clone(), !q.include_hidden)
             .await?;
-    channels.retain(|c| !stacks.is_hidden(c.id));
+    stacks.arrange(&mut channels);
     let wanted: Vec<Uuid> = channels.iter().map(|c| c.id).collect();
 
     let search = q.search.as_deref().map(str::trim).filter(|s| !s.is_empty());
@@ -1172,7 +1173,7 @@ pub async fn get_guide_now(
     let channel_ids = parse_ids(q.channel_ids.as_ref())?;
     let stacks = stacks_for(&state, q.stacked).await?;
     let mut channels = livetv_channels::list_for_guide(&state.pool, channel_ids, true).await?;
-    channels.retain(|c| !stacks.is_hidden(c.id));
+    stacks.arrange(&mut channels);
     if let Some(limit) = q.limit {
         channels.truncate(limit.clamp(1, 500) as usize);
     }

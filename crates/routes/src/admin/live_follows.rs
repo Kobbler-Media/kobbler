@@ -151,7 +151,7 @@ async fn on_antenna(
 ) -> Result<Vec<Airing>, AppError> {
     let stacks = state.livetv.stacks.get(&state.pool).await?;
     let mut channels = livetv_channels::list_for_guide(&state.pool, None, true).await?;
-    channels.retain(|c| !stacks.is_hidden(c.id));
+    stacks.arrange(&mut channels);
     let ids: Vec<Uuid> = channels.iter().map(|c| c.id).collect();
     let entries = livetv_guide::list_window(&state.pool, now, to, Some(&ids), None, None).await?;
     let place = |id: Uuid| ids.iter().position(|c| *c == id);

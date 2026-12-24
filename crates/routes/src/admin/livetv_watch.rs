@@ -138,7 +138,7 @@ pub async fn on_now(
     let now = OffsetDateTime::now_utc();
     let stacks = stacks_for(&state, q.stacked).await?;
     let mut channels = livetv_channels::list_for_guide(&state.pool, None, true).await?;
-    channels.retain(|c| !stacks.is_hidden(c.id));
+    stacks.arrange(&mut channels);
     if channels.is_empty() {
         return Ok(Json(json!({
             "generated_at": now.format(&time::format_description::well_known::Rfc3339).unwrap_or_default(),
