@@ -5,6 +5,7 @@ import { PlayerEngine } from '#lib/player/engine.svelte.js';
 import { engineDeps } from '#lib/player/open.js';
 import type { PlayRequest } from '#lib/player/request.js';
 import type { LiveFeed } from './feed.js';
+import { streamQuality } from './streamQuality.js';
 
 /** A provider's channel. It cannot be rewound, and often has more than one stream. */
 export class IptvFeed implements LiveFeed {
@@ -66,7 +67,10 @@ export class IptvFeed implements LiveFeed {
 		const s = this.session;
 		return [
 			['session', s?.session_id.slice(0, 8)],
-			['stream', s?.source && [s.source.name, s.source.quality].filter(Boolean).join(', ')],
+			[
+				'stream',
+				s?.source && [s.source.name, streamQuality(s.source.quality)].filter(Boolean).join(', ')
+			],
 			['provider', s?.source?.provider_name],
 			['error', this.error]
 		];

@@ -5,6 +5,7 @@
 	import SidePanel from '#lib/player/ui/SidePanel.svelte';
 	import StreamLine from '#lib/player/stream/StreamLine.svelte';
 	import type { IptvFeed } from './iptvFeed.svelte.js';
+	import { streamQuality } from './streamQuality.js';
 
 	/** The streams that carry this channel, best first as the server ranks them. */
 	let { feed, onclose }: { feed: IptvFeed; onclose: () => void } = $props();
@@ -25,7 +26,7 @@
 	{:then}
 		{#each feed.streams as s (s.id)}
 			<StreamLine
-				quality={s.quality || 'SD'}
+				quality={streamQuality(s.quality)}
 				name={s.name ?? 'Unnamed stream'}
 				facts="Health {s.health_score} of 100"
 				source={s.provider_name ?? ''}
