@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { findGroups, iptvGroups, networkGroups } from './groups.js';
+import { FAVOURITES, findGroups, iptvGroups, networkGroups } from './groups.js';
 import type { GuideChannel } from './guide.js';
 
 const g = (id: string, name: string, channel_count = 3, enabled = true) =>
@@ -24,10 +24,17 @@ describe('networkGroups', () => {
 	it('counts channels per network, biggest first', () => {
 		const ch = (group: string | null) => ({ group }) as GuideChannel;
 		expect(
-			networkGroups([ch('ITV'), ch('BBC'), ch(null), ch('BBC')]).map((x) => [x.value, x.count])
+			networkGroups([ch('ITV'), ch('BBC'), ch(null), ch('BBC')], 0).map((x) => [x.value, x.count])
 		).toEqual([
 			['BBC', 2],
 			['ITV', 1]
+		]);
+	});
+	it('offers the favourite channels first when there are any', () => {
+		const out = networkGroups([{ group: 'BBC' } as GuideChannel], 3);
+		expect(out.map((x) => [x.value, x.count])).toEqual([
+			[FAVOURITES, 3],
+			['BBC', 1]
 		]);
 	});
 });

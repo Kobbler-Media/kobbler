@@ -1,6 +1,7 @@
 import { dayLabel, type Source, type Window } from './guide.js';
 
-export type View = 'now' | 'guide' | 'foryou';
+/** IPTV opens on what there is to watch; its time grid is one tab over. */
+export type View = 'browse' | 'guide';
 
 export interface DayOption {
 	id: string;
@@ -10,10 +11,8 @@ export interface DayOption {
 const DAYS_BACK = 1;
 const DAYS_AHEAD = 7;
 
-/** An address without a view gets the list on a phone and the grid on a wide screen. */
-export function readView(asked: string | null, phone: boolean, channel: string | null): View {
-	if (asked === 'now' || asked === 'guide' || asked === 'foryou') return asked;
-	return phone && !channel ? 'now' : 'guide';
+export function readView(asked: string | null, source: Source, channel: string | null): View {
+	return source === 'iptv' && asked !== 'guide' && !channel ? 'browse' : 'guide';
 }
 
 export function pickSource(
@@ -57,4 +56,25 @@ export function dayAnchor(id: string | null, now: number): number {
 	if (!id || id === dayId(now) || !dayOptions(now).some((d) => d.id === id)) return now;
 	const [y, m, d] = id.split('-').map(Number);
 	return new Date(y, m - 1, d, 18).getTime();
+}
+
+export interface Jump {
+	label: string;
+	t: number;
+}
+
+const SLOTS = [
+	{ hour: 7, label: 'Morning' },
+	{ hour: 19, label: 'Tonight' },
+	{ hour: 23, label: 'Late' }
+];
+
+/** The next two times of day worth going to, soonest first. */
+export function jumps(now: number): Jump[] {
+	return [0, 1]
+		.flatMap((plusDays) =>
+			SLOTS.map(({ hour, label }) => ({ label, t: midnight(now, plusDays).setHours(hour) }))
+		)
+		.filter((j) => j.t - now > 3_600_000)
+		.slice(0, 2);
 }

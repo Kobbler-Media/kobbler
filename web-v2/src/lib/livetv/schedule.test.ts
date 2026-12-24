@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { byDay, catchUpItems, slotProblem, toLocalInput } from './schedule.js';
-import type { GuideChannel, GuideProgramme } from './guide.js';
+import { channel, programme } from './fixtures.js';
 
 const H = 3_600_000;
 const base = new Date(2026, 11, 17, 12, 0).getTime();
@@ -17,28 +17,9 @@ describe('byDay', () => {
 });
 
 describe('catchUpItems', () => {
-	const ch = (id: string, days: number | null): GuideChannel => ({
-		id,
-		name: id,
-		number: null,
-		logo: null,
-		source: 'iptv',
-		group: null,
-		catchupDays: days
-	});
-	const p = (id: string, end: number): GuideProgramme => ({
-		id,
-		channelId: 'x',
-		title: id,
-		subtitle: null,
-		synopsis: null,
-		start: end - H,
-		end,
-		image: null,
-		genres: [],
-		recording: null,
-		seriesId: null
-	});
+	const ch = (id: string, catchupDays: number | null) =>
+		channel({ id, source: 'iptv', catchupDays });
+	const p = (id: string, end: number) => programme({ id, start: end - H, end });
 	it('keeps aired programmes on archive channels, newest first', () => {
 		const out = catchUpItems(
 			[

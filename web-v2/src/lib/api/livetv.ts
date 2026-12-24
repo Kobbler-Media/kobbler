@@ -9,7 +9,11 @@ import type {
 	LivetvCuratedPatch,
 	LivetvDiscoveredTuner,
 	LivetvFacets,
+	LivetvFollow,
+	LivetvFollowAiring,
+	LivetvFollowMatch,
 	LivetvGuideChannel,
+	LivetvGuideEntry,
 	LivetvLease,
 	LivetvOnNow,
 	LivetvRecording,
@@ -48,12 +52,14 @@ export interface LivetvChannelsResponse {
 }
 
 export interface LivetvGuideQuery {
-	[key: string]: string | undefined;
+	[key: string]: string | boolean | undefined;
 	from?: string;
 	to?: string;
 	channel_ids?: string;
 	search?: string;
 	genre?: string;
+	/** One row for channels that show the same thing. */
+	stacked?: boolean;
 }
 
 export async function getLivetvTuners(): Promise<{ items: LivetvTuner[] }> {
@@ -119,6 +125,34 @@ export async function getLivetvGuide(
 	params?: LivetvGuideQuery
 ): Promise<{ channels: LivetvGuideChannel[] }> {
 	return request(`/api/v1/admin/livetv/guide${buildQueryString(params ?? {})}`);
+}
+
+export async function getLivetvGuideEntry(id: string): Promise<LivetvGuideEntry> {
+	return request(`/api/v1/admin/livetv/guide/${id}`);
+}
+
+export async function getLivetvFollows(): Promise<{ items: LivetvFollow[] }> {
+	return request('/api/v1/admin/livetv/follows');
+}
+
+export async function createLivetvFollow(
+	term: string,
+	match: LivetvFollowMatch
+): Promise<LivetvFollow> {
+	return request('/api/v1/admin/livetv/follows', {
+		method: 'POST',
+		body: JSON.stringify({ term, match })
+	});
+}
+
+export async function deleteLivetvFollow(id: string): Promise<void> {
+	return request(`/api/v1/admin/livetv/follows/${id}`, { method: 'DELETE' });
+}
+
+export async function getLivetvFollowAirings(
+	hours?: number
+): Promise<{ items: LivetvFollowAiring[] }> {
+	return request(`/api/v1/admin/livetv/follows/airings${buildQueryString({ hours })}`);
 }
 
 export async function getLivetvLeases(): Promise<{

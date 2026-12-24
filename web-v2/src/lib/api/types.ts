@@ -2005,24 +2005,35 @@ export type IptvUnmatchedSource = {
 	dismissed: boolean;
 };
 
-export interface IptvProgrammeWatch {
-	id: string;
-	title_pattern: string;
-	match_mode: string;
-	enabled: boolean;
-	created_at: string;
-}
+/** The hue (0 to 359) and saturation (0 to 100) of a programme's artwork. */
+export type LivetvTint = { h: number; s: number };
 
-export interface IptvWatchMatch {
-	watch_id: string;
-	channel_id: string;
-	channel_name: string;
-	channel_icon_url: string | null;
-	epg_title: string;
-	start_time: string;
-	stop_time: string;
-	is_live: boolean;
-}
+export type TmdbRef = { media_type: 'movie' | 'tv'; id: number };
+
+export type LivetvFollowMatch = 'title' | 'contains';
+
+export type LivetvFollow = {
+	id: string;
+	term: string;
+	match: LivetvFollowMatch;
+	created_at: string;
+};
+
+export type LivetvFollowAiring = {
+	follow_id: string;
+	source: 'tuner' | 'iptv' | 'event' | 'always_on';
+	title: string;
+	subtitle: string | null;
+	/** Null for `always_on`. */
+	start_time: string | null;
+	/** Null for `always_on` and `event`. */
+	end_time: string | null;
+	live: boolean;
+	image_url: string | null;
+	tint: LivetvTint | null;
+	channel: { id: string; name: string; logo_url: string | null };
+	entry_id: string | null;
+};
 
 export type LivetvTuner = {
 	id: string;
@@ -2125,6 +2136,8 @@ export type LivetvGuideEntry = {
 	genres: string[];
 	image_url: string | null;
 	poster_url: string | null;
+	tint: LivetvTint | null;
+	tmdb: TmdbRef | null;
 	is_first: boolean;
 	episode_key: string | null;
 	episode_key_kind: string | null;

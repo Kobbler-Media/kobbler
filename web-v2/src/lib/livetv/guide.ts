@@ -1,4 +1,4 @@
-import type { LivetvGuideChannel } from '#lib/api/types.js';
+import type { LivetvGuideChannel, LivetvGuideEntry, LivetvTint, TmdbRef } from '#lib/api/types.js';
 import type { IptvGrid, IptvProgramme } from '#lib/api/iptv.js';
 
 export type Source = 'tuner' | 'iptv';
@@ -13,6 +13,8 @@ export interface GuideChannel {
 	group: string | null;
 	/** IPTV channels whose provider keeps an archive; null when there is none. */
 	catchupDays: number | null;
+	/** Antenna channels showing the same thing, folded into this row. */
+	alternates: string[];
 }
 
 export interface GuideProgramme {
@@ -24,6 +26,7 @@ export interface GuideProgramme {
 	start: number;
 	end: number;
 	image: string | null;
+	tint: LivetvTint | null;
 	genres: string[];
 	recording: { id: string; status: string } | null;
 	/** Tuner guide only: the key a series rule records by. */
@@ -38,6 +41,31 @@ export interface GuideRow {
 export const UNTITLED = 'Untitled programme';
 const MIN = 60_000;
 
+/** What providers put in a slot they know nothing about. */
+const FILLER =
+	/^no (title|name|programme|program|information|info|data|description|details)( available\b.*)?[.!]?$/i;
+const said = (text: string | null) => (text && !FILLER.test(text.trim()) ? text.trim() : '');
+
+const genresOf = (genres: string[] | null, tmdb: TmdbRef | null) =>
+	tmdb?.media_type === 'movie' ? [...new Set(['Movies', ...(genres ?? [])])] : (genres ?? []);
+
+export function fromEntry(e: LivetvGuideEntry): GuideProgramme {
+	return {
+		id: e.id,
+		channelId: e.channel_id,
+		title: said(e.title) || UNTITLED,
+		subtitle: [e.episode_number, e.episode_title].filter(Boolean).join(' · ') || null,
+		synopsis: e.synopsis,
+		start: Date.parse(e.start_time),
+		end: Date.parse(e.end_time),
+		image: e.image_url ?? e.poster_url,
+		tint: e.tint,
+		genres: genresOf(e.genres, e.tmdb),
+		recording: e.recording,
+		seriesId: e.series_id
+	};
+}
+
 export function fromTuner(rows: LivetvGuideChannel[]): GuideRow[] {
 	return rows.map(({ channel, entries }) => ({
 		channel: {
@@ -47,37 +75,29 @@ export function fromTuner(rows: LivetvGuideChannel[]): GuideRow[] {
 			logo: channel.logo_url,
 			source: 'tuner',
 			group: channel.network,
-			catchupDays: null
+			catchupDays: null,
+			alternates: channel.alternate_ids
 		},
-		programmes: entries
-			.map((e) => ({
-				id: e.id,
-				channelId: channel.id,
-				title: e.title || UNTITLED,
-				subtitle: [e.episode_number, e.episode_title].filter(Boolean).join(' · ') || null,
-				synopsis: e.synopsis,
-				start: Date.parse(e.start_time),
-				end: Date.parse(e.end_time),
-				image: e.image_url ?? e.poster_url,
-				genres: e.genres ?? [],
-				recording: e.recording,
-				seriesId: e.series_id
-			}))
-			.sort((a, b) => a.start - b.start)
+		programmes: entries.map(fromEntry).sort((a, b) => a.start - b.start)
 	}));
 }
 
-export function iptvProgramme(p: IptvProgramme): GuideProgramme {
+/** Null for a slot the provider has nothing to say about: a gap reads better than "No title". */
+export function iptvProgramme(p: IptvProgramme): GuideProgramme | null {
+	const title = said(p.title);
+	const synopsis = said(p.description);
+	if (!title && !synopsis) return null;
 	return {
 		id: p.id,
 		channelId: p.channel_id,
-		title: p.title?.trim() || UNTITLED,
+		title: title || UNTITLED,
 		subtitle: null,
-		synopsis: p.description,
+		synopsis: synopsis || null,
 		start: Date.parse(p.start_time),
 		end: Date.parse(p.stop_time),
-		image: null,
-		genres: p.categories ?? [],
+		image: p.image_url,
+		tint: p.tint,
+		genres: genresOf(p.categories, p.tmdb),
 		recording: null,
 		seriesId: null
 	};
@@ -92,10 +112,21 @@ export function fromIptv(grid: IptvGrid['grid']): GuideRow[] {
 			logo: channel.icon_url,
 			source: 'iptv',
 			group: channel.category,
-			catchupDays: channel.has_catchup ? (channel.catchup_days ?? 0) : null
+			catchupDays: channel.has_catchup ? (channel.catchup_days ?? 0) : null,
+			alternates: []
 		},
-		programmes: programs.map(iptvProgramme).sort((a, b) => a.start - b.start)
+		programmes: programs.flatMap((p) => iptvProgramme(p) ?? []).sort((a, b) => a.start - b.start)
 	}));
+}
+
+/** A channel known only by name: a search result, or a card in Favs. */
+export function bareChannel(
+	source: Source,
+	id: string,
+	name: string,
+	logo: string | null = null
+): GuideChannel {
+	return { id, name, number: null, logo, source, group: null, catchupDays: null, alternates: [] };
 }
 
 export interface Hit {
@@ -112,18 +143,11 @@ export function hitsFromRows(rows: GuideRow[]): Hit[] {
 
 export function hitsFromIptvSearch(found: IptvProgramme[]): Hit[] {
 	return found
-		.map((p) => ({
-			programme: iptvProgramme(p),
-			channel: {
-				id: p.channel_id,
-				name: p.channel_name ?? '',
-				number: null,
-				logo: null,
-				source: 'iptv' as const,
-				group: null,
-				catchupDays: null
-			}
-		}))
+		.flatMap((p) => {
+			const programme = iptvProgramme(p);
+			const channel = bareChannel('iptv', p.channel_id, p.channel_name ?? '');
+			return programme ? { programme, channel } : [];
+		})
 		.sort((a, b) => a.programme.start - b.programme.start);
 }
 
@@ -184,6 +208,14 @@ export function minutesLabel(minutes: number): string {
 	const h = Math.floor(m / 60);
 	if (!h) return `${m}m`;
 	return m % 60 ? `${h}h ${m % 60}m` : `${h}h`;
+}
+
+/** "33 min", "2 h 43 min": spelled out where a card has the room. */
+export function duration(ms: number): string {
+	const m = Math.max(0, Math.round(ms / MIN));
+	const h = Math.floor(m / 60);
+	if (!h) return `${m} min`;
+	return m % 60 ? `${h} h ${m % 60} min` : `${h} h`;
 }
 
 /** "Today", "Tomorrow", else "Fri 19 Dec". */

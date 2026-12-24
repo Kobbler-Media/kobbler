@@ -11,12 +11,21 @@ export interface ChannelGroup {
 	pinned: boolean | null;
 }
 
-export function networkGroups(channels: GuideChannel[]): ChannelGroup[] {
+/** The antenna channels marked as favourites, picked like a network. */
+export const FAVOURITES = 'favourites';
+
+export function networkGroups(channels: GuideChannel[], favourites: number): ChannelGroup[] {
 	const counts = new Map<string, number>();
 	for (const c of channels) if (c.group) counts.set(c.group, (counts.get(c.group) ?? 0) + 1);
-	return [...counts]
+	const networks = [...counts]
 		.map(([n, count]) => ({ id: n, value: n, label: n, count, pinned: null }))
 		.sort((a, b) => b.count - a.count || a.label.localeCompare(b.label));
+	if (!favourites) return networks;
+	const label = 'Favourite channels';
+	return [
+		{ id: FAVOURITES, value: FAVOURITES, label, count: favourites, pinned: null },
+		...networks
+	];
 }
 
 /** Pinned groups first, each half in the order the server keeps. Empty and switched-off ones go. */

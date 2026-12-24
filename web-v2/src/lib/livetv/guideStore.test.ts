@@ -1,29 +1,10 @@
 import { describe, expect, it, vi } from 'vitest';
 import { BLOCK, GuideStore, replaceWindow, type GuideFeed } from './guideStore.svelte.js';
-import type { GuideChannel, GuideProgramme } from './guide.js';
+import * as make from './fixtures.js';
 
-const channel = (i: number): GuideChannel => ({
-	id: `c${i}`,
-	name: `Channel ${i}`,
-	number: null,
-	logo: null,
-	source: 'iptv',
-	group: null,
-	catchupDays: null
-});
-const programme = (channelId: string, start: number, end: number, title = 'p'): GuideProgramme => ({
-	id: `${channelId}@${start}`,
-	channelId,
-	title,
-	subtitle: null,
-	synopsis: null,
-	start,
-	end,
-	image: null,
-	genres: [],
-	recording: null,
-	seriesId: null
-});
+const channel = (i: number) => make.channel({ id: `c${i}`, name: `Channel ${i}`, source: 'iptv' });
+const programme = (channelId: string, start: number, end: number, title = 'p') =>
+	make.programme({ id: `${channelId}@${start}`, channelId, title, start, end });
 
 function feed(total = 200) {
 	return {
@@ -89,6 +70,28 @@ describe('GuideStore', () => {
 		await settle();
 		s.refresh();
 		expect(f.programmes).toHaveBeenCalledTimes(2);
+	});
+
+	it('knows how far the listings around a time run unbroken', async () => {
+		const s = new GuideStore(feed(), first60);
+		expect(s.stretch(0, 0)).toBeNull();
+		s.want({ from: 0, to: 5 }, { from: 0, to: 2 * BLOCK });
+		s.want({ from: 0, to: 5 }, { from: 5 * BLOCK, to: 6 * BLOCK });
+		await settle();
+		expect(s.stretch(0, BLOCK + 1)).toEqual({ from: 0, to: 2 * BLOCK });
+		expect(s.stretch(0, 5 * BLOCK)).toEqual({ from: 5 * BLOCK, to: 6 * BLOCK });
+		s.fetch({ from: 0, to: 1 }, { from: 2 * BLOCK, to: 3 * BLOCK });
+		await settle();
+		expect(s.stretch(0, 0)).toEqual({ from: 0, to: 3 * BLOCK });
+	});
+
+	it('finds a folded channel by the row that stands for it', () => {
+		const s = new GuideStore(feed(), {
+			channels: [channel(0), { ...channel(1), alternates: ['sd'] }],
+			total: 2
+		});
+		expect(s.indexOf('sd')).toBe(1);
+		expect(s.indexOf('nope')).toBe(-1);
 	});
 
 	it('tries a failed tile again', async () => {

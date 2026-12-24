@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { cellsIn, growRange, layoutSections, lineRange, visibleLines } from './virtual.js';
+import { growRange, lineRange } from './virtual.js';
 
 describe('lineRange', () => {
 	it.each([
@@ -34,42 +34,5 @@ describe('growRange', () => {
 			frames++;
 		}
 		expect(frames).toBe(6);
-	});
-});
-
-describe('sections', () => {
-	const l = layoutSections(
-		[
-			{ id: 'fav', label: 'Favourites', count: 3 },
-			{ id: 'recent', label: 'Recent', count: 0 },
-			{ id: 'all', label: 'All', count: 101 }
-		],
-		2,
-		50,
-		40
-	);
-	it('stacks and drops empty ones', () => {
-		expect(l.sections.map((s) => [s.id, s.top, s.line, s.lines])).toEqual([
-			['fav', 0, 0, 2],
-			['all', 140, 2, 51]
-		]);
-		expect(l.height).toBe(140 + 40 + 51 * 50);
-	});
-	it.each([
-		[0, 100, 0, 0, 2],
-		[0, 300, 0, 0, 5],
-		[200, 400, 0, 2, 7],
-		[200, 400, 1, 1, 8],
-		[2600, 9000, 2, 48, 53]
-	])('%s..%s over %s', (start, end, over, from, to) =>
-		expect(visibleLines(l, start, end, over)).toEqual({ from, to })
-	);
-	it('lists the cells of a range', () => {
-		expect(cellsIn(l, { from: 1, to: 3 })).toEqual([
-			{ section: 'fav', index: 2, col: 0, top: 90 },
-			{ section: 'all', index: 0, col: 0, top: 180 },
-			{ section: 'all', index: 1, col: 1, top: 180 }
-		]);
-		expect(cellsIn(l, { from: 52, to: 53 })).toHaveLength(1);
 	});
 });

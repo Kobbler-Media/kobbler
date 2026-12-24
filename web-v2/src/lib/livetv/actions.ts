@@ -13,14 +13,14 @@ export function liveActions(o: {
 	canManage: boolean;
 	isAdmin: boolean;
 	allLanguages: boolean;
-	onalerts: () => void;
+	onfollows: () => void;
 	onlanguages: () => void;
 }): LiveAction[] {
 	const iptv = o.source === 'iptv';
 	return [
+		{ label: 'What you follow', run: o.onfollows },
 		...(iptv
 			? [
-					{ label: 'Programme alerts', run: o.onalerts },
 					{
 						label: o.allLanguages ? 'Only my languages' : 'Show every language',
 						run: o.onlanguages

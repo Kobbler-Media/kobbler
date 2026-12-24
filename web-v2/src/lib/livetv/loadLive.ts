@@ -10,12 +10,13 @@ import {
 } from '#lib/api/index.js';
 import type { IptvChannelInfo } from '#lib/api/iptv.js';
 import { must } from '#lib/api/load.js';
-import { iptvGroups, networkGroups, type ChannelGroup } from './groups.js';
+import { FAVOURITES, iptvGroups, networkGroups, type ChannelGroup } from './groups.js';
 import {
 	fromIptv,
 	fromTuner,
 	hitsFromIptvSearch,
 	hitsFromRows,
+	bareChannel,
 	type GuideChannel,
 	type GuideRow,
 	type Hit,
@@ -32,8 +33,9 @@ export interface LiveQuery {
 export interface LiveData {
 	source: Source;
 	store: GuideStore;
-	favourites: GuideRow[];
-	recent: GuideRow[];
+	favouriteIds: string[];
+	/** IPTV favourites, then what was watched lately. Null where there are none, or they are not shown. */
+	yours: GuideStore | null;
 	groups: Promise<ChannelGroup[]>;
 	/** Programmes matching the search, when there is one. */
 	hits: Promise<Hit[]> | null;
@@ -48,7 +50,7 @@ const opening = (now: number) => ({ from: blockOf(now) * BLOCK, to: (blockOf(now
 export async function loadTuner({ group, q }: LiveQuery): Promise<LiveData> {
 	const now = Date.now();
 	const w = opening(now);
-	const guide = await must(getLivetvGuide({ from: iso(w.from), to: iso(w.to) }));
+	const guide = await must(getLivetvGuide({ from: iso(w.from), to: iso(w.to), stacked: true }));
 	const favouriteIds = new Set(
 		guide.channels.filter((r) => r.channel.favourite).map((r) => r.channel.id)
 	);
@@ -56,7 +58,7 @@ export async function loadTuner({ group, q }: LiveQuery): Promise<LiveData> {
 	const needle = q.toLowerCase();
 	const rows = all.filter(
 		({ channel: c }) =>
-			(!group || c.group === group) &&
+			(!group || c.group === group || (group === FAVOURITES && favouriteIds.has(c.id))) &&
 			(!q || c.name.toLowerCase().includes(needle) || String(c.number ?? '') === q)
 	);
 	const channels = rows.map((r) => r.channel);
@@ -67,32 +69,43 @@ export async function loadTuner({ group, q }: LiveQuery): Promise<LiveData> {
 		}),
 		programmes: async (ids, from, to) =>
 			fromTuner(
-				(await getLivetvGuide({ from: iso(from), to: iso(to), channel_ids: ids.join(',') }))
-					.channels
+				(
+					await getLivetvGuide({
+						from: iso(from),
+						to: iso(to),
+						channel_ids: ids.join(','),
+						stacked: true
+					})
+				).channels
 			)
 	};
 	return {
 		source: 'tuner',
 		store: new GuideStore(feed, { channels, total: channels.length, rows, window: w }),
-		favourites: all.filter((r) => favouriteIds.has(r.channel.id)),
-		recent: [],
-		groups: Promise.resolve(networkGroups(all.map((r) => r.channel))),
+		favouriteIds: [...favouriteIds],
+		yours: null,
+		groups: Promise.resolve(
+			networkGroups(
+				all.map((r) => r.channel),
+				favouriteIds.size
+			)
+		),
 		hits: q
-			? must(getLivetvGuide({ from: iso(now), to: iso(now + 7 * 24 * 3_600_000), search: q })).then(
-					(r) => hitsFromRows(fromTuner(r.channels))
-				)
+			? must(
+					getLivetvGuide({
+						from: iso(now),
+						to: iso(now + 7 * 24 * 3_600_000),
+						search: q,
+						stacked: true
+					})
+				).then((r) => hitsFromRows(fromTuner(r.channels)))
 			: null
 	};
 }
 
 const fromInfo = (c: IptvChannelInfo): GuideChannel => ({
-	id: c.id,
-	name: c.name,
-	number: null,
-	logo: c.icon_url,
-	source: 'iptv',
-	group: c.category,
-	catchupDays: null
+	...bareChannel('iptv', c.id, c.name, c.icon_url),
+	group: c.category
 });
 
 async function iptvRows(ids: string[], from: number, to: number): Promise<GuideRow[]> {
@@ -156,11 +169,24 @@ export async function loadIptv({ group, q, allLanguages }: LiveQuery): Promise<L
 	});
 	// Started here rather than when the first rows mount, which is a render later.
 	store.want({ from: 0, to: 20 }, w);
+	const mine = fromIptv(favourites.grid);
+	const favouriteIds = mine.map((r) => r.channel.id);
+	const rows = [...mine, ...recent.filter((r) => !favouriteIds.includes(r.channel.id))];
+	const channels = rows.map((r) => r.channel);
 	return {
 		source: 'iptv',
 		store,
-		favourites: fromIptv(favourites.grid),
-		recent,
+		favouriteIds,
+		yours:
+			browsing && rows.length
+				? new GuideStore(
+						{
+							channels: async () => ({ items: channels, total: channels.length }),
+							programmes: iptvRows
+						},
+						{ channels, total: channels.length, rows, window: w }
+					)
+				: null,
 		groups: loadIptvGroups(allLanguages),
 		hits: q ? must(searchIptvEpg(q, { from: iso(now), limit: 50 })).then(hitsFromIptvSearch) : null
 	};

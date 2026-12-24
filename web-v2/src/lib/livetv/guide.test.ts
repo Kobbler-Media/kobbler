@@ -2,18 +2,19 @@ import { describe, expect, it } from 'vitest';
 import {
 	airState,
 	canCatchUp,
+	duration,
 	fromIptv,
 	fromTuner,
 	hitsFromIptvSearch,
 	hitsFromRows,
+	iptvProgramme,
 	minutesLabel,
 	nowAndNext,
 	progress,
 	ticks,
-	UNTITLED,
-	type GuideChannel,
-	type GuideProgramme
+	UNTITLED
 } from './guide.js';
+import { channel, programme } from './fixtures.js';
 
 const T = (s: string) => Date.parse(`2026-12-17T${s}:00Z`);
 const MIN = 60_000;
@@ -36,19 +37,8 @@ describe('airState and progress', () => {
 	});
 });
 
-const prog = (id: string, start: string, end: string): GuideProgramme => ({
-	id,
-	channelId: 'c',
-	title: id,
-	subtitle: null,
-	synopsis: null,
-	start: T(start),
-	end: T(end),
-	image: null,
-	genres: [],
-	recording: null,
-	seriesId: null
-});
+const prog = (id: string, start: string, end: string) =>
+	programme({ id, title: id, start: T(start), end: T(end) });
 
 describe('nowAndNext', () => {
 	const list = [
@@ -68,15 +58,7 @@ describe('nowAndNext', () => {
 });
 
 describe('canCatchUp', () => {
-	const ch = (days: number | null): GuideChannel => ({
-		id: 'c',
-		name: 'C',
-		number: null,
-		logo: null,
-		source: 'iptv',
-		group: null,
-		catchupDays: days
-	});
+	const ch = (catchupDays: number | null) => channel({ source: 'iptv', catchupDays });
 	const past = prog('p', '08:00', '09:00');
 	it.each([
 		['no archive', ch(null), past, T('10:00'), false],
@@ -93,7 +75,14 @@ describe('mapping', () => {
 	it('maps a tuner guide row and sorts its entries', () => {
 		const rows = fromTuner([
 			{
-				channel: { id: 'c1', name: 'ABC', lcn: 2, logo_url: null, network: null } as never,
+				channel: {
+					id: 'c1',
+					name: 'ABC',
+					lcn: 2,
+					logo_url: null,
+					network: null,
+					alternate_ids: ['c1-sd']
+				} as never,
 				entries: [
 					{
 						id: 'e2',
@@ -119,6 +108,8 @@ describe('mapping', () => {
 						synopsis: 'x',
 						image_url: 'i.jpg',
 						poster_url: null,
+						tint: { h: 20, s: 60 },
+						tmdb: { media_type: 'movie', id: 1 },
 						genres: ['Drama'],
 						recording: { id: 'r', status: 'scheduled' },
 						series_id: 'SH1'
@@ -133,12 +124,15 @@ describe('mapping', () => {
 			logo: null,
 			source: 'tuner',
 			group: null,
-			catchupDays: null
+			catchupDays: null,
+			alternates: ['c1-sd']
 		});
 		expect(rows[0].programmes.map((p) => p.id)).toEqual(['e1', 'e2']);
 		expect(rows[0].programmes[0]).toMatchObject({
 			subtitle: 'S1E2 · Pilot',
 			image: 'i.jpg',
+			tint: { h: 20, s: 60 },
+			genres: ['Movies', 'Drama'],
 			recording: { id: 'r', status: 'scheduled' },
 			seriesId: 'SH1'
 		});
@@ -164,7 +158,10 @@ describe('mapping', () => {
 						description: 'd',
 						start_time: '2026-12-17T10:00:00Z',
 						stop_time: '2026-12-17T11:00:00Z',
-						categories: ['news']
+						categories: ['news'],
+						image_url: 'n.jpg',
+						tint: { h: 1, s: 2 },
+						tmdb: null
 					}
 				]
 			},
@@ -185,8 +182,23 @@ describe('mapping', () => {
 		expect(rows[0].programmes[0]).toMatchObject({
 			title: UNTITLED,
 			synopsis: 'd',
+			image: 'n.jpg',
+			tint: { h: 1, s: 2 },
 			genres: ['news']
 		});
+	});
+
+	it.each([
+		['No title available', null],
+		['No Title Available', 'No description available'],
+		['no information', ''],
+		[null, null],
+		['  ', null]
+	])('leaves a gap for a slot that says only %j, %j', (title, description) => {
+		expect(iptvProgramme({ title, description, categories: [] } as never)).toBeNull();
+	});
+	it.each(['No Time to Die', 'No Name on the Bullet', 'Nova'])('keeps %s', (title) => {
+		expect(iptvProgramme({ title, description: null, categories: [] } as never)?.title).toBe(title);
 	});
 });
 
@@ -199,17 +211,17 @@ describe('minutesLabel', () => {
 	])('%s', (m, want) => expect(minutesLabel(m)).toBe(want));
 });
 
+describe('duration', () => {
+	it.each([
+		[33, '33 min'],
+		[120, '2 h'],
+		[163, '2 h 43 min']
+	])('%s', (m, want) => expect(duration(m * MIN)).toBe(want));
+});
+
 describe('search hits', () => {
 	it('flattens rows soonest first', () => {
-		const ch: GuideChannel = {
-			id: 'c',
-			name: 'C',
-			number: null,
-			logo: null,
-			source: 'tuner',
-			group: null,
-			catchupDays: null
-		};
+		const ch = channel();
 		const hits = hitsFromRows([
 			{ channel: ch, programmes: [prog('late', '12:00', '13:00')] },
 			{ channel: { ...ch, id: 'd' }, programmes: [prog('early', '09:00', '10:00')] }
@@ -229,7 +241,10 @@ describe('search hits', () => {
 				description: null,
 				start_time: '2026-12-17T10:00:00Z',
 				stop_time: '2026-12-17T11:00:00Z',
-				categories: []
+				categories: [],
+				image_url: null,
+				tint: null,
+				tmdb: null
 			}
 		]);
 		expect(hits[0].channel).toMatchObject({ id: 'i1', name: 'BBC', source: 'iptv', group: null });

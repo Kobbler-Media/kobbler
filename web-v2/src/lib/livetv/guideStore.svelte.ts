@@ -68,8 +68,9 @@ export class GuideStore {
 		return this.#channels[i];
 	}
 
+	/** A folded channel is found by the row that stands for it. */
 	indexOf(id: string): number {
-		return this.#channels.findIndex((c) => c?.id === id);
+		return this.#channels.findIndex((c) => c?.id === id || c?.alternates.includes(id));
 	}
 
 	programmes(id: string): GuideProgramme[] {
@@ -83,8 +84,24 @@ export class GuideStore {
 		return this.#tiles.get(`${Math.floor(i / TILE_ROWS)}:${blockOf(t)}`) === true;
 	}
 
+	/** The unbroken stretch of time around `t` that has arrived for a row, or null. A lane sets cards
+	 *  end to end, so it must not join two stretches with unread hours between them. */
+	stretch(i: number, t: number): Window | null {
+		if (!this.ready(i, t)) return null;
+		let from = blockOf(t);
+		let to = from + 1;
+		while (this.ready(i, (from - 1) * BLOCK)) from--;
+		while (this.ready(i, to * BLOCK)) to++;
+		return { from: from * BLOCK, to: to * BLOCK };
+	}
+
 	want(rows: Range, time: Window) {
 		this.#wanted = { rows, time };
+		this.fetch(rows, time);
+	}
+
+	/** Reads what is missing without making it what a refresh re-reads. */
+	fetch(rows: Range, time: Window) {
 		for (
 			let p = Math.floor(rows.from / CHANNEL_PAGE);
 			p * CHANNEL_PAGE < Math.min(rows.to, this.#total);

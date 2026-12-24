@@ -4,13 +4,15 @@
 import { buildQueryString, request } from './client.js';
 import type {
 	IptvGroup,
-	IptvProgrammeWatch,
 	IptvProvider,
 	IptvSource,
 	IptvUnmatchedSource,
-	IptvWatchMatch,
-	PlaybackSessionResponse
+	LivetvTint,
+	PlaybackSessionResponse,
+	TmdbRef
 } from './types.js';
+
+export type IptvChannelKind = 'channel' | 'event' | 'always_on' | 'empty';
 
 export interface IptvChannelInfo {
 	id: string;
@@ -23,6 +25,7 @@ export interface IptvChannelInfo {
 	epg_channel_id: string | null;
 	enabled: boolean;
 	display_order: number;
+	kind: IptvChannelKind;
 	/** List responses only; the single-channel GET leaves it out. */
 	source_count?: number;
 }
@@ -35,6 +38,9 @@ export interface IptvProgramme {
 	start_time: string;
 	stop_time: string;
 	categories: string[];
+	image_url: string | null;
+	tint: LivetvTint | null;
+	tmdb: TmdbRef | null;
 	episode_info?: Record<string, unknown> | null;
 	/** EPG search results only. */
 	channel_name?: string;
@@ -53,6 +59,31 @@ export interface IptvGrid {
 	grid: { channel: IptvGridChannel; programs: IptvProgramme[] }[];
 	from: string;
 	to: string;
+}
+
+/** One match, however many channels carry it. */
+export interface IptvEvent {
+	key: string;
+	title: string;
+	/** Two names, or none when the event has no sides. */
+	sides: string[];
+	competition: string | null;
+	starts_at: string;
+	live: boolean;
+	followed: boolean;
+	/** Best source first. */
+	channels: { id: string; name: string }[];
+}
+
+/** A show some channel plays around the clock. */
+export interface IptvAlwaysOn {
+	title: string;
+	tmdb: TmdbRef | null;
+	image_url: string | null;
+	poster_url: string | null;
+	tint: LivetvTint | null;
+	followed: boolean;
+	channels: { id: string; name: string }[];
 }
 
 export interface IptvFavourite {
@@ -342,26 +373,16 @@ export async function dismissIptvUnmatched(id: string): Promise<void> {
 	return request(`/api/v1/admin/iptv/unmatched/${id}/dismiss`, { method: 'POST' });
 }
 
-export async function getIptvWatches(): Promise<IptvProgrammeWatch[]> {
-	return request('/api/v1/admin/iptv/watches');
+export async function getIptvEvents(hours?: number): Promise<{ events: IptvEvent[] }> {
+	return request(`/api/v1/admin/iptv/events${buildQueryString({ hours })}`);
 }
 
-export async function createIptvWatch(input: {
-	title_pattern: string;
-	match_mode?: string;
-}): Promise<{ id: string }> {
-	return request('/api/v1/admin/iptv/watches', {
-		method: 'POST',
-		body: JSON.stringify(input)
-	});
-}
-
-export async function deleteIptvWatch(id: string): Promise<void> {
-	return request(`/api/v1/admin/iptv/watches/${id}`, { method: 'DELETE' });
-}
-
-export async function getIptvWatchMatches(): Promise<IptvWatchMatch[]> {
-	return request('/api/v1/admin/iptv/watches/matches');
+export async function getIptvAlwaysOn(params?: {
+	search?: string;
+	limit?: number;
+	offset?: number;
+}): Promise<{ items: IptvAlwaysOn[]; total: number }> {
+	return request(`/api/v1/admin/iptv/always-on${buildQueryString(params ?? {})}`);
 }
 
 export async function getIptvFavouriteGroups(): Promise<string[]> {
