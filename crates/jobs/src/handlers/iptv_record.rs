@@ -14,6 +14,7 @@ use kobbler_db::queue::worker::JobHandler;
 use kobbler_db::queue::{JobError, JobResult};
 use kobbler_db::repositories::{iptv_providers, iptv_recordings, iptv_sources};
 use kobbler_livetv::iptv::recording::{RecordingConfig, start_recording};
+use kobbler_livetv::iptv::timeshift::{self, Slot};
 use kobbler_livetv::iptv::xtream::XtreamClient;
 use kobbler_livetv::iptv::{health, provider_tracker};
 use kobbler_media::media_cache::analyze::{AnalyzeInputs, run_analysis};
@@ -471,13 +472,7 @@ impl JobHandler for IptvRecordHandler {
             if capture.is_cancelled() {
                 break;
             }
-            let has_archive = source
-                .metadata
-                .get("tv_archive")
-                .and_then(|v| v.as_str())
-                .is_some_and(|v| v == "1");
-
-            if !has_archive {
+            if !timeshift::has_archive(source) {
                 continue;
             }
 
@@ -487,31 +482,8 @@ impl JobHandler for IptvRecordHandler {
                 _ => continue,
             };
 
-            // Use cached timeshift format if available, otherwise default to B1G format
-            let duration_minutes = total_duration_secs.unsigned_abs().div_ceil(60);
-            let fmt = provider
-                .account_info
-                .get("timeshift_format")
-                .and_then(|v| v.as_str())
-                .unwrap_or("{base}/timeshift/{user}/{pass}/{duration}/{date}/{stream_id}.ts");
-
-            let start = recording.start_time;
-            let date_str = format!(
-                "{}-{:02}-{:02}:{:02}-{:02}",
-                start.year(),
-                start.month() as u8,
-                start.day(),
-                start.hour(),
-                start.minute(),
-            );
-            let catchup_url = fmt
-                .replace("{base}", provider.url.trim_end_matches('/'))
-                .replace("{user}", &provider.username)
-                .replace("{pass}", &provider.password)
-                .replace("{duration}", &duration_minutes.to_string())
-                .replace("{date}", &date_str)
-                .replace("{stream_id}", &source.remote_stream_id.to_string());
-
+            let slot = Slot::new(recording.start_time, total_duration_secs);
+            let catchup_url = timeshift::url(&provider, source.remote_stream_id, &slot);
             let config = RecordingConfig {
                 source_url: catchup_url,
                 output_path: final_path.clone(),

@@ -15,10 +15,10 @@ pub fn touching<S: Stream>(
     sessions: Arc<DashMap<Uuid, PlaybackSession>>,
     session_id: Uuid,
 ) -> impl Stream<Item = S::Item> {
-    let mut last = Instant::now();
+    let mut last: Option<Instant> = None;
     stream.inspect(move |_| {
-        if last.elapsed() >= TOUCH_EVERY {
-            last = Instant::now();
+        if last.is_none_or(|at| at.elapsed() >= TOUCH_EVERY) {
+            last = Some(Instant::now());
             if let Some(mut session) = sessions.get_mut(&session_id) {
                 session.touch();
             }

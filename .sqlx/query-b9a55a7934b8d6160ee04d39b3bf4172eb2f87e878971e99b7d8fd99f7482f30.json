@@ -1,0 +1,16 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "\n        UPDATE iptv_providers\n        SET account_info = COALESCE(account_info, '{}'::jsonb) || jsonb_build_object($2::text, $3::text),\n            updated_at = now()\n        WHERE id = $1\n        ",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Text",
+        "Text"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "b9a55a7934b8d6160ee04d39b3bf4172eb2f87e878971e99b7d8fd99f7482f30"
+}

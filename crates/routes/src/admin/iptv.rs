@@ -7,6 +7,7 @@ use axum::Json;
 use axum::extract::{Path, Query, State};
 use axum::http::StatusCode;
 use axum::response::IntoResponse;
+use kobbler_media::streaming::activity;
 use kobbler_media::streaming::byte_range::file_stream;
 use serde::{Deserialize, Serialize};
 use serde_json::json;
@@ -25,8 +26,6 @@ use kobbler_db::repositories::{
 };
 use kobbler_livetv::iptv::kind::ChannelKind;
 use kobbler_metadata::programme_art::{ArtIndex, TintResponse, TmdbRef};
-
-use super::iptv_session::IptvPlayback;
 
 // =============================================================================
 // Error Type
@@ -67,7 +66,7 @@ fn require_admin(user: &AuthUser) -> Result<(), AppError> {
 /// Channels, groups, recordings and unmatched entries are shared state, so
 /// changing them is curation work. Per-user surfaces (favourites, watch
 /// history) stay open to everyone.
-fn require_contributor(user: &AuthUser) -> Result<(), AppError> {
+pub(super) fn require_contributor(user: &AuthUser) -> Result<(), AppError> {
     user.require_contributor().map_err(|_| AppError::Forbidden)
 }
 
@@ -1512,19 +1511,30 @@ pub async fn play_ts(
         let tail =
             futures_util::StreamExt::map(byte_stream, |chunk| chunk.map_err(std::io::Error::other));
         let chained = futures_util::StreamExt::chain(head, tail);
-        let body = axum::body::Body::from_stream(chained);
-
-        return Ok(axum::http::Response::builder()
+        let response = axum::http::Response::builder()
             .header("content-type", content_type)
-            .body(body)
-            .expect("valid response")
-            .into_response());
+            .body(axum::body::Body::from_stream(chained))
+            .expect("valid response");
+        return Ok(in_use(&state, params.session, response));
     }
 
     // Fallback: open a new connection (for session reuse or if stream was already consumed)
     kobbler_app::live_sessions::iptv::reopen_direct(&state, id, params.session, params.source)
         .await
+        .map(|response| in_use(&state, params.session, response))
         .map_err(|e| AppError::Internal(format!("Playback error: {e}")))
+}
+
+/// Nothing but these bytes says a direct stream is still being watched.
+fn in_use(
+    state: &AppState,
+    session: Option<Uuid>,
+    response: axum::response::Response,
+) -> axum::response::Response {
+    match session {
+        Some(id) => activity::touching_response(response, state.playback_sessions.clone(), id),
+        None => response,
+    }
 }
 
 // =============================================================================
@@ -2006,202 +2016,6 @@ pub async fn delete_series_rule(
     }
 
     Ok(StatusCode::NO_CONTENT)
-}
-
-// =============================================================================
-// Catchup Handlers
-// =============================================================================
-
-#[derive(Debug, Deserialize)]
-pub struct CatchupInput {
-    pub channel_id: Uuid,
-    pub epg_id: Uuid,
-}
-
-/// Known timeshift URL format templates.
-const TIMESHIFT_FORMATS: &[&str] = &[
-    // Format A: B1G-style with date
-    "{base}/timeshift/{user}/{pass}/{duration}/{date}/{stream_id}.ts",
-    // Format B: simple duration+stream
-    "{base}/timeshift/{user}/{pass}/{duration}/{stream_id}.ts",
-    // Format C: streaming PHP endpoint
-    "{base}/streaming/timeshift.php?username={user}&password={pass}&stream={stream_id}&start={date}&duration={duration}",
-];
-
-fn build_timeshift_url(
-    format_template: &str,
-    base_url: &str,
-    username: &str,
-    password: &str,
-    duration_minutes: i64,
-    start_time: OffsetDateTime,
-    stream_id: i64,
-) -> String {
-    let date_str = format!(
-        "{}-{:02}-{:02}:{:02}-{:02}",
-        start_time.year(),
-        start_time.month() as u8,
-        start_time.day(),
-        start_time.hour(),
-        start_time.minute(),
-    );
-    format_template
-        .replace("{base}", base_url.trim_end_matches('/'))
-        .replace("{user}", username)
-        .replace("{pass}", password)
-        .replace("{duration}", &duration_minutes.to_string())
-        .replace("{date}", &date_str)
-        .replace("{stream_id}", &stream_id.to_string())
-}
-
-pub async fn catchup(
-    State(state): State<AppState>,
-    user: AuthUser,
-    Json(input): Json<CatchupInput>,
-) -> Result<impl IntoResponse, AppError> {
-    require_contributor(&user)?;
-
-    // Look up EPG entry
-    let now = OffsetDateTime::now_utc();
-    let past = now - time::Duration::days(14);
-    let epg_entries =
-        iptv_epg::list_by_channel_time_range(&state.pool, input.channel_id, past, now)
-            .await
-            .map_err(|e| AppError::Internal(e.to_string()))?;
-
-    let entry = epg_entries
-        .into_iter()
-        .find(|e| e.id == input.epg_id)
-        .ok_or_else(|| AppError::NotFound("EPG entry not found".into()))?;
-
-    let channel_id = entry.channel_id;
-    let start_time = entry.start_time;
-    let stop_time = entry.stop_time;
-
-    let duration_secs = (stop_time - start_time).whole_seconds();
-    let duration_minutes = (duration_secs as u64).div_ceil(60) as i64;
-
-    // Find a source with tv_archive support for this channel
-    let sources = iptv_sources::list_by_channel(&state.pool, channel_id)
-        .await
-        .map_err(|e| AppError::Internal(e.to_string()))?;
-
-    let archive_source = sources.iter().find(|s| {
-        s.metadata
-            .get("tv_archive")
-            .and_then(|v| v.as_str())
-            .is_some_and(|v| v == "1")
-    });
-
-    let source = archive_source
-        .ok_or_else(|| AppError::BadRequest("No catchup-capable source for this channel".into()))?;
-
-    // Get provider credentials
-    let provider = iptv_providers::get_by_id(&state.pool, source.provider_id)
-        .await
-        .map_err(|e| AppError::Internal(e.to_string()))?
-        .ok_or_else(|| AppError::Internal("Provider not found".into()))?;
-
-    // Check if we have a cached format for this provider
-    let cached_format: Option<String> = provider
-        .account_info
-        .get("timeshift_format")
-        .and_then(|v| v.as_str())
-        .map(String::from);
-
-    let http = kobbler_core::http::new_client();
-
-    // Helper to build a session response from a catchup URL
-    let make_session = |url: String| IptvPlayback {
-        session_id: Uuid::now_v7().to_string(),
-        method: kobbler_media::streaming::decision::PlaybackMethod::DirectPlay,
-        playlist_url: None,
-        direct_url: Some(url),
-        duration_seconds: duration_secs as f64,
-        subtitles: vec![],
-        audio_tracks: vec![],
-    };
-
-    if let Some(ref fmt) = cached_format {
-        let url = build_timeshift_url(
-            fmt,
-            &provider.url,
-            &provider.username,
-            &provider.password,
-            duration_minutes,
-            start_time,
-            source.remote_stream_id,
-        );
-        return Ok(Json(make_session(url)).into_response());
-    }
-
-    // Auto-detect: try each format with a HEAD request
-    for fmt in TIMESHIFT_FORMATS {
-        let url = build_timeshift_url(
-            fmt,
-            &provider.url,
-            &provider.username,
-            &provider.password,
-            duration_minutes,
-            start_time,
-            source.remote_stream_id,
-        );
-
-        // Try HEAD first; some providers reject HEAD so fall back to GET with Range
-        let is_ok_status =
-            |r: &reqwest::Response| r.status().is_success() || r.status().as_u16() == 302;
-
-        let head_ok = http
-            .head(&url)
-            .timeout(std::time::Duration::from_secs(10))
-            .send()
-            .await
-            .is_ok_and(|r| is_ok_status(&r));
-
-        let probe_ok = head_ok || {
-            // HEAD rejected — try GET with a tiny range
-            http.get(&url)
-                .header("Range", "bytes=0-1")
-                .timeout(std::time::Duration::from_secs(10))
-                .send()
-                .await
-                .is_ok_and(|r| is_ok_status(&r) || r.status().as_u16() == 206)
-        };
-
-        if probe_ok {
-            // Cache the working format
-            let mut account_info = provider.account_info.clone();
-            if let Some(obj) = account_info.as_object_mut() {
-                obj.insert("timeshift_format".into(), json!(fmt));
-            }
-            let _ = iptv_providers::update(
-                &state.pool,
-                provider.id,
-                iptv_providers::UpdateProvider {
-                    name: None,
-                    url: None,
-                    username: None,
-                    password: None,
-                    preferred_format: None,
-                    sync_interval_secs: None,
-                    enabled: None,
-                    account_info: Some(account_info),
-                },
-            )
-            .await;
-
-            info!(
-                provider = %provider.name,
-                format = fmt,
-                "auto-detected timeshift URL format"
-            );
-            return Ok(Json(make_session(url)).into_response());
-        }
-    }
-
-    Err(AppError::Internal(
-        "Could not find a working timeshift URL format for this provider".into(),
-    ))
 }
 
 // =============================================================================

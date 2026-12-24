@@ -218,3 +218,22 @@ async fn only_a_session_nobody_pinned_moves_off_a_source_that_fails() {
     assert_eq!(joined["session_id"], started["session_id"]);
     assert_eq!(joined["source"]["id"], json!(second));
 }
+
+#[tokio::test]
+async fn a_session_is_in_use_for_as_long_as_its_stream_is_read() {
+    let server = TestServer::start_api_only().await;
+    let client = server.admin_client();
+    let provider = MockServer::start().await;
+    let (channel, _) = two_streams(&server, &provider).await;
+    let session = open(&client, channel, None).await;
+    let id: Uuid = session["session_id"].as_str().unwrap().parse().unwrap();
+    let sessions = &server.app_state.playback_sessions;
+    let hour = std::time::Duration::from_secs(3600);
+
+    // The held stream first, then one dialled again.
+    for _ in 0..2 {
+        sessions.get_mut(&id).unwrap().last_activity = std::time::Instant::now() - hour;
+        play(&client, &provider, &session).await;
+        assert!(!sessions.get(&id).unwrap().is_expired(hour / 2));
+    }
+}

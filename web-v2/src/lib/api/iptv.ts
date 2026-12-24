@@ -458,11 +458,12 @@ export async function updateIptvSettings(input: Record<string, unknown>): Promis
 
 export async function catchupIptv(
 	channelId: string,
-	epgId: string
+	epgId: string,
+	sourceId?: string
 ): Promise<PlaybackSessionResponse> {
 	return request('/api/v1/admin/iptv/catchup', {
 		method: 'POST',
-		body: JSON.stringify({ channel_id: channelId, epg_id: epgId })
+		body: JSON.stringify({ channel_id: channelId, epg_id: epgId, source_id: sourceId })
 	});
 }
 

@@ -108,7 +108,7 @@ export function startPosition(
 export type OpenPlan =
 	| { api: 'playback'; params: CreateSessionParams }
 	| { api: 'iptv'; channelId: string; sourceId: string | undefined }
-	| { api: 'iptv-catchup'; channelId: string; epgId: string }
+	| { api: 'iptv-catchup'; channelId: string; epgId: string; sourceId: string | undefined }
 	| { api: 'livetv-recording'; recordingId: string };
 
 export function openPlan(
@@ -120,7 +120,12 @@ export function openPlan(
 	switch (req.kind) {
 		case 'channel':
 			return req.catchup
-				? { api: 'iptv-catchup', channelId: req.id, epgId: req.catchup }
+				? {
+						api: 'iptv-catchup',
+						channelId: req.id,
+						epgId: req.catchup,
+						sourceId: req.streamId ?? undefined
+					}
 				: { api: 'iptv', channelId: req.id, sourceId: req.streamId ?? undefined };
 		case 'recording':
 			return req.source === 'iptv'

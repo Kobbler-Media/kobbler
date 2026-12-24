@@ -10,4 +10,5 @@ pub mod proxy;
 pub mod quality;
 pub mod recording;
 pub mod sync;
+pub mod timeshift;
 pub mod xtream;

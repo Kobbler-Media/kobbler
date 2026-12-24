@@ -329,3 +329,26 @@ where
         })
         .collect())
 }
+
+/// Sets one key of what is known about the account, leaving the rest as the last sync left it.
+pub async fn set_account_info_key(
+    pool: &sqlx::PgPool,
+    id: Uuid,
+    key: &str,
+    value: &str,
+) -> Result<()> {
+    sqlx::query!(
+        r#"
+        UPDATE iptv_providers
+        SET account_info = COALESCE(account_info, '{}'::jsonb) || jsonb_build_object($2::text, $3::text),
+            updated_at = now()
+        WHERE id = $1
+        "#,
+        id,
+        key,
+        value,
+    )
+    .execute(pool)
+    .await?;
+    Ok(())
+}

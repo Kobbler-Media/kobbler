@@ -26,6 +26,7 @@ pub mod filesystem;
 pub mod for_you;
 pub mod inbox;
 pub mod iptv;
+pub mod iptv_catchup;
 pub mod iptv_now;
 pub mod iptv_session;
 pub mod iptv_shelves;

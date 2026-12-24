@@ -228,7 +228,13 @@
 	const seekBy = (seconds: number) => seek(shown + seconds * 1000);
 	function startOver() {
 		if (!airing.show) return;
-		if (iptv) void goto(watchChannelHref('iptv', row.id, { catchup: airing.show.id }));
+		if (iptv)
+			void goto(
+				watchChannelHref('iptv', row.id, {
+					catchup: airing.show.id,
+					stream: iptv.streamId ?? undefined
+				})
+			);
 		else seek(airing.show.start);
 	}
 

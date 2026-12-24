@@ -142,7 +142,16 @@ describe('openPlan', () => {
 		],
 		['channel', 'source=iptv', { api: 'iptv', channelId: 'r1', sourceId: undefined }],
 		['channel', 'source=iptv&stream=s2', { api: 'iptv', channelId: 'r1', sourceId: 's2' }],
-		['channel', 'source=iptv&catchup=g7', { api: 'iptv-catchup', channelId: 'r1', epgId: 'g7' }]
+		[
+			'channel',
+			'source=iptv&catchup=g7',
+			{ api: 'iptv-catchup', channelId: 'r1', epgId: 'g7', sourceId: undefined }
+		],
+		[
+			'channel',
+			'source=iptv&catchup=g7&stream=s2',
+			{ api: 'iptv-catchup', channelId: 'r1', epgId: 'g7', sourceId: 's2' }
+		]
 	])('%s ?%s', (kind, qs, want) => {
 		expect(openPlan(req(kind, 'r1', qs), 0, caps)).toEqual(want);
 	});
