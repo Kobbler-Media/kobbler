@@ -16,18 +16,24 @@ export class IptvFeed implements LiveFeed {
 	private picked = $state<string | null>(null);
 	streams = $state.raw<IptvSource[]>([]);
 	onleaving: (() => void) | null = null;
+	/** What the server said about the channel when it started. */
+	onopened: ((id: string, s: IptvSession) => void) | null = null;
 	private listed = '';
 
 	constructor(private req: PlayRequest) {
 		this.picked = req.streamId;
 		this.engine = new PlayerEngine({
 			...engineDeps(req),
-			open: (o) =>
-				api.createIptvSession({
-					channel_id: this.id,
+			open: async (o) => {
+				const id = this.id;
+				const s = await api.createIptvSession({
+					channel_id: id,
 					source_id: this.picked ?? undefined,
 					capabilities: o.capabilities ?? api.detectCapabilities()
-				})
+				});
+				this.onopened?.(id, s);
+				return s;
+			}
 		});
 	}
 

@@ -14,7 +14,7 @@
 		last,
 		now,
 		tab = $bindable(),
-		recordingHere,
+		isRecording,
 		canRecord,
 		onpick,
 		onrecord,
@@ -25,8 +25,7 @@
 		last: LiveRow | null;
 		now: number;
 		tab: 'channels' | 'favs';
-		/** The channel playing is being recorded. */
-		recordingHere: boolean;
+		isRecording: (row: LiveRow) => boolean;
 		canRecord: boolean;
 		onpick: (row: LiveRow) => void;
 		onrecord: (row: LiveRow) => void;
@@ -88,7 +87,7 @@
 			row={picked}
 			{now}
 			current={isCurrent(picked)}
-			recording={isCurrent(picked) ? recordingHere : !!picked.show?.recording}
+			recording={isRecording(picked)}
 			{canRecord}
 			onwatch={() => onpick(picked)}
 			onrecord={() => onrecord(picked)}

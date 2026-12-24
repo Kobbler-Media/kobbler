@@ -295,11 +295,15 @@ export async function getIptvNow(channelIds: string[]): Promise<{ items: IptvNow
 	);
 }
 
-/** A live session also says which stream it plays; servers from before that leave it all out. */
+/** A live session also says which stream it plays and what is on; servers from before that leave
+ *  it all out. */
 export interface IptvSession extends PlaybackSessionResponse {
 	source?: Pick<IptvSource, 'id' | 'provider_name' | 'name' | 'quality' | 'health_score'> | null;
 	source_count?: number;
 	has_catchup?: boolean;
+	catchup_days?: number | null;
+	now?: IptvProgramme | null;
+	next?: IptvProgramme | null;
 }
 
 export async function createIptvSession(params: {
@@ -338,6 +342,11 @@ export async function recordFromEpg(input: {
 		method: 'POST',
 		body: JSON.stringify(input)
 	});
+}
+
+/** Ends a recording that is running and keeps what it has. */
+export async function stopIptvRecording(id: string): Promise<IptvRecordingInfo> {
+	return request(`/api/v1/admin/iptv/recordings/${id}/stop`, { method: 'POST' });
 }
 
 export async function deleteIptvRecording(id: string): Promise<void> {

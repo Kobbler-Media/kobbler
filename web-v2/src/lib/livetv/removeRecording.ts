@@ -1,4 +1,9 @@
-import { deleteIptvRecording, deleteLivetvRecording, stopLivetvRecording } from '#lib/api/index.js';
+import {
+	deleteIptvRecording,
+	deleteLivetvRecording,
+	stopIptvRecording,
+	stopLivetvRecording
+} from '#lib/api/index.js';
 import type { RecRow } from './recordings.js';
 
 export interface RemoveCopy {
@@ -9,7 +14,7 @@ export interface RemoveCopy {
 }
 
 export function removeCopy(r: RecRow): RemoveCopy {
-	if (r.status === 'recording' && r.source === 'tuner')
+	if (r.status === 'recording')
 		return {
 			title: 'Stop recording?',
 			message: `Stop recording ${r.title}? What is already on disk is kept.`,
@@ -32,10 +37,7 @@ export function removeCopy(r: RecRow): RemoveCopy {
 }
 
 export async function removeRecording(r: RecRow): Promise<void> {
-	if (r.source === 'iptv') return deleteIptvRecording(r.id);
-	if (r.status === 'recording') {
-		await stopLivetvRecording(r.id);
-		return;
-	}
-	return deleteLivetvRecording(r.id);
+	const iptv = r.source === 'iptv';
+	if (r.status === 'recording') await (iptv ? stopIptvRecording : stopLivetvRecording)(r.id);
+	else await (iptv ? deleteIptvRecording : deleteLivetvRecording)(r.id);
 }

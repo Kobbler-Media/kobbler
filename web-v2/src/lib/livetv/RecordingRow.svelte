@@ -39,9 +39,7 @@
 						)
 	);
 	// Stopping or cancelling withdraws a want; deleting a capture is the library's loss.
-	const removable = $derived(
-		(live && rec.source === 'tuner') || rec.status === 'scheduled' || auth.isAdmin
-	);
+	const removable = $derived(live || rec.status === 'scheduled' || auth.isAdmin);
 	const adBreaksEditable = $derived(
 		!!onadbreaks && rec.source === 'tuner' && rec.status === 'completed'
 	);

@@ -186,6 +186,7 @@
 		close();
 		surf.stay();
 		if (r.id === feed.id && !feed.error) return;
+		guide.know(r);
 		void feed.tune(r.id);
 		moved(r.id);
 	}
@@ -209,6 +210,7 @@
 		tab = which;
 		panel = 'channels';
 		void guide.refresh(row.id);
+		void recorder.load();
 		void guide.loadTuners();
 	}
 	const toggleMenu = (m: NonNullable<typeof menu>) => (menu = menu === m ? null : m);
@@ -327,15 +329,20 @@
 		const v = video!;
 		idle = createIdle(IDLE_MS, (visible) => (controls = visible));
 		feed.onleaving = () => freeze?.hold();
+		if (iptv) iptv.onopened = (id, s) => guide.opened(id, s);
 		const detach = feed.attach(v);
 		const stopScreen = screen.attach(v);
 		const stopTracks = tracks?.attach(v);
 		previous = lastChannel(source, channel.id);
 		void feed.tune(channel.id);
 		void guide.loadHours(channel.id).catch(() => {});
+		void recorder.load();
 		void follows.load();
 		const tick = setInterval(() => (now = Date.now()), 1000);
-		const again = () => void guide.refresh(row.id);
+		const again = () => {
+			void guide.refresh(row.id);
+			void recorder.load();
+		};
 		const refresh = setInterval(again, 60_000);
 		const synced = on('livetv_guide_synced', again);
 		return () => {
@@ -357,9 +364,9 @@
 			? [
 					{
 						id: 'record',
-						label: recorder.on ? (recorder.canStop ? 'Stop recording' : 'Recording') : 'Record',
+						label: recorder.on ? 'Stop recording' : 'Record',
 						icon: 'record' as const,
-						disabled: recorder.busy || (!!recorder.on && !recorder.canStop),
+						disabled: recorder.busy,
 						onclick: () => void recorder.toggle()
 					}
 				]
@@ -617,7 +624,7 @@
 			{last}
 			{now}
 			bind:tab
-			recordingHere={recorder.on !== null}
+			isRecording={(r) => recorder.of(r) !== null}
 			canRecord={auth.canManage}
 			onpick={(r) => tune(r)}
 			onrecord={(r) => void (r.on && r.id === row.id ? recorder.toggle() : recorder.toggleRow(r))}

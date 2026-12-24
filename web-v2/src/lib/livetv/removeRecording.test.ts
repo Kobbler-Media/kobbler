@@ -46,10 +46,10 @@ describe('removeRecording', () => {
 			'Delete recording'
 		],
 		[
-			'deletes a live IPTV recording, there is no stop',
+			'stops a live IPTV recording',
 			rec({ source: 'iptv', status: 'recording' }),
-			'DELETE /api/v1/admin/iptv/recordings/r1',
-			'Delete recording'
+			'POST /api/v1/admin/iptv/recordings/r1/stop',
+			'Stop recording'
 		]
 	])('%s', async (_, r, call, label) => {
 		await removeRecording(r);

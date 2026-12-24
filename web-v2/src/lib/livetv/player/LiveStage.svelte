@@ -55,7 +55,7 @@
 	{#if row.on && row.next}<p class="about">{nextLine(row.next)}</p>{/if}
 	<div class="acts">
 		{#if row.on && !current}<button class="go" onclick={onwatch}>Watch</button>{/if}
-		{#if canRecord && (row.recordable || current)}
+		{#if canRecord && (row.recordable || current || recording)}
 			<button onclick={onrecord}><i></i>{record}</button>
 		{/if}
 		{#if show}

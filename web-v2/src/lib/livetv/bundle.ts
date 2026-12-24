@@ -4,6 +4,9 @@ const MIN = 60_000;
 const SHORT = 15 * MIN;
 const LONGEST = 60 * MIN;
 
+/** Short enough to be part of a run. */
+export const isShort = (p: { start: number; end: number }) => p.end - p.start <= SHORT;
+
 /** One card in the guide: a programme, or a run of short ones. `start` and `end` are what is
  *  drawn, so they never overlap the next card; the shows keep the times the guide gave them. */
 export interface GuideItem {
@@ -34,7 +37,7 @@ function bundle(items: GuideItem[]): GuideItem[] {
 	const out: GuideItem[] = [];
 	let open: GuideItem | null = null;
 	for (const item of items) {
-		const short = item.end - item.start <= SHORT;
+		const short = isShort(item);
 		if (open && short && item.start - open.end <= MIN && item.end - open.start <= LONGEST) {
 			open.end = item.end;
 			open.shows.push(...item.shows);
