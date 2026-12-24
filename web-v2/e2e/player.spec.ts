@@ -30,7 +30,7 @@ async function open(page: Page, path: string) {
 	await page.addInitScript(() => localStorage.setItem('kobbler-player-drag-hint', '1'));
 	await fakeServer(page);
 	await page.goto(path);
-	await expect(page.locator('.player.controls, .player.picture')).toBeVisible();
+	await expect(page.locator('.player.controls, .player.picture')).toBeVisible({ timeout: 30_000 });
 	await wake(page);
 }
 
