@@ -16,6 +16,7 @@ pub mod plex_mock;
 pub mod server;
 pub mod stremio_mock;
 pub mod tone;
+pub mod tuner_rig;
 pub mod usenet_faults;
 pub mod usenet_pack;
 pub mod want_wire;

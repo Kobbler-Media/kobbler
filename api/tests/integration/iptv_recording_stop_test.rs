@@ -1,8 +1,8 @@
 //! Stopping an IPTV recording by hand: what was captured is kept, whichever way it was
 //! being captured.
 
+use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
-use std::sync::{Arc, LazyLock};
 use std::time::Duration;
 
 use axum::extract::{Request, State};
@@ -16,23 +16,12 @@ use tokio_util::sync::CancellationToken;
 use uuid::Uuid;
 
 use crate::common::iptv_rig::{Source, add_source};
+use crate::common::tuner_rig::LOOPED_CLIP;
 use crate::common::*;
 use kobbler_db::queue::JobResult;
 use kobbler_db::queue::worker::JobHandler;
 use kobbler_db::repositories::iptv_recordings;
 use kobbler_jobs::handlers::iptv_record::IptvRecordHandler;
-
-/// ffmpeg reads up to 7 s of a transport stream before it opens the output.
-static STREAM: LazyLock<Vec<u8>> = LazyLock::new(|| {
-    let clip = concat!(env!("CARGO_MANIFEST_DIR"), "/tests/fixtures/livetv/clip.ts");
-    let looped = std::process::Command::new("ffmpeg")
-        .args(["-v", "error", "-stream_loop", "19", "-i", clip])
-        .args(["-c", "copy", "-f", "mpegts", "-"])
-        .output()
-        .expect("ffmpeg");
-    assert!(looped.status.success());
-    looped.stdout
-});
 
 #[derive(Default)]
 struct Provider {
@@ -40,13 +29,14 @@ struct Provider {
     dialled: AtomicUsize,
 }
 
-/// Enough at once to find the streams in, then a trickle, as a live channel sends it.
+/// ffmpeg reads up to 7 s of a transport stream before it opens the output, so enough for
+/// that at once and then a trickle, as a live channel sends it.
 async fn serve(State(provider): State<Arc<Provider>>, req: Request) -> axum::response::Response {
     provider.dialled.fetch_add(1, Ordering::SeqCst);
     if req.uri().path().starts_with("/live/") && provider.live_refused.load(Ordering::SeqCst) {
         return StatusCode::NOT_FOUND.into_response();
     }
-    let (head, rest) = STREAM.split_at(STREAM.len() / 10);
+    let (head, rest) = LOOPED_CLIP.split_at(LOOPED_CLIP.len() / 10);
     let trickle = futures_util::stream::iter(rest.chunks(16384)).then(|c| async move {
         tokio::time::sleep(Duration::from_millis(250)).await;
         Ok::<_, std::io::Error>(Bytes::from_static(c))
