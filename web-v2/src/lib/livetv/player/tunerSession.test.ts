@@ -26,6 +26,8 @@ const session = (channel: string, now: LivetvGuideEntry | null = null) =>
 const buffer = (patch: Partial<LivetvBufferState> = {}) =>
 	({ live_edge_seconds: 30, preempted: false, tune_error: null, ...patch }) as LivetvBufferState;
 
+const taken = () => new ApiError(409, 'All tuners are in use', undefined, undefined, 'tuners_busy');
+
 function setup(patch: Partial<TunerDeps> = {}) {
 	let clock = T0;
 	const d = {
@@ -56,10 +58,10 @@ describe('TunerSession', () => {
 
 	it('says why when no tuner is free', async () => {
 		const { t } = setup({
-			create: async () => Promise.reject(new ApiError(400, 'All 4 tuners are busy'))
+			create: async () => Promise.reject(taken())
 		});
 		expect(await t.open('c1')).toBeNull();
-		expect(t.error).toBe('All 4 tuners are busy');
+		expect(t.error).toBe('All tuners are in use');
 	});
 
 	it.each([
@@ -72,10 +74,7 @@ describe('TunerSession', () => {
 			}
 		]
 	])('knows every tuner is taken when %s', async (_n, act) => {
-		const refuse = async () =>
-			Promise.reject(
-				new ApiError(409, 'All tuners are in use', undefined, undefined, 'tuners_busy')
-			);
+		const refuse = async () => Promise.reject(taken());
 		const { t } = setup({ create: refuse, switchTo: refuse });
 		await act(t);
 		expect(t.busy).toBe(true);
@@ -166,6 +165,24 @@ describe('TunerSession', () => {
 		await c.t.open('c1');
 		await c.t.beat(1);
 		expect(c.t.error).toBeNull();
+	});
+
+	it.each<[string, Partial<TunerDeps>]>([
+		['the heartbeat', { heartbeat: async () => Promise.reject(taken()) }],
+		[
+			'the buffer',
+			{
+				buffer: async () =>
+					buffer({ tune_error: 'All tuners are in use', tune_error_code: 'tuners_busy' })
+			}
+		],
+		['a buffer whose tune gave up', { buffer: async () => Promise.reject(taken()) }]
+	])('hears from %s that every tuner is taken', async (_n, patch) => {
+		const { t } = setup(patch);
+		await t.open('c1');
+		await t.beat(1);
+		await t.poll();
+		expect([t.error, t.busy]).toEqual(['All tuners are in use', true]);
 	});
 
 	it('retunes on a new lease after a failure', async () => {

@@ -199,7 +199,11 @@ export class TunerFeed implements LiveFeed {
 		this.stopNative?.();
 		this.stopNative = null;
 		this.playhead = this.availableStart = this.liveEdge = 0;
-		const fail = (m: string) => (this.fatal = m);
+		// The element only knows that nothing came; the server knows whether every tuner was taken.
+		const fail = (m: string) => {
+			this.fatal = m;
+			void this.tuner.poll();
+		};
 		if (s.playlist_url) {
 			const Ctor = await loadHls();
 			if (this.video !== v) return;

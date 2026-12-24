@@ -2218,6 +2218,7 @@ export type LivetvBufferState = {
 	can_jump_to_live: boolean;
 	/** Set only while the tune has never produced a byte. */
 	tune_error: string | null;
+	tune_error_code?: string | null;
 };
 
 export type LivetvRecordingStatus =

@@ -27,7 +27,8 @@ export interface TunerDeps {
 // Under this, a tune is channel surfing rather than watching.
 const MIN_WATCH_S = 5;
 
-const isBusy = (e: unknown) => (e as { code?: string } | null)?.code === 'tuners_busy';
+const BUSY = 'tuners_busy';
+const isBusy = (e: unknown) => (e as { code?: string } | null)?.code === BUSY;
 
 const message = (e: unknown, fallback: string) =>
 	e instanceof Error && e.message ? e.message : fallback;
@@ -118,9 +119,8 @@ export class TunerSession {
 				source: 'web'
 			});
 		} catch (e) {
-			// 502 carries why the tune died; anything else is a blip the next beat retries.
-			if ((e as { status?: number }).status === 502)
-				this.error = message(e, 'The tuner stopped sending this channel.');
+			// A 502 or a full house says why the tune died; anything else is a blip the next beat retries.
+			if ((e as { status?: number }).status === 502 || isBusy(e)) this.died(e);
 		}
 	}
 
@@ -131,10 +131,19 @@ export class TunerSession {
 			const b = await this.deps.buffer(s.session_id);
 			if (this.session !== s) return;
 			this.buffer = b;
-			if (b.tune_error) this.error = b.tune_error;
-		} catch {
-			// Advisory: the video element's seekable range drives the timeline.
+			if (b.tune_error) {
+				this.busy = b.tune_error_code === BUSY;
+				this.error = b.tune_error;
+			}
+		} catch (e) {
+			// Otherwise advisory: the video element's seekable range drives the timeline.
+			if (this.session === s && isBusy(e)) this.died(e);
 		}
+	}
+
+	private died(e: unknown) {
+		this.busy = isBusy(e);
+		this.error = message(e, 'The tuner stopped sending this channel.');
 	}
 
 	async record(): Promise<LivetvRecording> {
