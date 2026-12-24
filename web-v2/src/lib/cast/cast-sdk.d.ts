@@ -11,6 +11,14 @@ declare namespace chrome.cast {
 		description?: string;
 	}
 	namespace media {
+		class SeekRequest {
+			currentTime: number;
+		}
+		interface Media {
+			play(request: null): void;
+			pause(request: null): void;
+			seek(request: SeekRequest, ok: () => void, failed: (e: Error) => void): void;
+		}
 		class MediaInfo {
 			constructor(contentId: string, contentType: string);
 			metadata: unknown;
@@ -51,6 +59,9 @@ declare namespace cast.framework {
 			listener: (namespace: string, message: string) => void
 		): void;
 		sendMessage(namespace: string, message: unknown): Promise<void>;
+		getMediaSession(): chrome.cast.media.Media | null;
+		getVolume(): number;
+		setVolume(level: number): Promise<void>;
 		loadMedia(request: chrome.cast.media.LoadRequest): Promise<void>;
 	}
 	class CastContext {

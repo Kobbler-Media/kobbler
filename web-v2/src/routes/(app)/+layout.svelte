@@ -6,6 +6,7 @@
 	import TopBar from '#lib/shell/TopBar.svelte';
 	import BottomTabs from '#lib/shell/BottomTabs.svelte';
 	import AudioDock from '#lib/audiobook/AudioDock.svelte';
+	import CastDock from '#lib/cast/CastDock.svelte';
 	import { auth } from '#lib/state/auth.svelte.js';
 	import { status } from '#lib/state/status.svelte.js';
 	import { ui } from '#lib/state/ui.svelte.js';
@@ -102,6 +103,10 @@
 	<main id="main">
 		{@render children()}
 		<AudioDock />
+		<CastDock
+			{phone}
+			left={phone ? '0px' : rail ? 'var(--sidebar-w-collapsed)' : 'var(--sidebar-w)'}
+		/>
 	</main>
 </div>
 

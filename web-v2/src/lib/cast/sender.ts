@@ -191,6 +191,37 @@ export function sendMessage(msg: CastMessage): void {
 	});
 }
 
+const session = () => castContext?.getCurrentSession() ?? null;
+
+export function setPlaying(on: boolean): void {
+	const media = session()?.getMediaSession();
+	if (on) media?.play(null);
+	else media?.pause(null);
+}
+
+/** The receiver turns this into a server seek where the stream needs one. */
+export function seekMedia(seconds: number): void {
+	const media = session()?.getMediaSession();
+	if (!media) return;
+	const to = new chrome.cast.media.SeekRequest();
+	to.currentTime = seconds;
+	media.seek(
+		to,
+		() => {},
+		(e) => console.error('[Cast] Seek failed:', e)
+	);
+}
+
+export function getVolume(): number {
+	return session()?.getVolume() ?? 1;
+}
+
+export function setVolume(level: number): void {
+	session()
+		?.setVolume(level)
+		.catch((e: unknown) => console.error('[Cast] Volume failed:', e));
+}
+
 /**
  * Get the current Cast device name.
  */
