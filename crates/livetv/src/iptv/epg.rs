@@ -124,9 +124,10 @@ async fn insert_epg_entries(pool: &PgPool, programmes: Vec<EpgEntry>) -> Result<
     Ok((synced, pruned))
 }
 
-/// Guide ids to the channel each belongs to, and how good that channel's stream with it is.
-type EpgMap = HashMap<String, (Uuid, usize)>;
+/// Guide ids to every channel with a stream on that guide, and how good that stream is.
+type EpgMap = HashMap<String, Vec<(Uuid, usize)>>;
 
+#[derive(Clone)]
 struct EpgEntry {
     channel_id: Uuid,
     /// Lower is a better stream of the channel.
@@ -183,8 +184,11 @@ async fn build_epg_channel_map(pool: &PgPool) -> Result<EpgMap> {
 
     let mut map = HashMap::with_capacity(rows.len());
     for (rank, row) in rows.into_iter().enumerate() {
-        map.entry(row.epg_channel_id)
-            .or_insert((row.channel_id, rank));
+        let channels: &mut Vec<_> = map.entry(row.epg_channel_id).or_default();
+        // Best stream first, so a channel's later ones on the same guide add nothing.
+        if channels.iter().all(|(id, _)| *id != row.channel_id) {
+            channels.push((row.channel_id, rank));
+        }
     }
 
     debug!(mappings = map.len(), "built EPG channel map");
@@ -211,7 +215,7 @@ fn parse_xmltv(data: &[u8], epg_map: &EpgMap) -> Result<Vec<EpgEntry>> {
 
     // State for current <programme>
     let mut in_programme = false;
-    let mut current_channel: Option<(Uuid, usize)> = None;
+    let mut current_channels: &[(Uuid, usize)] = &[];
     let mut current_start: Option<OffsetDateTime> = None;
     let mut current_stop: Option<OffsetDateTime> = None;
     let mut current_title: Option<String> = None;
@@ -234,7 +238,7 @@ fn parse_xmltv(data: &[u8], epg_map: &EpgMap) -> Result<Vec<EpgEntry>> {
                         current_categories.clear();
                         current_episode_num = None;
                         current_language = None;
-                        current_channel = None;
+                        current_channels = &[];
                         current_start = None;
                         current_stop = None;
 
@@ -243,7 +247,7 @@ fn parse_xmltv(data: &[u8], epg_map: &EpgMap) -> Result<Vec<EpgEntry>> {
                             let val = kobbler_core::xml_text::attr_value(&attr);
                             match key.as_str() {
                                 "channel" => {
-                                    current_channel = epg_map.get(&val).copied();
+                                    current_channels = epg_map.get(&val).map_or(&[], Vec::as_slice);
                                 }
                                 "start" => {
                                     current_start = parse_xmltv_time(&val);
@@ -283,13 +287,13 @@ fn parse_xmltv(data: &[u8], epg_map: &EpgMap) -> Result<Vec<EpgEntry>> {
                 }
                 let local_name = e.local_name().as_ref().to_string();
                 if local_name == "programme" && in_programme {
-                    if let (Some((channel_id, rank)), Some(start), Some(stop)) =
-                        (current_channel, current_start, current_stop)
+                    if let (Some(start), Some(stop)) = (current_start, current_stop)
+                        && let Some((&(channel_id, rank), others)) = current_channels.split_first()
                     {
                         let episode_info = current_episode_num
                             .as_ref()
                             .map(|num| serde_json::json!({ "episode_num": num }));
-                        programmes.push(EpgEntry {
+                        let programme = EpgEntry {
                             channel_id,
                             rank,
                             title: current_title.take(),
@@ -299,7 +303,13 @@ fn parse_xmltv(data: &[u8], epg_map: &EpgMap) -> Result<Vec<EpgEntry>> {
                             categories: std::mem::take(&mut current_categories),
                             episode_info,
                             language: current_language.take(),
-                        });
+                        };
+                        programmes.extend(others.iter().map(|&(channel_id, rank)| EpgEntry {
+                            channel_id,
+                            rank,
+                            ..programme.clone()
+                        }));
+                        programmes.push(programme);
                     }
                     in_programme = false;
                 }
@@ -468,7 +478,7 @@ mod tests {
 
         let mut map = HashMap::new();
         let id = Uuid::now_v7();
-        map.insert("bbc1".to_string(), (id, 0));
+        map.insert("bbc1".to_string(), vec![(id, 0)]);
 
         let result = parse_xmltv(xml, &map).unwrap();
         assert_eq!(result.len(), 1);
@@ -486,7 +496,7 @@ mod tests {
   </programme>
 </tv>"#;
         let mut map = HashMap::new();
-        map.insert("bbc1".to_string(), (Uuid::now_v7(), 0));
+        map.insert("bbc1".to_string(), vec![(Uuid::now_v7(), 0)]);
 
         let result = parse_xmltv(xml, &map).unwrap();
         assert_eq!(result[0].title.as_deref(), Some("Law & Order"));
@@ -522,7 +532,7 @@ mod tests {
 
         let mut map = HashMap::new();
         let id = Uuid::now_v7();
-        map.insert("bbc1".to_string(), (id, 0));
+        map.insert("bbc1".to_string(), vec![(id, 0)]);
 
         let result = parse_xmltv(xml, &map).unwrap();
         assert_eq!(result[0].language.as_deref(), Some("en"));

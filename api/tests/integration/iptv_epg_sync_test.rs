@@ -166,3 +166,23 @@ async fn a_sync_replaces_what_it_covers_and_keeps_the_rest() {
         .unwrap();
     assert_eq!(after, kept);
 }
+
+#[tokio::test]
+async fn channels_that_share_a_guide_all_list_it() {
+    let guide = Guide::of(&["shared"]).await;
+    let provider = MockServer::start().await;
+    let twin = iptv_channel(&guide.server, &provider, b"live").await;
+    sqlx::query("UPDATE iptv_sources SET epg_channel_id = 'shared' WHERE channel_id = $1")
+        .bind(twin)
+        .execute(&guide.server.pool)
+        .await
+        .unwrap();
+    guide.sync(&[("shared", "News", 0, 1)]).await;
+    let listing: Vec<Uuid> =
+        sqlx::query_scalar("SELECT channel_id FROM iptv_epg WHERE title = 'News'")
+            .fetch_all(&guide.server.pool)
+            .await
+            .unwrap();
+    assert_eq!(listing.len(), 2);
+    assert!(listing.contains(&twin) && listing.contains(&guide.channel));
+}
