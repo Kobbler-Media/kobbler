@@ -200,6 +200,50 @@ describe('StreamSource fallback when the engine reopens', () => {
 	});
 });
 
+describe('choosing a stream', () => {
+	it('lists what was found, searching once', async () => {
+		const h = harness({ warm: { option: option('w'), session: session({ session_id: 's-w' }) } });
+		await h.source.open({ start: 0 });
+		expect((await h.source.list()).map((o) => o.release_key)).toEqual(['a', 'b', 'c']);
+		await h.source.list();
+		expect(h.api.streamSearch).toHaveBeenCalledOnce();
+	});
+
+	it('plays the one picked from where it was, even one that failed before', async () => {
+		const h = harness({ answers: { a: refused('timeout') } });
+		await h.source.open({ start: 0 });
+		h.source.started('s-b');
+		h.api.streamResolve.mockImplementationOnce(async (p: StreamResolveParams) => {
+			h.resolves.push(p);
+			return session({ session_id: 's-a' });
+		});
+		h.source.pick(h.source.options[0]);
+		await expect(h.source.open({ start: 600 })).resolves.toMatchObject({ session_id: 's-a' });
+		expect(h.resolves.at(-1)).toMatchObject({ release_key: 'a', start_time: 600 });
+		expect(h.api.deleteStreamSession).toHaveBeenCalledWith('s-b');
+	});
+
+	it('says why the one picked would not play instead of trying others', async () => {
+		const h = harness({ answers: { c: refused('blocked') } });
+		await h.source.open({ start: 0 });
+		h.source.pick(h.source.options[2]);
+		await expect(h.source.open({ start: 0 })).rejects.toEqual(
+			new OpenRefused("The stream we tried wouldn't play. Your debrid service refused the release.")
+		);
+		expect(h.tried()).toEqual(['a', 'c']);
+	});
+
+	it('moves on only when the stream playing was marked bad', async () => {
+		const h = harness();
+		await h.source.open({ start: 0 });
+		const [a, b] = await h.source.list();
+		await expect(h.source.mark([b])).resolves.toBe(false);
+		await expect(h.source.mark([a])).resolves.toBe(true);
+		expect(h.api.reportBadRelease).toHaveBeenCalledTimes(2);
+		await expect(h.source.open({ start: 60 })).resolves.toMatchObject({ session_id: 's-c' });
+	});
+});
+
 describe('a Discover title', () => {
 	it('is created by its first resolve, and later resolves use the new library id', async () => {
 		const autoCreate = { title: 'Dune', identifiers: { tmdb_id: '438631' } };

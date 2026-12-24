@@ -1,313 +1,533 @@
 <script lang="ts">
-	import Play from '@lucide/svelte/icons/play';
+	import Minus from '@lucide/svelte/icons/minus';
 	import Plus from '@lucide/svelte/icons/plus';
 	import Trash2 from '@lucide/svelte/icons/trash-2';
-	import X from '@lucide/svelte/icons/x';
-	import { untrack } from 'svelte';
+	import { errorText, toasts } from '@koblibs/ui';
+	import { onDestroy, onMount, untrack } from 'svelte';
 	import type { SkipSegment } from '#lib/api/types.js';
 	import { SEGMENT_LABELS } from '../segments.js';
+	import type { ThumbnailEntry } from '../thumbnails.js';
 	import { formatClock } from '../timeline.js';
-	import { newSpan, parseClock, spanProblem, type Span } from './draft.js';
+	import { useLayout } from '../ui/layout.svelte.js';
+	import PlayButton from '../ui/PlayButton.svelte';
+	import { exactClock, newSpan, parseClock, spanProblem, type Span } from './draft.js';
+	import { keepInView, moveEdge, nearest, viewOf, type Edge, type View } from './edges.js';
+	import Filmstrip from './Filmstrip.svelte';
 	import type { SkipTarget } from './target.js';
 
 	interface Props {
+		title: string;
 		target: SkipTarget;
 		segments: SkipSegment[];
 		position: number;
 		duration: number;
-		onSeek: (t: number) => void;
-		/** The draft as segments, for the timeline to show while editing. */
-		onDraft: (draft: SkipSegment[] | null) => void;
-		onSaved: (saved: SkipSegment[]) => void;
-		onClose: () => void;
+		playing: boolean;
+		thumbs: ThumbnailEntry[];
+		onseek: (t: number) => void;
+		onplay: (on: boolean) => void;
+		onsaved: (saved: SkipSegment[]) => void;
+		onclose: () => void;
 	}
 
-	let { target, segments, position, duration, onSeek, onDraft, onSaved, onClose }: Props = $props();
+	let {
+		title,
+		target,
+		segments,
+		position,
+		duration,
+		playing,
+		thumbs,
+		onseek,
+		onplay,
+		onsaved,
+		onclose
+	}: Props = $props();
 
-	let before = $state<Span[]>([]);
+	const layout = useLayout();
+	/** Seeking can restart a transcode, so the picture follows a dragged handle a little behind. */
+	const FOLLOW_MS = 250;
+	const TRY_BEFORE_S = 3;
+	const TRY_AFTER_S = 3;
+
+	const began = untrack(() => position);
+	let before: Span[] = [];
 	let spans = $state<Span[]>([]);
+	let current = $state<number | null>(null);
+	let edge = $state<Edge>('start');
+	let view = $state.raw<View>({ from: 0, to: 60 });
+	let adding = $state(false);
 	let loading = $state(true);
 	let saving = $state(false);
 	let error = $state<string | null>(null);
+	let trying = $state<{ start: number; end: number; jumped: boolean } | null>(null);
+	let follow: ReturnType<typeof setTimeout> | undefined;
 
-	const problems = $derived(new Map(spans.map((s) => [s.key, spanProblem(s, spans, duration)])));
-	const valid = $derived([...problems.values()].every((p) => p === null));
-	const label = (s: Span) => SEGMENT_LABELS[s.type] ?? 'Segment';
+	const span = $derived(spans.find((s) => s.key === current) ?? null);
+	const problem = $derived(
+		spans.map((s) => spanProblem(s, spans, duration)).find((p) => p !== null) ?? null
+	);
+	const label = (s: Span) => SEGMENT_LABELS[s.type] ?? 'Part';
+	const here = $derived(!!span && Math.abs(position - span[edge]) < 0.05);
+	const EDGES = [
+		['start', 'Start'],
+		['end', 'End']
+	] as const;
 
-	$effect(() => {
-		const t = target;
-		untrack(() => {
-			loading = true;
-			t.load(segments)
-				.then((loaded) => {
-					before = loaded;
-					spans = loaded.map((s) => ({ ...s }));
-				})
-				.catch(() => (error = "Couldn't load the skip points."))
-				.finally(() => (loading = false));
-		});
-		return () => onDraft(null);
+	onMount(() => {
+		onplay(false);
+		target
+			.load(segments)
+			.then((loaded) => {
+				before = loaded;
+				spans = loaded.map((s) => ({ ...s }));
+				const at = nearest(spans, began);
+				if (at === null) adding = true;
+				else pick(at);
+			})
+			.catch((e: unknown) => (error = errorText(e, "Couldn't load the skip points.")))
+			.finally(() => (loading = false));
 	});
+	onDestroy(() => clearTimeout(follow));
 
-	$effect(() => {
-		onDraft(
-			spans.map((s) => ({
-				segment_type: s.type,
-				start_seconds: s.start,
-				end_seconds: s.end,
-				source: 'manual'
-			}))
-		);
-	});
-
-	function setEdge(span: Span, edge: 'start' | 'end', value: number) {
-		span[edge] = Math.max(0, Math.round(value * 10) / 10);
+	function show(t: number, now: boolean) {
+		clearTimeout(follow);
+		if (now) onseek(t);
+		else follow = setTimeout(() => onseek(t), FOLLOW_MS);
 	}
+	function pause() {
+		trying = null;
+		if (playing) onplay(false);
+	}
+	function pick(key: number, at: Edge = 'start') {
+		const s = spans.find((x) => x.key === key);
+		if (!s) return;
+		pause();
+		adding = false;
+		current = key;
+		edge = at;
+		view = viewOf(s, duration);
+		show(s[at], true);
+	}
+	function choose(which: Edge) {
+		if (!span || edge === which) return;
+		pause();
+		edge = which;
+		show(span[which], true);
+	}
+	function set(which: Edge, to: number, settle: 'drag' | 'drop' | 'step') {
+		if (!span) return;
+		pause();
+		edge = which;
+		span[which] = moveEdge(span, spans, which, to, duration);
+		if (settle !== 'drag') view = keepInView(view, span[which], duration);
+		show(span[which], settle === 'drop');
+	}
+	const step = (by: number) => span && set(edge, span[edge] + by, 'step');
 
-	function typed(span: Span, edge: 'start' | 'end', e: Event) {
+	function typed(which: Edge, e: Event) {
 		const input = e.currentTarget as HTMLInputElement;
 		const t = parseClock(input.value);
-		if (t === null) input.value = formatClock(span[edge]);
-		else setEdge(span, edge, t);
+		if (t !== null) set(which, t, 'drop');
+		if (span) input.value = exactClock(span[which]);
 	}
-
 	function add(type: Span['type']) {
-		spans = [...spans, newSpan(type, position, duration)].sort((a, b) => a.start - b.start);
+		const s = newSpan(type, Math.round(began), duration);
+		const clash = spans.some((o) => o.type === type && o.start < s.end && s.start < o.end);
+		if (clash)
+			return void toasts.show(`There is already ${article(label(s))} here. Edit that one instead.`);
+		spans = [...spans, s].sort((a, b) => a.start - b.start);
+		pick(s.key);
+	}
+	const article = (what: string) => `${/^[aeiou]/i.test(what) ? 'an' : 'a'} ${what.toLowerCase()}`;
+
+	function remove() {
+		if (!span) return;
+		const gone = label(span);
+		const at = spans.indexOf(span);
+		spans = spans.filter((s) => s.key !== current);
+		const next = spans[Math.min(at, spans.length - 1)];
+		if (next) pick(next.key);
+		else {
+			current = null;
+			adding = true;
+		}
+		toasts.show(`${gone} removed. Save to keep the change.`);
 	}
 
+	function tryIt() {
+		if (!span) return;
+		trying = { start: span.start, end: span.end, jumped: false };
+		onseek(Math.max(0, span.start - TRY_BEFORE_S));
+		onplay(true);
+	}
+	$effect(() => {
+		const at = position;
+		const t = trying;
+		if (!t) return;
+		untrack(() => {
+			if (!t.jumped && at >= t.start && at < t.end) {
+				trying = { ...t, jumped: true };
+				onseek(t.end);
+				toasts.show(`Skipped ${formatClock(t.end - t.start)}`);
+			} else if (t.jumped && at >= t.end + TRY_AFTER_S) pause();
+		});
+	});
+
+	function leave() {
+		onclose();
+		onseek(began);
+		onplay(true);
+	}
 	async function save() {
 		saving = true;
 		error = null;
 		try {
 			const saved = await target.save(before, spans);
-			if (saved) onSaved(saved);
-			onClose();
-		} catch {
-			error = "Couldn't save the skip points. Try again.";
+			if (saved) {
+				onsaved(saved);
+				toasts.show('Saved for everyone who watches this');
+			}
+			leave();
+		} catch (e) {
+			error = errorText(e, "Couldn't save the skip points. Try again.");
 		} finally {
 			saving = false;
 		}
 	}
+
+	export function key(e: KeyboardEvent): boolean {
+		const el = e.target as HTMLElement;
+		if (e.key === 'Escape') {
+			if (adding && spans.length) adding = false;
+			else leave();
+			return true;
+		}
+		if (el.matches('input')) return false;
+		if (e.key === ' ' && !el.matches('button:not([role="slider"])')) {
+			trying = null;
+			onplay(!playing);
+			return true;
+		}
+		const by = { ArrowLeft: -1, ArrowRight: 1 }[e.key];
+		if (!by || !span) return false;
+		step(by * (e.shiftKey ? 5 : 0.5));
+		return true;
+	}
 </script>
 
-<aside class="panel" aria-label="Fix skip points">
-	<header>
-		<h2>Fix skip points</h2>
-		<button class="icon-btn" aria-label="Close" onclick={onClose}><X size={20} /></button>
-	</header>
-	<div class="body">
-		<p class="hint">Play or drag to the right moment, then set the start or end there.</p>
-		{#if loading}
-			<p class="empty">Loading…</p>
-		{:else if spans.length === 0}
-			<p class="empty">Nothing to skip yet.</p>
-		{/if}
-		<ul>
-			{#each spans as span (span.key)}
-				{const problem = $derived(problems.get(span.key))}
-				<li class={{ bad: !!problem }}>
-					<div class="top">
-						<span class={['dot', { ad: span.type === 'ad_break' }]}></span>
-						<strong>{label(span)}</strong>
-						<button
-							class="icon-btn"
-							aria-label="Play from the start of this {label(span).toLowerCase()}"
-							onclick={() => onSeek(Math.max(0, span.start - 2))}
-						>
-							<Play size={16} />
-						</button>
-						<button
-							class="icon-btn remove"
-							aria-label="Remove this {label(span).toLowerCase()}"
-							onclick={() => (spans = spans.filter((s) => s.key !== span.key))}
-						>
-							<Trash2 size={16} />
-						</button>
-					</div>
-					{#each ['start', 'end'] as const as edge (edge)}
-						<div class="edge">
-							<label for="skip-{span.key}-{edge}">{edge === 'start' ? 'Starts' : 'Ends'}</label>
-							<input
-								id="skip-{span.key}-{edge}"
-								inputmode="numeric"
-								autocomplete="off"
-								value={formatClock(span[edge])}
-								onchange={(e) => typed(span, edge, e)}
-							/>
-							<button class="btn btn-ghost now" onclick={() => setEdge(span, edge, position)}>
-								Set to {formatClock(position)}
-							</button>
-						</div>
-					{/each}
-					{#if problem}<p class="problem">{problem}</p>{/if}
-				</li>
+{#snippet bin()}
+	<button class="ic" aria-label="Remove this part" title="Remove this part" onclick={remove}>
+		<Trash2 size={20} />
+	</button>
+{/snippet}
+{#snippet saver()}
+	<button class="pill go" disabled={loading || saving || problem !== null} onclick={save}>
+		{saving ? 'Saving' : 'Save'}
+	</button>
+{/snippet}
+
+<div
+	class={['editor', { phone: layout.phone, upright: layout.upright }]}
+	role="dialog"
+	aria-label={title}
+>
+	<div class="top">
+		<h2>{title}</h2>
+		<div class="parts">
+			{#each spans as s (s.key)}
+				<button class={['pill', { on: s.key === current && !adding }]} onclick={() => pick(s.key)}>
+					{label(s)}
+					{#if spans.length < 4 && !layout.phone}
+						<small>{formatClock(s.start)} to {formatClock(s.end)}</small>
+					{/if}
+				</button>
 			{/each}
-		</ul>
-		{#if target.canAdd && !loading}
-			<div class="add" role="group" aria-label="Add a skip point here">
-				{#each target.types as type (type)}
-					<button class="chip" onclick={() => add(type)}>
-						<Plus size={14} />
-						{SEGMENT_LABELS[type]}
-					</button>
-				{/each}
-			</div>
-		{/if}
-	</div>
-	<footer>
-		{#if error}<p class="problem" role="alert">{error}</p>{/if}
-		<div class="actions">
-			<button class="btn btn-ghost" onclick={onClose}>Cancel</button>
-			<button class="btn btn-primary" disabled={loading || saving || !valid} onclick={save}>
-				{saving ? 'Saving…' : 'Save'}
-			</button>
+			{#if spans.length}
+				<button class="pill" aria-expanded={adding} onclick={() => (adding = !adding)}>
+					<Plus size={18} />Add
+				</button>
+			{/if}
 		</div>
-	</footer>
-</aside>
+		{#if layout.phone && span && !adding}{@render bin()}{/if}
+		<button class="pill" onclick={leave}>Cancel</button>
+		{#if !layout.phone || adding || !span}{@render saver()}{/if}
+	</div>
+
+	{#if error ?? problem}<p class="problem" role="alert">{error ?? problem}</p>{/if}
+
+	{#if loading}
+		<p class="empty">Loading</p>
+	{:else if adding || !span}
+		{#if !spans.length}<p class="empty">Nothing to skip yet.</p>{/if}
+		<div class="row" role="group" aria-label="Add a part at {formatClock(began)}">
+			<span class="at">Add at {formatClock(began)}</span>
+			{#each target.types as type (type)}
+				<button class="pill" onclick={() => add(type)}>{SEGMENT_LABELS[type]}</button>
+			{/each}
+		</div>
+	{:else}
+		<Filmstrip
+			{spans}
+			{span}
+			{edge}
+			{view}
+			label={label(span)}
+			{position}
+			{duration}
+			{thumbs}
+			onedge={choose}
+			ondrag={(which, to, done) => set(which, to, done ? 'drop' : 'drag')}
+			onseek={(t) => {
+				trying = null;
+				onseek(t);
+			}}
+		/>
+		<div class="row">
+			<PlayButton
+				{playing}
+				size={48}
+				onclick={() => {
+					trying = null;
+					onplay(!playing);
+				}}
+			/>
+			{#each EDGES as [which, name] (which)}
+				<label class={['edge', { on: edge === which }]}>
+					<span>{name}</span>
+					<input
+						inputmode="numeric"
+						autocomplete="off"
+						aria-label="{name} time"
+						value={exactClock(span[which])}
+						onfocus={() => choose(which)}
+						onchange={(e) => typed(which, e)}
+					/>
+				</label>
+			{/each}
+			{#if layout.phone}<span class="gap"></span>
+				<button class="pill try" onclick={tryIt}>Try</button>
+				<button class="pill" disabled={here} onclick={() => set(edge, position, 'step')}>
+					Set here
+				</button>
+			{/if}
+			<button
+				class="ic"
+				aria-label="Half a second earlier"
+				title="Half a second earlier"
+				onclick={() => step(-0.5)}
+			>
+				<Minus size={20} />
+			</button>
+			<button
+				class="ic"
+				aria-label="Half a second later"
+				title="Half a second later"
+				onclick={() => step(0.5)}
+			>
+				<Plus size={20} />
+			</button>
+			{#if layout.phone}
+				{@render saver()}
+			{:else}
+				<button class="pill" disabled={here} onclick={() => set(edge, position, 'step')}>
+					Set to here
+				</button>
+				<span class="gap"></span>
+				<button class="pill" onclick={tryIt}>Try the skip</button>
+				{@render bin()}
+			{/if}
+		</div>
+	{/if}
+</div>
 
 <style>
-	.panel {
+	.editor {
 		position: absolute;
-		top: 16px;
-		right: 16px;
-		bottom: 116px;
-		width: min(400px, calc(100% - 32px));
-		display: flex;
-		flex-direction: column;
-		background: var(--elev1);
-		border: 1px solid var(--line-soft);
-		border-radius: var(--r4);
-		box-shadow: var(--shadow-lift);
+		inset: auto 0 0;
 		z-index: 4;
-		overflow: hidden;
-	}
-	header {
-		display: flex;
-		align-items: center;
-		justify-content: space-between;
-		padding: 16px 12px 4px 24px;
-	}
-	h2 {
-		font-size: var(--fs-lg);
-	}
-	.body {
-		flex: 1;
-		overflow-y: auto;
-		padding: 0 16px 12px;
-	}
-	.hint,
-	.empty {
-		color: var(--text-md);
-		font-size: var(--fs-sm);
-		padding: 4px 8px 12px;
-	}
-	ul {
-		list-style: none;
-		margin: 0;
-		padding: 0;
-		display: grid;
-		gap: 10px;
-	}
-	li {
-		padding: 8px 12px 12px;
-		border-radius: var(--r3);
-		background: var(--elev2);
-		border: 1px solid transparent;
-	}
-	li.bad {
-		border-color: var(--err);
+		padding: 0 var(--right) max(20px, env(safe-area-inset-bottom)) var(--left);
 	}
 	.top {
 		display: flex;
 		align-items: center;
 		gap: 8px;
+		margin-bottom: 26px;
 	}
-	.top strong {
-		flex: 1;
+	h2 {
+		margin-right: 8px;
+		font: 650 22px var(--font-display);
+		white-space: nowrap;
 	}
-	.dot {
-		width: 10px;
-		height: 10px;
-		border-radius: 50%;
-		background: var(--action);
+	.parts {
+		display: flex;
+		gap: 6px;
+		min-width: 0;
+		margin-right: auto;
+		overflow-x: auto;
+		scrollbar-width: none;
 	}
-	.dot.ad {
-		background: var(--err);
-	}
-	.remove {
-		color: var(--err);
-	}
-	.edge {
-		display: grid;
-		grid-template-columns: 56px 92px 1fr;
+	.pill {
+		display: inline-flex;
+		flex: none;
 		align-items: center;
-		gap: 8px;
-		margin-top: 6px;
+		gap: 9px;
+		min-height: 44px;
+		padding: 0 16px;
+		border-radius: var(--pill);
+		background: rgb(255 255 255 / 0.14);
+		font-weight: 600;
+		white-space: nowrap;
 	}
-	label {
-		color: var(--text-md);
-		font-size: var(--fs-sm);
+	.pill:hover:not(:disabled) {
+		background: rgb(255 255 255 / 0.22);
 	}
-	input {
-		min-height: var(--hit);
-		padding: 0 10px;
-		border-radius: var(--r2);
-		border: 1px solid var(--line-soft);
-		background: var(--bg);
-		color: var(--text-hi);
+	.pill.on {
+		background: var(--text-hi);
+		color: #1b1812;
+	}
+	.pill.go {
+		background: var(--action);
+		color: var(--on-action);
+	}
+	button:disabled {
+		opacity: 0.5;
+	}
+	small {
+		font-weight: 500;
 		font-variant-numeric: tabular-nums;
-		width: 100%;
-	}
-	.now {
-		justify-self: start;
-		font-variant-numeric: tabular-nums;
+		opacity: 0.7;
 	}
 	.problem {
+		margin-bottom: 26px;
 		color: var(--err);
-		font-size: var(--fs-sm);
-		margin-top: 8px;
-	}
-	.add {
-		display: flex;
-		flex-wrap: wrap;
-		gap: 8px;
-		padding: 14px 0 4px;
-	}
-	.chip {
-		display: inline-flex;
-		align-items: center;
-		gap: 6px;
-		min-height: var(--hit);
-		padding: 0 14px;
-		border-radius: 999px;
-		background: var(--elev2);
-		font-size: var(--fs-sm);
 		font-weight: 600;
 	}
-	.chip:hover {
-		background: color-mix(in srgb, var(--action) 18%, var(--elev2));
+	.empty {
+		margin-bottom: 10px;
+		color: var(--text-md);
 	}
-	footer {
-		padding: 12px 16px;
-		border-top: 1px solid var(--line-soft);
-	}
-	footer .problem {
-		margin: 0 0 8px;
-	}
-	.actions {
+	.row {
 		display: flex;
-		justify-content: flex-end;
+		align-items: center;
+		gap: 6px;
+		min-height: 52px;
+	}
+	.at {
+		padding: 0 12px;
+		font-weight: 600;
+	}
+	.gap {
+		flex: 1;
+	}
+	.edge {
+		display: inline-flex;
+		flex: none;
+		align-items: center;
 		gap: 8px;
+		min-height: 44px;
+		padding: 0 6px 0 14px;
+		border-radius: var(--pill);
+		background: rgb(255 255 255 / 0.14);
+		font-weight: 600;
+	}
+	.edge.on {
+		background: var(--text-hi);
+		color: #1b1812;
+	}
+	input {
+		width: 80px;
+		min-height: 34px;
+		border: 0;
+		border-radius: var(--pill);
+		background: rgb(0 0 0 / 0.33);
+		color: var(--text-hi);
+		font: 600 15px var(--font);
+		font-variant-numeric: tabular-nums;
+		text-align: center;
+	}
+	.edge.on input {
+		background: #1b1812;
+	}
+	.ic {
+		display: grid;
+		flex: none;
+		place-items: center;
+		width: 44px;
+		height: 44px;
+		border-radius: 50%;
+	}
+	.ic:hover {
+		background: rgb(255 255 255 / 0.14);
+	}
+	.phone {
+		padding-bottom: 12px;
+	}
+	.phone .top {
+		gap: 6px;
+		margin-bottom: 24px;
+	}
+	.phone h2 {
+		margin-right: 2px;
+		font-size: 16px;
+	}
+	.phone .pill {
+		min-height: 48px;
+		padding: 0 13px;
+		font-size: 14px;
+	}
+	.phone .ic {
+		width: 48px;
+		height: 48px;
+	}
+	.phone .row {
+		gap: 3px;
+	}
+	.phone .edge {
+		gap: 5px;
+		min-height: 48px;
+		padding-left: 10px;
+	}
+	.phone input {
+		width: 58px;
+		min-height: 40px;
+		font-size: 12.5px;
+	}
+	.upright .top,
+	.upright .row {
+		flex-wrap: wrap;
+	}
+	.upright .parts {
+		order: 3;
+		width: 100%;
+	}
+	.upright h2 {
+		flex: 1;
+	}
+	.upright .row {
+		gap: 8px 6px;
+		justify-content: flex-end;
+	}
+	.upright .row .gap {
+		display: none;
+	}
+	@media (max-width: 900px) {
+		.editor:not(.phone) .top {
+			flex-wrap: wrap;
+		}
+		.editor:not(.phone) h2 {
+			flex: 1;
+		}
+		.editor:not(.phone) .parts {
+			order: 3;
+			width: 100%;
+		}
 	}
 	@media (max-width: 700px) {
-		.panel {
-			top: auto;
-			left: 0;
-			right: 0;
-			bottom: 120px;
-			width: 100%;
-			max-height: calc(100% - 200px);
-			border-radius: var(--r4);
+		.phone:not(.upright) .edge span {
+			display: none;
+		}
+		.phone:not(.upright) .edge {
+			padding-left: 6px;
 		}
 	}
 </style>

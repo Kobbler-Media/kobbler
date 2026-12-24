@@ -19,3 +19,8 @@ export function tapZone(x: number, width: number): TapZone {
 export function isSeekTap(prev: Tap | null, next: Tap): boolean {
 	return next.zone !== 'center' && prev?.zone === next.zone && next.at - prev.at <= DOUBLE_TAP_MS;
 }
+
+/** The same twice in the middle plays or pauses. */
+export function isPauseTap(prev: Tap | null, next: Tap): boolean {
+	return next.zone === 'center' && prev?.zone === 'center' && next.at - prev.at <= DOUBLE_TAP_MS;
+}

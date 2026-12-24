@@ -1,0 +1,77 @@
+import type { StreamGroup, StreamOption } from '#lib/api/stream.js';
+import { formatBytes } from '#lib/media/format.js';
+import { optionKey } from './walk.js';
+
+export interface StreamRow {
+	key: string;
+	option: StreamOption;
+	quality: string;
+	name: string;
+	/** The file played from a pack, when the release's own name does not say. */
+	file: string | null;
+	facts: string;
+	size: string;
+	source: string;
+	state: 'playing' | 'ready' | 'waiting' | 'failed';
+}
+
+const text = (v: unknown) => (typeof v === 'string' ? v : '');
+
+const languages = (codes: string[] | undefined) =>
+	(codes ?? []).map((c) => c.slice(0, 3).toUpperCase()).join(' ');
+
+function fileOf(o: StreamOption): string | null {
+	const path = o.files[0]?.path;
+	const name = path?.split('/').pop();
+	if (!name) return null;
+	const bare = (s: string) => s.replace(/\.\w{2,4}$/, '').toLowerCase();
+	return bare(name) === bare(o.release_title) ? null : name;
+}
+
+function stateOf(o: StreamOption, playing: boolean): StreamRow['state'] {
+	if (playing) return 'playing';
+	if (o.playback === 'failed' || o.reported_bad) return 'failed';
+	return o.availability === 'uncached' || (!o.availability && !o.cached) ? 'waiting' : 'ready';
+}
+
+export function describeStream(o: StreamOption, playing: string | null): StreamRow {
+	const q = o.quality ?? {};
+	const key = optionKey(o);
+	const files = fileOf(o);
+	return {
+		key,
+		option: o,
+		quality: text(q.resolution) || 'SD',
+		name: o.release_title,
+		file: files,
+		facts: [
+			[text(q.hdr), text(q.codec), text(q.audio)].filter(Boolean).join(', '),
+			languages(o.audio_languages)
+		]
+			.filter(Boolean)
+			.join(' · '),
+		size: formatBytes(o.files[0]?.size || o.size),
+		source: o.indexer,
+		state: stateOf(o, key === playing)
+	};
+}
+
+const GROUPS: { id: StreamGroup; label: string }[] = [
+	{ id: 'played', label: 'Played before' },
+	{ id: 'available', label: 'Available' },
+	{ id: 'uncached', label: 'Needs downloading' },
+	{ id: 'failed', label: 'Previously failed' }
+];
+
+/** The server's groups, in its order; a release it left out of them goes with the available ones. */
+export function groupStreams(
+	options: StreamOption[],
+	playing: string | null
+): { label: string; rows: StreamRow[] }[] {
+	return GROUPS.flatMap(({ id, label }) => {
+		const rows = options
+			.filter((o) => (o.group ?? 'available') === id)
+			.map((o) => describeStream(o, playing));
+		return rows.length ? [{ label, rows }] : [];
+	});
+}

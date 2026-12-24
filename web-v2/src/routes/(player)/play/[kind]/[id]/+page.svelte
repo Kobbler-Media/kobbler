@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { shownName } from '#lib/livetv/mark.js';
 	import { link, route } from '#lib/shell/link.js';
 	import type { PlayRequest } from '#lib/player/request.js';
 
@@ -36,8 +37,8 @@
 
 	const to = $derived(back(data.req));
 	const title = $derived(
-		data.tuner
-			? `${data.tuner.channel.name} · Live TV`
+		data.live
+			? `${shownName(data.live.channel.channel)} · Live TV`
 			: data.meta?.subtitle
 				? `${data.meta.title} · ${data.meta.subtitle}`
 				: (data.meta?.title ?? 'Playing')
@@ -49,9 +50,9 @@
 
 <svelte:head><title>{title} · kobbler</title></svelte:head>
 
-{#if data.tuner && data.TunerPlayer}
+{#if data.live && data.LivePlayer}
 	{#key key}
-		<data.TunerPlayer channel={data.tuner.channel} lineup={data.tuner.lineup} backHref={to.href} />
+		<data.LivePlayer req={data.req} {...data.live} backHref={to.href} backLabel={to.label} />
 	{/key}
 {:else if data.meta && data.Player}
 	{#key key}

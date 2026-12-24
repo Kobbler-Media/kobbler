@@ -19,12 +19,15 @@ export interface TunerDeps {
 		sessionId: string,
 		body: { mode: 'programme' | 'open_ended'; guide_id?: string }
 	) => Promise<LivetvRecording>;
+	stop: (recordingId: string) => Promise<LivetvRecording>;
 	watchEvent: (body: LivetvWatchEventInput) => Promise<void>;
 	now: () => number;
 }
 
 // Under this, a tune is channel surfing rather than watching.
 const MIN_WATCH_S = 5;
+
+const isBusy = (e: unknown) => (e as { code?: string } | null)?.code === 'tuners_busy';
 
 const message = (e: unknown, fallback: string) =>
 	e instanceof Error && e.message ? e.message : fallback;
@@ -38,6 +41,8 @@ export class TunerSession {
 	buffer = $state<LivetvBufferState | null>(null);
 	recording = $state<LivetvRecording | null>(null);
 	error = $state<string | null>(null);
+	/** Every tuner is taken: the channels already on can still be joined. */
+	busy = $state(false);
 	switching = $state(false);
 	recordBusy = $state(false);
 
@@ -55,6 +60,7 @@ export class TunerSession {
 	async open(channelId: string): Promise<LivetvSession | null> {
 		this.channelId = channelId;
 		this.error = null;
+		this.busy = false;
 		try {
 			const s = await this.deps.create(channelId);
 			if (this.closed) {
@@ -64,6 +70,7 @@ export class TunerSession {
 			this.begin(s);
 			return s;
 		} catch (e) {
+			this.busy = isBusy(e);
 			this.error = message(e, 'Could not get a tuner for this channel right now.');
 			return null;
 		}
@@ -74,6 +81,7 @@ export class TunerSession {
 		const cur = this.session;
 		if (!cur || this.switching || channelId === cur.channel_id) return null;
 		this.switching = true;
+		this.busy = false;
 		this.flushWatch();
 		try {
 			const s = await this.deps.switchTo(cur.session_id, channelId);
@@ -81,6 +89,7 @@ export class TunerSession {
 			this.begin(s);
 			return s;
 		} catch (e) {
+			this.busy = isBusy(e);
 			throw new Error(message(e, 'Could not change channel'), { cause: e });
 		} finally {
 			this.switching = false;
@@ -145,6 +154,19 @@ export class TunerSession {
 		}
 	}
 
+	/** Ends the recording made here. The tuner stays, and so does what is already on disk. */
+	async stopRecording(): Promise<void> {
+		const r = this.recording;
+		if (!r) return;
+		this.recordBusy = true;
+		try {
+			await this.deps.stop(r.id);
+			if (this.recording?.id === r.id) this.recording = null;
+		} finally {
+			this.recordBusy = false;
+		}
+	}
+
 	/** The lineup's guide is fresher than the session's, which is read once at tune-in. */
 	setGuide(now: LivetvGuideEntry | null, next: LivetvGuideEntry | null) {
 		const s = this.session;
@@ -170,6 +192,7 @@ export class TunerSession {
 		this.buffer = null;
 		this.recording = null;
 		this.error = null;
+		this.busy = false;
 		this.watchStartedAt = this.deps.now();
 		this.watchedS = 0;
 		void this.poll();

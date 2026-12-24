@@ -19,10 +19,12 @@ const num = (v: string | null, fallback: number, min: number, max: number) => {
 	return Number.isFinite(n) ? Math.min(max, Math.max(min, n)) : fallback;
 };
 
+export const ASPECTS: readonly AspectMode[] = ['auto', 'fit', 'fill', 'stretch'];
+
 /** Viewer choices that outlive one title. Keys are shared with web v1. */
 class PlayerPrefs {
 	aspect = $state<AspectMode>(
-		((v) => (v === 'fit' || v === 'fill' ? v : 'auto'))(read('kobbler-video-aspect-mode'))
+		ASPECTS.find((a) => a === read('kobbler-video-aspect-mode')) ?? 'auto'
 	);
 	trimBars = $state(read('video:trimBlackBars') === 'true');
 	rate = $state(num(read('video:playbackSpeed'), 1, 0.25, 3));
@@ -30,10 +32,9 @@ class PlayerPrefs {
 	volume = $state(num(read('video:volume'), 1, 0, 1));
 	muted = $state(false);
 
-	cycleAspect() {
-		const order: AspectMode[] = ['auto', 'fit', 'fill'];
-		this.aspect = order[(order.indexOf(this.aspect) + 1) % order.length];
-		store('kobbler-video-aspect-mode', this.aspect);
+	setAspect(aspect: AspectMode) {
+		this.aspect = aspect;
+		store('kobbler-video-aspect-mode', aspect);
 	}
 	setTrimBars(on: boolean) {
 		this.trimBars = on;
@@ -55,9 +56,3 @@ class PlayerPrefs {
 }
 
 export const prefs = new PlayerPrefs();
-
-export const ASPECT_LABELS: Record<AspectMode, string> = {
-	auto: 'Aspect: auto',
-	fit: 'Aspect: fit',
-	fill: 'Aspect: fill'
-};

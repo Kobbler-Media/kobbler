@@ -87,11 +87,6 @@ export function isLiveKind(req: PlayRequest): boolean {
 	return req.kind === 'channel' && !req.catchup;
 }
 
-/** Tuner channels play through their own timeshift player, not the engine. */
-export function isTunerChannel(req: PlayRequest): boolean {
-	return req.kind === 'channel' && req.source === 'livetv';
-}
-
 export function resumeHref(href: string): string | null {
 	const url = new URL(href);
 	if (!url.searchParams.has('from')) return null;

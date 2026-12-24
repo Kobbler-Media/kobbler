@@ -1,5 +1,6 @@
 import type { SkipSegment, SkipSegmentEdit } from '#lib/api/types.js';
 import { SEGMENT_LABELS } from '../segments.js';
+import { formatClock } from '../timeline.js';
 
 export type SkipType = SkipSegment['segment_type'];
 
@@ -47,6 +48,12 @@ export function parseClock(text: string): number | null {
 	return nums.reduce((total, n) => total * 60 + n, 0);
 }
 
+/** To the tenth of a second, where there is one: "4:28.5". */
+export function exactClock(t: number): string {
+	const tenths = Math.round(t * 10);
+	return formatClock(Math.floor(tenths / 10)) + (tenths % 10 ? `.${tenths % 10}` : '');
+}
+
 const overlaps = (a: Span, b: Span) => a.start < b.end && b.start < a.end;
 
 export function spanProblem(span: Span, all: Span[], duration: number): string | null {
@@ -88,7 +95,11 @@ export function fileEdit(before: Span[], after: Span[]): SkipSegmentEdit | null 
 export function adBreakChanges(
 	before: Span[],
 	after: Span[]
-): { update: { id: string; start: number; end: number }[]; remove: string[] } {
+): {
+	add: { start: number; end: number }[];
+	update: { id: string; start: number; end: number }[];
+	remove: string[];
+} {
 	const kept = new Map(after.filter((s) => s.id).map((s) => [s.id!, s]));
 	const update = before.flatMap((b) => {
 		const a = b.id ? kept.get(b.id) : undefined;
@@ -97,5 +108,6 @@ export function adBreakChanges(
 			: [];
 	});
 	const remove = before.filter((b) => b.id && !kept.has(b.id)).map((b) => b.id!);
-	return { update, remove };
+	const add = after.filter((s) => !s.id).map((s) => ({ start: round(s.start), end: round(s.end) }));
+	return { add, update, remove };
 }

@@ -17,6 +17,10 @@ export interface SkipTargetApi {
 		edit: SkipSegmentEdit
 	): Promise<{ segments: SkipSegment[] }>;
 	getLivetvAdBreaks(recordingId: string): Promise<{ items: LivetvAdBreak[] }>;
+	createLivetvAdBreak(
+		recordingId: string,
+		body: { start_seconds: number; end_seconds: number }
+	): Promise<LivetvAdBreak>;
 	updateLivetvAdBreak(
 		recordingId: string,
 		breakId: string,
@@ -28,8 +32,6 @@ export interface SkipTargetApi {
 /** Where a title's skip points are fixed: a library file, or a Live TV recording's ad breaks. */
 export interface SkipTarget {
 	types: readonly SkipType[];
-	/** Ad breaks can be moved and removed but the server has no way to add one. */
-	canAdd: boolean;
 	load(segments: SkipSegment[]): Promise<Span[]>;
 	/** The saved segments of this target's types, or null when nothing changed. */
 	save(before: Span[], after: Span[]): Promise<SkipSegment[] | null>;
@@ -57,17 +59,19 @@ export function skipTarget(
 		const id = req.id;
 		return {
 			types: AD_TYPES,
-			canAdd: false,
 			load: async () => toSpans((await api.getLivetvAdBreaks(id)).items.map(adSegment), AD_TYPES),
 			save: async (before, after) => {
-				const { update, remove } = adBreakChanges(before, after);
-				if (update.length === 0 && remove.length === 0) return null;
-				await Promise.all([
-					...update.map((u) =>
+				const { add, update, remove } = adBreakChanges(before, after);
+				if (!add.length && !update.length && !remove.length) return null;
+				// The server refuses overlaps, so room is made before anything moves into it.
+				await Promise.all(remove.map((r) => api.deleteLivetvAdBreak(id, r)));
+				await Promise.all(
+					update.map((u) =>
 						api.updateLivetvAdBreak(id, u.id, { start_seconds: u.start, end_seconds: u.end })
-					),
-					...remove.map((r) => api.deleteLivetvAdBreak(id, r))
-				]);
+					)
+				);
+				for (const a of add)
+					await api.createLivetvAdBreak(id, { start_seconds: a.start, end_seconds: a.end });
 				return (await api.getLivetvAdBreaks(id)).items.map(adSegment);
 			}
 		};
@@ -81,7 +85,6 @@ export function skipTarget(
 	const types = media === 'movie' ? MOVIE_TYPES : EPISODE_TYPES;
 	return {
 		types,
-		canAdd: true,
 		load: async (segments) => toSpans(segments, types),
 		save: async (before, after) => {
 			const edit = fileEdit(before, after);

@@ -1,5 +1,7 @@
 import * as api from '#lib/api/index.js';
 import { maybe } from '#lib/api/load.js';
+import { formatRuntime, joinMeta } from '#lib/media/format.js';
+import type { AdRules } from './prompt.js';
 import { forLibrary, type PlayRequest } from './request.js';
 import type { StreamTarget } from './stream/source.svelte.js';
 import { discoverMeta, libraryTarget } from './stream/target.js';
@@ -10,6 +12,12 @@ export interface PlayMeta {
 	/** Wide art for the start screen and the cast receiver. */
 	art: string | null;
 	poster: string | null;
+	/** The title as its own artwork. */
+	logo?: string | null;
+	/** What to say under a title that has no subtitle: the year and length of a film. */
+	facts?: string;
+	/** A recording's own rules for its ad breaks. */
+	ads?: AdRules;
 	saved: { position: number | null; watched: boolean | null } | null;
 	seasonId: string | null;
 	showId: string | null;
@@ -46,6 +54,8 @@ async function movie(id: string, extra: PlayRequest['extra']): Promise<PlayMeta>
 		subtitle: extra ? (x?.name ?? (x?.kind === 'trailer' ? 'Trailer' : 'Extra')) : null,
 		art: m.backdrop_url,
 		poster: m.poster_url,
+		logo: extra ? null : m.logo_url,
+		facts: joinMeta(m.year, formatRuntime(m.runtime), m.content_rating),
 		saved: watch
 			? { position: watch.position_seconds, watched: watch.watched }
 			: extra
@@ -91,7 +101,8 @@ async function recording(req: PlayRequest): Promise<PlayMeta> {
 		subtitle:
 			[r.episode_number, r.episode_title, r.channel_name].filter(Boolean).join(' · ') || null,
 		art: r.image_url,
-		poster: null
+		poster: null,
+		ads: { posture: r.ad_posture ?? 'button', neverAuto: r.ad_skip_disabled ?? true }
 	};
 }
 

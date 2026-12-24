@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { isSeekTap, tapZone, type Tap } from './doubleTap.js';
+import { isPauseTap, isSeekTap, tapZone, type Tap } from './doubleTap.js';
 
 describe('tapZone', () => {
 	it.each([
@@ -23,4 +23,10 @@ describe('isSeekTap', () => {
 	])('%s', (_name, prev, next, want) => {
 		expect(isSeekTap(prev, next)).toBe(want);
 	});
+});
+
+it('pauses on two quick taps in the middle, and nowhere else', () => {
+	expect(isPauseTap({ zone: 'center', at: 0 }, { zone: 'center', at: 200 })).toBe(true);
+	expect(isPauseTap({ zone: 'center', at: 0 }, { zone: 'center', at: 400 })).toBe(false);
+	expect(isPauseTap({ zone: 'back', at: 0 }, { zone: 'back', at: 200 })).toBe(false);
 });

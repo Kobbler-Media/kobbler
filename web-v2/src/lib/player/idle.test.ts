@@ -33,6 +33,18 @@ describe('controls idle timer', () => {
 		idle.stop();
 	});
 
+	it('hides at once when asked, unless held', () => {
+		const seen: boolean[] = [];
+		const idle = createIdle(3000, (v) => seen.push(v));
+		idle.hold('paused', true);
+		idle.hide();
+		expect(seen).toEqual([]);
+		idle.hold('paused', false);
+		idle.hide();
+		expect(seen).toEqual([false]);
+		idle.stop();
+	});
+
 	it('stop leaves no timer behind', () => {
 		const onVisible = vi.fn();
 		const idle = createIdle(3000, onVisible);

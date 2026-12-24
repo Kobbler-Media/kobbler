@@ -2,7 +2,6 @@ import { describe, expect, it } from 'vitest';
 import {
 	forLibrary,
 	isLiveKind,
-	isTunerChannel,
 	openPlan,
 	parsePlayRequest,
 	resumeHref,
@@ -87,17 +86,6 @@ describe('isLiveKind', () => {
 		['movie', 'catchup=g7', false]
 	])('%s ?%s', (kind, qs, want) => {
 		expect(isLiveKind(req(kind, 'c1', qs))).toBe(want);
-	});
-});
-
-describe('isTunerChannel', () => {
-	it.each([
-		['channel', '', true],
-		['channel', 'source=iptv', false],
-		['channel', 'source=iptv&catchup=g7', false],
-		['recording', '', false]
-	])('%s ?%s', (kind, qs, want) => {
-		expect(isTunerChannel(req(kind, 'c1', qs))).toBe(want);
 	});
 });
 

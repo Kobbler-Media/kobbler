@@ -2,7 +2,9 @@ import * as streamApi from '#lib/api/stream.js';
 import type {
 	StreamOption,
 	StreamPrewarmParams,
+	StreamResolveCachingResponse,
 	StreamResolveParams,
+	StreamResolveResponse,
 	StreamSearchResponse
 } from '#lib/api/stream.js';
 import type { ClientCapabilities } from '#lib/api/capabilities.js';
@@ -74,12 +76,14 @@ export class StreamSource {
 	option = $state<StreamOption | null>(null);
 	sessionId = $state<string | null>(null);
 	mediaId = $state<string | null>(null);
+	/** Every release the search found, best first. */
+	options = $state.raw<StreamOption[]>([]);
 
 	private target: StreamTarget;
 	private deps: StreamDeps;
 	private run: WalkState | null = null;
 	private search: StreamSearchResponse | null = null;
-	private options: StreamOption[] = [];
+	private picked: StreamOption | null = null;
 	private current: Current | null = null;
 	private controller = new AbortController();
 
@@ -100,6 +104,12 @@ export class StreamSource {
 		this.caching = null;
 		let start = o.start;
 
+		const picked = this.picked;
+		this.picked = null;
+		if (picked) {
+			if (prev) void this.deps.api.deleteStreamSession(prev.sessionId).catch(() => {});
+			return this.openPicked(picked, start, caps, signal);
+		}
 		if (prev) {
 			this.dropFailed(prev);
 			if (prev.started && !prev.retried && !prev.bad) {
@@ -153,6 +163,33 @@ export class StreamSource {
 		c.bad = true;
 		await this.deps.api.deleteStreamSession(c.sessionId).catch(() => {});
 		return true;
+	}
+
+	/** The releases to choose from, searched for once. */
+	async list(): Promise<StreamOption[]> {
+		if (!this.search) this.found(await this.deps.api.streamSearch(this.target.search));
+		return this.options;
+	}
+
+	/** The next open plays this release, whatever became of it before. */
+	pick(option: StreamOption) {
+		this.picked = option;
+	}
+
+	/** Reports copies as bad. True when the one playing was among them, so it is time to move on. */
+	async mark(options: StreamOption[]): Promise<boolean> {
+		const playing = this.option && optionKey(this.option);
+		let current = false;
+		for (const o of options) {
+			this.run?.tried.add(optionKey(o));
+			if (optionKey(o) === playing) current = await this.reportBad();
+			else await this.deps.api.reportBadRelease(o, true);
+		}
+		const bad = new Set(options.map(optionKey));
+		this.options = this.options.map((o) =>
+			bad.has(optionKey(o)) ? { ...o, reported_bad: true, group: 'failed' } : o
+		);
+		return current;
 	}
 
 	prewarmNext(episodeId: string) {
@@ -264,6 +301,60 @@ export class StreamSource {
 		}
 	}
 
+	private found(search: StreamSearchResponse) {
+		this.search = search;
+		this.options = rankOptions(search);
+	}
+
+	private async openPicked(
+		option: StreamOption,
+		start: number,
+		caps: ClientCapabilities,
+		signal: AbortSignal
+	): Promise<PlaybackSessionResponse> {
+		const run = (this.run ??= newWalkState());
+		run.tried.add(optionKey(option));
+		let r: StreamResolveResponse;
+		try {
+			r = await this.resolve(option, start, caps, signal);
+		} catch (e) {
+			if (signal.aborted) throw new StreamAbortedError();
+			const failure = toFailure(e, option);
+			run.failures.push(failure);
+			throw new OpenRefused(summarizeFailures([failure], 1));
+		}
+		if (signal.aborted) throw new StreamAbortedError();
+		return streamApi.isStreamCaching(r)
+			? this.waitFor(option, r, start, caps, signal)
+			: this.deliver(option, r, false);
+	}
+
+	private async waitFor(
+		option: StreamOption,
+		response: StreamResolveCachingResponse,
+		start: number,
+		caps: ClientCapabilities,
+		signal: AbortSignal
+	): Promise<PlaybackSessionResponse> {
+		const run = (this.run ??= newWalkState());
+		this.phase = 'caching';
+		this.note = null;
+		try {
+			const session = await waitForCache(response, {
+				status: this.deps.api.streamResolveStatus,
+				resolveReady: () => this.resolve(option, start, caps, signal),
+				onProgress: (s) => (this.caching = s),
+				signal,
+				provider: option.debrid_provider
+			});
+			return this.deliver(option, session, false);
+		} catch (e) {
+			if (signal.aborted) throw new StreamAbortedError();
+			run.failures.push(toFailure(e, option));
+			throw new OpenRefused(summarizeFailures(run.failures, run.tried.size));
+		}
+	}
+
 	private async walk(
 		start: number,
 		caps: ClientCapabilities,
@@ -278,11 +369,11 @@ export class StreamSource {
 				if (signal.aborted) throw new StreamAbortedError();
 				throw new OpenRefused(summarizeNoStreams({ failed: e }));
 			}
-			this.search = found;
-			this.options = rankOptions(found);
+			this.found(found);
 		}
 		if (signal.aborted) throw new StreamAbortedError();
-		if (this.options.length === 0) throw new OpenRefused(summarizeNoStreams(this.search));
+		if (this.options.length === 0)
+			throw new OpenRefused(summarizeNoStreams(this.search ?? { errors: [] }));
 
 		const result = await walkStreams(this.options, run, {
 			resolve: (option) => this.resolve(option, start, caps, signal),
@@ -291,24 +382,8 @@ export class StreamSource {
 		});
 		if (result.kind === 'aborted') throw new StreamAbortedError();
 		if (result.kind === 'ready') return this.deliver(result.option, result.session, false);
-		if (result.kind === 'caching') {
-			this.phase = 'caching';
-			this.note = null;
-			try {
-				const session = await waitForCache(result.response, {
-					status: this.deps.api.streamResolveStatus,
-					resolveReady: () => this.resolve(result.option, start, caps, signal),
-					onProgress: (s) => (this.caching = s),
-					signal,
-					provider: result.option.debrid_provider
-				});
-				return this.deliver(result.option, session, false);
-			} catch (e) {
-				if (signal.aborted) throw new StreamAbortedError();
-				run.failures.push(toFailure(e, result.option));
-				throw new OpenRefused(summarizeFailures(run.failures, run.tried.size));
-			}
-		}
+		if (result.kind === 'caching')
+			return this.waitFor(result.option, result.response, start, caps, signal);
 		const failures = result.stopped ? run.failures.slice(-1) : run.failures;
 		throw new OpenRefused(summarizeFailures(failures, run.tried.size));
 	}

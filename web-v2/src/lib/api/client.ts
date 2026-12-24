@@ -39,7 +39,9 @@ export class ApiError extends Error {
 		public status: number,
 		message: string,
 		public reason?: string,
-		public detail?: string
+		public detail?: string,
+		/** What went wrong, for code to act on: `tuners_busy`. */
+		public code?: string
 	) {
 		super(message);
 		this.name = 'ApiError';
@@ -80,16 +82,18 @@ export async function request<T>(path: string, options: FetchOptions = {}): Prom
 		let message = `Request failed: ${response.status}`;
 		let reason: string | undefined;
 		let detail: string | undefined;
+		let code: string | undefined;
 		const text = await response.text().catch(() => '');
 		try {
 			const error = JSON.parse(text);
 			message = optionalString(error?.message) ?? optionalString(error?.error) ?? message;
 			reason = optionalString(error?.reason);
 			detail = optionalString(error?.detail);
+			code = optionalString(error?.code);
 		} catch {
 			message = optionalString(text) ?? optionalString(response.statusText) ?? message;
 		}
-		throw new ApiError(response.status, message, reason, detail);
+		throw new ApiError(response.status, message, reason, detail, code);
 	}
 
 	// Handle empty responses (204 No Content, 201 Created with no body, etc.)

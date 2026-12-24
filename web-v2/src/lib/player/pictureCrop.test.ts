@@ -7,6 +7,8 @@ import {
 	resolveFit,
 	sessionPicture,
 	videoFrameRect,
+	type AspectMode,
+	type FitMode,
 	type FrameRect,
 	type PictureArea
 } from './pictureCrop.js';
@@ -83,9 +85,10 @@ describe('sessionPicture', () => {
 });
 
 describe('resolveFit', () => {
-	it.each<[string, 'auto' | 'fit' | 'fill', number, number, number, number, 'contain' | 'cover']>([
+	it.each<[string, AspectMode, number, number, number, number, FitMode]>([
 		['fit', 'fit', 1920, 1080, 1920, 1080, 'contain'],
 		['fill', 'fill', 1920, 800, 1920, 1080, 'cover'],
+		['stretch', 'stretch', 1920, 800, 1920, 1080, 'fill'],
 		['auto, same shape', 'auto', 1920, 1080, 1280, 720, 'cover'],
 		['auto, within tolerance', 'auto', 1920, 1080, 1920, 1200, 'cover'],
 		['auto, scope on 16:9', 'auto', 1920, 800, 1920, 1080, 'contain'],
@@ -170,6 +173,15 @@ describe('videoFrameRect', () => {
 		]
 	])('%s', (_name, fit, vw, vh, cw, ch, area, expected) => {
 		expectRect(videoFrameRect(fit, vw, vh, cw, ch, area)!, expected);
+	});
+
+	it('stretches a trimmed picture to both edges', () => {
+		expectRect(videoFrameRect('fill', 1920, 1080, 1600, 1200, letterbox)!, {
+			left: 0,
+			top: -200,
+			width: 1600,
+			height: 1600
+		});
 	});
 
 	it.each<[string, number, number, number, number]>([

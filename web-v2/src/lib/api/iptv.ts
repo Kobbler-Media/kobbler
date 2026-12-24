@@ -275,11 +275,38 @@ export async function recordIptvWatch(channelId: string, durationSecs?: number):
 	});
 }
 
+export interface IptvNowRow {
+	channel: {
+		id: string;
+		name: string;
+		icon_url: string | null;
+		category?: string | null;
+		has_catchup?: boolean;
+		catchup_days?: number | null;
+		source_count?: number;
+	};
+	current_program: IptvProgramme | null;
+	next_program?: IptvProgramme | null;
+}
+
+export async function getIptvNow(channelIds: string[]): Promise<{ items: IptvNowRow[] }> {
+	return request(
+		`/api/v1/admin/iptv/epg/now${buildQueryString({ channel_ids: channelIds.join(',') })}`
+	);
+}
+
+/** A live session also says which stream it plays; servers from before that leave it all out. */
+export interface IptvSession extends PlaybackSessionResponse {
+	source?: Pick<IptvSource, 'id' | 'provider_name' | 'name' | 'quality' | 'health_score'> | null;
+	source_count?: number;
+	has_catchup?: boolean;
+}
+
 export async function createIptvSession(params: {
 	channel_id: string;
 	source_id?: string;
 	capabilities?: ClientCapabilities;
-}): Promise<PlaybackSessionResponse> {
+}): Promise<IptvSession> {
 	return request('/api/v1/admin/iptv/sessions', {
 		method: 'POST',
 		body: JSON.stringify(params)

@@ -1,12 +1,13 @@
 import { describe, expect, it } from 'vitest';
-import { keyAction } from './keys.js';
+import { keyAction, type KeyInput } from './keys.js';
 
 const el = (tagName: string, type = '') => ({ tagName, type }) as unknown as EventTarget;
 const k = (
 	key: string,
-	mods: Partial<{ ctrlKey: boolean; metaKey: boolean; altKey: boolean }> = {},
-	target: EventTarget | null = null
-) => keyAction({ key, ctrlKey: false, metaKey: false, altKey: false, target, ...mods });
+	mods: Partial<Omit<KeyInput, 'key' | 'target'>> = {},
+	target: EventTarget | null = null,
+	context: Parameters<typeof keyAction>[1] = {}
+) => keyAction({ key, ctrlKey: false, metaKey: false, altKey: false, target, ...mods }, context);
 
 describe('keyAction (#20)', () => {
 	it.each([
@@ -19,6 +20,12 @@ describe('keyAction (#20)', () => {
 		['m', 'mute'],
 		['c', 'subtitles'],
 		['Escape', 'close'],
+		['s', 'skip'],
+		['e', 'episodes'],
+		['Home', 'start'],
+		['MediaTrackNext', 'next'],
+		['n', null],
+		['PageUp', null],
 		['x', null]
 	])('%s', (key, want) => {
 		expect(k(key)).toBe(want);
@@ -45,5 +52,33 @@ describe('keyAction (#20)', () => {
 		expect(k(' ', {}, el('BUTTON'))).toBeNull();
 		expect(k('ArrowLeft', {}, el('INPUT', 'range'))).toBeNull();
 		expect(k('f', {}, el('BUTTON'))).toBe('fullscreen');
+	});
+
+	it.each([
+		['N', 'next'],
+		['P', 'previous'],
+		['ArrowLeft', 'backMinute'],
+		['ArrowRight', 'forwardMinute']
+	])('Shift and %s', (key, want) => {
+		expect(k(key, { shiftKey: true })).toBe(want);
+	});
+
+	it('leaves arrows to an open list, volume included', () => {
+		for (const key of ['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Enter', 'Home'])
+			expect(k(key, {}, null, { open: true })).toBeNull();
+		expect(k('Escape', {}, null, { open: true })).toBe('close');
+		expect(k('m', {}, null, { open: true })).toBe('mute');
+	});
+
+	it.each([
+		['PageUp', 'channelUp'],
+		['PageDown', 'channelDown'],
+		['Backspace', 'lastChannel'],
+		['g', 'channels'],
+		['r', 'record'],
+		['s', null],
+		['Home', null]
+	])('on live TV %s', (key, want) => {
+		expect(k(key, {}, null, { live: true })).toBe(want);
 	});
 });

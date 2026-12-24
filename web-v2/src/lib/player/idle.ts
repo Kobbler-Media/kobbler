@@ -4,6 +4,8 @@
  */
 export interface Idle {
 	poke: () => void;
+	/** Away now, unless something holds them. */
+	hide: () => void;
 	hold: (reason: string, on: boolean) => void;
 	stop: () => void;
 }
@@ -27,6 +29,12 @@ export function createIdle(delayMs: number, onVisible: (visible: boolean) => voi
 		poke() {
 			set(true);
 			arm();
+		},
+		hide() {
+			if (holds.size) return;
+			if (timer) clearTimeout(timer);
+			timer = null;
+			set(false);
 		},
 		hold(reason, on) {
 			if (on) holds.add(reason);

@@ -12,8 +12,8 @@ export interface FrameRect {
 	height: number;
 }
 
-export type AspectMode = 'auto' | 'fit' | 'fill';
-export type FitMode = 'contain' | 'cover';
+export type AspectMode = 'auto' | 'fit' | 'fill' | 'stretch';
+export type FitMode = 'contain' | 'cover' | 'fill';
 
 export interface CuePlacement {
 	line: number;
@@ -58,6 +58,7 @@ export function resolveFit(
 ): FitMode {
 	if (mode === 'fit') return 'contain';
 	if (mode === 'fill') return 'cover';
+	if (mode === 'stretch') return 'fill';
 	if (contentWidth <= 0 || contentHeight <= 0) return 'contain';
 	if (containerWidth <= 0 || containerHeight <= 0) return 'contain';
 	const contentAR = contentWidth / contentHeight;
@@ -79,8 +80,8 @@ export function videoFrameRect(
 	const sx = containerWidth / (videoWidth * area.width);
 	const sy = containerHeight / (videoHeight * area.height);
 	const scale = fit === 'cover' ? Math.max(sx, sy) : Math.min(sx, sy);
-	const width = videoWidth * scale;
-	const height = videoHeight * scale;
+	const width = videoWidth * (fit === 'fill' ? sx : scale);
+	const height = videoHeight * (fit === 'fill' ? sy : scale);
 	return {
 		left: (containerWidth - width * area.width) / 2 - width * area.x,
 		top: (containerHeight - height * area.height) / 2 - height * area.y,

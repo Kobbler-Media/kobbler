@@ -51,6 +51,12 @@ export interface LivetvChannelsResponse {
 	facets: LivetvFacets;
 }
 
+export interface LivetvNowRow {
+	channel: LivetvChannel;
+	now: LivetvGuideEntry | null;
+	next: LivetvGuideEntry | null;
+}
+
 export interface LivetvGuideQuery {
 	[key: string]: string | boolean | undefined;
 	from?: string;
@@ -125,6 +131,11 @@ export async function getLivetvGuide(
 	params?: LivetvGuideQuery
 ): Promise<{ channels: LivetvGuideChannel[] }> {
 	return request(`/api/v1/admin/livetv/guide${buildQueryString(params ?? {})}`);
+}
+
+/** What each channel shows now, in guide order. */
+export async function getLivetvGuideNow(): Promise<{ items: LivetvNowRow[] }> {
+	return request('/api/v1/admin/livetv/guide/now?stacked=true');
 }
 
 export async function getLivetvGuideEntry(id: string): Promise<LivetvGuideEntry> {
@@ -265,6 +276,16 @@ export async function getLivetvRecordingPlayback(id: string): Promise<PlaybackSe
 
 export async function getLivetvAdBreaks(recordingId: string): Promise<{ items: LivetvAdBreak[] }> {
 	return request(`/api/v1/admin/livetv/recordings/${recordingId}/ad-breaks`);
+}
+
+export async function createLivetvAdBreak(
+	recordingId: string,
+	body: { start_seconds: number; end_seconds: number }
+): Promise<LivetvAdBreak> {
+	return request(`/api/v1/admin/livetv/recordings/${recordingId}/ad-breaks`, {
+		method: 'POST',
+		body: JSON.stringify(body)
+	});
 }
 
 export async function updateLivetvAdBreak(

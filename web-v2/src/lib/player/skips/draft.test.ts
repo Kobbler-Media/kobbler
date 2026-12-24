@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import type { SkipSegment } from '#lib/api/types.js';
 import {
 	adBreakChanges,
+	exactClock,
 	fileEdit,
 	newSpan,
 	parseClock,
@@ -124,14 +125,19 @@ describe('fileEdit', () => {
 });
 
 describe('adBreakChanges', () => {
-	it('patches moved breaks and deletes removed ones', () => {
+	it('adds new breaks, patches moved ones and deletes removed ones', () => {
 		const before = [
 			span('ad_break', 100, 200, 'a'),
 			span('ad_break', 500, 600, 'b'),
 			span('ad_break', 900, 950, 'c')
 		];
-		const after = [span('ad_break', 100, 210, 'a'), span('ad_break', 900, 950, 'c')];
+		const after = [
+			span('ad_break', 100, 210, 'a'),
+			span('ad_break', 700, 760),
+			span('ad_break', 900, 950, 'c')
+		];
 		expect(adBreakChanges(before, after)).toEqual({
+			add: [{ start: 700, end: 760 }],
 			update: [{ id: 'a', start: 100, end: 210 }],
 			remove: ['b']
 		});
@@ -153,4 +159,14 @@ describe('newSpan', () => {
 		const s = newSpan(type, at, duration);
 		expect([s.type, s.start, s.end]).toEqual([type, start, end]);
 	});
+});
+
+it.each([
+	[268, '4:28'],
+	[268.5, '4:28.5'],
+	[59.97, '1:00'],
+	[0, '0:00']
+])('writes %d as %s, which reads back the same', (t, text) => {
+	expect(exactClock(t)).toBe(text);
+	expect(parseClock(text)).toBeCloseTo(t, 0);
 });

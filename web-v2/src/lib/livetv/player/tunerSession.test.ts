@@ -37,6 +37,7 @@ function setup(patch: Partial<TunerDeps> = {}) {
 		record: vi.fn(
 			async () => ({ id: 'r1', title: 'News', status: 'recording' }) as LivetvRecording
 		),
+		stop: vi.fn(async () => ({ id: 'r1' }) as LivetvRecording),
 		watchEvent: vi.fn(async () => {}),
 		now: () => clock,
 		...patch
@@ -59,6 +60,34 @@ describe('TunerSession', () => {
 		});
 		expect(await t.open('c1')).toBeNull();
 		expect(t.error).toBe('All 4 tuners are busy');
+	});
+
+	it.each([
+		['tuning', async (t: TunerSession) => void (await t.open('c1'))],
+		[
+			'changing channel',
+			async (t: TunerSession) => {
+				t.session = session('c0');
+				await t.switchTo('c1').catch(() => {});
+			}
+		]
+	])('knows every tuner is taken when %s', async (_n, act) => {
+		const refuse = async () =>
+			Promise.reject(
+				new ApiError(409, 'All tuners are in use', undefined, undefined, 'tuners_busy')
+			);
+		const { t } = setup({ create: refuse, switchTo: refuse });
+		await act(t);
+		expect(t.busy).toBe(true);
+	});
+
+	it('stops the recording made here and keeps the channel', async () => {
+		const { d, t } = setup();
+		await t.open('c1');
+		await t.record();
+		await t.stopRecording();
+		expect(d.stop).toHaveBeenCalledExactlyOnceWith('r1');
+		expect([t.recording, t.session?.channel_id]).toEqual([null, 'c1']);
 	});
 
 	it('gives the tuner back if the player closed while tuning', async () => {

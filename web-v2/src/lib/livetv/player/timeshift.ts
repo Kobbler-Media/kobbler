@@ -11,11 +11,11 @@ export function behindLabel(behindS: number): string {
 }
 
 /** The channel `delta` steps along the lineup, wrapping like a remote does. */
-export function neighbour(
-	list: LivetvChannel[],
+export function neighbour<T extends { id: string }>(
+	list: T[],
 	currentId: string,
 	delta: number
-): LivetvChannel | null {
+): T | null {
 	if (list.length < 2) return null;
 	const i = list.findIndex((c) => c.id === currentId);
 	if (i < 0) return list[0];

@@ -20,6 +20,8 @@ export interface ProgressReporter {
 	/** While a cross-device offer is open this player's position may be the stale one. */
 	suspend: (on: boolean) => void;
 	rebase: (seconds: number) => void;
+	/** The viewer is done with this title, wherever its credits begin. */
+	finish: () => Promise<void>;
 	stop: () => void;
 }
 
@@ -45,13 +47,15 @@ export function createProgressReporter(d: ProgressDeps): ProgressReporter {
 		});
 	};
 
+	const finish = async () => {
+		if (stopped || suspended || watched) return;
+		watched = true;
+		await d.markWatched().catch(() => (watched = false));
+	};
+
 	const checkWatched = async () => {
 		const dur = d.duration();
-		if (stopped || suspended || watched || dur <= 0) return;
-		if (d.position() / dur >= WATCHED_FRACTION) {
-			watched = true;
-			await d.markWatched().catch(() => (watched = false));
-		}
+		if (dur > 0 && d.position() / dur >= WATCHED_FRACTION) await finish();
 	};
 
 	const exit = () => {
@@ -78,6 +82,7 @@ export function createProgressReporter(d: ProgressDeps): ProgressReporter {
 			last = Math.floor(seconds);
 			watched = false;
 		},
+		finish,
 		stop: () => {
 			stopped = true;
 			clearInterval(timer);

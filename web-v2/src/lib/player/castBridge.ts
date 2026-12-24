@@ -2,24 +2,36 @@ import * as api from '#lib/api/index.js';
 import { receiverCapabilities } from '#lib/cast/capabilities.js';
 import type { InitSessionPayload } from '#lib/cast/messages.js';
 import { castPayload } from '#lib/cast/payload.js';
+import { remote } from '#lib/cast/remote.js';
 import { castState } from '#lib/cast/state.svelte.js';
 import type { PlayerEngine } from './engine.svelte.js';
 import type { PlayMeta } from './meta.js';
 import { openSession } from './open.js';
-import { progressTarget, type PlayRequest } from './request.js';
+import { isLiveKind, progressTarget, type PlayRequest } from './request.js';
+
+interface HandOver {
+	engine: PlayerEngine;
+	req: PlayRequest;
+	meta: PlayMeta;
+	playHref: string;
+	backHref: string;
+}
 
 /**
- * Hand playback to the cast receiver. A file this browser direct-plays may be
- * one the receiver cannot open, so a session is opened for the receiver's own
- * codecs where the title allows; live and recordings reuse this one.
+ * Hands playback to the cast receiver, which plays on once this player is gone. A file this
+ * browser direct-plays may be one the receiver cannot open, so a session is opened for the
+ * receiver's own codecs where the title allows; anything else plays from the session here, and
+ * its engine is left running to keep that alive. True when the engine must not be disposed.
  */
-export async function castTo(
-	engine: PlayerEngine,
-	req: PlayRequest,
-	meta: PlayMeta
-): Promise<string | null> {
+export async function castTo({
+	engine,
+	req,
+	meta,
+	playHref,
+	backHref
+}: HandOver): Promise<boolean> {
 	const current = engine.session;
-	if (!current) return null;
+	if (!current) throw new Error('Nothing is playing yet');
 	const position = engine.position;
 	engine.pause();
 	const { token } = await api.createPlaybackToken(24);
@@ -49,9 +61,22 @@ export async function castTo(
 		}),
 		position
 	);
-	return token;
-}
-
-export function releaseCastToken(token: string | null) {
-	if (token) void api.revokePlaybackToken(token).catch(() => {});
+	remote.begin(
+		{
+			title: meta.title,
+			subtitle: meta.subtitle,
+			art: meta.art ?? meta.poster,
+			saveAs: target ? { type: target, id: req.id } : null,
+			live: isLiveKind(req),
+			film: req.kind === 'movie',
+			playHref,
+			backHref,
+			duration: engine.duration,
+			segments: current.skip_segments ?? [],
+			token,
+			sessionId: own?.session_id ?? null
+		},
+		own ? null : () => engine.dispose()
+	);
+	return own === null;
 }

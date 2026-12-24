@@ -320,6 +320,46 @@ describe('seeking (#20)', () => {
 	});
 });
 
+describe('opening something else in place', () => {
+	it('gives up the old session before asking for the new one, and keeps the place', async () => {
+		const calls: string[] = [];
+		let n = 0;
+		const e = engine(
+			deps({
+				open: async (o) => {
+					calls.push(`open ${o.start}`);
+					return hlsSession({ session_id: `s${++n}`, start_time: o.start });
+				},
+				destroy: async (sid) => void calls.push(`destroy ${sid}`)
+			})
+		);
+		e.attach(new FakeVideo() as unknown as HTMLVideoElement);
+		await e.open(0);
+		const reopening = e.reopen(700);
+		expect(e.position).toBe(700);
+		await reopening;
+		expect(calls).toEqual(['open 0', 'destroy s1', 'open 700']);
+		expect(e.session?.session_id).toBe('s2');
+	});
+
+	it('plays the last one asked for, however late an earlier answer is', async () => {
+		const answers: ((s: ReturnType<typeof hlsSession>) => void)[] = [];
+		const destroy = vi.fn(async () => {});
+		const e = engine(deps({ open: () => new Promise((r) => answers.push(r)), destroy }));
+		e.attach(new FakeVideo() as unknown as HTMLVideoElement);
+		void e.open(0);
+		await flush();
+		void e.reopen(0);
+		await flush();
+		answers[1](hlsSession({ session_id: 'late' }));
+		await flush();
+		answers[0](hlsSession({ session_id: 'early' }));
+		await flush();
+		expect(e.session?.session_id).toBe('late');
+		expect(destroy).toHaveBeenCalledExactlyOnceWith('early');
+	});
+});
+
 describe('timers (#19)', () => {
 	it('dispose stops the heartbeat', async () => {
 		vi.useFakeTimers();

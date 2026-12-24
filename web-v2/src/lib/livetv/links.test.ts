@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { isTunerChannel, parsePlayRequest } from '#lib/player/request.js';
+import { parsePlayRequest } from '#lib/player/request.js';
 import { playRecordingHref, watchChannelHref } from './links.js';
 
 function parse(href: string) {
@@ -34,10 +34,5 @@ describe('player links round-trip through parsePlayRequest', () => {
 		['IPTV recording', playRecordingHref('iptv', 'r1'), { kind: 'recording', source: 'iptv' }]
 	])('%s', (_l, href, want) => {
 		expect(parse(href)).toMatchObject(want);
-	});
-
-	it('only tuner channels open the tuner player', () => {
-		expect(isTunerChannel(parse(watchChannelHref('tuner', 'c1'))!)).toBe(true);
-		expect(isTunerChannel(parse(watchChannelHref('iptv', 'c1'))!)).toBe(false);
 	});
 });

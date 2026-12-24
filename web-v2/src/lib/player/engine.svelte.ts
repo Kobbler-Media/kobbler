@@ -110,6 +110,8 @@ export class PlayerEngine {
 	videoHeight = $state(0);
 	startHeld = $state(false);
 	startNote = $state<string | null>(null);
+	/** The server was told that this browser cannot decode the stream. */
+	reported = $state(false);
 	/** Bumped whenever the media pipeline is rebuilt, so subtitles re-attach. */
 	generation = $state(0);
 
@@ -143,6 +145,8 @@ export class PlayerEngine {
 	private destroyedSession: string | null = null;
 	private streamStarted = false;
 	private disposed = false;
+	/** Counts opens, so an answer that arrives after a later one was asked for is thrown away. */
+	private turn = 0;
 	private detach: (() => void) | null = null;
 	private rate = 1;
 
@@ -189,6 +193,7 @@ export class PlayerEngine {
 	}
 
 	async open(start: number): Promise<void> {
+		const turn = ++this.turn;
 		this.startAt = start;
 		this.phase = 'opening';
 		this.error = null;
@@ -196,17 +201,35 @@ export class PlayerEngine {
 		try {
 			this.Hls ??= await this.deps.loadHls();
 			const s = await this.deps.open({ start });
-			if (this.disposed) {
+			if (this.disposed || turn !== this.turn) {
 				if (this.managed) void this.deps.destroy(s.session_id).catch(() => {});
 				return;
 			}
 			this.adopt(s, start);
 		} catch (e) {
-			if (this.disposed) return;
+			if (this.disposed || turn !== this.turn) return;
 			this.phase = 'failed';
 			this.waiting = false;
 			this.error = openError(e);
 		}
+	}
+
+	/** Opens something else in place of what plays: another copy, or another channel. The old session
+	 *  goes first, because a provider may allow only one at a time. */
+	async reopen(start: number): Promise<void> {
+		const old = this.session?.session_id;
+		const turn = ++this.turn;
+		this.stopHeartbeat();
+		this.teardownPipeline();
+		this.session = null;
+		this.phase = 'opening';
+		this.error = null;
+		this.ended = false;
+		this.recoveries = [];
+		this.userPaused = false;
+		if (!this.deps.live) this.resumeAt = start;
+		if (old && this.managed) await this.deps.destroy(old).catch(() => {});
+		if (!this.disposed && turn === this.turn) await this.open(start);
 	}
 
 	/** After a failed open there is no session to recover: run the open path again. */
@@ -222,6 +245,7 @@ export class PlayerEngine {
 		this.session = s;
 		this.phase = 'ready';
 		this.error = null;
+		this.reported = false;
 		this.serverReason = null;
 		this.ended = false;
 		this.duration = s.duration_seconds;
@@ -334,6 +358,7 @@ export class PlayerEngine {
 				this.deps
 					.decodeError(sid, this.position)
 					.then((r) => {
+						this.reported = true;
 						if (this.hls !== hls) return;
 						mediaRecoveries = 0;
 						hls.loadSource(`${url}${url.includes('?') ? '&' : '?'}g=${r.seek_generation}`);

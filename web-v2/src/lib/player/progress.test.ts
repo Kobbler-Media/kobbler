@@ -74,6 +74,16 @@ describe('progress reporter (#19)', () => {
 		r.stop();
 	});
 
+	it('marks watched when the viewer finishes at the credits, and only once', async () => {
+		const r = createProgressReporter(d);
+		position = 1500;
+		await r.finish();
+		position = 1790;
+		await vi.advanceTimersByTimeAsync(30_000);
+		expect(d.markWatched).toHaveBeenCalledOnce();
+		r.stop();
+	});
+
 	it('stop clears its timer and listeners', async () => {
 		const r = createProgressReporter(d);
 		r.stop();

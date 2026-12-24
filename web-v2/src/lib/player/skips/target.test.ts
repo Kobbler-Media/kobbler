@@ -35,6 +35,10 @@ function api(breaks: LivetvAdBreak[] = []) {
 			async (_r: string, id: string, b: { start_seconds: number; end_seconds: number }) =>
 				adBreak(id, b.start_seconds, b.end_seconds)
 		),
+		createLivetvAdBreak: vi.fn(
+			async (_r: string, b: { start_seconds: number; end_seconds: number }) =>
+				adBreak('new', b.start_seconds, b.end_seconds)
+		),
 		deleteLivetvAdBreak: vi.fn(async () => {})
 	} satisfies SkipTargetApi;
 }
@@ -97,9 +101,11 @@ describe('skipTarget', () => {
 	it("edits a recording's ad breaks by id and cannot add new ones", async () => {
 		const a = api([adBreak('a', 100, 200), adBreak('b', 500, 600)]);
 		const t = skipTarget(hlsSession(), req('recording'), a)!;
-		expect(t.canAdd).toBe(false);
 		const before = await t.load([]);
-		const after = [{ ...before[0], end: 210 }];
+		const after = [
+			{ ...before[0], end: 210 },
+			{ key: 99, type: 'ad_break' as const, start: 700, end: 760 }
+		];
 		a.getLivetvAdBreaks.mockResolvedValueOnce({ items: [adBreak('a', 100, 210)] });
 		const saved = await t.save(before, after);
 		expect(a.updateLivetvAdBreak).toHaveBeenCalledWith('m1', 'a', {
@@ -107,6 +113,10 @@ describe('skipTarget', () => {
 			end_seconds: 210
 		});
 		expect(a.deleteLivetvAdBreak).toHaveBeenCalledWith('m1', 'b');
+		expect(a.createLivetvAdBreak).toHaveBeenCalledExactlyOnceWith('m1', {
+			start_seconds: 700,
+			end_seconds: 760
+		});
 		expect(saved?.map((s) => [s.segment_type, s.start_seconds, s.end_seconds])).toEqual([
 			['ad_break', 100, 210]
 		]);
