@@ -5,7 +5,7 @@ import {
 	getIptvFavourites
 } from '#lib/api/index.js';
 import { must } from '#lib/api/load.js';
-import { fromIptv } from '#lib/livetv/guide.js';
+import { bareChannel, fromIptv } from '#lib/livetv/guide.js';
 
 const H = 3_600_000;
 
@@ -25,14 +25,7 @@ export async function load({ params }) {
 		)
 	]);
 	const row = fromIptv(grid.grid)[0] ?? {
-		channel: {
-			id: channel.id,
-			name: channel.name,
-			number: null,
-			logo: channel.icon_url,
-			source: 'iptv' as const,
-			catchupDays: null
-		},
+		channel: bareChannel('iptv', channel.id, channel.name, channel.icon_url),
 		programmes: []
 	};
 	return { channel, sources, favourite: favourites.some((f) => f.channel_id === channel.id), row };

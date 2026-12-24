@@ -16,7 +16,7 @@ describe('pageHref', () => {
 		['/movies', member, '/movies'],
 		['/profile', member, '/profile'],
 		['/livetv/guide', member, '/livetv'],
-		['/iptv/channels', member, '/livetv?source=iptv&view=now'],
+		['/iptv/channels', member, '/livetv?source=iptv'],
 		['/iptv/recordings', member, '/livetv/recordings'],
 		['/livetv/channels', member, null],
 		['/livetv/channels', contributor, '/livetv/channels'],

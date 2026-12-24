@@ -1,24 +1,28 @@
 <script lang="ts">
 	import type { Snippet } from 'svelte';
-	import ChannelList from './ChannelList.svelte';
-	import HitList from './HitList.svelte';
-	import type { GuideChannel, GuideProgramme, Hit } from './guide.js';
+	import type { GuideItem } from './bundle.js';
+	import type { GuideChannel, Hit } from './guide.js';
 	import type { GuideStore } from './guideStore.svelte.js';
+	import HitList from './HitList.svelte';
+	import Lanes from './Lanes.svelte';
 
 	let {
 		q,
 		store,
 		hits,
 		now,
+		others = false,
 		menu,
-		onselect
+		onopen
 	}: {
 		q: string;
 		store: GuideStore;
 		hits: Promise<Hit[]>;
 		now: number;
+		/** Something else on the page matched, so an empty guide is not "nothing". */
+		others?: boolean;
 		menu: Snippet<[GuideChannel, () => void]>;
-		onselect: (p: GuideProgramme, c: GuideChannel) => void;
+		onopen: (item: GuideItem, c: GuideChannel) => void;
 	} = $props();
 
 	// Programmes come after a short run of channels, so a broad word never buries them.
@@ -28,20 +32,25 @@
 </script>
 
 {#if store.total}
-	<ChannelList {store} lead={[]} label="Channels" limit={short ? FEW : undefined} {now} {menu} />
-	{#if short}
-		<button class="btn btn-quiet btn-sm more" onclick={() => (all = true)}>
-			Show all {store.total.toLocaleString('en-GB')} channels
-		</button>
-	{/if}
+	<section>
+		<h2>Channels</h2>
+		<Lanes {store} at={null} {now} limit={short ? FEW : undefined} {menu} {onopen} />
+		{#if short}
+			<button class="btn btn-quiet btn-sm" onclick={() => (all = true)}>
+				Show all {store.total.toLocaleString('en-GB')} channels
+			</button>
+		{/if}
+	</section>
 {/if}
 {#await hits}
 	<p class="muted">Searching the guide…</p>
 {:then found}
 	{#if found.length}
-		<h2>In the guide</h2>
-		<HitList hits={found} {now} {onselect} />
-	{:else if !store.total}
+		<section>
+			<h2>In the guide</h2>
+			<HitList hits={found} {now} {onopen} />
+		</section>
+	{:else if !store.total && !others}
 		<div class="empty">
 			<h2>Nothing matches "{q}"</h2>
 			<p>Try a channel name or a programme.</p>
@@ -52,11 +61,13 @@
 {/await}
 
 <style>
-	h2 {
-		margin: 20px 0 8px;
-		font-size: var(--fs-lg);
+	section {
+		margin-top: 24px;
 	}
-	.more {
-		margin: 8px 0 4px;
+	section h2 {
+		margin-bottom: 12px;
+	}
+	.btn {
+		margin-top: 4px;
 	}
 </style>

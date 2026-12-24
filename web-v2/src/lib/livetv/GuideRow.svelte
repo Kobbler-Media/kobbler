@@ -1,11 +1,19 @@
 <script lang="ts">
-	import ChannelLogo from './ChannelLogo.svelte';
-	import { channelMark } from './mark.js';
-	import { airState, clock, type GuideChannel, type GuideProgramme, type Window } from './guide.js';
+	import Ellipsis from '@lucide/svelte/icons/ellipsis';
+	import Star from '@lucide/svelte/icons/star';
+	import type { Snippet } from 'svelte';
+	import { bundleTitle, faceOf, isBundle, type GuideItem } from './bundle.js';
+	import ChannelMark from './ChannelMark.svelte';
+	import { follows } from './follows.svelte.js';
+	import { airState, clock, type GuideChannel, type Window } from './guide.js';
+	import { isKind, type Kind } from './kinds.js';
+	import { watchChannelHref } from './links.js';
+	import { tintVars } from './tint.js';
 
 	let {
 		channel,
-		programmes,
+		row,
+		items,
 		ready,
 		window: w,
 		origin,
@@ -13,12 +21,17 @@
 		pxPerHour,
 		offset,
 		href,
+		kind,
 		focused,
-		selectedId,
-		onselect
+		pickedAt,
+		menuOpen,
+		onpick,
+		onmenu,
+		menu
 	}: {
 		channel: GuideChannel;
-		programmes: GuideProgramme[];
+		row: number;
+		items: GuideItem[];
 		/** This window's programmes have arrived. */
 		ready: boolean;
 		window: Window;
@@ -29,174 +42,286 @@
 		/** Width of the channel column the track starts after. */
 		offset: number;
 		href: string;
+		kind: Kind;
 		focused: boolean;
-		selectedId: string | null;
-		onselect: (p: GuideProgramme) => void;
+		/** The moment the guide points at in this row, if it is this row. */
+		pickedAt: number | null;
+		menuOpen: boolean;
+		onpick: (item: GuideItem, e: MouseEvent) => void;
+		onmenu: () => void;
+		menu: Snippet;
 	} = $props();
 
 	const HOUR = 3_600_000;
-	const cells = $derived(programmes.filter((p) => p.end > w.from && p.start < w.to));
+	const GAP = 4;
+	/** Narrower than this a cell is only a mark: there is no room for a word. */
+	const TEXT_FROM = 44;
+	const ART_FROM = 215;
+
+	const x = (t: number) => offset + ((t - origin) / HOUR) * pxPerHour;
+	const widthOf = (i: GuideItem) => Math.max(3, ((i.end - i.start) / HOUR) * pxPerHour - GAP);
+	const cells = $derived(items.filter((i) => i.end > w.from && i.start < w.to));
+	const bare = $derived(ready && !cells.length);
+	// The hour before and after the screen is mounted too, so the left edge is somewhere in here.
+	const edge = $derived({ from: w.from + HOUR, to: w.from + 2 * HOUR });
 	// Only a cell that can straddle the left edge before the window next moves needs a title that
 	// follows the scroll; a sticky layer for every cell is what makes a grid like this stutter.
-	const bare = $derived(ready && !cells.length);
-	const reach = $derived(w.from + 2 * HOUR);
+	const follow = (i: GuideItem) => i.start < edge.to && i.end > edge.from;
+	const room = (i: GuideItem, width: number) =>
+		Math.min(width, Math.max(ART_FROM, x(i.end) - x(edge.from + HOUR / 2) - GAP));
+	const dot = (i: GuideItem) => i.shows.some((s) => s.recording);
+	const label = (i: GuideItem) =>
+		`${bundleTitle(i.shows)}, ${clock(i.start)} to ${clock(i.end)} on ${channel.name}` +
+		(dot(i) ? ', set to record' : '');
 </script>
 
-<a
-	class={['ch', { focused, 'has-logo': !!channel.logo }]}
-	{href}
-	role="rowheader"
-	aria-label={channel.name}
->
-	{#if channel.logo}<ChannelLogo name={channel.name} logo={channel.logo} size={36} />{/if}
-	<span class="ch-text">
-		{#if channel.number != null}<span class="num">{channel.number}</span>{/if}
-		<span class="ch-name">{channelMark(channel.name).text}</span>
-	</span>
-</a>
-{#each cells as p (p.id)}
-	{const air = $derived(airState(p, now))}
-	<button
-		class={['prog', air, { sel: selectedId === p.id }]}
-		style:left="{offset + ((p.start - origin) / HOUR) * pxPerHour}px"
-		style:width="{((p.end - p.start) / HOUR) * pxPerHour - 2}px"
-		role="gridcell"
-		aria-label="{p.title}, {clock(p.start)} to {clock(p.end)} on {channel.name}{p.recording
-			? ', set to record'
-			: ''}"
-		onclick={() => onselect(p)}
+<div class={['ch', { focused, open: menuOpen }]} role="rowheader">
+	<a
+		{href}
+		tabindex="-1"
+		title={channel.number != null ? `${channel.number} ${channel.name}` : channel.name}
+		oncontextmenu={(e) => {
+			e.preventDefault();
+			onmenu();
+		}}
 	>
-		<span class={['label', { follows: p.start < reach }]}>
-			<span class="t">
-				{#if p.recording}<span class="rec"></span>{/if}{p.title}
+		<ChannelMark {channel} />
+	</a>
+	<div class="more">
+		<button
+			tabindex="-1"
+			aria-label="More for {channel.name}"
+			aria-haspopup="menu"
+			aria-expanded={menuOpen}
+			onclick={onmenu}
+		>
+			<Ellipsis size={17} />
+		</button>
+		{#if menuOpen}{@render menu()}{/if}
+	</div>
+</div>
+{#each cells as i (i.start)}
+	{const air = $derived(airState(i, now))}
+	{const width = $derived(widthOf(i))}
+	{const face = $derived(faceOf(i))}
+	{const picked = $derived(pickedAt !== null && i.start <= pickedAt && i.end > pickedAt)}
+	<button
+		class={['cell', air, { picked, dim: !isKind(i, kind) }]}
+		id="cell-{row}-{i.start}"
+		tabindex="-1"
+		style="{tintVars(face.tint)};left:{x(i.start)}px;width:{width}px;--done:{air === 'live'
+			? ((now - i.start) / (i.end - i.start)) * 100
+			: 0}%"
+		role="gridcell"
+		aria-label={label(i)}
+		title={width < 120 ? label(i) : undefined}
+		data-row={row}
+		data-at={air === 'live' ? now : i.start}
+		onclick={(e) => onpick(i, e)}
+	>
+		{#if width >= TEXT_FROM}
+			<span
+				class={['in', { follow: follow(i) }]}
+				style:max-width={follow(i) ? `${room(i, width)}px` : null}
+			>
+				{#if face.image && width > ART_FROM}
+					<img src={face.image} alt="" loading="lazy" decoding="async" />
+				{/if}
+				<span class={['tx', { tight: width < 90 }]}>
+					<b>
+						{#if dot(i)}<span class="rec"></span>{/if}
+						{#if i.shows.some((s) => follows.has(s.title))}
+							<Star size={14} fill="currentColor" aria-label="Following" />
+						{/if}
+						{bundleTitle(i.shows)}
+					</b>
+					<small>
+						{clock(i.start)}{isBundle(i)
+							? ` · ${i.shows.length} short shows`
+							: i.shows[0].subtitle
+								? ` · ${i.shows[0].subtitle}`
+								: ''}
+					</small>
+				</span>
 			</span>
-			<span class="m">{clock(p.start)}{p.subtitle ? ` · ${p.subtitle}` : ''}</span>
-		</span>
+		{/if}
 	</button>
 {/each}
-{#if bare}<span class="bare">No guide for this time</span>{/if}
+{#if bare}
+	<a
+		class={['cell none', { dim: !!kind }]}
+		href={watchChannelHref(channel.source, channel.id)}
+		tabindex="-1"
+		style="left:{x(w.from)}px;width:{x(w.to) - x(w.from)}px"
+		data-row={row}
+		data-at={now}
+	>
+		<span class="in follow">
+			<span class="tx"><b>No listings</b><small>Watch live</small></span>
+		</span>
+	</a>
+{/if}
 
 <style>
 	.ch {
 		position: sticky;
 		left: 0;
-		z-index: 2;
+		z-index: 3;
 		flex: none;
-		display: flex;
-		align-items: center;
-		gap: 12px;
 		width: var(--ch-w);
 		height: 100%;
-		padding: 0 10px 0 16px;
 		background: var(--bg);
-		border-bottom: 1px solid var(--line-soft);
-		border-right: 1px solid var(--line-soft);
-		overflow: hidden;
 	}
-	.ch.focused {
-		background: var(--elev2);
-	}
-	.ch:hover .ch-name {
-		color: var(--action);
-	}
-	.ch-text {
-		min-width: 0;
-		line-height: 1.2;
-	}
-	.num {
-		display: block;
-		font-size: var(--fs-xs);
-		color: var(--text-lo);
-		font-variant-numeric: tabular-nums;
-	}
-	.ch-name {
-		display: -webkit-box;
-		-webkit-box-orient: vertical;
-		-webkit-line-clamp: 2;
-		line-clamp: 2;
-		overflow: hidden;
-		font-weight: 600;
-		font-size: var(--fs-sm);
-		overflow-wrap: anywhere;
-	}
-	.ch:not(.has-logo) .ch-name {
-		font-size: var(--fs-md);
-	}
-	.prog {
+	/* Programmes fade out as they pass under the channel, so there is no hard edge. */
+	.ch::after {
+		content: '';
 		position: absolute;
-		top: 2px;
-		bottom: 2px;
+		left: 100%;
+		top: -3px;
+		bottom: -3px;
+		width: 56px;
+		pointer-events: none;
+		background: var(--edge-fade);
+	}
+	.ch a {
+		--mark-h: 32px;
 		display: flex;
 		align-items: center;
-		border-radius: var(--r1);
-		background: var(--elev1);
+		justify-content: center;
+		height: 100%;
+		padding: 0 22px 0 var(--gutter);
+		text-align: center;
+	}
+	.focused {
+		box-shadow: inset 3px 0 var(--action);
+	}
+	.more {
+		position: absolute;
+		right: -2px;
+		top: 50%;
+		margin-top: -16px;
+		z-index: 1;
+	}
+	.more > button {
+		display: grid;
+		place-items: center;
+		width: 28px;
+		height: 32px;
+		border-radius: var(--pill);
+		color: var(--text-lo);
+	}
+	.more > button:hover {
+		background: var(--elev2);
+		color: var(--text-hi);
+	}
+	@media (hover: hover) {
+		.more > button {
+			opacity: 0;
+		}
+		.ch:hover button,
+		.open button {
+			opacity: 1;
+		}
+	}
+	@media (hover: none) {
+		.ch a {
+			padding-right: 32px;
+		}
+	}
+	.cell {
+		position: absolute;
+		top: 0;
+		bottom: 0;
+		border-radius: 10px;
+		background: hsl(var(--h) var(--s) var(--tint-idle));
 		text-align: left;
 		/* clip, not hidden: hidden would make the cell the scroller its sticky title sticks to. */
 		overflow: clip;
 	}
-	.prog:hover {
-		background: var(--elev2);
+	.live {
+		background: linear-gradient(
+			90deg,
+			hsl(var(--h) var(--s) var(--tint-done)) var(--done),
+			hsl(var(--h) var(--s) var(--tint-live)) var(--done)
+		);
 	}
-	.prog.live {
-		background: color-mix(in srgb, var(--acc-live) 20%, var(--elev1));
+	.past {
+		opacity: 0.45;
 	}
-	.prog.past {
-		color: var(--text-lo);
+	.none {
+		border: 1px dashed var(--elev3);
+		background: none;
 	}
-	.prog.sel {
-		outline: 2px solid var(--action);
-		outline-offset: -2px;
+	.dim {
+		opacity: 0.16;
 	}
-	.bare {
-		position: sticky;
-		left: calc(var(--ch-w) + 16px);
-		align-self: center;
-		margin-left: 16px;
-		font-size: var(--fs-sm);
-		color: var(--text-xlo);
+	.picked {
+		z-index: 2;
+		opacity: 1;
+		background: hsl(var(--h) var(--s) var(--tint-picked));
 	}
-	.label {
+	.picked::after {
+		content: '';
+		position: absolute;
+		inset: 0;
+		border: 3px solid var(--text-hi);
+		border-radius: inherit;
+	}
+	.in {
 		display: flex;
-		flex-direction: column;
-		gap: 2px;
+		align-items: center;
+		width: fit-content;
 		max-width: 100%;
-		padding: 0 10px;
+		height: 100%;
 	}
-	.follows {
+	.follow {
 		position: sticky;
-		left: var(--ch-w);
+		left: calc(var(--ch-w) + 18px);
 	}
-	.t,
-	.m {
-		white-space: nowrap;
+	img {
+		flex: none;
+		height: 100%;
+		aspect-ratio: 16 / 9;
+		object-fit: cover;
+	}
+	.cell:not(.live, .picked) img {
+		opacity: var(--idle-art);
+	}
+	.tx {
+		min-width: 0;
+		padding: 0 14px;
+	}
+	.tight {
+		padding: 0 6px;
+	}
+	b,
+	small {
+		display: block;
 		overflow: hidden;
+		white-space: nowrap;
 		text-overflow: ellipsis;
 	}
-	.t {
+	b {
+		font-size: 14.5px;
 		font-weight: 600;
-		font-size: var(--fs-sm);
 	}
-	.m {
-		font-size: var(--fs-xs);
-		color: var(--text-lo);
+	b :global(svg) {
+		display: inline;
+		margin-right: 3px;
+		vertical-align: -1px;
+		color: var(--acc-home);
+	}
+	small {
+		color: var(--on-tint);
+		font-size: 13px;
+		font-variant-numeric: tabular-nums;
 	}
 	.rec {
 		display: inline-block;
-		width: 8px;
-		height: 8px;
+		width: 9px;
+		height: 9px;
 		margin-right: 6px;
 		border-radius: 50%;
 		background: var(--err);
-	}
-	@media (max-width: 699px) {
-		.ch {
-			padding: 0 6px 0 12px;
-		}
-		.has-logo .ch-text {
-			display: none;
-		}
-		.ch:not(.has-logo) .ch-name {
-			font-size: var(--fs-sm);
-		}
 	}
 </style>

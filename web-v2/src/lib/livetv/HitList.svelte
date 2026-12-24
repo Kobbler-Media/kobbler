@@ -1,27 +1,27 @@
 <script lang="ts">
-	import ChannelLogo from './ChannelLogo.svelte';
-	import {
-		airState,
-		dayLabel,
-		timeRange,
-		type GuideChannel,
-		type GuideProgramme,
-		type Hit
-	} from './guide.js';
+	import Art from '#lib/ui/Art.svelte';
+	import type { GuideItem } from './bundle.js';
+	import ChannelMark from './ChannelMark.svelte';
+	import { airState, dayLabel, timeRange, type GuideChannel, type Hit } from './guide.js';
+	import StarButton from './StarButton.svelte';
 
 	let {
 		hits,
 		now,
-		onselect
-	}: { hits: Hit[]; now: number; onselect: (p: GuideProgramme, c: GuideChannel) => void } =
-		$props();
+		onopen
+	}: { hits: Hit[]; now: number; onopen: (item: GuideItem, c: GuideChannel) => void } = $props();
+
+	const itemOf = ({ programme: p }: Hit): GuideItem => ({ start: p.start, end: p.end, shows: [p] });
 </script>
 
 <ul class="hits">
 	{#each hits as h (h.channel.id + h.programme.id)}
 		<li>
-			<button onclick={() => onselect(h.programme, h.channel)}>
-				<ChannelLogo name={h.channel.name} logo={h.channel.logo} size={36} />
+			<button class="hit" onclick={() => onopen(itemOf(h), h.channel)}>
+				<span class="pic">
+					{#if h.programme.image}<Art src={h.programme.image} seed={h.programme.title} />
+					{:else}<ChannelMark channel={h.channel} />{/if}
+				</span>
 				<span class="txt">
 					<span class="t">{h.programme.title}</span>
 					<span class="m">
@@ -33,6 +33,7 @@
 				</span>
 				{#if airState(h.programme, now) === 'live'}<span class="live">Live</span>{/if}
 			</button>
+			<StarButton title={h.programme.title} match="title" />
 		</li>
 	{/each}
 </ul>
@@ -46,18 +47,34 @@
 		grid-template-columns: repeat(auto-fill, minmax(min(100%, 420px), 1fr));
 		gap: 4px 16px;
 	}
-	button {
+	li {
+		display: flex;
+		align-items: center;
+	}
+	.hit {
+		flex: 1;
+		min-width: 0;
 		display: flex;
 		align-items: center;
 		gap: 14px;
-		width: 100%;
-		min-height: 60px;
+		min-height: 64px;
 		padding: 8px 12px;
 		border-radius: var(--r2);
 		text-align: left;
 	}
-	button:hover {
+	.hit:hover {
 		background: var(--elev1);
+	}
+	.pic {
+		--mark-h: 34px;
+		flex: none;
+		display: grid;
+		place-items: center;
+		width: 85px;
+		height: 48px;
+		border-radius: 8px;
+		overflow: hidden;
+		text-align: center;
 	}
 	.txt {
 		display: flex;

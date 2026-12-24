@@ -1,6 +1,7 @@
 <script lang="ts">
 	import { invalidateAll } from '$app/navigation';
-	import { onDestroy } from 'svelte';
+	import { onDestroy, onMount } from 'svelte';
+	import Star from '@lucide/svelte/icons/star';
 	import Play from '@lucide/svelte/icons/play';
 	import Heart from '@lucide/svelte/icons/heart';
 	import History from '@lucide/svelte/icons/history';
@@ -12,6 +13,7 @@
 	import ProgrammeSheet from '#lib/livetv/ProgrammeSheet.svelte';
 	import SlotRecordingDialog from '#lib/livetv/SlotRecordingDialog.svelte';
 	import { auth } from '#lib/state/auth.svelte.js';
+	import { follows } from '#lib/livetv/follows.svelte.js';
 	import LiveHeader from '#lib/livetv/LiveHeader.svelte';
 	import { link } from '#lib/shell/link.js';
 	import { shell } from '#lib/state/shell.svelte.js';
@@ -32,6 +34,7 @@
 	let now = $state(Date.now());
 	const tick = setInterval(() => (now = Date.now()), 30_000);
 	onDestroy(() => clearInterval(tick));
+	onMount(() => void follows.load());
 
 	$effect(() => shell.showBack({ label: 'Live TV', href: link('/livetv', { source: 'iptv' }) }));
 
@@ -43,6 +46,7 @@
 
 	const ch = $derived(data.row.channel);
 	const cur = $derived(nowAndNext(data.row.programmes, now));
+	const show = $derived(cur.now ?? cur.next);
 	const visible = $derived(
 		data.row.programmes.filter((p) => showPast || airState(p, now) !== 'past')
 	);
@@ -80,18 +84,6 @@
 			toasts.show(`Recording ${cur.now.title}`);
 		} catch (e) {
 			toasts.error('Could not start that recording', e);
-		}
-	}
-
-	async function alertNow() {
-		menuOpen = false;
-		const p = cur.now ?? cur.next;
-		if (!p) return;
-		try {
-			await api.createIptvWatch({ title_pattern: p.title, match_mode: 'contains' });
-			toasts.show(`You'll see ${p.title} under Coming up when it airs`);
-		} catch (e) {
-			toasts.error('Could not set that alert', e);
 		}
 	}
 
@@ -163,10 +155,16 @@
 							>
 								Record a time slot…
 							</button>{/if}
-						{#if cur.now ?? cur.next}<button role="menuitem" onclick={alertNow}>
-								Alert me when {(cur.now ?? cur.next)?.title} is on
+						{#if show}<button role="menuitem" onclick={() => follows.toggle(show.title, 'title')}>
+								{follows.has(show.title) ? 'Stop following' : 'Follow'}
+								{show.title}
 							</button>{/if}
-						<a role="menuitem" href={link('/livetv', { source: 'iptv' })}>Open the guide</a>
+						<a
+							role="menuitem"
+							href={link('/livetv', { source: 'iptv', view: 'guide', channel: ch.id })}
+						>
+							Open the guide
+						</a>
 					</Menu>
 				</div>
 			</div>
@@ -194,7 +192,14 @@
 							<li class={{ past: st === 'past' }}>
 								<button class="row" onclick={() => (selected = p)}>
 									<span class="time">{clock(p.start)}</span>
-									<span class="t">{p.title}</span>
+									<span class="t">
+										{#if follows.has(p.title)}<Star
+												size={14}
+												fill="currentColor"
+												aria-label="Following"
+											/>{/if}
+										{p.title}
+									</span>
 									{#if st === 'live'}<span class="live">Live</span>{/if}
 								</button>
 								{#if auth.canManage && canCatchUp(p, ch, now)}
@@ -247,7 +252,7 @@
 
 {#if selected}
 	<ProgrammeSheet
-		programme={selected}
+		item={{ start: selected.start, end: selected.end, shows: [selected] }}
 		channel={ch}
 		{now}
 		onClose={() => (selected = null)}
@@ -375,6 +380,12 @@
 		overflow: hidden;
 		text-overflow: ellipsis;
 		font-weight: 600;
+	}
+	.t :global(svg) {
+		display: inline;
+		margin-right: 4px;
+		vertical-align: -1px;
+		color: var(--acc-home);
 	}
 	.live {
 		padding: 2px 10px;

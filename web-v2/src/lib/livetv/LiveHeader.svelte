@@ -1,6 +1,7 @@
 <script lang="ts">
 	import type { Snippet } from 'svelte';
 	import ChevronLeft from '@lucide/svelte/icons/chevron-left';
+	import { Segmented } from '@koblibs/ui';
 	import { link } from '#lib/shell/link.js';
 	import type { Source } from './guide.js';
 	import type { View } from './view.js';
@@ -42,9 +43,8 @@
 	const view = (v: View) =>
 		link('/livetv', { view: v, source: source ?? undefined, group: group || undefined });
 	const tabs = $derived([
-		{ id: 'now', label: 'On now', href: view('now') },
+		...(source === 'iptv' ? [{ id: 'browse', label: 'Browse', href: view('browse') }] : []),
 		{ id: 'guide', label: 'Guide', href: view('guide') },
-		{ id: 'foryou', label: 'For you', href: view('foryou') },
 		{ id: 'recordings', label: 'Recordings', href: link('/livetv/recordings') }
 	]);
 </script>
@@ -57,15 +57,15 @@
 		</a>
 	{/if}
 	{#if both && source}
-		<select
-			class="source"
-			aria-label="Channels from"
+		<Segmented
+			label="Channels from"
+			options={[
+				{ value: 'tuner', label: 'Antenna' },
+				{ value: 'iptv', label: 'IPTV' }
+			]}
 			value={source}
-			onchange={(e) => onsource?.(e.currentTarget.value as Source)}
-		>
-			<option value="tuner">Antenna</option>
-			<option value="iptv">IPTV</option>
-		</select>
+			onchange={(s) => onsource?.(s as Source)}
+		/>
 	{/if}
 	<nav class="tabs main" aria-label="Live TV" bind:this={strip}>
 		{#each tabs as t (t.id)}
@@ -84,27 +84,16 @@
 
 <style>
 	.live-head {
+		--head-h: 56px;
 		display: flex;
 		align-items: center;
 		gap: 12px;
-		min-height: 52px;
-		padding: 4px clamp(16px, 3vw, 40px) 8px;
+		height: var(--head-h);
+		padding: 0 clamp(16px, 3vw, 40px);
 	}
-	.source {
+	.live-head > :global(.seg-bar) {
 		flex: none;
-		field-sizing: content;
-		height: 38px;
-		padding: 0 30px 0 14px;
-		border: 1px solid var(--line);
-		border-radius: var(--pill);
-		appearance: none;
-		background: var(--elev1)
-			url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' fill='none' stroke='%23a49c90' stroke-width='2.2' stroke-linecap='round'%3E%3Cpath d='m2 4 4 4 4-4'/%3E%3C/svg%3E")
-			no-repeat right 11px center;
-		color: var(--text-hi);
-		font: inherit;
-		font-size: var(--fs-sm);
-		font-weight: 650;
+		flex-wrap: nowrap;
 	}
 	.tabs {
 		display: flex;
@@ -160,8 +149,12 @@
 	@media (max-width: 699px) {
 		.live-head {
 			gap: 6px;
-			min-height: 44px;
-			padding: 0 8px 4px 16px;
+			--head-h: 48px;
+			padding: 0 8px 0 16px;
+		}
+		.live-head > :global(.seg-bar > button) {
+			padding: 0 12px;
+			font-size: var(--fs-sm);
 		}
 		.tools {
 			gap: 0;

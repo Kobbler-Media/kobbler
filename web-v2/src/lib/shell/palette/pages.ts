@@ -31,7 +31,7 @@ const PAGES: Record<string, [StaticRoute, Gate, query?: Record<string, string>]>
 	'/livetv/series-rules': ['/livetv/recordings/rules', 'all'],
 	'/iptv/guide': ['/livetv', 'all', { source: 'iptv', view: 'guide' }],
 	'/iptv': ['/livetv', 'all', { source: 'iptv' }],
-	'/iptv/channels': ['/livetv', 'all', { source: 'iptv', view: 'now' }],
+	'/iptv/channels': ['/livetv', 'all', { source: 'iptv' }],
 	'/iptv/recordings': ['/livetv/recordings', 'all'],
 	'/livetv/channels': ['/livetv/channels', 'manage'],
 	'/downloads': ['/manage/downloads', 'manage'],
