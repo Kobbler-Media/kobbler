@@ -47,6 +47,9 @@ static COMPETITION: LazyLock<Regex> = LazyLock::new(|| re(r"^([^:|]{2,30}):\s+(.
 static SEASON_WEEK: LazyLock<Regex> = LazyLock::new(|| re(r"^\d{4} Week \d+\s+"));
 static MATCH_NUMBER: LazyLock<Regex> =
     LazyLock::new(|| re(r"^(.+?)\s+-\s+\d+(?:st|nd|rd|th) Match\s*-\s*(.+)$"));
+static STAGE: LazyLock<Regex> = LazyLock::new(|| {
+    re(r"^(.+?)\s+-\s+((?:\d+(?:st|nd|rd|th)\b|day \d|(?:semi|quarter)?-?\s?finals?\b).*)$")
+});
 static SLOT_NUMBER: LazyLock<Regex> = LazyLock::new(|| re(r"\s+\d+$"));
 static CODE_PREFIX: LazyLock<Regex> =
     LazyLock::new(|| Regex::new(r"^[A-Z]{2,4} - ").expect("valid pattern"));
@@ -220,6 +223,16 @@ fn listing(
     }
     if feed.to_ascii_uppercase().contains("NBA") {
         competition = Some("NBA".to_string());
+    }
+    if SIDES.is_match(body)
+        && let Some(c) = STAGE.captures(body)
+        && let Some(sides) = c.get(1)
+    {
+        competition = Some(match competition {
+            Some(name) => format!("{name}, {}", &c[2]),
+            None => c[2].to_string(),
+        });
+        body = sides.as_str();
     }
     let parts: Vec<&str> = SIDES.split(body).collect();
     let sides = match parts[..] {
@@ -435,6 +448,16 @@ mod tests {
                 "Next | Big Bash League 2026-27 - 11th Match -Melbourne Renegades vs Hobart Hurricanes | all | 24-12-2026 | 09:15 (GMT) | 8K EXCLUSIVE | CA: SOCCER PPV 35",
                 "Melbourne Renegades vs Hobart Hurricanes",
                 "Big Bash League 2026-27",
+            ),
+            (
+                "Next | India vs Sri Lanka - 2nd T20I, Preview | all | 24-12-2026 | 14:20 (GMT) | 8K EXCLUSIVE | US: SOCCER PPV 52",
+                "India vs Sri Lanka",
+                "2nd T20I, Preview",
+            ),
+            (
+                "Next | Copa Maria Bonita: Sport vs Piripiri (Pi) - Final | all | 24-12-2026 | 00:00 (GMT) | 8K EXCLUSIVE | BR: SOCCER PPV 3",
+                "Sport vs Piripiri (Pi)",
+                "Copa Maria Bonita, Final",
             ),
             (
                 "US (ESPN+ 12) | NCAAM: Idaho vs. Arizona State (2026-12-23 20:00:00)",
