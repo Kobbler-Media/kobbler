@@ -29,6 +29,7 @@ const MID_FRAME: &[u8] = include_bytes!("../fixtures/livetv/mid_frame.ts");
 #[derive(Clone, Copy, PartialEq)]
 enum Signal {
     None,
+    Busy,
     Clip,
     ClipThenJumpBack,
     MidFrame,
@@ -43,6 +44,13 @@ async fn serve(State(signal): State<Arc<Mutex<Signal>>>) -> axum::response::Resp
             Ok::<_, std::io::Error>(Bytes::copy_from_slice(c))
         });
         return axum::body::Body::from_stream(paced).into_response();
+    }
+    if signal == Signal::Busy {
+        return (
+            StatusCode::SERVICE_UNAVAILABLE,
+            [("X-HDHomeRun-Error", "805 All Tuners In Use")],
+        )
+            .into_response();
     }
     if signal == Signal::None {
         // The real device takes ~10 s to give up on a mux.
@@ -235,6 +243,62 @@ async fn a_tune_whose_source_gives_up_lets_go_of_the_tuner_and_is_never_rejoined
     })
     .await;
     assert_eq!(held_leases(&admin).await, 1);
+}
+
+/// Something else on the network can hold the device's tuners, which only the device knows.
+#[tokio::test]
+async fn a_device_that_says_its_tuners_are_busy_answers_like_a_full_server() {
+    let server = TestServer::start_api_only().await;
+    let ip = "127.0.0.26";
+    fake_device(ip, Signal::Busy).await;
+    let channel = channel_on(&server, ip).await;
+    let admin = server.admin_client();
+    let (sid, stream) = open_direct(&server, &admin, channel).await;
+    let session = format!("/api/v1/admin/livetv/sessions/{sid}");
+    let busy = json!({
+        "error": "All tuners are in use, so 7 Melbourne couldn't be tuned",
+        "code": "tuners_busy",
+    });
+
+    // Refused while the tune is still trying, and once it has given up.
+    let playlist = admin.get(&format!("{session}/stream.m3u8")).await;
+    assert_eq!(playlist.status, StatusCode::CONFLICT);
+    assert_eq!(playlist.json::<Value>(), busy);
+    let direct = reqwest::get(&stream).await.unwrap();
+    assert_eq!(direct.status(), StatusCode::CONFLICT);
+    assert_eq!(direct.json::<Value>().await.unwrap(), busy);
+    let buffer: Value = admin.get(&format!("{session}/buffer")).await.json();
+    assert_eq!(buffer["tune_error"], busy["error"]);
+    assert_eq!(buffer["tune_error_code"], busy["code"]);
+
+    eventually("the refused tune to give up", 20, || async {
+        held_leases(&admin).await == 0
+    })
+    .await;
+    for resp in [
+        admin.get(&format!("{session}/buffer")).await,
+        admin.get(&format!("{session}/stream.m3u8")).await,
+        admin
+            .post_json(&format!("{session}/heartbeat"), &json!({}))
+            .await,
+    ] {
+        assert_eq!(resp.status, StatusCode::CONFLICT);
+        assert_eq!(resp.json::<Value>(), busy);
+    }
+
+    // With no session behind it the route dials the device itself.
+    let token = &server.admin_token;
+    let dialled = reqwest::Client::new()
+        .get(format!(
+            "{}/api/v1/admin/livetv/channels/{channel}/stream.ts",
+            server.api_url
+        ))
+        .bearer_auth(token)
+        .send()
+        .await
+        .unwrap();
+    assert_eq!(dialled.status(), StatusCode::CONFLICT);
+    assert_eq!(dialled.json::<Value>().await.unwrap(), busy);
 }
 
 #[tokio::test]

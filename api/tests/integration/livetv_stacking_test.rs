@@ -7,7 +7,7 @@ use std::time::Duration;
 use crate::common::*;
 use kobbler_db::repositories::{livetv_channels, livetv_guide, livetv_tuners};
 use kobbler_livetv::livetv::tuner_source;
-use kobbler_livetv::livetv::tuner_source::{OpenError, SourceCandidate};
+use kobbler_livetv::livetv::tuner_source::{OpenError, SourceCandidate, TuneFailure};
 use reqwest::StatusCode;
 use serde_json::{Value, json};
 use time::OffsetDateTime;
@@ -355,7 +355,7 @@ async fn a_tune_falls_through_to_the_first_member_that_sends_a_byte() {
         ]
     );
     assert_eq!(
-        tuner_source::failure_message("7HD Gippsland", &errors),
+        tuner_source::tune_failure("7HD Gippsland", &errors).message,
         "7HD Gippsland has no signal right now (the tuner couldn't lock onto it)"
     );
 
@@ -382,12 +382,12 @@ fn failure_messages_name_the_cause() {
         tuner_error: Some("805 All Tuners In Use".to_string()),
     }];
     assert_eq!(
-        tuner_source::failure_message("9HD", &all_busy),
-        "All tuners are in use, so 9HD couldn't be tuned"
+        tuner_source::tune_failure("9HD", &all_busy),
+        TuneFailure::tuners_busy("9HD")
     );
     let down = [OpenError::Unreachable("connection refused".to_string())];
     assert_eq!(
-        tuner_source::failure_message("9HD", &down),
+        tuner_source::tune_failure("9HD", &down).message,
         "The tuner didn't answer when tuning 9HD"
     );
 }

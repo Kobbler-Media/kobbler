@@ -13,6 +13,7 @@ use kobbler_app::request_auth::AuthUser;
 use kobbler_app::state::AppState;
 use kobbler_db::repositories::{livetv_channels, livetv_guide, livetv_recordings, livetv_tuners};
 use kobbler_livetv::livetv::stacking::Stacks;
+use kobbler_livetv::livetv::tuner_source::TuneFailure;
 use kobbler_livetv::livetv::{classify, hdhomerun};
 use kobbler_metadata::programme_art::{ArtIndex, TintResponse, TmdbRef};
 
@@ -22,22 +23,35 @@ pub enum AppError {
     NotFound(String),
     BadRequest(String),
     Conflict(String),
-    BadGateway(String),
+    TuneFailed(TuneFailure),
     Internal(String),
 }
 
 impl IntoResponse for AppError {
     fn into_response(self) -> axum::response::Response {
+        let mut code = None;
         let (status, message) = match self {
             AppError::Unauthorized => (StatusCode::UNAUTHORIZED, "unauthorized".to_string()),
             AppError::Forbidden => (StatusCode::FORBIDDEN, "forbidden".to_string()),
             AppError::NotFound(msg) => (StatusCode::NOT_FOUND, msg),
             AppError::BadRequest(msg) => (StatusCode::BAD_REQUEST, msg),
             AppError::Conflict(msg) => (StatusCode::CONFLICT, msg),
-            AppError::BadGateway(msg) => (StatusCode::BAD_GATEWAY, msg),
+            AppError::TuneFailed(failure) => {
+                code = failure.code();
+                let status = if failure.tuners_busy {
+                    StatusCode::CONFLICT
+                } else {
+                    StatusCode::BAD_GATEWAY
+                };
+                (status, failure.message)
+            }
             AppError::Internal(msg) => (StatusCode::INTERNAL_SERVER_ERROR, msg),
         };
-        (status, Json(json!({ "error": message }))).into_response()
+        let mut body = json!({ "error": message });
+        if let Some(code) = code {
+            body["code"] = json!(code);
+        }
+        (status, Json(body)).into_response()
     }
 }
 

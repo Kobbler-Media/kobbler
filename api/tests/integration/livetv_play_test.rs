@@ -85,6 +85,17 @@ async fn open_session(client: &TestClient, channel_id: Uuid, caps: Value) -> Val
     resp.json()
 }
 
+fn assert_tuners_busy(resp: &TestResponse, channel: &str) {
+    resp.assert_status(StatusCode::CONFLICT);
+    assert_eq!(
+        resp.json::<Value>(),
+        json!({
+            "error": format!("All tuners are in use, so {channel} couldn't be tuned"),
+            "code": "tuners_busy",
+        })
+    );
+}
+
 fn lease_req(tuner_id: Uuid, channel_id: Uuid, key: &str, kind: HolderKind) -> LeaseRequest {
     LeaseRequest {
         tuner_id,
@@ -492,12 +503,7 @@ async fn two_sessions_on_one_channel_share_a_lease_and_a_fifth_channel_is_refuse
             &json!({ "channel_id": channels[4], "capabilities": browser_caps() }),
         )
         .await;
-    resp.assert_status(StatusCode::BAD_REQUEST);
-    let err: Value = resp.json();
-    assert!(
-        err["error"].as_str().unwrap().contains("4 tuners"),
-        "{err:?}"
-    );
+    assert_tuners_busy(&resp, "Channel 3");
 }
 
 #[tokio::test]
@@ -518,7 +524,7 @@ async fn killing_a_session_frees_its_slot() {
             &json!({ "channel_id": c, "capabilities": browser_caps() }),
         )
         .await;
-    resp.assert_status(StatusCode::BAD_REQUEST);
+    assert_tuners_busy(&resp, "Channel 10");
 
     let sid = s1["session_id"].as_str().unwrap();
     client
@@ -698,13 +704,57 @@ async fn a_switch_with_every_tuner_busy_lets_the_old_channel_go_first() {
 
     // And the slot the old channel was holding is genuinely gone, not merely overlapped:
     // c and b are the two tunes, so a third channel is still refused.
-    client
+    let refused = client
         .post_json(
             "/api/v1/admin/livetv/sessions",
             &json!({ "channel_id": d, "capabilities": browser_caps() }),
         )
+        .await;
+    assert_tuners_busy(&refused, "Channel 11");
+}
+
+/// Letting go of a tune somebody else is on, or one on another device, frees nothing: the
+/// viewer would be told no and lose the channel still on their screen as well.
+#[tokio::test]
+async fn a_switch_no_tuner_is_free_for_is_refused_and_keeps_the_channel_playing() {
+    let server = TestServer::start_api_only().await;
+    let client = server.admin_client();
+    let full = make_tuner(&server.pool, "SWAPNONE", 2).await;
+    let other = make_tuner(&server.pool, "SWAPELSE", 1).await;
+    let shared = make_channel(&server.pool, full, 7, true).await;
+    let elsewhere = make_channel(&server.pool, other, 8, true).await;
+    let busy = make_channel(&server.pool, full, 9, true).await;
+    let wanted = make_channel(&server.pool, full, 10, true).await;
+
+    let on_shared = open_session(&client, shared, browser_caps()).await;
+    let companion = open_session(&client, shared, browser_caps()).await;
+    let on_elsewhere = open_session(&client, elsewhere, browser_caps()).await;
+    open_session(&client, busy, browser_caps()).await;
+
+    for (session, channel) in [(&on_shared, shared), (&on_elsewhere, elsewhere)] {
+        let sid = session["session_id"].as_str().unwrap();
+        let refused = client
+            .post_json(
+                &format!("/api/v1/admin/livetv/sessions/{sid}/channel"),
+                &json!({ "channel_id": wanted, "capabilities": browser_caps() }),
+            )
+            .await;
+        assert_tuners_busy(&refused, "Channel 10");
+        let tune = server.app_state.livetv.tunes.get(&format!("c:{channel}"));
+        assert!(
+            tune.is_some_and(|t| t.attached.contains(sid)),
+            "the refused switch let go of the channel still playing"
+        );
+    }
+
+    let companion = companion["session_id"].as_str().unwrap();
+    client
+        .delete(&format!("/api/v1/admin/livetv/sessions/{companion}"))
         .await
-        .assert_status(StatusCode::BAD_REQUEST);
+        .assert_status(StatusCode::NO_CONTENT);
+    let sid = on_shared["session_id"].as_str().unwrap();
+    let switched = switch(&client, sid, wanted).await;
+    assert_eq!(switched["channel_id"], wanted.to_string());
 }
 
 /// The overlap must not leave the outgoing tune behind. With a slot to spare the new

@@ -30,7 +30,9 @@ use kobbler_livetv::livetv::stacking::StackCache;
 use kobbler_livetv::livetv::tuner_lease::{
     HolderKind, LEASE_LINGER, LeaseError, LeaseRequest, LeaseToken, TunerLeases,
 };
-use kobbler_livetv::livetv::tuner_source::{FIRST_BYTE_DEADLINE, SourceCandidate, TuneHealth};
+use kobbler_livetv::livetv::tuner_source::{
+    FIRST_BYTE_DEADLINE, SourceCandidate, TuneFailure, TuneHealth,
+};
 use kobbler_livetv::livetv::{trickplay, tuner_source};
 
 /// One GOP. The tuner's GOP is ~0.96 s, so this is the smallest segment that
@@ -92,7 +94,7 @@ pub struct SessionState {
     pub last_seen: std::time::Instant,
     /// Why the tune behind this session died. The session outlives it so the viewer
     /// can be told, until they tune again or it is reaped.
-    pub failure: Option<String>,
+    pub failure: Option<TuneFailure>,
 }
 
 pub struct LivetvState {
@@ -194,14 +196,18 @@ pub fn tuner_stream_url(base_url: &str, lcn: i32) -> String {
     )
 }
 
+fn name_of(row: &livetv_channels::ChannelRow) -> String {
+    livetv_channels::display_name(
+        row.display_name.as_deref(),
+        row.scan_name.as_deref(),
+        row.callsign.as_deref(),
+    )
+}
+
 fn candidate(row: &livetv_channels::ChannelRow, base_url: &str, lcn: i32) -> SourceCandidate {
     SourceCandidate {
         channel_id: row.id,
-        name: kobbler_db::repositories::livetv_channels::display_name(
-            row.display_name.as_deref(),
-            row.scan_name.as_deref(),
-            row.callsign.as_deref(),
-        ),
+        name: name_of(row),
         url: tuner_stream_url(base_url, lcn),
         frequency: row.frequency,
     }
@@ -289,22 +295,22 @@ pub enum SessionError {
     TunerNotFound,
     #[error("channel has no logical channel number, so the device cannot tune it")]
     NotTunable,
-    #[error("{0}")]
-    Exhausted(String),
+    #[error("{}", .0.message)]
+    Exhausted(TuneFailure),
     #[error("session not found")]
     SessionNotFound,
-    #[error("{0}")]
-    TuneFailed(String),
+    #[error("{}", .0.message)]
+    TuneFailed(TuneFailure),
     #[error(transparent)]
     Repository(#[from] kobbler_db::repositories::RepositoryError),
     #[error(transparent)]
     Other(#[from] anyhow::Error),
 }
 
-impl From<LeaseError> for SessionError {
-    fn from(e: LeaseError) -> Self {
-        SessionError::Exhausted(e.to_string())
-    }
+fn exhausted(channel: &livetv_channels::ChannelRow, e: LeaseError) -> SessionError {
+    let name = name_of(channel);
+    info!(channel = %name, reason = %e, "live TV tune refused");
+    SessionError::Exhausted(TuneFailure::tuners_busy(&name))
 }
 
 pub fn buffer_root(
@@ -416,12 +422,37 @@ pub async fn switch_channel(
         // Nothing to overlap with: on a device whose tuners are all busy the outgoing
         // tune is the only free slot there is, so it goes first and the switch takes the
         // slower path rather than failing.
-        Err(SessionError::Exhausted(_)) if leaving.is_some() => {
+        Err(SessionError::Exhausted(busy)) => {
+            let frees = match leaving {
+                Some(key) => leaving_frees_a_tuner(state, session_id, key, channel_id).await?,
+                None => false,
+            };
+            if !frees {
+                return Err(SessionError::Exhausted(busy));
+            }
             detach_from_tune(state, session_id, previous.tune_key.as_str());
             tune(state, session_id, channel_id, user_id, capabilities, true).await
         }
         Err(e) => Err(e),
     }
+}
+
+/// Whether `session_id` is alone on its tune, on the device `channel_id` needs. Leaving
+/// any other tune costs the viewer the channel they still have and wins nothing.
+async fn leaving_frees_a_tuner(
+    state: &crate::state::AppState,
+    session_id: &str,
+    tune_key: &str,
+    channel_id: Uuid,
+) -> std::result::Result<bool, SessionError> {
+    let wanted = livetv_channels::get_by_id(&state.pool, channel_id)
+        .await?
+        .ok_or(SessionError::ChannelNotFound)?;
+    Ok(state.livetv.tunes.get(tune_key).is_some_and(|t| {
+        t.tuner_id == wanted.tuner_id
+            && t.recording_id.is_none()
+            && t.attached.iter().all(|sid| sid == session_id)
+    }))
 }
 
 async fn tune(
@@ -464,16 +495,20 @@ async fn tune(
     end_reclaimed_lingerers(state);
     let existing = state.livetv.tunes.contains_key(&key);
     if !existing {
-        let lease = state.livetv.leases.acquire(LeaseRequest {
-            tuner_id: tuner.id,
-            channel_id,
-            share_key: key.clone(),
-            capacity: tuner.tuner_count.max(1) as u32,
-            holder_kind: HolderKind::Viewer,
-            session_id: Some(session_id.to_string()),
-            recording_id: None,
-            user_id: Some(user_id),
-        })?;
+        let lease = state
+            .livetv
+            .leases
+            .acquire(LeaseRequest {
+                tuner_id: tuner.id,
+                channel_id,
+                share_key: key.clone(),
+                capacity: tuner.tuner_count.max(1) as u32,
+                holder_kind: HolderKind::Viewer,
+                session_id: Some(session_id.to_string()),
+                recording_id: None,
+                user_id: Some(user_id),
+            })
+            .map_err(|e| exhausted(&channel, e))?;
         // An acquire that needed a lingering tune's slot has just reclaimed it, and the
         // device only frees that tuner once its connection closes.
         end_reclaimed_lingerers(state);
@@ -782,7 +817,7 @@ async fn start_segmenter(
             let now = std::time::Instant::now();
             restarts.retain(|t| now.duration_since(*t) < SEGMENTER_RESTART_WINDOW);
             if restarts.len() >= SEGMENTER_RESTARTS {
-                health.die("The live buffer for this channel kept failing".to_string());
+                health.die("The live buffer for this channel kept failing".into());
                 return outcome.unwrap_or(Ok(()));
             }
             restarts.push_back(now);
@@ -841,9 +876,9 @@ async fn feed(
     cancel: &CancellationToken,
     t0: std::time::Instant,
     health: &TuneHealth,
-) -> Option<String> {
+) -> Option<TuneFailure> {
     let Some(requested) = candidates.first().map(|c| c.name.clone()) else {
-        return Some("This channel has no number the tuner can tune".to_string());
+        return Some("This channel has no number the tuner can tune".into());
     };
     let http = kobbler_core::http::new_client();
     let mut attempt = 0usize;
@@ -909,15 +944,15 @@ async fn feed(
                     return None;
                 }
                 if locked.is_none() {
-                    health.fail(tuner_source::failure_message(&requested, &errors));
+                    health.fail(tuner_source::tune_failure(&requested, &errors));
                 }
                 // The device already spent ~10 s looking for a lock before it said
                 // so; dialling the same mux again only makes the viewer wait longer.
                 if !errors.is_empty() && errors.iter().all(|e| e.is_no_signal()) {
                     warn!(channel = %requested, "live TV source has no signal, giving up");
                     return Some(match locked {
-                        Some(_) => format!("{requested} has lost its signal"),
-                        None => tuner_source::failure_message(&requested, &errors),
+                        Some(_) => format!("{requested} has lost its signal").into(),
+                        None => tuner_source::tune_failure(&requested, &errors),
                     });
                 }
             }
@@ -930,7 +965,7 @@ async fn feed(
             return Some(
                 health
                     .failure()
-                    .unwrap_or_else(|| format!("The tuner stopped sending {requested}")),
+                    .unwrap_or_else(|| format!("The tuner stopped sending {requested}").into()),
             );
         };
         attempt += 1;
@@ -954,7 +989,7 @@ pub async fn take_direct_stream(
     state: &crate::state::AppState,
     session_id: Option<&str>,
     candidates: &[SourceCandidate],
-) -> std::result::Result<(ByteStream, String), String> {
+) -> std::result::Result<(ByteStream, String), TuneFailure> {
     let riding = session_id
         .and_then(|sid| tune_for_session(state, sid))
         .and_then(|key| {
@@ -1014,7 +1049,7 @@ pub async fn take_direct_stream(
                 opened.content_type,
             ))
         }
-        Err(errors) => Err(tuner_source::failure_message(&requested, &errors)),
+        Err(errors) => Err(tuner_source::tune_failure(&requested, &errors)),
     }
 }
 
@@ -1124,7 +1159,7 @@ fn retire_tune(state: &crate::state::AppState, key: &str, id: Uuid) {
     let reason = tune
         .health
         .reason()
-        .unwrap_or_else(|| "The tuner stopped sending this channel".to_string());
+        .unwrap_or_else(|| "The tuner stopped sending this channel".into());
     for sid in &tune.attached {
         if let Some(mut session) = state.livetv.sessions.get_mut(sid)
             && session.tune_key == key
@@ -1132,7 +1167,7 @@ fn retire_tune(state: &crate::state::AppState, key: &str, id: Uuid) {
             session.failure = Some(reason.clone());
         }
     }
-    warn!(key = %key, reason = %reason, "live TV tune died, tuner released");
+    warn!(key = %key, reason = %reason.message, "live TV tune died, tuner released");
     let keep = tune.recording_id.is_some();
     dispose(tune, keep);
 }
@@ -1188,7 +1223,7 @@ pub async fn sweep_sessions(state: &crate::state::AppState, idle: Duration) {
     }
 }
 
-pub fn session_failure(state: &crate::state::AppState, session_id: &str) -> Option<String> {
+pub fn session_failure(state: &crate::state::AppState, session_id: &str) -> Option<TuneFailure> {
     state
         .livetv
         .sessions
@@ -1512,18 +1547,25 @@ pub async fn promote_to_recording(
     let tuner = livetv_tuners::get_by_id(&state.pool, tuner_id)
         .await?
         .ok_or(SessionError::TunerNotFound)?;
+    let channel = livetv_channels::get_by_id(&state.pool, channel_id)
+        .await?
+        .ok_or(SessionError::ChannelNotFound)?;
     // Recording outranks viewer: re-acquire the same share key so the slot stops
     // being evictable, then drop the extra holder immediately.
-    let token = state.livetv.leases.acquire(LeaseRequest {
-        tuner_id,
-        channel_id,
-        share_key: key.clone(),
-        capacity: tuner.tuner_count.max(1) as u32,
-        holder_kind: HolderKind::Recording,
-        session_id: Some(session_id.to_string()),
-        recording_id: Some(recording_id),
-        user_id: None,
-    })?;
+    let token = state
+        .livetv
+        .leases
+        .acquire(LeaseRequest {
+            tuner_id,
+            channel_id,
+            share_key: key.clone(),
+            capacity: tuner.tuner_count.max(1) as u32,
+            holder_kind: HolderKind::Recording,
+            session_id: Some(session_id.to_string()),
+            recording_id: Some(recording_id),
+            user_id: None,
+        })
+        .map_err(|e| exhausted(&channel, e))?;
     if token.fresh {
         TunerLeases::persist_new(&state.pool, &token.info).await?;
     }

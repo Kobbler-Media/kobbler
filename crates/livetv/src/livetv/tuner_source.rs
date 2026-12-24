@@ -167,8 +167,44 @@ pub async fn open_first(
     Err(errors)
 }
 
+/// Why a channel could not be tuned, worded for the viewer.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct TuneFailure {
+    pub message: String,
+    pub tuners_busy: bool,
+}
+
+impl TuneFailure {
+    /// The same answer whether our own leases or the device ran out of tuners.
+    pub fn tuners_busy(name: &str) -> Self {
+        Self {
+            message: format!("All tuners are in use, so {name} couldn't be tuned"),
+            tuners_busy: true,
+        }
+    }
+
+    pub fn code(&self) -> Option<&'static str> {
+        self.tuners_busy.then_some("tuners_busy")
+    }
+}
+
+impl From<String> for TuneFailure {
+    fn from(message: String) -> Self {
+        Self {
+            message,
+            tuners_busy: false,
+        }
+    }
+}
+
+impl From<&str> for TuneFailure {
+    fn from(message: &str) -> Self {
+        message.to_string().into()
+    }
+}
+
 /// What a viewer is told when no candidate tuned, named for the channel they picked.
-pub fn failure_message(name: &str, errors: &[OpenError]) -> String {
+pub fn tune_failure(name: &str, errors: &[OpenError]) -> TuneFailure {
     let tuner_error = errors.iter().find_map(|e| match e {
         OpenError::Status {
             tuner_error: Some(t),
@@ -179,27 +215,27 @@ pub fn failure_message(name: &str, errors: &[OpenError]) -> String {
     if let Some(t) = tuner_error
         && t.starts_with("805")
     {
-        return format!("All tuners are in use, so {name} couldn't be tuned");
+        return TuneFailure::tuners_busy(name);
     }
     if let Some(t) = tuner_error
         && (t.starts_with("801") || t.starts_with("803") || t.starts_with("804"))
     {
-        return format!("The tuner refused {name} ({t})");
+        return format!("The tuner refused {name} ({t})").into();
     }
     if errors
         .iter()
         .all(|e| matches!(e, OpenError::Unreachable(_)))
     {
-        return format!("The tuner didn't answer when tuning {name}");
+        return format!("The tuner didn't answer when tuning {name}").into();
     }
-    format!("{name} has no signal right now (the tuner couldn't lock onto it)")
+    format!("{name} has no signal right now (the tuner couldn't lock onto it)").into()
 }
 
 /// A tune's progress as the viewer-facing routes see it.
 #[derive(Debug, Default)]
 pub struct TuneHealth {
     delivered: AtomicBool,
-    failure: Mutex<Option<String>>,
+    failure: Mutex<Option<TuneFailure>>,
     dead: AtomicBool,
     died: tokio::sync::Notify,
     changed: tokio::sync::Notify,
@@ -218,16 +254,16 @@ impl TuneHealth {
         self.changed.notify_waiters();
     }
 
-    pub fn fail(&self, message: String) {
+    pub fn fail(&self, failure: TuneFailure) {
         if let Ok(mut f) = self.failure.lock() {
-            *f = Some(message);
+            *f = Some(failure);
         }
         self.changed.notify_waiters();
     }
 
     /// Returns as the first byte arrives, or with why the tune has produced none. Running
     /// out of `wait` is not a failure: the stream is handed over and may yet start.
-    pub async fn first_byte(&self, wait: Duration) -> Result<(), String> {
+    pub async fn first_byte(&self, wait: Duration) -> Result<(), TuneFailure> {
         let deadline = tokio::time::Instant::now() + wait;
         loop {
             let changed = self.changed.notified();
@@ -244,7 +280,7 @@ impl TuneHealth {
     }
 
     /// The tune is over; the first reason given is the one kept.
-    pub fn die(&self, reason: String) {
+    pub fn die(&self, reason: TuneFailure) {
         if self.dead.swap(true, Ordering::AcqRel) {
             return;
         }
@@ -270,13 +306,13 @@ impl TuneHealth {
     }
 
     /// The last failure, delivered or not.
-    pub fn reason(&self) -> Option<String> {
+    pub fn reason(&self) -> Option<TuneFailure> {
         self.failure.lock().ok().and_then(|f| f.clone())
     }
 
     /// Only a tune that never produced a byte has failed; one that dropped later is
     /// reconnecting and still has a buffer to serve.
-    pub fn failure(&self) -> Option<String> {
+    pub fn failure(&self) -> Option<TuneFailure> {
         if self.delivered() {
             return None;
         }

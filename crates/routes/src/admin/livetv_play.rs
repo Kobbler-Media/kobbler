@@ -36,8 +36,9 @@ impl From<SessionError> for AppError {
             SessionError::NotTunable => AppError::BadRequest(e.to_string()),
             // Tuner exhaustion is a hard fail, never a degrade: there is no
             // second source to fall back to.
-            SessionError::Exhausted(msg) => AppError::BadRequest(msg),
-            SessionError::TuneFailed(msg) => AppError::BadGateway(msg),
+            SessionError::Exhausted(failure) | SessionError::TuneFailed(failure) => {
+                AppError::TuneFailed(failure)
+            }
             SessionError::Repository(e) => AppError::Internal(e.to_string()),
             SessionError::Other(e) => AppError::Internal(e.to_string()),
         }
@@ -295,7 +296,7 @@ pub async fn heartbeat(
 /// again — a 404 would read as "your session expired" and a client would retry into it.
 fn tune_still_alive(state: &AppState, sid: &str) -> Result<(), AppError> {
     match live_session::session_failure(state, sid) {
-        Some(reason) => Err(AppError::BadGateway(reason)),
+        Some(failure) => Err(AppError::TuneFailed(failure)),
         None => Ok(()),
     }
 }
@@ -348,7 +349,8 @@ pub async fn buffer_status(
         "preempted_by_recording_id": preempted_by,
         "can_jump_to_live": !evicted,
         // Set only while the tune has never produced a byte: the reason, for the viewer.
-        "tune_error": tune_error,
+        "tune_error": tune_error.as_ref().map(|f| &f.message),
+        "tune_error_code": tune_error.as_ref().and_then(|f| f.code()),
     })))
 }
 
@@ -380,8 +382,8 @@ pub async fn stream_playlist(
     )
     .await;
     let ready = waited.as_ref().is_some_and(|(_, s)| s.segments > 0);
-    if !ready && let Some(reason) = health.as_ref().and_then(|h| h.failure()) {
-        return Err(AppError::BadGateway(reason));
+    if !ready && let Some(failure) = health.as_ref().and_then(|h| h.failure()) {
+        return Err(AppError::TuneFailed(failure));
     }
     let Some((playlist, status)) = waited else {
         return Err(AppError::Internal("Buffer not ready".to_string()));
@@ -524,7 +526,7 @@ pub async fn stream_ts(
     let (stream, content_type) =
         live_session::take_direct_stream(&state, q.session.as_deref(), &candidates)
             .await
-            .map_err(AppError::BadGateway)?;
+            .map_err(AppError::TuneFailed)?;
 
     Ok(axum::response::Response::builder()
         .status(StatusCode::OK)
