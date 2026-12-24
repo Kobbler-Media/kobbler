@@ -274,7 +274,7 @@ impl Default for RuntimeConfig {
             livetv_buffer_policy: "tune_in".to_string(),
             livetv_buffer_cap_hours: 3,
             livetv_buffer_thumbnails: true,
-            livetv_ad_posture: "shade".to_string(),
+            livetv_ad_posture: "button".to_string(),
             livetv_ad_disable_genres: vec!["News".to_string(), "Sports".to_string()],
             livetv_ad_train_from_corrections: true,
             livetv_recording_path: None,

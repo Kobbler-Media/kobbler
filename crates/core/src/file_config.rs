@@ -310,7 +310,7 @@ fn default_livetv_buffer_cap_hours() -> i64 {
     3
 }
 fn default_livetv_ad_posture() -> String {
-    "shade".to_string()
+    "button".to_string()
 }
 fn default_livetv_ad_disable_genres() -> Vec<String> {
     vec!["News".to_string(), "Sports".to_string()]
@@ -1634,6 +1634,28 @@ mod tests {
         let default = RuntimeConfig::default();
         assert_eq!(unset.debrid_cache_ttl_secs, default.debrid_cache_ttl_secs);
         assert_eq!(unset.debrid_cache_max_bytes, default.debrid_cache_max_bytes);
+    }
+
+    #[test]
+    fn ads_get_a_skip_button_unless_the_owner_chose_otherwise() {
+        let temp_dir = TempDir::new().unwrap();
+        let path = temp_dir.path().join("kobbler.toml");
+        let path = path.to_str().unwrap();
+        for (saved, expected) in [
+            ("", "button"),
+            ("livetv_ad_posture = \"shade\"\n", "shade"),
+            ("livetv_ad_posture = \"button\"\n", "button"),
+            ("livetv_ad_posture = \"auto\"\n", "auto"),
+        ] {
+            std::fs::write(path, saved).unwrap();
+            let loaded = FileConfig::load(path).unwrap();
+            assert_eq!(loaded.to_runtime_config().livetv_ad_posture, expected);
+            loaded.save(path).unwrap();
+            let reloaded = FileConfig::load(path).unwrap();
+            assert_eq!(reloaded.livetv_ad_posture, expected);
+        }
+        assert_eq!(FileConfig::default().livetv_ad_posture, "button");
+        assert_eq!(RuntimeConfig::default().livetv_ad_posture, "button");
     }
 
     #[test]

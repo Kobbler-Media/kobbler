@@ -280,8 +280,8 @@ livetv_buffer_policy = "tune_in"         # tune_in | rolling | programme
 livetv_buffer_cap_hours = 3
 
 # Ad detection marks breaks; this decides what the player does about them.
-# A false positive costs far more than a false negative, so the default only shades.
-livetv_ad_posture = "shade"              # shade | button | auto
+# A false positive costs far more than a false negative, so nothing is skipped unasked.
+livetv_ad_posture = "button"             # shade | button | auto
 livetv_ad_disable_genres = ["News", "Sports"]
 livetv_ad_train_from_corrections = true
 

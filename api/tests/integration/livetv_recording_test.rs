@@ -686,7 +686,7 @@ async fn ad_posture_is_served_to_any_contributor_already_resolved() {
         .assert_status(StatusCode::CREATED)
         .json();
     assert_eq!(
-        drama_rec["ad_posture"], "shade",
+        drama_rec["ad_posture"], "button",
         "the owner default reaches a contributor, not a client-side guess"
     );
     assert_eq!(drama_rec["ad_skip_disabled"], false);
