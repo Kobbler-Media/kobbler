@@ -38,7 +38,7 @@ export function airingProgramme(a: LivetvFollowAiring): GuideProgramme {
 		channelId: a.channel.id,
 		title: a.title,
 		subtitle: a.subtitle,
-		synopsis: null,
+		synopsis: a.description,
 		start,
 		end: a.end_time ? Date.parse(a.end_time) : start,
 		image: a.image_url,

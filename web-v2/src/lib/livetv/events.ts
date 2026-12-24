@@ -20,24 +20,26 @@ export function eventNames(e: Pick<IptvEvent, 'sides' | 'title'>): string[] {
 	return e.sides.length ? e.sides : [e.title];
 }
 
-/** The event a followed airing is about. An airing looks further ahead than the events list and
- *  names no sides, so one the list lacks stands by its title and its one channel. */
-export function airingEvent(a: LivetvFollowAiring, events: IptvEvent[]): IptvEvent {
-	const starts = Date.parse(a.start_time ?? '');
-	return (
-		events.find(
-			(e) => Date.parse(e.starts_at) === starts && e.channels.some((c) => c.id === a.channel.id)
-		) ?? {
-			key: a.follow_id,
-			title: a.title,
-			sides: [],
-			competition: a.subtitle,
-			starts_at: a.start_time ?? '',
-			live: a.live,
-			followed: true,
-			channels: [{ id: a.channel.id, name: a.channel.name }]
-		}
-	);
+export function airingEvent(a: LivetvFollowAiring): IptvEvent {
+	return {
+		key: a.follow_id,
+		title: a.title,
+		sides: a.sides,
+		competition: a.subtitle,
+		starts_at: a.start_time ?? '',
+		live: a.live,
+		followed: true,
+		channels: a.channels
+	};
+}
+
+/** The followed airings for the IPTV page. Following both teams of a match lists it once. */
+export function iptvAirings(airings: LivetvFollowAiring[]): LivetvFollowAiring[] {
+	const seen = new Set<string>();
+	return airings.filter((a) => {
+		const key = `${a.channel.id} ${a.start_time}`;
+		return a.source !== 'tuner' && !seen.has(key) && !!seen.add(key);
+	});
 }
 
 export function findEvents(events: IptvEvent[], q: string): IptvEvent[] {

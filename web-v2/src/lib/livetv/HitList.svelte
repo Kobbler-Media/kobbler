@@ -3,6 +3,7 @@
 	import type { GuideItem } from './bundle.js';
 	import ChannelMark from './ChannelMark.svelte';
 	import { airState, dayLabel, timeRange, type GuideChannel, type Hit } from './guide.js';
+	import { shownName } from './mark.js';
 	import StarButton from './StarButton.svelte';
 
 	let {
@@ -27,7 +28,7 @@
 					<span class="m">
 						{dayLabel(h.programme.start, now)} · {timeRange(h.programme.start, h.programme.end)}{h
 							.channel.name
-							? ` · ${h.channel.name}`
+							? ` · ${shownName(h.channel)}`
 							: ''}
 					</span>
 				</span>

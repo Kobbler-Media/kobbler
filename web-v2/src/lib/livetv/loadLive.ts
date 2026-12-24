@@ -131,16 +131,18 @@ export async function loadIptvGroups(allLanguages: boolean): Promise<ChannelGrou
 export async function loadIptv({ group, q, allLanguages }: LiveQuery): Promise<LiveData> {
 	const now = Date.now();
 	const w = opening(now);
+	const browsing = !group && !q;
 	const list = (offset: number, limit: number) =>
 		getIptvChannels({
 			enabled: true,
+			// Events and always-on channels have their own sections; a group or a search has it all.
+			kind: browsing ? 'channel' : undefined,
 			category: group || undefined,
 			search: q || undefined,
 			language: allLanguages ? 'all' : undefined,
 			limit,
 			offset
 		});
-	const browsing = !group && !q;
 	const [first, favourites, recent] = await Promise.all([
 		must(list(0, PAGE)),
 		must(getIptvEpgFavourites({ from: iso(w.from), to: iso(w.to) })),

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { LivetvFollowAiring, LivetvOnNow } from '#lib/api/types.js';
-import { pickFavs } from './favs.js';
+import { airingProgramme, pickFavs } from './favs.js';
 
 const H = 3_600_000;
 const now = Date.parse('2026-12-24T09:00:00Z');
@@ -51,6 +51,12 @@ describe('pickFavs', () => {
 
 	it('leaves IPTV airings to the IPTV page', () => {
 		expect(titles([airing('a', 0, 1, 'iptv'), airing('b', 0, 1)], null, now)).toEqual(['b']);
+	});
+
+	it('keeps the description for the sheet', () => {
+		expect(airingProgramme({ ...airing('a', 0, 1), description: 'What happens' }).synopsis).toBe(
+			'What happens'
+		);
 	});
 
 	it('leaves suggestions out once four followed shows are listed', () => {

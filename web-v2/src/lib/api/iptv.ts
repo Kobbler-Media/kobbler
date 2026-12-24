@@ -183,6 +183,7 @@ export async function syncIptvProvider(id: string): Promise<void> {
 }
 
 export async function getIptvChannels(params?: {
+	kind?: IptvChannelInfo['kind'];
 	category?: string;
 	search?: string;
 	language?: string;

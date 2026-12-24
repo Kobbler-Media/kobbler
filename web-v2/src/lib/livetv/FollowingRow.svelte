@@ -2,34 +2,34 @@
 	import type { IptvEvent } from '#lib/api/iptv.js';
 	import type { LivetvFollowAiring } from '#lib/api/types.js';
 	import EventCard from './EventCard.svelte';
-	import { airingEvent } from './events.js';
+	import { airingEvent, iptvAirings } from './events.js';
 	import { follows } from './follows.svelte.js';
 	import { clock, dayLabel } from './guide.js';
 	import { watchChannelHref } from './links.js';
+	import { shownName } from './mark.js';
 	import ShowCard from './ShowCard.svelte';
 
 	/** What the followed teams and shows are doing on IPTV: events, guide channels, always on. */
 	let {
-		events,
 		now,
 		onstreams,
 		onairing,
 		onmanage
 	}: {
-		events: IptvEvent[];
 		now: number;
 		onstreams: (e: IptvEvent) => void;
 		onairing: (a: LivetvFollowAiring) => void;
 		onmanage: () => void;
 	} = $props();
 
-	const airings = $derived(follows.airings.filter((a) => a.source !== 'tuner'));
+	const airings = $derived(iptvAirings(follows.airings));
 
 	function note(a: LivetvFollowAiring): string {
 		if (a.source === 'always_on') return 'always on';
-		if (a.live) return `on now, ${a.channel.name}`;
+		const channel = shownName({ source: 'iptv', name: a.channel.name });
+		if (a.live) return `on now, ${channel}`;
 		const day = dayLabel(a.start_time!, now);
-		return `${day === 'Today' ? '' : `${day} `}${clock(a.start_time!)}, ${a.channel.name}`;
+		return `${day === 'Today' ? '' : `${day} `}${clock(a.start_time!)}, ${channel}`;
 	}
 </script>
 
@@ -55,7 +55,7 @@
 			<div class="row">
 				{#each airings as a (a.follow_id + a.source)}
 					{#if a.source === 'event'}
-						{const event = $derived(airingEvent(a, events))}
+						{const event = $derived(airingEvent(a))}
 						<EventCard {event} {now} onstreams={() => onstreams(event)} />
 					{:else if a.source === 'always_on'}
 						<ShowCard

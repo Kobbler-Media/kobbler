@@ -4,6 +4,7 @@
 	import Art from '#lib/ui/Art.svelte';
 	import { bundleTitle, faceOf, isBundle, type GuideItem } from './bundle.js';
 	import { airState, dayLabel, duration, progress, timeRange, type GuideChannel } from './guide.js';
+	import { shownName } from './mark.js';
 	import ProgrammeActions from './ProgrammeActions.svelte';
 	import ShowTimes from './ShowTimes.svelte';
 
@@ -28,7 +29,7 @@
 	const live = $derived(airState(item, now) === 'live');
 	const facts = $derived(
 		joinMeta(
-			channel.name,
+			shownName(channel),
 			dayLabel(p.start, now) === 'Today' ? null : dayLabel(p.start, now),
 			timeRange(p.start, last.end),
 			many

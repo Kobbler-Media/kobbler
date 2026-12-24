@@ -4,6 +4,7 @@
 	import { auth } from '#lib/state/auth.svelte.js';
 	import { nowAndNext, type GuideChannel, type GuideProgramme } from './guide.js';
 	import { watchChannelHref } from './links.js';
+	import { shownName } from './mark.js';
 
 	let {
 		channel,
@@ -34,7 +35,9 @@
 </script>
 
 <Menu open {onClose} label="Actions for {channel.name}" width="250px" align="start">
-	<a role="menuitem" href={watchChannelHref(channel.source, channel.id)}>Watch {channel.name}</a>
+	<a role="menuitem" href={watchChannelHref(channel.source, channel.id)}>
+		Watch {shownName(channel)}
+	</a>
 	{#if curate || !tuner}
 		<button role="menuitem" onclick={onfavourite}>
 			{favourite ? 'Remove from favourites' : 'Add to favourites'}

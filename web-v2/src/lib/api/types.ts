@@ -2023,7 +2023,11 @@ export type LivetvFollowAiring = {
 	follow_id: string;
 	source: 'tuner' | 'iptv' | 'event' | 'always_on';
 	title: string;
+	/** The competition, for an `event`. */
 	subtitle: string | null;
+	description: string | null;
+	/** The two teams of an `event`, or none. */
+	sides: string[];
 	/** Null for `always_on`. */
 	start_time: string | null;
 	/** Null for `always_on` and `event`. */
@@ -2032,6 +2036,8 @@ export type LivetvFollowAiring = {
 	image_url: string | null;
 	tint: LivetvTint | null;
 	channel: { id: string; name: string; logo_url: string | null };
+	/** Every IPTV stream carrying it, best first. */
+	channels: { id: string; name: string }[];
 	entry_id: string | null;
 };
 

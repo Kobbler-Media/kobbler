@@ -6,6 +6,7 @@
 	import { eventNames } from './events.js';
 	import { clock, dayLabel } from './guide.js';
 	import { watchChannelHref } from './links.js';
+	import { streamName } from './mark.js';
 	import StarButton from './StarButton.svelte';
 
 	/** Every channel carrying a match, best first, and its sides to follow. */
@@ -23,7 +24,7 @@
 		)}
 	</p>
 	<ul>
-		{#each names as name (name)}
+		{#each names as name, i (i)}
 			<li><span>{name}</span> <StarButton title={name} match="contains" /></li>
 		{/each}
 	</ul>
@@ -31,7 +32,10 @@
 	<ul>
 		{#each e.channels as c (c.id)}
 			<li>
-				<a href={watchChannelHref('iptv', c.id)}><Play size={16} fill="currentColor" /> {c.name}</a>
+				<a href={watchChannelHref('iptv', c.id)} title={c.name}>
+					<Play size={16} fill="currentColor" />
+					{streamName(c.name)}
+				</a>
 			</li>
 		{/each}
 	</ul>

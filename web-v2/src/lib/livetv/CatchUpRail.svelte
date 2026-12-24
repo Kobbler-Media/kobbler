@@ -3,6 +3,7 @@
 	import Rail from '#lib/ui/Rail.svelte';
 	import { clock, dayLabel, fromIptv } from './guide.js';
 	import { watchChannelHref } from './links.js';
+	import { shownName } from './mark.js';
 	import { catchUpItems } from './schedule.js';
 	import ShowCard from './ShowCard.svelte';
 
@@ -29,7 +30,9 @@
 						title={c.programme.title}
 						image={c.programme.image}
 						tint={c.programme.tint}
-						note="{dayLabel(c.programme.start, now)} {clock(c.programme.start)}, {c.channel.name}"
+						note="{dayLabel(c.programme.start, now)} {clock(c.programme.start)}, {shownName(
+							c.channel
+						)}"
 						href={watchChannelHref('iptv', c.channel.id, { catchup: c.programme.id })}
 					/>
 				{/each}

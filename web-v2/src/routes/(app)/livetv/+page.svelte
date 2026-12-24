@@ -7,10 +7,12 @@
 	import X from '@lucide/svelte/icons/x';
 	import { Menu, toasts } from '@koblibs/ui';
 	import * as api from '#lib/api/index.js';
+	import type { IptvEvent } from '#lib/api/iptv.js';
 	import type { LivetvOnNow } from '#lib/api/types.js';
 	import { liveActions } from '#lib/livetv/actions.js';
 	import type { GuideItem } from '#lib/livetv/bundle.js';
 	import ChannelMenu from '#lib/livetv/ChannelMenu.svelte';
+	import EventSheet from '#lib/livetv/EventSheet.svelte';
 	import { pickFavs } from '#lib/livetv/favs.js';
 	import FilterSheet from '#lib/livetv/FilterSheet.svelte';
 	import { follows } from '#lib/livetv/follows.svelte.js';
@@ -75,6 +77,7 @@
 	let sheet = $state(false);
 	let menuOpen = $state(false);
 	let managing = $state(false);
+	let streams = $state.raw<IptvEvent | null>(null);
 	let searching = $state(false);
 	let query = $derived(q);
 
@@ -358,6 +361,7 @@
 				onpin={pin}
 				onfilter={() => (sheet = true)}
 				onopen={open}
+				onstreams={(e) => (streams = e)}
 				onmanage={() => (managing = true)}
 			/>
 		{:else if live.hits}
@@ -472,6 +476,9 @@
 		onClose={() => (renaming = null)}
 		onsaved={() => void invalidateAll()}
 	/>
+{/if}
+{#if streams}
+	<EventSheet event={streams} {now} onClose={() => (streams = null)} />
 {/if}
 {#if managing}<FollowsDialog onClose={() => (managing = false)} />{/if}
 

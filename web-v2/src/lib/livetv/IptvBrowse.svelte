@@ -8,7 +8,6 @@
 	import type { GuideItem } from './bundle.js';
 	import CatchUpRail from './CatchUpRail.svelte';
 	import EventCard from './EventCard.svelte';
-	import EventSheet from './EventSheet.svelte';
 	import { findEvents } from './events.js';
 	import { airingProgramme } from './favs.js';
 	import FollowingRow from './FollowingRow.svelte';
@@ -33,6 +32,7 @@
 		onpin,
 		onfilter,
 		onopen,
+		onstreams,
 		onmanage
 	}: {
 		live: LiveData;
@@ -48,6 +48,7 @@
 		onpin: (g: ChannelGroup) => void;
 		onfilter: () => void;
 		onopen: (item: GuideItem, c: GuideChannel) => void;
+		onstreams: (e: IptvEvent) => void;
 		onmanage: () => void;
 	} = $props();
 
@@ -56,10 +57,9 @@
 	let query = $derived(q);
 	let events = $state.raw<IptvEvent[]>([]);
 	let failed = $state(false);
-	let streams = $state.raw<IptvEvent | null>(null);
 	let alwaysOn = $state(0);
 	const found = $derived(findEvents(events, q));
-	const label = $derived(groups.find((g) => g.value === group)?.label ?? 'All channels');
+	const label = $derived(groups.find((g) => g.value === group)?.label ?? 'Channels');
 
 	async function load() {
 		try {
@@ -108,13 +108,7 @@
 
 	{#if !group}
 		{#if !q}
-			<FollowingRow
-				{events}
-				{now}
-				onstreams={(e) => (streams = e)}
-				onairing={openAiring}
-				{onmanage}
-			/>
+			<FollowingRow {now} {onstreams} onairing={openAiring} {onmanage} />
 		{/if}
 		{#if failed && !events.length}
 			<p class="muted failed" role="status">
@@ -127,7 +121,7 @@
 				<p class="sub">One card per match, however many streams carry it.</p>
 				<div class="events">
 					{#each found as e (e.key)}
-						<EventCard event={e} {now} onstreams={() => (streams = e)} />
+						<EventCard event={e} {now} onstreams={() => onstreams(e)} />
 					{/each}
 				</div>
 			</section>
@@ -187,10 +181,6 @@
 		</section>
 	{/if}
 </div>
-
-{#if streams}
-	<EventSheet event={streams} {now} onClose={() => (streams = null)} />
-{/if}
 
 <style>
 	.browse {

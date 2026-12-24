@@ -30,7 +30,7 @@
 		<span class="comp">{e.competition ?? ''}</span>
 	</span>
 	<span class="names">
-		{#each names as name (name)}
+		{#each names as name, i (i)}
 			<span class="name">
 				<b class={{ long: names.length > 1 && name.length > 34 }}>{name}</b>
 				<StarButton title={name} match="contains" />
