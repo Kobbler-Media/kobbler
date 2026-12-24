@@ -14,14 +14,23 @@ export default defineConfig({
 	projects: [
 		{ name: 'sign in', testMatch: 'session.setup.ts' },
 		{
+			name: 'player',
+			testMatch: 'player.spec.ts',
+			use: {
+				...devices['Desktop Chrome'],
+				hasTouch: true,
+				launchOptions: { args: ['--mute-audio', '--autoplay-policy=no-user-gesture-required'] }
+			}
+		},
+		{
 			name: 'desktop',
-			testIgnore: 'session.setup.ts',
+			testIgnore: ['session.setup.ts', 'player.spec.ts'],
 			dependencies: ['sign in'],
 			use: { ...devices['Desktop Chrome'], viewport: { width: 1440, height: 900 }, ...session }
 		},
 		{
 			name: 'phone',
-			testIgnore: 'session.setup.ts',
+			testIgnore: ['session.setup.ts', 'player.spec.ts'],
 			dependencies: ['sign in'],
 			use: { ...devices['Pixel 7'], ...session }
 		}
