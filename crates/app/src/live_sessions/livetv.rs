@@ -207,52 +207,53 @@ fn candidate(row: &livetv_channels::ChannelRow, base_url: &str, lcn: i32) -> Sou
     }
 }
 
-/// The channel itself, then the rest of its stack best first — those on another mux
-/// ahead of those sharing its mux, which fail together when the mux has no signal. Only
-/// members on the same device: the lease is per device, so a member on another one
-/// would tune a tuner nobody holds.
-pub async fn source_candidates(
+/// The services to try for a channel, never empty: its stack in tuning order, with those on
+/// another mux than the first ahead of those sharing it, which fail together when the mux
+/// has no signal. Only members on the same device: the lease is per device, so a member on
+/// another one would tune a tuner nobody holds.
+pub async fn tune_order(
     state: &crate::state::AppState,
     channel: &livetv_channels::ChannelRow,
-    tuner: &livetv_tuners::TunerRow,
-) -> Vec<SourceCandidate> {
-    let Some(lcn) = channel.lcn else {
-        return Vec::new();
-    };
-    let mut out = vec![candidate(channel, &tuner.base_url, lcn)];
-    let fallbacks = match state.livetv.stacks.get(&state.pool).await {
-        Ok(stacks) => stacks.fallbacks(channel.id),
+) -> Vec<livetv_channels::ChannelRow> {
+    let alone = || vec![channel.clone()];
+    let ids = match state.livetv.stacks.get(&state.pool).await {
+        Ok(stacks) => stacks.tune_order(channel.id),
         Err(e) => {
             warn!(error = %e, "live TV stacks unavailable, tuning without fallbacks");
-            return out;
+            return alone();
         }
     };
-    if fallbacks.is_empty() {
-        return out;
+    if ids.len() < 2 {
+        return alone();
     }
-    let rows =
-        match livetv_channels::list_for_guide(&state.pool, Some(fallbacks.clone()), true).await {
-            Ok(rows) => rows,
-            Err(e) => {
-                warn!(error = %e, "loading live TV stack members failed");
-                return out;
-            }
-        };
-    let mut same_mux = Vec::new();
-    for id in fallbacks {
-        if let Some(row) = rows.iter().find(|r| r.id == id && r.tuner_id == tuner.id)
-            && let Some(lcn) = row.lcn
-        {
-            let c = candidate(row, &tuner.base_url, lcn);
-            if row.frequency == channel.frequency {
-                same_mux.push(c);
-            } else {
-                out.push(c);
-            }
+    let rows = match livetv_channels::list_for_guide(&state.pool, Some(ids.clone()), true).await {
+        Ok(rows) => rows,
+        Err(e) => {
+            warn!(error = %e, "loading live TV stack members failed");
+            return alone();
         }
-    }
-    out.extend(same_mux);
-    out
+    };
+    let mut order: Vec<_> = ids
+        .iter()
+        .filter_map(|id| rows.iter().find(|r| r.id == *id))
+        .filter(|r| r.tuner_id == channel.tuner_id && r.lcn.is_some())
+        .cloned()
+        .collect();
+    let Some(mux) = order.first().map(|r| r.frequency) else {
+        return alone();
+    };
+    order[1..].sort_by_key(|r| r.frequency == mux);
+    order
+}
+
+pub fn source_candidates(
+    order: &[livetv_channels::ChannelRow],
+    tuner: &livetv_tuners::TunerRow,
+) -> Vec<SourceCandidate> {
+    order
+        .iter()
+        .filter_map(|r| Some(candidate(r, &tuner.base_url, r.lcn?)))
+        .collect()
 }
 
 /// Cap the ladder rather than running open-ended CRF: measured 720p50 bwdif
@@ -441,7 +442,8 @@ async fn tune(
         return Err(SessionError::NotTunable);
     }
 
-    let facts = stream_facts(&channel);
+    let order = tune_order(state, &channel).await;
+    let facts = stream_facts(&order[0]);
     let mode = decide_mode(&facts, capabilities);
     // Mode-independent: two DirectPlay viewers, a web viewer and a recording on
     // one channel are one physical tune, so they share one lease and one buffer.
@@ -487,7 +489,7 @@ async fn tune(
         tokio::fs::create_dir_all(&buffer_dir)
             .await
             .map_err(|e| SessionError::Other(anyhow!("creating buffer dir: {e}")))?;
-        let candidates = source_candidates(state, &channel, &tuner).await;
+        let candidates = source_candidates(&order, &tuner);
         let cancel = CancellationToken::new();
         let health = Arc::new(TuneHealth::default());
 

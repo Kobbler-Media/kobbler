@@ -2,7 +2,8 @@
 //! H.264 HD, an MPEG-2 SD and a regional copy on another mux — and the guide cannot
 //! tell them apart, so a viewer is shown the same programme three times. Channels whose
 //! next day of guide is identical are one stack, shown as its best member, with the
-//! rest kept as tune fallbacks.
+//! rest kept as tune fallbacks. A service the guide says nothing about joins the stack
+//! of its namesake ("SBS ONE HD" that of "SBS ONE").
 
 use std::cmp::Ordering;
 use std::collections::{HashMap, HashSet};
@@ -13,6 +14,7 @@ use sqlx::PgPool;
 use time::OffsetDateTime;
 use uuid::Uuid;
 
+use kobbler_core::programme_title::words;
 use kobbler_db::repositories;
 use kobbler_db::repositories::livetv_channels;
 
@@ -23,9 +25,16 @@ const MIN_ENTRIES: i64 = 3;
 /// Guide sync runs a few times a day; a minute of staleness is invisible.
 const TTL: Duration = Duration::from_secs(60);
 
+#[derive(Debug)]
+struct Stack {
+    /// The shown channel first. It always has listings, or its row would be blank.
+    shown: Vec<Uuid>,
+    best_first: Vec<Uuid>,
+}
+
 #[derive(Debug, Default)]
 pub struct Stacks {
-    members: HashMap<Uuid, Arc<Vec<Uuid>>>,
+    members: HashMap<Uuid, Arc<Stack>>,
     favourite: HashSet<Uuid>,
 }
 
@@ -46,45 +55,75 @@ impl Stacks {
             }
         }
 
-        let mut stacks = Stacks::default();
-        for mut group in groups.into_values().filter(|g| g.len() > 1) {
-            group.sort_by(|a, b| preference(a, b));
-            let ids = Arc::new(group.iter().map(|c| c.id).collect::<Vec<_>>());
-            if group.iter().any(|c| c.favourite) {
-                stacks.favourite.insert(ids[0]);
+        let listed: HashSet<Uuid> = fingerprints.iter().map(|(id, _)| *id).collect();
+        let mut groups: Vec<_> = groups.into_values().collect();
+        let names: Vec<(&str, HashSet<String>)> = groups
+            .iter()
+            .map(|g| (g[0].kind.as_str(), g.iter().map(|c| base_name(c)).collect()))
+            .collect();
+        for row in channels
+            .iter()
+            .filter(|c| c.enabled && !listed.contains(&c.id))
+        {
+            let name = base_name(row);
+            let mut twins = names
+                .iter()
+                .enumerate()
+                .filter(|(_, (kind, names))| *kind == row.kind && names.contains(&name))
+                .map(|(i, _)| i);
+            if let (Some(i), None) = (twins.next(), twins.next()) {
+                groups[i].push(row);
             }
-            for id in ids.iter() {
-                stacks.members.insert(*id, ids.clone());
+        }
+
+        let mut stacks = Stacks::default();
+        for mut group in groups.into_iter().filter(|g| g.len() > 1) {
+            group.sort_by(|a, b| preference(a, b));
+            let best_first = group.iter().map(|c| c.id).collect();
+            group.sort_by_key(|c| !listed.contains(&c.id));
+            let stack = Arc::new(Stack {
+                shown: group.iter().map(|c| c.id).collect(),
+                best_first,
+            });
+            if group.iter().any(|c| c.favourite) {
+                stacks.favourite.insert(stack.shown[0]);
+            }
+            for id in &stack.shown {
+                stacks.members.insert(*id, stack.clone());
             }
         }
         stacks
     }
 
     pub fn is_hidden(&self, id: Uuid) -> bool {
-        self.members.get(&id).is_some_and(|m| m[0] != id)
+        self.members.get(&id).is_some_and(|s| s.shown[0] != id)
     }
 
     /// Empty for anything but a stack's primary.
     pub fn alternates(&self, id: Uuid) -> &[Uuid] {
         match self.members.get(&id) {
-            Some(m) if m[0] == id => &m[1..],
+            Some(s) if s.shown[0] == id => &s.shown[1..],
             _ => &[],
         }
     }
 
-    /// Every other member, best first — what to fall back to when `id` will not tune,
-    /// whichever member the viewer picked.
-    pub fn fallbacks(&self, id: Uuid) -> Vec<Uuid> {
-        self.members
-            .get(&id)
-            .map(|m| m.iter().copied().filter(|m| *m != id).collect())
-            .unwrap_or_default()
+    /// What to tune for `id`, in order. The shown channel stands for its stack, so the best
+    /// member goes first; a member picked by hand goes ahead of the rest.
+    pub fn tune_order(&self, id: Uuid) -> Vec<Uuid> {
+        let Some(stack) = self.members.get(&id) else {
+            return vec![id];
+        };
+        let mut order = stack.best_first.clone();
+        if stack.shown[0] != id {
+            order.sort_by_key(|m| *m != id);
+        }
+        order
     }
 
     pub fn hidden_ids(&self) -> Vec<Uuid> {
         self.members
             .iter()
-            .filter(|(id, m)| m[0] != **id)
+            .filter(|(id, s)| s.shown[0] != **id)
             .map(|(id, _)| *id)
             .collect()
     }
@@ -92,6 +131,26 @@ impl Stacks {
     pub fn any_favourite(&self, id: Uuid) -> bool {
         self.favourite.contains(&id)
     }
+}
+
+/// A service's name without the words for its picture: "7HD Gippsland" is "7 gippsland".
+fn base_name(row: &livetv_channels::ChannelRow) -> String {
+    let name = livetv_channels::display_name(
+        row.display_name.as_deref(),
+        row.scan_name.as_deref(),
+        row.callsign.as_deref(),
+    );
+    words(&name)
+        .split(' ')
+        .map(|w| {
+            ["uhd", "fhd", "hd", "sd", "4k"]
+                .iter()
+                .find_map(|q| w.strip_suffix(q))
+                .unwrap_or(w)
+        })
+        .filter(|w| !w.is_empty())
+        .collect::<Vec<_>>()
+        .join(" ")
 }
 
 fn codec_rank(codec: Option<&str>) -> u8 {
@@ -132,11 +191,10 @@ pub async fn compute(pool: &PgPool) -> repositories::Result<Stacks> {
         MIN_ENTRIES,
     )
     .await?;
-    if fingerprints.len() < 2 {
+    if fingerprints.is_empty() {
         return Ok(Stacks::default());
     }
-    let ids: Vec<Uuid> = fingerprints.iter().map(|(id, _)| *id).collect();
-    let channels = livetv_channels::list_for_guide(pool, Some(ids), true).await?;
+    let channels = livetv_channels::list_for_guide(pool, None, true).await?;
     Ok(Stacks::build(&channels, &fingerprints))
 }
 
@@ -222,9 +280,45 @@ mod tests {
         assert!(!stacks.is_hidden(hd_strong.id));
         assert!(stacks.any_favourite(hd_strong.id));
         assert_eq!(
-            stacks.fallbacks(sd.id),
-            vec![hd_strong.id, hd_weak.id, favourite_sd.id]
+            stacks.tune_order(sd.id),
+            [sd.id, hd_strong.id, hd_weak.id, favourite_sd.id]
         );
+        assert_eq!(stacks.tune_order(hd_strong.id)[0], hd_strong.id);
+    }
+
+    fn named(name: &str, hd: bool) -> livetv_channels::ChannelRow {
+        let mut c = channel(1, hd, if hd { "H264" } else { "MPEG2" }, 100);
+        c.scan_name = Some(name.to_string());
+        c
+    }
+
+    #[test]
+    fn a_service_without_listings_joins_its_namesake_and_is_tuned_when_better() {
+        let sd = named("SBS ONE", false);
+        let hd = named("SBS ONE HD", true);
+        let stranger = named("SBS Food", false);
+        let seven = [named("7 Regional", false), named("7 Regional", false)];
+        let ambiguous = named("7HD Regional", true);
+        let channels = [
+            vec![sd.clone(), hd.clone(), stranger.clone(), ambiguous.clone()],
+            seven.to_vec(),
+        ]
+        .concat();
+        let fp = vec![
+            (sd.id, "a".to_string()),
+            (seven[0].id, "b".to_string()),
+            (seven[1].id, "c".to_string()),
+        ];
+        let stacks = Stacks::build(&channels, &fp);
+        assert_eq!(
+            stacks.hidden_ids(),
+            [hd.id],
+            "the row with listings is shown"
+        );
+        assert_eq!(stacks.tune_order(sd.id), [hd.id, sd.id]);
+        assert_eq!(stacks.tune_order(hd.id), [hd.id, sd.id]);
+        assert_eq!(stacks.tune_order(stranger.id), [stranger.id]);
+        assert_eq!(stacks.tune_order(ambiguous.id), [ambiguous.id]);
     }
 
     #[test]

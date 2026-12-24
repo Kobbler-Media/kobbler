@@ -14,6 +14,7 @@ pub mod http;
 pub mod nas_health;
 pub mod notification_types;
 pub mod process;
+pub mod programme_title;
 pub mod rate_limit;
 pub mod release_dates;
 pub mod runtime_config;

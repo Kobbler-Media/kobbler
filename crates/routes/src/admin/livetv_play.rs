@@ -515,7 +515,8 @@ pub async fn stream_ts(
             "Channel has no LCN to tune".to_string(),
         ));
     }
-    let candidates = live_session::source_candidates(&state, &channel, &tuner).await;
+    let order = live_session::tune_order(&state, &channel).await;
+    let candidates = live_session::source_candidates(&order, &tuner);
 
     let (stream, content_type) =
         live_session::take_direct_stream(&state, q.session.as_deref(), &candidates)
