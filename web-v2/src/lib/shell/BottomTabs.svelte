@@ -7,7 +7,7 @@
 	import { ui } from '#lib/state/ui.svelte.js';
 	import { activeHref, routePath } from './active.js';
 
-	const tabs = $derived(phoneTabs(auth.menu));
+	const tabs = $derived(phoneTabs(auth.menu, auth.isKids));
 	const path = $derived(routePath(page.route.id));
 	const active = $derived(
 		activeHref(

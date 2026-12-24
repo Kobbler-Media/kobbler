@@ -1,6 +1,13 @@
 import { refreshSession } from '#lib/api/auth.js';
 import { browserLabel } from '#lib/api/playback-identity.js';
-import { DEFAULT_MENU, offeredIds, shownIds, type MenuEntry } from '#lib/shell/menu.js';
+import {
+	DEFAULT_MENU,
+	offeredIds,
+	shownIds,
+	usualOrder,
+	type MenuEntry,
+	type MenuState
+} from '#lib/shell/menu.js';
 import { loadMenu, saveMenu } from './menuCache.js';
 import { classifyMe, type Me, type SessionStatus } from './session.js';
 
@@ -10,6 +17,8 @@ class Auth {
 	#cached = $state.raw<MenuEntry[]>(loadMenu() ?? DEFAULT_MENU);
 	/** This person's menu; the last one seen until the server has answered. */
 	readonly menu = $derived(this.me?.menu ?? this.#cached);
+	/** Whether the order is this person's own. */
+	menuOrdered = $state(false);
 	/** The menu entries this person sees. */
 	readonly shown = $derived(shownIds(this.menu));
 	/** Those the server has, whether or not this person hides them. */
@@ -40,7 +49,9 @@ class Auth {
 		return m?.display_name || m?.email.split('@')[0] || '';
 	}
 
-	setMenu(menu: MenuEntry[]) {
+	setMenu({ menu: sent, menu_ordered }: MenuState) {
+		const menu = menu_ordered ? sent : usualOrder(sent);
+		this.menuOrdered = menu_ordered;
 		if (this.me) this.me = { ...this.me, menu };
 		this.#cached = menu;
 		saveMenu(menu);
@@ -70,7 +81,7 @@ class Auth {
 		const next = classifyMe(status);
 		if (next === 'authed') {
 			this.me = body;
-			if (body?.menu) this.setMenu(body.menu);
+			if (body?.menu) this.setMenu(body);
 			this.#renew();
 		} else if (next === 'anon') this.me = null;
 		this.status = next;

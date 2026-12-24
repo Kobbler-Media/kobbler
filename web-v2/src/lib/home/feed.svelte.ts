@@ -2,6 +2,7 @@ import { untrack } from 'svelte';
 import { getCalendar, getDiscoverLists, type DiscoverResponse } from '#lib/api/index.js';
 import type { CalendarItem } from '#lib/api/types.js';
 import { iso, shiftDate } from '#lib/manage/calendar.js';
+import { watches } from '#lib/shell/menu.js';
 import { auth } from '#lib/state/auth.svelte.js';
 import { spotlight } from '#lib/state/spotlight.svelte.js';
 import { loadLiveNow, type LiveNow } from './live.js';
@@ -19,11 +20,13 @@ const live: FeedDeps = {
 		const today = iso(new Date());
 		return getCalendar(today, shiftDate(today, 7));
 	},
-	live: () =>
-		loadLiveNow({
-			tuner: auth.shown.has('livetv') && auth.canManage,
-			iptv: auth.shown.has('iptv')
-		})
+	live: async () =>
+		watches(auth.shown)
+			? null
+			: loadLiveNow({
+					tuner: auth.shown.has('livetv') && auth.canManage,
+					iptv: auth.shown.has('iptv')
+				})
 };
 
 /** What Home last showed, kept for the session so coming back draws at once and refreshes behind. */

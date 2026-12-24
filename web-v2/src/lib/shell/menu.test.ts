@@ -1,5 +1,13 @@
 import { describe, expect, it } from 'vitest';
-import { DEFAULT_MENU, inMenu, offeredIds, reorder, shownIds, turnedOff } from './menu.js';
+import {
+	DEFAULT_MENU,
+	inMenu,
+	offeredIds,
+	reorder,
+	shownIds,
+	turnedOff,
+	usualOrder
+} from './menu.js';
 import { menuNav, phoneTabs, splitTail } from './nav.js';
 
 const menu = (...ids: string[]) =>
@@ -15,10 +23,10 @@ describe('menuNav', () => {
 				'/',
 				'/movies',
 				'/tv',
+				'/books',
+				'/audiobooks',
 				'/sports',
 				'/livetv',
-				'/audiobooks',
-				'/books',
 				'/watchlist',
 				'/calendar'
 			]
@@ -46,11 +54,14 @@ describe('phoneTabs', () => {
 		['the first section without it', menu('watchlist', '-tv', 'books', 'movies'), '/books'],
 		['no section at all', menu('calendar'), undefined]
 	])('%s', (_, m, fourth) => {
-		expect(hrefs(phoneTabs(m))).toEqual(
+		expect(hrefs(phoneTabs(m, false))).toEqual(
 			['/', null, '/library', fourth, '/more'].filter((h) => h !== undefined)
 		);
 	});
 });
+
+it('a kids profile has no fourth tab', () =>
+	expect(hrefs(phoneTabs(menu('movies', 'tv'), true))).toEqual(['/', null, '/library', '/more']));
 
 describe('pages', () => {
 	it.each([
@@ -79,6 +90,13 @@ describe('pages', () => {
 		expect([...shownIds(m)]).toEqual(['tv']);
 		expect([...offeredIds(m)]).toEqual(['books', 'tv']);
 	});
+});
+
+it('the usual order is the one the web has always had, whatever the server lists first', () => {
+	const m = menu('movies', 'tv', 'sports', 'livetv', 'iptv', 'audiobooks', '-books', 'offline');
+	expect(usualOrder(m)).toEqual(
+		menu('movies', 'tv', '-books', 'audiobooks', 'sports', 'livetv', 'iptv', 'offline')
+	);
 });
 
 describe('reorder', () => {

@@ -1,5 +1,5 @@
 import type { DiscoverResponse } from '#lib/api/discover.js';
-import type { MenuEntry } from '#lib/shell/menu.js';
+import { watches, type MenuEntry } from '#lib/shell/menu.js';
 import { homeRows, type HomeRow } from '#lib/media/discover.js';
 import { liveRows, type LiveNow } from './live.js';
 import { readingRows, sportRows } from './sectionRows.js';
@@ -10,7 +10,8 @@ const place = (menu: MenuEntry[], ids: string[]) => {
 	return at < 0 ? menu.length : at;
 };
 
-/** Every row of Home, in the order of this person's menu. */
+/** Every row of Home, in the order of this person's menu. The server sends rows for the other
+ *  sections only to someone without films and TV, whose Home would be empty. */
 export function homePage(
 	d: DiscoverResponse,
 	live: LiveNow | null,
@@ -34,6 +35,8 @@ const FOLDERS = ['movies', 'tv', 'sports', 'books', 'audiobooks'];
 
 /** What an empty Home asks for, going by the sections that are on. */
 export function firstSteps(shown: ReadonlySet<string>): string {
+	if (watches(shown))
+		return 'Add a media folder in Settings, or turn on discovery lists, and this page fills up.';
 	const steps = [
 		FOLDERS.some((id) => shown.has(id)) && 'add a media folder',
 		shown.has('livetv') && 'connect a tuner',

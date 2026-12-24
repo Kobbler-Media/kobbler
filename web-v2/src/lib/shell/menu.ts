@@ -2,11 +2,11 @@
 export const SECTIONS = {
 	movies: 'Movies',
 	tv: 'TV shows',
+	books: 'Books',
+	audiobooks: 'Audiobooks',
 	sports: 'Sports',
 	livetv: 'Live TV',
-	iptv: 'IPTV',
-	audiobooks: 'Audiobooks',
-	books: 'Books'
+	iptv: 'IPTV'
 } as const;
 
 export type SectionId = keyof typeof SECTIONS;
@@ -18,7 +18,13 @@ export interface MenuEntry {
 	hidden: boolean;
 }
 
-/** The menu before the server has answered for the first time. */
+/** As the server sends it. */
+export interface MenuState {
+	menu: MenuEntry[];
+	menu_ordered: boolean;
+}
+
+/** The usual menu here. kobapp's differs, so each keeps its own until a person sets an order. */
 export const DEFAULT_MENU: MenuEntry[] = [...SECTION_IDS, 'watchlist', 'calendar'].map((id) => ({
 	id,
 	hidden: false
@@ -31,6 +37,9 @@ export const shownIds = (menu: MenuEntry[]): Shown =>
 
 /** Every section this server has, hidden by this person or not. */
 export const offeredIds = (menu: MenuEntry[]): Shown => new Set(menu.map((e) => e.id));
+
+/** Home is about films and shows for as long as either is on. */
+export const watches = (on: Shown) => on.has('movies') || on.has('tv');
 
 const READING: SectionId[] = ['books', 'audiobooks'];
 
@@ -76,3 +85,10 @@ export function reorder(menu: MenuEntry[], ids: string[]): MenuEntry[] {
 	const next = moved.values();
 	return menu.map((e) => (ids.includes(e.id) ? next.next().value! : e));
 }
+
+/** The menu of someone who has not ordered it. */
+export const usualOrder = (menu: MenuEntry[]): MenuEntry[] =>
+	reorder(
+		menu,
+		DEFAULT_MENU.map((e) => e.id)
+	);

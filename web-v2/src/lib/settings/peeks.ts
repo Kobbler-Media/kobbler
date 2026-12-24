@@ -45,12 +45,9 @@ export const PEEKS: Record<string, () => Promise<Peek>> = {
 		};
 	},
 	metadata: async () => {
-		const lists = await Promise.all([
-			anyOffered('movies', 'tv', 'sports') ? getVideoMetadataProviders() : [],
-			anyOffered('books', 'audiobooks') ? getMetadataProviders() : []
-		]);
-		const on = lists.flat().filter((p) => p.enabled);
-		return text(someOf(on.map((p) => p.display_name)) || 'No sources turned on');
+		const video = anyOffered('movies', 'tv', 'sports');
+		const all = await (video ? getVideoMetadataProviders() : getMetadataProviders());
+		return text(someOf(all.filter((p) => p.enabled).map((p) => p.display_name)));
 	},
 	subtitles: async () => {
 		const on = (await getSubtitleProviders()).filter((p) => p.enabled);

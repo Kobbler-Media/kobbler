@@ -65,11 +65,13 @@ export interface SearchTab {
 	icon: Component;
 }
 
-/** Without live television, its place goes to the first section this person has. */
-export function phoneTabs(menu: MenuEntry[]): (NavItem | SearchTab)[] {
+/** Without live television, its place goes to the first section this person has. A kids profile
+ *  never had one there. */
+export function phoneTabs(menu: MenuEntry[], isKids: boolean): (NavItem | SearchTab)[] {
 	const sections = menuNav(menu).filter((i) => i !== HOME && !isExtra(i));
 	const live = sections.find((i) => i.href === '/livetv');
-	const fourth = live ? { ...live, label: 'Live' } : sections[0];
+	const first = isKids ? undefined : sections[0];
+	const fourth = live ? { ...live, label: 'Live' } : first;
 	return [
 		HOME,
 		{ href: null, label: 'Search', icon: Search },

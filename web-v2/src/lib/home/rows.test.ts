@@ -160,7 +160,8 @@ describe('homePage', () => {
 
 describe('firstSteps', () => {
 	it.each([
-		[['movies'], 'Add a media folder in Settings'],
+		[['movies', 'books', 'livetv'], 'Add a media folder in Settings, or turn on discovery lists'],
+		[['books'], 'Add a media folder in Settings, and'],
 		[['livetv'], 'Connect a tuner in Settings'],
 		[['books', 'livetv', 'iptv'], 'Add a media folder, connect a tuner or add an IPTV source'],
 		[[], 'Every section is hidden']

@@ -13,17 +13,18 @@
 	let saving: Promise<unknown> = Promise.resolve();
 
 	/** Shown at once and saved one at a time, so quick moves land in the order they were made. */
-	function save(menu: MenuEntry[]) {
-		const before = auth.menu;
-		auth.setMenu(menu);
+	function save(menu: MenuEntry[], ordered: boolean) {
+		const before = { menu: auth.menu, menu_ordered: auth.menuOrdered };
+		auth.setMenu({ menu, menu_ordered: ordered });
+		const shown = auth.menu;
 		saving = saving.then(async () => {
 			try {
 				await updateMenu(
-					menu.map((e) => e.id),
+					ordered ? menu.map((e) => e.id) : [],
 					menu.filter((e) => e.hidden).map((e) => e.id)
 				);
 			} catch (e) {
-				if (auth.menu === menu) auth.setMenu(before);
+				if (auth.menu === shown) auth.setMenu(before);
 				toasts.error('Could not save your menu', e);
 			}
 		});
@@ -31,15 +32,18 @@
 
 	function move(from: number, to: number) {
 		const ids = moveItem(rows, from, to).map((e) => e.id);
-		save(reorder(auth.menu, ids));
+		save(reorder(auth.menu, ids), true);
 	}
 
 	const show = (id: string, on: boolean) =>
-		save(auth.menu.map((e) => (e.id === id ? { ...e, hidden: !on } : e)));
+		save(
+			auth.menu.map((e) => (e.id === id ? { ...e, hidden: !on } : e)),
+			auth.menuOrdered
+		);
 
 	async function reset() {
 		try {
-			auth.setMenu((await updateMenu([], [])).menu);
+			auth.setMenu(await updateMenu([], []));
 		} catch (e) {
 			toasts.error('Could not reset your menu', e);
 		}

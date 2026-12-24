@@ -13,7 +13,7 @@ vi.mock('#lib/api/providers.js');
 vi.mock('#lib/api/settings.js');
 
 const offer = (...ids: string[]) => {
-	auth.setMenu(DEFAULT_MENU.filter((e) => ids.includes(e.id)));
+	auth.setMenu({ menu: DEFAULT_MENU.filter((e) => ids.includes(e.id)), menu_ordered: false });
 };
 
 beforeEach(() => {
@@ -28,7 +28,7 @@ beforeEach(() => {
 	vi.mocked(getIptvProviders).mockResolvedValue([{}, {}] as never);
 });
 afterEach(() => {
-	auth.setMenu(DEFAULT_MENU);
+	auth.setMenu({ menu: DEFAULT_MENU, menu_ordered: false });
 	vi.clearAllMocks();
 });
 
@@ -37,7 +37,7 @@ describe('a card only talks about sections that are on', () => {
 		[['books'], 'Hardcover'],
 		[['audiobooks'], 'Hardcover'],
 		[['sports'], 'TMDB'],
-		[['movies', 'books'], 'TMDB and Hardcover']
+		[['movies', 'books'], 'TMDB']
 	])('details and artwork with %j', async (on, want) => {
 		offer(...on);
 		expect((await PEEKS.metadata()).text).toBe(want);

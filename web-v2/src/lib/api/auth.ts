@@ -1,7 +1,7 @@
 // Auth · Linked sessions (auth tokens)
 // Ported from the old web's src/lib/api/client.ts.
 
-import type { MenuEntry } from '#lib/shell/menu.js';
+import type { MenuState } from '#lib/shell/menu.js';
 import { request } from './client.js';
 import type { PlaybackReport, SessionSummary } from './types.js';
 
@@ -12,11 +12,8 @@ export async function login(email: string, password: string): Promise<{ token: s
 	});
 }
 
-/** An empty order with nothing hidden goes back to the usual menu. */
-export async function updateMenu(
-	order: string[],
-	hidden: string[]
-): Promise<{ menu: MenuEntry[] }> {
+/** An empty order leaves each app its usual one. */
+export async function updateMenu(order: string[], hidden: string[]): Promise<MenuState> {
 	return request('/api/v1/admin/me/menu', {
 		method: 'PUT',
 		body: JSON.stringify({ order, hidden })
