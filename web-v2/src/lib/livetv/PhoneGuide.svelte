@@ -97,7 +97,9 @@
 		<FavStrip {favs} {now} onopen={openFav} />
 	</div>
 {/if}
-<Lanes {store} {at} {now} {kind} {focus} {menu} {onopen} />
+<div class="channels">
+	<Lanes {store} {at} {now} {kind} {focus} {menu} {onopen} />
+</div>
 
 <style>
 	.when {
@@ -145,6 +147,9 @@
 		height: 8px;
 		border-radius: 50%;
 		background: var(--action);
+	}
+	.channels {
+		--lane-inset: 16px;
 	}
 	.favs {
 		display: flex;

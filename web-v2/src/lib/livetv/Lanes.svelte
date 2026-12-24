@@ -138,9 +138,9 @@
 		contain: layout style;
 	}
 	.named {
-		--who-w: clamp(96px, 14vw, 190px);
+		--who-w: calc(clamp(96px, 14vw, 190px) + var(--lane-inset, 0px));
 		--who-align: flex-start;
-		--who-pad: 0 14px 0 0;
+		--who-pad: 0 14px 0 var(--lane-inset, 0px);
 		--mark-fs: 14px;
 	}
 	.line {
