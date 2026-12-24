@@ -87,6 +87,8 @@ pub struct PlaybackSession {
     /// For IPTV sessions: the provider that owns the upstream connection.
     /// Used to release the provider connection slot when the session ends.
     pub provider_id: Option<Uuid>,
+    /// For IPTV sessions: which of the channel's sources is playing.
+    pub iptv_source_id: Option<Uuid>,
     /// Client-requested maximum video bitrate in kbps.
     /// Used to filter ABR variants in the master playlist.
     pub max_bitrate_kbps: Option<u32>,
@@ -207,6 +209,7 @@ impl PlaybackSession {
             variants: None,
             is_live: false,
             provider_id: None,
+            iptv_source_id: None,
             max_bitrate_kbps: None,
             max_height: None,
             keyframes: None,

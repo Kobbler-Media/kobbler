@@ -27,6 +27,7 @@ pub mod for_you;
 pub mod inbox;
 pub mod iptv;
 pub mod iptv_now;
+pub mod iptv_session;
 pub mod iptv_shelves;
 pub mod kindle;
 pub mod library_delete;

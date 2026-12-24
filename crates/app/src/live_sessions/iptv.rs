@@ -33,7 +33,7 @@ pub struct LiveSessionResult {
     pub method: PlaybackMethod,
     pub playlist_url: Option<String>,
     pub direct_url: Option<String>,
-    pub provider_id: Uuid,
+    pub source_id: Option<Uuid>,
     pub audio_tracks: Vec<AudioTrackMeta>,
 }
 
@@ -81,7 +81,7 @@ pub async fn create_live_session(
                     method: session.decision.method,
                     playlist_url,
                     direct_url,
-                    provider_id: Uuid::nil(),
+                    source_id: session.iptv_source_id,
                     audio_tracks: vec![],
                 });
             }
@@ -245,7 +245,7 @@ pub async fn create_live_session(
             session_id,
             user_id,
             channel_id,
-            source.provider_id,
+            source,
             &stream_url,
             &video_codec,
             &audio_tracks,
@@ -268,7 +268,7 @@ pub async fn create_live_session(
                     method: decision.method,
                     playlist_url: result.0,
                     direct_url: result.1,
-                    provider_id: source.provider_id,
+                    source_id: Some(source.id),
                     audio_tracks: audio_tracks.clone(),
                 });
             }
@@ -457,7 +457,7 @@ async fn build_session(
     session_id: Uuid,
     user_id: Uuid,
     channel_id: Uuid,
-    provider_id: Uuid,
+    source: &repositories::iptv_sources::SourceRow,
     stream_url: &str,
     video_codec: &str,
     audio_tracks: &[AudioTrackMeta],
@@ -518,7 +518,8 @@ async fn build_session(
         last_activity: std::time::Instant::now(),
         seek_generation: 0,
         is_live: true,
-        provider_id: Some(provider_id),
+        provider_id: Some(source.provider_id),
+        iptv_source_id: Some(source.id),
         duration_seconds: 0.0,
         container: "mpegts".to_string(),
         video_codec: video_codec.to_string(),

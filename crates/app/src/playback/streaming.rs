@@ -1022,6 +1022,7 @@ pub(crate) async fn open_file_session(
         source_resolution: (file_meta.video_width, file_meta.video_height),
         is_live: false,
         provider_id: None,
+        iptv_source_id: None,
         variants,
         max_bitrate_kbps: req.max_bitrate_kbps,
         max_height: req.capabilities.max_height,

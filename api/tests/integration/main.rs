@@ -129,6 +129,7 @@ mod iptv_channel_list_test;
 mod iptv_live_session_test;
 mod iptv_matching_test;
 mod iptv_recording_schedule_test;
+mod iptv_session_source_test;
 mod iptv_source_priority_test;
 mod iptv_test;
 mod job_cleanup_test;

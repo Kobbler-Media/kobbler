@@ -26,6 +26,8 @@ use kobbler_db::repositories::{
 use kobbler_livetv::iptv::kind::ChannelKind;
 use kobbler_metadata::programme_art::{ArtIndex, TintResponse, TmdbRef};
 
+use super::iptv_session::IptvPlayback;
+
 // =============================================================================
 // Error Type
 // =============================================================================
@@ -371,6 +373,10 @@ pub(super) async fn epg_responses(
 // Source Types
 // =============================================================================
 
+pub(super) fn health_percent(score: f32) -> i32 {
+    (score * 100.0).round() as i32
+}
+
 #[derive(Debug, Serialize)]
 struct SourceResponse {
     id: Uuid,
@@ -402,7 +408,7 @@ impl SourceResponse {
             stream_type: r.stream_type,
             quality: r.quality,
             priority: r.priority,
-            health_score: (r.health_score * 100.0).round() as i32,
+            health_score: health_percent(r.health_score),
             match_method: r.match_method,
             match_confidence: r.match_confidence,
             remote_category_name: r.remote_category_name,
@@ -2085,16 +2091,14 @@ pub async fn catchup(
     let http = kobbler_core::http::new_client();
 
     // Helper to build a session response from a catchup URL
-    let make_session = |url: String| -> IptvSessionResponse {
-        IptvSessionResponse {
-            session_id: Uuid::now_v7().to_string(),
-            method: kobbler_media::streaming::decision::PlaybackMethod::DirectPlay,
-            playlist_url: None,
-            direct_url: Some(url),
-            duration_seconds: duration_secs as f64,
-            subtitles: vec![],
-            audio_tracks: vec![],
-        }
+    let make_session = |url: String| IptvPlayback {
+        session_id: Uuid::now_v7().to_string(),
+        method: kobbler_media::streaming::decision::PlaybackMethod::DirectPlay,
+        playlist_url: None,
+        direct_url: Some(url),
+        duration_seconds: duration_secs as f64,
+        subtitles: vec![],
+        audio_tracks: vec![],
     };
 
     if let Some(ref fmt) = cached_format {
@@ -2405,62 +2409,4 @@ pub async fn update_settings(
     .map_err(|e| AppError::Internal(e.to_string()))?;
 
     Ok(StatusCode::NO_CONTENT)
-}
-
-// =============================================================================
-// Live Playback Sessions
-// =============================================================================
-
-#[derive(Debug, Deserialize)]
-pub struct CreateIptvSessionInput {
-    pub channel_id: Uuid,
-    pub source_id: Option<Uuid>,
-    pub capabilities: Option<kobbler_media::streaming::decision::ClientCapabilities>,
-}
-
-#[derive(Debug, Serialize)]
-pub struct IptvSessionResponse {
-    pub session_id: String,
-    pub method: kobbler_media::streaming::decision::PlaybackMethod,
-    pub playlist_url: Option<String>,
-    pub direct_url: Option<String>,
-    pub duration_seconds: f64,
-    pub subtitles: Vec<()>,
-    pub audio_tracks: Vec<kobbler_app::playback::streaming::AudioTrackResponse>,
-}
-
-pub async fn create_iptv_session(
-    State(state): State<AppState>,
-    user: AuthUser,
-    Json(input): Json<CreateIptvSessionInput>,
-) -> Result<impl IntoResponse, AppError> {
-    let capabilities = input.capabilities.unwrap_or_default();
-
-    let result = kobbler_app::live_sessions::iptv::create_live_session(
-        &state.pool,
-        &state,
-        input.channel_id,
-        user.user_id,
-        capabilities,
-        input.source_id,
-    )
-    .await
-    .map_err(|e| AppError::Internal(format!("Failed to create IPTV session: {e}")))?;
-
-    let audio_tracks = result
-        .audio_tracks
-        .iter()
-        .map(|a| kobbler_app::playback::streaming::audio_track_response(a, a.is_default, &[]))
-        .collect();
-
-    Ok(Json(IptvSessionResponse {
-        session_id: result.session_id.to_string(),
-        method: result.method,
-        playlist_url: result.playlist_url,
-        direct_url: result.direct_url,
-        duration_seconds: 0.0,
-        subtitles: vec![],
-        audio_tracks,
-    })
-    .into_response())
 }

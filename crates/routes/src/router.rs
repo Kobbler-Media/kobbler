@@ -5,9 +5,9 @@ use crate::admin::{
     audiobook, audiobook_order, auth, backup, book_cast, book_cast_duplicates, book_cast_edits,
     book_cast_pool, book_cast_render, book_cast_triage, book_cast_voices, book_moves, cast,
     chat_logs, chat_memory, config, debrid_outcomes, devices, diagnostics, episode_cast,
-    filesystem, for_you, inbox, iptv, iptv_now, iptv_shelves, kindle, library_delete, live_follows,
-    livetv, livetv_play, livetv_recordings, livetv_series_rules, livetv_watch, menu, migration,
-    movie_extras, notification_prefs, notifications, offline_exports, pin_login, plex,
+    filesystem, for_you, inbox, iptv, iptv_now, iptv_session, iptv_shelves, kindle, library_delete,
+    live_follows, livetv, livetv_play, livetv_recordings, livetv_series_rules, livetv_watch, menu,
+    migration, movie_extras, notification_prefs, notifications, offline_exports, pin_login, plex,
     progressive_stream, proxy_logs, reader, reader_pack, reading, recents, search, sessions,
     skip_segment_edit, stremio_account, stremio_history, subtitle_providers, subtitles, tokens,
     tts_cast, users, watch_history,
@@ -829,7 +829,7 @@ pub fn router(state: &AppState) -> Router<AppState> {
         )
         .route(
             "/api/v1/admin/iptv/sessions",
-            post(iptv::create_iptv_session),
+            post(iptv_session::create_iptv_session),
         )
         // Live TV (HDHomeRun)
         .route(
