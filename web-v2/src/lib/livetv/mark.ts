@@ -4,7 +4,7 @@ export interface Mark {
 	hue: number;
 }
 
-const PREFIX = /^\s*(?:\[?(?:[A-Z]{2}\]?\s*|[A-Z]{3}\]?|4[Kk])[:|]|[A-Z]{2}\s+[-–]\s)\s*/;
+const PREFIX = /^\s*(?:\[?(?:[A-Z]{2}(?:-[A-Z0-9+]+)?\]?\s*|[A-Z]{3}\]?|4[Kk])[:|]|[A-Z]{2}\s+[-–]\s)\s*/;
 const QUALITY = /[\s/]*[[(]?\b(4K|UHD|FHD|HD|SD|HEVC|1080p|720p)\b[\])]?\s*$/i;
 
 /** Small raised letters and dots providers hang on the end: ᴴᴰ, ᴿᴬᵂ, ⱽᴵᴾ, ◉. */

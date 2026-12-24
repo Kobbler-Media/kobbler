@@ -6,6 +6,7 @@ describe('channelMark', () => {
 		['BBC One', 'BBC One', null],
 		['UK: Sky Sports 1 FHD', 'Sky Sports 1', 'FHD'],
 		['CA| TNT Sports 3 4K', 'TNT Sports 3', '4K'],
+		['UK-NOWTV| TNT SPORT 2 FHD', 'TNT SPORT 2', 'FHD'],
 		['DE - History HD', 'History', 'HD'],
 		['[US] ESPN', '[US] ESPN', null],
 		['US: ESPN (HD)', 'ESPN', 'HD'],

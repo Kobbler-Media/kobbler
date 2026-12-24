@@ -45,6 +45,8 @@ static TRAILING_STAMP: LazyLock<Regex> = LazyLock::new(|| {
 static SIDES: LazyLock<Regex> = LazyLock::new(|| re(r"\s+(?:vs?\.?|x|@)\s+"));
 static COMPETITION: LazyLock<Regex> = LazyLock::new(|| re(r"^([^:|]{2,30}):\s+(.+)$"));
 static SEASON_WEEK: LazyLock<Regex> = LazyLock::new(|| re(r"^\d{4} Week \d+\s+"));
+static MATCH_NUMBER: LazyLock<Regex> =
+    LazyLock::new(|| re(r"^(.+?)\s+-\s+\d+(?:st|nd|rd|th) Match\s*-\s*(.+)$"));
 static SLOT_NUMBER: LazyLock<Regex> = LazyLock::new(|| re(r"\s+\d+$"));
 static CODE_PREFIX: LazyLock<Regex> =
     LazyLock::new(|| Regex::new(r"^[A-Z]{2,4} - ").expect("valid pattern"));
@@ -201,6 +203,12 @@ fn listing(
         && let Some(rest) = c.get(2)
     {
         named = Some(c[1].trim().to_string());
+        body = rest.as_str();
+    }
+    if let Some(c) = MATCH_NUMBER.captures(body)
+        && let Some(rest) = c.get(2)
+    {
+        named = Some(c[1].to_string());
         body = rest.as_str();
     }
     let mut competition = competition.map(str::to_string).or(named);
@@ -422,6 +430,11 @@ mod tests {
                 "Next | 2nd Leg | Dessie vs. Burayu | Higher League - Ethiopia | 2026-12-24 | 12:30 (GMT) | 8K EXCLUSIVE | ES: DAZN PPV 7",
                 "Dessie vs Burayu",
                 "Higher League - Ethiopia",
+            ),
+            (
+                "Next | Big Bash League 2026-27 - 11th Match -Melbourne Renegades vs Hobart Hurricanes | all | 24-12-2026 | 09:15 (GMT) | 8K EXCLUSIVE | CA: SOCCER PPV 35",
+                "Melbourne Renegades vs Hobart Hurricanes",
+                "Big Bash League 2026-27",
             ),
             (
                 "US (ESPN+ 12) | NCAAM: Idaho vs. Arizona State (2026-12-23 20:00:00)",
