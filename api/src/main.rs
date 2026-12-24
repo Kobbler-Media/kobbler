@@ -917,9 +917,12 @@ async fn run(tracker: Arc<PollTracker>) {
                 _ = term.recv() => {}
                 _ = tokio::signal::ctrl_c() => {}
             }
-            kobbler_app::playback::persist::flush(&state).await;
-            info!("Saved playback sessions, exiting");
-            std::process::exit(0);
+            let saving = kobbler_app::playback::persist::flush(&state);
+            match tokio::time::timeout(std::time::Duration::from_secs(5), saving).await {
+                Ok(()) => info!("Saved playback sessions, exiting"),
+                Err(_) => tracing::warn!("Saving playback sessions took too long, exiting"),
+            }
+            watchdog::exit_now(0);
         });
     }
 
