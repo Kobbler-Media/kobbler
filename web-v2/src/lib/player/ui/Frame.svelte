@@ -139,6 +139,9 @@
 	.peek .shade {
 		background: linear-gradient(90deg, hsl(var(--h) var(--s) 7% / 0.92) 22%, transparent 62%);
 	}
+	.upright.peek .shade {
+		background: hsl(var(--h) var(--s) 7% / 0.8);
+	}
 	.starting .shade {
 		background: linear-gradient(
 			90deg,

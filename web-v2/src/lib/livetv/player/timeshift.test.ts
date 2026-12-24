@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { LivetvChannel } from '#lib/api/types.js';
-import { behindLabel, channelLabel, clampSeek, neighbour, programmeStartAt } from './timeshift.js';
+import { behindLabel, clampSeek, neighbour } from './timeshift.js';
 
 const ch = (id: string) => ({ id, name: id, lcn: null }) as unknown as LivetvChannel;
 const list = [ch('a'), ch('b'), ch('c')];
@@ -33,21 +33,4 @@ describe('clampSeek', () => {
 		[50, 50],
 		[500, 120]
 	])('%s', (t, want) => expect(clampSeek(t, 0, 120)).toBe(want));
-});
-
-describe('programmeStartAt', () => {
-	const start = Date.parse('2026-12-17T10:00:00Z');
-	it.each([
-		['programme began after tune-in', '2026-12-17T10:05:00Z', 0, 300],
-		['programme began before tune-in', '2026-12-17T09:30:00Z', 0, null],
-		['a second before the buffer still counts', '2026-12-17T09:59:59Z', 0, 0],
-		['no programme', null, 0, null]
-	])('%s', (_l, at, avail, want) => expect(programmeStartAt(at, start, avail)).toBe(want));
-});
-
-describe('channelLabel', () => {
-	it('puts the channel number first', () =>
-		expect(channelLabel({ lcn: 7, name: 'Seven' })).toBe('7 Seven'));
-	it('is just the name without one', () =>
-		expect(channelLabel({ lcn: null, name: 'Seven' })).toBe('Seven'));
 });

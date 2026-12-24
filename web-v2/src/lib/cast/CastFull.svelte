@@ -166,6 +166,11 @@
 		overflow: hidden;
 		border-radius: 12px;
 	}
+	@media (max-height: 520px) {
+		.art {
+			display: none;
+		}
+	}
 	h2 {
 		margin-top: 12px;
 		font: 700 24px/1.15 var(--font-display);

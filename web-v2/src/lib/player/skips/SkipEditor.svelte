@@ -499,6 +499,9 @@
 	.upright .row {
 		flex-wrap: wrap;
 	}
+	.upright .top {
+		margin-bottom: 34px;
+	}
 	.upright .parts {
 		order: 3;
 		width: 100%;

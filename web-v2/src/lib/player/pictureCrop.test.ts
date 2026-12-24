@@ -5,7 +5,6 @@ import {
 	frameStyle,
 	placeCues,
 	resolveFit,
-	sessionPicture,
 	videoFrameRect,
 	type AspectMode,
 	type FitMode,
@@ -40,47 +39,6 @@ describe('cropArea', () => {
 		['letterbox with burned-in subtitles', letterbox, 'burn_in', null]
 	])('%s', (_name, picture, subtitleFormat, expected) => {
 		expect(cropArea(picture, subtitleFormat)).toEqual(expected);
-	});
-});
-
-describe('sessionPicture', () => {
-	const fromResponse = { session_id: 'a', picture: letterbox };
-	it.each<
-		[
-			string,
-			{ session_id: string; picture?: PictureArea },
-			{ sessionId: string; picture: PictureArea } | null,
-			PictureArea | undefined
-		]
-	>([
-		['response only', fromResponse, null, letterbox],
-		['nothing known', { session_id: 'a' }, null, undefined],
-		[
-			'late measurement for this session',
-			{ session_id: 'a' },
-			{ sessionId: 'a', picture: pillarbox },
-			pillarbox
-		],
-		[
-			'late measurement outranks the response',
-			fromResponse,
-			{ sessionId: 'a', picture: pillarbox },
-			pillarbox
-		],
-		[
-			'measurement of the previous title',
-			{ session_id: 'b' },
-			{ sessionId: 'a', picture: pillarbox },
-			undefined
-		],
-		[
-			'previous title never outranks the response',
-			{ session_id: 'b', picture: letterbox },
-			{ sessionId: 'a', picture: pillarbox },
-			letterbox
-		]
-	])('%s', (_name, session, late, expected) => {
-		expect(sessionPicture(session, late)).toEqual(expected);
 	});
 });
 

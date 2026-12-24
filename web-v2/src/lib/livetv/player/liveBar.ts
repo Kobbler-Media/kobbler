@@ -43,13 +43,6 @@ export function along(bar: Pick<LiveBar, 'start' | 'end'>, t: number): number {
 	return Math.min(100, Math.max(0, ((t - bar.start) / (bar.end - bar.start)) * 100));
 }
 
-/** The moment a press on the bar asks for, kept inside what can be played. */
-export function askedFor(bar: LiveBar, fraction: number, now: number): number | null {
-	if (bar.from === null) return null;
-	const t = bar.start + fraction * (bar.end - bar.start);
-	return Math.min(now, bar.end, Math.max(bar.from, t));
-}
-
 /** The show on at a moment, and what follows it. Inside a run that is one of the short shows. */
 export function showsAt(
 	programmes: GuideProgramme[],

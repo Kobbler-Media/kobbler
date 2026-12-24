@@ -31,10 +31,12 @@ export class TunerFeed implements LiveFeed {
 
 	id = $state('');
 	playing = $state(false);
-	picture = $state(false);
 	stalled = $state(false);
 	onleaving: (() => void) | null = null;
 
+	/** The element has a picture, of whichever channel it was given last. */
+	private up = $state(false);
+	readonly picture = $derived(this.up && this.tuner.session?.channel_id === this.id);
 	private fatal = $state<string | null>(null);
 	private playhead = $state(0);
 	private availableStart = $state(0);
@@ -87,7 +89,7 @@ export class TunerFeed implements LiveFeed {
 			['timeupdate', () => this.sample()],
 			['waiting', () => (this.stalled = true)],
 			['playing', () => (this.stalled = false)],
-			['loadeddata', () => (this.picture = true)]
+			['loadeddata', () => (this.up = true)]
 		];
 		for (const [ev, fn] of listeners) video.addEventListener(ev, fn);
 		const timers = [
@@ -193,7 +195,7 @@ export class TunerFeed implements LiveFeed {
 		const v = this.video;
 		if (!v) return;
 		this.onleaving?.();
-		this.picture = false;
+		this.up = false;
 		this.stopNative?.();
 		this.stopNative = null;
 		this.playhead = this.availableStart = this.liveEdge = 0;

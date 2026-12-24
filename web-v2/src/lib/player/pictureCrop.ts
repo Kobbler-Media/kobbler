@@ -42,13 +42,6 @@ export function cropArea(
 	return picture;
 }
 
-export function sessionPicture(
-	session: { session_id: string; picture?: PictureArea },
-	late: { sessionId: string; picture: PictureArea } | null
-): PictureArea | undefined {
-	return late && late.sessionId === session.session_id ? late.picture : session.picture;
-}
-
 export function resolveFit(
 	mode: AspectMode,
 	contentWidth: number,

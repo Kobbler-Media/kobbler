@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { GuideProgramme } from '../guide.js';
-import { along, askedFor, liveBar, showsAt } from './liveBar.js';
+import { along, liveBar, showsAt } from './liveBar.js';
 
 const T = Date.parse('2026-12-24T09:00:00Z');
 const MIN = 60_000;
@@ -63,19 +63,6 @@ describe('liveBar', () => {
 	it('cannot be pressed on a channel that does not rewind', () => {
 		const b = liveBar({ programmes: film, at: T + MIN, now: T + MIN, from: null });
 		expect(b.from).toBeNull();
-		expect(askedFor(b, 0.5, T + MIN)).toBeNull();
-	});
-});
-
-describe('askedFor', () => {
-	const now = T + 60 * MIN;
-	const b = liveBar({ programmes: film, at: now, now, from: T + 30 * MIN });
-	it.each([
-		['before tune-in', 0.1, T + 30 * MIN],
-		['inside what was kept', 0.5, T + 45 * MIN],
-		['after now', 0.95, now]
-	])('%s', (_name, fraction, want) => {
-		expect(askedFor(b, fraction, now)).toBe(want);
 	});
 });
 

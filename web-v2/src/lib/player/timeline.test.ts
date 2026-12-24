@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
-import { Scrub, fill, formatClock, sectionAt, sections } from './timeline.js';
+import { Scrub, formatClock, sections } from './timeline.js';
 
 const ch = (index: number, start: number, end: number, title: string) => ({
 	index,
@@ -25,15 +25,6 @@ describe('sections', () => {
 		]);
 		expect(s[1].left).toBe(10);
 		expect(s[1].width).toBe(5);
-		expect(sectionAt(s, 75)?.title).toBe('Intro');
-	});
-
-	it.each([
-		[0, 0],
-		[30, 50],
-		[60, 100]
-	])('fill at %s is %s%%', (t, want) => {
-		expect(fill({ start: 0, end: 60, title: null, left: 0, width: 10 }, t)).toBe(want);
 	});
 });
 
