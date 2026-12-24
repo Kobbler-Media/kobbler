@@ -950,7 +950,7 @@ pub fn router(state: &AppState) -> Router<AppState> {
         )
         .route(
             "/api/v1/admin/livetv/recordings/{id}/ad-breaks",
-            get(livetv_watch::list_ad_breaks),
+            get(livetv_watch::list_ad_breaks).post(livetv_watch::add_ad_break),
         )
         .route(
             "/api/v1/admin/livetv/recordings/{id}/ad-breaks.edl",

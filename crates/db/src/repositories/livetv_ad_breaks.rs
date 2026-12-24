@@ -74,6 +74,42 @@ where
     Ok(to_row!(r))
 }
 
+/// A break marked by hand, counted as corrected from the start so detection keeps it.
+/// `None` when it overlaps a break already there.
+pub async fn create_manual<'e, E>(
+    exec: E,
+    recording_id: Uuid,
+    start_seconds: f64,
+    end_seconds: f64,
+    marked_by: Uuid,
+) -> Result<Option<AdBreakRow>>
+where
+    E: Executor<'e, Database = Postgres>,
+{
+    let row = sqlx::query!(
+        r#"
+        INSERT INTO livetv_ad_breaks
+            (id, recording_id, start_seconds, end_seconds, method, confidence,
+             corrected_by, corrected_at)
+        SELECT $1::uuid, $2::uuid, $3::float8, $4::float8, 'manual', 1.0, $5::uuid, NOW()
+        WHERE NOT EXISTS (
+            SELECT 1 FROM livetv_ad_breaks
+            WHERE recording_id = $2 AND start_seconds < $4 AND end_seconds > $3
+        )
+        RETURNING id, recording_id, start_seconds, end_seconds, method, confidence,
+                  ads_known, ads_total, corrected_by, corrected_at, created_at
+        "#,
+        Uuid::now_v7(),
+        recording_id,
+        start_seconds,
+        end_seconds,
+        marked_by,
+    )
+    .fetch_optional(exec)
+    .await?;
+    Ok(row.map(|r| to_row!(r)))
+}
+
 pub async fn list_for_recording<'e, E>(exec: E, recording_id: Uuid) -> Result<Vec<AdBreakRow>>
 where
     E: Executor<'e, Database = Postgres>,

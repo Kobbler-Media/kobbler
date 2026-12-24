@@ -657,27 +657,81 @@ pub async fn list_ad_breaks(
 }
 
 #[derive(Debug, Deserialize)]
-pub struct CorrectAdBreakInput {
+pub struct AdBreakSpan {
     pub start_seconds: f64,
     pub end_seconds: f64,
+}
+
+impl AdBreakSpan {
+    fn validate(&self) -> Result<(), AppError> {
+        if !self.start_seconds.is_finite()
+            || !self.end_seconds.is_finite()
+            || self.start_seconds < 0.0
+            || self.end_seconds <= self.start_seconds
+        {
+            return Err(AppError::BadRequest(
+                "end_seconds must be after start_seconds".to_string(),
+            ));
+        }
+        Ok(())
+    }
+}
+
+/// The correction loop is the compounding asset: one fix lands every future airing of the
+/// same ad, so a span set by hand is re-fingerprinted now rather than waiting for the next
+/// detection pass.
+async fn reprint_when_training(state: &AppState, recording_id: Uuid, break_id: Uuid) {
+    let runtime = state.runtime_config.get().await;
+    if !runtime.livetv_ad_train_from_corrections {
+        return;
+    }
+    let _ = state
+        .nats
+        .publisher()
+        .enqueue_job(
+            "kobbler",
+            "livetv_ad_detect",
+            json!({
+                "recording_id": recording_id,
+                "reprint_break_id": break_id,
+                "detect": false,
+            }),
+        )
+        .await;
+}
+
+pub async fn add_ad_break(
+    State(state): State<AppState>,
+    user: AuthUser,
+    Path(id): Path<Uuid>,
+    Json(span): Json<AdBreakSpan>,
+) -> Result<impl IntoResponse, AppError> {
+    super::livetv::require_contributor(&user)?;
+    span.validate()?;
+    let recording = livetv_recordings::get_by_id(&state.pool, id)
+        .await?
+        .ok_or_else(|| AppError::NotFound("Recording not found".to_string()))?;
+    let row = kobbler_db::repositories::livetv_ad_breaks::create_manual(
+        &state.pool,
+        recording.id,
+        span.start_seconds,
+        span.end_seconds,
+        user.user_id,
+    )
+    .await?
+    .ok_or_else(|| AppError::Conflict("This overlaps another ad break".to_string()))?;
+    reprint_when_training(&state, recording.id, row.id).await;
+    Ok((StatusCode::CREATED, Json(ad_break_response(row))))
 }
 
 pub async fn correct_ad_break(
     State(state): State<AppState>,
     user: AuthUser,
     Path((id, break_id)): Path<(Uuid, Uuid)>,
-    Json(input): Json<CorrectAdBreakInput>,
+    Json(span): Json<AdBreakSpan>,
 ) -> Result<impl IntoResponse, AppError> {
     super::livetv::require_contributor(&user)?;
-    if !input.start_seconds.is_finite()
-        || !input.end_seconds.is_finite()
-        || input.start_seconds < 0.0
-        || input.end_seconds <= input.start_seconds
-    {
-        return Err(AppError::BadRequest(
-            "end_seconds must be after start_seconds".to_string(),
-        ));
-    }
+    span.validate()?;
     let recording = livetv_recordings::get_by_id(&state.pool, id)
         .await?
         .ok_or_else(|| AppError::NotFound("Recording not found".to_string()))?;
@@ -689,32 +743,13 @@ pub async fn correct_ad_break(
     let row = kobbler_db::repositories::livetv_ad_breaks::correct(
         &state.pool,
         existing.id,
-        input.start_seconds,
-        input.end_seconds,
+        span.start_seconds,
+        span.end_seconds,
         Some(user.user_id),
     )
     .await?
     .ok_or_else(|| AppError::NotFound("Ad break not found".to_string()))?;
-
-    // The correction loop is the compounding asset: one fix lands every future
-    // airing of the same ad, so the corrected span is re-fingerprinted here
-    // rather than waiting for the next detection pass.
-    let runtime = state.runtime_config.get().await;
-    if runtime.livetv_ad_train_from_corrections {
-        let _ = state
-            .nats
-            .publisher()
-            .enqueue_job(
-                "kobbler",
-                "livetv_ad_detect",
-                json!({
-                    "recording_id": recording.id,
-                    "reprint_break_id": row.id,
-                    "detect": false,
-                }),
-            )
-            .await;
-    }
+    reprint_when_training(&state, recording.id, row.id).await;
 
     Ok(Json(ad_break_response(row)))
 }

@@ -1,10 +1,13 @@
 use crate::common::*;
+use kobbler_db::queue::worker::JobHandler;
 use kobbler_db::repositories::{
     livetv_ad_breaks, livetv_affinity, livetv_channels, livetv_guide, livetv_recordings,
 };
+use kobbler_jobs::handlers::livetv_ad_detect::LivetvAdDetectHandler;
 use reqwest::StatusCode;
 use serde_json::{Value, json};
 use time::OffsetDateTime;
+use tokio_util::sync::CancellationToken;
 use uuid::Uuid;
 
 // =============================================================================
@@ -680,6 +683,203 @@ async fn ad_break_corrections_reject_bad_spans_and_unknown_ids() {
         .assert_status(StatusCode::NOT_FOUND);
 }
 
+/// The stream is shared with every test running beside this one.
+async fn ad_detects_since(server: &TestServer, tip: u64, recording: Uuid) -> Vec<Value> {
+    let mut jobs = jobs_of_type_since(server, tip, "kobbler", "livetv_ad_detect").await;
+    jobs.retain(|payload| payload["recording_id"] == json!(recording));
+    jobs
+}
+
+#[tokio::test]
+async fn a_missed_ad_break_is_added_by_hand_and_reprinted_when_training() {
+    let server = TestServer::start_api_only().await;
+    let tuner = make_tuner(&server.pool, "ADBRK004").await;
+    let channel = make_channel(&server.pool, tuner, 7).await;
+    let recording = make_recording(&server.pool, channel).await;
+    seed_break(&server.pool, recording).await;
+    let contributor =
+        create_user_client(&server, "livetv-ad-contrib4@example.com", "contributor").await;
+    let path = format!("/api/v1/admin/livetv/recordings/{recording}/ad-breaks");
+    let tip = stream_tip(&server).await;
+
+    let added: Value = contributor
+        .post_json(
+            &path,
+            &json!({ "start_seconds": 610.0, "end_seconds": 790.0 }),
+        )
+        .await
+        .assert_status(StatusCode::CREATED)
+        .json();
+    assert!(added["corrected_at"].is_string(), "{added}");
+    assert_eq!(
+        added,
+        json!({
+            "id": added["id"],
+            "recording_id": recording,
+            "start_seconds": 610.0,
+            "end_seconds": 790.0,
+            "method": "manual",
+            "confidence": 1.0,
+            "ads_known": 0,
+            "ads_total": 0,
+            "corrected_at": added["corrected_at"],
+        })
+    );
+    let listed: Value = contributor.get(&path).await.json();
+    assert_eq!(listed["items"].as_array().unwrap().len(), 2);
+    assert_eq!(listed["items"][1], added);
+    assert_eq!(
+        ad_detects_since(&server, tip, recording).await,
+        [json!({
+            "recording_id": recording,
+            "reprint_break_id": added["id"],
+            "detect": false,
+        })]
+    );
+
+    server
+        .runtime_config
+        .update(kobbler_core::runtime_config::RuntimeConfigUpdate {
+            livetv_ad_train_from_corrections: Some(false),
+            ..Default::default()
+        })
+        .await
+        .unwrap();
+    contributor
+        .post_json(
+            &path,
+            &json!({ "start_seconds": 790.0, "end_seconds": 800.0 }),
+        )
+        .await
+        .assert_status(StatusCode::CREATED);
+    assert_eq!(ad_detects_since(&server, tip, recording).await.len(), 1);
+}
+
+#[tokio::test]
+async fn an_added_ad_break_needs_a_free_span_in_a_known_recording() {
+    let server = TestServer::start_api_only().await;
+    let tuner = make_tuner(&server.pool, "ADBRK005").await;
+    let channel = make_channel(&server.pool, tuner, 7).await;
+    let recording = make_recording(&server.pool, channel).await;
+    // 164.2 to 374.2
+    seed_break(&server.pool, recording).await;
+    let contributor =
+        create_user_client(&server, "livetv-ad-contrib5@example.com", "contributor").await;
+    let unknown = Uuid::new_v4();
+    let tip = stream_tip(&server).await;
+
+    for (target, start, end, status, error) in [
+        (
+            recording,
+            300.0,
+            100.0,
+            StatusCode::BAD_REQUEST,
+            "end_seconds must be after start_seconds",
+        ),
+        (
+            recording,
+            10.0,
+            10.0,
+            StatusCode::BAD_REQUEST,
+            "end_seconds must be after start_seconds",
+        ),
+        (
+            recording,
+            -1.0,
+            10.0,
+            StatusCode::BAD_REQUEST,
+            "end_seconds must be after start_seconds",
+        ),
+        (
+            unknown,
+            10.0,
+            40.0,
+            StatusCode::NOT_FOUND,
+            "Recording not found",
+        ),
+        (
+            recording,
+            100.0,
+            165.0,
+            StatusCode::CONFLICT,
+            "This overlaps another ad break",
+        ),
+        (
+            recording,
+            200.0,
+            210.0,
+            StatusCode::CONFLICT,
+            "This overlaps another ad break",
+        ),
+        (
+            recording,
+            100.0,
+            400.0,
+            StatusCode::CONFLICT,
+            "This overlaps another ad break",
+        ),
+    ] {
+        let resp = contributor
+            .post_json(
+                &format!("/api/v1/admin/livetv/recordings/{target}/ad-breaks"),
+                &json!({ "start_seconds": start, "end_seconds": end }),
+            )
+            .await;
+        assert_eq!(resp.status, status, "{start} to {end}: {}", resp.text());
+        assert_eq!(resp.json::<Value>(), json!({ "error": error }));
+    }
+    assert!(ad_detects_since(&server, tip, recording).await.is_empty());
+}
+
+#[tokio::test]
+async fn an_added_ad_break_outlives_a_new_detection() {
+    let server = TestServer::start_api_only().await;
+    let tuner = make_tuner(&server.pool, "ADBRK006").await;
+    let channel = make_channel(&server.pool, tuner, 7).await;
+    let recording = make_recording(&server.pool, channel).await;
+    seed_break(&server.pool, recording).await;
+    let dir = tempfile::tempdir().unwrap();
+    std::fs::write(
+        dir.path().join("clip.ts"),
+        include_bytes!("../fixtures/livetv/clip.ts"),
+    )
+    .unwrap();
+    std::fs::write(
+        dir.path().join("recording.m3u8"),
+        "#EXTM3U\n#EXT-X-VERSION:3\n#EXT-X-TARGETDURATION:6\n#EXTINF:6.0,\nclip.ts\n#EXT-X-ENDLIST\n",
+    )
+    .unwrap();
+    sqlx::query("UPDATE livetv_recordings SET output_dir = $2 WHERE id = $1")
+        .bind(recording)
+        .bind(dir.path().to_str().unwrap())
+        .execute(&server.pool)
+        .await
+        .unwrap();
+    let admin = server.admin_client();
+    let path = format!("/api/v1/admin/livetv/recordings/{recording}/ad-breaks");
+    let added: Value = admin
+        .post_json(
+            &path,
+            &json!({ "start_seconds": 610.0, "end_seconds": 790.0 }),
+        )
+        .await
+        .assert_status(StatusCode::CREATED)
+        .json();
+
+    let result = LivetvAdDetectHandler::new(server.app_state.clone())
+        .execute(
+            Uuid::new_v4(),
+            json!({ "recording_id": recording }),
+            CancellationToken::new(),
+        )
+        .await
+        .unwrap();
+    assert!(result["skipped"].is_null(), "{result}");
+
+    let listed: Value = admin.get(&path).await.json();
+    assert_eq!(listed["items"], json!([added]));
+}
+
 #[tokio::test]
 async fn ad_breaks_need_a_contributor() {
     let server = TestServer::start_api_only().await;
@@ -696,6 +896,13 @@ async fn ad_breaks_need_a_contributor() {
         .await
         .assert_status(StatusCode::FORBIDDEN);
     // Valid body: the guard runs inside the handler, so a bad body would 422 first.
+    viewer
+        .post_json(
+            &format!("/api/v1/admin/livetv/recordings/{recording}/ad-breaks"),
+            &json!({ "start_seconds": 400.0, "end_seconds": 440.0 }),
+        )
+        .await
+        .assert_status(StatusCode::FORBIDDEN);
     viewer
         .patch_json(
             &format!("/api/v1/admin/livetv/recordings/{recording}/ad-breaks/{break_id}"),
