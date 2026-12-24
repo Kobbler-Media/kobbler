@@ -54,7 +54,7 @@ pub async fn sync_epg(
     let programmes = parse_off_runtime(body, epg_map).await?;
     info!(programmes = programmes.len(), "parsed XMLTV programmes");
 
-    let (synced, pruned) = insert_epg_entries(pool, &programmes).await?;
+    let (synced, pruned) = insert_epg_entries(pool, programmes).await?;
 
     info!(synced, pruned, "EPG sync complete");
     Ok(synced)
@@ -81,27 +81,17 @@ pub async fn sync_epg_from_file(pool: &PgPool, file_path: &std::path::Path) -> R
     let programmes = parse_off_runtime(body, epg_map).await?;
     info!(programmes = programmes.len(), "parsed XMLTV programmes");
 
-    let (synced, pruned) = insert_epg_entries(pool, &programmes).await?;
+    let (synced, pruned) = insert_epg_entries(pool, programmes).await?;
 
     info!(synced, pruned, "EPG sync from file complete");
     Ok(synced)
 }
 
-/// Deduplicate, bulk insert, derive languages, and prune EPG entries.
-async fn insert_epg_entries(pool: &PgPool, programmes: &[EpgEntry]) -> Result<(u32, u64)> {
-    // Deduplicate by (channel_id, start_time, stop_time) — the UNNEST bulk insert
-    // fails if the same unique key appears twice in one batch.
-    let mut seen = std::collections::HashSet::new();
+/// Settle on one guide per channel, bulk insert it over what it covers, derive languages, prune.
+async fn insert_epg_entries(pool: &PgPool, programmes: Vec<EpgEntry>) -> Result<(u32, u64)> {
+    let programmes = one_guide_each(programmes);
     let entries: Vec<repositories::iptv_epg::EpgEntry> = programmes
         .iter()
-        .filter(|p| {
-            let key = (
-                p.channel_id,
-                p.start_time.unix_timestamp(),
-                p.stop_time.unix_timestamp(),
-            );
-            seen.insert(key)
-        })
         .map(|p| repositories::iptv_epg::EpgEntry {
             channel_id: p.channel_id,
             title: p.title.clone(),
@@ -113,21 +103,17 @@ async fn insert_epg_entries(pool: &PgPool, programmes: &[EpgEntry]) -> Result<(u
         })
         .collect();
 
-    if entries.len() < programmes.len() {
-        info!(
-            before = programmes.len(),
-            after = entries.len(),
-            dupes = programmes.len() - entries.len(),
-            "deduplicated EPG entries"
-        );
-    }
-
-    let synced = repositories::iptv_epg::bulk_upsert(pool, &entries)
+    let mut tx = pool.begin().await.context("starting the EPG update")?;
+    repositories::iptv_epg::delete_superseded(&mut *tx, &entries)
+        .await
+        .context("clearing replaced EPG entries")?;
+    let synced = repositories::iptv_epg::bulk_upsert(&mut *tx, &entries)
         .await
         .context("bulk upserting EPG entries")? as u32;
+    tx.commit().await.context("saving the EPG update")?;
 
     // Derive language for channels from EPG programme languages
-    derive_channel_languages_from_epg(pool, programmes).await;
+    derive_channel_languages_from_epg(pool, &programmes).await;
 
     // Tiered prune: 7 days for favourite channels, 1 day for others
     let retention_days = repositories::iptv_epg::get_retention_days(pool).await;
@@ -138,8 +124,13 @@ async fn insert_epg_entries(pool: &PgPool, programmes: &[EpgEntry]) -> Result<(u
     Ok((synced, pruned))
 }
 
+/// Guide ids to the channel each belongs to, and how good that channel's stream with it is.
+type EpgMap = HashMap<String, (Uuid, usize)>;
+
 struct EpgEntry {
     channel_id: Uuid,
+    /// Lower is a better stream of the channel.
+    rank: usize,
     title: Option<String>,
     description: Option<String>,
     start_time: OffsetDateTime,
@@ -149,13 +140,41 @@ struct EpgEntry {
     language: Option<String>,
 }
 
+/// Streams merged into one channel can each bring a guide of their own, and mixed together those
+/// put several programmes on at once. The best stream with anything still to come speaks for the
+/// channel, and a listing that runs into the next is cut there.
+fn one_guide_each(mut programmes: Vec<EpgEntry>) -> Vec<EpgEntry> {
+    let now = OffsetDateTime::now_utc();
+    let mut chosen: HashMap<Uuid, (bool, usize)> = HashMap::new();
+    for p in &programmes {
+        let standing = (p.stop_time <= now, p.rank);
+        chosen
+            .entry(p.channel_id)
+            .and_modify(|best| *best = standing.min(*best))
+            .or_insert(standing);
+    }
+    programmes.retain(|p| p.start_time < p.stop_time && chosen[&p.channel_id].1 == p.rank);
+    programmes.sort_by_key(|p| (p.channel_id, p.start_time, p.stop_time));
+    programmes.dedup_by(|later, kept| {
+        if later.channel_id != kept.channel_id {
+            return false;
+        }
+        if later.start_time > kept.start_time {
+            kept.stop_time = kept.stop_time.min(later.start_time);
+        }
+        later.start_time == kept.start_time
+    });
+    programmes
+}
+
 /// Build a mapping from EPG channel_id string → our UUID channel_id.
-async fn build_epg_channel_map(pool: &PgPool) -> Result<HashMap<String, Uuid>> {
+async fn build_epg_channel_map(pool: &PgPool) -> Result<EpgMap> {
     let rows = sqlx::query!(
         r#"
-        SELECT DISTINCT s.epg_channel_id, s.channel_id
+        SELECT s.epg_channel_id AS "epg_channel_id!", s.channel_id
         FROM iptv_sources s
         WHERE s.epg_channel_id IS NOT NULL
+        ORDER BY s.priority, s.id
         "#,
     )
     .fetch_all(pool)
@@ -163,10 +182,9 @@ async fn build_epg_channel_map(pool: &PgPool) -> Result<HashMap<String, Uuid>> {
     .context("loading EPG channel map")?;
 
     let mut map = HashMap::with_capacity(rows.len());
-    for row in rows {
-        if let Some(ref epg_id) = row.epg_channel_id {
-            map.insert(epg_id.clone(), row.channel_id);
-        }
+    for (rank, row) in rows.into_iter().enumerate() {
+        map.entry(row.epg_channel_id)
+            .or_insert((row.channel_id, rank));
     }
 
     debug!(mappings = map.len(), "built EPG channel map");
@@ -178,14 +196,14 @@ async fn build_epg_channel_map(pool: &PgPool) -> Result<HashMap<String, Uuid>> {
 /// runtime worker for the watchdog to call a stall.
 async fn parse_off_runtime(
     data: impl AsRef<[u8]> + Send + 'static,
-    epg_map: HashMap<String, Uuid>,
+    epg_map: EpgMap,
 ) -> Result<Vec<EpgEntry>> {
     tokio::task::spawn_blocking(move || parse_xmltv(data.as_ref(), &epg_map))
         .await
         .context("XMLTV parse task")?
 }
 
-fn parse_xmltv(data: &[u8], epg_map: &HashMap<String, Uuid>) -> Result<Vec<EpgEntry>> {
+fn parse_xmltv(data: &[u8], epg_map: &EpgMap) -> Result<Vec<EpgEntry>> {
     let mut reader = Reader::from_reader(data);
 
     let mut programmes = Vec::new();
@@ -193,7 +211,7 @@ fn parse_xmltv(data: &[u8], epg_map: &HashMap<String, Uuid>) -> Result<Vec<EpgEn
 
     // State for current <programme>
     let mut in_programme = false;
-    let mut current_channel_id: Option<Uuid> = None;
+    let mut current_channel: Option<(Uuid, usize)> = None;
     let mut current_start: Option<OffsetDateTime> = None;
     let mut current_stop: Option<OffsetDateTime> = None;
     let mut current_title: Option<String> = None;
@@ -216,7 +234,7 @@ fn parse_xmltv(data: &[u8], epg_map: &HashMap<String, Uuid>) -> Result<Vec<EpgEn
                         current_categories.clear();
                         current_episode_num = None;
                         current_language = None;
-                        current_channel_id = None;
+                        current_channel = None;
                         current_start = None;
                         current_stop = None;
 
@@ -225,7 +243,7 @@ fn parse_xmltv(data: &[u8], epg_map: &HashMap<String, Uuid>) -> Result<Vec<EpgEn
                             let val = kobbler_core::xml_text::attr_value(&attr);
                             match key.as_str() {
                                 "channel" => {
-                                    current_channel_id = epg_map.get(&val).copied();
+                                    current_channel = epg_map.get(&val).copied();
                                 }
                                 "start" => {
                                     current_start = parse_xmltv_time(&val);
@@ -265,14 +283,15 @@ fn parse_xmltv(data: &[u8], epg_map: &HashMap<String, Uuid>) -> Result<Vec<EpgEn
                 }
                 let local_name = e.local_name().as_ref().to_string();
                 if local_name == "programme" && in_programme {
-                    if let (Some(channel_id), Some(start), Some(stop)) =
-                        (current_channel_id, current_start, current_stop)
+                    if let (Some((channel_id, rank)), Some(start), Some(stop)) =
+                        (current_channel, current_start, current_stop)
                     {
                         let episode_info = current_episode_num
                             .as_ref()
                             .map(|num| serde_json::json!({ "episode_num": num }));
                         programmes.push(EpgEntry {
                             channel_id,
+                            rank,
                             title: current_title.take(),
                             description: current_desc.take(),
                             start_time: start,
@@ -449,7 +468,7 @@ mod tests {
 
         let mut map = HashMap::new();
         let id = Uuid::now_v7();
-        map.insert("bbc1".to_string(), id);
+        map.insert("bbc1".to_string(), (id, 0));
 
         let result = parse_xmltv(xml, &map).unwrap();
         assert_eq!(result.len(), 1);
@@ -467,7 +486,7 @@ mod tests {
   </programme>
 </tv>"#;
         let mut map = HashMap::new();
-        map.insert("bbc1".to_string(), Uuid::now_v7());
+        map.insert("bbc1".to_string(), (Uuid::now_v7(), 0));
 
         let result = parse_xmltv(xml, &map).unwrap();
         assert_eq!(result[0].title.as_deref(), Some("Law & Order"));
@@ -503,7 +522,7 @@ mod tests {
 
         let mut map = HashMap::new();
         let id = Uuid::now_v7();
-        map.insert("bbc1".to_string(), id);
+        map.insert("bbc1".to_string(), (id, 0));
 
         let result = parse_xmltv(xml, &map).unwrap();
         assert_eq!(result[0].language.as_deref(), Some("en"));

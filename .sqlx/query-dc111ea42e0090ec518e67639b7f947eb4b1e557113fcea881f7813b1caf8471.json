@@ -1,0 +1,16 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "\n        WITH fresh AS (\n            SELECT * FROM UNNEST($1::uuid[], $2::timestamptz[], $3::timestamptz[])\n                AS f(channel_id, start_time, stop_time)\n        ), covered AS (\n            SELECT channel_id, MIN(start_time) AS since, MAX(stop_time) AS until\n            FROM fresh GROUP BY channel_id\n        )\n        DELETE FROM iptv_epg e\n        USING covered c\n        WHERE e.channel_id = c.channel_id\n          AND e.start_time < c.until AND e.stop_time > c.since\n          AND NOT EXISTS (\n              SELECT 1 FROM fresh f\n              WHERE f.channel_id = e.channel_id\n                AND f.start_time = e.start_time AND f.stop_time = e.stop_time\n          )\n        ",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "UuidArray",
+        "TimestamptzArray",
+        "TimestamptzArray"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "dc111ea42e0090ec518e67639b7f947eb4b1e557113fcea881f7813b1caf8471"
+}

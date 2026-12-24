@@ -105,6 +105,42 @@ where
     Ok(result.rows_affected())
 }
 
+/// Deletes what `entries` replace: every other listing of their channels in the time they cover.
+pub async fn delete_superseded<'e, E>(exec: E, entries: &[EpgEntry]) -> Result<u64>
+where
+    E: Executor<'e, Database = Postgres>,
+{
+    let channel_ids: Vec<Uuid> = entries.iter().map(|e| e.channel_id).collect();
+    let starts: Vec<OffsetDateTime> = entries.iter().map(|e| e.start_time).collect();
+    let stops: Vec<OffsetDateTime> = entries.iter().map(|e| e.stop_time).collect();
+    let result = sqlx::query!(
+        r#"
+        WITH fresh AS (
+            SELECT * FROM UNNEST($1::uuid[], $2::timestamptz[], $3::timestamptz[])
+                AS f(channel_id, start_time, stop_time)
+        ), covered AS (
+            SELECT channel_id, MIN(start_time) AS since, MAX(stop_time) AS until
+            FROM fresh GROUP BY channel_id
+        )
+        DELETE FROM iptv_epg e
+        USING covered c
+        WHERE e.channel_id = c.channel_id
+          AND e.start_time < c.until AND e.stop_time > c.since
+          AND NOT EXISTS (
+              SELECT 1 FROM fresh f
+              WHERE f.channel_id = e.channel_id
+                AND f.start_time = e.start_time AND f.stop_time = e.stop_time
+          )
+        "#,
+        &channel_ids,
+        &starts,
+        &stops,
+    )
+    .execute(exec)
+    .await?;
+    Ok(result.rows_affected())
+}
+
 /// For each channel, the programme on at `now` and the first to start after it, where the
 /// guide has them.
 pub async fn now_and_next(

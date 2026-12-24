@@ -1,11 +1,11 @@
 {
   "db_name": "PostgreSQL",
-  "query": "\n        SELECT DISTINCT s.epg_channel_id, s.channel_id\n        FROM iptv_sources s\n        WHERE s.epg_channel_id IS NOT NULL\n        ",
+  "query": "\n        SELECT s.epg_channel_id AS \"epg_channel_id!\", s.channel_id\n        FROM iptv_sources s\n        WHERE s.epg_channel_id IS NOT NULL\n        ORDER BY s.priority, s.id\n        ",
   "describe": {
     "columns": [
       {
         "ordinal": 0,
-        "name": "epg_channel_id",
+        "name": "epg_channel_id!",
         "type_info": "Text",
         "origin": {
           "Table": {
@@ -34,5 +34,5 @@
       false
     ]
   },
-  "hash": "07f8bd529b69a06ac0ac09ceda360c4b19fcf866953771c78acaaa50545247bb"
+  "hash": "a04efe3f3ad7556b87e9a6b5f1b5f343cf24df2e3419c42524b74b7a60a55f78"
 }
