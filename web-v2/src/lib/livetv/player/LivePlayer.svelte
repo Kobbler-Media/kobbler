@@ -434,8 +434,11 @@
 	{@render badge()}
 {/snippet}
 {#snippet brief()}
-	{#if recording}<span class="rec"><i></i>Recording</span>{' · '}{/if}
-	{[airing.show && name, left || about, nextLine(airing.next)].filter(Boolean).join(' · ')}
+	{#if recording}<span class="rec"><i></i>Recording</span>{/if}
+	{[airing.show && name, left || about, nextLine(airing.next)]
+		.filter(Boolean)
+		.map((s, i) => (i || recording ? ` · ${s}` : s))
+		.join('')}
 {/snippet}
 {#snippet back10()}
 	<button

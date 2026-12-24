@@ -189,7 +189,7 @@
 
 	/* A short list sits at the bottom, by the thumb. */
 	.phone {
-		--panel-w: clamp(330px, 42vw, 440px);
+		--panel-w: clamp(338px, 37vw, 440px);
 		padding: 0 var(--right) 0 58px;
 		background: linear-gradient(
 			90deg,
@@ -268,7 +268,7 @@
 	}
 	:global(.phone) .beside {
 		bottom: 14px;
-		width: calc(100% - clamp(330px, 42vw, 440px) - var(--side) - 8px);
+		width: calc(100% - clamp(338px, 37vw, 440px) - var(--side) - 8px);
 	}
 	:global(.upright) .beside {
 		display: none;
