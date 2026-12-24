@@ -320,9 +320,10 @@ where
 {
     let rows = sqlx::query!(
         r#"
-        SELECT guide_id AS "guide_id!", id, status
+        SELECT DISTINCT ON (guide_id) guide_id AS "guide_id!", id, status
         FROM livetv_recordings
         WHERE guide_id = ANY($1) AND status NOT IN ('cancelled', 'moved')
+        ORDER BY guide_id, status IN ('scheduled', 'recording') DESC, created_at DESC
         "#,
         guide_ids,
     )

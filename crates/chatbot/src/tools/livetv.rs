@@ -23,6 +23,7 @@ use serde_json::{Value, json};
 use time::{Duration, OffsetDateTime, Time, UtcOffset};
 use uuid::Uuid;
 
+use kobbler_app::live_sessions::livetv_recording;
 use kobbler_app::state::AppState;
 use kobbler_core::events::LibraryEvent;
 use kobbler_db::notification_prefs::server_local_offset;
@@ -1417,7 +1418,7 @@ async fn cancel_recording(ctx: &Ctx<'_>, id: Uuid) -> ToolOutcome {
     }
 
     let was_recording = row.status == "recording";
-    match livetv_recordings::cancel(&ctx.state.pool, row.id).await {
+    match livetv_recording::stop(ctx.state, row.id).await {
         Err(e) => return ToolOutcome::failed(format!("that recording could not be stopped: {e}")),
         Ok(false) => {
             return ToolOutcome::ok(

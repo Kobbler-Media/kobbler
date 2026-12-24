@@ -324,6 +324,7 @@ where
     Ok(rows.into_iter().map(|r| to_row!(r)).collect())
 }
 
+/// The airing's booking if it has one, otherwise the latest recording of it.
 pub async fn get_by_guide_id<'e, E>(exec: E, guide_id: Uuid) -> Result<Option<RecordingRow>>
 where
     E: Executor<'e, Database = Postgres>,
@@ -338,12 +339,130 @@ where
                created_at, updated_at
         FROM livetv_recordings
         WHERE guide_id = $1 AND status NOT IN ('cancelled', 'moved')
+        ORDER BY status IN ('scheduled', 'recording') DESC, created_at DESC
+        LIMIT 1
         "#,
         guide_id,
     )
     .fetch_optional(exec)
     .await?;
     Ok(row.map(|r| to_row!(r)))
+}
+
+/// What a viewer of the channel sees being recorded: the tune's own recording, or else the
+/// scheduler's capture of what is on now.
+pub async fn running_on_channel<'e, E>(
+    exec: E,
+    channel_id: Uuid,
+    of_tune: Option<Uuid>,
+    now: OffsetDateTime,
+) -> Result<Option<RecordingRow>>
+where
+    E: Executor<'e, Database = Postgres>,
+{
+    let row = sqlx::query!(
+        r#"
+        SELECT id, channel_id, guide_id, series_rule_id, title, episode_number, episode_title,
+               episode_key, series_id, synopsis, scheduled_start, scheduled_end, actual_start,
+               actual_end, padding_before_secs, padding_after_secs, status, tuner_index,
+               output_dir, duration_seconds, video_codec, audio_codec, container, size_bytes,
+               episode_id, movie_id, match_attempted_at, moved_to_guide_id, image_url, error,
+               created_at, updated_at
+        FROM livetv_recordings r
+        WHERE channel_id = $1 AND status = 'recording'
+          AND (id = $2
+               OR EXISTS (SELECT 1 FROM livetv_guide g
+                          WHERE g.id = r.guide_id AND g.start_time <= $3 AND g.end_time > $3)
+               OR (guide_id IS NULL AND scheduled_start <= $3 AND scheduled_end > $3))
+        ORDER BY id = $2 DESC NULLS LAST, scheduled_end DESC
+        LIMIT 1
+        "#,
+        channel_id,
+        of_tune,
+        now,
+    )
+    .fetch_optional(exec)
+    .await?;
+    Ok(row.map(|r| to_row!(r)))
+}
+
+/// Hands a scheduled recording to a live buffer that already holds the programme. `None`
+/// once the scheduler's own capture, or a cancel, has got to it first.
+pub async fn take_over_scheduled<'e, E>(
+    exec: E,
+    id: Uuid,
+    buffer_dir: &str,
+    actual_start: OffsetDateTime,
+    end_no_earlier_than: OffsetDateTime,
+) -> Result<Option<RecordingRow>>
+where
+    E: Executor<'e, Database = Postgres>,
+{
+    let row = sqlx::query!(
+        r#"
+        UPDATE livetv_recordings
+        SET status = 'recording', output_dir = $2, actual_start = $3,
+            scheduled_end = GREATEST(scheduled_end, $4), container = 'hls',
+            video_codec = 'h264', audio_codec = 'aac', error = NULL, updated_at = NOW()
+        WHERE id = $1 AND status = 'scheduled'
+        RETURNING id, channel_id, guide_id, series_rule_id, title, episode_number, episode_title,
+               episode_key, series_id, synopsis, scheduled_start, scheduled_end, actual_start,
+               actual_end, padding_before_secs, padding_after_secs, status, tuner_index,
+               output_dir, duration_seconds, video_codec, audio_codec, container, size_bytes,
+               episode_id, movie_id, match_attempted_at, moved_to_guide_id, image_url, error,
+               created_at, updated_at
+        "#,
+        id,
+        buffer_dir,
+        actual_start,
+        end_no_earlier_than,
+    )
+    .fetch_optional(exec)
+    .await?;
+    Ok(row.map(|r| to_row!(r)))
+}
+
+/// Points a recording cut from a live buffer at its own files.
+pub async fn set_files<'e, E>(
+    exec: E,
+    id: Uuid,
+    output_dir: &str,
+    duration_seconds: f64,
+    size_bytes: i64,
+) -> Result<bool>
+where
+    E: Executor<'e, Database = Postgres>,
+{
+    let res = sqlx::query!(
+        r#"
+        UPDATE livetv_recordings
+        SET output_dir = $2, duration_seconds = $3, size_bytes = $4, updated_at = NOW()
+        WHERE id = $1
+        "#,
+        id,
+        output_dir,
+        duration_seconds,
+        size_bytes,
+    )
+    .execute(exec)
+    .await?;
+    Ok(res.rows_affected() > 0)
+}
+
+/// Every recording with files, and where they are.
+pub async fn output_dirs<'e, E>(exec: E) -> Result<Vec<(Uuid, String)>>
+where
+    E: Executor<'e, Database = Postgres>,
+{
+    let rows = sqlx::query!(
+        r#"
+        SELECT id, output_dir AS "output_dir!" FROM livetv_recordings
+        WHERE output_dir IS NOT NULL
+        "#
+    )
+    .fetch_all(exec)
+    .await?;
+    Ok(rows.into_iter().map(|r| (r.id, r.output_dir)).collect())
 }
 
 /// Episode keys already recorded or already scheduled. Decision 6.2 — the

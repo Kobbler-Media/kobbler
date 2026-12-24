@@ -143,6 +143,19 @@ where
     Ok(())
 }
 
+pub async fn hand_to_viewers<'e, E>(exec: E, id: Uuid) -> Result<()>
+where
+    E: Executor<'e, Database = Postgres>,
+{
+    sqlx::query!(
+        "UPDATE livetv_tuner_leases SET holder_kind = 'viewer', recording_id = NULL WHERE id = $1",
+        id
+    )
+    .execute(exec)
+    .await?;
+    Ok(())
+}
+
 pub async fn touch<'e, E>(exec: E, id: Uuid) -> Result<()>
 where
     E: Executor<'e, Database = Postgres>,

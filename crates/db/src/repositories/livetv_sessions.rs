@@ -194,17 +194,3 @@ where
             .await?;
     Ok(rows.into_iter().map(|r| r.buffer_dir).collect())
 }
-
-/// Buffers promoted to a recording survive their session — the segments are the
-/// recording.
-pub async fn recorded_buffer_dirs<'e, E>(exec: E) -> Result<Vec<String>>
-where
-    E: Executor<'e, Database = Postgres>,
-{
-    let rows = sqlx::query!(
-        "SELECT DISTINCT buffer_dir FROM livetv_sessions WHERE recording_id IS NOT NULL"
-    )
-    .fetch_all(exec)
-    .await?;
-    Ok(rows.into_iter().map(|r| r.buffer_dir).collect())
-}

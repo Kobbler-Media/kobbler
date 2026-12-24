@@ -221,12 +221,11 @@ async fn a_recording_on_the_same_channel_is_not_a_conflict() {
     let viewer = leases
         .acquire(lease_req(tuner, channel, "t:same", HolderKind::Viewer))
         .unwrap();
-    let mut req = lease_req(tuner, channel, "t:same", HolderKind::Recording);
-    req.recording_id = Some(Uuid::new_v4());
-    let rec = leases.acquire(req).unwrap();
+    assert!(leases.promote(viewer.id(), Uuid::new_v4()));
     assert_eq!(leases.in_use(tuner), 1, "the buffer just keeps growing");
     assert!(!viewer.is_evicted());
-    assert_eq!(rec.info.holder_kind.as_str(), "recording");
+    let held = leases.info(viewer.id()).unwrap();
+    assert_eq!(held.holder_kind.as_str(), "recording");
 }
 
 // =============================================================================

@@ -31,7 +31,7 @@ use uuid::Uuid;
 
 /// Every call goes through `dispatch`, because that is where the role floor is
 /// enforced. Calling `livetv::*` directly would test the tool and skip the gate.
-async fn call(
+pub(crate) async fn call(
     state: &AppState,
     auth: &AuthUser,
     session_id: Uuid,
@@ -48,7 +48,7 @@ async fn call(
     dispatch::dispatch(&ctx, tool, &args).await
 }
 
-fn auth(user_id: Uuid, role: &str) -> AuthUser {
+pub(crate) fn auth(user_id: Uuid, role: &str) -> AuthUser {
     AuthUser {
         user_id,
         role: role.to_string(),
@@ -57,7 +57,7 @@ fn auth(user_id: Uuid, role: &str) -> AuthUser {
     }
 }
 
-async fn session(state: &AppState, user_id: Uuid) -> Uuid {
+pub(crate) async fn session(state: &AppState, user_id: Uuid) -> Uuid {
     chat_sessions::create_session(
         &state.pool,
         NewSession {

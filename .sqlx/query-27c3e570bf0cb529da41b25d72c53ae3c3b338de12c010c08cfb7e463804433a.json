@@ -1,6 +1,6 @@
 {
   "db_name": "PostgreSQL",
-  "query": "\n        SELECT guide_id AS \"guide_id!\", id, status\n        FROM livetv_recordings\n        WHERE guide_id = ANY($1) AND status NOT IN ('cancelled', 'moved')\n        ",
+  "query": "\n        SELECT DISTINCT ON (guide_id) guide_id AS \"guide_id!\", id, status\n        FROM livetv_recordings\n        WHERE guide_id = ANY($1) AND status NOT IN ('cancelled', 'moved')\n        ORDER BY guide_id, status IN ('scheduled', 'recording') DESC, created_at DESC\n        ",
   "describe": {
     "columns": [
       {
@@ -48,5 +48,5 @@
       false
     ]
   },
-  "hash": "09eca4e4b3a024acfbb2c68fedbdbd73593245f394dd34fdea008db6a34349b3"
+  "hash": "27c3e570bf0cb529da41b25d72c53ae3c3b338de12c010c08cfb7e463804433a"
 }

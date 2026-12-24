@@ -1,4 +1,4 @@
-use std::path::Path;
+use std::path::{Path, PathBuf};
 use std::time::Duration;
 
 use async_trait::async_trait;
@@ -303,7 +303,11 @@ impl JobHandler for LivetvRecordHandler {
 
         let runtime = self.state.runtime_config.get().await;
         let root = recorder::recording_root(&self.state.pool, &self.state.config, &runtime).await?;
-        let dir = recorder::recording_dir(&root, recording_id);
+        // One that began in a live buffer carries on beside what the buffer holds.
+        let dir = match row.output_dir.as_deref() {
+            Some(begun) => PathBuf::from(begun),
+            None => recorder::recording_dir(&root, recording_id),
+        };
         livetv_recordings::mark_started(
             &self.state.pool,
             recording_id,

@@ -25,10 +25,11 @@ use kobbler_media::streaming::decision::{
     AudioTrackMeta, ClientCapabilities, FileMeta, PlaybackMethod, ViewerPrefs,
 };
 
+use super::livetv_recording::{self, TuneRecording};
 use kobbler_livetv::livetv::fanout::Fanout;
 use kobbler_livetv::livetv::stacking::StackCache;
 use kobbler_livetv::livetv::tuner_lease::{
-    HolderKind, LEASE_LINGER, LeaseError, LeaseRequest, LeaseToken, TunerLeases,
+    HolderKind, LEASE_LINGER, LeaseRequest, LeaseToken, TunerLeases,
 };
 use kobbler_livetv::livetv::tuner_source::{
     FIRST_BYTE_DEADLINE, SourceCandidate, TuneFailure, TuneHealth,
@@ -70,7 +71,10 @@ pub struct LiveTune {
     pub buffer_dir: PathBuf,
     pub started_at: OffsetDateTime,
     pub attached: HashSet<String>,
-    pub recording_id: Option<Uuid>,
+    pub recording: Option<TuneRecording>,
+    /// Set when a recording could not be given its own copy of the buffer: these files are
+    /// still the only ones it has.
+    pub keep_buffer: bool,
     pub transcode: Option<TranscodeProcess>,
     pub cancel: CancellationToken,
     /// Raw TS fan-out. One tuner connection feeds both the segment buffer and
@@ -102,6 +106,8 @@ pub struct LivetvState {
     pub tunes: DashMap<String, LiveTune>,
     pub sessions: DashMap<String, SessionState>,
     pub stacks: StackCache,
+    /// One recording at a time starts or ends, so neither can act on a half-done other.
+    pub recording_gate: tokio::sync::Mutex<()>,
 }
 
 impl LivetvState {
@@ -111,6 +117,7 @@ impl LivetvState {
             tunes: DashMap::new(),
             sessions: DashMap::new(),
             stacks: StackCache::default(),
+            recording_gate: tokio::sync::Mutex::new(()),
         })
     }
 }
@@ -307,7 +314,10 @@ pub enum SessionError {
     Other(#[from] anyhow::Error),
 }
 
-fn exhausted(channel: &livetv_channels::ChannelRow, e: LeaseError) -> SessionError {
+pub(super) fn exhausted(
+    channel: &livetv_channels::ChannelRow,
+    e: impl std::fmt::Display,
+) -> SessionError {
     let name = name_of(channel);
     info!(channel = %name, reason = %e, "live TV tune refused");
     SessionError::Exhausted(TuneFailure::tuners_busy(&name))
@@ -450,7 +460,7 @@ async fn leaving_frees_a_tuner(
         .ok_or(SessionError::ChannelNotFound)?;
     Ok(state.livetv.tunes.get(tune_key).is_some_and(|t| {
         t.tuner_id == wanted.tuner_id
-            && t.recording_id.is_none()
+            && t.recording.is_none()
             && t.attached.iter().all(|sid| sid == session_id)
     }))
 }
@@ -579,7 +589,8 @@ async fn tune(
                 buffer_dir,
                 started_at: now_pg(),
                 attached: HashSet::new(),
-                recording_id: None,
+                recording: None,
+                keep_buffer: false,
                 transcode: Some(transcode),
                 cancel,
                 fanout,
@@ -625,7 +636,11 @@ async fn tune(
             .sessions
             .insert(session_id.to_string(), session_state);
         (
-            tune.lease.info.clone(),
+            state
+                .livetv
+                .leases
+                .info(tune.lease.id())
+                .unwrap_or_else(|| tune.lease.info.clone()),
             tune.buffer_dir.clone(),
             tune.started_at,
         )
@@ -1071,13 +1086,13 @@ fn detach_from_tune(state: &crate::state::AppState, session_id: &str, tune_key: 
     if let Some(mut tune) = state.livetv.tunes.get_mut(tune_key) {
         tune.attached.remove(session_id);
         // A promoted buffer outlives its viewer: the segments are the recording.
-        if tune.attached.is_empty() && tune.recording_id.is_none() {
+        if tune.attached.is_empty() && tune.recording.is_none() {
             drop(tune);
             teardown = state.livetv.tunes.remove(tune_key).map(|(_, t)| t);
         }
     }
     if let Some(tune) = teardown {
-        dispose(tune, false);
+        dispose(tune);
     }
 }
 
@@ -1089,7 +1104,7 @@ fn leave_lingering(state: &crate::state::AppState, session_id: &str, tune_key: &
             return;
         };
         tune.attached.remove(session_id);
-        if !tune.attached.is_empty() || tune.recording_id.is_some() {
+        if !tune.attached.is_empty() || tune.recording.is_some() {
             return;
         }
         let since = tune.lease.linger();
@@ -1112,7 +1127,7 @@ fn end_linger(state: &crate::state::AppState, key: &str, id: Uuid, since: std::t
         t.id == id && t.attached.is_empty() && t.lease.dormant_since() == Some(since)
     });
     if let Some((_, tune)) = ended {
-        dispose(tune, false);
+        dispose(tune);
     }
 }
 
@@ -1131,12 +1146,13 @@ fn end_reclaimed_lingerers(state: &crate::state::AppState) {
     }
 }
 
-/// Stop a tune already taken out of the map, keeping its segments only for a recording.
-fn dispose(mut tune: LiveTune, keep_buffer: bool) {
+/// Stop a tune already taken out of the map.
+pub(super) fn dispose(mut tune: LiveTune) {
     tune.cancel.cancel();
     let transcode = tune.transcode.take();
     let dir = tune.buffer_dir.clone();
     let key = tune.key.clone();
+    let keep_buffer = tune.keep_buffer;
     // Before the handoff, and synchronously: the lease releases with the tune, and the
     // acquire the next tune makes can only reap a lingering lease that nothing holds.
     drop(tune);
@@ -1153,7 +1169,7 @@ fn dispose(mut tune: LiveTune, keep_buffer: bool) {
 /// Take a dead tune out of service: nothing may join it, its tuner is released, and
 /// every session on it is told why.
 fn retire_tune(state: &crate::state::AppState, key: &str, id: Uuid) {
-    let Some((_, tune)) = state.livetv.tunes.remove_if(key, |_, t| t.id == id) else {
+    let Some((_, mut tune)) = state.livetv.tunes.remove_if(key, |_, t| t.id == id) else {
         return;
     };
     let reason = tune
@@ -1168,8 +1184,11 @@ fn retire_tune(state: &crate::state::AppState, key: &str, id: Uuid) {
         }
     }
     warn!(key = %key, reason = %reason.message, "live TV tune died, tuner released");
-    let keep = tune.recording_id.is_some();
-    dispose(tune, keep);
+    if let Some(recording) = tune.recording.take() {
+        tune.keep_buffer = true;
+        livetv_recording::tune_died(state, recording, tune.buffer_dir.clone(), reason);
+    }
+    dispose(tune);
 }
 
 /// Ends sessions nobody has heartbeated for `idle`, then lets go of every tune left
@@ -1192,7 +1211,7 @@ pub async fn sweep_sessions(state: &crate::state::AppState, idle: Duration) {
         .livetv
         .tunes
         .iter()
-        .filter(|t| t.recording_id.is_none())
+        .filter(|t| t.recording.is_none())
         // A lingering tune's own timer, or the acquire that needs its slot, ends it.
         .filter(|t| t.lease.dormant_since().is_none())
         // A tune is inserted a moment before its first session attaches.
@@ -1233,10 +1252,9 @@ pub fn session_failure(state: &crate::state::AppState, session_id: &str) -> Opti
 
 /// Discard a torn-down tune's segments.
 ///
-/// Decision 4 default: the buffer goes on a channel change unless it was promoted to a
-/// recording. Up to three hours of segments plus their trickplay, and nothing reads them
+/// Decision 4 default: the buffer goes on a channel change. Up to three hours of segments plus their trickplay, and nothing reads them
 /// again — which is why the caller hands this to a task rather than waiting on it.
-async fn discard_buffer(dir: PathBuf, key: String) {
+pub(super) async fn discard_buffer(dir: PathBuf, key: String) {
     let _ = tokio::fs::remove_dir_all(&dir).await;
     info!(key = %key, "live TV tune torn down");
 }
@@ -1439,8 +1457,7 @@ pub async fn read_buffer(dir: &Path) -> Option<(String, BufferStatus)> {
     Some((out.join("\n") + "\n", status))
 }
 
-/// Keep-from-tune-in, capped. Segments belonging to a promoted buffer are never
-/// reaped — they are the recording.
+/// Keep-from-tune-in, capped. Never for a buffer that is still being recorded.
 pub async fn enforce_retention(dir: &Path, cap: Duration) -> usize {
     let Ok(mut entries) = tokio::fs::read_dir(dir).await else {
         return 0;
@@ -1489,6 +1506,16 @@ async fn retention_cap(
 /// Periodic sweeper: reap lingering leases, apply the retention cap, and delete
 /// buffer directories nothing references.
 pub fn spawn_sweeper(state: crate::state::AppState) {
+    {
+        let state = state.clone();
+        tokio::spawn(async move {
+            let mut tick = tokio::time::interval(Duration::from_secs(5));
+            loop {
+                tick.tick().await;
+                livetv_recording::sweep(&state).await;
+            }
+        });
+    }
     tokio::spawn(async move {
         let mut tick = tokio::time::interval(Duration::from_secs(30));
         loop {
@@ -1503,11 +1530,14 @@ pub fn spawn_sweeper(state: crate::state::AppState) {
                 .livetv
                 .tunes
                 .iter()
-                .map(|t| (t.buffer_dir.clone(), t.recording_id.is_some(), t.channel_id))
+                .map(|t| {
+                    let kept = t.recording.is_some() || t.keep_buffer;
+                    (t.buffer_dir.clone(), kept, t.channel_id)
+                })
                 .collect();
             let live: HashSet<PathBuf> = tunes.iter().map(|(d, _, _)| d.clone()).collect();
-            for (dir, promoted, channel_id) in tunes {
-                if promoted {
+            for (dir, kept, channel_id) in tunes {
+                if kept {
                     continue;
                 }
                 let cap = retention_cap(&state, &runtime, channel_id, hour_cap).await;
@@ -1527,57 +1557,6 @@ pub fn tune_for_session(state: &crate::state::AppState, session_id: &str) -> Opt
         .sessions
         .get(session_id)
         .map(|s| s.tune_key.clone())
-}
-
-pub async fn promote_to_recording(
-    state: &crate::state::AppState,
-    session_id: &str,
-    recording_id: Uuid,
-) -> std::result::Result<(), SessionError> {
-    let key = tune_for_session(state, session_id).ok_or(SessionError::SessionNotFound)?;
-    let (tuner_id, channel_id) = {
-        let mut tune = state
-            .livetv
-            .tunes
-            .get_mut(&key)
-            .ok_or(SessionError::SessionNotFound)?;
-        tune.recording_id = Some(recording_id);
-        (tune.tuner_id, tune.channel_id)
-    };
-    let tuner = livetv_tuners::get_by_id(&state.pool, tuner_id)
-        .await?
-        .ok_or(SessionError::TunerNotFound)?;
-    let channel = livetv_channels::get_by_id(&state.pool, channel_id)
-        .await?
-        .ok_or(SessionError::ChannelNotFound)?;
-    // Recording outranks viewer: re-acquire the same share key so the slot stops
-    // being evictable, then drop the extra holder immediately.
-    let token = state
-        .livetv
-        .leases
-        .acquire(LeaseRequest {
-            tuner_id,
-            channel_id,
-            share_key: key.clone(),
-            capacity: tuner.tuner_count.max(1) as u32,
-            holder_kind: HolderKind::Recording,
-            session_id: Some(session_id.to_string()),
-            recording_id: Some(recording_id),
-            user_id: None,
-        })
-        .map_err(|e| exhausted(&channel, e))?;
-    if token.fresh {
-        TunerLeases::persist_new(&state.pool, &token.info).await?;
-    }
-    drop(token);
-    livetv_sessions::set_recording(&state.pool, session_id, recording_id).await?;
-    Ok(())
-}
-
-/// When the buffer begins == when we tuned. Record is retroactive to this.
-pub fn buffer_start_of(state: &crate::state::AppState, session_id: &str) -> Option<OffsetDateTime> {
-    let key = tune_for_session(state, session_id)?;
-    state.livetv.tunes.get(&key).map(|t| t.started_at)
 }
 
 pub fn buffer_dir_of(state: &crate::state::AppState, session_id: &str) -> Option<PathBuf> {

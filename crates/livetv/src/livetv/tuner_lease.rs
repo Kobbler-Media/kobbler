@@ -8,7 +8,7 @@ use tokio::sync::mpsc;
 use tracing::{info, warn};
 use uuid::Uuid;
 
-use kobbler_db::repositories::livetv_leases;
+use kobbler_db::repositories::{livetv_leases, livetv_recordings};
 
 /// How long a viewer's lease survives a channel change so flicking back is
 /// instant. Bounded by the 4-tuner cap: any waiting acquire reaps it early.
@@ -201,6 +201,7 @@ struct Inner {
 enum Persist {
     Released(Uuid),
     Promoted { id: Uuid, recording_id: Uuid },
+    HandedToViewers(Uuid),
     Heartbeat(Uuid),
 }
 
@@ -245,6 +246,7 @@ impl TunerLeases {
                     Persist::Promoted { id, recording_id } => {
                         livetv_leases::promote_to_recording(&pool, id, recording_id).await
                     }
+                    Persist::HandedToViewers(id) => livetv_leases::hand_to_viewers(&pool, id).await,
                     Persist::Heartbeat(id) => livetv_leases::touch(&pool, id).await,
                 };
                 if let Err(e) = result {
@@ -283,8 +285,6 @@ impl TunerLeases {
             });
 
             // Same channel on the same tuner is the same physical tune: share it.
-            // A recording joining a viewer's lease upgrades the holder kind so the
-            // slot stops being evictable.
             if let Some(l) = inner
                 .leases
                 .values_mut()
@@ -293,16 +293,6 @@ impl TunerLeases {
                 l.holders += 1;
                 l.linger_until = None;
                 l.info.expires_at = None;
-                if req.holder_kind == HolderKind::Recording {
-                    l.info.holder_kind = HolderKind::Recording;
-                    if let Some(rid) = req.recording_id {
-                        l.info.recording_id = Some(rid);
-                        let _ = self.persist.send(Persist::Promoted {
-                            id: l.info.id,
-                            recording_id: rid,
-                        });
-                    }
-                }
                 Ok((l.info.clone(), l.flags.clone(), false))
             } else {
                 let in_use = |inner: &Inner| {
@@ -456,6 +446,34 @@ impl TunerLeases {
         released
     }
 
+    /// Makes a held slot a recording's, which no other recording can evict. False once the
+    /// slot has been given away.
+    pub fn promote(&self, id: Uuid, recording_id: Uuid) -> bool {
+        let mut inner = self.inner.lock().expect("lease registry not poisoned");
+        let Some(lease) = inner.leases.get_mut(&id) else {
+            return false;
+        };
+        lease.info.holder_kind = HolderKind::Recording;
+        lease.info.recording_id = Some(recording_id);
+        let _ = self.persist.send(Persist::Promoted { id, recording_id });
+        true
+    }
+
+    /// The recording is over and people are still watching: theirs again, and evictable.
+    pub fn hand_to_viewers(&self, id: Uuid) {
+        let mut inner = self.inner.lock().expect("lease registry not poisoned");
+        if let Some(lease) = inner.leases.get_mut(&id) {
+            lease.info.holder_kind = HolderKind::Viewer;
+            lease.info.recording_id = None;
+            let _ = self.persist.send(Persist::HandedToViewers(id));
+        }
+    }
+
+    pub fn info(&self, id: Uuid) -> Option<LeaseInfo> {
+        let inner = self.inner.lock().expect("lease registry not poisoned");
+        inner.leases.get(&id).map(|l| l.info.clone())
+    }
+
     pub fn heartbeat(&self, id: Uuid) {
         let _ = self.persist.send(Persist::Heartbeat(id));
     }
@@ -519,13 +537,15 @@ pub async fn reconcile_on_boot(
     }
 
     let known = kobbler_db::repositories::livetv_sessions::all_buffer_dirs(pool).await?;
+    let recordings = livetv_recordings::output_dirs(pool).await?;
     if let Ok(mut entries) = tokio::fs::read_dir(buffer_root).await {
         while let Ok(Some(entry)) = entries.next_entry().await {
             let path = entry.path();
             if !path.is_dir() {
                 continue;
             }
-            let keep = known.iter().any(|d| Path::new(d) == path);
+            let keep = known.iter().any(|d| Path::new(d) == path)
+                || belongs_to_a_recording(&recordings, &path);
             if !keep {
                 let _ = tokio::fs::remove_dir_all(&path).await;
                 report.removed_buffer_dirs += 1;
@@ -543,7 +563,18 @@ pub async fn reconcile_on_boot(
     Ok(report)
 }
 
-/// Buffer directories no session row and no live tune still references. `keep`
+/// By name as well as by path: a recording's own directory fills up before the row is
+/// pointed at it.
+fn belongs_to_a_recording(recordings: &[(Uuid, String)], dir: &Path) -> bool {
+    recordings.iter().any(|(id, output_dir)| {
+        Path::new(output_dir) == dir
+            || dir
+                .file_name()
+                .is_some_and(|n| n == id.to_string().as_str())
+    })
+}
+
+/// Buffer directories no session row, recording or live tune still references. `keep`
 /// covers the window between creating a buffer directory and inserting its
 /// session row.
 pub async fn sweep_orphan_buffers(
@@ -555,8 +586,7 @@ pub async fn sweep_orphan_buffers(
     else {
         return 0;
     };
-    let Ok(retained) = kobbler_db::repositories::livetv_sessions::recorded_buffer_dirs(pool).await
-    else {
+    let Ok(recordings) = livetv_recordings::output_dirs(pool).await else {
         return 0;
     };
     let mut removed = 0;
@@ -567,10 +597,8 @@ pub async fn sweep_orphan_buffers(
                 continue;
             }
             let referenced = keep.contains(&path)
-                || active
-                    .iter()
-                    .chain(retained.iter())
-                    .any(|d| Path::new(d) == path);
+                || active.iter().any(|d| Path::new(d) == path)
+                || belongs_to_a_recording(&recordings, &path);
             if !referenced {
                 let _ = tokio::fs::remove_dir_all(&path).await;
                 removed += 1;

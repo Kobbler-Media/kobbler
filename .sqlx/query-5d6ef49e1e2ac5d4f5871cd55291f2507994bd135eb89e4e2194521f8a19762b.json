@@ -1,6 +1,6 @@
 {
   "db_name": "PostgreSQL",
-  "query": "\n        SELECT id, channel_id, guide_id, series_rule_id, title, episode_number, episode_title,\n               episode_key, series_id, synopsis, scheduled_start, scheduled_end, actual_start,\n               actual_end, padding_before_secs, padding_after_secs, status, tuner_index,\n               output_dir, duration_seconds, video_codec, audio_codec, container, size_bytes,\n               episode_id, movie_id, match_attempted_at, moved_to_guide_id, image_url, error,\n               created_at, updated_at\n        FROM livetv_recordings\n        WHERE guide_id = $1 AND status NOT IN ('cancelled', 'moved')\n        ",
+  "query": "\n        SELECT id, channel_id, guide_id, series_rule_id, title, episode_number, episode_title,\n               episode_key, series_id, synopsis, scheduled_start, scheduled_end, actual_start,\n               actual_end, padding_before_secs, padding_after_secs, status, tuner_index,\n               output_dir, duration_seconds, video_codec, audio_codec, container, size_bytes,\n               episode_id, movie_id, match_attempted_at, moved_to_guide_id, image_url, error,\n               created_at, updated_at\n        FROM livetv_recordings\n        WHERE guide_id = $1 AND status NOT IN ('cancelled', 'moved')\n        ORDER BY status IN ('scheduled', 'recording') DESC, created_at DESC\n        LIMIT 1\n        ",
   "describe": {
     "columns": [
       {
@@ -396,5 +396,5 @@
       false
     ]
   },
-  "hash": "95f4a957ea485ee6cb9d702efa6dbc2e4557bbbc4d7c1045e17f53f86e7d21ec"
+  "hash": "5d6ef49e1e2ac5d4f5871cd55291f2507994bd135eb89e4e2194521f8a19762b"
 }

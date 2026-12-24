@@ -9,6 +9,7 @@ use time::OffsetDateTime;
 use tracing::warn;
 use uuid::Uuid;
 
+use kobbler_app::live_sessions::livetv_recording;
 use kobbler_app::request_auth::AuthUser;
 use kobbler_app::state::AppState;
 use kobbler_db::repositories::{livetv_channels, livetv_guide, livetv_recordings, livetv_tuners};
@@ -523,17 +524,7 @@ pub async fn delete_tuner(
             return Err(AppError::Conflict(detail));
         }
         for row in &doomed {
-            livetv_recordings::cancel(&state.pool, row.id).await?;
-            // A promoted live buffer is a session directory the sweeper owns; only
-            // a scheduled capture's own directory is ours to remove.
-            if let Some(dir) = row.output_dir.as_deref()
-                && std::path::Path::new(dir)
-                    .file_name()
-                    .is_some_and(|n| n == row.id.to_string().as_str())
-            {
-                let _ = tokio::fs::remove_dir_all(dir).await;
-            }
-            livetv_recordings::delete(&state.pool, row.id).await?;
+            livetv_recording::delete(&state, row.id, row.output_dir.as_deref()).await?;
         }
     }
 

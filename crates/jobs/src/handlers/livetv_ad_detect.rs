@@ -65,13 +65,9 @@ impl LivetvAdDetectHandler {
 /// Teletext is metered per capture part while the recording is being written,
 /// so the sidecars have to be laid end to end on the recording's own timeline.
 async fn teletext_counts(dir: &Path) -> Vec<teletext::UnitCount> {
-    let mut parts = recorder::part_dirs(dir).await;
-    if parts.is_empty() {
-        parts.push(dir.to_path_buf());
-    }
     let mut out: Vec<teletext::UnitCount> = Vec::new();
     let mut offset = 0u32;
-    for part in parts {
+    for part in recorder::part_dirs(dir).await {
         let Ok(raw) = tokio::fs::read_to_string(part.join("stream.m3u8")).await else {
             continue;
         };

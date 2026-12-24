@@ -13,12 +13,11 @@ use uuid::Uuid;
 
 use kobbler_app::live_sessions::livetv as live_session;
 use kobbler_app::live_sessions::livetv::SessionError;
+use kobbler_app::live_sessions::livetv_recording;
 use kobbler_app::request_auth::{AuthUser, PlaybackAuth};
 use kobbler_app::state::AppState;
 use kobbler_core::events::LibraryEvent;
-use kobbler_db::repositories::{
-    livetv_channels, livetv_guide, livetv_recordings, livetv_sessions, livetv_tuners,
-};
+use kobbler_db::repositories::{livetv_channels, livetv_guide, livetv_tuners};
 use kobbler_livetv::livetv::tuner_lease::LeaseInfo;
 use kobbler_media::streaming::decision::ClientCapabilities;
 
@@ -89,6 +88,10 @@ pub struct LiveSessionResponse {
     tuner_count: u32,
     now: Option<GuideEntryResponse>,
     next: Option<GuideEntryResponse>,
+    /// The recording this channel is getting, whoever started it.
+    recording_id: Option<Uuid>,
+    #[serde(with = "time::serde::rfc3339::option")]
+    recording_scheduled_end: Option<OffsetDateTime>,
 }
 
 // =============================================================================
@@ -134,6 +137,7 @@ async fn session_response(
         "/api/v1/admin/livetv/sessions/{}/thumbnails.vtt",
         result.session_id
     ));
+    let recording = livetv_recording::running(state, result.channel_id).await?;
     Ok(LiveSessionResponse {
         session_id: result.session_id,
         channel_id: result.channel_id,
@@ -159,6 +163,8 @@ async fn session_response(
         next: next
             .as_ref()
             .map(|g| guide_entry_response(g, &art, now_ts, 0, None)),
+        recording_id: recording.as_ref().map(|r| r.id),
+        recording_scheduled_end: recording.map(|r| r.scheduled_end),
     })
 }
 
@@ -309,18 +315,18 @@ pub async fn buffer_status(
     tune_still_alive(&state, &sid)?;
     let key = live_session::tune_for_session(&state, &sid)
         .ok_or_else(|| AppError::NotFound("Session not found".to_string()))?;
-    let (dir, start, evicted, preempted_by, recording_id, tune_error) = {
+    let (channel_id, dir, start, evicted, preempted_by, tune_error) = {
         let tune = state
             .livetv
             .tunes
             .get(&key)
             .ok_or_else(|| AppError::NotFound("Session not found".to_string()))?;
         (
+            tune.channel_id,
             tune.buffer_dir.clone(),
             tune.started_at,
             tune.lease.is_evicted(),
             tune.lease.flags.preempted_by(),
-            tune.recording_id,
             tune.health.failure(),
         )
     };
@@ -333,6 +339,12 @@ pub async fn buffer_status(
         .map(|(_, s)| s)
         .unwrap_or_default();
     let end = start + time::Duration::seconds_f64(status.duration_seconds);
+    let recording = livetv_recording::running(&state, channel_id).await?;
+    let recording_scheduled_end = recording.as_ref().and_then(|r| {
+        r.scheduled_end
+            .format(&time::format_description::well_known::Rfc3339)
+            .ok()
+    });
 
     Ok(Json(json!({
         "start_time": start.format(&time::format_description::well_known::Rfc3339).unwrap_or_default(),
@@ -342,7 +354,8 @@ pub async fn buffer_status(
         "retained_seconds": status.retained_seconds,
         "cap_seconds": cap_seconds,
         "segments": status.segments,
-        "recording_id": recording_id,
+        "recording_id": recording.map(|r| r.id),
+        "recording_scheduled_end": recording_scheduled_end,
         // A scheduled recording on another channel takes the tuner: keep serving
         // the buffer, but jump-to-live is gone until a slot frees up.
         "preempted": evicted,
@@ -562,87 +575,15 @@ pub async fn record_session(
         ));
     }
 
-    let session = livetv_sessions::get_by_session_id(&state.pool, &sid)
-        .await?
-        .ok_or_else(|| AppError::NotFound("Session not found".to_string()))?;
-    if let Some(existing) = session.recording_id {
-        let row = livetv_recordings::get_by_id(&state.pool, existing)
-            .await?
-            .ok_or_else(|| AppError::NotFound("Recording not found".to_string()))?;
-        let mut ctx = context_for(&state, &row).await?;
-        ctx.seconds_on_disk = buffer_seconds(&state, &sid).await;
-        return Ok(Json(recording_response(row, ctx)));
-    }
-
-    let now = OffsetDateTime::now_utc();
-    // Retroactive: the buffer already runs back to tune-in, so that is the start.
-    let scheduled_start = live_session::buffer_start_of(&state, &sid).unwrap_or(session.started_at);
-    // A guide entry that has already finished is a stale reference, not a request. The
-    // player reads the session's `now` once at tune-in and keeps sending it, so forty
-    // minutes into a watch this named a programme that was over — titling the recording
-    // wrongly and, through `scheduled_end` below, ending it before it started. Resolve
-    // what is actually on instead.
-    let requested = match input.guide_id {
-        Some(id) => livetv_guide::get_by_id(&state.pool, id).await?,
-        None => None,
-    };
-    let guide = match requested {
-        Some(g) if g.end_time > now => Some(g),
-        _ => {
-            livetv_guide::now_and_next(&state.pool, session.channel_id, now)
-                .await?
-                .0
-        }
-    };
-
-    let runtime = state.runtime_config.get().await;
-    let cap = time::Duration::hours(runtime.livetv_buffer_cap_hours.clamp(1, 24));
-    let title = guide
-        .as_ref()
-        .map(|g| g.title.clone())
-        .unwrap_or_else(|| "Live TV".to_string());
-    let scheduled_end = match (input.mode.as_str(), guide.as_ref()) {
-        ("programme", Some(g)) => g.end_time,
-        _ => now + cap,
-    };
-
-    let row = livetv_recordings::create(
-        &state.pool,
-        livetv_recordings::CreateRecording {
-            channel_id: session.channel_id,
-            guide_id: guide.as_ref().map(|g| g.id),
-            series_rule_id: None,
-            title,
-            episode_number: guide.as_ref().and_then(|g| g.episode_number.clone()),
-            episode_title: guide.as_ref().and_then(|g| g.episode_title.clone()),
-            episode_key: guide.as_ref().and_then(|g| g.episode_key.clone()),
-            series_id: guide.as_ref().and_then(|g| g.series_id.clone()),
-            synopsis: guide.as_ref().and_then(|g| g.synopsis.clone()),
-            scheduled_start,
-            scheduled_end,
-            actual_start: Some(scheduled_start),
-            status: "recording".to_string(),
-            output_dir: Some(session.buffer_dir.clone()),
-            container: Some("hls".to_string()),
-            video_codec: Some("h264".to_string()),
-            audio_codec: Some("aac".to_string()),
-            padding_before_secs: 0,
-            padding_after_secs: 0,
-            image_url: guide
-                .as_ref()
-                .and_then(|g| g.image_url.clone().or_else(|| g.poster_url.clone())),
+    let row = livetv_recording::record(
+        &state,
+        livetv_recording::RecordRequest {
+            session_id: sid.clone(),
+            guide_id: input.guide_id,
+            programme: input.mode == "programme",
         },
     )
     .await?;
-
-    live_session::promote_to_recording(&state, &sid, row.id).await?;
-
-    let _ = state
-        .library_events
-        .send(LibraryEvent::LivetvRecordingUpdated {
-            recording_id: row.id,
-            status: row.status.clone(),
-        });
 
     let mut ctx = context_for(&state, &row).await?;
     ctx.seconds_on_disk = buffer_seconds(&state, &sid).await;

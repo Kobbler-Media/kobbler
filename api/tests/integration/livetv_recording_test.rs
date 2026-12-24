@@ -1194,6 +1194,15 @@ async fn re_expanding_after_a_guide_refresh_does_not_double_book() {
     assert_eq!(first.scheduled, 1);
     let second = series_rules::expand_all(&server.pool).await.unwrap();
     assert_eq!(second.scheduled, 0, "the key is already claimed");
+    for ended in ["completed", "failed"] {
+        sqlx::query("UPDATE livetv_recordings SET status = $1")
+            .bind(ended)
+            .execute(&server.pool)
+            .await
+            .unwrap();
+        let again = series_rules::expand_all(&server.pool).await.unwrap();
+        assert_eq!(again.scheduled, 0, "a {ended} airing was booked again");
+    }
 
     let (rows, total) = livetv_recordings::list_filtered(
         &server.pool,

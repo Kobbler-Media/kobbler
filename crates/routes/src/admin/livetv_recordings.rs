@@ -10,6 +10,7 @@ use std::collections::HashMap;
 use time::OffsetDateTime;
 use uuid::Uuid;
 
+use kobbler_app::live_sessions::livetv_recording;
 use kobbler_app::request_auth::AuthUser;
 use kobbler_app::state::AppState;
 use kobbler_core::events::LibraryEvent;
@@ -418,7 +419,7 @@ pub async fn stop_recording(
 ) -> Result<impl IntoResponse, AppError> {
     require_contributor(&user)?;
     let row = load(&state, id).await?;
-    livetv_recordings::cancel(&state.pool, row.id).await?;
+    livetv_recording::stop(&state, row.id).await?;
     let row = load(&state, id).await?;
     let _ = state
         .library_events
@@ -441,17 +442,7 @@ pub async fn delete_recording(
     if row.status != "scheduled" {
         require_admin(&user)?;
     }
-    livetv_recordings::cancel(&state.pool, row.id).await?;
-    // A promoted live buffer is a session directory the sweeper owns; only a
-    // scheduled capture's own directory is ours to remove.
-    if let Some(dir) = row.output_dir.as_deref()
-        && std::path::Path::new(dir)
-            .file_name()
-            .is_some_and(|n| n == row.id.to_string().as_str())
-    {
-        let _ = tokio::fs::remove_dir_all(dir).await;
-    }
-    livetv_recordings::delete(&state.pool, row.id).await?;
+    livetv_recording::delete(&state, row.id, row.output_dir.as_deref()).await?;
     let _ = state
         .library_events
         .send(LibraryEvent::LivetvRecordingUpdated {

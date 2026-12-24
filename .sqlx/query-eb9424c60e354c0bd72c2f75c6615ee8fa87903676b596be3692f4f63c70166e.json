@@ -1,0 +1,14 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "UPDATE livetv_tuner_leases SET holder_kind = 'viewer', recording_id = NULL WHERE id = $1",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Uuid"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "eb9424c60e354c0bd72c2f75c6615ee8fa87903676b596be3692f4f63c70166e"
+}

@@ -276,6 +276,8 @@ pub struct PlaylistStatus {
     pub parts: usize,
 }
 
+/// In capture order. A live buffer that became the recording is flat, and anything captured
+/// after a restart sits in parts inside it.
 pub async fn part_dirs(dir: &Path) -> Vec<PathBuf> {
     let mut parts: Vec<PathBuf> = Vec::new();
     if let Ok(mut entries) = tokio::fs::read_dir(dir).await {
@@ -287,6 +289,9 @@ pub async fn part_dirs(dir: &Path) -> Vec<PathBuf> {
         }
     }
     parts.sort();
+    if dir.join("stream.m3u8").exists() {
+        parts.insert(0, dir.to_path_buf());
+    }
     parts
 }
 
@@ -321,17 +326,13 @@ pub fn parse_part(raw: &str) -> (Vec<(f64, String)>, Option<String>) {
 
 /// Stitch every captured part into one playlist. A resume is a new part with its
 /// own `init.mp4`, which is exactly what `EXT-X-DISCONTINUITY` plus a fresh
-/// `EXT-X-MAP` describes; a promoted live buffer has no parts at all and is read
-/// as a single flat one.
+/// `EXT-X-MAP` describes.
 pub async fn read_playlist(
     dir: &Path,
     finished: bool,
     uri_prefix: &str,
 ) -> Option<(String, PlaylistStatus)> {
-    let mut parts = part_dirs(dir).await;
-    if parts.is_empty() && dir.join("stream.m3u8").exists() {
-        parts.push(dir.to_path_buf());
-    }
+    let parts = part_dirs(dir).await;
     if parts.is_empty() {
         return None;
     }
@@ -388,6 +389,46 @@ pub async fn read_playlist(
         out.push("#EXT-X-ENDLIST".to_string());
     }
     Some((out.join("\n") + "\n", status))
+}
+
+#[derive(Debug, Default)]
+pub struct Cut {
+    pub duration_seconds: f64,
+    pub size_bytes: u64,
+}
+
+/// Gives a recording its own copy of a live buffer as it stands, so the buffer can go on
+/// growing, be reaped or be deleted without touching it. The segments are hard links.
+pub async fn cut_from_buffer(buffer: &Path, dest: &Path) -> std::io::Result<Cut> {
+    let (buffer, dest) = (buffer.to_path_buf(), dest.to_path_buf());
+    tokio::task::spawn_blocking(move || {
+        std::fs::create_dir_all(&dest)?;
+        let playlist = match std::fs::read_to_string(buffer.join("stream.m3u8")) {
+            Ok(raw) => raw,
+            Err(e) if e.kind() == std::io::ErrorKind::NotFound => return Ok(Cut::default()),
+            Err(e) => return Err(e),
+        };
+        let (entries, init) = parse_part(&playlist);
+        let mut cut = Cut::default();
+        // Not a link: a segmenter that restarts writes over this file in place.
+        if let Some(init) = init {
+            cut.size_bytes += std::fs::copy(buffer.join(&init), dest.join(&init))?;
+        }
+        for (secs, file) in entries {
+            let from = buffer.join(&file);
+            let Ok(meta) = from.metadata() else {
+                continue;
+            };
+            let to = dest.join(&file);
+            std::fs::hard_link(&from, &to).or_else(|_| std::fs::copy(&from, &to).map(|_| ()))?;
+            cut.duration_seconds += secs;
+            cut.size_bytes += meta.len();
+        }
+        std::fs::write(dest.join("stream.m3u8"), playlist)?;
+        Ok(cut)
+    })
+    .await
+    .map_err(std::io::Error::other)?
 }
 
 pub async fn dir_size(dir: &Path) -> u64 {
