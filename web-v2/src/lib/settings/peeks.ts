@@ -10,12 +10,13 @@ import { listNotificationAgents } from '#lib/api/notifications.js';
 import { getIngestTokens } from '#lib/api/ops.js';
 import { getPlexStatus } from '#lib/api/plex.js';
 import { getSubtitleProviders, getVideoMetadataProviders } from '#lib/api/providers.js';
-import type { SystemConfig } from '#lib/api/settings.js';
+import { getMetadataProviders, type SystemConfig } from '#lib/api/settings.js';
 import { getUsers } from '#lib/api/users.js';
 import { route } from '#lib/shell/link.js';
 import { deviceTitle, lastSyncLabel } from './devices/devices.js';
 import { fileCounts } from './roots/roots.js';
 import { counted, someOf } from './count.js';
+import { anyOffered } from './inUse.js';
 
 export interface PeekLink {
 	label: string;
@@ -44,8 +45,12 @@ export const PEEKS: Record<string, () => Promise<Peek>> = {
 		};
 	},
 	metadata: async () => {
-		const on = (await getVideoMetadataProviders()).filter((p) => p.enabled);
-		return text(someOf(on.map((p) => p.display_name)));
+		const lists = await Promise.all([
+			anyOffered('movies', 'tv', 'sports') ? getVideoMetadataProviders() : [],
+			anyOffered('books', 'audiobooks') ? getMetadataProviders() : []
+		]);
+		const on = lists.flat().filter((p) => p.enabled);
+		return text(someOf(on.map((p) => p.display_name)) || 'No sources turned on');
 	},
 	subtitles: async () => {
 		const on = (await getSubtitleProviders()).filter((p) => p.enabled);
@@ -86,7 +91,7 @@ export const GROUP_STATE: Record<string, (c: SystemConfig) => string | Promise<s
 	playback: (c) => `Cache up to ${formatBytes(c.debrid_cache_max_bytes)}`,
 	devices: async () => (await PEEKS.devices()).text,
 	downloads: (c) => (c.kobload_base_url ? 'Kobload connected' : 'Kobload not set up'),
-	livetv: async () => (await PEEKS.tuners()).text,
+	livetv: async () => (await (anyOffered('livetv') ? PEEKS.tuners() : PEEKS.iptvSources())).text,
 	search: (c) => `Assistant ${onOff(c.chat_enabled)}`,
 	audio: (c) => `Read aloud ${onOff(c.tts_enabled)}`,
 	notifications: async () => (await PEEKS.agents()).text,
