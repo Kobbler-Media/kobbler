@@ -1,0 +1,23 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT u.url AS \"url!\" FROM (\n               SELECT image_url AS url, 0 AS rank FROM livetv_guide\n               WHERE image_url IS NOT NULL AND end_time > NOW()\n               UNION\n               SELECT image_url, 1 FROM programme_titles WHERE image_url IS NOT NULL\n           ) u\n           LEFT JOIN art_tints t ON t.url = u.url\n           WHERE t.url IS NULL OR (t.hue IS NULL AND t.measured_at < NOW() - INTERVAL '7 days')\n           GROUP BY u.url\n           ORDER BY MIN(u.rank), u.url\n           LIMIT $1",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "url!",
+        "type_info": "Text",
+        "origin": "Expression"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Int8"
+      ]
+    },
+    "nullable": [
+      null
+    ]
+  },
+  "hash": "492dc17cedaf96c5eaa0a612031c992f7db9edf2e1bf3d436e6a2674f5e0cab0"
+}

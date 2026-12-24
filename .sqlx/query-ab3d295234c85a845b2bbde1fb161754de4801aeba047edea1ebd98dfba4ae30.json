@@ -1,0 +1,21 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT title AS \"title!\" FROM livetv_guide WHERE end_time > NOW()\n           UNION\n           SELECT title FROM iptv_epg WHERE stop_time > NOW() AND title IS NOT NULL",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "title!",
+        "type_info": "Text",
+        "origin": "Expression"
+      }
+    ],
+    "parameters": {
+      "Left": []
+    },
+    "nullable": [
+      null
+    ]
+  },
+  "hash": "ab3d295234c85a845b2bbde1fb161754de4801aeba047edea1ebd98dfba4ae30"
+}

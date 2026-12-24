@@ -1,0 +1,52 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT title_key, media_type AS \"media_type!\", tmdb_id AS \"tmdb_id!\"\n           FROM programme_titles\n           WHERE tmdb_id IS NOT NULL\n             AND (art_checked_at IS NULL OR art_checked_at < NOW() - INTERVAL '30 days')\n           ORDER BY art_checked_at NULLS FIRST, popularity DESC\n           LIMIT $1",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "title_key",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "programme_titles",
+            "name": "title_key"
+          }
+        }
+      },
+      {
+        "ordinal": 1,
+        "name": "media_type!",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "programme_titles",
+            "name": "media_type"
+          }
+        }
+      },
+      {
+        "ordinal": 2,
+        "name": "tmdb_id!",
+        "type_info": "Int4",
+        "origin": {
+          "Table": {
+            "table": "programme_titles",
+            "name": "tmdb_id"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Int8"
+      ]
+    },
+    "nullable": [
+      false,
+      true,
+      true
+    ]
+  },
+  "hash": "2eb94ac75046a24b656797b8d92d50414392fbd485b59e72af20fbeb5a6f2b5d"
+}

@@ -152,6 +152,7 @@ mod library_bulk_delete_test;
 mod library_test;
 mod list_watched_test;
 mod listed_length_wire_test;
+mod live_guide_test;
 mod livetv_play_test;
 mod livetv_recording_test;
 mod livetv_stacking_test;

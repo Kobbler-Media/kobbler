@@ -23,7 +23,8 @@ use kobbler_db::repositories::{
 use kobbler_livetv::livetv::{affinity, series_rules};
 
 use super::livetv::{
-    AppError, StackedQuery, channel_response, guide_entry_response, now_next_map, stacks_for,
+    AppError, StackedQuery, channel_response, guide_art, guide_entry_response, now_next_map,
+    stacks_for,
 };
 
 // =============================================================================
@@ -148,6 +149,11 @@ pub async fn on_now(
 
     let channel_ids: Vec<Uuid> = channels.iter().map(|c| c.id).collect();
     let map = now_next_map(&state, &channel_ids, now).await?;
+    let art = guide_art(
+        &state,
+        map.values().flat_map(|(a, b)| a.iter().chain(b)).collect(),
+    )
+    .await?;
     let live: Vec<(&livetv_channels::ChannelRow, livetv_guide::GuideRow)> = channels
         .iter()
         .filter_map(|c| {
@@ -223,7 +229,8 @@ pub async fn on_now(
                 confidence: Option<f64>| OnNowItem {
         channel: serde_json::to_value(channel_response(channel, 0).stacked(&stacks))
             .unwrap_or(json!({})),
-        guide: serde_json::to_value(guide_entry_response(entry, now, 0, None)).unwrap_or(json!({})),
+        guide: serde_json::to_value(guide_entry_response(entry, &art, now, 0, None))
+            .unwrap_or(json!({})),
         minutes_left: (entry.start_time <= now)
             .then(|| (entry.end_time - now).whole_minutes().max(0)),
         starts_in_minutes: (entry.start_time > now)
@@ -580,12 +587,17 @@ async fn clash_notice(
         format!("you have watched {finished} of the last {}", recent.len())
     };
 
+    let art = guide_art(
+        state,
+        std::iter::once(entry).chain(&alternative_entry).collect(),
+    )
+    .await?;
     Ok(Some(json!({
-        "guide": guide_entry_response(entry, now, 0, None),
+        "guide": guide_entry_response(entry, &art, now, 0, None),
         "reason": format!("every tuner is busy and {evidence}"),
         "alternative": alternative_entry
             .as_ref()
-            .map(|e| guide_entry_response(e, now, 0, None)),
+            .map(|e| guide_entry_response(e, &art, now, 0, None)),
     })))
 }
 

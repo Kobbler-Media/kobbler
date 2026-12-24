@@ -1,0 +1,18 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "\n        INSERT INTO programme_titles (title_key, media_type, tmdb_id, popularity, title)\n        SELECT * FROM UNNEST($1::text[], $2::text[], $3::int[], $4::real[], $5::text[])\n        ON CONFLICT (title_key) DO UPDATE SET\n            media_type = EXCLUDED.media_type,\n            tmdb_id = EXCLUDED.tmdb_id,\n            popularity = EXCLUDED.popularity,\n            title = EXCLUDED.title,\n            image_url = CASE WHEN (programme_titles.media_type, programme_titles.tmdb_id)\n                IS NOT DISTINCT FROM (EXCLUDED.media_type, EXCLUDED.tmdb_id)\n                THEN programme_titles.image_url END,\n            poster_url = CASE WHEN (programme_titles.media_type, programme_titles.tmdb_id)\n                IS NOT DISTINCT FROM (EXCLUDED.media_type, EXCLUDED.tmdb_id)\n                THEN programme_titles.poster_url END,\n            art_checked_at = CASE WHEN (programme_titles.media_type, programme_titles.tmdb_id)\n                IS NOT DISTINCT FROM (EXCLUDED.media_type, EXCLUDED.tmdb_id)\n                THEN programme_titles.art_checked_at END,\n            genres = CASE WHEN (programme_titles.media_type, programme_titles.tmdb_id)\n                IS NOT DISTINCT FROM (EXCLUDED.media_type, EXCLUDED.tmdb_id)\n                THEN programme_titles.genres ELSE '{}' END\n        ",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "TextArray",
+        "TextArray",
+        "Int4Array",
+        "Float4Array",
+        "TextArray"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "df332b2cd1a5a453a3fd894d8c9c073e5ce0d49e3630a6f47f75eae6bb3b6f56"
+}

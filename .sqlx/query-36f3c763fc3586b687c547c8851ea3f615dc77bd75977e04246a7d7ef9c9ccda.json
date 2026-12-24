@@ -1,0 +1,15 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "UPDATE iptv_channels c SET kind = u.kind\n         FROM UNNEST($1::uuid[], $2::text[]) AS u(id, kind) WHERE c.id = u.id",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "UuidArray",
+        "TextArray"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "36f3c763fc3586b687c547c8851ea3f615dc77bd75977e04246a7d7ef9c9ccda"
+}

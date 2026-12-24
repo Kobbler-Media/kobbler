@@ -14,6 +14,7 @@ use kobbler_app::state::AppState;
 use kobbler_db::repositories::{livetv_channels, livetv_guide, livetv_recordings, livetv_tuners};
 use kobbler_livetv::livetv::stacking::Stacks;
 use kobbler_livetv::livetv::{classify, hdhomerun};
+use kobbler_metadata::programme_art::{ArtIndex, TintResponse, TmdbRef};
 
 pub enum AppError {
     Unauthorized,
@@ -152,6 +153,8 @@ pub struct GuideEntryResponse {
     genres: Vec<String>,
     image_url: Option<String>,
     poster_url: Option<String>,
+    tint: Option<TintResponse>,
+    tmdb: Option<TmdbRef>,
     is_first: bool,
     episode_key: Option<String>,
     episode_key_kind: Option<String>,
@@ -269,8 +272,20 @@ pub(crate) async fn stacks_for(
     Ok(state.livetv.stacks.get(&state.pool).await?)
 }
 
+pub(crate) async fn guide_art(
+    state: &AppState,
+    rows: Vec<&livetv_guide::GuideRow>,
+) -> Result<ArtIndex, AppError> {
+    let wanted = rows
+        .into_iter()
+        .map(|r| (r.title.as_str(), r.image_url.as_deref()))
+        .collect();
+    Ok(ArtIndex::load(&state.pool, wanted).await?)
+}
+
 pub(crate) fn guide_entry_response(
     row: &livetv_guide::GuideRow,
+    art: &ArtIndex,
     now: OffsetDateTime,
     repeat_count: i64,
     recording: Option<RecordingRef>,
@@ -283,6 +298,7 @@ pub(crate) fn guide_entry_response(
     } else {
         0.0
     };
+    let art = art.of(&row.title, row.image_url.as_deref());
     GuideEntryResponse {
         id: row.id,
         channel_id: row.channel_id,
@@ -294,9 +310,15 @@ pub(crate) fn guide_entry_response(
         synopsis: row.synopsis.clone(),
         original_airdate: row.original_airdate,
         series_id: row.series_id.clone(),
-        genres: row.genres.clone(),
-        image_url: row.image_url.clone(),
-        poster_url: row.poster_url.clone(),
+        genres: if row.genres.is_empty() {
+            art.genres
+        } else {
+            row.genres.clone()
+        },
+        image_url: art.image_url,
+        poster_url: row.poster_url.clone().or(art.poster_url),
+        tint: art.tint,
+        tmdb: art.tmdb,
         is_first: row.is_first,
         episode_key: row.episode_key.clone(),
         episode_key_kind: row.episode_key_kind.clone(),
@@ -698,6 +720,14 @@ pub async fn list_channels(
         let ids: Vec<Uuid> = items.iter().map(|c| c.id).collect();
         let now = OffsetDateTime::now_utc();
         let by_channel = now_next_map(&state, &ids, now).await?;
+        let art = guide_art(
+            &state,
+            by_channel
+                .values()
+                .flat_map(|(a, b)| a.iter().chain(b))
+                .collect(),
+        )
+        .await?;
         for (item, row) in items.iter_mut().zip(rows.iter()) {
             let Some((current, next)) = by_channel.get(&item.id) else {
                 continue;
@@ -709,8 +739,10 @@ pub async fn list_channels(
                     .map(|e| (e.end_time - now).whole_minutes().max(0)),
                 now: current
                     .as_ref()
-                    .map(|e| guide_entry_response(e, now, 0, None)),
-                next: next.as_ref().map(|e| guide_entry_response(e, now, 0, None)),
+                    .map(|e| guide_entry_response(e, &art, now, 0, None)),
+                next: next
+                    .as_ref()
+                    .map(|e| guide_entry_response(e, &art, now, 0, None)),
             }));
         }
     }
@@ -972,6 +1004,7 @@ pub async fn get_guide(
 
     let repeats = repeat_counts(&entries);
     let recordings = recording_refs(&state, &entries).await?;
+    let art = guide_art(&state, entries.iter().collect()).await?;
 
     let mut by_channel: HashMap<Uuid, Vec<GuideEntryResponse>> = HashMap::new();
     let mut counts: HashMap<Uuid, i64> = HashMap::new();
@@ -991,6 +1024,7 @@ pub async fn get_guide(
             .or_default()
             .push(guide_entry_response(
                 row,
+                &art,
                 now,
                 repeat.max(0),
                 recordings.get(&row.id).map(|r| RecordingRef {
@@ -1149,6 +1183,11 @@ pub async fn get_guide_now(
     let now = OffsetDateTime::now_utc();
     let ids: Vec<Uuid> = channels.iter().map(|c| c.id).collect();
     let map = now_next_map(&state, &ids, now).await?;
+    let art = guide_art(
+        &state,
+        map.values().flat_map(|(a, b)| a.iter().chain(b)).collect(),
+    )
+    .await?;
 
     let items: Vec<GuideNowResponse> = channels
         .iter()
@@ -1161,8 +1200,10 @@ pub async fn get_guide_now(
                     .map(|e| (e.end_time - now).whole_minutes().max(0)),
                 now: current
                     .as_ref()
-                    .map(|e| guide_entry_response(e, now, 0, None)),
-                next: next.as_ref().map(|e| guide_entry_response(e, now, 0, None)),
+                    .map(|e| guide_entry_response(e, &art, now, 0, None)),
+                next: next
+                    .as_ref()
+                    .map(|e| guide_entry_response(e, &art, now, 0, None)),
             }
         })
         .collect();
@@ -1202,8 +1243,10 @@ pub async fn get_guide_entry(
         None => 0,
     };
 
+    let art = guide_art(&state, vec![&row]).await?;
     Ok(Json(guide_entry_response(
         &row,
+        &art,
         now,
         repeat,
         recordings.get(&row.id).map(|r| RecordingRef {

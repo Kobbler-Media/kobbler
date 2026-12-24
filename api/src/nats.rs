@@ -72,6 +72,7 @@ use kobbler_jobs::handlers::keyframe_backfill::KeyframeBackfillHandler;
 use kobbler_jobs::handlers::kindle_delivery::KindleDeliveryHandler;
 use kobbler_jobs::handlers::kobload_ingest::KobloadIngestHandler;
 use kobbler_jobs::handlers::library_verify::LibraryVerifyHandler;
+use kobbler_jobs::handlers::live_guide_art::LiveGuideArtHandler;
 use kobbler_jobs::handlers::livetv_ad_detect::LivetvAdDetectHandler;
 use kobbler_jobs::handlers::livetv_affinity::LivetvAffinityHandler;
 use kobbler_jobs::handlers::livetv_guide_sync::LivetvGuideSyncHandler;
@@ -462,6 +463,7 @@ pub async fn start_nats_worker(
         runtime_config.clone(),
         storage_root.clone(),
     )));
+    worker.register_handler(HandlerAdapter::new(LiveGuideArtHandler::new(pool.clone())));
     worker.register_handler(HandlerAdapter::new(
         kobbler_jobs::handlers::tmdb_titles_sync::TmdbTitlesSyncHandler::new(
             pool.clone(),
@@ -1419,6 +1421,16 @@ pub async fn start_scheduler(nats: NatsClient, shutdown_rx: watch::Receiver<bool
         "livetv_recording_scheduler",
         std::time::Duration::from_secs(60),
     ));
+    // Hourly, a little after start-up: each run takes the next batch until all are done.
+    scheduler.register(
+        ScheduledJob::new(
+            "live-guide-art",
+            "kobbler",
+            "live_guide_art",
+            std::time::Duration::from_secs(3600),
+        )
+        .run_immediately(),
+    );
     // Watch history rolls up on a schedule (Decision 14): the surfaces read the
     // affinity table, never the raw events.
     scheduler.register(ScheduledJob::new(

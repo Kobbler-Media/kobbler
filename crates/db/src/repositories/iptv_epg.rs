@@ -284,3 +284,49 @@ where
 
     Ok(count)
 }
+
+#[derive(Debug, sqlx::FromRow)]
+pub struct UpcomingRow {
+    pub id: Uuid,
+    pub channel_id: Uuid,
+    pub channel_name: String,
+    pub has_icon: bool,
+    pub title: String,
+    pub description: Option<String>,
+    pub start_time: OffsetDateTime,
+    pub stop_time: OffsetDateTime,
+}
+
+/// Programmes on now or before `to` whose title is like any of `patterns`, soonest first,
+/// a favourite channel ahead of the rest showing the same thing.
+pub async fn upcoming_like(
+    pool: &sqlx::PgPool,
+    user_id: Uuid,
+    patterns: &[String],
+    now: OffsetDateTime,
+    to: OffsetDateTime,
+    languages: Option<&[String]>,
+) -> Result<Vec<UpcomingRow>> {
+    Ok(sqlx::query_as!(
+        UpcomingRow,
+        r#"
+        SELECT e.id, e.channel_id, c.name AS channel_name,
+               c.icon_url IS NOT NULL AS "has_icon!", e.title AS "title!", e.description,
+               e.start_time, e.stop_time
+        FROM iptv_epg e
+        JOIN iptv_channels c ON c.id = e.channel_id AND c.enabled
+        LEFT JOIN iptv_favourites f ON f.channel_id = c.id AND f.user_id = $1
+        WHERE e.stop_time > $3 AND e.start_time < $4 AND e.title ILIKE ANY($2)
+          AND ($5::text[] IS NULL OR c.language IS NULL OR c.language = ANY($5))
+        ORDER BY GREATEST(e.start_time, $3), f.channel_id IS NULL, c.display_order, c.name
+        LIMIT 5000
+        "#,
+        user_id,
+        patterns,
+        now,
+        to,
+        languages,
+    )
+    .fetch_all(pool)
+    .await?)
+}

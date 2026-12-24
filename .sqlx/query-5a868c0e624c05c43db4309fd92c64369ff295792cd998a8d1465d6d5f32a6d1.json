@@ -1,0 +1,111 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "\n        SELECT e.id, e.channel_id, c.name AS channel_name,\n               c.icon_url IS NOT NULL AS \"has_icon!\", e.title AS \"title!\", e.description,\n               e.start_time, e.stop_time\n        FROM iptv_epg e\n        JOIN iptv_channels c ON c.id = e.channel_id AND c.enabled\n        LEFT JOIN iptv_favourites f ON f.channel_id = c.id AND f.user_id = $1\n        WHERE e.stop_time > $3 AND e.start_time < $4 AND e.title ILIKE ANY($2)\n          AND ($5::text[] IS NULL OR c.language IS NULL OR c.language = ANY($5))\n        ORDER BY GREATEST(e.start_time, $3), f.channel_id IS NULL, c.display_order, c.name\n        LIMIT 5000\n        ",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "id",
+        "type_info": "Uuid",
+        "origin": {
+          "Table": {
+            "table": "iptv_epg",
+            "name": "id"
+          }
+        }
+      },
+      {
+        "ordinal": 1,
+        "name": "channel_id",
+        "type_info": "Uuid",
+        "origin": {
+          "Table": {
+            "table": "iptv_epg",
+            "name": "channel_id"
+          }
+        }
+      },
+      {
+        "ordinal": 2,
+        "name": "channel_name",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "iptv_channels",
+            "name": "name"
+          }
+        }
+      },
+      {
+        "ordinal": 3,
+        "name": "has_icon!",
+        "type_info": "Bool",
+        "origin": "Expression"
+      },
+      {
+        "ordinal": 4,
+        "name": "title!",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "iptv_epg",
+            "name": "title"
+          }
+        }
+      },
+      {
+        "ordinal": 5,
+        "name": "description",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "iptv_epg",
+            "name": "description"
+          }
+        }
+      },
+      {
+        "ordinal": 6,
+        "name": "start_time",
+        "type_info": "Timestamptz",
+        "origin": {
+          "Table": {
+            "table": "iptv_epg",
+            "name": "start_time"
+          }
+        }
+      },
+      {
+        "ordinal": 7,
+        "name": "stop_time",
+        "type_info": "Timestamptz",
+        "origin": {
+          "Table": {
+            "table": "iptv_epg",
+            "name": "stop_time"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "TextArray",
+        "Timestamptz",
+        "Timestamptz",
+        "TextArray"
+      ]
+    },
+    "nullable": [
+      false,
+      false,
+      false,
+      null,
+      true,
+      true,
+      false,
+      false
+    ]
+  },
+  "hash": "5a868c0e624c05c43db4309fd92c64369ff295792cd998a8d1465d6d5f32a6d1"
+}

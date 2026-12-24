@@ -22,7 +22,9 @@ use kobbler_db::repositories::{
 use kobbler_livetv::livetv::tuner_lease::LeaseInfo;
 use kobbler_media::streaming::decision::ClientCapabilities;
 
-use super::livetv::{AppError, GuideEntryResponse, guide_entry_response, require_contributor};
+use super::livetv::{
+    AppError, GuideEntryResponse, guide_art, guide_entry_response, require_contributor,
+};
 use super::livetv_recordings::{context_for, recording_response};
 
 impl From<SessionError> for AppError {
@@ -126,6 +128,7 @@ async fn session_response(
     let now_ts = OffsetDateTime::now_utc();
     let (current, next) =
         livetv_guide::now_and_next(&state.pool, result.channel_id, now_ts).await?;
+    let art = guide_art(state, current.iter().chain(&next).collect()).await?;
     let thumbnails_url = Some(format!(
         "/api/v1/admin/livetv/sessions/{}/thumbnails.vtt",
         result.session_id
@@ -151,10 +154,10 @@ async fn session_response(
         tuner_count: result.tuner_count,
         now: current
             .as_ref()
-            .map(|g| guide_entry_response(g, now_ts, 0, None)),
+            .map(|g| guide_entry_response(g, &art, now_ts, 0, None)),
         next: next
             .as_ref()
-            .map(|g| guide_entry_response(g, now_ts, 0, None)),
+            .map(|g| guide_entry_response(g, &art, now_ts, 0, None)),
     })
 }
 

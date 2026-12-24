@@ -113,6 +113,7 @@ pub mod iptv_record;
 pub mod iptv_recording_scheduler;
 pub mod iptv_sync;
 pub mod iptv_sync_check;
+pub mod live_guide_art;
 pub mod livetv_ad_detect;
 pub mod livetv_affinity;
 pub mod livetv_guide_sync;

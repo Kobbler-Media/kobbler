@@ -73,8 +73,8 @@ import type {
   IptvRecording,
   IptvSeriesRule,
   IptvUnmatchedSource,
-  IptvProgrammeWatch,
-  IptvWatchMatch
+  LiveFollow,
+  LiveFollowAiring
 } from '#lib/types.js';
 import type { ClientCapabilities } from '#lib/utils/media.js';
 import { playbackClient } from '#lib/utils/playback-client.js';
@@ -6084,26 +6084,27 @@ export async function dismissIptvUnmatched(id: string): Promise<void> {
   return request(`/api/v1/admin/iptv/unmatched/${id}`, { method: 'DELETE' });
 }
 
-export async function getIptvWatches(): Promise<IptvProgrammeWatch[]> {
-  return request('/api/v1/admin/iptv/watches');
+export async function getLiveFollows(): Promise<LiveFollow[]> {
+  const { items } = await request<{ items: LiveFollow[] }>('/api/v1/admin/livetv/follows');
+  return items;
 }
 
-export async function createIptvWatch(input: {
-  title_pattern: string;
-  match_mode?: string;
-}): Promise<{ id: string }> {
-  return request('/api/v1/admin/iptv/watches', {
+export async function addLiveFollow(term: string, match: LiveFollow['match']): Promise<LiveFollow> {
+  return request('/api/v1/admin/livetv/follows', {
     method: 'POST',
-    body: JSON.stringify(input)
+    body: JSON.stringify({ term, match })
   });
 }
 
-export async function deleteIptvWatch(id: string): Promise<void> {
-  return request(`/api/v1/admin/iptv/watches/${id}`, { method: 'DELETE' });
+export async function removeLiveFollow(id: string): Promise<void> {
+  return request(`/api/v1/admin/livetv/follows/${id}`, { method: 'DELETE' });
 }
 
-export async function getIptvWatchMatches(): Promise<IptvWatchMatch[]> {
-  return request('/api/v1/admin/iptv/watches/matches');
+export async function getLiveFollowAirings(): Promise<LiveFollowAiring[]> {
+  const { items } = await request<{ items: LiveFollowAiring[] }>(
+    '/api/v1/admin/livetv/follows/airings'
+  );
+  return items;
 }
 
 export async function getIptvFavouriteGroups(): Promise<string[]> {

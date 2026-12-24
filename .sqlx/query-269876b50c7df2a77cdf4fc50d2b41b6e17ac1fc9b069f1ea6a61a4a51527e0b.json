@@ -1,0 +1,67 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "INSERT INTO live_follows (id, user_id, term, match_mode) VALUES ($1, $2, $3, $4)\n         ON CONFLICT (user_id, match_mode, lower(term)) DO UPDATE SET term = live_follows.term\n         RETURNING id, term, match_mode, created_at",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "id",
+        "type_info": "Uuid",
+        "origin": {
+          "Table": {
+            "table": "live_follows",
+            "name": "id"
+          }
+        }
+      },
+      {
+        "ordinal": 1,
+        "name": "term",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "live_follows",
+            "name": "term"
+          }
+        }
+      },
+      {
+        "ordinal": 2,
+        "name": "match_mode",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "live_follows",
+            "name": "match_mode"
+          }
+        }
+      },
+      {
+        "ordinal": 3,
+        "name": "created_at",
+        "type_info": "Timestamptz",
+        "origin": {
+          "Table": {
+            "table": "live_follows",
+            "name": "created_at"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Uuid",
+        "Text",
+        "Text"
+      ]
+    },
+    "nullable": [
+      false,
+      false,
+      false,
+      false
+    ]
+  },
+  "hash": "269876b50c7df2a77cdf4fc50d2b41b6e17ac1fc9b069f1ea6a61a4a51527e0b"
+}

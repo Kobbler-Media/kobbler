@@ -1,0 +1,16 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "INSERT INTO art_tints (url, hue, saturation) VALUES ($1, $2, $3)\n         ON CONFLICT (url) DO UPDATE\n         SET hue = EXCLUDED.hue, saturation = EXCLUDED.saturation, measured_at = NOW()",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Text",
+        "Int2",
+        "Int2"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "3798fcfc60a9e4589dd8ab0bc1f2fd69c7f5f914578a710a1d15f55db47e2926"
+}

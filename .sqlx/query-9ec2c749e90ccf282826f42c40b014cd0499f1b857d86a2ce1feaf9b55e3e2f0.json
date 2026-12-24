@@ -1,0 +1,28 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "\n        SELECT COUNT(*) AS \"count!\" FROM iptv_channels c\n        WHERE ($1::text[] IS NULL OR c.language IS NULL OR c.language = ANY($1))\n          AND ($2::text[] IS NULL OR c.category = ANY($2))\n          AND ($3::bool IS NULL OR c.enabled = $3)\n          AND ($4::text IS NULL OR strpos(lower(c.name), lower($4)) > 0)\n          AND ($5::uuid[] IS NULL OR c.id = ANY($5))\n          AND (CASE WHEN $6::text IS NULL THEN c.kind <> 'empty' ELSE c.kind = $6 END)\n        ",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "count!",
+        "type_info": "Int8",
+        "origin": "Expression"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "TextArray",
+        "TextArray",
+        "Bool",
+        "Text",
+        "UuidArray",
+        "Text"
+      ]
+    },
+    "nullable": [
+      null
+    ]
+  },
+  "hash": "9ec2c749e90ccf282826f42c40b014cd0499f1b857d86a2ce1feaf9b55e3e2f0"
+}

@@ -10,6 +10,7 @@ use kobbler_db::queue::worker::JobHandler;
 use kobbler_db::queue::{JobError, JobResult};
 use kobbler_db::{images, repositories};
 use kobbler_livetv::iptv::iptv_org::IptvOrgDatabase;
+use kobbler_livetv::iptv::kind;
 use kobbler_livetv::iptv::sync;
 use kobbler_search::search;
 use kobbler_search::search::SearchBackend;
@@ -98,6 +99,10 @@ impl JobHandler for IptvSyncHandler {
                     sources_pruned = result.sources_pruned,
                     "IPTV provider sync complete"
                 );
+
+                if let Err(e) = kind::refresh(&self.pool).await {
+                    warn!(error = %e, "Failed to sort IPTV channels into kinds");
+                }
 
                 // Reindex IPTV channels and EPG in MeiliSearch
                 match search::fetch_all_iptv_channel_docs(&self.pool).await {

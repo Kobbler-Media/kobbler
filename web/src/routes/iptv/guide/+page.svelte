@@ -142,16 +142,13 @@
     selectedProgram = null;
   }
 
-  async function handleCreateWatch() {
+  async function handleFollow() {
     if (!selectedProgram) return;
     try {
-      await api.createIptvWatch({
-        title_pattern: selectedProgram.title,
-        match_mode: 'contains'
-      });
-      showMessage('Watch created');
+      await api.addLiveFollow(selectedProgram.title, 'title');
+      showMessage(`Following ${selectedProgram.title}`);
     } catch (e) {
-      showMessage(e instanceof Error ? e.message : 'Failed to create watch');
+      showMessage(e instanceof Error ? e.message : 'Failed to follow');
     }
   }
 
@@ -412,9 +409,9 @@
           Watch Now
         </a>
 
-        <button type="button" class="action-btn watch-create-btn" onclick={handleCreateWatch}>
+        <button type="button" class="action-btn follow-btn" onclick={handleFollow}>
           <span class="material-icons-outlined" style="font-size: 16px;">visibility</span>
-          Add Watch
+          Follow
         </button>
       </div>
     </div>
@@ -959,13 +956,13 @@
     opacity: 0.9;
   }
 
-  .watch-create-btn {
+  .follow-btn {
     background: transparent;
     color: var(--ink);
     border: 1px solid var(--ring);
   }
 
-  .watch-create-btn:hover {
+  .follow-btn:hover {
     border-color: var(--accent);
     color: var(--accent);
   }

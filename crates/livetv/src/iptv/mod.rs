@@ -1,6 +1,8 @@
 pub mod epg;
+pub mod events;
 pub mod health;
 pub mod iptv_org;
+pub mod kind;
 pub mod matching;
 pub mod normalization;
 pub mod provider_tracker;

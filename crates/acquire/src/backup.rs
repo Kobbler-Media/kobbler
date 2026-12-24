@@ -215,7 +215,6 @@ pub const TABLES_IN_ORDER: &[&str] = &[
     "iptv_epg",
     "iptv_recordings",
     "iptv_series_rules",
-    "iptv_programme_watches",
     "iptv_favourites",
     "iptv_watch_history",
     "iptv_sync_log",
@@ -231,6 +230,7 @@ pub const TABLES_IN_ORDER: &[&str] = &[
     "livetv_affinity",
     "livetv_ad_fingerprints",
     "livetv_ad_breaks",
+    "live_follows",
     // Debrid streaming (depends on users)
     "stremio_api_keys",
     "stremio_accounts",

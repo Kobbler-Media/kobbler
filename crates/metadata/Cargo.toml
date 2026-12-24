@@ -17,6 +17,7 @@ chrono.workspace = true
 dashmap.workspace = true
 futures.workspace = true
 hex.workspace = true
+image.workspace = true
 jsonwebtoken.workspace = true
 kobbler-core.workspace = true
 kobbler-db.workspace = true

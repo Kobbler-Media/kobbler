@@ -4,10 +4,10 @@
   import { onReconnect, offReconnect } from '#lib/services/eventstream.svelte.js';
   import { showMessage } from '#lib/context/app.svelte.js';
   import * as api from '#lib/api/client.js';
-  import type { IptvChannel, IptvWatchMatch, IptvEpgEntry } from '#lib/types.js';
+  import type { IptvChannel, IptvEpgEntry, LiveFollowAiring } from '#lib/types.js';
 
   type WatchHistoryEntry = { channel_id: string; watch_count: number; last_watched_at: string };
-  let watchMatches = $state<IptvWatchMatch[]>([]);
+  let airings = $state<LiveFollowAiring[]>([]);
   let favourites = $state<IptvChannel[]>([]);
   let historyChannels = $state<IptvChannel[]>([]);
   type EpgGridChannel = IptvChannel & { has_catchup?: boolean; catchup_days?: number };
@@ -18,8 +18,8 @@
   let reconnectHandler: (() => void) | null = null;
   let refreshTimer: ReturnType<typeof setInterval> | undefined;
 
-  const liveMatches = $derived(watchMatches.filter((m) => m.is_live));
-  const upcomingMatches = $derived(watchMatches.filter((m) => !m.is_live));
+  const liveMatches = $derived(airings.filter((m) => m.live));
+  const upcomingMatches = $derived(airings.filter((m) => !m.live));
 
   const catchupEntries = $derived.by(() => {
     const now = new Date();
@@ -104,11 +104,11 @@
     return Math.max(0, Math.min(100, (elapsed / total) * 100));
   }
 
-  async function loadWatchMatches() {
+  async function loadAirings() {
     try {
-      watchMatches = await api.getIptvWatchMatches();
+      airings = (await api.getLiveFollowAirings()).filter((a) => a.source !== 'tuner');
     } catch {
-      watchMatches = [];
+      airings = [];
     }
   }
 
@@ -156,20 +156,21 @@
 
   async function loadAll() {
     loading = true;
-    await Promise.all([loadWatchMatches(), loadFavourites(), loadHistory(), loadCatchup()]);
+    await Promise.all([loadAirings(), loadFavourites(), loadHistory(), loadCatchup()]);
     loading = false;
   }
 
-  async function handleRecord(match: IptvWatchMatch) {
-    const key = match.channel_id + match.start_time;
+  async function handleRecord(match: LiveFollowAiring) {
+    if (!match.start_time || !match.end_time) return;
+    const key = match.channel.id + match.start_time;
     if (recordingInProgress.has(key)) return;
     recordingInProgress = new Set([...recordingInProgress, key]);
     try {
       await api.createIptvRecording({
-        channel_id: match.channel_id,
-        title: match.epg_title,
+        channel_id: match.channel.id,
+        title: match.title,
         start_time: match.start_time,
-        end_time: match.stop_time
+        end_time: match.end_time
       });
       showMessage('Recording scheduled');
     } catch {
@@ -206,7 +207,7 @@
     loadAll();
 
     refreshTimer = setInterval(() => {
-      loadWatchMatches();
+      loadAirings();
     }, 60_000);
 
     reconnectHandler = onReconnect(() => {
@@ -266,40 +267,43 @@
           <span class="section-count">{liveMatches.length}</span>
         </h2>
         <div class="card-grid">
-          {#each liveMatches as match, i (match.channel_id + match.start_time + i)}
+          {#each liveMatches as match, i (match.channel.id + match.start_time + i)}
             <div class="now-card">
               <div class="now-card-header">
-                {#if match.channel_icon_url}
-                  <img src={match.channel_icon_url} alt="" class="channel-icon" />
+                {#if match.channel.logo_url}
+                  <img src={match.channel.logo_url} alt="" class="channel-icon" />
                 {:else}
                   <div class="channel-icon-placeholder">
                     <span class="material-icons-outlined" style="font-size: 18px;">tv</span>
                   </div>
                 {/if}
-                <span class="channel-name">{match.channel_name}</span>
+                <span class="channel-name">{match.channel.name}</span>
               </div>
               <div class="now-card-body">
-                <span class="programme-title">{match.epg_title}</span>
-                <span class="time-remaining">{formatTimeRemaining(match.stop_time)}</span>
-                <div class="progress-track">
-                  <div
-                    class="progress-fill"
-                    style="width: {timeProgress(match.start_time, match.stop_time)}%"
-                  ></div>
-                </div>
+                <span class="programme-title">{match.title}</span>
+                {#if match.start_time && match.end_time}
+                  <span class="time-remaining">{formatTimeRemaining(match.end_time)}</span>
+                  <div class="progress-track">
+                    <div
+                      class="progress-fill"
+                      style="width: {timeProgress(match.start_time, match.end_time)}%"
+                    ></div>
+                  </div>
+                {/if}
               </div>
               <div class="now-card-actions">
                 <button
                   class="btn-watch"
                   type="button"
-                  onclick={() => goto(`/iptv/${match.channel_id}`)}
+                  onclick={() => goto(`/iptv/${match.channel.id}`)}
                 >
                   Watch
                 </button>
                 <button
                   class="btn-record"
                   type="button"
-                  disabled={recordingInProgress.has(match.channel_id + match.start_time)}
+                  disabled={!match.end_time ||
+                    recordingInProgress.has(match.channel.id + match.start_time)}
                   onclick={() => handleRecord(match)}
                 >
                   Record
@@ -319,29 +323,32 @@
           <span class="section-count">{upcomingMatches.length}</span>
         </h2>
         <div class="card-grid">
-          {#each upcomingMatches as match, i (match.channel_id + match.start_time + i)}
+          {#each upcomingMatches as match, i (match.channel.id + match.start_time + i)}
             <div class="upcoming-card">
               <div class="now-card-header">
-                {#if match.channel_icon_url}
-                  <img src={match.channel_icon_url} alt="" class="channel-icon" />
+                {#if match.channel.logo_url}
+                  <img src={match.channel.logo_url} alt="" class="channel-icon" />
                 {:else}
                   <div class="channel-icon-placeholder">
                     <span class="material-icons-outlined" style="font-size: 18px;">tv</span>
                   </div>
                 {/if}
-                <span class="channel-name">{match.channel_name}</span>
+                <span class="channel-name">{match.channel.name}</span>
               </div>
               <div class="now-card-body">
-                <span class="programme-title">{match.epg_title}</span>
-                <span class="start-time">
-                  {formatStartsIn(match.start_time)} — {formatTime(match.start_time)}
-                </span>
+                <span class="programme-title">{match.title}</span>
+                {#if match.start_time}
+                  <span class="start-time">
+                    {formatStartsIn(match.start_time)} — {formatTime(match.start_time)}
+                  </span>
+                {/if}
               </div>
               <div class="now-card-actions">
                 <button
                   class="btn-record primary"
                   type="button"
-                  disabled={recordingInProgress.has(match.channel_id + match.start_time)}
+                  disabled={!match.end_time ||
+                    recordingInProgress.has(match.channel.id + match.start_time)}
                   onclick={() => handleRecord(match)}
                 >
                   Record
@@ -349,7 +356,7 @@
                 <button
                   class="btn-watch secondary"
                   type="button"
-                  onclick={() => goto(`/iptv/${match.channel_id}`)}
+                  onclick={() => goto(`/iptv/${match.channel.id}`)}
                 >
                   Channel
                 </button>
@@ -360,7 +367,7 @@
       </section>
     {/if}
 
-    <!-- No watches configured hint -->
+    <!-- Nothing followed is on -->
     {#if liveMatches.length === 0 && upcomingMatches.length === 0}
       <section class="section">
         <div class="empty-hint">
@@ -368,9 +375,8 @@
             notifications_none
           </span>
           <p>
-            No watch alerts configured. Set up EPG watches in <a href="/settings/iptv">
-              IPTV Settings
-            </a> to see live and upcoming matches here.
+            Nothing you follow is on in the next two days. Follow shows and teams in
+            <a href="/settings/iptv">IPTV Settings</a> to see them here.
           </p>
         </div>
       </section>

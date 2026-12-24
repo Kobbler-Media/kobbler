@@ -358,6 +358,7 @@ const ROUTINE_JOB_TYPES: &[&str] = &[
     "iptv_health_check",
     "iptv_org_refresh",
     "iptv_recording_scheduler",
+    "live_guide_art",
     "livetv_affinity",
     "livetv_guide_sync",
     "livetv_scan",

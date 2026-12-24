@@ -1,6 +1,6 @@
 {
   "db_name": "PostgreSQL",
-  "query": "\n        SELECT c.id, c.name, c.normalized_name, c.external_id, c.language, c.country,\n               c.category, c.icon_url, c.epg_channel_id, c.enabled, c.display_order,\n               c.created_at, c.updated_at,\n               COUNT(s.id) AS \"source_count!\"\n        FROM iptv_channels c\n        LEFT JOIN iptv_sources s ON s.channel_id = c.id\n        GROUP BY c.id\n        ORDER BY c.display_order ASC, c.name ASC\n        ",
+  "query": "\n        SELECT c.id, c.name, c.normalized_name, c.external_id, c.language, c.country,\n               c.category, c.icon_url, c.epg_channel_id, c.enabled, c.display_order,\n               c.created_at, c.updated_at, c.kind,\n               COUNT(s.id) AS \"source_count!\"\n        FROM iptv_channels c\n        LEFT JOIN iptv_sources s ON s.channel_id = c.id\n        GROUP BY c.id\n        ORDER BY c.display_order ASC, c.name ASC\n        ",
   "describe": {
     "columns": [
       {
@@ -148,6 +148,17 @@
       },
       {
         "ordinal": 13,
+        "name": "kind",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "iptv_channels",
+            "name": "kind"
+          }
+        }
+      },
+      {
+        "ordinal": 14,
         "name": "source_count!",
         "type_info": "Int8",
         "origin": "Expression"
@@ -170,8 +181,9 @@
       false,
       false,
       false,
+      false,
       null
     ]
   },
-  "hash": "d8fc71bd549f140488ab4d5bae64951b564012d3c2c3c534cce85d54e44d9f46"
+  "hash": "556b3263e1b2de5bad44f7909dbf3f51c95bd5a2395ae1a3f60674788d517c7e"
 }

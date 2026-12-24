@@ -1,0 +1,14 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "DELETE FROM programme_titles p\n         WHERE NOT EXISTS (SELECT 1 FROM UNNEST($1::text[]) k WHERE k = p.title_key)\n           AND (p.art_checked_at IS NULL OR p.art_checked_at < NOW() - INTERVAL '30 days')",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "TextArray"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "4d2a9326c7981bf0a913395bb354f50b5cfcfe0502a4d09a51e1a4adeb2220ba"
+}

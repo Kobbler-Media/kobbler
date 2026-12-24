@@ -41,6 +41,7 @@ pub struct ChannelWithSourceCount {
     pub display_order: i32,
     pub created_at: OffsetDateTime,
     pub updated_at: OffsetDateTime,
+    pub kind: String,
     pub source_count: i64,
 }
 
@@ -204,7 +205,7 @@ where
         r#"
         SELECT c.id, c.name, c.normalized_name, c.external_id, c.language, c.country,
                c.category, c.icon_url, c.epg_channel_id, c.enabled, c.display_order,
-               c.created_at, c.updated_at,
+               c.created_at, c.updated_at, c.kind,
                COUNT(s.id) AS "source_count!"
         FROM iptv_channels c
         LEFT JOIN iptv_sources s ON s.channel_id = c.id
@@ -231,6 +232,7 @@ where
             display_order: r.display_order,
             created_at: r.created_at,
             updated_at: r.updated_at,
+            kind: r.kind,
             source_count: r.source_count,
         })
         .collect())
@@ -246,6 +248,8 @@ pub struct ChannelListFilter {
     pub name_contains: Option<String>,
     /// Only these channels, in this order.
     pub ranked_ids: Option<Vec<Uuid>>,
+    /// One kind of channel; otherwise everything but empty slots.
+    pub kind: Option<String>,
 }
 
 /// One page of channels, and how many match in all.
@@ -260,7 +264,7 @@ pub async fn list_page(
         r#"
         SELECT c.id, c.name, c.normalized_name, c.external_id, c.language, c.country,
                c.category, c.icon_url, c.epg_channel_id, c.enabled, c.display_order,
-               c.created_at, c.updated_at,
+               c.created_at, c.updated_at, c.kind,
                (SELECT COUNT(*) FROM iptv_sources s WHERE s.channel_id = c.id) AS "source_count!"
         FROM iptv_channels c
         WHERE ($1::text[] IS NULL OR c.language IS NULL OR c.language = ANY($1))
@@ -268,6 +272,7 @@ pub async fn list_page(
           AND ($3::bool IS NULL OR c.enabled = $3)
           AND ($4::text IS NULL OR strpos(lower(c.name), lower($4)) > 0)
           AND ($5::uuid[] IS NULL OR c.id = ANY($5))
+          AND (CASE WHEN $8::text IS NULL THEN c.kind <> 'empty' ELSE c.kind = $8 END)
         ORDER BY array_position($5, c.id), c.display_order, c.name, c.id
         LIMIT $6 OFFSET $7
         "#,
@@ -278,6 +283,7 @@ pub async fn list_page(
         filter.ranked_ids.as_deref(),
         limit,
         offset,
+        filter.kind,
     )
     .fetch_all(pool)
     .await?;
@@ -289,12 +295,14 @@ pub async fn list_page(
           AND ($3::bool IS NULL OR c.enabled = $3)
           AND ($4::text IS NULL OR strpos(lower(c.name), lower($4)) > 0)
           AND ($5::uuid[] IS NULL OR c.id = ANY($5))
+          AND (CASE WHEN $6::text IS NULL THEN c.kind <> 'empty' ELSE c.kind = $6 END)
         "#,
         filter.languages.as_deref(),
         filter.categories.as_deref(),
         filter.enabled,
         filter.name_contains,
         filter.ranked_ids.as_deref(),
+        filter.kind,
     )
     .fetch_one(pool)
     .await?;
@@ -314,7 +322,7 @@ pub async fn list_by_ids_with_source_counts(
         r#"
         SELECT c.id, c.name, c.normalized_name, c.external_id, c.language, c.country,
                c.category, c.icon_url, c.epg_channel_id, c.enabled, c.display_order,
-               c.created_at, c.updated_at,
+               c.created_at, c.updated_at, c.kind,
                COUNT(s.id) AS source_count
         FROM iptv_channels c
         LEFT JOIN iptv_sources s ON s.channel_id = c.id
@@ -582,4 +590,58 @@ pub async fn merge(pool: &sqlx::PgPool, source_id: Uuid, target_id: Uuid) -> Res
     tx.commit().await?;
 
     Ok(result.rows_affected() > 0)
+}
+
+pub struct KindRow {
+    pub id: Uuid,
+    pub name: String,
+    pub kind: String,
+}
+
+pub async fn list_kinds(pool: &sqlx::PgPool) -> Result<Vec<KindRow>> {
+    Ok(
+        sqlx::query_as!(KindRow, "SELECT id, name, kind FROM iptv_channels")
+            .fetch_all(pool)
+            .await?,
+    )
+}
+
+pub async fn set_kinds(pool: &sqlx::PgPool, ids: &[Uuid], kinds: &[String]) -> Result<u64> {
+    Ok(sqlx::query!(
+        "UPDATE iptv_channels c SET kind = u.kind
+         FROM UNNEST($1::uuid[], $2::text[]) AS u(id, kind) WHERE c.id = u.id",
+        ids,
+        kinds,
+    )
+    .execute(pool)
+    .await?
+    .rows_affected())
+}
+
+pub struct NamedChannel {
+    pub id: Uuid,
+    pub name: String,
+}
+
+/// Enabled channels of one kind, those with the healthiest source first.
+pub async fn list_of_kind(
+    pool: &sqlx::PgPool,
+    kind: &str,
+    languages: Option<&[String]>,
+) -> Result<Vec<NamedChannel>> {
+    Ok(sqlx::query_as!(
+        NamedChannel,
+        "SELECT c.id, c.name FROM iptv_channels c
+         LEFT JOIN LATERAL (
+             SELECT MIN(s.priority) AS priority, MAX(s.health_score) AS health
+             FROM iptv_sources s WHERE s.channel_id = c.id
+         ) best ON TRUE
+         WHERE c.enabled AND c.kind = $1
+           AND ($2::text[] IS NULL OR c.language IS NULL OR c.language = ANY($2))
+         ORDER BY best.priority NULLS LAST, best.health DESC NULLS LAST, c.name, c.id",
+        kind,
+        languages,
+    )
+    .fetch_all(pool)
+    .await?)
 }

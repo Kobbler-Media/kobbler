@@ -1,0 +1,17 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "UPDATE programme_titles\n         SET image_url = $2, poster_url = $3, genres = $4, art_checked_at = NOW()\n         WHERE title_key = $1",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Text",
+        "Text",
+        "Text",
+        "TextArray"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "ce453c48aa00e75e4d90b158a8135906e76357787ca46fcce191575415086eed"
+}

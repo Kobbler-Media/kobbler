@@ -1,0 +1,12 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "DELETE FROM art_tints t\n         WHERE t.measured_at < NOW() - INTERVAL '30 days'\n           AND NOT EXISTS (SELECT 1 FROM livetv_guide g WHERE g.image_url = t.url)\n           AND NOT EXISTS (SELECT 1 FROM programme_titles p WHERE p.image_url = t.url)",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": []
+    },
+    "nullable": []
+  },
+  "hash": "3d317c5aa3d077c84e8425597b0d07676ad1b13014754aca402a88b637cfff9d"
+}

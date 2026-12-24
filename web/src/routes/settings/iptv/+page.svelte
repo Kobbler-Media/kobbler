@@ -12,11 +12,11 @@
     IptvProvider,
     IptvChannel,
     IptvUnmatchedSource,
-    IptvProgrammeWatch,
-    IptvWatchMatch
+    LiveFollow,
+    LiveFollowAiring
   } from '#lib/types.js';
 
-  type Tab = 'providers' | 'channels' | 'unmatched' | 'watches' | 'recording';
+  type Tab = 'providers' | 'channels' | 'unmatched' | 'follows' | 'recording';
 
   let activeTab = $state<Tab>('providers');
   let loading = $state(true);
@@ -70,20 +70,16 @@
   let unmatched = $state<IptvUnmatchedSource[]>([]);
   let unmatchedTotal = $state(0);
 
-  // Watches tab
-  let watches = $state<IptvProgrammeWatch[]>([]);
-  let watchMatches = $state<IptvWatchMatch[]>([]);
-  let showNewWatch = $state(false);
-  let newWatchPattern = $state('');
-  let newWatchMode = $state('contains');
-  let watchSaving = $state(false);
-  let confirmDeleteWatchId = $state<string | null>(null);
+  // Follows tab
+  let follows = $state<LiveFollow[]>([]);
+  let airings = $state<LiveFollowAiring[]>([]);
+  let showNewFollow = $state(false);
+  let newTerm = $state('');
+  let newMatch = $state<LiveFollow['match']>('contains');
+  let followSaving = $state(false);
 
   // Reconnect handler
   let reconnectHandler: (() => void) | null = null;
-
-  // Watch match count for tab badge
-  const watchMatchCount = $derived(watchMatches.length);
 
   async function loadProviders() {
     loading = true;
@@ -133,27 +129,16 @@
     }
   }
 
-  async function loadWatches() {
+  async function loadFollows() {
     loading = true;
     error = '';
     try {
-      const [w, m] = await Promise.all([api.getIptvWatches(), api.getIptvWatchMatches()]);
-      watches = w;
-      watchMatches = m;
+      [follows, airings] = await Promise.all([api.getLiveFollows(), api.getLiveFollowAirings()]);
     } catch (e) {
-      console.error('Failed to load watches:', e);
-      error = 'Failed to load programme watches.';
+      console.error('Failed to load follows:', e);
+      error = 'Failed to load follows.';
     } finally {
       loading = false;
-    }
-  }
-
-  // Also load watch match count on mount for badge
-  async function loadWatchMatchCount() {
-    try {
-      watchMatches = await api.getIptvWatchMatches();
-    } catch {
-      // Silently fail for badge count
     }
   }
 
@@ -336,36 +321,29 @@
     }
   }
 
-  async function handleCreateWatch() {
-    if (!newWatchPattern.trim()) return;
-    watchSaving = true;
+  async function handleAddFollow() {
+    if (!newTerm.trim()) return;
+    followSaving = true;
     try {
-      await api.createIptvWatch({
-        title_pattern: newWatchPattern.trim(),
-        match_mode: newWatchMode
-      });
-      showMessage('Watch created');
-      showNewWatch = false;
-      newWatchPattern = '';
-      newWatchMode = 'contains';
-      loadWatches();
+      await api.addLiveFollow(newTerm.trim(), newMatch);
+      showNewFollow = false;
+      newTerm = '';
+      newMatch = 'contains';
+      loadFollows();
     } catch (e) {
-      showMessage(e instanceof Error ? e.message : 'Failed to create watch');
+      showMessage(e instanceof Error ? e.message : 'Failed to follow');
     } finally {
-      watchSaving = false;
+      followSaving = false;
     }
   }
 
-  async function handleConfirmDeleteWatch() {
-    if (!confirmDeleteWatchId) return;
-    const id = confirmDeleteWatchId;
-    confirmDeleteWatchId = null;
+  async function handleUnfollow(id: string) {
     try {
-      await api.deleteIptvWatch(id);
-      watches = watches.filter((w) => w.id !== id);
-      showMessage('Watch deleted');
+      await api.removeLiveFollow(id);
+      follows = follows.filter((f) => f.id !== id);
+      airings = airings.filter((a) => a.follow_id !== id);
     } catch (e) {
-      showMessage(e instanceof Error ? e.message : 'Failed to delete watch');
+      showMessage(e instanceof Error ? e.message : 'Failed to unfollow');
     }
   }
 
@@ -438,7 +416,7 @@
     error = '';
     if (tab === 'providers') loadProviders();
     else if (tab === 'channels') loadChannels();
-    else if (tab === 'watches') loadWatches();
+    else if (tab === 'follows') loadFollows();
     else if (tab === 'recording') loadSettings();
     else loadUnmatched();
   }
@@ -465,7 +443,6 @@
 
   onMount(() => {
     loadProviders();
-    loadWatchMatchCount();
     loadSystemConfig();
 
     reconnectHandler = onReconnect(() => {
@@ -580,14 +557,11 @@
       {/if}
     </button>
     <button
-      class={['tab-btn', { active: activeTab === 'watches' }]}
+      class={['tab-btn', { active: activeTab === 'follows' }]}
       type="button"
-      onclick={() => switchTab('watches')}
+      onclick={() => switchTab('follows')}
     >
-      Watches
-      {#if watchMatchCount > 0}
-        <span class="tab-badge accent">{watchMatchCount}</span>
-      {/if}
+      Follows
     </button>
     <button
       class={['tab-btn', { active: activeTab === 'recording' }]}
@@ -804,125 +778,98 @@
         </div>
       {/if}
     </div>
-  {:else if activeTab === 'watches'}
-    <!-- Watches tab -->
+  {:else if activeTab === 'follows'}
     <div class="tab-content">
       <div class="tab-actions">
-        <button class="add-btn" type="button" onclick={() => (showNewWatch = !showNewWatch)}>
+        <button class="add-btn" type="button" onclick={() => (showNewFollow = !showNewFollow)}>
           <span class="material-icons-outlined" style="font-size: 14px;">add</span>
-          Add Watch
+          Follow
         </button>
       </div>
 
-      {#if showNewWatch}
+      {#if showNewFollow}
         <div class="form-wrapper">
           <form
             onsubmit={(e) => {
               e.preventDefault();
-              handleCreateWatch();
+              handleAddFollow();
             }}
           >
             <div class="form-row">
               <div class="form-field">
-                <label for="watch-pattern">Title Pattern</label>
+                <label for="follow-term">Show, team or word</label>
                 <input
-                  id="watch-pattern"
+                  id="follow-term"
                   type="text"
-                  bind:value={newWatchPattern}
+                  bind:value={newTerm}
                   placeholder="e.g. Premier League"
                   required
                 />
               </div>
               <div class="form-field">
-                <label for="watch-mode">Match Mode</label>
-                <select id="watch-mode" bind:value={newWatchMode}>
-                  <option value="contains">Contains</option>
-                  <option value="exact">Exact</option>
-                  <option value="regex">Regex</option>
+                <label for="follow-match">Matches</label>
+                <select id="follow-match" bind:value={newMatch}>
+                  <option value="contains">Titles containing it</option>
+                  <option value="title">Exactly this title</option>
                 </select>
               </div>
             </div>
             <div class="form-actions">
-              <button type="button" class="btn-sec" onclick={() => (showNewWatch = false)}>
+              <button type="button" class="btn-sec" onclick={() => (showNewFollow = false)}>
                 Cancel
               </button>
-              <button
-                type="submit"
-                class="btn-primary"
-                disabled={watchSaving || !newWatchPattern.trim()}
-              >
-                {watchSaving ? 'Creating...' : 'Create Watch'}
+              <button type="submit" class="btn-primary" disabled={followSaving || !newTerm.trim()}>
+                {followSaving ? 'Following...' : 'Follow'}
               </button>
             </div>
           </form>
         </div>
       {/if}
 
-      {#if watches.length === 0}
+      {#if follows.length === 0}
         <div class="empty-state">
-          <p>No programme watches configured</p>
-          <p class="muted">Create watches to get notified about matching EPG programmes</p>
+          <p>Not following anything yet</p>
+          <p class="muted">
+            Follow a show or team to see when it is on, across the antenna and IPTV
+          </p>
         </div>
       {:else}
-        <div class="watches-list">
-          {#each watches as watch (watch.id)}
-            {const matchCount = $derived(
-              watchMatches.filter((m) => m.watch_id === watch.id).length
-            )}
-            <div class="watch-item">
-              <div class="watch-info">
-                <div class="watch-title-row">
-                  <span class="watch-pattern">{watch.title_pattern}</span>
-                  <span class="watch-mode-badge">{watch.match_mode}</span>
-                  {#if matchCount > 0}
-                    <span class="watch-match-count">{matchCount} matches</span>
-                  {/if}
+        <div class="follows-list">
+          {#each follows as follow (follow.id)}
+            <div class="follow-item">
+              <div class="follow-info">
+                <div class="follow-title-row">
+                  <span class="follow-term">{follow.term}</span>
+                  <span class="follow-mode-badge">{follow.match}</span>
                 </div>
-                <div class="watch-meta">
-                  <span class={['watch-status', { disabled: !watch.enabled }]}>
-                    {watch.enabled ? 'Enabled' : 'Disabled'}
-                  </span>
-                  <span>Created {formatDate(watch.created_at)}</span>
+                <div class="follow-meta">
+                  {#each airings.filter((a) => a.follow_id === follow.id) as airing (airing.source)}
+                    <span>
+                      {airing.title} on {airing.channel.name},
+                      {airing.live || !airing.start_time
+                        ? 'on now'
+                        : new Date(airing.start_time).toLocaleString(undefined, {
+                            weekday: 'short',
+                            hour: '2-digit',
+                            minute: '2-digit'
+                          })}
+                    </span>
+                  {:else}
+                    <span>Nothing in the next two days</span>
+                  {/each}
                 </div>
               </div>
               <button
                 class="icon-btn-sm danger"
                 type="button"
-                onclick={() => (confirmDeleteWatchId = watch.id)}
-                aria-label="Delete watch"
+                onclick={() => handleUnfollow(follow.id)}
+                aria-label="Unfollow {follow.term}"
               >
                 <span class="material-icons-outlined" style="font-size: 14px;">delete</span>
               </button>
             </div>
           {/each}
         </div>
-
-        {#if watchMatches.length > 0}
-          <div class="matches-section">
-            <h3>Current Matches</h3>
-            <div class="matches-list">
-              {#each watchMatches as match (match.watch_id + match.channel_id + match.start_time)}
-                <div class="match-item">
-                  <div class="match-info">
-                    <span class="match-title">{match.epg_title}</span>
-                    <span class="match-meta">
-                      {match.channel_name} --
-                      {new Date(match.start_time).toLocaleString(undefined, {
-                        month: 'short',
-                        day: 'numeric',
-                        hour: '2-digit',
-                        minute: '2-digit'
-                      })}
-                    </span>
-                  </div>
-                  {#if match.is_live}
-                    <span class="live-badge">LIVE</span>
-                  {/if}
-                </div>
-              {/each}
-            </div>
-          </div>
-        {/if}
       {/if}
     </div>
   {:else}
@@ -1069,22 +1016,6 @@
         <button type="button" class="btn-danger" onclick={handleConfirmDisableChannel}>
           Disable
         </button>
-      </div>
-    </div>
-  </div>
-{/if}
-
-<!-- Confirm delete watch dialog -->
-{#if confirmDeleteWatchId}
-  <div class="modal-backdrop" role="presentation" onclick={() => (confirmDeleteWatchId = null)}>
-    <div class="modal-card" role="presentation" onclick={(e) => e.stopPropagation()}>
-      <h3>Delete Watch</h3>
-      <p>Are you sure you want to delete this programme watch?</p>
-      <div class="modal-actions">
-        <button type="button" class="btn-sec" onclick={() => (confirmDeleteWatchId = null)}>
-          Cancel
-        </button>
-        <button type="button" class="btn-danger" onclick={handleConfirmDeleteWatch}>Delete</button>
       </div>
     </div>
   </div>
@@ -1290,11 +1221,6 @@
     background: var(--accent);
     color: var(--bg);
     font-weight: 700;
-  }
-
-  .tab-badge.accent {
-    background: var(--accent-dim);
-    color: var(--accent);
   }
 
   .tab-content {
@@ -1829,14 +1755,14 @@
     color: var(--muted);
   }
 
-  /* Watches tab */
-  .watches-list {
+  /* Follows tab */
+  .follows-list {
     display: flex;
     flex-direction: column;
     gap: 4px;
   }
 
-  .watch-item {
+  .follow-item {
     display: flex;
     align-items: center;
     justify-content: space-between;
@@ -1847,25 +1773,25 @@
     border-radius: 8px;
   }
 
-  .watch-info {
+  .follow-info {
     display: flex;
     flex-direction: column;
     gap: 2px;
     min-width: 0;
   }
 
-  .watch-title-row {
+  .follow-title-row {
     display: flex;
     align-items: center;
     gap: 8px;
   }
 
-  .watch-pattern {
+  .follow-term {
     font-size: 14px;
     font-weight: 600;
   }
 
-  .watch-mode-badge {
+  .follow-mode-badge {
     font-size: 10px;
     padding: 1px 6px;
     border-radius: 4px;
@@ -1875,28 +1801,15 @@
     font-weight: 600;
   }
 
-  :global([data-theme='light']) .watch-mode-badge {
+  :global([data-theme='light']) .follow-mode-badge {
     background: rgba(0, 0, 0, 0.06);
   }
 
-  .watch-match-count {
-    font-size: 10px;
-    padding: 1px 6px;
-    border-radius: 10px;
-    background: var(--accent-dim);
-    color: var(--accent);
-    font-weight: 600;
-  }
-
-  .watch-meta {
+  .follow-meta {
     display: flex;
     gap: 8px;
     font-size: 12px;
     color: var(--muted);
-  }
-
-  .watch-status.disabled {
-    color: var(--danger, #ef4444);
   }
 
   .icon-btn-sm {
@@ -1916,68 +1829,6 @@
   .icon-btn-sm.danger:hover {
     color: var(--danger, #ef4444);
     background: rgba(239, 68, 68, 0.1);
-  }
-
-  /* Matches section */
-  .matches-section {
-    margin-top: 24px;
-    padding-top: 20px;
-    border-top: 1px solid var(--ring);
-  }
-
-  .matches-section h3 {
-    font-size: 15px;
-    font-weight: 600;
-    margin: 0 0 12px;
-  }
-
-  .matches-list {
-    display: flex;
-    flex-direction: column;
-    gap: 4px;
-  }
-
-  .match-item {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    gap: 12px;
-    padding: 8px 12px;
-    border-radius: 8px;
-    background: rgba(255, 255, 255, 0.03);
-  }
-
-  :global([data-theme='light']) .match-item {
-    background: rgba(0, 0, 0, 0.02);
-  }
-
-  .match-info {
-    display: flex;
-    flex-direction: column;
-    gap: 2px;
-    min-width: 0;
-  }
-
-  .match-title {
-    font-size: 13px;
-    font-weight: 500;
-  }
-
-  .match-meta {
-    font-size: 11px;
-    color: var(--muted);
-  }
-
-  .live-badge {
-    font-size: 9px;
-    font-weight: 800;
-    padding: 2px 6px;
-    border-radius: 4px;
-    background: var(--accent);
-    color: var(--bg);
-    text-transform: uppercase;
-    letter-spacing: 0.5px;
-    flex-shrink: 0;
   }
 
   /* Sidebar */

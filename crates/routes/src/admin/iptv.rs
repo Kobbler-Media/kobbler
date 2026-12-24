@@ -20,14 +20,17 @@ use kobbler_app::state::AppState;
 use kobbler_db::images;
 use kobbler_db::images::ImageType;
 use kobbler_db::repositories::{
-    iptv_channels, iptv_epg, iptv_favourites, iptv_groups, iptv_programme_watches, iptv_providers,
-    iptv_recordings, iptv_series_rules, iptv_sources, iptv_unmatched, iptv_watch_history,
+    iptv_channels, iptv_epg, iptv_favourites, iptv_groups, iptv_providers, iptv_recordings,
+    iptv_series_rules, iptv_sources, iptv_unmatched, iptv_watch_history,
 };
+use kobbler_livetv::iptv::kind::ChannelKind;
+use kobbler_metadata::programme_art::{ArtIndex, TintResponse, TmdbRef};
 
 // =============================================================================
 // Error Type
 // =============================================================================
 
+#[derive(Debug)]
 pub enum AppError {
     Forbidden,
     NotFound(String),
@@ -47,6 +50,12 @@ impl IntoResponse for AppError {
     }
 }
 
+impl From<kobbler_db::repositories::RepositoryError> for AppError {
+    fn from(e: kobbler_db::repositories::RepositoryError) -> Self {
+        AppError::Internal(e.to_string())
+    }
+}
+
 /// Provider credentials and sync settings are admin-only; the rest of the IPTV
 /// surface (guide, playback, favourites) is open to every authenticated user.
 fn require_admin(user: &AuthUser) -> Result<(), AppError> {
@@ -55,13 +64,13 @@ fn require_admin(user: &AuthUser) -> Result<(), AppError> {
 
 /// Channels, groups, recordings and unmatched entries are shared state, so
 /// changing them is curation work. Per-user surfaces (favourites, watch
-/// history, programme watches) stay open to everyone.
+/// history) stay open to everyone.
 fn require_contributor(user: &AuthUser) -> Result<(), AppError> {
     user.require_contributor().map_err(|_| AppError::Forbidden)
 }
 
 /// Build a local icon endpoint URL for a channel, or None if the channel has no icon.
-fn channel_icon_url(id: Uuid, has_icon: bool) -> Option<String> {
+pub(crate) fn channel_icon_url(id: Uuid, has_icon: bool) -> Option<String> {
     if has_icon {
         Some(format!("/api/v1/admin/iptv/channels/{id}/icon"))
     } else {
@@ -152,6 +161,7 @@ pub struct ChannelListParams {
     pub search: Option<String>,
     pub category: Option<String>,
     pub language: Option<String>,
+    pub kind: Option<String>,
     pub enabled: Option<bool>,
     pub limit: Option<i64>,
     pub offset: Option<i64>,
@@ -182,6 +192,7 @@ struct ChannelResponse {
     epg_channel_id: Option<String>,
     enabled: bool,
     display_order: i32,
+    kind: String,
     source_count: i64,
     #[serde(with = "time::serde::rfc3339")]
     created_at: OffsetDateTime,
@@ -204,6 +215,7 @@ impl From<iptv_channels::ChannelWithSourceCount> for ChannelResponse {
             epg_channel_id: r.epg_channel_id,
             enabled: r.enabled,
             display_order: r.display_order,
+            kind: r.kind,
             source_count: r.source_count,
             created_at: r.created_at,
             updated_at: r.updated_at,
@@ -308,24 +320,44 @@ struct EpgResponse {
     stop_time: OffsetDateTime,
     categories: Vec<String>,
     episode_info: Option<serde_json::Value>,
+    image_url: Option<String>,
+    tint: Option<TintResponse>,
+    tmdb: Option<TmdbRef>,
     #[serde(with = "time::serde::rfc3339")]
     created_at: OffsetDateTime,
 }
 
-impl From<iptv_epg::EpgRow> for EpgResponse {
-    fn from(r: iptv_epg::EpgRow) -> Self {
-        Self {
-            id: r.id,
-            channel_id: r.channel_id,
-            title: r.title,
-            description: r.description,
-            start_time: r.start_time,
-            stop_time: r.stop_time,
-            categories: r.categories,
-            episode_info: r.episode_info,
-            created_at: r.created_at,
-        }
-    }
+/// The feed carries no artwork, so everything pictured comes from the title's TMDB match.
+async fn epg_responses(
+    state: &AppState,
+    rows: Vec<iptv_epg::EpgRow>,
+) -> Result<Vec<EpgResponse>, AppError> {
+    let titles = rows.iter().filter_map(|r| r.title.as_deref());
+    let index = ArtIndex::load(&state.pool, titles.map(|t| (t, None)).collect()).await?;
+    Ok(rows
+        .into_iter()
+        .map(|r| {
+            let art = index.of(r.title.as_deref().unwrap_or_default(), None);
+            EpgResponse {
+                id: r.id,
+                channel_id: r.channel_id,
+                title: r.title,
+                description: r.description,
+                start_time: r.start_time,
+                stop_time: r.stop_time,
+                categories: if r.categories.is_empty() {
+                    art.genres
+                } else {
+                    r.categories
+                },
+                episode_info: r.episode_info,
+                image_url: art.image_url,
+                tint: art.tint,
+                tmdb: art.tmdb,
+                created_at: r.created_at,
+            }
+        })
+        .collect())
 }
 
 // =============================================================================
@@ -609,68 +641,6 @@ impl From<iptv_series_rules::SeriesRuleRow> for SeriesRuleResponse {
 }
 
 // =============================================================================
-// Programme Watch Types
-// =============================================================================
-
-#[derive(Debug, Deserialize)]
-pub struct CreateWatchInput {
-    title_pattern: String,
-    match_mode: Option<String>,
-}
-
-#[derive(Debug, Serialize)]
-struct WatchResponse {
-    id: Uuid,
-    title_pattern: String,
-    match_mode: String,
-    enabled: bool,
-    #[serde(with = "time::serde::rfc3339")]
-    created_at: OffsetDateTime,
-}
-
-impl From<iptv_programme_watches::WatchRow> for WatchResponse {
-    fn from(r: iptv_programme_watches::WatchRow) -> Self {
-        Self {
-            id: r.id,
-            title_pattern: r.title_pattern,
-            match_mode: r.match_mode,
-            enabled: r.enabled,
-            created_at: r.created_at,
-        }
-    }
-}
-
-#[derive(Debug, Serialize)]
-struct WatchMatchResponse {
-    watch_id: Uuid,
-    channel_id: Uuid,
-    channel_name: String,
-    channel_icon_url: Option<String>,
-    epg_title: String,
-    #[serde(with = "time::serde::rfc3339")]
-    start_time: OffsetDateTime,
-    #[serde(with = "time::serde::rfc3339")]
-    stop_time: OffsetDateTime,
-    is_live: bool,
-}
-
-impl From<iptv_programme_watches::WatchMatch> for WatchMatchResponse {
-    fn from(m: iptv_programme_watches::WatchMatch) -> Self {
-        let icon = channel_icon_url(m.channel_id, m.channel_icon_url.is_some());
-        Self {
-            watch_id: m.watch_id,
-            channel_id: m.channel_id,
-            channel_name: m.channel_name,
-            channel_icon_url: icon,
-            epg_title: m.epg_title,
-            start_time: m.start_time,
-            stop_time: m.stop_time,
-            is_live: m.is_live,
-        }
-    }
-}
-
-// =============================================================================
 // Favourite Types
 // =============================================================================
 
@@ -916,7 +886,10 @@ pub async fn sync_provider(
 // =============================================================================
 
 /// The languages lists are held to. `None` shows every one.
-async fn shown_languages(state: &AppState, requested: Option<&str>) -> Option<Vec<String>> {
+pub(crate) async fn shown_languages(
+    state: &AppState,
+    requested: Option<&str>,
+) -> Option<Vec<String>> {
     let filter = state.runtime_config.get().await.iptv_language_filter;
     (requested != Some("all") && !filter.is_empty()).then_some(filter)
 }
@@ -926,6 +899,11 @@ pub async fn list_channels(
     _user: AuthUser,
     Query(params): Query<ChannelListParams>,
 ) -> Result<impl IntoResponse, AppError> {
+    if let Some(kind) = params.kind.as_deref()
+        && ChannelKind::parse(kind).is_none()
+    {
+        return Err(AppError::BadRequest(format!("Unknown kind: {kind}")));
+    }
     let languages = shown_languages(&state, params.language.as_deref()).await;
     let categories = match params.category {
         Some(category) => Some(
@@ -946,6 +924,7 @@ pub async fn list_channels(
         languages: languages.clone(),
         categories: categories.clone(),
         enabled: params.enabled,
+        kind: params.kind,
         ..Default::default()
     };
     if let Some(search) = params.search {
@@ -1095,8 +1074,7 @@ pub async fn get_channel_epg(
         .await
         .map_err(|e| AppError::Internal(e.to_string()))?;
 
-    let items: Vec<EpgResponse> = rows.into_iter().map(Into::into).collect();
-    Ok(Json(items))
+    Ok(Json(epg_responses(&state, rows).await?))
 }
 
 pub async fn get_channel_sources(
@@ -1586,11 +1564,8 @@ pub async fn get_epg_grid(
     // Group EPG rows by channel_id
     let mut epg_by_channel: std::collections::HashMap<Uuid, Vec<EpgResponse>> =
         std::collections::HashMap::new();
-    for row in all_epg {
-        epg_by_channel
-            .entry(row.channel_id)
-            .or_default()
-            .push(row.into());
+    for row in epg_responses(&state, all_epg).await? {
+        epg_by_channel.entry(row.channel_id).or_default().push(row);
     }
 
     // Get catchup info for all channels in one query
@@ -1646,16 +1621,22 @@ pub async fn search_epg(
         .await
         .map_err(|e| AppError::Internal(format!("EPG search failed: {e}")))?;
 
+    let titles = results.iter().map(|d| (d.title.as_str(), None)).collect();
+    let index = ArtIndex::load(&state.pool, titles).await?;
     let entries: Vec<serde_json::Value> = results
         .into_iter()
         .map(|doc| {
+            let art = index.of(&doc.title, None);
             json!({
                 "id": doc.id,
                 "channel_id": doc.channel_id,
                 "channel_name": doc.channel_name,
                 "title": doc.title,
                 "description": doc.description,
-                "categories": doc.categories,
+                "categories": if doc.categories.is_empty() { art.genres } else { doc.categories },
+                "image_url": art.image_url,
+                "tint": art.tint,
+                "tmdb": art.tmdb,
                 "start_time": doc.start_time_iso,
                 "stop_time": doc.stop_time_iso,
             })
@@ -1675,22 +1656,34 @@ pub async fn get_epg_now(
         .await
         .map_err(|e| AppError::Internal(e.to_string()))?;
 
-    let mut items = Vec::with_capacity(channels.len());
-    for ch in channels.iter().filter(|c| c.enabled) {
-        let current = iptv_epg::get_current_program(&state.pool, ch.id, now)
-            .await
-            .map_err(|e| AppError::Internal(e.to_string()))?;
-
-        items.push(json!({
-            "channel": {
-                "id": ch.id,
-                "name": ch.name,
-                "icon_url": channel_icon_url(ch.id, ch.icon_url.is_some()),
-                "category": ch.category,
-            },
-            "current_program": current.map(EpgResponse::from),
-        }));
-    }
+    let enabled: Vec<_> = channels.iter().filter(|c| c.enabled).collect();
+    let ids: Vec<Uuid> = enabled.iter().map(|c| c.id).collect();
+    let on_now = iptv_epg::list_by_channel_ids_time_range(
+        &state.pool,
+        &ids,
+        now,
+        now + time::Duration::seconds(1),
+    )
+    .await?;
+    let mut current: std::collections::HashMap<Uuid, EpgResponse> = epg_responses(&state, on_now)
+        .await?
+        .into_iter()
+        .map(|e| (e.channel_id, e))
+        .collect();
+    let items: Vec<serde_json::Value> = enabled
+        .iter()
+        .map(|ch| {
+            json!({
+                "channel": {
+                    "id": ch.id,
+                    "name": ch.name,
+                    "icon_url": channel_icon_url(ch.id, ch.icon_url.is_some()),
+                    "category": ch.category,
+                },
+                "current_program": current.remove(&ch.id),
+            })
+        })
+        .collect();
 
     Ok(Json(json!({ "items": items })))
 }
@@ -1733,11 +1726,8 @@ pub async fn get_epg_favourites(
 
     let mut epg_by_channel: std::collections::HashMap<Uuid, Vec<EpgResponse>> =
         std::collections::HashMap::new();
-    for row in all_epg {
-        epg_by_channel
-            .entry(row.channel_id)
-            .or_default()
-            .push(row.into());
+    for row in epg_responses(&state, all_epg).await? {
+        epg_by_channel.entry(row.channel_id).or_default().push(row);
     }
 
     // Get catchup info for all favourite channels
@@ -2350,106 +2340,6 @@ pub async fn record_watch(
         .map_err(|e| AppError::Internal(e.to_string()))?;
 
     Ok(StatusCode::NO_CONTENT)
-}
-
-// =============================================================================
-// Programme Watch Handlers
-// =============================================================================
-
-pub async fn list_watches(
-    State(state): State<AppState>,
-    user: AuthUser,
-) -> Result<impl IntoResponse, AppError> {
-    let rows = iptv_programme_watches::list_for_user(&state.pool, user.user_id)
-        .await
-        .map_err(|e| AppError::Internal(e.to_string()))?;
-
-    let items: Vec<WatchResponse> = rows.into_iter().map(Into::into).collect();
-    Ok(Json(items))
-}
-
-pub async fn create_watch(
-    State(state): State<AppState>,
-    user: AuthUser,
-    Json(input): Json<CreateWatchInput>,
-) -> Result<impl IntoResponse, AppError> {
-    let mode = input.match_mode.as_deref().unwrap_or("contains");
-    if !matches!(mode, "contains" | "exact" | "regex") {
-        return Err(AppError::BadRequest(format!(
-            "Invalid match_mode: {mode}. Must be 'contains', 'exact', or 'regex'"
-        )));
-    }
-
-    let id = iptv_programme_watches::create(&state.pool, user.user_id, &input.title_pattern, mode)
-        .await
-        .map_err(|e| AppError::Internal(e.to_string()))?;
-
-    Ok((StatusCode::CREATED, Json(json!({ "id": id }))))
-}
-
-pub async fn delete_watch(
-    State(state): State<AppState>,
-    user: AuthUser,
-    Path(id): Path<Uuid>,
-) -> Result<impl IntoResponse, AppError> {
-    let deleted = iptv_programme_watches::delete(&state.pool, id, user.user_id)
-        .await
-        .map_err(|e| AppError::Internal(e.to_string()))?;
-
-    if !deleted {
-        return Err(AppError::NotFound(format!("Watch {id} not found")));
-    }
-
-    Ok(StatusCode::NO_CONTENT)
-}
-
-pub async fn get_watch_matches(
-    State(state): State<AppState>,
-    user: AuthUser,
-) -> Result<impl IntoResponse, AppError> {
-    let matches = iptv_programme_watches::find_matches(&state.pool, user.user_id)
-        .await
-        .map_err(|e| AppError::Internal(e.to_string()))?;
-
-    // Deduplicate: same programme on similar channels → pick best match
-    // Group by (normalized_title, start_time rounded to 30min)
-    let favourites = iptv_favourites::list_for_user(&state.pool, user.user_id)
-        .await
-        .unwrap_or_default();
-    let fav_order: std::collections::HashMap<Uuid, usize> = favourites
-        .iter()
-        .enumerate()
-        .map(|(i, f)| (f.channel_id, i))
-        .collect();
-
-    let mut grouped: std::collections::HashMap<(String, i64), Vec<WatchMatchResponse>> =
-        std::collections::HashMap::new();
-
-    for m in matches {
-        let norm_title = m.epg_title.to_lowercase();
-        // Round start_time to nearest 30-minute slot
-        let slot = m.start_time.unix_timestamp() / 1800;
-        let resp: WatchMatchResponse = m.into();
-        grouped.entry((norm_title, slot)).or_default().push(resp);
-    }
-
-    let mut items: Vec<WatchMatchResponse> = grouped
-        .into_values()
-        .map(|mut group| {
-            // Sort: favourites first (by order), then alphabetically
-            group.sort_by(|a, b| {
-                let a_fav = fav_order.get(&a.channel_id).copied().unwrap_or(usize::MAX);
-                let b_fav = fav_order.get(&b.channel_id).copied().unwrap_or(usize::MAX);
-                a_fav.cmp(&b_fav)
-            });
-            group.into_iter().next().expect("group is non-empty")
-        })
-        .collect();
-
-    // Sort final results by start_time
-    items.sort_by_key(|m| m.start_time);
-
-    Ok(Json(items))
 }
 
 // =============================================================================

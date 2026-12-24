@@ -2112,24 +2112,24 @@ export type IptvUnmatchedSource = {
   suggested_confidence: number | null;
 };
 
-export interface IptvProgrammeWatch {
+export type LiveFollow = {
   id: string;
-  title_pattern: string;
-  match_mode: string;
-  enabled: boolean;
+  term: string;
+  match: 'title' | 'contains';
   created_at: string;
-}
+};
 
-export interface IptvWatchMatch {
-  watch_id: string;
-  channel_id: string;
-  channel_name: string;
-  channel_icon_url: string | null;
-  epg_title: string;
-  start_time: string;
-  stop_time: string;
-  is_live: boolean;
-}
+export type LiveFollowAiring = {
+  follow_id: string;
+  source: 'tuner' | 'iptv' | 'event' | 'always_on';
+  title: string;
+  subtitle: string | null;
+  start_time: string | null;
+  end_time: string | null;
+  live: boolean;
+  channel: { id: string; name: string; logo_url: string | null };
+  entry_id: string | null;
+};
 
 export type LivetvTuner = {
   id: string;
