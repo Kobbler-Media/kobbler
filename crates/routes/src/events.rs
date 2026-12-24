@@ -6,7 +6,7 @@
 //! events pass through immediately. An idle-flush mechanism preserves
 //! snappy feel for individual user actions.
 
-use crate::admin::menu::{MenuResponse, menu_for};
+use crate::admin::menu::menu_for;
 use axum::extract::State;
 use axum::response::sse::{Event, KeepAlive, Sse};
 use kobbler_app::request_auth::AuthUser;
@@ -108,7 +108,7 @@ pub async fn events_stream(
                             if let LibraryEvent::MenuChanged { .. } = event {
                                 match menu_for(&state, auth.user_id).await {
                                     Ok(menu) => {
-                                        if let Some(sse) = serialize_sse(event.kind(), &MenuResponse { menu }) {
+                                        if let Some(sse) = serialize_sse(event.kind(), &menu) {
                                             yield Ok(sse);
                                         }
                                     }

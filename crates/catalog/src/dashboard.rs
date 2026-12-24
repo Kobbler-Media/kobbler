@@ -545,7 +545,8 @@ pub fn format_sport_label(show_title: &str, season: &str, episode_title: Option<
     }
 }
 
-/// Home's own rows, each from the sections this person sees.
+/// Home's own rows, each from the sections this person sees. Those from `read_next` on are
+/// only for someone without films and TV, whose Home would otherwise be empty.
 #[derive(Default, Serialize)]
 pub struct HomeRows {
     pub watch_next: Vec<WatchNextItem>,
@@ -562,6 +563,7 @@ pub async fn fetch_home_rows(state: &AppState, auth: &AuthUser) -> Result<HomeRo
     let on = |section| auth.sections.has(section);
     let shelf = book_shelf(auth.sections);
     let reads = shelf.is_some();
+    let bare = !auth.sections.any(&[Section::Movies, Section::Tv]);
     let any_shelf = shelf.unwrap_or(BookShelf::Any);
     let (
         watch_next,
@@ -575,12 +577,18 @@ pub async fn fetch_home_rows(state: &AppState, auth: &AuthUser) -> Result<HomeRo
         sport_rows,
     ) = tokio::try_join!(
         fetch_watch_next(state, auth),
-        fetch_read_next(state, auth),
-        when(reads, repo::next_in_series(pool, user_id, any_shelf)),
-        when(reads, recent_books(pool, any_shelf)),
-        when(on(Section::Books), recent_books(pool, BookShelf::Ebook)),
+        when(bare, fetch_read_next(state, auth)),
         when(
-            on(Section::Audiobooks),
+            bare && reads,
+            repo::next_in_series(pool, user_id, any_shelf)
+        ),
+        when(reads, recent_books(pool, any_shelf)),
+        when(
+            bare && on(Section::Books),
+            recent_books(pool, BookShelf::Ebook)
+        ),
+        when(
+            bare && on(Section::Audiobooks),
             recent_books(pool, BookShelf::Audiobook)
         ),
         when(
@@ -726,6 +734,7 @@ pub async fn fetch_home_rows(state: &AppState, auth: &AuthUser) -> Result<HomeRo
         recent_audiobooks: audiobook_rows.iter().map(RecentBook::from).collect(),
         recent_sports: sport_rows
             .iter()
+            .filter(|_| bare)
             .map(|r| recent_show(r, LEAGUE_ART))
             .collect(),
     })

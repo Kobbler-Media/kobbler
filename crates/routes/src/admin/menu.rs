@@ -14,15 +14,21 @@ use uuid::Uuid;
 
 #[derive(Serialize)]
 pub struct MenuResponse {
+    /// Everything this profile can have in its menu.
     pub menu: Vec<MenuEntry>,
+    /// Whether the order is the person's own. Until it is, each app has its usual one.
+    pub menu_ordered: bool,
 }
 
-pub async fn menu_for(state: &AppState, user_id: Uuid) -> Result<Vec<MenuEntry>, RepositoryError> {
+pub async fn menu_for(state: &AppState, user_id: Uuid) -> Result<MenuResponse, RepositoryError> {
     let (is_kids, prefs) = users::menu_prefs(&state.pool, user_id)
         .await?
         .unwrap_or_default();
     let disabled = state.runtime_config.disabled_sections().await;
-    Ok(sections::menu(disabled, is_kids, prefs.as_ref()))
+    Ok(MenuResponse {
+        menu: sections::menu(disabled, is_kids, prefs.as_ref()),
+        menu_ordered: prefs.is_some_and(|p| !p.order.is_empty()),
+    })
 }
 
 /// PUT /api/v1/admin/me/menu. An empty order and nothing hidden goes back to the default.
@@ -48,7 +54,7 @@ pub async fn update_menu(
             let _ = state.library_events.send(LibraryEvent::MenuChanged {
                 user_id: Some(auth.user_id),
             });
-            Json(MenuResponse { menu }).into_response()
+            Json(menu).into_response()
         }
         Err(e) => {
             tracing::error!(error = %e, "failed to save menu");

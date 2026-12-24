@@ -290,7 +290,7 @@ async fn one_reading_format_can_be_off_without_the_other() {
         ("books", "Marker Ebook", "Marker Audiobook", "audiobook"),
         ("audiobooks", "Marker Audiobook", "Marker Ebook", "book"),
     ] {
-        turn_off(&server, &[off]).await;
+        turn_off(&server, &[off, "movies", "tv"]).await;
         for url in ["/api/v1/admin/discover", "/api/v1/admin/dashboard"] {
             let body: Value = server.admin_client().get(url).await.json();
             let text = body.to_string();
@@ -303,6 +303,32 @@ async fn one_reading_format_can_be_off_without_the_other() {
                 .find(|b| b["title"] == "Marker Both")
                 .expect("a book in both formats stays");
             assert_eq!(row["media_type"], opens, "{off} off, {url}");
+        }
+    }
+}
+
+#[tokio::test]
+async fn home_gains_rows_only_without_films_and_tv() {
+    let server = TestServer::start_api_only().await;
+    let viewer = create_user_client(&server, "viewer@test.local", "viewer").await;
+    one_of_everything(&server).await;
+    let rows = [
+        "read_next",
+        "recent_ebooks",
+        "recent_audiobooks",
+        "recent_sports",
+    ];
+    for (hidden, extra) in [
+        (&[][..], false),
+        (&["movies"], false),
+        (&["tv"], false),
+        (&["movies", "tv"], true),
+    ] {
+        set_menu(&viewer, &[], hidden).await.assert_ok();
+        let home: Value = viewer.get("/api/v1/admin/discover").await.json();
+        for row in rows {
+            let filled = !home[row].as_array().unwrap().is_empty();
+            assert_eq!(filled, extra, "{row} with {hidden:?} hidden");
         }
     }
 }
@@ -332,6 +358,7 @@ async fn home_offers_the_next_book_in_a_series() {
             .collect()
     };
     let own = |title: &str, kind: &str| vec![(title.to_string(), kind.to_string())];
+    turn_off(&server, &["movies", "tv"]).await;
     assert!(next().await.is_empty(), "nothing finished yet");
 
     exec(
@@ -343,11 +370,11 @@ async fn home_offers_the_next_book_in_a_series() {
     .await;
     assert_eq!(next().await, own("Third", "book"));
 
-    turn_off(&server, &["books"]).await;
+    turn_off(&server, &["movies", "tv", "books"]).await;
     assert_eq!(next().await, own("Fourth", "audiobook"));
-    turn_off(&server, &["books", "audiobooks"]).await;
+    turn_off(&server, &["movies", "tv", "books", "audiobooks"]).await;
     assert!(next().await.is_empty());
-    turn_off(&server, &[]).await;
+    turn_off(&server, &["movies", "tv"]).await;
 
     exec(
         &server,
@@ -364,6 +391,12 @@ async fn a_menu_is_kept_per_person_and_can_be_reset() {
     let server = TestServer::start_api_only().await;
     let viewer = create_user_client(&server, "viewer@test.local", "viewer").await;
     assert_eq!(my_menu(&viewer).await, default_menu());
+    let ordered = async || -> bool {
+        let me: Value = viewer.get("/api/v1/admin/me").await.json();
+        me["menu_ordered"].as_bool().unwrap()
+    };
+    set_menu(&viewer, &[], &["books"]).await.assert_ok();
+    assert!(!ordered().await, "hiding is not ordering");
 
     let mut order = DEFAULT_MENU.to_vec();
     order.rotate_right(1);
@@ -373,7 +406,10 @@ async fn a_menu_is_kept_per_person_and_can_be_reset() {
         .iter()
         .map(|id| (id.to_string(), ["iptv", "calendar"].contains(id)))
         .collect();
-    assert_eq!(entries(&saved.json()), expected);
+    let body: Value = saved.json();
+    assert_eq!(entries(&body), expected);
+    assert_eq!(body["menu_ordered"], true);
+    assert!(ordered().await);
     assert_eq!(my_menu(&viewer).await, expected);
     assert_eq!(my_menu(&server.admin_client()).await, default_menu());
 

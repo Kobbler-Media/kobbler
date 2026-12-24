@@ -10,7 +10,6 @@ use uuid::Uuid;
 
 use kobbler_app::state::AppState;
 use kobbler_core::auth;
-use kobbler_core::sections::MenuEntry;
 use kobbler_db::repositories;
 
 /// Check if the request arrived over HTTPS (via reverse proxy).
@@ -51,8 +50,8 @@ pub struct MeResponse {
     /// Cast needs this at boot for every role, and the full system config is
     /// admin-only, so it rides along here.
     pub cast_receiver_app_id: Option<String>,
-    /// Everything this profile can have in its menu, in its own order.
-    pub menu: Vec<MenuEntry>,
+    #[serde(flatten)]
+    pub menu: super::menu::MenuResponse,
 }
 
 pub async fn login(
