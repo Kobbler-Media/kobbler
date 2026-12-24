@@ -257,12 +257,16 @@ where
     Ok(row.as_ref().map(row_from))
 }
 
+/// Which row each channel number means. A broadcaster that moved frequency leaves a disabled
+/// row behind under the same number, so the live one wins.
 pub async fn lcn_map<'e, E>(exec: E, tuner_id: Uuid) -> Result<Vec<(i32, Uuid)>>
 where
     E: Executor<'e, Database = Postgres>,
 {
     let rows = sqlx::query!(
-        r#"SELECT lcn AS "lcn!", id FROM livetv_channels WHERE tuner_id = $1 AND lcn IS NOT NULL"#,
+        r#"SELECT DISTINCT ON (lcn) lcn AS "lcn!", id FROM livetv_channels
+           WHERE tuner_id = $1 AND lcn IS NOT NULL
+           ORDER BY lcn, enabled DESC, last_seen_at DESC NULLS LAST, id"#,
         tuner_id,
     )
     .fetch_all(exec)
@@ -690,4 +694,17 @@ pub fn display_name(
         .find(|s| !s.is_empty())
         .unwrap_or("Unknown")
         .to_string()
+}
+
+/// Disabled rows whose number a later scan found elsewhere.
+pub async fn superseded(pool: &sqlx::PgPool) -> Result<Vec<Uuid>> {
+    Ok(sqlx::query_scalar!(
+        "SELECT old.id FROM livetv_channels old
+         WHERE NOT old.enabled AND EXISTS (
+             SELECT 1 FROM livetv_channels new
+             WHERE new.tuner_id = old.tuner_id AND new.lcn = old.lcn
+               AND new.last_seen_at > COALESCE(old.last_seen_at, '-infinity') + INTERVAL '1 hour')",
+    )
+    .fetch_all(pool)
+    .await?)
 }

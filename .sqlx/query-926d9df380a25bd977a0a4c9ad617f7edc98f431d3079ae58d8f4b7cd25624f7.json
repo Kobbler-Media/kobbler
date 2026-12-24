@@ -1,6 +1,6 @@
 {
   "db_name": "PostgreSQL",
-  "query": "SELECT lcn AS \"lcn!\", id FROM livetv_channels WHERE tuner_id = $1 AND lcn IS NOT NULL",
+  "query": "SELECT DISTINCT ON (lcn) lcn AS \"lcn!\", id FROM livetv_channels\n           WHERE tuner_id = $1 AND lcn IS NOT NULL\n           ORDER BY lcn, enabled DESC, last_seen_at DESC NULLS LAST, id",
   "describe": {
     "columns": [
       {
@@ -36,5 +36,5 @@
       false
     ]
   },
-  "hash": "8cc08d9807087c19c00275821c8c54922b0d84c0934554118f2e5ec0a16ff880"
+  "hash": "926d9df380a25bd977a0a4c9ad617f7edc98f431d3079ae58d8f4b7cd25624f7"
 }

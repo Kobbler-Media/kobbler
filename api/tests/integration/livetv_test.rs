@@ -272,6 +272,65 @@ async fn guide_ingest_matches_every_lcn_and_keys_almost_every_programme() {
     assert!(tuner.last_guide_sync_at.is_some());
 }
 
+/// A broadcaster that moves frequency is scanned as new rows beside its old, disabled ones.
+#[tokio::test]
+async fn a_moved_channel_gets_the_listings_and_its_old_copy_drops_out() {
+    let server = TestServer::start_api_only().await;
+    let pool = &server.pool;
+    let tuner_id = make_tuner(pool, "GUIDE009").await;
+    ingest_lineup(pool, tuner_id).await;
+    let feed = rebased_guide();
+    let lcn = feed
+        .iter()
+        .find(|c| !c.guide.is_empty())
+        .unwrap()
+        .lcn()
+        .unwrap();
+    let moved: Uuid = sqlx::query_scalar(
+        "INSERT INTO livetv_channels
+             (tuner_id, lcn, scan_name, frequency, program_number, kind, enabled, last_seen_at)
+         SELECT tuner_id, lcn, scan_name, frequency + 7000000, program_number, kind, TRUE, NOW()
+         FROM livetv_channels WHERE tuner_id = $1 AND lcn = $2 RETURNING id",
+    )
+    .bind(tuner_id)
+    .bind(lcn)
+    .fetch_one(pool)
+    .await
+    .unwrap();
+    let old: Uuid = sqlx::query_scalar(
+        "UPDATE livetv_channels SET enabled = FALSE, last_seen_at = NOW() - INTERVAL '60 days'
+         WHERE tuner_id = $1 AND lcn = $2 AND id <> $3 RETURNING id",
+    )
+    .bind(tuner_id)
+    .bind(lcn)
+    .bind(moved)
+    .fetch_one(pool)
+    .await
+    .unwrap();
+
+    guide_sync::ingest(pool, tuner_id, &feed).await.unwrap();
+
+    let owners: Vec<Uuid> = sqlx::query_scalar(
+        "SELECT DISTINCT channel_id FROM livetv_guide WHERE channel_id IN ($1, $2)",
+    )
+    .bind(old)
+    .bind(moved)
+    .fetch_all(pool)
+    .await
+    .unwrap();
+    assert_eq!(owners, [moved]);
+
+    let list: Value = server
+        .admin_client()
+        .get("/api/v1/admin/livetv/channels?stacked=true&limit=1000")
+        .await
+        .json();
+    let items = list["items"].as_array().unwrap();
+    assert!(items.iter().all(|c| c["id"] != old.to_string()));
+    let lcns: Vec<i64> = items.iter().filter_map(|c| c["lcn"].as_i64()).collect();
+    assert!(lcns.is_sorted(), "{lcns:?}");
+}
+
 #[tokio::test]
 async fn guide_ingest_sets_network_once_and_never_overwrites_it() {
     let server = TestServer::start_api_only().await;

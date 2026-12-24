@@ -38,6 +38,7 @@ struct Stack {
 pub struct Stacks {
     members: HashMap<Uuid, Arc<Stack>>,
     favourite: HashSet<Uuid>,
+    superseded: HashSet<Uuid>,
 }
 
 impl Stacks {
@@ -115,21 +116,23 @@ impl Stacks {
     /// Drops all but the shown member of each stack, and puts what is left in guide order.
     pub fn arrange(&self, channels: &mut Vec<livetv_channels::ChannelRow>) {
         channels.retain(|c| !self.is_hidden(c.id));
-        channels.sort_by_key(|c| {
-            let sort_order = self
-                .members
-                .get(&c.id)
-                .map_or(c.sort_order, |s| s.sort_order);
-            (
-                sort_order,
-                self.lcn(c.id).or(c.lcn).unwrap_or(i32::MAX),
-                c.id,
-            )
-        });
+        channels.sort_by_key(|c| self.place(c));
+    }
+
+    pub fn place(&self, c: &livetv_channels::ChannelRow) -> (i32, i32, Uuid) {
+        let sort_order = self
+            .members
+            .get(&c.id)
+            .map_or(c.sort_order, |s| s.sort_order);
+        (
+            sort_order,
+            self.lcn(c.id).or(c.lcn).unwrap_or(i32::MAX),
+            c.id,
+        )
     }
 
     pub fn is_hidden(&self, id: Uuid) -> bool {
-        self.members.get(&id).is_some_and(|s| s.shown[0] != id)
+        self.superseded.contains(&id) || self.members.get(&id).is_some_and(|s| s.shown[0] != id)
     }
 
     /// Empty for anything but a stack's primary.
@@ -158,6 +161,7 @@ impl Stacks {
             .iter()
             .filter(|(id, s)| s.shown[0] != **id)
             .map(|(id, _)| *id)
+            .chain(self.superseded.iter().copied())
             .collect()
     }
 
@@ -224,11 +228,17 @@ pub async fn compute(pool: &PgPool) -> repositories::Result<Stacks> {
         MIN_ENTRIES,
     )
     .await?;
-    if fingerprints.is_empty() {
-        return Ok(Stacks::default());
-    }
-    let channels = livetv_channels::list_for_guide(pool, None, true).await?;
-    Ok(Stacks::build(&channels, &fingerprints))
+    let mut stacks = if fingerprints.is_empty() {
+        Stacks::default()
+    } else {
+        let channels = livetv_channels::list_for_guide(pool, None, true).await?;
+        Stacks::build(&channels, &fingerprints)
+    };
+    stacks.superseded = livetv_channels::superseded(pool)
+        .await?
+        .into_iter()
+        .collect();
+    Ok(stacks)
 }
 
 #[derive(Default)]

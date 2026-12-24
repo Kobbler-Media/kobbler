@@ -1,0 +1,26 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT old.id FROM livetv_channels old\n         WHERE NOT old.enabled AND EXISTS (\n             SELECT 1 FROM livetv_channels new\n             WHERE new.tuner_id = old.tuner_id AND new.lcn = old.lcn\n               AND new.last_seen_at > COALESCE(old.last_seen_at, '-infinity') + INTERVAL '1 hour')",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "id",
+        "type_info": "Uuid",
+        "origin": {
+          "Table": {
+            "table": "livetv_channels",
+            "name": "id"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Left": []
+    },
+    "nullable": [
+      false
+    ]
+  },
+  "hash": "3c54e4a3b1d88241060c1eeca06fc7c8a8d15c3361ba9b9db717307332ab2f4c"
+}

@@ -707,9 +707,30 @@ pub async fn list_channels(
     let limit = q.limit.unwrap_or(200).clamp(1, 1000);
     let offset = q.offset.unwrap_or(0).max(0);
 
-    let (rows, total) =
-        livetv_channels::list_filtered(&state.pool, &filters, q.sort.as_deref(), limit, offset)
-            .await?;
+    // A stack sorts by its lowest number, which the database does not know, so the default
+    // order is made here. A tuner has a hundred or so channels.
+    let in_guide_order = q.stacked && q.sort.is_none();
+    let (page_limit, page_offset) = if in_guide_order {
+        (i64::from(i32::MAX), 0)
+    } else {
+        (limit, offset)
+    };
+    let (mut rows, total) = livetv_channels::list_filtered(
+        &state.pool,
+        &filters,
+        q.sort.as_deref(),
+        page_limit,
+        page_offset,
+    )
+    .await?;
+    if in_guide_order {
+        rows.sort_by_key(|r| stacks.place(&r.channel));
+        rows = rows
+            .into_iter()
+            .skip(offset as usize)
+            .take(limit as usize)
+            .collect();
+    }
     let facet_rows = livetv_channels::facet_source(&state.pool, &filters).await?;
 
     let mut items: Vec<ChannelResponse> = rows
