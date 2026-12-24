@@ -70,6 +70,11 @@
 	:global(html:has(.player)) {
 		scrollbar-gutter: auto;
 	}
+	/* At the bottom they would cover the button that was just pressed. */
+	:global(html:has(.player) .toaster) {
+		top: calc(72px + env(safe-area-inset-top, 0px));
+		bottom: auto;
+	}
 	.picture {
 		cursor: none;
 	}
