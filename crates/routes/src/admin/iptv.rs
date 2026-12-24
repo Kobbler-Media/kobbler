@@ -1830,6 +1830,19 @@ pub async fn record_from_epg(
     Ok((StatusCode::CREATED, Json(resp)))
 }
 
+pub async fn stop_recording(
+    State(state): State<AppState>,
+    user: AuthUser,
+    Path(id): Path<Uuid>,
+) -> Result<impl IntoResponse, AppError> {
+    require_contributor(&user)?;
+    iptv_recordings::stop(&state.pool, id).await?;
+    let row = iptv_recordings::get_by_id(&state.pool, id)
+        .await?
+        .ok_or_else(|| AppError::NotFound(format!("Recording {id} not found")))?;
+    Ok(Json(RecordingResponse::from(row)))
+}
+
 pub async fn delete_recording(
     State(state): State<AppState>,
     user: AuthUser,

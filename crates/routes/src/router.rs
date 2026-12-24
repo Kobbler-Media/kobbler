@@ -783,6 +783,10 @@ pub fn router(state: &AppState) -> Router<AppState> {
             delete(iptv::delete_recording),
         )
         .route(
+            "/api/v1/admin/iptv/recordings/{id}/stop",
+            post(iptv::stop_recording),
+        )
+        .route(
             "/api/v1/admin/iptv/recordings/{id}/stream",
             get(iptv::stream_recording),
         )

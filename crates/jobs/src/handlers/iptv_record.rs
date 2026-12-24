@@ -126,7 +126,7 @@ impl IptvRecordHandler {
         result: JobResult<Value>,
         cancel: &CancellationToken,
     ) -> JobResult<Value> {
-        if result.is_ok() {
+        if result.is_ok() && final_path.exists() {
             self.post_process_recording(recording_id, final_path, cancel)
                 .await;
         }
@@ -135,6 +135,26 @@ impl IptvRecordHandler {
 }
 
 const MAX_ATTEMPTS: usize = 3;
+
+/// How soon a capture notices it was stopped or deleted.
+const STOP_POLL: std::time::Duration = std::time::Duration::from_secs(2);
+
+/// The capture is a single long ffmpeg run, so its row is the only channel a stop has.
+fn cancel_when_stopped(pool: PgPool, recording_id: Uuid, capture: CancellationToken) {
+    tokio::spawn(async move {
+        loop {
+            tokio::select! {
+                _ = capture.cancelled() => return,
+                _ = tokio::time::sleep(STOP_POLL) => {}
+            }
+            match iptv_recordings::get_by_id(&pool, recording_id).await {
+                Ok(Some(row)) if row.status == "recording" => {}
+                Ok(_) => return capture.cancel(),
+                Err(e) => warn!(error = %e, "reading recording status failed"),
+            }
+        }
+    });
+}
 
 /// Defensive cap on how long the handler will wait for capture-start, so a bad
 /// row (start_time far in the future) can't wedge a worker slot.
@@ -226,6 +246,10 @@ impl JobHandler for IptvRecordHandler {
             }
         }
 
+        let capture = cancel.child_token();
+        let _watching = capture.clone().drop_guard();
+        cancel_when_stopped(self.pool.clone(), recording_id, capture.clone());
+
         // Get all sources for the channel, ordered by priority/health
         let sources = iptv_sources::list_by_channel(&self.pool, recording.channel_id)
             .await
@@ -275,6 +299,9 @@ impl JobHandler for IptvRecordHandler {
         // Try sources in order with segmented failover
         for source in sources.iter().take(MAX_ATTEMPTS) {
             nats_jobs::check_cancelled(&cancel)?;
+            if capture.is_cancelled() {
+                break;
+            }
             attempt += 1;
 
             // Check provider capacity before attempting
@@ -319,6 +346,7 @@ impl JobHandler for IptvRecordHandler {
                 output_path: segment_path.clone(),
                 duration_secs: remaining_secs,
                 hw_accel: None,
+                cancel: capture.clone(),
             };
 
             match start_recording(config).await {
@@ -371,6 +399,9 @@ impl JobHandler for IptvRecordHandler {
                         } else {
                             segments.push(segment_path);
                         }
+                        if capture.is_cancelled() {
+                            break;
+                        }
                         remaining_secs -= result.duration_recorded_secs as i64;
                         if remaining_secs <= 0 {
                             let r = concat_and_finish(
@@ -404,6 +435,7 @@ impl JobHandler for IptvRecordHandler {
                     // Zero packets — useless
                     let _ = tokio::fs::remove_file(&segment_path).await;
                 }
+                Err(_) if capture.is_cancelled() => break,
                 Err(e) => {
                     let err_msg = e.to_string();
                     let is_conn_limit = is_connection_limit_error(&err_msg);
@@ -436,6 +468,9 @@ impl JobHandler for IptvRecordHandler {
 
         // All direct attempts failed — try catch-up URL if any source has tv_archive
         for source in &sources {
+            if capture.is_cancelled() {
+                break;
+            }
             let has_archive = source
                 .metadata
                 .get("tv_archive")
@@ -482,6 +517,7 @@ impl JobHandler for IptvRecordHandler {
                 output_path: final_path.clone(),
                 duration_secs: total_duration_secs,
                 hw_accel: None,
+                cancel: capture.clone(),
             };
 
             match start_recording(config).await {
@@ -502,6 +538,10 @@ impl JobHandler for IptvRecordHandler {
                     break;
                 }
             }
+        }
+
+        if capture.is_cancelled() {
+            last_error = "Stopped before anything was captured".to_string();
         }
 
         // All attempts failed
@@ -572,7 +612,7 @@ async fn finish_recording(
         .ok();
 
     let file_path_str = final_path.to_string_lossy();
-    let _ = iptv_recordings::update_status(
+    let saved = iptv_recordings::update_status(
         pool,
         recording_id,
         "completed",
@@ -581,6 +621,10 @@ async fn finish_recording(
         None,
     )
     .await;
+    if matches!(saved, Ok(false)) {
+        let _ = tokio::fs::remove_file(final_path).await;
+        return Ok(json!({ "recording_id": recording_id, "skipped": "deleted" }));
+    }
 
     info!(recording_id = %recording_id, attempt, catchup, "Recording completed");
     Ok(json!({

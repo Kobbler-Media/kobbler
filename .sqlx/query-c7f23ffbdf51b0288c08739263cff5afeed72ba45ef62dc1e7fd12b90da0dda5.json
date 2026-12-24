@@ -1,0 +1,14 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "\n        UPDATE iptv_recordings\n        SET status = CASE WHEN status = 'recording' THEN 'completed' ELSE 'cancelled' END\n        WHERE id = $1 AND status IN ('scheduled', 'recording')\n        ",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Uuid"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "c7f23ffbdf51b0288c08739263cff5afeed72ba45ef62dc1e7fd12b90da0dda5"
+}

@@ -280,6 +280,26 @@ where
     Ok(result.rows_affected() > 0)
 }
 
+/// Stop only what is still live. The capture notices the row is no longer `recording` and
+/// finishes the file with what it has.
+pub async fn stop<'e, E>(exec: E, id: Uuid) -> Result<bool>
+where
+    E: Executor<'e, Database = Postgres>,
+{
+    let result = sqlx::query!(
+        r#"
+        UPDATE iptv_recordings
+        SET status = CASE WHEN status = 'recording' THEN 'completed' ELSE 'cancelled' END
+        WHERE id = $1 AND status IN ('scheduled', 'recording')
+        "#,
+        id,
+    )
+    .execute(exec)
+    .await?;
+
+    Ok(result.rows_affected() > 0)
+}
+
 /// Update media metadata after recording finishes (ffprobe results).
 pub async fn update_media_metadata<'e, E>(
     exec: E,

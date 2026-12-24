@@ -6,6 +6,8 @@
 use std::path::PathBuf;
 
 use anyhow::{Context, Result, bail};
+use kob_ffmpeg::progress::RunContext;
+use tokio_util::sync::CancellationToken;
 use tracing::info;
 
 pub use kob_ffmpeg::iptv::RecordResult;
@@ -16,6 +18,8 @@ pub struct RecordingConfig {
     pub duration_secs: i64,
     /// Hardware acceleration: "vaapi", "nvenc", or None for software.
     pub hw_accel: Option<String>,
+    /// Ends the capture early, with what had arrived as a finished file.
+    pub cancel: CancellationToken,
 }
 
 /// Start a recording: encode directly to MP4 in a single pass.
@@ -31,9 +35,10 @@ pub async fn start_recording(config: RecordingConfig) -> Result<RecordResult> {
     let output = config.output_path.clone();
     let max_dur = config.duration_secs as f64;
     let hw = config.hw_accel.clone();
+    let run = RunContext::cancellable(config.cancel.clone());
 
     let result = tokio::task::spawn_blocking(move || {
-        let audio_enc = kobbler_media::streaming::decision::AAC_ENCODER;
+        let audio_enc = kobbler_media::streaming::decision::aac_encoder();
         let video_enc = match hw.as_deref() {
             Some("vaapi") => "h264_vaapi",
             Some("nvenc") => "h264_nvenc",
@@ -47,7 +52,7 @@ pub async fn start_recording(config: RecordingConfig) -> Result<RecordResult> {
             audio_enc,
             128_000,
             Some(max_dur),
-            None,
+            Some(&run),
         )
     })
     .await
@@ -83,6 +88,7 @@ mod tests {
             output_path: PathBuf::from("/tmp/output.mp4"),
             duration_secs: 3600,
             hw_accel: Some("nvenc".to_string()),
+            cancel: CancellationToken::new(),
         };
         assert_eq!(config.duration_secs, 3600);
         assert_eq!(config.hw_accel.as_deref(), Some("nvenc"));
