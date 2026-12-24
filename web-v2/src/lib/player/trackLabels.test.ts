@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { PlaybackAudioTrack, PlaybackSubtitleTrack } from '#lib/api/types.js';
-import { audioLabel, subtitleLabel } from './trackLabels.js';
+import { audioLabel, distinct, subtitleLabel } from './trackLabels.js';
 
 const audio = (over: Partial<PlaybackAudioTrack>): PlaybackAudioTrack => ({
 	stream_index: 1,
@@ -28,6 +28,8 @@ const sub = (over: Partial<PlaybackSubtitleTrack>): PlaybackSubtitleTrack => ({
 	...over
 });
 
+const RELEASE = 'Some.Film.2005.720p.BluRay.DTS.x264-GROUP';
+
 describe('audioLabel', () => {
 	it.each([
 		[audio({}), 'English', 'E-AC-3 5.1'],
@@ -37,6 +39,10 @@ describe('audioLabel', () => {
 			'AAC stereo · Commentary'
 		],
 		[audio({ title: 'English' }), 'English', 'E-AC-3 5.1'],
+		[audio({ title: RELEASE }), 'English', 'E-AC-3 5.1'],
+		[audio({ title: 'My Film 1080p WEB x265' }), 'English', 'E-AC-3 5.1'],
+		[audio({ title: RELEASE, language: null, language_name: null }), 'Track 1', 'E-AC-3 5.1'],
+		[audio({ title: 'DTS-HD MA 5.1' }), 'English', 'E-AC-3 5.1 · DTS-HD MA 5.1'],
 		[
 			audio({ language: null, language_name: null, title: null, codec: 'dts', channels: 8 }),
 			'Track 1',
@@ -68,4 +74,10 @@ describe('subtitleLabel', () => {
 	])('%#', (s, name, detail) => {
 		expect(subtitleLabel(s)).toEqual({ name, detail });
 	});
+});
+
+it('numbers tracks that would read the same', () => {
+	const srt = { name: 'English', detail: 'SRT' };
+	const sdh = { name: 'English', detail: 'SRT · SDH' };
+	expect(distinct([srt, sdh, srt]).map((l) => l.name)).toEqual(['English', 'English', 'English 2']);
 });

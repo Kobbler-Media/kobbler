@@ -3,7 +3,7 @@
 	import Plus from '@lucide/svelte/icons/plus';
 	import { untrack } from 'svelte';
 	import type { PlaybackAudioTrack, PlaybackSubtitleTrack } from '#lib/api/types.js';
-	import { audioLabel, subtitleLabel } from '../trackLabels.js';
+	import { audioLabel, distinct, subtitleLabel } from '../trackLabels.js';
 	import { useLayout } from '../ui/layout.svelte.js';
 	import Menu from '../ui/Menu.svelte';
 	import Option from '../ui/Option.svelte';
@@ -39,9 +39,11 @@
 
 	const layout = useLayout();
 	const sounds = $derived(
-		audio.map((a) => ({ id: String(a.stream_index), track: a, ...audioLabel(a) }))
+		distinct(audio.map((a) => ({ id: String(a.stream_index), track: a, ...audioLabel(a) })))
 	);
-	const words = $derived(subtitles.map((s) => ({ id: s.track_id, track: s, ...subtitleLabel(s) })));
+	const words = $derived(
+		distinct(subtitles.map((s) => ({ id: s.track_id, track: s, ...subtitleLabel(s) })))
+	);
 	const soundOn = $derived(
 		String(activeAudio ?? audio.find((a) => a.is_default)?.stream_index ?? '')
 	);

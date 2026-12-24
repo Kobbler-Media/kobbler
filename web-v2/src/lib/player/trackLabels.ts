@@ -42,12 +42,33 @@ function channels(n: number): string | null {
 
 const join = (...parts: (string | null | false | undefined)[]) => parts.filter(Boolean).join(' · ');
 
+const RESOLUTION = /\b(480|720|1080|2160)[pi]\b/i;
+const RELEASE_WORD = /\b(blu-?ray|web|web-?rip|web-?dl|hdtv|[xh]\.?26[45]|hevc)\b/i;
+
+/** Some files carry their release name as the title of every track. */
+function isReleaseName(title: string): boolean {
+	if (!/\s/.test(title) && (title.match(/[._]/g)?.length ?? 0) >= 3) return true;
+	return RESOLUTION.test(title) && RELEASE_WORD.test(title);
+}
+
+/** Tracks that would read the same are numbered. */
+export function distinct<T extends TrackLabel>(labels: T[]): T[] {
+	const seen = new Map<string, number>();
+	return labels.map((l) => {
+		const key = `${l.name}|${l.detail}`;
+		const n = (seen.get(key) ?? 0) + 1;
+		seen.set(key, n);
+		return n > 1 ? { ...l, name: `${l.name} ${n}` } : l;
+	});
+}
+
 function named(
 	language_name: string | null,
 	language: string | null,
-	title: string | null,
+	given: string | null,
 	index: number
 ) {
+	const title = given && !isReleaseName(given) ? given : null;
 	const name = language_name ?? language ?? title ?? `Track ${index}`;
 	// A title that only repeats the language adds nothing.
 	const extra = title && title.toLowerCase() !== name.toLowerCase() ? title : null;
