@@ -83,13 +83,14 @@ export function audioLabel(a: PlaybackAudioTrack): TrackLabel {
 
 export function subtitleLabel(s: PlaybackSubtitleTrack): TrackLabel {
 	const { name, extra } = named(s.language_name, s.language, s.title, s.stream_index);
+	const flags = [s.is_forced && 'Forced', s.is_hearing_impaired && 'SDH'];
+	const repeatsFlag = flags.some((f) => f && f.toLowerCase() === extra?.toLowerCase());
 	return {
 		name,
 		detail: join(
 			SUBTITLE_CODECS[s.codec] ?? s.codec.toUpperCase(),
-			extra,
-			s.is_forced && 'Forced',
-			s.is_hearing_impaired && 'SDH',
+			!repeatsFlag && extra,
+			...flags,
 			s.requires_transcode && 'Burned in'
 		)
 	};

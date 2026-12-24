@@ -70,7 +70,9 @@ describe('subtitleLabel', () => {
 			}),
 			'English',
 			'PGS · SDH · Burned in'
-		]
+		],
+		[sub({ title: 'forced', is_forced: true }), 'English', 'SRT · Forced'],
+		[sub({ title: 'SDH', is_hearing_impaired: true }), 'English', 'SRT · SDH']
 	])('%#', (s, name, detail) => {
 		expect(subtitleLabel(s)).toEqual({ name, detail });
 	});
