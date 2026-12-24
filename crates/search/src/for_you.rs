@@ -68,15 +68,17 @@ fn related_key(media_type: &str, tmdb_id: &str) -> String {
 }
 
 /// Every title the user has started, most recent first: library watch state plus the
-/// history of their Stremio account (or the instance-wide one). Titles the user excluded
-/// are left out, and a watch imported without a date sorts last rather than as new.
+/// history of their Stremio account, or of the household's if they claimed it. Titles the
+/// user excluded are left out, and a watch imported without a date sorts last rather than
+/// as new.
 pub async fn history(pool: &PgPool, user_id: Uuid) -> sqlx::Result<Vec<HistoryEntry>> {
     let rows = sqlx::query!(
         r#"
         WITH acct AS (
-            SELECT id FROM stremio_accounts
-            WHERE user_id = $1 OR user_id IS NULL
-            ORDER BY user_id NULLS LAST
+            SELECT a.id FROM stremio_accounts a
+            JOIN users u ON u.id = $1
+            WHERE a.user_id = $1 OR (a.user_id IS NULL AND u.stremio_household_is_mine)
+            ORDER BY a.user_id NULLS LAST
             LIMIT 1
         ),
         started AS (

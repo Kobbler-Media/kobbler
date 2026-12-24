@@ -1,6 +1,6 @@
 //! A user's watch history, one row per title, from every source the For You seeds read:
-//! library watch state (written here, or imported from Stremio) and the Stremio
-//! account's own history.
+//! library watch state (written here, or imported from Stremio) and the history of the
+//! user's Stremio account, or of the household's if they claimed it.
 
 use serde::Deserialize;
 use sqlx::{Executor, PgPool, Postgres};
@@ -37,9 +37,10 @@ pub async fn list(
     let row = sqlx::query!(
         r#"
         WITH acct AS (
-            SELECT id FROM stremio_accounts
-            WHERE user_id = $1 OR user_id IS NULL
-            ORDER BY user_id NULLS LAST
+            SELECT a.id FROM stremio_accounts a
+            JOIN users u ON u.id = $1
+            WHERE a.user_id = $1 OR (a.user_id IS NULL AND u.stremio_household_is_mine)
+            ORDER BY a.user_id NULLS LAST
             LIMIT 1
         ),
         started AS (
@@ -171,7 +172,8 @@ where
     .await?)
 }
 
-/// The given titles that the user's Stremio history holds, as (media_type, tmdb_id).
+/// The given titles that the user's Stremio account holds, as (media_type, tmdb_id). The
+/// household account counts even unclaimed, so a removal still holds if it is claimed later.
 pub async fn stremio_titles<'e, E>(
     exec: E,
     user_id: Uuid,

@@ -148,9 +148,9 @@
   </div>
 
   <p class="muted intro">
-    Everything For You learns from. Imported Stremio history can include what other people in the
-    house watched: hide those titles so they stop shaping recommendations, or remove them to clear
-    the watched marks too. Nothing is changed on Stremio.
+    Everything For You learns from. Titles on a shared Stremio account count once you import them.
+    Hide a title so it stops shaping recommendations, or remove it to clear the watched marks too.
+    Nothing is changed on Stremio.
   </p>
 
   <div class="toolbar">

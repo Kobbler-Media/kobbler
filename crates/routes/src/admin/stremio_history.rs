@@ -69,6 +69,11 @@ pub struct SelectBody {
 
 /// GET /api/v1/admin/stremio/history
 pub async fn list_history(State(state): State<AppState>, auth: AuthUser) -> impl IntoResponse {
+    let household_is_mine =
+        match stremio_history::household_is_mine(&state.pool, auth.user_id).await {
+            Ok(mine) => mine,
+            Err(e) => return internal(e),
+        };
     match stremio_history::list_for_user(&state.pool, auth.user_id, auth.is_kids).await {
         Ok(rows) => {
             let linked = rows.is_some();
@@ -77,10 +82,46 @@ pub async fn list_history(State(state): State<AppState>, auth: AuthUser) -> impl
                 .into_iter()
                 .map(HistoryItem::from)
                 .collect();
-            Json(json!({ "linked": linked, "items": items })).into_response()
+            Json(json!({
+                "linked": linked,
+                "household_is_mine": household_is_mine,
+                "items": items,
+            }))
+            .into_response()
         }
         Err(e) => internal(e),
     }
+}
+
+#[derive(Deserialize)]
+pub struct HouseholdBody {
+    pub mine: bool,
+}
+
+/// PUT /api/v1/admin/stremio/history/household
+///
+/// Whether everything on the household account counts as watched by this profile, rather
+/// than only the titles it imported.
+pub async fn set_household(
+    State(state): State<AppState>,
+    auth: AuthUser,
+    Json(body): Json<HouseholdBody>,
+) -> impl IntoResponse {
+    if let Err(e) =
+        stremio_history::set_household_is_mine(&state.pool, auth.user_id, body.mine).await
+    {
+        return internal(e);
+    }
+    // For You only reads related titles the discover sync has cached for its seeds.
+    if let Err(e) = state
+        .nats
+        .publisher()
+        .enqueue_job("kobbler", "discover_sync", json!({}))
+        .await
+    {
+        tracing::warn!("Failed to enqueue discover sync: {e}");
+    }
+    StatusCode::NO_CONTENT.into_response()
 }
 
 /// PUT /api/v1/admin/stremio/history/imports

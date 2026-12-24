@@ -339,6 +339,52 @@ async fn a_dismissed_title_leaves_the_shelf_and_the_next_pick_fills_its_place() 
 }
 
 #[tokio::test]
+async fn household_stremio_history_seeds_only_profiles_that_claim_it() {
+    let server = TestServer::start_api_only().await;
+    let viewer = create_user_client(&server, "viewer@test.com", "viewer").await;
+    let viewer_id = user_id(&server, "viewer@test.com").await;
+    let mine = seed_show(&server, "Mine", 100, None).await;
+    watch_episode(&server, mine, viewer_id).await;
+    let account_id = Uuid::new_v4();
+    sqlx::query(
+        "INSERT INTO stremio_accounts (id, email, auth_key) VALUES ($1, 's@test.com', 'k')",
+    )
+    .bind(account_id)
+    .execute(&server.pool)
+    .await
+    .unwrap();
+    sqlx::query(
+        "INSERT INTO stremio_history_items (account_id, stremio_id, media_type, name, tmdb_id, title, last_watched)
+         VALUES ($1, 'tt300', 'movie', 'Household Film', '300', 'Household Film', NOW())",
+    )
+    .bind(account_id)
+    .execute(&server.pool)
+    .await
+    .unwrap();
+
+    for (claimed, want) in [
+        (false, vec!["100"]),
+        (true, vec!["300", "100"]),
+        (false, vec!["100"]),
+    ] {
+        viewer
+            .put_json(
+                "/api/v1/admin/stremio/history/household",
+                &json!({ "mine": claimed }),
+            )
+            .await
+            .assert_status(reqwest::StatusCode::NO_CONTENT);
+        let seeds: BTreeSet<String> = kobbler_search::for_you::history(&server.pool, viewer_id)
+            .await
+            .unwrap()
+            .into_iter()
+            .map(|h| h.tmdb_id)
+            .collect();
+        assert_eq!(seeds, want.into_iter().map(String::from).collect());
+    }
+}
+
+#[tokio::test]
 async fn dismiss_rejects_unknown_media_types_and_anonymous_callers() {
     let server = TestServer::start_api_only().await;
     let viewer = create_user_client(&server, "viewer@test.com", "viewer").await;

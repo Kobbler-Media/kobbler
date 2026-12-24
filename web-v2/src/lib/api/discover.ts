@@ -116,9 +116,18 @@ export interface StremioHistoryItem {
 
 export async function getStremioHistory(): Promise<{
 	linked: boolean;
+	/** Null when the profile doesn't read the household account. */
+	household_is_mine: boolean | null;
 	items: StremioHistoryItem[];
 }> {
 	return request('/api/v1/admin/stremio/history');
+}
+
+export async function setStremioHouseholdIsMine(mine: boolean): Promise<void> {
+	return request('/api/v1/admin/stremio/history/household', {
+		method: 'PUT',
+		body: JSON.stringify({ mine })
+	});
 }
 
 export async function importStremioHistory(stremioIds: string[]): Promise<{ selected: number }> {

@@ -1094,6 +1094,10 @@ pub fn router(state: &AppState) -> Router<AppState> {
             get(stremio_history::list_history),
         )
         .route(
+            "/api/v1/admin/stremio/history/household",
+            put(stremio_history::set_household),
+        )
+        .route(
             "/api/v1/admin/stremio/history/imports",
             put(stremio_history::select_imports),
         )

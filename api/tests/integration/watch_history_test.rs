@@ -67,7 +67,7 @@ async fn seed_show_with_episodes(
 
 async fn stremio_item(
     server: &TestServer,
-    user_id: Uuid,
+    user_id: Option<Uuid>,
     title: &str,
     tmdb_id: i64,
     days_ago: i32,
@@ -125,6 +125,12 @@ async fn history(client: &TestClient, query: &str) -> Value {
     resp.json()
 }
 
+async fn household(client: &TestClient) -> Value {
+    let resp = client.get("/api/v1/admin/stremio/history").await;
+    resp.assert_ok();
+    resp.json()
+}
+
 fn titles(page: &Value) -> Vec<String> {
     page["items"]
         .as_array()
@@ -177,7 +183,7 @@ async fn fixture() -> Fixture {
         backdate_episode(&server, *ep, 3).await;
     }
 
-    stremio_item(&server, viewer_id, "Stremio Film", 700, 5).await;
+    stremio_item(&server, Some(viewer_id), "Stremio Film", 700, 5).await;
 
     let theirs = seed_movie(&server, "Their Film", 800).await;
     other
@@ -303,6 +309,45 @@ async fn remove_clears_library_watch_state_and_excludes_what_lives_in_stremio() 
     assert!(!movie_watched);
 
     assert_eq!(titles(&history(&f.other, "").await), vec!["Their Film"]);
+}
+
+#[tokio::test]
+async fn household_stremio_titles_count_only_for_profiles_that_claim_them() {
+    let f = fixture().await;
+    stremio_item(&f.server, None, "Household Film", 900, 2).await;
+
+    assert_eq!(titles(&history(&f.other, "").await), vec!["Their Film"]);
+    let offered = household(&f.other).await;
+    assert_eq!(offered["household_is_mine"], false);
+    assert_eq!(titles(&offered), vec!["Household Film"]);
+    assert!(household(&f.viewer).await["household_is_mine"].is_null());
+
+    for (mine, want) in [
+        (true, vec!["Their Film", "Household Film"]),
+        (false, vec!["Their Film"]),
+    ] {
+        f.other
+            .put_json(
+                "/api/v1/admin/stremio/history/household",
+                &json!({ "mine": mine }),
+            )
+            .await
+            .assert_status(StatusCode::NO_CONTENT);
+        assert_eq!(titles(&history(&f.other, "").await), want);
+        assert_eq!(household(&f.other).await["household_is_mine"], mine);
+    }
+}
+
+#[tokio::test]
+async fn claiming_the_household_history_requires_auth() {
+    let server = TestServer::start_api_only().await;
+    let resp = TestClient::new(&server.api_url)
+        .put_json(
+            "/api/v1/admin/stremio/history/household",
+            &json!({ "mine": true }),
+        )
+        .await;
+    assert_eq!(resp.status, StatusCode::UNAUTHORIZED);
 }
 
 #[tokio::test]

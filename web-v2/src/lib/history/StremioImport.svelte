@@ -3,13 +3,15 @@
 	import {
 		getStremioHistory,
 		importStremioHistory,
+		setStremioHouseholdIsMine,
 		stopStremioImport,
 		type StremioHistoryItem
 	} from '#lib/api/discover.js';
 	import Rows from '#lib/manage/Rows.svelte';
 	import Row from '#lib/manage/Row.svelte';
 	import Segmented from '#lib/manage/Segmented.svelte';
-	import { StatusPill, toasts } from '@koblibs/ui';
+	import { invalidateAll } from '$app/navigation';
+	import { SettingRow, StatusPill, Switch, toasts } from '@koblibs/ui';
 	import {
 		STREMIO_FILTERS,
 		stremioMeta,
@@ -18,9 +20,13 @@
 		type StremioFilter
 	} from './history.js';
 
-	let { initial }: { initial: StremioHistoryItem[] } = $props();
+	let {
+		initial,
+		householdIsMine
+	}: { initial: StremioHistoryItem[]; householdIsMine: boolean | null } = $props();
 
 	let items = $derived(initial);
+	let mine = $derived(householdIsMine);
 	let q = $state('');
 	let filter = $state<StremioFilter>('new');
 	let picked = $state(new Set<string>());
@@ -54,6 +60,17 @@
 		}
 	}
 
+	async function claim(on: boolean) {
+		mine = on;
+		try {
+			await setStremioHouseholdIsMine(on);
+			await invalidateAll();
+		} catch (e) {
+			mine = !on;
+			toasts.error('Could not change that', e);
+		}
+	}
+
 	async function stop(i: StremioHistoryItem) {
 		busy = true;
 		try {
@@ -73,6 +90,17 @@
 	next finds the next episode or season. Titles you bring in keep following Stremio until you stop
 	them.
 </p>
+
+{#if mine !== null}
+	<div class="claim">
+		<SettingRow
+			label="Everything on this account is mine"
+			help="When off, only titles you bring in count towards your history and For you."
+		>
+			<Switch checked={mine} label="Everything on this account is mine" onchange={claim} />
+		</SettingRow>
+	</div>
+{/if}
 
 <div class="tools">
 	<label class="search">
@@ -152,6 +180,10 @@
 
 <style>
 	.intro {
+		max-width: 68ch;
+		margin-bottom: 16px;
+	}
+	.claim {
 		max-width: 68ch;
 		margin-bottom: 16px;
 	}

@@ -375,6 +375,33 @@ pub async fn episode_exists(
     .await?)
 }
 
+/// Whether the profile counts the household account's whole history as its own. `None` when
+/// it doesn't read that account.
+pub async fn household_is_mine(pool: &PgPool, user_id: Uuid) -> Result<Option<bool>> {
+    Ok(sqlx::query_scalar!(
+        r#"
+        SELECT u.stremio_household_is_mine FROM users u
+        WHERE u.id = $1
+          AND EXISTS (SELECT 1 FROM stremio_accounts WHERE user_id IS NULL)
+          AND NOT EXISTS (SELECT 1 FROM stremio_accounts WHERE user_id = $1)
+        "#,
+        user_id,
+    )
+    .fetch_optional(pool)
+    .await?)
+}
+
+pub async fn set_household_is_mine(pool: &PgPool, user_id: Uuid, mine: bool) -> Result<()> {
+    sqlx::query!(
+        "UPDATE users SET stremio_household_is_mine = $2 WHERE id = $1",
+        user_id,
+        mine,
+    )
+    .execute(pool)
+    .await?;
+    Ok(())
+}
+
 async fn account_for(pool: &PgPool, user_id: Uuid) -> Result<Option<Uuid>> {
     Ok(sqlx::query_scalar!(
         r#"

@@ -22,7 +22,10 @@
 		aria-labelledby={tabs.length > 1 ? `tab-${tab}` : undefined}
 	>
 		{#if tab === 'stremio'}
-			<StremioImport initial={data.stremio.items} />
+			<StremioImport
+				initial={data.stremio.items}
+				householdIsMine={data.stremio.household_is_mine}
+			/>
 		{:else}
 			<WatchedList initial={data.watched} />
 		{/if}
