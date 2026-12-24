@@ -5,6 +5,7 @@
 
 use crate::config::KoboMode;
 use crate::file_config::{FileConfig, FileConfigError};
+use crate::sections::{Section, SectionSet};
 use serde::{Deserialize, Serialize};
 use std::collections::HashMap;
 use std::str::FromStr;
@@ -26,6 +27,8 @@ pub struct RuntimeConfig {
     /// a chat citation in a phone notification, for instance. Unset is valid and is
     /// what every install had before this key existed.
     pub public_url: Option<String>,
+    /// Sections nobody on this server uses. Stored as what is off, so a new one starts on.
+    pub disabled_sections: Vec<Section>,
     pub public_proxy_url: String,
     pub kobo_storeapi_base_url: String,
     pub kobo_mode: KoboMode,
@@ -211,6 +214,7 @@ impl Default for RuntimeConfig {
     fn default() -> Self {
         Self {
             public_url: None,
+            disabled_sections: vec![],
             public_proxy_url: String::new(),
             kobo_storeapi_base_url: crate::file_config::default_kobo_storeapi_base_url(),
             kobo_mode: KoboMode::Merge,
@@ -293,6 +297,7 @@ impl Default for RuntimeConfig {
 #[derive(Debug, Deserialize, Default)]
 pub struct RuntimeConfigUpdate {
     pub public_url: Option<String>,
+    pub disabled_sections: Option<Vec<Section>>,
     pub public_proxy_url: Option<String>,
     /// null or blank goes back to Kobo's own store.
     #[serde(default, deserialize_with = "crate::serde_patch::double_option")]
@@ -583,6 +588,11 @@ impl RuntimeConfigManager {
         self.inner.read().await.clone()
     }
 
+    pub async fn disabled_sections(&self) -> SectionSet {
+        let config = self.inner.read().await;
+        config.disabled_sections.iter().copied().collect()
+    }
+
     pub async fn discover_region(&self) -> String {
         self.inner.read().await.discover_region.clone()
     }
@@ -707,6 +717,9 @@ impl RuntimeConfigManager {
         // Apply updates
         if let Some(v) = public_url {
             config.public_url = v;
+        }
+        if let Some(v) = updates.disabled_sections {
+            config.disabled_sections = Section::ALL.into_iter().filter(|s| v.contains(s)).collect();
         }
         if let Some(v) = updates.public_proxy_url {
             config.public_proxy_url = v;

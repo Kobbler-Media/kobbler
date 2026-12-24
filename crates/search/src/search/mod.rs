@@ -5,6 +5,7 @@ mod federated;
 mod indexing;
 pub mod kids;
 mod meili;
+pub mod sections;
 mod selection;
 pub mod semantic;
 

@@ -6,11 +6,11 @@ use crate::admin::{
     book_cast_pool, book_cast_render, book_cast_triage, book_cast_voices, book_moves, cast,
     chat_logs, chat_memory, config, debrid_outcomes, devices, diagnostics, episode_cast,
     filesystem, for_you, inbox, iptv, iptv_shelves, kindle, library_delete, live_follows, livetv,
-    livetv_play, livetv_recordings, livetv_series_rules, livetv_watch, migration, movie_extras,
-    notification_prefs, notifications, offline_exports, pin_login, plex, progressive_stream,
-    proxy_logs, reader, reader_pack, reading, recents, search, sessions, skip_segment_edit,
-    stremio_account, stremio_history, subtitle_providers, subtitles, tokens, tts_cast, users,
-    watch_history,
+    livetv_play, livetv_recordings, livetv_series_rules, livetv_watch, menu, migration,
+    movie_extras, notification_prefs, notifications, offline_exports, pin_login, plex,
+    progressive_stream, proxy_logs, reader, reader_pack, reading, recents, search, sessions,
+    skip_segment_edit, stremio_account, stremio_history, subtitle_providers, subtitles, tokens,
+    tts_cast, users, watch_history,
 };
 use crate::{
     discover_art, events, health, jobs, jobs_concurrency, plex_webhook, providers, stremio, sync,
@@ -38,6 +38,7 @@ pub fn router(state: &AppState) -> Router<AppState> {
             put(auth::update_display_name),
         )
         .route("/api/v1/admin/me/timezone", put(auth::update_timezone))
+        .route("/api/v1/admin/me/menu", put(menu::update_menu))
         .route(
             "/api/v1/admin/me/notification-prefs",
             get(notification_prefs::get_notification_prefs)

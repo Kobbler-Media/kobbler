@@ -3,6 +3,8 @@
 use std::collections::HashMap;
 
 use super::Result;
+use kobbler_core::sections::MenuPrefs;
+use sqlx::types::Json;
 use sqlx::{Executor, Postgres};
 use uuid::Uuid;
 
@@ -162,6 +164,35 @@ where
     let result = sqlx::query!("UPDATE users SET timezone = $2 WHERE id = $1", id, timezone)
         .execute(exec)
         .await?;
+    Ok(result.rows_affected() > 0)
+}
+
+/// What decides a person's menu: whether they are a Kids profile, and their own changes.
+pub async fn menu_prefs<'e, E>(exec: E, id: Uuid) -> Result<Option<(bool, Option<MenuPrefs>)>>
+where
+    E: Executor<'e, Database = Postgres>,
+{
+    let row = sqlx::query!(
+        r#"SELECT is_kids, menu AS "menu: Json<MenuPrefs>" FROM users WHERE id = $1"#,
+        id
+    )
+    .fetch_optional(exec)
+    .await?;
+    Ok(row.map(|r| (r.is_kids, r.menu.map(|m| m.0))))
+}
+
+/// Save a person's menu, or go back to the default with None.
+pub async fn update_menu<'e, E>(exec: E, id: Uuid, menu: Option<&MenuPrefs>) -> Result<bool>
+where
+    E: Executor<'e, Database = Postgres>,
+{
+    let result = sqlx::query!(
+        "UPDATE users SET menu = $2 WHERE id = $1",
+        id,
+        menu.map(Json) as Option<Json<&MenuPrefs>>,
+    )
+    .execute(exec)
+    .await?;
     Ok(result.rows_affected() > 0)
 }
 

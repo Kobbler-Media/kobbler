@@ -10,6 +10,7 @@ use time::OffsetDateTime;
 use uuid::Uuid;
 
 use kobbler_app::request_auth::AuthUser;
+use kobbler_core::sections::{self, SectionSet};
 use kobbler_db::repositories::chat_identities;
 use kobbler_db::repositories::chat_identities::{NewPairingCode, PairingCode};
 
@@ -133,6 +134,8 @@ pub async fn resolve(pool: &PgPool, sender: &ChatSender<'_>) -> Result<Resolutio
                 user_id: identity.user_id,
                 role: effective_role(&identity.user_role, &identity.max_role),
                 is_kids: false,
+                // The caller, which has the config, takes off what the server has disabled.
+                sections: sections::visible(SectionSet::NONE, false, identity.user_menu.as_ref()),
             },
         }));
     }

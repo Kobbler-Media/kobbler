@@ -120,6 +120,12 @@ pub enum LibraryEvent {
         #[serde(flatten)]
         progress: Box<crate::events::WatchProgress>,
     },
+    /// The menu changed for one person, or for everyone when `user_id` is None. The SSE
+    /// stream sends each person their own menu in its place.
+    MenuChanged {
+        #[serde(skip)]
+        user_id: Option<Uuid>,
+    },
 }
 
 impl LibraryEvent {
@@ -147,6 +153,7 @@ impl LibraryEvent {
             Self::LivetvGuideSynced { .. } => "livetv_guide_synced",
             Self::StreamWarmReady { .. } => "stream_warm_ready",
             Self::WatchProgress { .. } => "watch_progress",
+            Self::MenuChanged { .. } => "menu_changed",
         }
     }
 
@@ -154,6 +161,7 @@ impl LibraryEvent {
     pub fn addressed_to(&self) -> Option<Uuid> {
         match self {
             Self::WatchProgress { user_id, .. } => Some(*user_id),
+            Self::MenuChanged { user_id } => *user_id,
             _ => None,
         }
     }

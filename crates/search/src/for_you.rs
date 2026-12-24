@@ -14,6 +14,7 @@ use crate::discover_items::{
     DiscoverItem, DiscoverItemWithStatus, attach_status, movie_to_discover_item,
     tv_to_discover_item,
 };
+use kobbler_core::sections::SectionSet;
 use kobbler_db::repositories;
 use kobbler_db::repositories::metadata_cache;
 use kobbler_metadata::video_metadata::tmdb::{TmdbProvider, TmdbRelation};
@@ -291,7 +292,12 @@ pub fn rank(
 }
 
 /// The shelf as stored, with TMDB art URLs still raw so the sync can warm them.
-pub async fn picks(pool: &PgPool, user_id: Uuid, is_kids: bool) -> repositories::Result<Vec<Pick>> {
+pub async fn picks(
+    pool: &PgPool,
+    user_id: Uuid,
+    is_kids: bool,
+    sections: SectionSet,
+) -> repositories::Result<Vec<Pick>> {
     let history = history(pool, user_id).await?;
     if history.is_empty() {
         return Ok(Vec::new());
@@ -319,6 +325,7 @@ pub async fn picks(pool: &PgPool, user_id: Uuid, is_kids: bool) -> repositories:
         .collect();
 
     let mut shelf = rank(&seeds, &seen);
+    shelf.retain(|p| sections.has_title(&p.item.media_type));
     if is_kids {
         let titles: Vec<(String, String)> = shelf
             .iter()
@@ -335,8 +342,13 @@ pub async fn picks(pool: &PgPool, user_id: Uuid, is_kids: bool) -> repositories:
     Ok(shelf)
 }
 
-pub async fn for_you(pool: &PgPool, user_id: Uuid, is_kids: bool) -> Vec<ForYouItem> {
-    let picks = match picks(pool, user_id, is_kids).await {
+pub async fn for_you(
+    pool: &PgPool,
+    user_id: Uuid,
+    is_kids: bool,
+    sections: SectionSet,
+) -> Vec<ForYouItem> {
+    let picks = match picks(pool, user_id, is_kids, sections).await {
         Ok(picks) => picks,
         Err(e) => {
             tracing::warn!("Failed to build For You: {e}");
@@ -371,7 +383,7 @@ pub async fn art_sources(pool: &PgPool) -> Vec<String> {
     };
     let mut srcs = Vec::new();
     for user in users {
-        if let Ok(picks) = picks(pool, user.id, user.is_kids).await {
+        if let Ok(picks) = picks(pool, user.id, user.is_kids, SectionSet::ALL).await {
             srcs.extend(
                 picks
                     .into_iter()

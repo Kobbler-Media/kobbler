@@ -8,6 +8,7 @@ use super::{PaginationDirection, Result, normalize_show_status, normalize_video_
 use crate::images::ImageMap;
 use serde_json::Value;
 use sqlx::{Executor, PgPool, Postgres, Row};
+use std::collections::HashSet;
 use time::OffsetDateTime;
 use uuid::Uuid;
 
@@ -1602,4 +1603,15 @@ where
             .fetch_all(exec)
             .await?,
     )
+}
+
+/// Which of these shows are sports leagues.
+pub async fn sport_ids(pool: &PgPool, ids: &[Uuid]) -> sqlx::Result<HashSet<Uuid>> {
+    sqlx::query_scalar!(
+        "SELECT id FROM tv_shows WHERE id = ANY($1) AND content_category = 'sport'",
+        ids
+    )
+    .fetch_all(pool)
+    .await
+    .map(HashSet::from_iter)
 }

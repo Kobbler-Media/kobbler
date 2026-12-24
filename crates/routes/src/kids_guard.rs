@@ -36,7 +36,10 @@ pub async fn deny_kids_surfaces(
         let token = extract_bearer(request.headers())
             .or_else(|| extract_session_cookie(request.headers()))
             .unwrap_or_default();
-        if let Some((_, _, true)) = require_auth_token(&state, &token).await {
+        if require_auth_token(&state, &token)
+            .await
+            .is_some_and(|user| user.is_kids)
+        {
             return (StatusCode::FORBIDDEN, "not available on a Kids profile").into_response();
         }
     }

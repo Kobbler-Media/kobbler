@@ -31,9 +31,11 @@ use time::{Duration, OffsetDateTime};
 use uuid::Uuid;
 
 use crate::events::source_from_doc;
+use kobbler_app::request_auth::AuthUser;
 use kobbler_app::state::AppState;
 use kobbler_catalog::calendar;
 use kobbler_db::repositories::chat_memory;
+use kobbler_search::search::sections::sees_index;
 use kobbler_search::search::{indexes, semantic};
 
 use super::read::ToolOutcome;
@@ -56,11 +58,10 @@ const WHATS_NEW_CAVEAT: &str = "Air dates come from TMDB and are unreliable for 
 
 /// `recommend` — a vibe, turned into filters, turned into a shortlist.
 ///
-/// `viewers` is everyone whose watch state should be subtracted: the caller,
-/// plus anyone named in `also_for`.
+/// What the caller has watched is subtracted, and what anyone named in `also_for` has.
 pub async fn recommend(
     state: &AppState,
-    viewers: &[Uuid],
+    auth: &AuthUser,
     args: &Value,
     user_message: &str,
 ) -> ToolOutcome {
@@ -75,7 +76,7 @@ pub async fn recommend(
         .unwrap_or(false);
     let vibe_vector = vibe_vector(state, user_message).await;
 
-    let mut viewers: Vec<Uuid> = viewers.to_vec();
+    let mut viewers: Vec<Uuid> = vec![auth.user_id];
     let mut also_for_note: Option<String> = None;
     if let Some(name) = arg_str(args, "also_for") {
         match chat_memory::find_user_by_name(&state.pool, name).await {
@@ -93,7 +94,11 @@ pub async fn recommend(
         }
     }
 
-    let targets = target_indexes(media_type.as_deref());
+    let mut targets = target_indexes(media_type.as_deref());
+    targets.retain(|index| sees_index(auth.sections, index));
+    if targets.is_empty() {
+        return ToolOutcome::failed("that section is turned off for this person");
+    }
     let shortlist = |vector: Option<&[f32]>| -> Vec<Value> {
         targets
             .iter()
@@ -423,7 +428,8 @@ async fn watched_ids(
 /// `whats_new` — the calendar, both directions, on demand.
 ///
 /// Pull, not push. No cron and no digest: nothing about this arrives uninvited.
-pub async fn whats_new(state: &AppState, user_id: Uuid, args: &Value) -> ToolOutcome {
+pub async fn whats_new(state: &AppState, auth: &AuthUser, args: &Value) -> ToolOutcome {
+    let user_id = auth.user_id;
     let window = arg_str(args, "window").unwrap_or("past_week");
     let today = OffsetDateTime::now_utc().date();
     let (from, to) = match window {
@@ -432,7 +438,7 @@ pub async fn whats_new(state: &AppState, user_id: Uuid, args: &Value) -> ToolOut
         other => return ToolOutcome::failed(format!("{other} is not a window I know")),
     };
 
-    let items = match calendar::items_between(state, user_id, from, to).await {
+    let items = match calendar::items_between(state, user_id, auth.sections, from, to).await {
         Ok(items) => items,
         Err(e) => return ToolOutcome::failed(format!("the calendar query failed: {e}")),
     };

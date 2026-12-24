@@ -28,6 +28,7 @@ pub mod read;
 pub mod seasons;
 pub mod suggest;
 
+use kobbler_core::sections::{Section, SectionSet};
 use serde_json::{Value, json};
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
@@ -161,6 +162,26 @@ impl Tool {
             | Tool::LivetvListRecordings
             | Tool::LivetvCancel => Role::Contributor,
         }
+    }
+
+    /// The sections a tool is about; `None` when it serves whatever the person sees.
+    fn sections(self) -> Option<&'static [Section]> {
+        match self {
+            Tool::FindPassage => Some(&[Section::Books, Section::Audiobooks]),
+            Tool::NextAiring | Tool::SeasonStatus => Some(&[Section::Tv, Section::Sports]),
+            Tool::PersonCredits | Tool::CastOf => Some(&[Section::Movies, Section::Tv]),
+            Tool::WhatsOn | Tool::RecordThis => Some(&[Section::Iptv]),
+            Tool::LivetvSearchGuide
+            | Tool::LivetvScheduleRecording
+            | Tool::LivetvCreateSeriesRule
+            | Tool::LivetvListRecordings
+            | Tool::LivetvCancel => Some(&[Section::Livetv]),
+            _ => None,
+        }
+    }
+
+    pub fn serves(self, sections: SectionSet) -> bool {
+        self.sections().is_none_or(|own| sections.any(own))
     }
 
     pub fn schema(self) -> Value {
@@ -736,8 +757,12 @@ pub enum Role {
     Admin,
 }
 
-pub fn schemas() -> Vec<Value> {
-    Tool::ALL.iter().map(|t| t.schema()).collect()
+pub fn schemas(sections: SectionSet) -> Vec<Value> {
+    Tool::ALL
+        .into_iter()
+        .filter(|t| t.serves(sections))
+        .map(Tool::schema)
+        .collect()
 }
 
 #[cfg(test)]

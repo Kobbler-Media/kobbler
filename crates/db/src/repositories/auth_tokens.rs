@@ -1,7 +1,9 @@
 //! Auth tokens repository operations.
 
 use super::Result;
+use kobbler_core::sections::MenuPrefs;
 use sha2::{Digest, Sha256};
+use sqlx::types::Json;
 use sqlx::{Executor, Postgres};
 use time::OffsetDateTime;
 use uuid::Uuid;
@@ -78,17 +80,22 @@ where
     Ok(id)
 }
 
-/// Validate an admin token and return the associated user_id and role.
-pub async fn validate_admin_token<'e, E>(
-    exec: E,
-    token: &str,
-) -> Result<Option<(Uuid, String, bool)>>
+/// Who an auth token belongs to, with everything a request needs to know about them.
+pub struct TokenUser {
+    pub user_id: Uuid,
+    pub role: String,
+    pub is_kids: bool,
+    pub menu: Option<MenuPrefs>,
+}
+
+/// The user behind an admin token, if it is still good.
+pub async fn validate_admin_token<'e, E>(exec: E, token: &str) -> Result<Option<TokenUser>>
 where
     E: Executor<'e, Database = Postgres>,
 {
     let token_hash = hash_token(token);
     let row = sqlx::query!(
-        r#"SELECT t.user_id, u.role, u.is_kids
+        r#"SELECT t.user_id, u.role, u.is_kids, u.menu AS "menu: Json<MenuPrefs>"
         FROM auth_tokens t
         JOIN users u ON u.id = t.user_id
         WHERE t.token_hash = $1 AND t.revoked = FALSE AND t.scope = 'admin' AND t.expires_at > NOW()"#,
@@ -96,7 +103,12 @@ where
     )
     .fetch_optional(exec)
     .await?;
-    Ok(row.map(|r| (r.user_id, r.role, r.is_kids)))
+    Ok(row.map(|r| TokenUser {
+        user_id: r.user_id,
+        role: r.role,
+        is_kids: r.is_kids,
+        menu: r.menu.map(|m| m.0),
+    }))
 }
 
 /// None when the token is unknown, revoked, or already expired - an expired token must go

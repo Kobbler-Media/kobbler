@@ -13,7 +13,7 @@ use tracing::warn;
 
 use super::backend::{SearchError, UnifiedSearchRequest};
 use super::semantic::SemanticQuery;
-use super::{SearchHit, UnifiedSearchResponse, indexes, semantic};
+use super::{SearchHit, UnifiedSearchResponse, indexes, sections, semantic};
 
 /// How many times its own quota a kind may fill when the search is not narrowed to kinds, if
 /// the others leave room.
@@ -42,6 +42,16 @@ impl Kind {
     const fn only(mut self, filter: &'static str) -> Self {
         self.filter = Some(filter);
         self
+    }
+
+    fn filter_for(&self, request: &UnifiedSearchRequest<'_>) -> Option<String> {
+        let format = (self.index == indexes::BOOKS)
+            .then(|| sections::book_filter(request.sections))
+            .flatten();
+        match (self.filter, format) {
+            (Some(own), Some(format)) => Some(format!("{own} AND {format}")),
+            (one, other) => one.or(other).map(str::to_string),
+        }
     }
 }
 
@@ -167,7 +177,7 @@ async fn count_parts(
         return Ok(Vec::new());
     }
     try_join_all(BOOK_FORMATS.iter().map(async |(name, format)| {
-        let filter = match kind.filter {
+        let filter = match kind.filter_for(request) {
             Some(own) => format!("{own} AND {format}"),
             None => format.to_string(),
         };
@@ -190,7 +200,7 @@ async fn find_hits(
     }
     match run(client, kind, request, limit, semantic).await {
         Ok(found) => Ok(Found {
-            total: count(client, kind, request, kind.filter).await?,
+            total: count(client, kind, request, kind.filter_for(request).as_deref()).await?,
             ..found
         }),
         Err(e) => {
@@ -228,9 +238,10 @@ async fn run(
     semantic: Option<&SemanticQuery>,
 ) -> Result<Found, SearchError> {
     let index = client.index(kind.index);
+    let filter = kind.filter_for(request);
     let mut search = client.multi_search();
     search.with_search_query_and_weight(
-        main_query(&index, request.query, kind.filter, semantic),
+        main_query(&index, request.query, filter.as_deref(), semantic),
         kind.weight,
     );
     // Finding a title by both its queries costs a row of the page, so pages would not line up.
@@ -238,7 +249,7 @@ async fn run(
         && request.kinds.is_empty()
     {
         search.with_search_query_and_weight(
-            poster_query(&index, request.query, kind.filter, semantic),
+            poster_query(&index, request.query, filter.as_deref(), semantic),
             semantic::POSTER_WEIGHT * kind.weight,
         );
     }
@@ -317,6 +328,7 @@ pub async fn search(
         KINDS
             .iter()
             .filter(|kind| !narrowed || request.kinds.iter().any(|k| k == kind.name))
+            .filter(|kind| sections::sees_index(request.sections, kind.index))
             .map(|kind| find(client, kind, request, each)),
     )
     .await?;

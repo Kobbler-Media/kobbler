@@ -6,6 +6,7 @@
 
 use crate::config::KoboMode;
 use crate::runtime_config::{DiscoverStreamingService, RuntimeConfig};
+use crate::sections::Section;
 use serde::{Deserialize, Serialize};
 use std::fs;
 use std::path::Path;
@@ -18,6 +19,9 @@ use tracing::info;
 pub struct FileConfig {
     #[serde(default)]
     pub public_url: Option<String>,
+    /// Kept as text so a section this version does not know cannot stop the server starting.
+    #[serde(default)]
+    pub disabled_sections: Vec<String>,
     #[serde(default)]
     pub public_proxy_url: String,
     #[serde(default = "default_kobo_storeapi_base_url")]
@@ -318,6 +322,7 @@ impl Default for FileConfig {
     fn default() -> Self {
         Self {
             public_url: None,
+            disabled_sections: vec![],
             public_proxy_url: String::new(),
             kobo_storeapi_base_url: default_kobo_storeapi_base_url(),
             kobo_mode: default_kobo_mode(),
@@ -461,6 +466,12 @@ impl FileConfig {
                     } else {
                         doc.remove("public_url");
                     }
+                    doc["disabled_sections"] = toml_edit::value(
+                        self.disabled_sections
+                            .iter()
+                            .map(String::as_str)
+                            .collect::<toml_edit::Array>(),
+                    );
                     doc["public_proxy_url"] = toml_edit::value(&self.public_proxy_url);
                     doc["kobo_storeapi_base_url"] = toml_edit::value(&self.kobo_storeapi_base_url);
                     doc["kobo_mode"] = toml_edit::value(&self.kobo_mode);
@@ -695,6 +706,14 @@ impl FileConfig {
             Some(ref url) => output.push_str(&format!("public_url = {:?}\n\n", url)),
             None => output.push_str("# public_url = \"https://kobbler.example.com\"\n\n"),
         }
+
+        output.push_str(
+            "# Sections nobody here uses: movies, tv, sports, livetv, iptv, audiobooks, books\n",
+        );
+        output.push_str(&format!(
+            "disabled_sections = {:?}\n\n",
+            self.disabled_sections
+        ));
 
         output.push_str("# Public URL for Kobo device sync, including mount point\n");
         output.push_str("# Set this to your server's externally-accessible URL\n");
@@ -1397,6 +1416,11 @@ impl FileConfig {
             discover_streaming_services: self.discover_streaming_services.clone(),
             cast_receiver_app_id: self.cast_receiver_app_id.clone(),
             public_url: self.public_url.clone(),
+            disabled_sections: self
+                .disabled_sections
+                .iter()
+                .filter_map(|id| Section::parse(id))
+                .collect(),
         }
     }
 
@@ -1404,6 +1428,11 @@ impl FileConfig {
     pub fn from_runtime_config(config: &RuntimeConfig) -> Self {
         Self {
             public_url: config.public_url.clone(),
+            disabled_sections: config
+                .disabled_sections
+                .iter()
+                .map(|s| s.as_str().to_string())
+                .collect(),
             public_proxy_url: config.public_proxy_url.clone(),
             kobo_storeapi_base_url: config.kobo_storeapi_base_url.clone(),
             kobo_mode: config.kobo_mode.to_string(),
@@ -1561,6 +1590,27 @@ mod tests {
         assert!(saved.contains("activity_limit = 7"));
         assert!(!saved.contains("watcher_enabled"));
         assert!(!saved.contains("livetv_clash_policy"));
+    }
+
+    #[test]
+    fn disabled_sections_survive_a_restart_and_unknown_ones_are_ignored() {
+        let temp_dir = TempDir::new().unwrap();
+        let path = temp_dir.path().join("kobbler.toml");
+        let path = path.to_str().unwrap();
+        // New file, then an existing one: they are written by different code.
+        for sections in [vec![Section::Books], vec![Section::Sports, Section::Iptv]] {
+            let chosen = RuntimeConfig {
+                disabled_sections: sections.clone(),
+                ..Default::default()
+            };
+            FileConfig::from_runtime_config(&chosen).save(path).unwrap();
+            let reloaded = FileConfig::load(path).unwrap().to_runtime_config();
+            assert_eq!(reloaded.disabled_sections, sections);
+        }
+
+        std::fs::write(path, "disabled_sections = [\"radio\", \"tv\"]\n").unwrap();
+        let loaded = FileConfig::load(path).unwrap().to_runtime_config();
+        assert_eq!(loaded.disabled_sections, [Section::Tv]);
     }
 
     #[test]

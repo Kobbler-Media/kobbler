@@ -1,6 +1,7 @@
 //! Search backend trait for abstracting search implementations.
 
 use async_trait::async_trait;
+use kobbler_core::sections::SectionSet;
 use kobbler_db::repositories::library_facets::LibraryFacets;
 use uuid::Uuid;
 
@@ -180,6 +181,8 @@ pub struct UnifiedSearchRequest<'a> {
     /// Adds an artwork-vector half to the movie, show and book queries. A backend that cannot
     /// run it answers by keyword alone rather than failing.
     pub semantic: Option<&'a SemanticQuery>,
+    /// The sections to look in.
+    pub sections: SectionSet,
 }
 
 /// Trait for search backend implementations.

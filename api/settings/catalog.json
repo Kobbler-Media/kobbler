@@ -1,6 +1,28 @@
 {
 	"groups": [
 		{
+			"id": "sections",
+			"label": "Sections",
+			"help": "The parts of kobbler this server uses.",
+			"path": "/settings/sections",
+			"admin_only": true,
+			"sections": [
+				{
+					"id": "sections",
+					"title": "Sections",
+					"help": "Turn off what nobody here uses. It goes from everyone's menu, Home, search and settings, and its background work stops. Files and history are kept.",
+					"aliases": [
+						"Features",
+						"Turn off books",
+						"Turn off live TV",
+						"Hide",
+						"Modules",
+						"Movies, TV shows, Sports, Books, Audiobooks, Live TV, IPTV"
+					]
+				}
+			]
+		},
+		{
 			"id": "library",
 			"label": "Library",
 			"help": "Media folders, details and artwork, subtitles and streaming services.",
@@ -73,6 +95,10 @@
 							"key": "book_title_suggestions_enabled",
 							"label": "Suggest popular book titles",
 							"help": "Downloads the most-read books list weekly. Needs a Hardcover key.",
+							"needs": [
+								"books",
+								"audiobooks"
+							],
 							"kind": "toggle",
 							"aliases": [
 								"autocomplete",
@@ -111,6 +137,11 @@
 							"key": "skip_detect_mode",
 							"label": "Find intros and credits",
 							"help": "Adds Skip intro and Skip credits buttons. Audio and video is more accurate and needs the image analysis service.",
+							"needs": [
+								"movies",
+								"tv",
+								"sports"
+							],
 							"kind": "select",
 							"options": [
 								{
@@ -166,6 +197,11 @@
 					"id": "subtitles",
 					"title": "Subtitles",
 					"help": "Where subtitles are found, and how forced subtitles in foreign-language films are spotted.",
+					"needs": [
+						"movies",
+						"tv",
+						"sports"
+					],
 					"aliases": [
 						"Subtitle providers",
 						"OpenSubtitles",
@@ -177,6 +213,10 @@
 					"id": "discoverServices",
 					"title": "Streaming services",
 					"help": "Home shows what is trending on the services you pick. Pick none for general trends.",
+					"needs": [
+						"movies",
+						"tv"
+					],
 					"aliases": [
 						"Watch providers",
 						"Netflix",
@@ -283,6 +323,11 @@
 					"id": "playback",
 					"title": "Audio and subtitle languages",
 					"help": "Which audio and subtitle tracks start automatically.",
+					"needs": [
+						"movies",
+						"tv",
+						"sports"
+					],
 					"aliases": [
 						"Languages",
 						"Default language",
@@ -405,6 +450,11 @@
 					"id": "stremio",
 					"title": "Stremio",
 					"help": "Use kobbler as a Stremio addon, and show Stremio's Continue Watching at home.",
+					"needs": [
+						"movies",
+						"tv",
+						"sports"
+					],
 					"aliases": [
 						"Stremio API keys",
 						"Addon",
@@ -416,6 +466,11 @@
 					"id": "debrid",
 					"title": "Streaming cache",
 					"help": "Space used to keep streamed and debrid files on the server.",
+					"needs": [
+						"movies",
+						"tv",
+						"sports"
+					],
 					"aliases": [
 						"Debrid cache",
 						"Stream cache"
@@ -467,6 +522,9 @@
 			"id": "devices",
 			"label": "E-readers and Kobo",
 			"help": "Reading devices, Kindle delivery and Kobo sync.",
+			"needs": [
+				"books"
+			],
 			"path": "/settings/devices",
 			"admin_only": true,
 			"aliases": [
@@ -706,6 +764,10 @@
 					"id": "wanted",
 					"title": "Wanted books",
 					"help": "How wanted books are matched to search results.",
+					"needs": [
+						"books",
+						"audiobooks"
+					],
 					"aliases": [
 						"Wanted",
 						"Book search",
@@ -733,6 +795,10 @@
 					"id": "migration",
 					"title": "Import from Sonarr and Radarr",
 					"help": "Bring your shows and movies over, with their folders and what is still missing.",
+					"needs": [
+						"movies",
+						"tv"
+					],
 					"aliases": [
 						"Migration",
 						"Sonarr",
@@ -788,6 +854,11 @@
 					"id": "plex",
 					"title": "Plex",
 					"help": "Keeps watched status and resume points in step with Plex, both ways, for each linked person.",
+					"needs": [
+						"movies",
+						"tv",
+						"sports"
+					],
 					"aliases": [
 						"Plex sync",
 						"Integrations",
@@ -801,12 +872,19 @@
 			"id": "livetv",
 			"label": "Live TV",
 			"help": "Tuners, pausing and recording, ad breaks and IPTV.",
+			"needs": [
+				"livetv",
+				"iptv"
+			],
 			"path": "/settings/livetv",
 			"sections": [
 				{
 					"id": "tuners",
 					"title": "Tuners and guide",
 					"help": "HDHomeRun tuners that bring in broadcast TV, and their programme listings.",
+					"needs": [
+						"livetv"
+					],
 					"aliases": [
 						"HDHomeRun",
 						"Antenna",
@@ -923,6 +1001,9 @@
 					"id": "livetvAds",
 					"title": "Ad breaks",
 					"help": "Breaks are always marked on the seek bar. Choose what else happens.",
+					"needs": [
+						"livetv"
+					],
 					"aliases": [
 						"Ad detection",
 						"Commercials",
@@ -1037,6 +1118,9 @@
 					"id": "iptvSources",
 					"title": "IPTV sources",
 					"help": "Services that send live channels over the internet.",
+					"needs": [
+						"iptv"
+					],
 					"aliases": [
 						"IPTV",
 						"IPTV providers",
@@ -1049,6 +1133,9 @@
 					"id": "iptv",
 					"title": "IPTV options",
 					"help": "How streams from your IPTV sources become channels.",
+					"needs": [
+						"iptv"
+					],
 					"aliases": [
 						"IPTV settings",
 						"Channel matching",
@@ -1096,6 +1183,9 @@
 					"id": "iptvReview",
 					"title": "Unmatched streams and hidden channels",
 					"help": "Streams that did not match a channel, and channels you hid. Managers can review these too.",
+					"needs": [
+						"iptv"
+					],
 					"aliases": [
 						"Unmatched",
 						"Hidden channels",
@@ -1373,6 +1463,9 @@
 					"id": "tts",
 					"title": "Read aloud",
 					"help": "Text-to-speech for ebooks.",
+					"needs": [
+						"books"
+					],
 					"aliases": [
 						"TTS",
 						"Text to speech",
@@ -1469,6 +1562,11 @@
 					"id": "transcripts",
 					"title": "Transcripts",
 					"help": "Speech-to-text for audiobooks and videos, used by search and read-along.",
+					"needs": [
+						"audiobooks",
+						"movies",
+						"tv"
+					],
 					"aliases": [
 						"Transcription",
 						"Speech to text",
@@ -1521,6 +1619,10 @@
 					"id": "tools",
 					"title": "Book and audiobook tools",
 					"help": "Library-wide jobs. Each runs in the background.",
+					"needs": [
+						"books",
+						"audiobooks"
+					],
 					"aliases": [
 						"Chapters",
 						"Kepubify",
@@ -1776,6 +1878,18 @@
 					]
 				},
 				{
+					"id": "menu",
+					"title": "Your menu",
+					"help": "Put the menu in your own order and hide what you do not use.",
+					"aliases": [
+						"Sidebar",
+						"Navigation",
+						"Reorder menu",
+						"Hide sections",
+						"Sidebar order"
+					]
+				},
+				{
 					"id": "security",
 					"title": "Password and PIN",
 					"help": "Change your password, or set a PIN for quick profile switching.",
@@ -1799,6 +1913,11 @@
 					"id": "history",
 					"title": "Watch history",
 					"help": "What For you learns from. Leave titles out, or bring in what you watched on Stremio.",
+					"needs": [
+						"movies",
+						"tv",
+						"sports"
+					],
 					"aliases": [
 						"Watched",
 						"History",
@@ -1810,6 +1929,9 @@
 					"id": "readers",
 					"title": "Your e-readers",
 					"help": "Your own Kobo and Kindle, and sending books to them.",
+					"needs": [
+						"books"
+					],
 					"aliases": [
 						"Kobo",
 						"Kindle",
@@ -1821,6 +1943,10 @@
 					"id": "trackers",
 					"title": "Reading trackers",
 					"help": "Sync what you read with Hardcover.",
+					"needs": [
+						"books",
+						"audiobooks"
+					],
 					"aliases": [
 						"Hardcover",
 						"Goodreads",
@@ -1831,6 +1957,9 @@
 					"id": "voices",
 					"title": "Voice presets",
 					"help": "Your own read-aloud voices.",
+					"needs": [
+						"books"
+					],
 					"aliases": [
 						"Voice",
 						"Read aloud",

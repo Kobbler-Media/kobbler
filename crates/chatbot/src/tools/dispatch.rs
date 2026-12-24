@@ -47,17 +47,15 @@ pub async fn dispatch(ctx: &Ctx<'_>, name: &str, args: &Value) -> ToolOutcome {
         Tool::ResolveMedia => {
             read::resolve_media(ctx.state, ctx.auth.user_id, ctx.context_ref, args).await
         }
-        Tool::SearchLibrary => read::search_library(ctx.state, args).await,
+        Tool::SearchLibrary => read::search_library(ctx.state, ctx.auth.sections, args).await,
         Tool::LibraryStats => read::library_stats(ctx.state).await,
         Tool::FindPassage => read::find_passage(ctx.state, args).await,
         Tool::WhatsDownloading => read::whats_downloading(ctx.state, args).await,
-        Tool::RecentlyAdded => read::recently_added(ctx.state, ctx.auth.user_id, args).await,
+        Tool::RecentlyAdded => read::recently_added(ctx.state, ctx.auth, args).await,
         Tool::NextAiring => read::next_airing(ctx.state, args).await,
         Tool::SeasonStatus => seasons::season_status(ctx.state, args).await,
-        Tool::Recommend => {
-            suggest::recommend(ctx.state, &[ctx.auth.user_id], args, ctx.user_message).await
-        }
-        Tool::WhatsNew => suggest::whats_new(ctx.state, ctx.auth.user_id, args).await,
+        Tool::Recommend => suggest::recommend(ctx.state, ctx.auth, args, ctx.user_message).await,
+        Tool::WhatsNew => suggest::whats_new(ctx.state, ctx.auth, args).await,
         Tool::ListReleases => act::list_releases(ctx, args).await,
         Tool::GrabRelease => act::grab_release(ctx, args).await,
         Tool::Regrab => act::regrab(ctx, args).await,
@@ -78,6 +76,12 @@ pub async fn dispatch(ctx: &Ctx<'_>, name: &str, args: &Value) -> ToolOutcome {
 }
 
 fn permitted(auth: &AuthUser, tool: Tool) -> Result<(), String> {
+    if !tool.serves(auth.sections) {
+        return Err(format!(
+            "{} is about a section this person has turned off",
+            tool.name()
+        ));
+    }
     let allowed = match tool.required_role() {
         Role::Any => true,
         Role::Contributor => auth.require_contributor().is_ok(),
@@ -152,6 +156,7 @@ mod tests {
             user_id: Uuid::now_v7(),
             role: "viewer".to_string(),
             is_kids: false,
+            sections: kobbler_core::sections::SectionSet::ALL,
         }
     }
 
@@ -160,6 +165,7 @@ mod tests {
             user_id: Uuid::now_v7(),
             role: "contributor".to_string(),
             is_kids: false,
+            sections: kobbler_core::sections::SectionSet::ALL,
         }
     }
 
@@ -203,6 +209,21 @@ mod tests {
             assert!(permitted(&contributor(), tool).is_ok(), "{}", tool.name());
         }
         assert!(permitted(&viewer(), Tool::SetNotificationPrefs).is_ok());
+    }
+
+    #[test]
+    fn a_tool_for_a_section_that_is_off_is_refused_and_not_offered() {
+        use kobbler_core::sections::{Section, SectionSet};
+        let mut auth = contributor();
+        auth.sections = SectionSet::ALL.without(SectionSet::of(&[Section::Livetv]));
+        assert!(permitted(&auth, Tool::LivetvSearchGuide).is_err());
+        assert!(permitted(&auth, Tool::WhatsOn).is_ok());
+        let offered = crate::tools::schemas(auth.sections);
+        assert!(
+            !offered
+                .iter()
+                .any(|s| s["function"]["name"] == Tool::LivetvSearchGuide.name())
+        );
     }
 
     #[test]

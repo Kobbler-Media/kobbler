@@ -160,6 +160,7 @@ pub async fn watch_next_episodes<'e, E>(
     exec: E,
     user_id: Uuid,
     kids_only: bool,
+    category: Option<&str>,
 ) -> Result<Vec<WatchNextEpisodeRow>, sqlx::Error>
 where
     E: Executor<'e, Database = Postgres>,
@@ -352,6 +353,7 @@ where
         FROM combined c
         JOIN tv_shows tshow ON tshow.id = c.show_id
             AND tshow.content_category IN ('tv', 'sport')
+            AND ($5::text IS NULL OR tshow.content_category = $5)
         JOIN show_activity sa ON sa.show_id = c.show_id
         LEFT JOIN last_watched lw ON lw.show_id = c.show_id
         WHERE ($2 = FALSE OR kids_allowed(tshow.kids_override, tshow.content_rating))
@@ -403,6 +405,7 @@ where
         kids_only,
         NEW_EPISODE_WAIT_DAYS,
         RECENT_EVENT_DAYS,
+        category,
     )
     .fetch_all(exec)
     .await
@@ -411,10 +414,12 @@ where
 pub async fn in_progress_books<'e, E>(
     exec: E,
     user_id: Uuid,
+    shelf: BookShelf,
 ) -> Result<Vec<InProgressBookRow>, sqlx::Error>
 where
     E: Executor<'e, Database = Postgres>,
 {
+    let (no_ebooks, no_audiobooks) = shelf.excludes();
     sqlx::query_as!(
         InProgressBookRow,
         r#"
@@ -435,7 +440,7 @@ where
              WHERE rs.user_id = $1 AND rs.book_id = b.id
              ORDER BY rs.updated_at DESC
              LIMIT 1) AS "progress_percent?",
-            ubd.reading_status_updated_at AS "updated_at!",
+            COALESCE(ubd.reading_status_updated_at, ubd.updated_at) AS "updated_at!",
             EXISTS (
                 SELECT 1 FROM audiobook_files af WHERE af.book_id = b.id
             ) AS "has_audiobook!",
@@ -444,10 +449,15 @@ where
         JOIN books b ON b.id = ubd.book_id
         WHERE ubd.user_id = $1
           AND ubd.reading_status = 'reading'
-        ORDER BY ubd.reading_status_updated_at DESC
+          AND NOT ($2 AND NOT EXISTS (SELECT 1 FROM audiobook_files af WHERE af.book_id = b.id))
+          AND NOT ($3 AND EXISTS (SELECT 1 FROM audiobook_files af WHERE af.book_id = b.id)
+                   AND NOT EXISTS (SELECT 1 FROM book_files bf WHERE bf.book_id = b.id))
+        ORDER BY COALESCE(ubd.reading_status_updated_at, ubd.updated_at) DESC
         LIMIT 20
         "#,
         user_id,
+        no_ebooks,
+        no_audiobooks,
     )
     .fetch_all(exec)
     .await
@@ -458,6 +468,80 @@ pub enum BookShelf {
     Any,
     Ebook,
     Audiobook,
+}
+
+impl BookShelf {
+    /// (books that are only ebooks, books that are only audiobooks) to leave out.
+    fn excludes(self) -> (bool, bool) {
+        (self == Self::Audiobook, self == Self::Ebook)
+    }
+}
+
+pub struct NextInSeriesRow {
+    pub book_id: Uuid,
+    pub title: String,
+    pub images: serde_json::Value,
+    pub series_name: String,
+    pub series_index: f64,
+    pub has_ebook: bool,
+}
+
+/// The next book on the shelf in each series the user has finished one of, latest finished
+/// first. A series they are in the middle of a book of is left to the Continue row.
+pub async fn next_in_series<'e, E>(
+    exec: E,
+    user_id: Uuid,
+    shelf: BookShelf,
+) -> Result<Vec<NextInSeriesRow>, sqlx::Error>
+where
+    E: Executor<'e, Database = Postgres>,
+{
+    let (no_ebooks, no_audiobooks) = shelf.excludes();
+    sqlx::query_as!(
+        NextInSeriesRow,
+        r#"
+        WITH done AS (
+            SELECT bs.series_id, MAX(bs.series_index) AS reached,
+                   MAX(ubd.reading_status_updated_at) AS since
+            FROM user_book_data ubd
+            JOIN book_series bs ON bs.book_id = ubd.book_id AND bs.series_index IS NOT NULL
+            WHERE ubd.user_id = $1 AND ubd.reading_status = 'finished'
+            GROUP BY bs.series_id
+        )
+        SELECT next.id AS book_id, next.title, next.images AS "images: serde_json::Value",
+               s.name AS series_name, next.series_index AS "series_index!",
+               next.has_ebook AS "has_ebook!"
+        FROM done d
+        JOIN series s ON s.id = d.series_id
+        CROSS JOIN LATERAL (
+            SELECT b.id, b.title, b.images, bs.series_index, f.has_ebook
+            FROM book_series bs
+            JOIN books b ON b.id = bs.book_id
+            CROSS JOIN LATERAL (
+                SELECT EXISTS (SELECT 1 FROM book_files bf WHERE bf.book_id = b.id) AS has_ebook,
+                       EXISTS (SELECT 1 FROM audiobook_files af WHERE af.book_id = b.id)
+                           AS has_audiobook
+            ) f
+            WHERE bs.series_id = d.series_id AND bs.series_index > d.reached
+              AND ((f.has_ebook AND NOT $2) OR (f.has_audiobook AND NOT $3))
+            ORDER BY bs.series_index
+            LIMIT 1
+        ) next
+        WHERE NOT EXISTS (
+            SELECT 1 FROM book_series bs
+            JOIN user_book_data ubd ON ubd.book_id = bs.book_id
+            WHERE bs.series_id = d.series_id AND ubd.user_id = $1
+              AND ubd.reading_status = 'reading'
+        )
+        ORDER BY d.since DESC NULLS LAST
+        LIMIT 12
+        "#,
+        user_id,
+        no_ebooks,
+        no_audiobooks,
+    )
+    .fetch_all(exec)
+    .await
 }
 
 pub async fn recent_books<'e, E>(exec: E, shelf: BookShelf) -> Result<Vec<BookRow>, sqlx::Error>
@@ -613,6 +697,7 @@ pub async fn watchlist_shows<'e, E>(
     exec: E,
     user_id: Uuid,
     kids_only: bool,
+    category: Option<&str>,
 ) -> Result<Vec<WatchlistShowRow>, sqlx::Error>
 where
     E: Executor<'e, Database = Postgres>,
@@ -641,6 +726,7 @@ where
             JOIN tv_episodes te ON te.season_id = ts.id
             WHERE w.user_id = $1
               AND w.media_type = 'show'
+              AND ($5::text IS NULL OR tshow.content_category = $5)
               AND (
                   tshow.content_category = 'tv'
                   OR (tshow.content_category = 'sport' AND (
@@ -691,6 +777,7 @@ where
         kids_only,
         WATCHLIST_DAYS,
         RECENT_EVENT_DAYS,
+        category,
     )
     .fetch_all(exec)
     .await

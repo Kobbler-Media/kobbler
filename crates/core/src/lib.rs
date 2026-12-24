@@ -19,6 +19,7 @@ pub mod rate_limit;
 pub mod release_dates;
 pub mod runtime_config;
 pub mod secret_mask;
+pub mod sections;
 pub mod serde_date;
 pub mod serde_patch;
 pub mod serde_pg;

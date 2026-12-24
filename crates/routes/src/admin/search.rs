@@ -9,8 +9,10 @@ use serde::{Deserialize, Serialize};
 
 use kobbler_app::request_auth::AuthUser;
 use kobbler_app::state::AppState;
+use kobbler_core::sections::SectionSet;
 use kobbler_db::repositories::search_suggestions;
-use kobbler_search::search::UnifiedSearchRequest;
+use kobbler_search::search::{UnifiedSearchRequest, sections};
+use kobbler_search::settings_catalog;
 use kobbler_search::static_pages::{SearchReindexPayload, get_static_commands, get_static_pages};
 
 #[derive(Debug, Deserialize)]
@@ -74,6 +76,7 @@ pub async fn search(
         offset: query.offset,
         kinds: &kinds,
         semantic: semantic.as_ref(),
+        sections: auth.sections,
     };
     match state.search.unified_search(request).await {
         Ok(mut result) => {
@@ -82,6 +85,13 @@ pub async fn search(
                     kobbler_search::search::kids::filter_search(&state.pool, &mut result).await
             {
                 tracing::error!(error = %e, "Kids search filter failed");
+                return StatusCode::INTERNAL_SERVER_ERROR.into_response();
+            }
+            let on = SectionSet::ALL.without(state.runtime_config.disabled_sections().await);
+            if let Err(e) =
+                sections::filter_search(&state.pool, auth.sections, on, &mut result).await
+            {
+                tracing::error!(error = %e, "Section search filter failed");
                 return StatusCode::INTERNAL_SERVER_ERROR.into_response();
             }
             Json(result).into_response()
@@ -128,11 +138,17 @@ pub async fn search_settings(
     }
     let admin = auth.require_admin().is_ok();
     let limit = query.limit.clamp(1, 50);
-    let hits = match state.search.search_settings(q, admin, limit).await {
-        Ok(hits) => hits,
+    let on = SectionSet::ALL.without(state.runtime_config.disabled_sections().await);
+    // The index does not know which sections are on, so ask for enough to still fill the page.
+    let hits = match state.search.search_settings(q, admin, 100).await {
+        Ok(mut hits) => {
+            hits.retain(|h| settings_catalog::applies(&h.id, on));
+            hits.truncate(limit);
+            hits
+        }
         Err(e) => {
             tracing::debug!(error = %e, "Settings search fell back to the catalogue");
-            kobbler_search::settings_catalog::fallback_search(q, admin, limit)
+            settings_catalog::fallback_search(q, admin, on, limit)
         }
     };
     Json(serde_json::json!({ "hits": hits })).into_response()
@@ -163,7 +179,7 @@ pub async fn suggestions(
         .unwrap_or("movie,tv")
         .split(',')
         .map(|m| m.trim().to_string())
-        .filter(|m| !m.is_empty())
+        .filter(|m| !m.is_empty() && auth.sections.has_title(m))
         .collect();
     let config = state.runtime_config.get().await;
     let iptv_languages = Some(config.iptv_language_filter.as_slice()).filter(|l| !l.is_empty());

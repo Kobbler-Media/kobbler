@@ -8,10 +8,12 @@ use time::Date;
 use uuid::Uuid;
 
 use crate::dashboard::format_sport_label;
+use crate::visible::{Shows, when};
 use crate::watchlist::AppError;
 use kobbler_acquire::activity::format_episode_label;
 use kobbler_app::request_auth::AuthUser;
 use kobbler_app::state::AppState;
+use kobbler_core::sections::Section;
 use kobbler_db::images::{ImageMap, endpoint_url};
 use kobbler_db::repositories::up_next_upcoming as repo;
 
@@ -96,9 +98,22 @@ pub async fn list_upcoming(
     auth: AuthUser,
 ) -> Result<Json<UpcomingResponse>, AppError> {
     let limit = LIMIT as i64;
+    let shows = Shows::of(auth.sections);
     let (episodes, movies) = tokio::try_join!(
-        repo::episodes(&state.pool, auth.user_id, auth.is_kids, limit),
-        repo::movies(&state.pool, auth.user_id, auth.is_kids, limit),
+        when(
+            shows.any(),
+            repo::episodes(
+                &state.pool,
+                auth.user_id,
+                auth.is_kids,
+                shows.category(),
+                limit
+            )
+        ),
+        when(
+            auth.sections.has(Section::Movies),
+            repo::movies(&state.pool, auth.user_id, auth.is_kids, limit)
+        ),
     )
     .map_err(|e| AppError::Internal(format!("Failed to list what is coming up: {e}")))?;
     let mut items: Vec<UpcomingItem> = episodes

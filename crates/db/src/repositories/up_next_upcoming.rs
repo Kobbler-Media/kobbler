@@ -40,6 +40,7 @@ pub async fn episodes(
     pool: &PgPool,
     user_id: Uuid,
     kids_only: bool,
+    category: Option<&str>,
     limit: i64,
 ) -> Result<Vec<UpcomingEpisodeRow>> {
     Ok(sqlx::query_as!(
@@ -103,6 +104,7 @@ pub async fn episodes(
             LIMIT 1
         ) next
         WHERE COALESCE(sh.status, '') NOT IN ('ended', 'canceled')
+          AND ($6::text IS NULL OR sh.content_category = $6)
           AND ($2 = FALSE OR kids_allowed(sh.kids_override, sh.content_rating))
           AND NOT EXISTS (
               SELECT 1 FROM up_next_dismissals d
@@ -117,6 +119,7 @@ pub async fn episodes(
         BEHIND_DAYS,
         CAUGHT_UP_DAYS,
         limit,
+        category,
     )
     .fetch_all(pool)
     .await?)

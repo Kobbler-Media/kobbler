@@ -17,9 +17,13 @@ use uuid::Uuid;
 
 use crate::events::{Source, source_from_doc};
 use crate::resolve;
+use kobbler_app::request_auth::AuthUser;
 use kobbler_app::state::AppState;
+use kobbler_catalog::visible::book_shelf;
+use kobbler_core::sections::SectionSet;
 use kobbler_db::repositories::{chat_tools, dashboard};
 use kobbler_search::search::indexes;
+use kobbler_search::search::sections::sees_index;
 
 /// What one tool call produced.
 pub struct ToolOutcome {
@@ -182,13 +186,17 @@ fn attributes_for(index: &str) -> Vec<&'static str> {
 /// searches on nearly every turn, so the difference is per-message latency, not
 /// a micro-optimisation. Meili is a search engine here and nothing more; it
 /// stopped being an LLM proxy when the loop moved into kobbler.
-pub async fn search_library(state: &AppState, args: &Value) -> ToolOutcome {
+pub async fn search_library(state: &AppState, sections: SectionSet, args: &Value) -> ToolOutcome {
     let Some(query) = arg_str(args, "query") else {
         return ToolOutcome::failed("search_library needs a query");
     };
     let per_index = limit(args, 10, MAX_SEARCH_HITS);
     let media_type = arg_str(args, "media_type").filter(|m| *m != "any");
-    let targets = indexes_for(media_type);
+    let mut targets = indexes_for(media_type);
+    targets.retain(|index| sees_index(sections, index));
+    if targets.is_empty() {
+        return ToolOutcome::failed("that section is turned off for this person");
+    }
 
     let numbering = episode_filter(arg_u64(args, "season"), arg_u64(args, "episode"));
 
@@ -624,18 +632,23 @@ pub async fn whats_downloading(state: &AppState, args: &Value) -> ToolOutcome {
     )
 }
 
-pub async fn recently_added(state: &AppState, user_id: Uuid, args: &Value) -> ToolOutcome {
+pub async fn recently_added(state: &AppState, auth: &AuthUser, args: &Value) -> ToolOutcome {
+    let user_id = auth.user_id;
     let want = limit(args, 10, MAX_RECENT);
     let media_type = arg_str(args, "media_type").unwrap_or("any");
     let mut items: Vec<(time::OffsetDateTime, Value, Option<Source>)> = Vec::new();
 
-    if matches!(media_type, "any" | "book" | "audiobook") {
+    let shelf = book_shelf(auth.sections)
+        .filter(|_| media_type != "audiobook" || auth.sections.has_title("audiobook"));
+    if matches!(media_type, "any" | "book" | "audiobook")
+        && let Some(shelf) = shelf
+    {
         // An audiobook is dated from its own file: one added to a book shelved years ago
         // is new to the listener and would never surface on the book's own age.
         let (shelf, label) = if media_type == "audiobook" {
             (dashboard::BookShelf::Audiobook, "audiobook")
         } else {
-            (dashboard::BookShelf::Any, "book")
+            (shelf, "book")
         };
         match dashboard::recent_books(&state.pool, shelf).await {
             Ok(rows) => items.extend(rows.into_iter().map(|r| {
@@ -657,7 +670,7 @@ pub async fn recently_added(state: &AppState, user_id: Uuid, args: &Value) -> To
             Err(e) => return ToolOutcome::failed(format!("could not read recent {label}s: {e}")),
         }
     }
-    if matches!(media_type, "any" | "movie") {
+    if matches!(media_type, "any" | "movie") && auth.sections.has_title("movie") {
         match dashboard::recent_movies(&state.pool, user_id, false).await {
             Ok(rows) => items.extend(rows.into_iter().map(|r| {
                 (
@@ -684,7 +697,7 @@ pub async fn recently_added(state: &AppState, user_id: Uuid, args: &Value) -> To
             "sport" => category == "sport",
             _ => false,
         };
-        if !wanted {
+        if !wanted || !auth.sections.has_title(category) {
             continue;
         }
         match dashboard::recent_episodes(&state.pool, user_id, category, false).await {

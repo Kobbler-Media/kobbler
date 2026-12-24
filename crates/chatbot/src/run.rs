@@ -155,7 +155,7 @@ async fn execute(
     messages.push(ChatMessage::user(&turn.user_message));
     let mut messages = store::trim_to_budget(messages, budget);
 
-    let schemas = tools::schemas();
+    let schemas = tools::schemas(turn.auth.sections);
     let mut steps: Vec<Step> = Vec::new();
     let mut failures: Vec<(Tool, usize)> = Vec::new();
     let mut answer = String::new();

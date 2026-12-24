@@ -5,7 +5,9 @@ use axum::extract::{FromRef, FromRequestParts, OptionalFromRequestParts};
 use axum::http::request::Parts;
 use axum::http::{HeaderMap, StatusCode};
 use axum::response::{IntoResponse, Response};
-use kobbler_db::repositories::{auth_tokens, ingest_tokens, playback_tokens};
+use kobbler_core::sections::{self, SectionSet};
+use kobbler_db::repositories::auth_tokens::{self, TokenUser};
+use kobbler_db::repositories::{ingest_tokens, playback_tokens};
 use std::convert::Infallible;
 use uuid::Uuid;
 
@@ -16,6 +18,8 @@ pub struct AuthUser {
     pub user_id: Uuid,
     pub role: String,
     pub is_kids: bool,
+    /// The sections this person sees: what the server has on, less what they have hidden.
+    pub sections: SectionSet,
 }
 
 impl AuthUser {
@@ -59,10 +63,15 @@ where
             .unwrap_or_default();
 
         match require_auth_token(&app_state, &token).await {
-            Some((user_id, role, is_kids)) => Ok(AuthUser {
-                user_id,
-                role,
-                is_kids,
+            Some(user) => Ok(AuthUser {
+                sections: sections::visible(
+                    app_state.runtime_config.disabled_sections().await,
+                    user.is_kids,
+                    user.menu.as_ref(),
+                ),
+                user_id: user.user_id,
+                role: user.role,
+                is_kids: user.is_kids,
             }),
             None => Err(AuthRejection),
         }
@@ -160,11 +169,11 @@ where
 
         // Bearer/cookie auth first — kobapp's own authenticated calls to these
         // same routes (not just the Cast receiver's) take this path.
-        if let Some((user_id, role, is_kids)) = require_auth_token(&app_state, &token).await {
+        if let Some(user) = require_auth_token(&app_state, &token).await {
             return Ok(PlaybackAuth {
-                user_id,
-                role,
-                is_kids,
+                user_id: user.user_id,
+                role: user.role,
+                is_kids: user.is_kids,
             });
         }
 
@@ -241,11 +250,11 @@ pub fn extract_session_cookie(headers: &HeaderMap) -> Option<String> {
     None
 }
 
-/// The (user_id, role) behind an auth token, or None if it does not name one.
+/// The user behind an auth token, or None if it does not name one.
 ///
 /// There is one way to fail and nothing to say about it — an unusable token is an
 /// unusable token — so the absence is the whole answer.
-pub async fn require_auth_token(state: &AppState, token: &str) -> Option<(Uuid, String, bool)> {
+pub async fn require_auth_token(state: &AppState, token: &str) -> Option<TokenUser> {
     if token.is_empty() {
         return None;
     }
@@ -260,7 +269,7 @@ pub async fn require_auth_token(state: &AppState, token: &str) -> Option<(Uuid, 
 pub async fn require_admin_token(state: &AppState, token: &str) -> Option<Uuid> {
     require_auth_token(state, token)
         .await
-        .map(|(uid, _, _)| uid)
+        .map(|user| user.user_id)
 }
 
 /// Extractor for ingest token authentication.

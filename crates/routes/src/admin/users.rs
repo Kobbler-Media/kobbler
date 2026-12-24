@@ -10,6 +10,7 @@ use uuid::Uuid;
 use kobbler_app::request_auth::AuthUser;
 use kobbler_app::state::AppState;
 use kobbler_core::auth;
+use kobbler_core::events::LibraryEvent;
 use kobbler_db::repositories;
 
 // ============================================================================
@@ -355,6 +356,12 @@ pub async fn update_user(
         Ok::<_, repositories::RepositoryError>(user)
     }
     .await;
+
+    if written.is_ok() && payload.is_kids.is_some() {
+        let _ = state.library_events.send(LibraryEvent::MenuChanged {
+            user_id: Some(user_id),
+        });
+    }
 
     match written {
         Ok(Some((id, email, role))) => AxumJson(UpdateUserResponse {

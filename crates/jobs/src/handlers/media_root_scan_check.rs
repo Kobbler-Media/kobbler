@@ -4,6 +4,7 @@
 //! media roots. Runs every 5 minutes via the NATS scheduler.
 
 use async_trait::async_trait;
+use kobbler_core::sections::SectionSet;
 use kobbler_db::queue::JobResult;
 use kobbler_db::queue::worker::JobHandler;
 use kobbler_db::repositories::{deferred_ingests, media_roots};
@@ -52,7 +53,9 @@ impl JobHandler for MediaRootScanCheckHandler {
         cancel: CancellationToken,
     ) -> JobResult<Value> {
         nats_jobs::check_cancelled(&cancel)?;
-        let roots = media_roots::get_all_enabled(&self.pool).await?;
+        let mut roots = media_roots::get_all_enabled(&self.pool).await?;
+        let on = SectionSet::ALL.without(self.runtime_config.disabled_sections().await);
+        roots.retain(|root| on.has_title(&root.media_type));
 
         if roots.is_empty() {
             return Ok(json!({"checked": 0, "enqueued": 0, "message": "No enabled media roots"}));

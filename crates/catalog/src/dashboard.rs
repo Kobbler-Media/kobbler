@@ -11,10 +11,12 @@ use time::OffsetDateTime;
 use uuid::Uuid;
 
 use crate::library::helpers::book_cover_url;
+use crate::visible::{Shows, book_shelf, when};
 use kobbler_app::request_auth::AuthUser;
 use kobbler_app::state::AppState;
+use kobbler_core::sections::Section;
 use kobbler_db::images::{ImageMap, endpoint_url};
-use kobbler_db::repositories::dashboard::{BookShelf, recent_books};
+use kobbler_db::repositories::dashboard::{self as repo, BookShelf, recent_books};
 
 // =============================================================================
 // Error Type
@@ -118,6 +120,30 @@ pub struct RecentBook {
     added_at: OffsetDateTime,
 }
 
+impl From<&repo::BookRow> for RecentBook {
+    fn from(r: &repo::BookRow) -> Self {
+        let images: ImageMap = serde_json::from_value(r.images.clone()).unwrap_or_default();
+        RecentBook {
+            id: r.id,
+            title: r.title.clone(),
+            authors: parse_author_names(&r.authors),
+            cover_url: book_cover_url(&images, r.id),
+            added_at: r.added_at,
+        }
+    }
+}
+
+#[derive(Serialize)]
+pub struct NextInSeries {
+    /// "book" or "audiobook": which of the two to open.
+    media_type: &'static str,
+    id: Uuid,
+    title: String,
+    series_name: String,
+    series_index: f64,
+    cover_url: Option<String>,
+}
+
 #[derive(Serialize)]
 pub struct RecentMovie {
     id: Uuid,
@@ -157,46 +183,41 @@ pub async fn get_dashboard(
     State(state): State<AppState>,
     auth: AuthUser,
 ) -> Result<Json<DashboardResponse>, AppError> {
+    let on = |section| auth.sections.has(section);
+    let shelf = book_shelf(auth.sections);
     let (read_next, book_rows, ebook_rows, audiobook_rows, movie_rows, tv_rows, sport_rows) =
         tokio::try_join!(
-            fetch_read_next(&state, auth.user_id),
-            recent_books(&state.pool, BookShelf::Any),
-            recent_books(&state.pool, BookShelf::Ebook),
-            recent_books(&state.pool, BookShelf::Audiobook),
-            kobbler_db::repositories::dashboard::recent_movies(
-                &state.pool,
-                auth.user_id,
-                auth.is_kids
+            fetch_read_next(&state, &auth),
+            when(
+                shelf.is_some(),
+                recent_books(&state.pool, shelf.unwrap_or(BookShelf::Any))
             ),
-            kobbler_db::repositories::dashboard::recent_episodes(
-                &state.pool,
-                auth.user_id,
-                "tv",
-                auth.is_kids
+            when(
+                on(Section::Books),
+                recent_books(&state.pool, BookShelf::Ebook)
             ),
-            kobbler_db::repositories::dashboard::recent_episodes(
-                &state.pool,
-                auth.user_id,
-                "sport",
-                auth.is_kids
+            when(
+                on(Section::Audiobooks),
+                recent_books(&state.pool, BookShelf::Audiobook)
+            ),
+            when(
+                on(Section::Movies),
+                repo::recent_movies(&state.pool, auth.user_id, auth.is_kids)
+            ),
+            when(
+                on(Section::Tv),
+                repo::recent_episodes(&state.pool, auth.user_id, "tv", auth.is_kids)
+            ),
+            when(
+                on(Section::Sports),
+                repo::recent_episodes(&state.pool, auth.user_id, "sport", auth.is_kids)
             ),
         )
         .map_err(|e| AppError::Internal(format!("Dashboard query failed: {e}")))?;
 
-    // Build typed sections
-    let to_recent_book = |r: &kobbler_db::repositories::dashboard::BookRow| {
-        let images: ImageMap = serde_json::from_value(r.images.clone()).unwrap_or_default();
-        RecentBook {
-            id: r.id,
-            title: r.title.clone(),
-            authors: parse_author_names(&r.authors),
-            cover_url: book_cover_url(&images, r.id),
-            added_at: r.added_at,
-        }
-    };
-    let recent_books: Vec<RecentBook> = book_rows.iter().map(to_recent_book).collect();
-    let recent_ebooks: Vec<RecentBook> = ebook_rows.iter().map(to_recent_book).collect();
-    let recent_audiobooks: Vec<RecentBook> = audiobook_rows.iter().map(to_recent_book).collect();
+    let recent_books: Vec<RecentBook> = book_rows.iter().map(RecentBook::from).collect();
+    let recent_ebooks: Vec<RecentBook> = ebook_rows.iter().map(RecentBook::from).collect();
+    let recent_audiobooks: Vec<RecentBook> = audiobook_rows.iter().map(RecentBook::from).collect();
 
     let recent_movies: Vec<RecentMovie> = movie_rows
         .iter()
@@ -226,68 +247,13 @@ pub async fn get_dashboard(
         })
         .collect();
 
-    let recent_tv: Vec<RecentTvEntry> = tv_rows
+    let recent_tv = tv_rows
         .iter()
-        .map(|r| {
-            let images: ImageMap =
-                serde_json::from_value(r.show_images.clone()).unwrap_or_default();
-            RecentTvEntry {
-                show_id: r.show_id,
-                show_title: r.show_title.clone(),
-                show_poster_url: endpoint_url(
-                    &images,
-                    "poster",
-                    "/api/v1/admin/tv/shows/",
-                    r.show_id,
-                    "/poster",
-                ),
-                show_backdrop_url: endpoint_url(
-                    &images,
-                    "backdrop",
-                    "/api/v1/admin/tv/shows/",
-                    r.show_id,
-                    "/backdrop",
-                ),
-                season_identifier: r.season_identifier.clone(),
-                episode_id: r.episode_id,
-                episode_identifier: r.episode_identifier.clone(),
-                episode_title: r.episode_title.clone(),
-                added_at: r.added_at,
-                watched: r.watched,
-            }
-        })
+        .map(|r| recent_show(r, "/api/v1/admin/tv/shows/"))
         .collect();
-
-    let recent_sports: Vec<RecentTvEntry> = sport_rows
+    let recent_sports = sport_rows
         .iter()
-        .map(|r| {
-            let images: ImageMap =
-                serde_json::from_value(r.show_images.clone()).unwrap_or_default();
-            RecentTvEntry {
-                show_id: r.show_id,
-                show_title: r.show_title.clone(),
-                show_poster_url: endpoint_url(
-                    &images,
-                    "poster",
-                    "/api/v1/admin/sports/leagues/",
-                    r.show_id,
-                    "/poster",
-                ),
-                show_backdrop_url: endpoint_url(
-                    &images,
-                    "backdrop",
-                    "/api/v1/admin/sports/leagues/",
-                    r.show_id,
-                    "/backdrop",
-                ),
-                season_identifier: r.season_identifier.clone(),
-                episode_id: r.episode_id,
-                episode_identifier: r.episode_identifier.clone(),
-                episode_title: r.episode_title.clone(),
-                added_at: r.added_at,
-                watched: r.watched,
-            }
-        })
+        .map(|r| recent_show(r, LEAGUE_ART))
         .collect();
 
     Ok(Json(DashboardResponse {
@@ -301,20 +267,46 @@ pub async fn get_dashboard(
     }))
 }
 
+const LEAGUE_ART: &str = "/api/v1/admin/sports/leagues/";
+
+fn recent_show(r: &repo::EpisodeRow, art: &str) -> RecentTvEntry {
+    let images: ImageMap = serde_json::from_value(r.show_images.clone()).unwrap_or_default();
+    RecentTvEntry {
+        show_id: r.show_id,
+        show_title: r.show_title.clone(),
+        show_poster_url: endpoint_url(&images, "poster", art, r.show_id, "/poster"),
+        show_backdrop_url: endpoint_url(&images, "backdrop", art, r.show_id, "/backdrop"),
+        season_identifier: r.season_identifier.clone(),
+        episode_id: r.episode_id,
+        episode_identifier: r.episode_identifier.clone(),
+        episode_title: r.episode_title.clone(),
+        added_at: r.added_at,
+        watched: r.watched,
+    }
+}
+
 // =============================================================================
 // Watch Next query (in-progress video + up-next episodes)
 // =============================================================================
 
 async fn fetch_watch_next(
     state: &AppState,
-    user_id: Uuid,
-    kids_only: bool,
+    auth: &AuthUser,
 ) -> Result<Vec<WatchNextItem>, sqlx::Error> {
+    let (pool, user_id, kids_only) = (&state.pool, auth.user_id, auth.is_kids);
+    let films = auth.sections.has(Section::Movies);
+    let shows = Shows::of(auth.sections);
     let (movies, episodes, watchlist_shows, watchlist_movies) = tokio::try_join!(
-        kobbler_db::repositories::dashboard::in_progress_movies(&state.pool, user_id, kids_only),
-        kobbler_db::repositories::dashboard::watch_next_episodes(&state.pool, user_id, kids_only),
-        kobbler_db::repositories::dashboard::watchlist_shows(&state.pool, user_id, kids_only),
-        kobbler_db::repositories::dashboard::watchlist_movies(&state.pool, user_id, kids_only),
+        when(films, repo::in_progress_movies(pool, user_id, kids_only)),
+        when(
+            shows.any(),
+            repo::watch_next_episodes(pool, user_id, kids_only, shows.category())
+        ),
+        when(
+            shows.any(),
+            repo::watchlist_shows(pool, user_id, kids_only, shows.category())
+        ),
+        when(films, repo::watchlist_movies(pool, user_id, kids_only)),
     )?;
 
     // Merge in-progress + up-next + watchlist into WatchNextItem, sort by updated_at DESC.
@@ -504,10 +496,12 @@ async fn fetch_watch_next(
 
 async fn fetch_read_next(
     state: &AppState,
-    user_id: Uuid,
+    auth: &AuthUser,
 ) -> Result<Vec<ReadNextItem>, sqlx::Error> {
-    let books =
-        kobbler_db::repositories::dashboard::in_progress_books(&state.pool, user_id).await?;
+    let Some(shelf) = book_shelf(auth.sections) else {
+        return Ok(Vec::new());
+    };
+    let books = repo::in_progress_books(&state.pool, auth.user_id, shelf).await?;
 
     // Filter out books with less than 2% progress (but keep books with no progress data,
     // since those were explicitly set to "reading" without a bookmark)
@@ -516,7 +510,11 @@ async fn fetch_read_next(
         .filter(|b| b.progress_percent.is_none_or(|p| p >= 2.0))
         .map(|r| {
             let images: ImageMap = serde_json::from_value(r.images.clone()).unwrap_or_default();
-            let media_type = if r.has_audiobook { "audiobook" } else { "book" };
+            let media_type = if r.has_audiobook && shelf != BookShelf::Ebook {
+                "audiobook"
+            } else {
+                "book"
+            };
             ReadNextItem {
                 media_type: media_type.into(),
                 media_id: r.book_id.to_string(),
@@ -547,24 +545,78 @@ pub fn format_sport_label(show_title: &str, season: &str, episode_title: Option<
     }
 }
 
-/// Fetch watch-next and recently-added items for use on the home/discover page.
-pub async fn fetch_home_sections(
-    state: &AppState,
-    user_id: Uuid,
-    kids_only: bool,
-) -> Result<(Vec<WatchNextItem>, Vec<RecentItem>), sqlx::Error> {
-    let (watch_next, book_rows, movie_rows, tv_rows, sport_rows) = tokio::try_join!(
-        fetch_watch_next(state, user_id, kids_only),
-        recent_books(&state.pool, BookShelf::Any),
-        kobbler_db::repositories::dashboard::recent_movies(&state.pool, user_id, kids_only),
-        kobbler_db::repositories::dashboard::recent_episodes(&state.pool, user_id, "tv", kids_only),
-        kobbler_db::repositories::dashboard::recent_episodes(
-            &state.pool,
-            user_id,
-            "sport",
-            kids_only
+/// Home's own rows, each from the sections this person sees.
+#[derive(Default, Serialize)]
+pub struct HomeRows {
+    pub watch_next: Vec<WatchNextItem>,
+    pub recently_added: Vec<RecentItem>,
+    pub read_next: Vec<ReadNextItem>,
+    pub next_in_series: Vec<NextInSeries>,
+    pub recent_ebooks: Vec<RecentBook>,
+    pub recent_audiobooks: Vec<RecentBook>,
+    pub recent_sports: Vec<RecentTvEntry>,
+}
+
+pub async fn fetch_home_rows(state: &AppState, auth: &AuthUser) -> Result<HomeRows, sqlx::Error> {
+    let (pool, user_id, kids_only) = (&state.pool, auth.user_id, auth.is_kids);
+    let on = |section| auth.sections.has(section);
+    let shelf = book_shelf(auth.sections);
+    let reads = shelf.is_some();
+    let any_shelf = shelf.unwrap_or(BookShelf::Any);
+    let (
+        watch_next,
+        read_next,
+        series_rows,
+        book_rows,
+        ebook_rows,
+        audiobook_rows,
+        movie_rows,
+        tv_rows,
+        sport_rows,
+    ) = tokio::try_join!(
+        fetch_watch_next(state, auth),
+        fetch_read_next(state, auth),
+        when(reads, repo::next_in_series(pool, user_id, any_shelf)),
+        when(reads, recent_books(pool, any_shelf)),
+        when(on(Section::Books), recent_books(pool, BookShelf::Ebook)),
+        when(
+            on(Section::Audiobooks),
+            recent_books(pool, BookShelf::Audiobook)
+        ),
+        when(
+            on(Section::Movies),
+            repo::recent_movies(pool, user_id, kids_only)
+        ),
+        when(
+            on(Section::Tv),
+            repo::recent_episodes(pool, user_id, "tv", kids_only)
+        ),
+        when(
+            on(Section::Sports),
+            repo::recent_episodes(pool, user_id, "sport", kids_only)
         ),
     )?;
+
+    let mut listed = std::collections::HashSet::new();
+    let next_in_series = series_rows
+        .iter()
+        .filter(|r| listed.insert(r.book_id))
+        .map(|r| {
+            let images: ImageMap = serde_json::from_value(r.images.clone()).unwrap_or_default();
+            NextInSeries {
+                media_type: if r.has_ebook && on(Section::Books) {
+                    "book"
+                } else {
+                    "audiobook"
+                },
+                id: r.book_id,
+                title: r.title.clone(),
+                series_name: r.series_name.clone(),
+                series_index: r.series_index,
+                cover_url: book_cover_url(&images, r.book_id),
+            }
+        })
+        .collect();
 
     let mut unified: Vec<RecentItem> = Vec::new();
     for r in &book_rows {
@@ -665,7 +717,18 @@ pub async fn fetch_home_sections(
     unified.sort_by_key(|b| std::cmp::Reverse(b.added_at));
     unified.truncate(20);
 
-    Ok((watch_next, unified))
+    Ok(HomeRows {
+        watch_next,
+        recently_added: unified,
+        read_next,
+        next_in_series,
+        recent_ebooks: ebook_rows.iter().map(RecentBook::from).collect(),
+        recent_audiobooks: audiobook_rows.iter().map(RecentBook::from).collect(),
+        recent_sports: sport_rows
+            .iter()
+            .map(|r| recent_show(r, LEAGUE_ART))
+            .collect(),
+    })
 }
 
 /// Parse the JSONB author array into a comma-separated string.

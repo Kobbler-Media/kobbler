@@ -1,0 +1,85 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "\n        WITH done AS (\n            SELECT bs.series_id, MAX(bs.series_index) AS reached,\n                   MAX(ubd.reading_status_updated_at) AS since\n            FROM user_book_data ubd\n            JOIN book_series bs ON bs.book_id = ubd.book_id AND bs.series_index IS NOT NULL\n            WHERE ubd.user_id = $1 AND ubd.reading_status = 'finished'\n            GROUP BY bs.series_id\n        )\n        SELECT next.id AS book_id, next.title, next.images AS \"images: serde_json::Value\",\n               s.name AS series_name, next.series_index AS \"series_index!\",\n               next.has_ebook AS \"has_ebook!\"\n        FROM done d\n        JOIN series s ON s.id = d.series_id\n        CROSS JOIN LATERAL (\n            SELECT b.id, b.title, b.images, bs.series_index, f.has_ebook\n            FROM book_series bs\n            JOIN books b ON b.id = bs.book_id\n            CROSS JOIN LATERAL (\n                SELECT EXISTS (SELECT 1 FROM book_files bf WHERE bf.book_id = b.id) AS has_ebook,\n                       EXISTS (SELECT 1 FROM audiobook_files af WHERE af.book_id = b.id)\n                           AS has_audiobook\n            ) f\n            WHERE bs.series_id = d.series_id AND bs.series_index > d.reached\n              AND ((f.has_ebook AND NOT $2) OR (f.has_audiobook AND NOT $3))\n            ORDER BY bs.series_index\n            LIMIT 1\n        ) next\n        WHERE NOT EXISTS (\n            SELECT 1 FROM book_series bs\n            JOIN user_book_data ubd ON ubd.book_id = bs.book_id\n            WHERE bs.series_id = d.series_id AND ubd.user_id = $1\n              AND ubd.reading_status = 'reading'\n        )\n        ORDER BY d.since DESC NULLS LAST\n        LIMIT 12\n        ",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "book_id",
+        "type_info": "Uuid",
+        "origin": {
+          "Table": {
+            "table": "books",
+            "name": "id"
+          }
+        }
+      },
+      {
+        "ordinal": 1,
+        "name": "title",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "books",
+            "name": "title"
+          }
+        }
+      },
+      {
+        "ordinal": 2,
+        "name": "images: serde_json::Value",
+        "type_info": "Jsonb",
+        "origin": {
+          "Table": {
+            "table": "books",
+            "name": "images"
+          }
+        }
+      },
+      {
+        "ordinal": 3,
+        "name": "series_name",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "series",
+            "name": "name"
+          }
+        }
+      },
+      {
+        "ordinal": 4,
+        "name": "series_index!",
+        "type_info": "Float8",
+        "origin": {
+          "Table": {
+            "table": "book_series",
+            "name": "series_index"
+          }
+        }
+      },
+      {
+        "ordinal": 5,
+        "name": "has_ebook!",
+        "type_info": "Bool",
+        "origin": "Expression"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Bool",
+        "Bool"
+      ]
+    },
+    "nullable": [
+      false,
+      false,
+      false,
+      false,
+      true,
+      null
+    ]
+  },
+  "hash": "314dabd488278a5ceb36515a088ee44e2b138ca38137d501330d580f43c6b09b"
+}

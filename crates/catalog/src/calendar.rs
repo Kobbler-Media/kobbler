@@ -10,8 +10,10 @@ use sqlx::Row;
 use uuid::Uuid;
 
 use crate::library::helpers::book_cover_url;
+use crate::visible::when;
 use kobbler_app::request_auth::AuthUser;
 use kobbler_app::state::AppState;
+use kobbler_core::sections::{Section, SectionSet};
 use kobbler_db::images::{ImageMap, endpoint_url};
 use kobbler_db::repositories::ACTIVE_WANT_STATUSES;
 
@@ -98,7 +100,7 @@ pub async fn get_calendar(
     })
     .map_err(|_| AppError::BadRequest(format!("Invalid 'to' date: {}", params.to)))?;
 
-    let mut items = items_between(&state, auth.user_id, from, to)
+    let mut items = items_between(&state, auth.user_id, auth.sections, from, to)
         .await
         .map_err(|e| AppError::Internal(format!("Calendar query failed: {e}")))?;
     if auth.is_kids {
@@ -118,14 +120,25 @@ pub async fn get_calendar(
 pub async fn items_between(
     state: &AppState,
     user_id: Uuid,
+    sections: SectionSet,
     from: time::Date,
     to: time::Date,
 ) -> Result<Vec<CalendarItem>, sqlx::Error> {
+    let on = |section| sections.has(section);
     let (tv_items, sport_items, movie_items, book_items) = tokio::try_join!(
-        fetch_tv_episodes(state, user_id, from, to, "tv"),
-        fetch_tv_episodes(state, user_id, from, to, "sport"),
-        fetch_movies(state, user_id, from, to),
-        fetch_books(state, user_id, from, to),
+        when(
+            on(Section::Tv),
+            fetch_tv_episodes(state, user_id, from, to, "tv")
+        ),
+        when(
+            on(Section::Sports),
+            fetch_tv_episodes(state, user_id, from, to, "sport")
+        ),
+        when(on(Section::Movies), fetch_movies(state, user_id, from, to)),
+        when(
+            on(Section::Books) || on(Section::Audiobooks),
+            fetch_books(state, user_id, from, to)
+        ),
     )?;
 
     let mut items: Vec<CalendarItem> = Vec::new();

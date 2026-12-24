@@ -6,6 +6,7 @@
 //! events pass through immediately. An idle-flush mechanism preserves
 //! snappy feel for individual user actions.
 
+use crate::admin::menu::{MenuResponse, menu_for};
 use axum::extract::State;
 use axum::response::sse::{Event, KeepAlive, Sse};
 use kobbler_app::request_auth::AuthUser;
@@ -104,7 +105,16 @@ pub async fn events_stream(
                             }
                             let now = Instant::now();
 
-                            if event.is_batchable() {
+                            if let LibraryEvent::MenuChanged { .. } = event {
+                                match menu_for(&state, auth.user_id).await {
+                                    Ok(menu) => {
+                                        if let Some(sse) = serialize_sse(event.kind(), &MenuResponse { menu }) {
+                                            yield Ok(sse);
+                                        }
+                                    }
+                                    Err(e) => tracing::warn!(error = %e, "menu for the event stream failed"),
+                                }
+                            } else if event.is_batchable() {
                                 // If we were idle, flush immediately (snappy single-action feel)
                                 if was_idle {
                                     let kind = event.kind();

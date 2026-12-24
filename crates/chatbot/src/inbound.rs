@@ -63,7 +63,7 @@ pub async fn accept(
         ChatError::Transport(format!("resolve failed: {e}"))
     })?;
 
-    let principal = match resolution {
+    let mut principal = match resolution {
         Resolution::Principal(principal) => principal,
         Resolution::Disabled => return Ok(Accepted::Refused(OutMessage::text(DISABLED_REPLY))),
         Resolution::Unknown => return Ok(Accepted::Refused(OutMessage::text(UNMAPPED_REPLY))),
@@ -76,6 +76,8 @@ pub async fn accept(
         // rate-limiting against.
         Resolution::Silent => return Ok(Accepted::Ignore),
     };
+    let disabled = state.runtime_config.disabled_sections().await;
+    principal.auth.sections = principal.auth.sections.without(disabled);
 
     let ack = ack_message(&inbound);
     spawn_turn(state, transport_id.to_string(), inbound, principal);

@@ -1,0 +1,123 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "\n        WITH start AS (\n            SELECT DISTINCT ON (w.media_id)\n                tshow.id AS show_id,\n                tshow.title AS show_title,\n                tshow.images AS show_images,\n                tshow.content_category,\n                te.id AS episode_id,\n                ts.season_identifier,\n                te.episode_identifier,\n                te.title AS episode_title,\n                w.added_at,\n                COALESCE(te.air_date, tshow.first_aired) AS out_on,\n                (SELECT MAX(ef.created_at) FROM tv_episode_file_episodes efe\n                 JOIN tv_episode_files ef ON ef.id = efe.episode_file_id\n                 WHERE efe.episode_id = te.id) AS file_at\n            FROM watchlist_items w\n            JOIN tv_shows tshow ON tshow.id = w.media_id\n            JOIN tv_seasons ts ON ts.show_id = tshow.id AND NOT ts.is_special\n            JOIN tv_episodes te ON te.season_id = ts.id\n            WHERE w.user_id = $1\n              AND w.media_type = 'show'\n              AND ($5::text IS NULL OR tshow.content_category = $5)\n              AND (\n                  tshow.content_category = 'tv'\n                  OR (tshow.content_category = 'sport' AND (\n                      EXISTS (\n                          SELECT 1 FROM tv_episode_file_episodes efe\n                          JOIN tv_episode_files ef ON ef.id = efe.episode_file_id\n                          WHERE efe.episode_id = te.id\n                      )\n                      OR (te.want_status = 'none'\n                          AND te.air_date IS NOT NULL\n                          AND (te.air_date::timestamp + INTERVAL '1 day') <= NOW())\n                  ))\n              )\n              AND ($2 = FALSE OR kids_allowed(tshow.kids_override, tshow.content_rating))\n              AND NOT EXISTS (\n                  SELECT 1 FROM up_next_dismissals d\n                  WHERE d.user_id = $1 AND d.kind = 'show' AND d.target = tshow.id::text\n                    AND d.dismissed_at >= w.added_at\n              )\n              AND NOT EXISTS (\n                  SELECT 1\n                  FROM tv_watch_states ws\n                  JOIN tv_episodes te2 ON te2.id = ws.episode_id\n                  JOIN tv_seasons ts2 ON ts2.id = te2.season_id\n                  WHERE ws.user_id = $1 AND ts2.show_id = tshow.id AND ws.source <> 'stremio'\n              )\n              AND NOT EXISTS (\n                  SELECT 1 FROM tv_watch_states ws\n                  WHERE ws.user_id = $1 AND ws.episode_id = te.id AND ws.watched\n              )\n            ORDER BY w.media_id,\n                     (CASE WHEN tshow.content_category = 'sport' THEN te.air_date END) DESC NULLS LAST,\n                     (CASE WHEN tshow.content_category = 'sport' THEN te.air_time END) DESC NULLS LAST,\n                     (CASE WHEN tshow.content_category = 'sport' THEN ts.season_sort_order END) DESC,\n                     (CASE WHEN tshow.content_category = 'sport' THEN te.episode_sort_order END) DESC,\n                     ts.season_sort_order, te.episode_sort_order\n        )\n        SELECT show_id, show_title, show_images AS \"show_images: serde_json::Value\",\n               content_category, episode_id, season_identifier, episode_identifier,\n               episode_title,\n               GREATEST(added_at, file_at, out_on::timestamptz) AS \"surfaced_at!\"\n        FROM start\n        WHERE (file_at IS NOT NULL OR out_on <= CURRENT_DATE)\n          AND GREATEST(added_at, file_at, out_on::timestamptz) >= NOW() - make_interval(days => $3)\n          AND (content_category <> 'sport' OR out_on >= CURRENT_DATE - $4::int)\n        ",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "show_id",
+        "type_info": "Uuid",
+        "origin": {
+          "Table": {
+            "table": "tv_shows",
+            "name": "id"
+          }
+        }
+      },
+      {
+        "ordinal": 1,
+        "name": "show_title",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "tv_shows",
+            "name": "title"
+          }
+        }
+      },
+      {
+        "ordinal": 2,
+        "name": "show_images: serde_json::Value",
+        "type_info": "Jsonb",
+        "origin": {
+          "Table": {
+            "table": "tv_shows",
+            "name": "images"
+          }
+        }
+      },
+      {
+        "ordinal": 3,
+        "name": "content_category",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "tv_shows",
+            "name": "content_category"
+          }
+        }
+      },
+      {
+        "ordinal": 4,
+        "name": "episode_id",
+        "type_info": "Uuid",
+        "origin": {
+          "Table": {
+            "table": "tv_episodes",
+            "name": "id"
+          }
+        }
+      },
+      {
+        "ordinal": 5,
+        "name": "season_identifier",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "tv_seasons",
+            "name": "season_identifier"
+          }
+        }
+      },
+      {
+        "ordinal": 6,
+        "name": "episode_identifier",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "tv_episodes",
+            "name": "episode_identifier"
+          }
+        }
+      },
+      {
+        "ordinal": 7,
+        "name": "episode_title",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "tv_episodes",
+            "name": "title"
+          }
+        }
+      },
+      {
+        "ordinal": 8,
+        "name": "surfaced_at!",
+        "type_info": "Timestamptz",
+        "origin": "Expression"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Bool",
+        "Int4",
+        "Int4",
+        "Text"
+      ]
+    },
+    "nullable": [
+      false,
+      false,
+      false,
+      false,
+      false,
+      false,
+      false,
+      true,
+      null
+    ]
+  },
+  "hash": "de507b3a550ca0017d4d0ca76438b28a91f9eaa9d05d3d67d1720f8b1f51c9f5"
+}

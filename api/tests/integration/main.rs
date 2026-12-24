@@ -214,6 +214,7 @@ mod search_facets_test;
 mod search_suggestions_test;
 mod search_test;
 mod season_episode_people_test;
+mod sections_test;
 mod seekhead_order_test;
 mod semantic_search_test;
 mod session_restore_test;

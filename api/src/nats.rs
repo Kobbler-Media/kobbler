@@ -131,15 +131,20 @@ use kobbler_jobs::handlers::transcribe_refresh::TranscribeRefreshHandler;
 use kobbler_jobs::handlers::tv_monitor::TvMonitorHandler;
 use kobbler_jobs::handlers::tv_show_enrich::TvShowEnrichHandler;
 use kobbler_jobs::handlers::tv_want::TvWantHandler;
+use kobbler_jobs::section_gate;
 
 /// Adapter to use Kobbler's JobHandler trait with nats-jobs.
 struct HandlerAdapter<H: JobHandler> {
     inner: H,
+    runtime_config: Option<RuntimeConfigManager>,
 }
 
 impl<H: JobHandler> HandlerAdapter<H> {
     fn new(handler: H) -> Self {
-        Self { inner: handler }
+        Self {
+            inner: handler,
+            runtime_config: None,
+        }
     }
 }
 
@@ -159,6 +164,12 @@ impl<H: JobHandler + 'static> NatsJobHandler for HandlerAdapter<H> {
         payload: serde_json::Value,
         cancel: tokio_util::sync::CancellationToken,
     ) -> Result<serde_json::Value, nats_jobs::JobError> {
+        if let Some(config) = &self.runtime_config
+            && let Some(skipped) =
+                section_gate::skipped(self.job_type(), config.disabled_sections().await)
+        {
+            return Ok(skipped);
+        }
         self.inner
             .execute(job_id, payload, cancel)
             .await
@@ -175,6 +186,19 @@ impl<H: JobHandler + 'static> NatsJobHandler for HandlerAdapter<H> {
 
     fn max_deliver(&self) -> Option<i64> {
         self.inner.max_deliver()
+    }
+}
+
+/// Registers every handler behind the section gate.
+struct GatedWorker {
+    worker: nats_jobs::JobWorker,
+    runtime_config: RuntimeConfigManager,
+}
+
+impl GatedWorker {
+    fn register_handler<H: JobHandler + 'static>(&mut self, mut handler: HandlerAdapter<H>) {
+        handler.runtime_config = Some(self.runtime_config.clone());
+        self.worker.register_handler(handler);
     }
 }
 
@@ -235,10 +259,13 @@ pub async fn start_nats_worker(
         std::sync::Arc::new(tokio::sync::Semaphore::new(enrichment_concurrency));
     info!("Enrichment concurrency limit: {enrichment_concurrency}");
 
-    let mut worker = nats_jobs::JobWorker::new(nats.clone(), config)
-        .with_job_db(job_db)
-        .with_status_callback(status_callback)
-        .with_cancel_registry(cancel_registry);
+    let mut worker = GatedWorker {
+        worker: nats_jobs::JobWorker::new(nats.clone(), config)
+            .with_job_db(job_db)
+            .with_status_callback(status_callback)
+            .with_cancel_registry(cancel_registry),
+        runtime_config: runtime_config.clone(),
+    };
 
     // Register handlers using the adapter
     worker.register_handler(HandlerAdapter::new(MetadataWriteHandler::new(pool.clone())));
@@ -915,7 +942,7 @@ pub async fn start_nats_worker(
     }
 
     info!("Starting NATS job worker");
-    if let Err(e) = worker.run(shutdown_rx).await {
+    if let Err(e) = worker.worker.run(shutdown_rx).await {
         error!("NATS job worker error: {}", e);
     }
 }

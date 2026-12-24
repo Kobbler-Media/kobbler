@@ -1,6 +1,6 @@
 {
   "db_name": "PostgreSQL",
-  "query": "SELECT t.user_id, u.role, u.is_kids\n        FROM auth_tokens t\n        JOIN users u ON u.id = t.user_id\n        WHERE t.token_hash = $1 AND t.revoked = FALSE AND t.scope = 'admin' AND t.expires_at > NOW()",
+  "query": "SELECT t.user_id, u.role, u.is_kids, u.menu AS \"menu: Json<MenuPrefs>\"\n        FROM auth_tokens t\n        JOIN users u ON u.id = t.user_id\n        WHERE t.token_hash = $1 AND t.revoked = FALSE AND t.scope = 'admin' AND t.expires_at > NOW()",
   "describe": {
     "columns": [
       {
@@ -35,6 +35,17 @@
             "name": "is_kids"
           }
         }
+      },
+      {
+        "ordinal": 3,
+        "name": "menu: Json<MenuPrefs>",
+        "type_info": "Jsonb",
+        "origin": {
+          "Table": {
+            "table": "users",
+            "name": "menu"
+          }
+        }
       }
     ],
     "parameters": {
@@ -45,8 +56,9 @@
     "nullable": [
       false,
       false,
-      false
+      false,
+      true
     ]
   },
-  "hash": "7a6b7c9ad989500f4226fb0d171af1ebe4658a8270e710a9914122f3b2aba188"
+  "hash": "9cbc68111f500e29513e0058ca7f0e580c5d664d498f8ee0d3a6048423decc73"
 }

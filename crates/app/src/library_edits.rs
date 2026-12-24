@@ -69,12 +69,12 @@ pub async fn require_editor(
         let token = extract_bearer(request.headers())
             .or_else(|| extract_session_cookie(request.headers()))
             .unwrap_or_default();
-        let Some((_, role, _)) = require_auth_token(&state, &token).await else {
+        let Some(user) = require_auth_token(&state, &token).await else {
             return StatusCode::UNAUTHORIZED.into_response();
         };
         let refusal = match needed {
-            Needs::Admin if role != "admin" => Some("only admins remove from the library"),
-            Needs::Editor if role != "admin" && role != "contributor" => {
+            Needs::Admin if user.role != "admin" => Some("only admins remove from the library"),
+            Needs::Editor if user.role != "admin" && user.role != "contributor" => {
                 Some("only admins and contributors edit the library")
             }
             _ => None,

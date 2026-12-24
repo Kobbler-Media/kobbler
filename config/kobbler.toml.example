@@ -31,6 +31,11 @@
 # Example: "https://kobbler.example.com" or "http://192.168.1.100:6767"
 # public_url = "https://kobbler.example.com"   # CHANGEME
 
+# Sections nobody on this server uses. They disappear from the apps, Home, search and
+# Settings, and their background work stops; files and history are kept.
+# Any of: movies, tv, sports, livetv, iptv, audiobooks, books
+disabled_sections = []
+
 # Public URL for Kobo device sync, including mount point
 # Set this to your server's externally-accessible URL
 # Example: "https://kobbler.example.com/kobo" or "http://192.168.1.100:6767"

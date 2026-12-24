@@ -128,7 +128,7 @@ pub async fn run_turn(
     messages: &mut Vec<ChatMessage>,
     fixture: &mut Fixture,
 ) -> Result<String, String> {
-    let schemas = tools::schemas();
+    let schemas = tools::schemas(kobbler_core::sections::SectionSet::ALL);
     for _ in 0..MAX_ROUNDS {
         let completion: Completion = llm::complete(cfg, messages, &schemas, |_| async {}).await?;
         if completion.tool_calls.is_empty() {

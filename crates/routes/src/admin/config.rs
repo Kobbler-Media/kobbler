@@ -8,7 +8,9 @@ use tracing::{error, info, warn};
 
 use kobbler_app::request_auth::AuthUser;
 use kobbler_app::state::AppState;
+use kobbler_core::events::LibraryEvent;
 use kobbler_core::runtime_config::RuntimeConfigUpdate;
+use kobbler_core::sections::Section;
 
 /// Koblem is wired for one specific hardware setup, down to GPU gating with no
 /// non-DB way to edit it, so its settings fields stay hidden in the UI unless
@@ -34,6 +36,27 @@ pub async fn get_config(State(state): State<AppState>, auth: AuthUser) -> impl I
         );
     }
     Json(value).into_response()
+}
+
+/// Starts the check a section missed while it was off, rather than leaving it empty until the
+/// next scheduled one.
+async fn catch_up(state: &AppState, turned_on: impl Iterator<Item = Section>) {
+    let jobs: std::collections::BTreeSet<&str> = turned_on
+        .map(|section| match section {
+            Section::Livetv => "livetv_guide_sync",
+            Section::Iptv => "iptv_sync_check",
+            _ => "media_root_scan_check",
+        })
+        .collect();
+    for job in jobs {
+        let publisher = state.nats.publisher();
+        if let Err(e) = publisher
+            .enqueue_job("kobbler", job, serde_json::json!({}))
+            .await
+        {
+            warn!(error = %e, job, "Failed to start the check for a section turned back on");
+        }
+    }
 }
 
 /// Update the runtime configuration.
@@ -74,6 +97,17 @@ pub async fn update_config(
                 {
                     error!(error = %e, "Failed to enqueue search vector job");
                 }
+            }
+
+            if config.disabled_sections != old_config.disabled_sections {
+                let _ = state
+                    .library_events
+                    .send(LibraryEvent::MenuChanged { user_id: None });
+                let turned_on = old_config
+                    .disabled_sections
+                    .iter()
+                    .filter(|s| !config.disabled_sections.contains(s));
+                catch_up(&state, turned_on.copied()).await;
             }
 
             // If meili settings changed, reconfigure the search backend

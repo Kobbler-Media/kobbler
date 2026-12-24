@@ -12,7 +12,7 @@ use serde_json::{Value, json};
 use tracing::{info, warn};
 use uuid::Uuid;
 
-use crate::dashboard::{RecentItem, WatchNextItem, fetch_home_sections};
+use crate::dashboard::{HomeRows, fetch_home_rows};
 use kobbler_app::request_auth::AuthUser;
 use kobbler_app::state::AppState;
 use kobbler_app::stremio_library::home::{StremioContinueItem, continue_watching};
@@ -34,8 +34,8 @@ use kobbler_search::for_you::ForYouItem;
 /// Response for `GET /api/v1/admin/discover`.
 #[derive(Serialize)]
 pub struct DiscoverResponse {
-    pub watch_next: Vec<WatchNextItem>,
-    pub recently_added: Vec<RecentItem>,
+    #[serde(flatten)]
+    pub home: HomeRows,
     pub stremio_continue: Vec<StremioContinueItem>,
     pub for_you: Vec<ForYouItem>,
     pub sections: Vec<DiscoverSectionWithStatus>,
@@ -57,35 +57,42 @@ pub async fn list_discover(State(state): State<AppState>, auth: AuthUser) -> imp
     let pool = &state.pool;
 
     let (home, cached, for_you) = tokio::join!(
-        fetch_home_sections(&state, auth.user_id, auth.is_kids),
+        fetch_home_rows(&state, &auth),
         metadata_cache::list_by_provider(pool, DISCOVER_PROVIDER),
-        kobbler_search::for_you::for_you(pool, auth.user_id, auth.is_kids),
+        kobbler_search::for_you::for_you(pool, auth.user_id, auth.is_kids, auth.sections),
     );
-    let (watch_next, recently_added) = home.unwrap_or_else(|e| {
-        warn!("Failed to load home sections: {e}");
+    let home = home.unwrap_or_else(|e| {
+        warn!("Failed to load home rows: {e}");
         Default::default()
     });
     let cached = cached.unwrap_or_else(|e| {
         warn!("Failed to load discover cache: {e}");
         vec![]
     });
-    let movie_ids: Vec<Uuid> = watch_next
+    let movie_ids: Vec<Uuid> = home
+        .watch_next
         .iter()
         .filter_map(|w| w.library_movie_id())
         .collect();
-    let episode_ids: Vec<Uuid> = watch_next
+    let episode_ids: Vec<Uuid> = home
+        .watch_next
         .iter()
         .filter_map(|w| w.library_episode_id())
         .collect();
-    let stremio_continue =
+    let mut stremio_continue =
         continue_watching(pool, auth.user_id, auth.is_kids, &movie_ids, &episode_ids).await;
+    stremio_continue.retain(|c| auth.sections.has_title(&c.item.item.media_type));
 
     // Deserialize all sections
     let mut sections: Vec<DiscoverSection> = cached
         .into_iter()
         .filter_map(|(_key, value)| serde_json::from_value(value).ok())
         .collect();
-    sections.retain(|s| s.kids == auth.is_kids);
+    sections.retain_mut(|s| {
+        s.items
+            .retain(|item| auth.sections.has_title(&item.media_type));
+        s.kids == auth.is_kids && !s.items.is_empty()
+    });
     sections.sort_by_key(|s| s.sort_order);
 
     // Collect all TMDB IDs across all sections for batch library lookup
@@ -122,8 +129,7 @@ pub async fn list_discover(State(state): State<AppState>, auth: AuthUser) -> imp
         .collect();
 
     Json(DiscoverResponse {
-        watch_next,
-        recently_added,
+        home,
         stremio_continue,
         for_you,
         sections: sections_with_status,

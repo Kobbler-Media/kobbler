@@ -25,5 +25,6 @@ pub mod tv;
 pub mod up_next;
 pub mod up_next_upcoming;
 pub mod video_metadata;
+pub mod visible;
 pub mod wanted;
 pub mod watchlist;

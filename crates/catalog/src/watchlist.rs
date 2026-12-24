@@ -57,6 +57,10 @@ pub async fn list_watchlist(
     let mut rows = watchlist::list_for_user(&state.pool, auth.user_id)
         .await
         .map_err(|e| AppError::Internal(format!("Watchlist query failed: {e}")))?;
+    rows.retain(|r| {
+        auth.sections
+            .has_title(r.content_category.as_deref().unwrap_or("movie"))
+    });
     if auth.is_kids {
         let ids = |media_type: &str| -> Vec<Uuid> {
             rows.iter()

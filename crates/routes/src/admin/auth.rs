@@ -10,6 +10,7 @@ use uuid::Uuid;
 
 use kobbler_app::state::AppState;
 use kobbler_core::auth;
+use kobbler_core::sections::MenuEntry;
 use kobbler_db::repositories;
 
 /// Check if the request arrived over HTTPS (via reverse proxy).
@@ -50,6 +51,8 @@ pub struct MeResponse {
     /// Cast needs this at boot for every role, and the full system config is
     /// admin-only, so it rides along here.
     pub cast_receiver_app_id: Option<String>,
+    /// Everything this profile can have in its menu, in its own order.
+    pub menu: Vec<MenuEntry>,
 }
 
 pub async fn login(
@@ -123,11 +126,10 @@ pub async fn player_token(State(state): State<AppState>, headers: HeaderMap) -> 
     let Some(cookie) = kobbler_app::request_auth::extract_session_cookie(&headers) else {
         return (StatusCode::UNAUTHORIZED, "session cookie required").into_response();
     };
-    let Some((user_id, _, _)) =
-        kobbler_app::request_auth::require_auth_token(&state, &cookie).await
-    else {
+    let Some(user) = kobbler_app::request_auth::require_auth_token(&state, &cookie).await else {
         return (StatusCode::UNAUTHORIZED, "invalid session").into_response();
     };
+    let user_id = user.user_id;
 
     let token = generate_token(state.config.token_length);
     let days = super::sessions::SESSION_TTL_DAYS;
@@ -169,6 +171,14 @@ pub async fn me(
             let has_pin = repositories::users::has_profile_pin(&state.pool, id)
                 .await
                 .unwrap_or(false);
+            let menu = match super::menu::menu_for(&state, id).await {
+                Ok(menu) => menu,
+                Err(e) => {
+                    tracing::error!(error = %e, "failed to load menu");
+                    return (StatusCode::INTERNAL_SERVER_ERROR, "failed to fetch user")
+                        .into_response();
+                }
+            };
             let cast_receiver_app_id = state
                 .runtime_config
                 .get()
@@ -185,6 +195,7 @@ pub async fn me(
                 has_pin,
                 is_kids: auth.is_kids,
                 cast_receiver_app_id,
+                menu,
             })
             .into_response()
         }

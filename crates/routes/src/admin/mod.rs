@@ -35,6 +35,7 @@ pub mod livetv_play;
 pub mod livetv_recordings;
 pub mod livetv_series_rules;
 pub mod livetv_watch;
+pub mod menu;
 pub mod migration;
 pub mod movie_extras;
 pub mod notification_prefs;
