@@ -25,13 +25,55 @@ static SEGMENT_CACHE: LazyLock<DashMap<String, (String, Instant)>> = LazyLock::n
 /// TTL for segment cache entries (5 minutes).
 const SEGMENT_TTL: Duration = Duration::from_secs(300);
 
-/// Proxy a channel stream, trying sources in failover order.
+pub struct Proxied {
+    pub response: Response<Body>,
+    pub source_id: Uuid,
+    pub provider_id: Uuid,
+}
+
+/// Proxy one source as raw TS, for a session that already holds its provider's slot. A
+/// refusal costs the source no health: the provider may just not have noticed yet that the
+/// connection this one replaces is gone.
+pub async fn proxy_source(
+    pool: &PgPool,
+    http: &reqwest::Client,
+    source: &repositories::iptv_sources::SourceRow,
+) -> Result<Response<Body>> {
+    let provider = repositories::iptv_providers::get_by_id(pool, source.provider_id)
+        .await?
+        .context("provider not found")?;
+    try_proxy_stream(
+        http,
+        &source_url(http, &provider, source, "ts"),
+        "ts",
+        source.channel_id,
+    )
+    .await
+}
+
+fn source_url(
+    http: &reqwest::Client,
+    provider: &repositories::iptv_providers::ProviderRow,
+    source: &repositories::iptv_sources::SourceRow,
+    format: &str,
+) -> String {
+    super::xtream::XtreamClient::new(
+        http.clone(),
+        &provider.url,
+        &provider.username,
+        &provider.password,
+    )
+    .stream_url(source.remote_stream_id, format)
+}
+
+/// Proxy a channel stream, trying sources in failover order, all but `skip`.
 pub async fn proxy_channel(
     pool: &PgPool,
     http: &reqwest::Client,
     channel_id: Uuid,
     format: &str,
-) -> Result<Response<Body>> {
+    skip: Option<Uuid>,
+) -> Result<Proxied> {
     let sources = repositories::iptv_sources::list_by_channel(pool, channel_id)
         .await
         .context("listing sources for channel")?;
@@ -42,7 +84,7 @@ pub async fn proxy_channel(
 
     // Get provider info for URL construction
     for source in &sources {
-        if source.health_score <= 0.0 {
+        if source.health_score <= 0.0 || Some(source.id) == skip {
             continue;
         }
 
@@ -61,18 +103,16 @@ pub async fn proxy_channel(
                 None => continue,
             };
 
-        let client = super::xtream::XtreamClient::new(
-            http.clone(),
-            &provider.url,
-            &provider.username,
-            &provider.password,
-        );
-        let stream_url = client.stream_url(source.remote_stream_id, format);
+        let stream_url = source_url(http, &provider, source, format);
 
         match try_proxy_stream(http, &stream_url, format, channel_id).await {
             Ok(response) => {
                 super::provider_tracker::acquire(source.provider_id);
-                return Ok(response);
+                return Ok(Proxied {
+                    response,
+                    source_id: source.id,
+                    provider_id: source.provider_id,
+                });
             }
             Err(e) => {
                 warn!(

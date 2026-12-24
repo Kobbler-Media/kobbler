@@ -6,6 +6,8 @@ use wiremock::matchers::{method, path_regex};
 use wiremock::{Mock, MockServer, ResponseTemplate};
 
 pub struct Source {
+    /// Ends the live URL, so a test can tell which source was dialled.
+    pub stream: i64,
     pub name: &'static str,
     pub quality: Option<&'static str>,
     pub metadata: Option<Value>,
@@ -14,6 +16,7 @@ pub struct Source {
 impl Default for Source {
     fn default() -> Self {
         Self {
+            stream: 1,
             name: "Fields",
             quality: None,
             metadata: None,
@@ -43,22 +46,22 @@ pub async fn iptv_channel(server: &TestServer, provider: &MockServer, stream: &[
     )
     .await
     .unwrap();
-    add_source(server, channel.id, provider, Source::default()).await;
+    add_source(server, channel.id, &provider.uri(), Source::default()).await;
     channel.id
 }
 
-/// Another source of `channel`, from an account of its own on `provider`.
+/// Another source of `channel`, from an account of its own at `provider_url`.
 pub async fn add_source(
     server: &TestServer,
     channel: Uuid,
-    provider: &MockServer,
+    provider_url: &str,
     source: Source,
 ) -> Uuid {
     let provider_row = iptv_providers::create(
         &server.pool,
         iptv_providers::CreateProvider {
             name: format!("p-{}", Uuid::new_v4()),
-            url: provider.uri(),
+            url: provider_url.to_string(),
             username: Uuid::new_v4().to_string(),
             password: "p".into(),
             preferred_format: Some("ts".into()),
@@ -72,7 +75,7 @@ pub async fn add_source(
         iptv_sources::UpsertSource {
             channel_id: channel,
             provider_id: provider_row.id,
-            remote_stream_id: 1,
+            remote_stream_id: source.stream,
             remote_category_id: None,
             remote_category_name: None,
             name: source.name.into(),

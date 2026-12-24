@@ -3,7 +3,9 @@
 //! Creates playback sessions for live IPTV channels, handling stream probing,
 //! decision engine integration, and ffmpeg transcode for live HLS output.
 
-use anyhow::{Context, Result, bail};
+use anyhow::{Context, Result, anyhow, bail};
+use axum::body::Body;
+use axum::http::Response;
 use bytes::Bytes;
 use futures_util::{Stream, StreamExt};
 use sqlx::PgPool;
@@ -23,9 +25,9 @@ use kobbler_media::streaming::decision::{
     AudioTrackMeta, ClientCapabilities, FileMeta, PlaybackDecision, PlaybackMethod, ViewerPrefs,
 };
 use kobbler_media::streaming::segment_cache::SegmentCache;
-use kobbler_media::streaming::session::PlaybackSession;
+use kobbler_media::streaming::session::{IptvSource, PlaybackSession};
 
-use kobbler_livetv::iptv::provider_tracker;
+use kobbler_livetv::iptv::{provider_tracker, proxy};
 
 /// Response from creating a live IPTV playback session.
 pub struct LiveSessionResult {
@@ -54,37 +56,42 @@ pub async fn create_live_session(
     // asking to try that source — returning a stale session tied to a
     // different (possibly broken) source would silently ignore the choice.
     if source_id.is_none() {
-        for mut entry in state.playback_sessions.iter_mut() {
-            let session = entry.value_mut();
-            if session.file_id == channel_id && session.is_live {
-                session.last_activity = std::time::Instant::now();
-                let (playlist_url, direct_url) = match session.decision.method {
-                    PlaybackMethod::DirectPlay => (
-                        None,
-                        Some(format!("/api/v1/admin/iptv/channels/{channel_id}/play.ts")),
-                    ),
-                    _ => (
-                        Some(format!(
-                            "/api/v1/admin/playback/sessions/{}/stream.m3u8",
-                            session.id
-                        )),
-                        None,
-                    ),
-                };
-                info!(
-                    session_id = %session.id,
-                    channel_id = %channel_id,
-                    "reusing existing live session"
-                );
-                return Ok(LiveSessionResult {
-                    session_id: session.id,
-                    method: session.decision.method,
-                    playlist_url,
-                    direct_url,
-                    source_id: session.iptv_source_id,
-                    audio_tracks: vec![],
-                });
-            }
+        // The viewer's own latest first: reopening the channel must come back to the source
+        // they last chose, not to a session they or somebody else left on another one.
+        let joinable = state
+            .playback_sessions
+            .iter()
+            .filter(|s| s.file_id == channel_id && s.is_live)
+            .max_by_key(|s| (s.user_id == user_id, s.created_at))
+            .map(|s| s.id);
+        if let Some(mut session) = joinable.and_then(|id| state.playback_sessions.get_mut(&id)) {
+            session.last_activity = std::time::Instant::now();
+            let (playlist_url, direct_url) = match session.decision.method {
+                PlaybackMethod::DirectPlay => (
+                    None,
+                    Some(direct_url(channel_id, session.id, session.iptv_source)),
+                ),
+                _ => (
+                    Some(format!(
+                        "/api/v1/admin/playback/sessions/{}/stream.m3u8",
+                        session.id
+                    )),
+                    None,
+                ),
+            };
+            info!(
+                session_id = %session.id,
+                channel_id = %channel_id,
+                "reusing existing live session"
+            );
+            return Ok(LiveSessionResult {
+                session_id: session.id,
+                method: session.decision.method,
+                playlist_url,
+                direct_url,
+                source_id: session.iptv_source.map(|s| s.id),
+                audio_tracks: vec![],
+            });
         }
     }
 
@@ -246,6 +253,7 @@ pub async fn create_live_session(
             user_id,
             channel_id,
             source,
+            source_id.is_some(),
             &stream_url,
             &video_codec,
             &audio_tracks,
@@ -284,6 +292,77 @@ pub async fn create_live_session(
     }
 
     bail!("all sources exhausted for channel {channel_id}")
+}
+
+/// A pinned source is named in the URL as well, since a player may come back with it after
+/// the session itself has been reaped.
+fn direct_url(channel_id: Uuid, session_id: Uuid, source: Option<IptvSource>) -> String {
+    let mut url = format!("/api/v1/admin/iptv/channels/{channel_id}/play.ts?session={session_id}");
+    if let Some(source) = source.filter(|s| s.pinned) {
+        url.push_str(&format!("&source={}", source.id));
+    }
+    url
+}
+
+/// Dial the source a direct-play session is on again, for a player that lost its stream.
+/// Only a source the viewer did not choose may be swapped for another when it fails, and
+/// the session then says so.
+pub async fn reopen_direct(
+    state: &AppState,
+    channel_id: Uuid,
+    session_id: Option<Uuid>,
+    pinned: Option<Uuid>,
+) -> Result<Response<Body>> {
+    let http = kobbler_core::http::new_client();
+    let held = session_id.and_then(|id| {
+        let mut session = state.playback_sessions.get_mut(&id)?;
+        if session.file_id != channel_id {
+            return None;
+        }
+        session.touch();
+        Some((session.id, session.provider_id?, session.iptv_source?.id))
+    });
+    let current = pinned.or(held.map(|(_, _, source)| source));
+    if let Some(current) = current {
+        let source = repositories::iptv_sources::list_by_channel(&state.pool, channel_id)
+            .await?
+            .into_iter()
+            .find(|s| s.id == current);
+        let dialled = match &source {
+            Some(source) => proxy::proxy_source(&state.pool, &http, source).await,
+            None => Err(anyhow!("the channel no longer has this source")),
+        };
+        match dialled {
+            Ok(response) => return Ok(response),
+            Err(e) if pinned.is_some() => return Err(e),
+            Err(e) => {
+                warn!(source_id = %current, error = %e, "live source lost, trying the others")
+            }
+        }
+    }
+
+    // The other sources may be on the provider whose slot this session is holding.
+    if let Some((_, provider_id, _)) = held {
+        provider_tracker::release(provider_id);
+    }
+    let moved = proxy::proxy_channel(&state.pool, &http, channel_id, "ts", current).await;
+    if let Some((id, provider_id, _)) = held {
+        match &moved {
+            Ok(moved) => {
+                if let Some(mut session) = state.playback_sessions.get_mut(&id) {
+                    session.provider_id = Some(moved.provider_id);
+                    session.iptv_source = Some(IptvSource {
+                        id: moved.source_id,
+                        pinned: false,
+                    });
+                }
+            }
+            Err(_) => {
+                provider_tracker::acquire(provider_id);
+            }
+        }
+    }
+    Ok(moved?.response)
 }
 
 /// Check if a probe error indicates provider connection limits rather than a source issue.
@@ -458,6 +537,7 @@ async fn build_session(
     user_id: Uuid,
     channel_id: Uuid,
     source: &repositories::iptv_sources::SourceRow,
+    pinned: bool,
     stream_url: &str,
     video_codec: &str,
     audio_tracks: &[AudioTrackMeta],
@@ -475,12 +555,16 @@ async fn build_session(
                 .join("transcode")
         });
     let segment_dir = cache_dir.join(session_id.to_string());
+    let iptv_source = IptvSource {
+        id: source.id,
+        pinned,
+    };
 
     let (playlist_url, direct_url, transcode) = if decision.method == PlaybackMethod::DirectPlay {
         // Direct play: store the pre-opened stream for play_ts() to consume
-        let proxy_url = format!("/api/v1/admin/iptv/channels/{channel_id}/play.ts");
-        state.live_streams.insert(channel_id, live_stream);
-        (None, Some(proxy_url), None)
+        state.live_streams.insert(session_id, live_stream);
+        let url = direct_url(channel_id, session_id, Some(iptv_source));
+        (None, Some(url), None)
     } else {
         // Need transcode: spawn ffmpeg for live HLS, feeding from the open stream
         tokio::fs::create_dir_all(&segment_dir)
@@ -519,7 +603,7 @@ async fn build_session(
         seek_generation: 0,
         is_live: true,
         provider_id: Some(source.provider_id),
-        iptv_source_id: Some(source.id),
+        iptv_source: Some(iptv_source),
         duration_seconds: 0.0,
         container: "mpegts".to_string(),
         video_codec: video_codec.to_string(),
@@ -843,26 +927,4 @@ async fn start_live_transcode(
         stream_health: Some(health),
         started_at: std::time::Instant::now(),
     })
-}
-
-/// Destroy a live session: kill ffmpeg, release provider connection, clean up.
-pub async fn destroy_live_session(state: &AppState, session_id: Uuid, provider_id: Uuid) {
-    let channel_id = state.playback_sessions.get(&session_id).map(|s| s.file_id);
-
-    if let Some((_, mut session)) = state.playback_sessions.remove(&session_id) {
-        session.kill_all_transcodes().await;
-
-        let dir = session.segment_dir().to_path_buf();
-        if dir.exists() {
-            let _ = tokio::fs::remove_dir_all(&dir).await;
-        }
-    }
-
-    // Drop any unconsumed pre-opened stream for this channel
-    if let Some(channel_id) = channel_id {
-        state.live_streams.remove(&channel_id);
-    }
-
-    provider_tracker::release(provider_id);
-    info!(session_id = %session_id, "destroyed live IPTV session");
 }

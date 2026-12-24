@@ -37,6 +37,7 @@ pub struct AppState {
     pub gpu_lock: kobbler_core::gpu::GpuLock,
     pub login_limiter: Arc<kobbler_core::rate_limit::RateLimiter>,
     pub cancel_registry: nats_jobs::CancelRegistry,
+    /// Streams opened to probe them, by session, until its player first connects.
     pub live_streams: Arc<dashmap::DashMap<uuid::Uuid, crate::live_sessions::iptv::LiveStream>>,
     /// Live TV tuner leases, tunes and viewing sessions. Separate from the IPTV
     /// maps because the tuner is a LAN device with a hard 4-slot cap, not a pool

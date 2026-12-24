@@ -227,7 +227,7 @@ pub(super) async fn open(
             variants: None,
             is_live: false,
             provider_id: None,
-            iptv_source_id: None,
+            iptv_source: None,
             max_bitrate_kbps: None,
             max_height: None,
             keyframes: None,

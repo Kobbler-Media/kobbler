@@ -1449,8 +1449,8 @@ pub async fn play_channel(
     // Default to HLS format; provider preferred_format could override
     let format = "m3u8";
 
-    match kobbler_livetv::iptv::proxy::proxy_channel(&state.pool, &http, id, format).await {
-        Ok(response) => Ok(response.into_response()),
+    match kobbler_livetv::iptv::proxy::proxy_channel(&state.pool, &http, id, format, None).await {
+        Ok(proxied) => Ok(proxied.response),
         Err(e) => Err(AppError::Internal(format!("Playback error: {e}"))),
     }
 }
@@ -1484,13 +1484,23 @@ pub async fn play_segment(
     }
 }
 
+#[derive(Debug, Deserialize)]
+pub struct PlayTsParams {
+    pub session: Option<Uuid>,
+    pub source: Option<Uuid>,
+}
+
 pub async fn play_ts(
     State(state): State<AppState>,
     _auth: PlaybackAuth,
     Path(id): Path<Uuid>,
+    Query(params): Query<PlayTsParams>,
 ) -> Result<impl IntoResponse, AppError> {
     // Try to consume a pre-opened stream from session creation (single-connection path)
-    if let Some((_, live_stream)) = state.live_streams.remove(&id) {
+    if let Some((_, live_stream)) = params
+        .session
+        .and_then(|session| state.live_streams.remove(&session))
+    {
         let content_type = live_stream.content_type;
         let byte_stream = live_stream
             .byte_stream
@@ -1512,11 +1522,9 @@ pub async fn play_ts(
     }
 
     // Fallback: open a new connection (for session reuse or if stream was already consumed)
-    let http = kobbler_core::http::new_client();
-    match kobbler_livetv::iptv::proxy::proxy_channel(&state.pool, &http, id, "ts").await {
-        Ok(response) => Ok(response.into_response()),
-        Err(e) => Err(AppError::Internal(format!("Playback error: {e}"))),
-    }
+    kobbler_app::live_sessions::iptv::reopen_direct(&state, id, params.session, params.source)
+        .await
+        .map_err(|e| AppError::Internal(format!("Playback error: {e}")))
 }
 
 // =============================================================================

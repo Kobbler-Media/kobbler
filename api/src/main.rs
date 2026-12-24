@@ -863,7 +863,7 @@ async fn run(tracker: Arc<PollTracker>) {
                         // For IPTV live sessions: release provider connection
                         if let Some(provider_id) = session.provider_id {
                             kobbler_livetv::iptv::provider_tracker::release(provider_id);
-                            live_streams.remove(&session.file_id);
+                            live_streams.remove(&id);
                             tracing::info!(
                                 session_id = %id,
                                 provider_id = %provider_id,

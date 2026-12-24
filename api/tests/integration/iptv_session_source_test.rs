@@ -1,8 +1,11 @@
-//! What an IPTV session says it is playing: started, joined and pinned to a source.
+//! What an IPTV session says it is playing, and that a dropped direct stream comes back on
+//! it: started, joined and pinned to a source.
 
+use reqwest::StatusCode;
 use serde_json::{Value, json};
 use uuid::Uuid;
-use wiremock::MockServer;
+use wiremock::matchers::path_regex;
+use wiremock::{Mock, MockServer, ResponseTemplate};
 
 use crate::common::iptv_rig::{Source, add_source, iptv_channel};
 use crate::common::*;
@@ -35,8 +38,9 @@ async fn a_session_names_its_source_however_it_was_opened() {
     let second = add_source(
         &server,
         channel,
-        &provider,
+        &provider.uri(),
         Source {
+            stream: 2,
             name: "TNT Sports 2 HD",
             quality: Some("720p"),
             metadata: Some(json!({ "tv_archive": "1", "tv_archive_duration": "2" })),
@@ -111,4 +115,106 @@ async fn a_session_names_its_source_however_it_was_opened() {
     assert_eq!(orphaned["session_id"], started["session_id"]);
     assert_eq!(orphaned["source"], json!(null));
     assert_eq!(orphaned["source_count"], 1);
+}
+
+/// A channel with streams 1 and 2 on one server, stream 1 the channel's default.
+async fn two_streams(server: &TestServer, provider: &MockServer) -> (Uuid, Uuid) {
+    let channel = iptv_channel(server, provider, CLIP).await;
+    let second = add_source(
+        server,
+        channel,
+        &provider.uri(),
+        Source {
+            stream: 2,
+            ..Default::default()
+        },
+    )
+    .await;
+    sqlx::query("UPDATE iptv_sources SET priority = 90 WHERE id = $1")
+        .bind(second)
+        .execute(&server.pool)
+        .await
+        .unwrap();
+    (channel, second)
+}
+
+/// Plays the session's direct URL and says which streams the provider was asked for.
+async fn play(client: &TestClient, provider: &MockServer, session: &Value) -> (StatusCode, String) {
+    let before = provider.received_requests().await.unwrap().len();
+    let status = client
+        .get(session["direct_url"].as_str().expect("a direct stream"))
+        .await
+        .status;
+    let dialled = provider.received_requests().await.unwrap()[before..]
+        .iter()
+        .map(|r| r.url.path().rsplit('/').next().unwrap().to_string())
+        .collect::<Vec<_>>()
+        .join(" ");
+    (status, dialled)
+}
+
+const OK: StatusCode = StatusCode::OK;
+
+#[tokio::test]
+async fn a_direct_stream_reconnects_to_the_source_its_session_is_on() {
+    let server = TestServer::start_api_only().await;
+    let client = server.admin_client();
+    let provider = MockServer::start().await;
+    let (channel, second) = two_streams(&server, &provider).await;
+    let reconnected = |stream: i64| (OK, format!("{stream}.ts"));
+
+    let started = open(&client, channel, None).await;
+    let pinned = open(&client, channel, Some(second)).await;
+    // Each session holds the stream it was probed on, so the first play dials nothing.
+    for session in [&started, &pinned] {
+        assert_eq!(play(&client, &provider, session).await, (OK, String::new()));
+    }
+    assert_eq!(play(&client, &provider, &started).await, reconnected(1));
+    assert_eq!(play(&client, &provider, &pinned).await, reconnected(2));
+
+    // Reopening without naming a source comes back to the viewer's latest session, and so
+    // to the source they last chose.
+    let rejoined = open(&client, channel, None).await;
+    assert_eq!(rejoined["session_id"], pinned["session_id"]);
+    assert_eq!(play(&client, &provider, &rejoined).await, reconnected(2));
+
+    // The reaper can take a session while a client is still away.
+    server.app_state.playback_sessions.clear();
+    assert_eq!(play(&client, &provider, &pinned).await, reconnected(2));
+}
+
+#[tokio::test]
+async fn only_a_session_nobody_pinned_moves_off_a_source_that_fails() {
+    let server = TestServer::start_api_only().await;
+    let client = server.admin_client();
+    let refuse = |stream: i64| {
+        Mock::given(path_regex(format!("/live/.*/{stream}\\.ts$")))
+            .respond_with(ResponseTemplate::new(503))
+            .with_priority(1)
+    };
+
+    let provider = MockServer::start().await;
+    let (channel, second) = two_streams(&server, &provider).await;
+    let pinned = open(&client, channel, Some(second)).await;
+    play(&client, &provider, &pinned).await;
+    refuse(2).mount(&provider).await;
+    let (status, dialled) = play(&client, &provider, &pinned).await;
+    assert_eq!((status.is_success(), dialled.as_str()), (false, "2.ts"));
+
+    let provider = MockServer::start().await;
+    let (channel, second) = two_streams(&server, &provider).await;
+    let started = open(&client, channel, None).await;
+    play(&client, &provider, &started).await;
+    refuse(1).mount(&provider).await;
+    assert_eq!(
+        play(&client, &provider, &started).await,
+        (OK, "1.ts 2.ts".to_string())
+    );
+    assert_eq!(
+        play(&client, &provider, &started).await,
+        (OK, "2.ts".to_string())
+    );
+    let joined = open(&client, channel, None).await;
+    assert_eq!(joined["session_id"], started["session_id"]);
+    assert_eq!(joined["source"]["id"], json!(second));
 }

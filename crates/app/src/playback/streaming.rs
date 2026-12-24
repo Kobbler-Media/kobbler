@@ -1022,7 +1022,7 @@ pub(crate) async fn open_file_session(
         source_resolution: (file_meta.video_width, file_meta.video_height),
         is_live: false,
         provider_id: None,
-        iptv_source_id: None,
+        iptv_source: None,
         variants,
         max_bitrate_kbps: req.max_bitrate_kbps,
         max_height: req.capabilities.max_height,
@@ -1182,7 +1182,7 @@ pub(crate) async fn end_session(state: &AppState, session_id: Uuid) -> bool {
     }
     if let Some(provider_id) = session.provider_id {
         kobbler_livetv::iptv::provider_tracker::release(provider_id);
-        state.live_streams.remove(&session.file_id);
+        state.live_streams.remove(&session_id);
         info!(session_id = %session_id, provider_id = %provider_id, "released IPTV provider connection");
     }
     if let Some(cancel) = &session.download_cancel {

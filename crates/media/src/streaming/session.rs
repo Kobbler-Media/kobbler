@@ -46,6 +46,13 @@ pub struct PendingSegmentRequest {
     pub first_requested_at: Instant,
 }
 
+#[derive(Debug, Clone, Copy)]
+pub struct IptvSource {
+    pub id: Uuid,
+    /// Chosen by the viewer, so never swapped for another when it fails.
+    pub pinned: bool,
+}
+
 /// A playback session tracked in memory.
 pub struct PlaybackSession {
     pub id: Uuid,
@@ -88,7 +95,7 @@ pub struct PlaybackSession {
     /// Used to release the provider connection slot when the session ends.
     pub provider_id: Option<Uuid>,
     /// For IPTV sessions: which of the channel's sources is playing.
-    pub iptv_source_id: Option<Uuid>,
+    pub iptv_source: Option<IptvSource>,
     /// Client-requested maximum video bitrate in kbps.
     /// Used to filter ABR variants in the master playlist.
     pub max_bitrate_kbps: Option<u32>,
@@ -209,7 +216,7 @@ impl PlaybackSession {
             variants: None,
             is_live: false,
             provider_id: None,
-            iptv_source_id: None,
+            iptv_source: None,
             max_bitrate_kbps: None,
             max_height: None,
             keyframes: None,

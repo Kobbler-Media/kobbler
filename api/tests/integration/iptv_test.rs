@@ -468,7 +468,7 @@ async fn epg_now_gives_the_chosen_channels_in_order_with_what_is_on_and_next() {
     add_source(
         &server,
         playing,
-        &provider,
+        &provider.uri(),
         Source {
             metadata: Some(json!({ "tv_archive": "1", "tv_archive_duration": "3" })),
             ..Default::default()
