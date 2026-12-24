@@ -298,6 +298,13 @@ pub struct EpgGridParams {
     pub channel_ids: Option<String>,
 }
 
+/// Comma-separated; anything that is not an id is passed over.
+pub(super) fn parse_channel_ids(raw: &str) -> Vec<Uuid> {
+    raw.split(',')
+        .filter_map(|s| s.trim().parse().ok())
+        .collect()
+}
+
 #[derive(Debug, Deserialize)]
 pub struct EpgSearchParams {
     pub query: String,
@@ -309,13 +316,13 @@ pub struct EpgSearchParams {
 }
 
 #[derive(Debug, Serialize)]
-struct EpgResponse {
+pub(super) struct EpgResponse {
     id: Uuid,
-    channel_id: Uuid,
+    pub(super) channel_id: Uuid,
     title: Option<String>,
     description: Option<String>,
     #[serde(with = "time::serde::rfc3339")]
-    start_time: OffsetDateTime,
+    pub(super) start_time: OffsetDateTime,
     #[serde(with = "time::serde::rfc3339")]
     stop_time: OffsetDateTime,
     categories: Vec<String>,
@@ -328,7 +335,7 @@ struct EpgResponse {
 }
 
 /// The feed carries no artwork, so everything pictured comes from the title's TMDB match.
-async fn epg_responses(
+pub(super) async fn epg_responses(
     state: &AppState,
     rows: Vec<iptv_epg::EpgRow>,
 ) -> Result<Vec<EpgResponse>, AppError> {
@@ -1524,11 +1531,7 @@ pub async fn get_epg_grid(
 
     // Determine which channels to include
     let channel_list = if let Some(ref ids_str) = params.channel_ids {
-        // Parse comma-separated UUIDs
-        let requested_ids: Vec<Uuid> = ids_str
-            .split(',')
-            .filter_map(|s| s.trim().parse::<Uuid>().ok())
-            .collect();
+        let requested_ids = parse_channel_ids(ids_str);
         if requested_ids.is_empty() {
             return Ok(Json(json!({ "grid": [], "from": from_str, "to": to_str })));
         }
@@ -1644,48 +1647,6 @@ pub async fn search_epg(
         .collect();
 
     Ok(Json(serde_json::Value::Array(entries)))
-}
-
-pub async fn get_epg_now(
-    State(state): State<AppState>,
-    _user: AuthUser,
-) -> Result<impl IntoResponse, AppError> {
-    let now = OffsetDateTime::now_utc();
-
-    let channels = iptv_channels::list_with_source_counts(&state.pool)
-        .await
-        .map_err(|e| AppError::Internal(e.to_string()))?;
-
-    let enabled: Vec<_> = channels.iter().filter(|c| c.enabled).collect();
-    let ids: Vec<Uuid> = enabled.iter().map(|c| c.id).collect();
-    let on_now = iptv_epg::list_by_channel_ids_time_range(
-        &state.pool,
-        &ids,
-        now,
-        now + time::Duration::seconds(1),
-    )
-    .await?;
-    let mut current: std::collections::HashMap<Uuid, EpgResponse> = epg_responses(&state, on_now)
-        .await?
-        .into_iter()
-        .map(|e| (e.channel_id, e))
-        .collect();
-    let items: Vec<serde_json::Value> = enabled
-        .iter()
-        .map(|ch| {
-            json!({
-                "channel": {
-                    "id": ch.id,
-                    "name": ch.name,
-                    "icon_url": channel_icon_url(ch.id, ch.icon_url.is_some()),
-                    "category": ch.category,
-                },
-                "current_program": current.remove(&ch.id),
-            })
-        })
-        .collect();
-
-    Ok(Json(json!({ "items": items })))
 }
 
 pub async fn get_epg_favourites(

@@ -5,8 +5,8 @@ use crate::admin::{
     audiobook, audiobook_order, auth, backup, book_cast, book_cast_duplicates, book_cast_edits,
     book_cast_pool, book_cast_render, book_cast_triage, book_cast_voices, book_moves, cast,
     chat_logs, chat_memory, config, debrid_outcomes, devices, diagnostics, episode_cast,
-    filesystem, for_you, inbox, iptv, iptv_shelves, kindle, library_delete, live_follows, livetv,
-    livetv_play, livetv_recordings, livetv_series_rules, livetv_watch, menu, migration,
+    filesystem, for_you, inbox, iptv, iptv_now, iptv_shelves, kindle, library_delete, live_follows,
+    livetv, livetv_play, livetv_recordings, livetv_series_rules, livetv_watch, menu, migration,
     movie_extras, notification_prefs, notifications, offline_exports, pin_login, plex,
     progressive_stream, proxy_logs, reader, reader_pack, reading, recents, search, sessions,
     skip_segment_edit, stremio_account, stremio_history, subtitle_providers, subtitles, tokens,
@@ -764,7 +764,7 @@ pub fn router(state: &AppState) -> Router<AppState> {
         )
         .route("/api/v1/admin/iptv/epg", get(iptv::get_epg_grid))
         .route("/api/v1/admin/iptv/epg/search", get(iptv::search_epg))
-        .route("/api/v1/admin/iptv/epg/now", get(iptv::get_epg_now))
+        .route("/api/v1/admin/iptv/epg/now", get(iptv_now::get_epg_now))
         .route(
             "/api/v1/admin/iptv/epg/favourites",
             get(iptv::get_epg_favourites),

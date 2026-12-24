@@ -1,3 +1,4 @@
+use crate::common::iptv_rig::{Source, add_source, iptv_channel};
 use crate::common::*;
 use reqwest::StatusCode;
 use serde_json::{Value, json};
@@ -452,6 +453,98 @@ async fn test_iptv_epg_grid_default_limit() {
     let body: Value = resp.json();
     let grid = body["grid"].as_array().unwrap();
     assert!(grid.is_empty(), "empty DB should return empty grid");
+}
+
+// =============================================================================
+// Now and next
+// =============================================================================
+
+#[tokio::test]
+async fn epg_now_gives_the_chosen_channels_in_order_with_what_is_on_and_next() {
+    let server = TestServer::start_api_only().await;
+    let client = server.admin_client();
+    let provider = wiremock::MockServer::start().await;
+    let playing = iptv_channel(&server, &provider, &[]).await;
+    add_source(
+        &server,
+        playing,
+        &provider,
+        Source {
+            metadata: Some(json!({ "tv_archive": "1", "tv_archive_duration": "3" })),
+            ..Default::default()
+        },
+    )
+    .await;
+    let [unlisted, upcoming, unasked] = [(); 3].map(|()| uuid::Uuid::new_v4());
+    for (id, name) in [
+        (unlisted, "Unlisted"),
+        (upcoming, "Upcoming"),
+        (unasked, "Unasked"),
+    ] {
+        sqlx::query("INSERT INTO iptv_channels (id, name, normalized_name, enabled) VALUES ($1, $2, $2, true)")
+            .bind(id)
+            .bind(name)
+            .execute(&server.pool)
+            .await
+            .unwrap();
+    }
+    let now = time::OffsetDateTime::now_utc();
+    let at = |minutes: i64| now + time::Duration::minutes(minutes);
+    for (channel, title, start, stop) in [
+        (playing, "Over", -90, -30),
+        (playing, "On now", -30, 30),
+        (playing, "Up next", 30, 60),
+        (playing, "Later", 60, 90),
+        (upcoming, "Tonight", 300, 360),
+        (unasked, "Elsewhere", -30, 30),
+    ] {
+        let id = uuid::Uuid::new_v4();
+        insert_epg(&server.pool, id, channel, title, at(start), at(stop)).await;
+    }
+
+    let unknown = uuid::Uuid::new_v4();
+    let body: Value = client
+        .get(&format!(
+            "/api/v1/admin/iptv/epg/now?channel_ids={upcoming},{unknown},{playing},{unlisted},{playing}"
+        ))
+        .await
+        .assert_ok()
+        .json();
+    let items = body["items"].as_array().unwrap();
+    let ids: Vec<&str> = items
+        .iter()
+        .map(|i| i["channel"]["id"].as_str().unwrap())
+        .collect();
+    assert_eq!(
+        ids,
+        [upcoming, playing, unlisted].map(|id| id.to_string()),
+        "asked-for order, each once, the unknown one left out"
+    );
+    for (item, current, next, sources, catchup_days) in [
+        (&items[0], json!(null), json!("Tonight"), 0, json!(null)),
+        (&items[1], json!("On now"), json!("Up next"), 2, json!(3)),
+        (&items[2], json!(null), json!(null), 0, json!(null)),
+    ] {
+        assert_eq!(item["current_program"]["title"], current, "{item}");
+        assert_eq!(item["next_program"]["title"], next, "{item}");
+        let channel = &item["channel"];
+        assert_eq!(channel["source_count"], sources, "{item}");
+        assert_eq!(channel["has_catchup"], !catchup_days.is_null(), "{item}");
+        assert_eq!(channel["catchup_days"], catchup_days, "{item}");
+    }
+    let keys = |v: &Value| v.as_object().unwrap().keys().cloned().collect::<Vec<_>>();
+    assert_eq!(
+        keys(&items[1]["next_program"]),
+        keys(&items[1]["current_program"])
+    );
+
+    let everything: Value = client.get("/api/v1/admin/iptv/epg/now").await.json();
+    assert_eq!(everything["items"].as_array().unwrap().len(), 4);
+    let nothing: Value = client
+        .get("/api/v1/admin/iptv/epg/now?channel_ids=")
+        .await
+        .json();
+    assert_eq!(nothing, json!({ "items": [] }));
 }
 
 // =============================================================================

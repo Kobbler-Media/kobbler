@@ -1,8 +1,25 @@
 use super::TestServer;
 use kobbler_db::repositories::{iptv_channels, iptv_providers, iptv_sources};
+use serde_json::Value;
 use uuid::Uuid;
 use wiremock::matchers::{method, path_regex};
 use wiremock::{Mock, MockServer, ResponseTemplate};
+
+pub struct Source {
+    pub name: &'static str,
+    pub quality: Option<&'static str>,
+    pub metadata: Option<Value>,
+}
+
+impl Default for Source {
+    fn default() -> Self {
+        Self {
+            name: "Fields",
+            quality: None,
+            metadata: None,
+        }
+    }
+}
 
 /// A channel whose one source is a provider serving `stream` for every live URL.
 pub async fn iptv_channel(server: &TestServer, provider: &MockServer, stream: &[u8]) -> Uuid {
@@ -11,19 +28,6 @@ pub async fn iptv_channel(server: &TestServer, provider: &MockServer, stream: &[
         .respond_with(ResponseTemplate::new(200).set_body_raw(stream.to_vec(), "video/mp2t"))
         .mount(provider)
         .await;
-    let provider_row = iptv_providers::create(
-        &server.pool,
-        iptv_providers::CreateProvider {
-            name: format!("p-{}", Uuid::new_v4()),
-            url: provider.uri(),
-            username: Uuid::new_v4().to_string(),
-            password: "p".into(),
-            preferred_format: Some("ts".into()),
-            sync_interval_secs: None,
-        },
-    )
-    .await
-    .unwrap();
     let channel = iptv_channels::create(
         &server.pool,
         iptv_channels::CreateChannel {
@@ -39,26 +43,49 @@ pub async fn iptv_channel(server: &TestServer, provider: &MockServer, stream: &[
     )
     .await
     .unwrap();
-    iptv_sources::upsert(
+    add_source(server, channel.id, provider, Source::default()).await;
+    channel.id
+}
+
+/// Another source of `channel`, from an account of its own on `provider`.
+pub async fn add_source(
+    server: &TestServer,
+    channel: Uuid,
+    provider: &MockServer,
+    source: Source,
+) -> Uuid {
+    let provider_row = iptv_providers::create(
         &server.pool,
-        iptv_sources::UpsertSource {
-            channel_id: channel.id,
-            provider_id: provider_row.id,
-            remote_stream_id: 1,
-            remote_category_id: None,
-            remote_category_name: None,
-            name: "Fields".into(),
-            icon_url: None,
-            epg_channel_id: None,
-            stream_type: None,
-            quality: None,
-            priority: None,
-            match_method: None,
-            match_confidence: None,
-            metadata: None,
+        iptv_providers::CreateProvider {
+            name: format!("p-{}", Uuid::new_v4()),
+            url: provider.uri(),
+            username: Uuid::new_v4().to_string(),
+            password: "p".into(),
+            preferred_format: Some("ts".into()),
+            sync_interval_secs: None,
         },
     )
     .await
     .unwrap();
-    channel.id
+    iptv_sources::upsert(
+        &server.pool,
+        iptv_sources::UpsertSource {
+            channel_id: channel,
+            provider_id: provider_row.id,
+            remote_stream_id: 1,
+            remote_category_id: None,
+            remote_category_name: None,
+            name: source.name.into(),
+            icon_url: None,
+            epg_channel_id: None,
+            stream_type: None,
+            quality: source.quality.map(Into::into),
+            priority: None,
+            match_method: None,
+            match_confidence: None,
+            metadata: source.metadata,
+        },
+    )
+    .await
+    .unwrap()
 }

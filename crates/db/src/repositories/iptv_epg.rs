@@ -105,41 +105,35 @@ where
     Ok(result.rows_affected())
 }
 
-/// Get the current program for a channel at a given time.
-pub async fn get_current_program<'e, E>(
-    exec: E,
-    channel_id: Uuid,
+/// For each channel, the programme on at `now` and the first to start after it, where the
+/// guide has them.
+pub async fn now_and_next(
+    pool: &sqlx::PgPool,
+    channel_ids: &[Uuid],
     now: OffsetDateTime,
-) -> Result<Option<EpgRow>>
-where
-    E: Executor<'e, Database = Postgres>,
-{
-    let row = sqlx::query!(
+) -> Result<Vec<EpgRow>> {
+    Ok(sqlx::query_as!(
+        EpgRow,
         r#"
-        SELECT id, channel_id, title, description, start_time, stop_time,
-               categories, episode_info, created_at
-        FROM iptv_epg
-        WHERE channel_id = $1 AND start_time <= $2 AND stop_time > $2
-        ORDER BY start_time DESC
-        LIMIT 1
+        SELECT e.id AS "id!", e.channel_id AS "channel_id!", e.title, e.description,
+               e.start_time AS "start_time!", e.stop_time AS "stop_time!",
+               e.categories AS "categories!", e.episode_info, e.created_at AS "created_at!"
+        FROM UNNEST($1::uuid[]) AS c(id)
+        CROSS JOIN LATERAL (
+            (SELECT * FROM iptv_epg
+             WHERE channel_id = c.id AND start_time <= $2 AND stop_time > $2
+             ORDER BY start_time DESC LIMIT 1)
+            UNION ALL
+            (SELECT * FROM iptv_epg
+             WHERE channel_id = c.id AND start_time > $2
+             ORDER BY start_time LIMIT 1)
+        ) e
         "#,
-        channel_id,
+        channel_ids,
         now,
     )
-    .fetch_optional(exec)
-    .await?;
-
-    Ok(row.map(|r| EpgRow {
-        id: r.id,
-        channel_id: r.channel_id,
-        title: r.title,
-        description: r.description,
-        start_time: r.start_time,
-        stop_time: r.stop_time,
-        categories: r.categories,
-        episode_info: r.episode_info,
-        created_at: r.created_at,
-    }))
+    .fetch_all(pool)
+    .await?)
 }
 
 /// List EPG entries for a channel within a time range.
