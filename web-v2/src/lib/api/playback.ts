@@ -76,7 +76,8 @@ export async function getRecordingForPlayback(id: string): Promise<LivetvRecordi
 export async function destroyPlaybackSession(sessionId: string): Promise<void> {
 	return dedup(`destroySession:${sessionId}`, () =>
 		request(`/api/v1/admin/playback/sessions/${sessionId}`, {
-			method: 'DELETE'
+			method: 'DELETE',
+			keepalive: true
 		})
 	);
 }

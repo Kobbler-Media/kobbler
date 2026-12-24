@@ -192,7 +192,7 @@ export async function streamResolveStatus(
 }
 
 export async function deleteStreamSession(sessionId: string): Promise<void> {
-	return request(`/api/v1/admin/stream/${sessionId}`, { method: 'DELETE' });
+	return request(`/api/v1/admin/stream/${sessionId}`, { method: 'DELETE', keepalive: true });
 }
 
 export type StreamOutcome = { ok: true } | { ok: false; reason: string };

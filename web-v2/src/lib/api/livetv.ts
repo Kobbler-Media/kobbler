@@ -195,7 +195,10 @@ export async function switchLivetvSessionChannel(
 }
 
 export async function destroyLivetvSession(sessionId: string): Promise<void> {
-	return request(`/api/v1/admin/livetv/sessions/${sessionId}`, { method: 'DELETE' });
+	return request(`/api/v1/admin/livetv/sessions/${sessionId}`, {
+		method: 'DELETE',
+		keepalive: true
+	});
 }
 
 export async function heartbeatLivetvSession(
@@ -225,6 +228,7 @@ export async function recordLivetvSession(
 export async function postLivetvWatchEvent(body: LivetvWatchEventInput): Promise<void> {
 	return request('/api/v1/admin/livetv/watch-events', {
 		method: 'POST',
+		keepalive: true,
 		body: JSON.stringify(body)
 	});
 }
