@@ -37,7 +37,7 @@
 </script>
 
 <button
-	class={['row', { now, picked, empty, dim }]}
+	class={['row', { now, picked, bare: empty, dim }]}
 	style={tintVars(tint)}
 	data-row
 	data-now={now || undefined}
@@ -64,7 +64,7 @@
 <style>
 	.row {
 		--row-h: 70px;
-		--mark-w: 86px;
+		--own-w: 86px;
 		position: relative;
 		display: flex;
 		align-items: center;
@@ -86,12 +86,19 @@
 		align-items: center;
 		justify-content: center;
 		gap: 3px;
-		width: var(--mark-w);
+		--mark-w: 100%;
+		width: var(--own-w);
 		padding-right: 12px;
 		font-size: 13px;
 		font-weight: 600;
 		line-height: 1.15;
 		text-align: center;
+	}
+	:global(.phone) .row {
+		--own-w: 56px;
+	}
+	:global(.phone) .mark {
+		padding-right: 8px;
 	}
 	.mark :global(small) {
 		color: var(--text-lo);
@@ -125,12 +132,12 @@
 		border-radius: inherit;
 		content: '';
 	}
-	.empty .card {
+	.bare .card {
 		border: 1px dashed #5a5245;
 		background: none;
 	}
-	.empty.picked .card,
-	.empty:focus-visible .card {
+	.bare.picked .card,
+	.bare:focus-visible .card {
 		border-color: transparent;
 	}
 	.dim {

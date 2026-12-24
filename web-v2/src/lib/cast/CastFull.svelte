@@ -74,7 +74,7 @@
 	<h2>{now.title}</h2>
 	{#if now.subtitle}<p>{now.subtitle}</p>{/if}
 	{#if offer}
-		<button class="pill skip" onclick={() => castState.seek(offer.to)}>
+		<button class="worded skip" onclick={() => castState.seek(offer.to)}>
 			<SkipForward size={18} />{offer.label}
 		</button>
 	{/if}
@@ -107,8 +107,8 @@
 			</select>
 		</label>
 	{/if}
-	<button class="pill wide go" onclick={onhere}>{here}</button>
-	<button class="pill wide" onclick={() => remote.stop()}>Stop casting</button>
+	<button class="worded wide go" onclick={onhere}>{here}</button>
+	<button class="worded wide" onclick={() => remote.stop()}>Stop casting</button>
 </div>
 
 <style>
@@ -202,7 +202,7 @@
 	option {
 		color: #1b1812;
 	}
-	.pill {
+	.worded {
 		display: inline-flex;
 		flex: none;
 		align-items: center;

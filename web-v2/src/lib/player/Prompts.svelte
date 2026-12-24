@@ -47,10 +47,12 @@
 
 {#if elsewhere}
 	{const stopped = $derived(`stopped at ${formatClock(elsewhere.position_seconds)}`)}
-	<Corner>
+	<Corner over={controls}>
 		<Card
 			label="Watched on {elsewhere.client_label ?? 'another device'}"
-			title={episode?.title ?? elsewhere.movie_title ?? meta.title}
+			title={episode
+				? (episode.title ?? `Episode ${episode.episode_identifier}`)
+				: (elsewhere.movie_title ?? meta.title)}
 			detail={code ? `${code}, ${stopped}` : stopped.replace('s', 'S')}
 			art={episode?.still_url ?? meta.art}
 			yes={code ? `Go to ${code}` : 'Go there'}
@@ -63,7 +65,7 @@
 		/>
 	</Corner>
 {:else if resume && resume.at !== null}
-	<Corner>
+	<Corner over={controls}>
 		<Card
 			label="Pick up where you left off"
 			title="Stopped at {formatClock(resume.at)}"

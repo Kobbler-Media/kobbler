@@ -9,6 +9,7 @@
 
 <style>
 	.disc {
+		pointer-events: auto;
 		position: absolute;
 		top: 50%;
 		display: grid;

@@ -1,6 +1,7 @@
 import type { CuePlacement } from './pictureCrop.js';
 
-const LIFTED_LINE = 80;
+/** Above the title and out of the shade behind the controls. */
+const LIFTED_LINE = 57;
 const PANEL_POSITION = 34;
 const PANEL_SIZE = 60;
 

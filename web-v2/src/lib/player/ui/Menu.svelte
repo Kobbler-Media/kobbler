@@ -69,10 +69,10 @@
 	.menu {
 		position: absolute;
 		right: var(--right);
-		bottom: 128px;
+		bottom: 164px;
 		z-index: 4;
 		width: min(var(--menu-w), calc(100% - 32px));
-		max-height: min(560px, calc(100% - 180px));
+		max-height: min(560px, calc(100% - 216px));
 		overflow-y: auto;
 		padding: 10px;
 		border-radius: 18px;

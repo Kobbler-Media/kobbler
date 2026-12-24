@@ -9,16 +9,20 @@
 		label,
 		size = 'list',
 		head,
+		under,
 		foot,
 		children,
 		beside,
 		low = false,
+		short = false,
 		onclose
 	}: {
 		label: string;
 		/** `wide` for rows of text, `pane` for a short form. */
 		size?: 'list' | 'wide' | 'pane';
 		head?: Snippet;
+		/** A line under the head that stays put. */
+		under?: Snippet;
 		/** Under the rows, beside Close on a phone. */
 		foot?: Snippet;
 		children: Snippet;
@@ -26,6 +30,8 @@
 		beside?: Snippet;
 		/** On a phone, Close sits under the right thumb, which opened this. */
 		low?: boolean;
+		/** On a phone, no taller than its few rows. */
+		short?: boolean;
 		onclose: () => void;
 	} = $props();
 
@@ -72,7 +78,7 @@
 
 {#if beside}<div class="beside">{@render beside()}</div>{/if}
 <div
-	class={['panel', size, { phone: layout.phone, upright: layout.upright, low }]}
+	class={['panel', size, { phone: layout.phone, upright: layout.upright, low, short }]}
 	role="dialog"
 	aria-label={label}
 	tabindex="-1"
@@ -85,6 +91,7 @@
 			<button class="close" aria-label="Close" onclick={onclose}><X size={22} /></button>
 		{/if}
 	</div>
+	{@render under?.()}
 	<div class="body" bind:this={body}>{@render children()}</div>
 	{#if layout.phone && size !== 'pane'}
 		{#if low}
@@ -182,7 +189,7 @@
 
 	/* A short list sits at the bottom, by the thumb. */
 	.phone {
-		--panel-w: clamp(312px, 37.5vw, 416px);
+		--panel-w: clamp(330px, 42vw, 440px);
 		padding: 0 var(--right) 0 58px;
 		background: linear-gradient(
 			90deg,
@@ -231,6 +238,12 @@
 		padding-left: 16px;
 		background: var(--bg);
 	}
+	.phone.short {
+		--panel-w: min(480px, calc(100% - var(--side) - 60px));
+		top: auto;
+		max-height: 100%;
+		border-radius: 18px 0 0;
+	}
 	.phone.pane {
 		padding-left: 16px;
 		background: var(--bg);
@@ -255,7 +268,7 @@
 	}
 	:global(.phone) .beside {
 		bottom: 14px;
-		width: calc(100% - clamp(312px, 37.5vw, 416px) - var(--side) - 8px);
+		width: calc(100% - clamp(330px, 42vw, 440px) - var(--side) - 8px);
 	}
 	:global(.upright) .beside {
 		display: none;

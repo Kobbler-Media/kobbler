@@ -76,6 +76,12 @@
 	<span class="gap"></span>
 	{#if !layout.phone}<a class="link" href={full}>Full guide</a>{/if}
 {/snippet}
+{#snippet under()}
+	<div class="use">
+		<span>{inUse ?? ''}</span>
+		{#if layout.phone}<a class="link" href={full}>Full guide</a>{/if}
+	</div>
+{/snippet}
 {#snippet beside()}
 	{#if picked}
 		<LiveStage
@@ -101,11 +107,7 @@
 	/>
 {/snippet}
 
-<SidePanel label="Channels" {head} {beside} {onclose}>
-	<div class="use">
-		<span>{inUse ?? ''}</span>
-		{#if layout.phone}<a class="link" href={full}>Full guide</a>{/if}
-	</div>
+<SidePanel label="Channels" {head} {under} {beside} {onclose}>
 	{#key tab}
 		<div {@attach refocus}>
 			{#if tab === 'channels'}
@@ -138,9 +140,11 @@
 		display: flex;
 		align-items: center;
 		justify-content: space-between;
-		margin: 0 0 8px 4px;
+		flex: none;
+		margin-left: 4px;
 		color: var(--text-md);
 		font-size: 14px;
+		white-space: nowrap;
 	}
 	h3 {
 		margin: 14px 4px 8px;

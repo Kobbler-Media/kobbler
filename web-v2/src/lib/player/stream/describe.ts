@@ -24,7 +24,8 @@ function fileOf(o: StreamOption): string | null {
 	const path = o.files[0]?.path;
 	const name = path?.split('/').pop();
 	if (!name) return null;
-	const bare = (s: string) => s.replace(/\.\w{2,4}$/, '').toLowerCase();
+	const bare = (s: string) =>
+		s.replace(/\.(mkv|mp4|m4v|avi|m2ts|ts|webm|mov|wmv)$/i, '').toLowerCase();
 	return bare(name) === bare(o.release_title) ? null : name;
 }
 

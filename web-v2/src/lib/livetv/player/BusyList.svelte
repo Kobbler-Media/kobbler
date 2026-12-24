@@ -21,7 +21,7 @@
 <style>
 	.rows {
 		display: grid;
-		grid-template-columns: repeat(auto-fill, minmax(min(300px, 100%), 1fr));
+		grid-template-columns: repeat(auto-fill, minmax(min(max(280px, 40%), 100%), 1fr));
 		gap: 4px 28px;
 		max-height: 46vh;
 		margin-top: 16px;

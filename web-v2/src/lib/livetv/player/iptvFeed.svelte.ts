@@ -108,7 +108,12 @@ export class IptvFeed implements LiveFeed {
 	get nextStream(): { stream: IptvSource; number: number } | null {
 		const list = this.streams;
 		if (list.length < 2) return null;
-		const at = (list.findIndex((s) => s.id === this.streamId) + 1) % list.length;
+		// A session that never opened did not say which one it tried: that is the first.
+		const tried = Math.max(
+			0,
+			list.findIndex((s) => s.id === this.streamId)
+		);
+		const at = (tried + 1) % list.length;
 		return { stream: list[at], number: at + 1 };
 	}
 

@@ -19,7 +19,7 @@
 
 {#snippet foot()}<p>{count}</p>{/snippet}
 
-<SidePanel label="Switch stream" size="wide" low {foot} {onclose}>
+<SidePanel label="Switch stream" size="wide" low short {foot} {onclose}>
 	{#await listed}
 		<p role="status">Looking for streams</p>
 	{:then}

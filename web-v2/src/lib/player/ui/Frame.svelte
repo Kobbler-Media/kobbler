@@ -66,6 +66,10 @@
 		color: var(--text-hi);
 		user-select: none;
 	}
+	/* The page behind reserves a scrollbar, which would leave a strip of it showing. */
+	:global(html:has(.player)) {
+		scrollbar-gutter: auto;
+	}
 	.picture {
 		cursor: none;
 	}
@@ -124,11 +128,13 @@
 		);
 	}
 	.menu .shade {
-		background: linear-gradient(
-			transparent 34%,
-			hsl(var(--h) var(--s) 7% / 0.8) 62%,
-			hsl(var(--h) var(--s) 6% / 0.97) 86%
-		);
+		background:
+			linear-gradient(rgb(0 0 0 / 0.73), transparent 30%),
+			linear-gradient(
+				transparent 34%,
+				hsl(var(--h) var(--s) 7% / 0.8) 62%,
+				hsl(var(--h) var(--s) 6% / 0.97) 86%
+			);
 	}
 	.peek .shade {
 		background: linear-gradient(90deg, hsl(var(--h) var(--s) 7% / 0.92) 22%, transparent 62%);

@@ -221,7 +221,7 @@
 	</button>
 {/snippet}
 {#snippet saver()}
-	<button class="pill go" disabled={loading || saving || problem !== null} onclick={save}>
+	<button class="worded go" disabled={loading || saving || problem !== null} onclick={save}>
 		{saving ? 'Saving' : 'Save'}
 	</button>
 {/snippet}
@@ -235,7 +235,10 @@
 		<h2>{title}</h2>
 		<div class="parts">
 			{#each spans as s (s.key)}
-				<button class={['pill', { on: s.key === current && !adding }]} onclick={() => pick(s.key)}>
+				<button
+					class={['worded', { on: s.key === current && !adding }]}
+					onclick={() => pick(s.key)}
+				>
 					{label(s)}
 					{#if spans.length < 4 && !layout.phone}
 						<small>{formatClock(s.start)} to {formatClock(s.end)}</small>
@@ -243,13 +246,13 @@
 				</button>
 			{/each}
 			{#if spans.length}
-				<button class="pill" aria-expanded={adding} onclick={() => (adding = !adding)}>
+				<button class="worded" aria-expanded={adding} onclick={() => (adding = !adding)}>
 					<Plus size={18} />Add
 				</button>
 			{/if}
 		</div>
 		{#if layout.phone && span && !adding}{@render bin()}{/if}
-		<button class="pill" onclick={leave}>Cancel</button>
+		<button class="worded" onclick={leave}>Cancel</button>
 		{#if !layout.phone || adding || !span}{@render saver()}{/if}
 	</div>
 
@@ -262,7 +265,7 @@
 		<div class="row" role="group" aria-label="Add a part at {formatClock(began)}">
 			<span class="at">Add at {formatClock(began)}</span>
 			{#each target.types as type (type)}
-				<button class="pill" onclick={() => add(type)}>{SEGMENT_LABELS[type]}</button>
+				<button class="worded" onclick={() => add(type)}>{SEGMENT_LABELS[type]}</button>
 			{/each}
 		</div>
 	{:else}
@@ -305,8 +308,8 @@
 				</label>
 			{/each}
 			{#if layout.phone}<span class="gap"></span>
-				<button class="pill try" onclick={tryIt}>Try</button>
-				<button class="pill" disabled={here} onclick={() => set(edge, position, 'step')}>
+				<button class="worded try" onclick={tryIt}>Try</button>
+				<button class="worded" disabled={here} onclick={() => set(edge, position, 'step')}>
 					Set here
 				</button>
 			{/if}
@@ -329,11 +332,11 @@
 			{#if layout.phone}
 				{@render saver()}
 			{:else}
-				<button class="pill" disabled={here} onclick={() => set(edge, position, 'step')}>
+				<button class="worded" disabled={here} onclick={() => set(edge, position, 'step')}>
 					Set to here
 				</button>
 				<span class="gap"></span>
-				<button class="pill" onclick={tryIt}>Try the skip</button>
+				<button class="worded" onclick={tryIt}>Try the skip</button>
 				{@render bin()}
 			{/if}
 		</div>
@@ -366,7 +369,7 @@
 		overflow-x: auto;
 		scrollbar-width: none;
 	}
-	.pill {
+	.worded {
 		display: inline-flex;
 		flex: none;
 		align-items: center;
@@ -378,14 +381,14 @@
 		font-weight: 600;
 		white-space: nowrap;
 	}
-	.pill:hover:not(:disabled) {
+	.worded:hover:not(:disabled) {
 		background: rgb(255 255 255 / 0.22);
 	}
-	.pill.on {
+	.worded.on {
 		background: var(--text-hi);
 		color: #1b1812;
 	}
-	.pill.go {
+	.worded.go {
 		background: var(--action);
 		color: var(--on-action);
 	}
@@ -470,7 +473,7 @@
 		margin-right: 2px;
 		font-size: 16px;
 	}
-	.phone .pill {
+	.phone .worded {
 		min-height: 48px;
 		padding: 0 13px;
 		font-size: 14px;

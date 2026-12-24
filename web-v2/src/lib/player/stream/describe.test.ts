@@ -41,10 +41,13 @@ describe('describeStream', () => {
 		expect(row.size).toBe(describeStream(option('b', { size: 1_100_000_000 }), null).size);
 	});
 
-	it('does not repeat a release that is one file', () => {
-		const files = [{ id: 1, path: 'Show.S01E02.a.mkv', size: 1 }];
-		expect(describeStream(option('a', { files }), null).file).toBeNull();
-	});
+	it.each(['Show.S01E02.a', 'Show.S01E02.H.264'])(
+		'does not repeat %s, which is one file',
+		(name) => {
+			const files = [{ id: 1, path: `${name}.mkv`, size: 1 }];
+			expect(describeStream(option('a', { release_title: name, files }), null).file).toBeNull();
+		}
+	);
 
 	it.each([
 		['plays', {}, true, 'playing'],

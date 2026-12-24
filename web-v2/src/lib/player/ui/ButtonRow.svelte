@@ -79,7 +79,7 @@
 
 {#snippet worded(b: RowButton)}
 	<button
-		class={['pill', { pressed: open === b.id }]}
+		class={['worded', { pressed: open === b.id }]}
 		data-menu={b.id}
 		aria-label={b.label}
 		aria-expanded={b.menu ? open === b.id : undefined}
@@ -191,12 +191,12 @@
 	button:disabled {
 		opacity: 0.5;
 	}
-	.pill {
+	.worded {
 		gap: 9px;
 		padding: 0 16px;
 		background: rgb(255 255 255 / 0.14);
 	}
-	.pill:hover:not(:disabled) {
+	.worded:hover:not(:disabled) {
 		background: rgb(255 255 255 / 0.22);
 	}
 	.round {
@@ -283,7 +283,7 @@
 	.phone button {
 		min-height: 48px;
 	}
-	.phone .pill {
+	.phone .worded {
 		padding: 0 13px;
 		font-size: 14px;
 	}

@@ -110,8 +110,11 @@
 	:global(.phone) .near :global(.row) {
 		--row-h: 52px;
 	}
+	:global(.phone) .wait {
+		margin-left: 56px;
+	}
 	:global(.phone) p {
-		margin: 3px 0 5px 86px;
+		margin: 3px 0 5px 56px;
 		font-size: 13.5px;
 	}
 </style>

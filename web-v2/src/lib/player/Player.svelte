@@ -495,6 +495,7 @@
 	);
 	const adBreaks = $derived(req.kind === 'recording');
 	const parts = $derived([...new Set(segments.map((s) => SEGMENT_LABELS[s.segment_type]))]);
+	const sentence = (words: string[]) => words.map((w, i) => (i ? w.toLowerCase() : w)).join(', ');
 	const KEPT = { idle: 'Not kept', saving: 'Saving', saved: 'Saved' };
 	const more = $derived.by((): MoreItem[] => {
 		const now = stream?.option && describeStream(stream.option, null);
@@ -530,7 +531,7 @@
 				? [
 						{
 							label: adBreaks ? 'Edit ad breaks' : 'Edit skip points',
-							detail: adBreaks ? `${segments.length} found` : parts.join(', ') || 'None yet',
+							detail: adBreaks ? `${segments.length} found` : sentence(parts) || 'None yet',
 							onclick: () => open('skips')
 						}
 					]

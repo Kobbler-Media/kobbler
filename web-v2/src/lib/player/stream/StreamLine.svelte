@@ -99,6 +99,14 @@
 		text-overflow: ellipsis;
 		white-space: nowrap;
 	}
+	.name b {
+		display: -webkit-box;
+		-webkit-box-orient: vertical;
+		-webkit-line-clamp: 2;
+		line-clamp: 2;
+		overflow-wrap: anywhere;
+		white-space: normal;
+	}
 	.name b,
 	.size b {
 		font-size: 14.5px;
