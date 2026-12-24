@@ -24,10 +24,11 @@ export class Recorder {
 	readonly on = $derived.by((): { id: string; until: number | null } | null => {
 		if (this.feed instanceof IptvFeed) return this.running(this.feed.id);
 		const show = this.guide.row(this.feed.id, this.now())?.show;
-		const mine = this.feed.tuner.recording;
-		if (mine && (mine.status === 'recording' || mine.status === 'scheduled'))
-			return { id: mine.id, until: mine.guide_id ? Date.parse(mine.scheduled_end) : null };
+		const { recording: mine, recordingId } = this.feed.tuner;
+		if (mine) return { id: mine.id, until: mine.guide_id ? Date.parse(mine.scheduled_end) : null };
 		const other = show?.recording;
+		if (recordingId)
+			return { id: recordingId, until: other?.id === recordingId ? show!.end : null };
 		return show && other?.status === 'recording' ? { id: other.id, until: show.end } : null;
 	});
 
@@ -90,7 +91,7 @@ export class Recorder {
 		if (this.feed instanceof IptvFeed) {
 			kept = (await api.stopIptvRecording(id)).status !== 'cancelled';
 			this.iptv = this.iptv.filter((r) => r.id !== id);
-		} else if (this.feed.tuner.recording?.id === id) await this.feed.tuner.stopRecording();
+		} else if (this.feed.tuner.recordingId === id) await this.feed.tuner.stopRecording();
 		else await api.stopLivetvRecording(id);
 		toasts.show(
 			kept

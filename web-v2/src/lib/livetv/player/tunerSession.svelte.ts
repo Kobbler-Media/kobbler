@@ -54,6 +54,11 @@ export class TunerSession {
 
 	constructor(private deps: TunerDeps) {}
 
+	/** The recording being made of this channel, here or by someone else on the same tuner. */
+	get recordingId(): string | null {
+		return this.recording?.id ?? this.buffer?.recording_id ?? null;
+	}
+
 	get preempted(): boolean {
 		return this.buffer?.preempted === true;
 	}
@@ -163,14 +168,15 @@ export class TunerSession {
 		}
 	}
 
-	/** Ends the recording made here. The tuner stays, and so does what is already on disk. */
+	/** Ends the recording of this channel, whoever began it. The tuner stays, and so does what is
+	 *  already on disk. */
 	async stopRecording(): Promise<void> {
-		const r = this.recording;
-		if (!r) return;
+		const id = this.recordingId;
+		if (!id) return;
 		this.recordBusy = true;
 		try {
-			await this.deps.stop(r.id);
-			if (this.recording?.id === r.id) this.recording = null;
+			await this.deps.stop(id);
+			this.recordingChanged(id, 'completed');
 		} finally {
 			this.recordBusy = false;
 		}
@@ -185,7 +191,10 @@ export class TunerSession {
 	}
 
 	recordingChanged(id: string, status: LivetvRecording['status']) {
-		if (this.recording?.id === id) this.recording = { ...this.recording, status };
+		const running = status === 'recording' || status === 'scheduled';
+		if (this.recording?.id === id) this.recording = running ? { ...this.recording, status } : null;
+		if (this.buffer?.recording_id === id && !running)
+			this.buffer = { ...this.buffer, recording_id: null };
 	}
 
 	close() {
@@ -221,7 +230,7 @@ export class TunerSession {
 			ended_at: new Date(this.deps.now()).toISOString(),
 			watched_secs: Math.round(this.watchedS),
 			programme_secs: s.now?.duration_seconds ?? null,
-			source: 'web'
+			source: 'live'
 		};
 		this.watchStartedAt = this.deps.now();
 		this.watchedS = 0;

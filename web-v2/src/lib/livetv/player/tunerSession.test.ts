@@ -89,6 +89,19 @@ describe('TunerSession', () => {
 		expect([t.recording, t.session?.channel_id]).toEqual([null, 'c1']);
 	});
 
+	it.each([
+		['stopping it', (t: TunerSession) => t.stopRecording(), 1],
+		['it ending by itself', (t: TunerSession) => t.recordingChanged('r9', 'completed'), 0]
+	])('knows of a recording started elsewhere until %s', async (_n, end, stops) => {
+		const { d, t } = setup({ buffer: async () => buffer({ recording_id: 'r9' }) });
+		await t.open('c1');
+		await t.poll();
+		expect(t.recordingId).toBe('r9');
+		await end(t);
+		expect(t.recordingId).toBeNull();
+		expect(d.stop).toHaveBeenCalledTimes(stops);
+	});
+
 	it('gives the tuner back if the player closed while tuning', async () => {
 		let resolve!: (s: LivetvSession) => void;
 		const { d, t } = setup({ create: () => new Promise((r) => (resolve = r)) });
@@ -108,7 +121,7 @@ describe('TunerSession', () => {
 		expect(d.switchTo).toHaveBeenCalledWith('s1', 'c2');
 		expect(t.session?.channel_id).toBe('c2');
 		expect(d.watchEvent).toHaveBeenCalledWith(
-			expect.objectContaining({ channel_id: 'c1', watched_secs: 60, source: 'web' })
+			expect.objectContaining({ channel_id: 'c1', watched_secs: 60, source: 'live' })
 		);
 	});
 
