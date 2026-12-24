@@ -583,6 +583,7 @@ async fn seed_break(pool: &sqlx::PgPool, recording_id: Uuid) -> Uuid {
     )
     .await
     .unwrap()
+    .expect("nothing set by hand to overlap")
     .id
 }
 
@@ -878,6 +879,111 @@ async fn an_added_ad_break_outlives_a_new_detection() {
 
     let listed: Value = admin.get(&path).await.json();
     assert_eq!(listed["items"], json!([added]));
+}
+
+/// A minute that never sounds the same twice, for an ad in it to be recognised by its audio.
+fn a_minute_of_distinct_audio(dir: &std::path::Path) {
+    let status = std::process::Command::new("ffmpeg")
+        .args([
+            "-v",
+            "error",
+            "-f",
+            "lavfi",
+            "-i",
+            "testsrc=s=160x90:r=5",
+            "-f",
+            "lavfi",
+            "-i",
+            "aevalsrc='0.4*sin(2*PI*t*(220+90*mod(floor(t/0.7)*7,13)))+0.3*sin(2*PI*t*(330+70*mod(floor(t/1.1)*5,17)))':s=48000",
+            "-t",
+            "60",
+            "-c:v",
+            "libx264",
+            "-preset",
+            "ultrafast",
+            "-c:a",
+            "aac",
+        ])
+        .arg(dir.join("clip.ts"))
+        .status()
+        .expect("ffmpeg");
+    assert!(status.success());
+    std::fs::write(
+        dir.join("recording.m3u8"),
+        "#EXTM3U\n#EXT-X-VERSION:3\n#EXT-X-TARGETDURATION:60\n#EXTINF:60.0,\nclip.ts\n#EXT-X-ENDLIST\n",
+    )
+    .unwrap();
+}
+
+/// Marking a break teaches the detector that very audio, so the next pass over the same
+/// recording always finds it again, right where the viewer already put it.
+#[tokio::test]
+async fn detection_never_lays_a_break_over_one_set_or_corrected_by_hand() {
+    let server = TestServer::start_api_only().await;
+    let admin = server.admin_client();
+    let tuner = make_tuner(&server.pool, "ADBRK007").await;
+    let channel = make_channel(&server.pool, tuner, 7).await;
+    let dir = tempfile::tempdir().unwrap();
+    a_minute_of_distinct_audio(dir.path());
+    let mut recordings = Vec::new();
+    for _ in 0..2 {
+        let recording = make_recording(&server.pool, channel).await;
+        sqlx::query("UPDATE livetv_recordings SET output_dir = $2 WHERE id = $1")
+            .bind(recording)
+            .bind(dir.path().to_str().unwrap())
+            .execute(&server.pool)
+            .await
+            .unwrap();
+        recordings.push(recording);
+    }
+    let [by_hand, corrected] = recordings[..] else {
+        unreachable!()
+    };
+    let path = |recording: Uuid| format!("/api/v1/admin/livetv/recordings/{recording}/ad-breaks");
+    let run = |payload: Value| {
+        let handler = LivetvAdDetectHandler::new(server.app_state.clone());
+        async move {
+            handler
+                .execute(Uuid::new_v4(), payload, CancellationToken::new())
+                .await
+                .unwrap()
+        }
+    };
+
+    let added: Value = admin
+        .post_json(
+            &path(by_hand),
+            &json!({ "start_seconds": 15.0, "end_seconds": 45.0 }),
+        )
+        .await
+        .assert_status(StatusCode::CREATED)
+        .json();
+    run(json!({ "recording_id": by_hand, "reprint_break_id": added["id"], "detect": false })).await;
+    let result = run(json!({ "recording_id": by_hand })).await;
+    assert!(result["bank_hits"].as_u64().unwrap() > 0, "{result}");
+    let listed: Value = admin.get(&path(by_hand)).await.json();
+    assert_eq!(listed["items"], json!([added]));
+
+    let result = run(json!({ "recording_id": corrected })).await;
+    assert_eq!(result["breaks"], 1, "{result}");
+    let found: Value = admin.get(&path(corrected)).await.json();
+    assert_eq!(found["items"][0]["method"], "fingerprint", "{found}");
+    let fixed: Value = admin
+        .patch_json(
+            &format!(
+                "{}/{}",
+                path(corrected),
+                found["items"][0]["id"].as_str().unwrap()
+            ),
+            &json!({ "start_seconds": 20.0, "end_seconds": 40.0 }),
+        )
+        .await
+        .assert_ok()
+        .json();
+    let result = run(json!({ "recording_id": corrected })).await;
+    assert_eq!(result["breaks"], 0, "{result}");
+    let listed: Value = admin.get(&path(corrected)).await.json();
+    assert_eq!(listed["items"], json!([fixed]));
 }
 
 #[tokio::test]

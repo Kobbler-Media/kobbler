@@ -271,7 +271,7 @@ impl JobHandler for LivetvAdDetectHandler {
         }
         let mut written = 0usize;
         for b in &breaks {
-            livetv_ad_breaks::create(
+            let marked = livetv_ad_breaks::create(
                 &self.state.pool,
                 livetv_ad_breaks::CreateAdBreak {
                     recording_id: row.id,
@@ -284,6 +284,9 @@ impl JobHandler for LivetvAdDetectHandler {
                 },
             )
             .await?;
+            if marked.is_none() {
+                continue;
+            }
             written += 1;
 
             // Seed the rolling bank so the next airing of this pod matches on

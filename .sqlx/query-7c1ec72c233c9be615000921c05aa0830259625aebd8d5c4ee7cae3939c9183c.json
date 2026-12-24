@@ -1,6 +1,6 @@
 {
   "db_name": "PostgreSQL",
-  "query": "\n        INSERT INTO livetv_ad_breaks\n            (id, recording_id, start_seconds, end_seconds, method, confidence, ads_known, ads_total)\n        VALUES ($1,$2,$3,$4,$5,$6,$7,$8)\n        RETURNING id, recording_id, start_seconds, end_seconds, method, confidence,\n                  ads_known, ads_total, corrected_by, corrected_at, created_at\n        ",
+  "query": "\n        INSERT INTO livetv_ad_breaks\n            (id, recording_id, start_seconds, end_seconds, method, confidence, ads_known, ads_total)\n        SELECT $1::uuid, $2::uuid, $3::float8, $4::float8, $5::text, $6::float8, $7::int4, $8::int4\n        WHERE NOT EXISTS (\n            SELECT 1 FROM livetv_ad_breaks\n            WHERE recording_id = $2 AND corrected_at IS NOT NULL\n              AND start_seconds < $4 AND end_seconds > $3\n        )\n        RETURNING id, recording_id, start_seconds, end_seconds, method, confidence,\n                  ads_known, ads_total, corrected_by, corrected_at, created_at\n        ",
   "describe": {
     "columns": [
       {
@@ -151,5 +151,5 @@
       false
     ]
   },
-  "hash": "13913985eba9463ddfe77c0c37719ae221df4776b66b68b46b4454cef8e4dd91"
+  "hash": "7c1ec72c233c9be615000921c05aa0830259625aebd8d5c4ee7cae3939c9183c"
 }

@@ -47,16 +47,23 @@ macro_rules! to_row {
     };
 }
 
-pub async fn create<'e, E>(exec: E, input: CreateAdBreak) -> Result<AdBreakRow>
+/// A break the detector found. `None` when it overlaps one set or corrected by hand,
+/// which is checked here so a correction made while a pass runs still wins.
+pub async fn create<'e, E>(exec: E, input: CreateAdBreak) -> Result<Option<AdBreakRow>>
 where
     E: Executor<'e, Database = Postgres>,
 {
     let id = Uuid::now_v7();
-    let r = sqlx::query!(
+    let row = sqlx::query!(
         r#"
         INSERT INTO livetv_ad_breaks
             (id, recording_id, start_seconds, end_seconds, method, confidence, ads_known, ads_total)
-        VALUES ($1,$2,$3,$4,$5,$6,$7,$8)
+        SELECT $1::uuid, $2::uuid, $3::float8, $4::float8, $5::text, $6::float8, $7::int4, $8::int4
+        WHERE NOT EXISTS (
+            SELECT 1 FROM livetv_ad_breaks
+            WHERE recording_id = $2 AND corrected_at IS NOT NULL
+              AND start_seconds < $4 AND end_seconds > $3
+        )
         RETURNING id, recording_id, start_seconds, end_seconds, method, confidence,
                   ads_known, ads_total, corrected_by, corrected_at, created_at
         "#,
@@ -69,9 +76,9 @@ where
         input.ads_known,
         input.ads_total,
     )
-    .fetch_one(exec)
+    .fetch_optional(exec)
     .await?;
-    Ok(to_row!(r))
+    Ok(row.map(|r| to_row!(r)))
 }
 
 /// A break marked by hand, counted as corrected from the start so detection keeps it.
