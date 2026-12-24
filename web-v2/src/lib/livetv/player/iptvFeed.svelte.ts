@@ -76,7 +76,11 @@ export class IptvFeed implements LiveFeed {
 		const detach = this.engine.attach(video);
 		const shown = () => (this.picture = true);
 		video.addEventListener('loadeddata', shown);
+		// Most providers allow one connection at a time.
+		const bye = () => void this.engine.close();
+		window.addEventListener('pagehide', bye);
 		return () => {
+			window.removeEventListener('pagehide', bye);
 			video.removeEventListener('loadeddata', shown);
 			detach();
 		};
