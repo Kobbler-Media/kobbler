@@ -11,7 +11,8 @@ const me = (role: string, is_kids = false) => ({
 	avatar_url: null,
 	has_pin: false,
 	is_kids,
-	cast_receiver_app_id: null
+	cast_receiver_app_id: null,
+	menu: []
 });
 
 describe('verdict', () => {

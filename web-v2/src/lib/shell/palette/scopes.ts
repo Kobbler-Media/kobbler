@@ -1,4 +1,5 @@
 import type { SearchHit } from '#lib/api/search.js';
+import type { SectionId, Shown } from '#lib/shell/menu.js';
 
 export type HitType = SearchHit['type'];
 
@@ -16,6 +17,8 @@ export interface ScopeDef {
 	/** What to show as the shortcut, on pointer devices. */
 	hint?: string;
 	types?: HitType[];
+	/** Only offered while one of these is in the menu. */
+	needs?: SectionId[];
 }
 
 // Find new and Ask come early so a phone shows them without scrolling the chips.
@@ -27,7 +30,8 @@ export const SCOPES: ScopeDef[] = [
 		placeholder: 'Search your movies',
 		prefix: /^(movies?|films?):/i,
 		hint: 'movie:',
-		types: ['movie']
+		types: ['movie'],
+		needs: ['movies']
 	},
 	{
 		id: 'tv',
@@ -35,7 +39,8 @@ export const SCOPES: ScopeDef[] = [
 		placeholder: 'Search your shows and episodes',
 		prefix: /^(tv|shows?):/i,
 		hint: 'tv:',
-		types: ['tv_show', 'tv_season', 'tv_episode']
+		types: ['tv_show', 'tv_season', 'tv_episode'],
+		needs: ['tv', 'sports']
 	},
 	{
 		id: 'books',
@@ -43,14 +48,16 @@ export const SCOPES: ScopeDef[] = [
 		placeholder: 'Search your books and lines inside them',
 		prefix: /^books?:/i,
 		hint: 'book:',
-		types: ['book', 'series']
+		types: ['book', 'series'],
+		needs: ['books']
 	},
 	{
 		id: 'find',
 		label: 'Find new',
 		placeholder: "Find a movie, show or book you don't have",
 		prefix: /^(\+|new:|find:)/i,
-		hint: '+'
+		hint: '+',
+		needs: ['movies', 'tv', 'books', 'audiobooks']
 	},
 	{
 		id: 'ask',
@@ -65,7 +72,8 @@ export const SCOPES: ScopeDef[] = [
 		placeholder: 'Search your audiobooks',
 		prefix: /^(audio|audiobooks?):/i,
 		hint: 'audio:',
-		types: ['book']
+		types: ['book'],
+		needs: ['audiobooks']
 	},
 	{
 		id: 'people',
@@ -73,7 +81,8 @@ export const SCOPES: ScopeDef[] = [
 		placeholder: 'Search cast, crew and authors',
 		prefix: /^(@|people:|person:)/i,
 		hint: '@',
-		types: ['person', 'author']
+		types: ['person', 'author'],
+		needs: ['movies', 'tv', 'books', 'audiobooks']
 	},
 	{
 		id: 'live',
@@ -81,7 +90,8 @@ export const SCOPES: ScopeDef[] = [
 		placeholder: 'Search channels and programmes',
 		prefix: /^live:/i,
 		hint: 'live:',
-		types: ['livetv_channel', 'livetv_guide', 'iptv_channel', 'iptv_epg']
+		types: ['livetv_channel', 'livetv_guide', 'iptv_channel', 'iptv_epg'],
+		needs: ['livetv', 'iptv']
 	},
 	{
 		id: 'settings',
@@ -98,11 +108,12 @@ export const scopeDef = (id: Scope): ScopeDef => BY_ID.get(id)!;
 
 export const isScope = (v: string | null | undefined): v is Scope => !!v && BY_ID.has(v as Scope);
 
-/** Live TV, chat and the metadata providers answer 403 on a kids profile (crates/routes/src/kids_guard.rs). */
-export function scopesFor(p: { isKids: boolean; canAsk: boolean }): ScopeDef[] {
+/** Chat and the metadata providers answer 403 on a kids profile (crates/routes/src/kids_guard.rs). */
+export function scopesFor(p: { isKids: boolean; canAsk: boolean; on: Shown }): ScopeDef[] {
 	return SCOPES.filter((s) => {
 		if (s.id === 'ask') return p.canAsk && !p.isKids;
-		return !(p.isKids && (s.id === 'live' || s.id === 'find'));
+		if (s.id === 'find' && p.isKids) return false;
+		return !s.needs || s.needs.some((id) => p.on.has(id));
 	});
 }
 

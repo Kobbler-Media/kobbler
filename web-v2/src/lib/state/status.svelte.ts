@@ -4,6 +4,7 @@ import {
 	getUnreadNotificationCount,
 	type LibraryStats
 } from '#lib/api/index.js';
+import type { MenuEntry } from '#lib/shell/menu.js';
 import { auth } from './auth.svelte.js';
 import { on, onDebounced, setOnReconnect } from './events.svelte.js';
 
@@ -54,7 +55,11 @@ class Status {
 		onDebounced('job', jobs, 400, 3000);
 		on('jobs_resync', jobs);
 		on('notification_created', () => this.unread++);
-		setOnReconnect(() => void this.refresh());
+		on('menu_changed', (e: { menu: MenuEntry[] }) => auth.setMenu(e.menu));
+		setOnReconnect(() => {
+			void auth.refresh();
+			void this.refresh();
+		});
 	}
 }
 

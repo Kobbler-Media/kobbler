@@ -1,25 +1,24 @@
 <script lang="ts">
 	import { page } from '$app/state';
 	import { link } from './link.js';
-	import { phoneTabs as allTabs } from './nav.js';
-	import { forProfile } from './navGate.js';
+	import { phoneTabs } from './nav.js';
 	import { auth } from '#lib/state/auth.svelte.js';
 	import { status } from '#lib/state/status.svelte.js';
 	import { ui } from '#lib/state/ui.svelte.js';
 	import { activeHref, routePath } from './active.js';
 
-	const phoneTabs = $derived(forProfile(allTabs, !!auth.me?.is_kids));
+	const tabs = $derived(phoneTabs(auth.menu));
 	const path = $derived(routePath(page.route.id));
 	const active = $derived(
 		activeHref(
 			path,
-			phoneTabs.flatMap((t) => t.href ?? [])
+			tabs.flatMap((t) => t.href ?? [])
 		)
 	);
 </script>
 
-<nav class="tabs" aria-label="Main" style:--n={phoneTabs.length}>
-	{#each phoneTabs as t (t.label)}
+<nav class="tabs" aria-label="Main" style:--n={tabs.length}>
+	{#each tabs as t (t.label)}
 		{#if t.href}
 			<a
 				href={link(t.href)}

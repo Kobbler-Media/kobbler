@@ -1,10 +1,12 @@
 // System Config · Metadata Providers · Sync Provider Settings
 // Ported from the old web's src/lib/api/client.ts.
 
+import type { SectionId } from '#lib/shell/menu.js';
 import { ApiError, apiFetch, request } from './client.js';
 import type { MigrationService } from './types.js';
 
 export interface SystemConfig {
+	disabled_sections: SectionId[];
 	public_url: string | null;
 	public_proxy_url: string;
 	kobo_storeapi_base_url: string;
@@ -89,6 +91,7 @@ export interface SystemConfig {
 }
 
 export interface SystemConfigUpdate {
+	disabled_sections?: SectionId[];
 	public_url?: string;
 	public_proxy_url?: string;
 	kobo_storeapi_base_url?: string;

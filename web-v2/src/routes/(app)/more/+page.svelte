@@ -10,7 +10,12 @@
 	import { toSortTotal } from '#lib/settings/roots/sort/folders.js';
 
 	const sections = $derived(
-		moreSections({ canManage: auth.canManage, isAdmin: auth.isAdmin, isKids: auth.isKids })
+		moreSections({
+			canManage: auth.canManage,
+			isAdmin: auth.isAdmin,
+			isKids: auth.isKids,
+			on: auth.shown
+		})
 	);
 	const s = $derived(status.stats);
 

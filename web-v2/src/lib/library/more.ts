@@ -10,6 +10,7 @@ import Inbox from '@lucide/svelte/icons/inbox';
 import SlidersHorizontal from '@lucide/svelte/icons/sliders-horizontal';
 import UserRound from '@lucide/svelte/icons/user-round';
 import type { link } from '#lib/shell/link.js';
+import { inMenu, type Shown } from '#lib/shell/menu.js';
 
 type Href = Parameters<typeof link>[0];
 
@@ -28,6 +29,7 @@ export interface Role {
 	canManage: boolean;
 	isAdmin: boolean;
 	isKids: boolean;
+	on: Shown;
 }
 
 const LIVE_TV: MoreSection = {
@@ -38,7 +40,7 @@ const LIVE_TV: MoreSection = {
 /** The phone More tab: the account menu plus the places the bottom tabs leave out,
  *  gated exactly like src/lib/shell/AccountMenu.svelte. */
 export function moreSections(r: Role): MoreSection[] {
-	const sections: MoreSection[] = [
+	const yours: MoreSection[] = [
 		{
 			title: 'Yours',
 			items: [
@@ -46,9 +48,11 @@ export function moreSections(r: Role): MoreSection[] {
 				{ href: '/calendar', label: 'Calendar', icon: Calendar }
 			]
 		},
-		// Live TV answers 403 on a kids profile (crates/db/src/kids.rs).
-		...(r.isKids ? [] : [LIVE_TV])
+		LIVE_TV
 	];
+	const sections = yours
+		.map((s) => ({ ...s, items: s.items.filter((i) => inMenu(i.href, r.on)) }))
+		.filter((s) => s.items.length);
 	if (r.canManage) {
 		sections.push({
 			title: 'Manage',

@@ -2,7 +2,13 @@
 // Ported from the old web's src/lib/api/client.ts.
 
 import { request } from './client.js';
-import type { RecentItem, WatchNextItem } from './types.js';
+import type {
+	ReadNextItem,
+	RecentBook,
+	RecentItem,
+	RecentTvEntry,
+	WatchNextItem
+} from './types.js';
 
 export interface DiscoverItem {
 	provider: string;
@@ -49,6 +55,20 @@ export interface DiscoverResponse {
 	recently_added: RecentItem[];
 	for_you: ForYouItem[];
 	sections: DiscoverSection[];
+	read_next: ReadNextItem[];
+	next_in_series: NextInSeries[];
+	recent_ebooks: RecentBook[];
+	recent_audiobooks: RecentBook[];
+	recent_sports: RecentTvEntry[];
+}
+
+export interface NextInSeries {
+	media_type: ReadNextItem['media_type'];
+	id: string;
+	title: string;
+	series_name: string;
+	series_index: number;
+	cover_url: string | null;
 }
 
 export interface StremioAccount {

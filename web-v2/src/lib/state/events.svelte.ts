@@ -67,7 +67,8 @@ const EVENT_TYPES = [
 	'livetv_lease_changed',
 	'livetv_recording_updated',
 	'livetv_guide_synced',
-	'livetv_scan_progress'
+	'livetv_scan_progress',
+	'menu_changed'
 ] as const;
 
 export type EventType = (typeof EVENT_TYPES)[number];

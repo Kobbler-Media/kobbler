@@ -26,7 +26,14 @@ let known: Available | null = null;
 /** Which kinds of channel this profile has. Once both exist that rarely changes, so it is asked
  *  for once; while one is missing every visit asks again, so a new provider shows up. */
 export async function availableSources(): Promise<Available> {
-	if (known) return known;
+	const has = known ?? (await findSources());
+	await auth.role();
+	const on = (id: string) =>
+		auth.shown.has(id) || !(auth.shown.has('livetv') || auth.shown.has('iptv'));
+	return { tuner: has.tuner && on('livetv'), iptv: has.iptv && on('iptv') };
+}
+
+async function findSources(): Promise<Available> {
 	const [tuner, iptv] = await Promise.all([
 		must(
 			forTunerProfiles(

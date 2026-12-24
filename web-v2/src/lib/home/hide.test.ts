@@ -56,7 +56,12 @@ describe('hideTargets', () => {
 					because_items: []
 				}
 			],
-			sections: []
+			sections: [],
+			read_next: [],
+			next_in_series: [],
+			recent_ebooks: [],
+			recent_audiobooks: [],
+			recent_sports: []
 		};
 		const targets = hideTargets(d);
 		const keys = homeRows(d).flatMap((r) => r.tiles.map((t) => t.key));

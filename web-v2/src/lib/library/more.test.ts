@@ -1,5 +1,8 @@
 import { describe, expect, it } from 'vitest';
+import { DEFAULT_MENU, shownIds } from '#lib/shell/menu.js';
 import { moreSections } from './more.js';
+
+const all = shownIds(DEFAULT_MENU);
 
 const hrefs = (r: Parameters<typeof moreSections>[0]) =>
 	moreSections(r).flatMap((s) => s.items.map((i) => i.href));
@@ -8,7 +11,7 @@ describe('moreSections', () => {
 	it.each([
 		[
 			'admin',
-			{ canManage: true, isAdmin: true, isKids: false },
+			{ canManage: true, isAdmin: true, isKids: false, on: all },
 			[
 				'/manage/downloads',
 				'/manage/sort',
@@ -22,22 +25,32 @@ describe('moreSections', () => {
 		// Settings is admin-only (settings/+layout.ts sends everyone else home), so nobody else gets a link to it.
 		[
 			'contributor',
-			{ canManage: true, isAdmin: false, isKids: false },
+			{ canManage: true, isAdmin: false, isKids: false, on: all },
 			['/manage/downloads', '/manage/sort', '/profile'],
 			['/manage/health', '/settings']
 		],
 		[
 			'member',
-			{ canManage: false, isAdmin: false, isKids: false },
+			{ canManage: false, isAdmin: false, isKids: false, on: all },
 			['/profile', '/calendar'],
 			['/manage/downloads', '/manage/sort', '/manage/health', '/settings']
 		],
-		// Live TV answers 403 on a kids profile (crates/db/src/kids.rs).
 		[
 			'kids',
-			{ canManage: false, isAdmin: false, isKids: true },
+			{
+				canManage: false,
+				isAdmin: false,
+				isKids: true,
+				on: new Set(['movies', 'watchlist', 'calendar'])
+			},
 			['/watchlist', '/calendar'],
 			['/settings', '/profile', '/manage/wanted', '/manage/sort', '/livetv', '/livetv/recordings']
+		],
+		[
+			'someone without live television or a watchlist',
+			{ canManage: false, isAdmin: false, isKids: false, on: new Set(['movies']) },
+			['/profile'],
+			['/livetv/recordings', '/watchlist', '/calendar']
 		]
 	] as const)('%s', (_, role, has, hasNot) => {
 		const got = hrefs(role);

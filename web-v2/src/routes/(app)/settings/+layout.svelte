@@ -3,7 +3,7 @@
 	import ChevronLeft from '@lucide/svelte/icons/chevron-left';
 	import { afterNavigate } from '$app/navigation';
 	import { page } from '$app/state';
-	import { GROUPS } from '#lib/settings/groups.js';
+	import { groupsInUse } from '#lib/settings/inUse.js';
 	import { groupHref } from '#lib/settings/places.js';
 	import { settingsQuery } from '#lib/settings/search-box.svelte.js';
 	import SearchBox from '#lib/settings/SearchBox.svelte';
@@ -14,11 +14,12 @@
 	let { children } = $props();
 	const path = $derived(routePath(page.route.id));
 	const groupId = $derived(page.params.group ?? path.split('/')[2]);
-	const group = $derived(GROUPS.find((g) => g.id === groupId));
+	const groups = $derived(groupsInUse());
+	const group = $derived(groups.find((g) => g.id === groupId));
 	const up = $derived(
 		path === '/settings'
 			? null
-			: path === '/settings/[group]'
+			: path === '/settings/[group]' || path === '/settings/sections'
 				? { label: 'Settings', href: link('/settings') }
 				: group && { label: group.label, href: groupHref(group.id) }
 	);
@@ -34,12 +35,12 @@
 	<nav aria-label="Settings sections">
 		<a class="home" href={link('/settings')}>Settings</a>
 		<SearchBox />
-		{#each GROUPS as g (g.id)}
+		{#each groups as g (g.id)}
 			<a href={groupHref(g.id)} aria-current={g.id === groupId ? 'page' : undefined}>{g.label}</a>
 		{/each}
 	</nav>
 	<div class="content">
-		<div class={['bar', { deep: path !== '/settings' && path !== '/settings/[group]' }]}>
+		<div class={['bar', { deep: path !== '/settings' && up?.href !== link('/settings') }]}>
 			{#if up}<a class="up" href={up.href}><ChevronLeft size={18} /> {up.label}</a>{/if}
 			<div class="find"><SearchBox /></div>
 		</div>

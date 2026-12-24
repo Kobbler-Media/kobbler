@@ -1,10 +1,19 @@
 import { refreshSession } from '#lib/api/auth.js';
 import { browserLabel } from '#lib/api/playback-identity.js';
+import { DEFAULT_MENU, offeredIds, shownIds, type MenuEntry } from '#lib/shell/menu.js';
+import { loadMenu, saveMenu } from './menuCache.js';
 import { classifyMe, type Me, type SessionStatus } from './session.js';
 
 class Auth {
 	status = $state<SessionStatus>('loading');
 	me = $state<Me | null>(null);
+	#cached = $state.raw<MenuEntry[]>(loadMenu() ?? DEFAULT_MENU);
+	/** This person's menu; the last one seen until the server has answered. */
+	readonly menu = $derived(this.me?.menu ?? this.#cached);
+	/** The menu entries this person sees. */
+	readonly shown = $derived(shownIds(this.menu));
+	/** Those the server has, whether or not this person hides them. */
+	readonly offered = $derived(offeredIds(this.menu));
 	#renewed = false;
 	#pending: Promise<SessionStatus> | null = null;
 
@@ -31,6 +40,12 @@ class Auth {
 		return m?.display_name || m?.email.split('@')[0] || '';
 	}
 
+	setMenu(menu: MenuEntry[]) {
+		if (this.me) this.me = { ...this.me, menu };
+		this.#cached = menu;
+		saveMenu(menu);
+	}
+
 	/** Page loads run before the root layout's first refresh, so they ask here instead of reading `me`. */
 	async role(): Promise<string | undefined> {
 		if (this.status === 'loading') await this.refresh();
@@ -55,6 +70,7 @@ class Auth {
 		const next = classifyMe(status);
 		if (next === 'authed') {
 			this.me = body;
+			if (body?.menu) this.setMenu(body.menu);
 			this.#renew();
 		} else if (next === 'anon') this.me = null;
 		this.status = next;

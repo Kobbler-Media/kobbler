@@ -1,5 +1,6 @@
 import type { DetectMediaTypeResponse } from '#lib/api/media-roots.js';
 import type { MediaRoot } from '#lib/api/types.js';
+import type { SectionId, Shown } from '#lib/shell/menu.js';
 import type { Tone } from '@koblibs/ui';
 
 export type MediaType = MediaRoot['media_type'];
@@ -11,6 +12,17 @@ export const MEDIA_TYPES: { value: MediaType; label: string }[] = [
 	{ value: 'audiobook', label: 'Audiobooks' },
 	{ value: 'sport', label: 'Sports' }
 ];
+
+const TYPE_SECTION: Record<MediaType, SectionId> = {
+	movie: 'movies',
+	tv: 'tv',
+	book: 'books',
+	audiobook: 'audiobooks',
+	sport: 'sports'
+};
+
+/** The kinds of folder worth adding while only these sections are on. */
+export const typesFor = (on: Shown) => MEDIA_TYPES.filter((m) => on.has(TYPE_SECTION[m.value]));
 
 export function typeLabel(t: string): string {
 	return MEDIA_TYPES.find((m) => m.value === t)?.label ?? t;

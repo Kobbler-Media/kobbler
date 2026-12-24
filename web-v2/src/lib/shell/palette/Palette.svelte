@@ -12,7 +12,7 @@
 	import { auth } from '#lib/state/auth.svelte.js';
 	import { chat } from '#lib/state/chat.svelte.js';
 	import { link } from '#lib/shell/link.js';
-	import { FIND_KINDS, notInLibrary, type FindKind } from './find.js';
+	import { FIND_KINDS, findKinds, notInLibrary, type FindKind } from './find.js';
 	import { forgetRecents, loadRecents, remember } from './recents.js';
 	import { hasMore, scoped, sections, topOfEach, type ResultItem } from './results.js';
 	import { isLink, namesKinds, type Row, type RowSection } from './rows.js';
@@ -38,7 +38,11 @@
 	const canFind = $derived(!auth.isKids);
 	// An admin keeps the Ask chip without a chat model, because it says where to set one up.
 	const scopes = $derived(
-		scopesFor({ isKids: auth.isKids, canAsk: auth.isAdmin || chat.available !== false })
+		scopesFor({
+			isKids: auth.isKids,
+			on: auth.shown,
+			canAsk: auth.isAdmin || chat.available !== false
+		})
 	);
 	const scope = $derived(ui.paletteScope);
 	const q = $derived(ui.paletteQuery.trim());
@@ -72,7 +76,7 @@
 
 	$effect(() => {
 		if (!ui.paletteOpen) return;
-		const kinds = kind ? [kind] : FIND_KINDS.map((k) => k.id);
+		const kinds = kind ? [kind] : findKinds(auth.shown).map((k) => k.id);
 		const request = { q, scope, canFind, kinds, provider: provider || undefined };
 		return untrack(() => search.schedule(request));
 	});
@@ -116,7 +120,7 @@
 			key: 'jump',
 			label: 'Go to',
 			tiles: true,
-			rows: quickJumps(access, auth.isKids).map((j) => ({
+			rows: quickJumps(access, auth.menu).map((j) => ({
 				key: 'jump:' + j.href,
 				title: j.label,
 				icon: j.icon,

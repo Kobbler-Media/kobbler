@@ -5,6 +5,7 @@ import type { StaticRoute } from '#lib/shell/link.js';
 const PAGES: Record<string, StaticRoute> = {
 	you: '/profile',
 	look: '/profile',
+	menu: '/profile/menu',
 	security: '/profile/security',
 	alerts: '/profile/notifications',
 	history: '/profile/history',

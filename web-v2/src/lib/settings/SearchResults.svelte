@@ -3,13 +3,13 @@
 	import { profilePage } from '#lib/profile/pages.js';
 	import { link } from '#lib/shell/link.js';
 	import ConfigField from './ConfigField.svelte';
-	import { CATALOG } from './fields.js';
 	import { findSettings } from './find.js';
+	import { catalogInUse } from './inUse.js';
 	import { topicHref } from './places.js';
 
 	let { query }: { query: string } = $props();
 
-	const found = $derived(findSettings(CATALOG.groups, query));
+	const found = $derived(findSettings(catalogInUse(), query));
 	const href = (group: string, section: string) =>
 		group === 'profile' ? link(profilePage(section)) : topicHref(group, section);
 </script>

@@ -10,7 +10,7 @@ import Users from '@lucide/svelte/icons/users';
 import type { Component } from 'svelte';
 import type { LibraryStats } from '#lib/api/types.js';
 import { link, type StaticRoute } from '#lib/shell/link.js';
-import { forProfile } from '#lib/shell/navGate.js';
+import { inMenu, pageNeeds, type MenuEntry, shownIds } from '#lib/shell/menu.js';
 
 type Count = {
 	[K in keyof LibraryStats]: LibraryStats[K] extends number ? K : never;
@@ -28,12 +28,21 @@ const SECTIONS: { href: StaticRoute; label: string; icon: Component; count: Coun
 	{ href: '/shelves', label: 'Shelves', icon: LibraryBig, count: 'shelves_count' }
 ];
 
-/** Everything in the library, as rows. Counts join when they have loaded. */
-export function librarySections(stats: LibraryStats | null, isKids: boolean) {
-	return forProfile(SECTIONS, isKids).map((s) => ({
-		href: link(s.href),
-		label: s.label,
-		icon: s.icon,
-		note: stats ? stats[s.count].toLocaleString('en-GB') : null
-	}));
+/** Everything in the library, as rows: the sections in this person's order, then the lists several
+ *  share. Counts join when they have loaded. */
+export function librarySections(stats: LibraryStats | null, menu: MenuEntry[]) {
+	const on = shownIds(menu);
+	const place = (href: string) => {
+		const [only, shared] = pageNeeds(href) ?? [];
+		return shared ? menu.length : menu.findIndex((e) => e.id === only);
+	};
+	const rows = SECTIONS.filter((s) => inMenu(s.href, on));
+	return rows
+		.sort((a, b) => place(a.href) - place(b.href))
+		.map((s) => ({
+			href: link(s.href),
+			label: s.label,
+			icon: s.icon,
+			note: stats ? stats[s.count].toLocaleString('en-GB') : null
+		}));
 }

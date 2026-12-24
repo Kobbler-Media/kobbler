@@ -13,6 +13,8 @@
 	import { shell } from '#lib/state/shell.svelte.js';
 	import { cleanup, ensureStream, getStreamState, retryStream } from '#lib/state/events.svelte.js';
 	import { routePath } from '#lib/shell/active.js';
+	import { turnedOff } from '#lib/shell/menu.js';
+	import TurnedOff from '#lib/shell/TurnedOff.svelte';
 	import { shellLink } from '#lib/shell/shellLink.js';
 	import { trackTrail } from '#lib/shell/trail.js';
 
@@ -25,6 +27,7 @@
 	// Detail pages always use the rail so their art gets the width.
 	const path = $derived(routePath(page.route.id));
 	const detail = $derived(path.includes('['));
+	const off = $derived(turnedOff(path, auth.offered));
 	// Settings has its own menu, so the main one steps back for the whole section.
 	const rail = $derived(width < 1100 || detail || /^\/settings(\/|$)/.test(path));
 	const phone = $derived(width < 700);
@@ -101,7 +104,11 @@
 		</div>
 	{/if}
 	<main id="main">
-		{@render children()}
+		{#if off}
+			<TurnedOff label={off.label} several={off.ids.length > 1 || off.label.endsWith('s')} />
+		{:else}
+			{@render children()}
+		{/if}
 		<AudioDock />
 		<CastDock
 			{phone}

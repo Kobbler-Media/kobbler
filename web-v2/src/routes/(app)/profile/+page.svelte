@@ -2,9 +2,12 @@
 	import ProfileAccount from '#lib/manage/ProfileAccount.svelte';
 	import LookSwitch from '#lib/profile/LookSwitch.svelte';
 	import RowLink from '#lib/profile/RowLink.svelte';
+	import { profileInUse } from '#lib/settings/inUse.js';
+	import { ENTRIES } from '#lib/shell/nav.js';
 	import { auth } from '#lib/state/auth.svelte.js';
 
 	let { data } = $props();
+	const hidden = $derived(auth.menu.filter((e) => e.hidden && e.id in ENTRIES).length);
 </script>
 
 <svelte:head><title>Your profile · kobbler</title></svelte:head>
@@ -17,14 +20,15 @@
 			<LookSwitch />
 		</section>
 		<section class="card rows" aria-label="More about you">
+			<RowLink id="menu" state={hidden ? `${hidden} hidden` : ''} />
 			<RowLink id="security" state={auth.me?.has_pin ? 'PIN set' : 'No PIN'} />
 			<RowLink id="signedin" state={data.lines.signedin} />
 			<RowLink id="alerts" state={data.lines.alerts} />
-			<RowLink id="history" state="" />
+			{#if profileInUse('history')}<RowLink id="history" state="" />{/if}
 			<RowLink id="memory" state={data.lines.memory} />
-			<RowLink id="readers" state={data.lines.readers} />
-			<RowLink id="trackers" state={data.lines.trackers} />
-			<RowLink id="voices" state={data.lines.voices} />
+			{#each ['readers', 'trackers', 'voices'] as const as id (id)}
+				{#if profileInUse(id)}<RowLink {id} state={data.lines[id]} />{/if}
+			{/each}
 		</section>
 	</div>
 </div>

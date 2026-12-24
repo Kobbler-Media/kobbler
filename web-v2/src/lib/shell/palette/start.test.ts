@@ -1,14 +1,29 @@
 import { describe, expect, it } from 'vitest';
+import { DEFAULT_MENU } from '#lib/shell/menu.js';
 import { quickJumps, recentsIn } from './start.js';
+
+const KIDS = DEFAULT_MENU.filter((e) => !['sports', 'livetv', 'iptv'].includes(e.id));
 
 describe('quickJumps', () => {
 	it.each([
-		['kids', { canManage: false, isAdmin: false }, true, ['/movies'], ['/livetv', '/settings']],
-		['member', { canManage: false, isAdmin: false }, false, ['/livetv'], ['/manage/downloads']],
-		['manager', { canManage: true, isAdmin: false }, false, ['/manage/downloads'], ['/settings']],
-		['admin', { canManage: true, isAdmin: true }, false, ['/settings'], []]
-	] as const)('%s', (_, access, kids, has, hasNot) => {
-		const got: string[] = quickJumps(access, kids).map((j) => j.href);
+		['kids', { canManage: false, isAdmin: false }, KIDS, ['/movies'], ['/livetv', '/settings']],
+		[
+			'member',
+			{ canManage: false, isAdmin: false },
+			DEFAULT_MENU,
+			['/livetv'],
+			['/manage/downloads']
+		],
+		[
+			'manager',
+			{ canManage: true, isAdmin: false },
+			DEFAULT_MENU,
+			['/manage/downloads'],
+			['/settings']
+		],
+		['admin', { canManage: true, isAdmin: true }, DEFAULT_MENU, ['/settings'], []]
+	] as const)('%s', (_, access, menu, has, hasNot) => {
+		const got: string[] = quickJumps(access, menu).map((j) => j.href);
 		for (const h of has) expect(got).toContain(h);
 		for (const h of hasNot) expect(got).not.toContain(h);
 	});

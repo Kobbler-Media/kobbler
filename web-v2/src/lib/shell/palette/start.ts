@@ -1,8 +1,8 @@
 import Download from '@lucide/svelte/icons/download';
 import SlidersHorizontal from '@lucide/svelte/icons/sliders-horizontal';
 import Clock from '@lucide/svelte/icons/clock';
-import { primaryNav, secondaryNav, type NavItem } from '#lib/shell/nav.js';
-import { forProfile } from '#lib/shell/navGate.js';
+import type { MenuEntry } from '#lib/shell/menu.js';
+import { menuNav, type NavItem } from '#lib/shell/nav.js';
 import type { Access } from './pages.js';
 import type { ResultItem } from './results.js';
 import { scopeDef, type Scope } from './scopes.js';
@@ -10,10 +10,10 @@ import { scopeDef, type Scope } from './scopes.js';
 /** Before anything is typed: the places people go most. */
 export function quickJumps(
 	access: Access,
-	isKids: boolean
+	menu: MenuEntry[]
 ): Pick<NavItem, 'href' | 'label' | 'icon'>[] {
 	return [
-		...forProfile([...primaryNav, ...secondaryNav], isKids),
+		...menuNav(menu),
 		...(access.canManage
 			? [
 					{ href: '/manage/downloads' as const, label: 'Downloads', icon: Download },

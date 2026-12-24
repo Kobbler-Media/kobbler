@@ -9,13 +9,14 @@
 		type DetectMediaTypeResponse
 	} from '#lib/api/media-roots.js';
 	import FolderBrowser from './FolderBrowser.svelte';
-	import { MEDIA_TYPES, detectHint, folderName, typeLabel, type MediaType } from './roots.js';
+	import { auth } from '#lib/state/auth.svelte.js';
+	import { detectHint, folderName, typeLabel, typesFor, type MediaType } from './roots.js';
 
 	let { onclose }: { onclose: () => void } = $props();
 
 	let path = $state('');
 	let name = $state('');
-	let type = $state<MediaType>('movie');
+	let type = $state<MediaType>(typesFor(auth.offered)[0]?.value ?? 'movie');
 	let autoAdd = $state(true);
 	let sidecars = $state(true);
 	let images = $state(true);
@@ -103,7 +104,9 @@
 		<div class="field">
 			<label class="label" for="root-type">What it holds</label>
 			<select id="root-type" class="select" bind:value={type}>
-				{#each MEDIA_TYPES as m (m.value)}<option value={m.value}>{m.label}</option>{/each}
+				{#each typesFor(auth.offered) as m (m.value)}<option value={m.value}>
+						{m.label}
+					</option>{/each}
 			</select>
 			<span class="help" role="status">
 				{#if detecting}Looking inside the folder…{:else if detectError}{detectError}{:else}{detectHint(

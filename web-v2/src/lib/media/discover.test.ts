@@ -64,6 +64,18 @@ describe('recentTiles', () => {
 	});
 });
 
+const empty = {
+	watch_next: [],
+	recently_added: [],
+	for_you: [],
+	sections: [],
+	read_next: [],
+	next_in_series: [],
+	recent_ebooks: [],
+	recent_audiobooks: [],
+	recent_sports: []
+};
+
 const next = (w: Partial<WatchNextItem> = {}): WatchNextItem => ({
 	media_type: 'episode',
 	media_id: 'e1',
@@ -119,16 +131,15 @@ describe('opening', () => {
 		['a discover title', { watch_next: [], recently_added: [], sections }, 'd:tv:tmdb:2'],
 		['nothing', { watch_next: [], recently_added: [], sections: [] }, undefined]
 	])('%s', (_, d, want) => {
-		expect(opening(homeRows({ for_you: [], ...d }))?.key).toBe(want);
+		expect(opening(homeRows({ ...empty, ...d }))?.key).toBe(want);
 	});
 });
 
 describe('homeRows', () => {
 	it('orders up next, recent, for you, then sections by sort_order and drops empty rows', () => {
 		const rows = homeRows({
-			watch_next: [],
+			...empty,
 			recently_added: [recent('/tv/s1', new Date().toISOString())],
-			for_you: [],
 			sections: [
 				{
 					title: 'B',
@@ -167,7 +178,7 @@ describe('the end of Recently added', () => {
 		['films alone', [recent('/movies/m1', now, 'movie')], [films]],
 		['episodes alone', [recent('/tv/s1', now)], [shows]]
 	])('%s', (_, recently_added, want) => {
-		const [row] = homeRows({ watch_next: [], recently_added, for_you: [], sections: [] });
+		const [row] = homeRows({ ...empty, recently_added });
 		expect(row.ends?.map((e) => e.href)).toEqual(want);
 	});
 });

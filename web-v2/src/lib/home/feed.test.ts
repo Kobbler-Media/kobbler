@@ -1,20 +1,28 @@
 import { describe, expect, it, vi } from 'vitest';
 import type { DiscoverResponse } from '#lib/api/discover.js';
-import { HomeFeed } from './feed.svelte.js';
+import { HomeFeed, type FeedDeps } from './feed.svelte.js';
 
 const lists = (title: string) =>
 	({
 		watch_next: [],
 		recently_added: [],
 		for_you: [],
+		read_next: [],
+		next_in_series: [],
+		recent_ebooks: [],
+		recent_audiobooks: [],
+		recent_sports: [],
 		sections: [{ title, section_key: title, sort_order: 0, items: [] }]
 	}) satisfies DiscoverResponse;
+
+const feedOf = (deps: Omit<FeedDeps, 'live'> & Partial<FeedDeps>) =>
+	new HomeFeed({ live: async () => null, ...deps });
 
 const shown = (f: HomeFeed) => f.discover?.sections[0].title;
 
 describe('HomeFeed', () => {
 	it('never waits for the calendar', async () => {
-		const f = new HomeFeed({ lists: async () => lists('a'), week: () => new Promise(() => {}) });
+		const f = feedOf({ lists: async () => lists('a'), week: () => new Promise(() => {}) });
 		await f.open();
 		expect([shown(f), f.calendar]).toEqual(['a', null]);
 	});
@@ -25,7 +33,7 @@ describe('HomeFeed', () => {
 			.fn<() => Promise<DiscoverResponse>>()
 			.mockResolvedValueOnce(lists('old'))
 			.mockImplementationOnce(() => new Promise((r) => (answer = r)));
-		const f = new HomeFeed({ lists: get, week: async () => [] });
+		const f = feedOf({ lists: get, week: async () => [] });
 		await f.open();
 		await f.open();
 		expect(shown(f)).toBe('old');
@@ -35,7 +43,7 @@ describe('HomeFeed', () => {
 	});
 
 	it('keeps the same object when nothing changed', async () => {
-		const f = new HomeFeed({ lists: async () => lists('a'), week: async () => [] });
+		const f = feedOf({ lists: async () => lists('a'), week: async () => [] });
 		await f.open();
 		const first = f.discover;
 		await f.refresh();
@@ -47,17 +55,17 @@ describe('HomeFeed', () => {
 			.fn<() => Promise<DiscoverResponse>>()
 			.mockResolvedValueOnce(lists('a'))
 			.mockRejectedValue(new Error('down'));
-		const f = new HomeFeed({ lists: get, week: () => Promise.reject(new Error('down')) });
+		const f = feedOf({ lists: get, week: () => Promise.reject(new Error('down')) });
 		await f.open();
 		await f.open();
 		expect([shown(f), f.calendar]).toEqual(['a', []]);
-		const empty = new HomeFeed({ lists: get, week: async () => [] });
+		const empty = feedOf({ lists: get, week: async () => [] });
 		await expect(empty.open()).rejects.toThrow('down');
 	});
 
 	it("drops an answer meant for the last person's session", async () => {
 		let answer = (_: DiscoverResponse) => {};
-		const f = new HomeFeed({
+		const f = feedOf({
 			lists: () => new Promise((r) => (answer = r)),
 			week: async () => []
 		});

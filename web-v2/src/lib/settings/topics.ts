@@ -179,7 +179,10 @@ const CUSTOM: Record<string, Topic> = {
 };
 
 /** Sections whose page lives elsewhere in the app. */
-export const ELSEWHERE = { iptvReview: '/livetv/iptv/review' } as const;
+export const ELSEWHERE = {
+	iptvReview: '/livetv/iptv/review',
+	sections: '/settings/sections'
+} as const;
 
 export const hasOwnPage = (id: string) => id in CUSTOM;
 

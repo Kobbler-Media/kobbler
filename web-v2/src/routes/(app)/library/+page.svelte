@@ -9,7 +9,7 @@
 
 <div class="page">
 	<header class="page-head"><h1>Library</h1></header>
-	<div class="list"><NavList rows={librarySections(status.stats, auth.isKids)} /></div>
+	<div class="list"><NavList rows={librarySections(status.stats, auth.menu)} /></div>
 </div>
 
 <style>

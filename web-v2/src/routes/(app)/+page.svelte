@@ -7,7 +7,9 @@
 	import EndTile from '#lib/ui/EndTile.svelte';
 	import SpotlightLayer from '#lib/ui/SpotlightLayer.svelte';
 	import WeekStrip from '#lib/ui/WeekStrip.svelte';
-	import { homeRows, opening } from '#lib/media/discover.js';
+	import { opening, type HomeRow } from '#lib/media/discover.js';
+	import { firstSteps, homePage } from '#lib/home/rows.js';
+	import { auth } from '#lib/state/auth.svelte.js';
 	import Hideable from '#lib/home/Hideable.svelte';
 	import { hideLabel, hideTargets } from '#lib/home/hide.js';
 	import { home } from '#lib/home/feed.svelte.js';
@@ -22,7 +24,7 @@
 
 	const targets = $derived(home.discover ? hideTargets(home.discover) : new Map());
 	const rows = $derived(
-		(home.discover ? homeRows(home.discover) : [])
+		(home.discover ? homePage(home.discover, home.onAir, auth.menu) : [])
 			.map((r) => ({ ...r, tiles: r.tiles.filter((t) => !home.hidden.has(t.key)) }))
 			.filter((r) => r.tiles.length)
 	);
@@ -54,11 +56,18 @@
 	});
 </script>
 
-{#snippet card(tile: Tile, shape: 'wide' | 'poster', badge: 'discover' | 'none', eager: boolean)}
-	{#if shape === 'wide'}
+{#snippet card(tile: Tile, row: HomeRow, eager: boolean)}
+	{#if row.shape === 'wide'}
 		<WideCard {tile} {eager} onfocusitem={focus} />
 	{:else}
-		<PosterCard {tile} {badge} {eager} titles="hover" onfocusitem={focus} />
+		<PosterCard
+			{tile}
+			badge={row.badge}
+			covers={row.covers}
+			{eager}
+			titles="hover"
+			onfocusitem={focus}
+		/>
 	{/if}
 {/snippet}
 
@@ -77,7 +86,7 @@
 	{#if rows.length === 0}
 		<div class="empty">
 			<h2>Nothing here yet</h2>
-			<p>Add a media folder in Settings, or turn on discovery lists, and this page fills up.</p>
+			<p>{firstSteps(auth.shown)}</p>
 		</div>
 	{/if}
 
@@ -93,10 +102,10 @@
 							onhide={() =>
 								void home.hidden.hide(tile.key, target, tile.title, () => home.refresh())}
 						>
-							{@render card(tile, row.shape, row.badge, eager)}
+							{@render card(tile, row, eager)}
 						</Hideable>
 					{:else}
-						{@render card(tile, row.shape, row.badge, eager)}
+						{@render card(tile, row, eager)}
 					{/if}
 				{/each}
 				{#each row.ends ?? [] as end (end.href)}

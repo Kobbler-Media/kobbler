@@ -1,8 +1,7 @@
 <script lang="ts">
 	import { page } from '$app/state';
 	import { link } from './link.js';
-	import { primaryNav as allPrimary, secondaryNav } from './nav.js';
-	import { forProfile } from './navGate.js';
+	import { menuNav, splitTail } from './nav.js';
 	import { auth } from '#lib/state/auth.svelte.js';
 	import { activeHref, routePath } from './active.js';
 	import { asset } from '$app/paths';
@@ -10,11 +9,11 @@
 	let { rail = false }: { rail?: boolean } = $props();
 
 	const path = $derived(routePath(page.route.id));
-	const primaryNav = $derived(forProfile(allPrimary, !!auth.me?.is_kids));
+	const items = $derived(menuNav(auth.menu));
 	const active = $derived(
 		activeHref(
 			path,
-			[...primaryNav, ...secondaryNav].map((i) => i.href)
+			items.map((i) => i.href)
 		)
 	);
 </script>
@@ -25,39 +24,24 @@
 		<span class="label">kobbler</span>
 	</a>
 
-	<ul>
-		{#each primaryNav as item (item.href)}
-			<li>
-				<a
-					href={link(item.href)}
-					class={['item', { active: active === item.href }]}
-					aria-current={active === item.href ? 'page' : undefined}
-					title={rail ? item.label : undefined}
-				>
-					<item.icon size={20} strokeWidth={1.8} aria-hidden="true" />
-					<span class="label">{item.label}</span>
-				</a>
-			</li>
-		{/each}
-	</ul>
-
-	<hr />
-
-	<ul>
-		{#each secondaryNav as item (item.href)}
-			<li>
-				<a
-					href={link(item.href)}
-					class={['item', { active: active === item.href }]}
-					aria-current={active === item.href ? 'page' : undefined}
-					title={rail ? item.label : undefined}
-				>
-					<item.icon size={20} strokeWidth={1.8} aria-hidden="true" />
-					<span class="label">{item.label}</span>
-				</a>
-			</li>
-		{/each}
-	</ul>
+	{#each splitTail(items).filter((part) => part.length) as part, i (i)}
+		{#if i}<hr />{/if}
+		<ul>
+			{#each part as item (item.href)}
+				<li>
+					<a
+						href={link(item.href)}
+						class={['item', { active: active === item.href }]}
+						aria-current={active === item.href ? 'page' : undefined}
+						title={rail ? item.label : undefined}
+					>
+						<item.icon size={20} strokeWidth={1.8} aria-hidden="true" />
+						<span class="label">{item.label}</span>
+					</a>
+				</li>
+			{/each}
+		</ul>
+	{/each}
 </nav>
 
 <style>

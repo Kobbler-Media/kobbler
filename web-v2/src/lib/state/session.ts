@@ -1,3 +1,5 @@
+import type { MenuEntry } from '#lib/shell/menu.js';
+
 export type SessionStatus = 'loading' | 'authed' | 'anon' | 'unreachable';
 
 export interface Me {
@@ -10,6 +12,7 @@ export interface Me {
 	has_pin: boolean;
 	is_kids: boolean;
 	cast_receiver_app_id: string | null;
+	menu: MenuEntry[];
 }
 
 /** Maps the /me probe to a session state. `null` is a network failure. A

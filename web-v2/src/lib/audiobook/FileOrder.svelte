@@ -1,13 +1,10 @@
 <script lang="ts">
-	import { tick } from 'svelte';
 	import { invalidateAll } from '$app/navigation';
-	import ArrowUp from '@lucide/svelte/icons/arrow-up';
-	import ArrowDown from '@lucide/svelte/icons/arrow-down';
-	import GripVertical from '@lucide/svelte/icons/grip-vertical';
 	import * as api from '#lib/api/index.js';
 	import type { AudioTrackFile } from '#lib/api/audiobooks.js';
 	import { toasts } from '@koblibs/ui';
 	import { formatBytes, joinMeta } from '#lib/media/format.js';
+	import ReorderList from '#lib/ui/ReorderList.svelte';
 	import { byFileName, moveItem, offersNameSort, sameOrder } from './fileOrder.js';
 	import { formatClock } from './timeline.js';
 
@@ -15,11 +12,7 @@
 
 	let draft = $state<AudioTrackFile[] | null>(null);
 	let history = $state<AudioTrackFile[][]>([]);
-	let dragging = $state<number | null>(null);
-	let over = $state<number | null>(null);
 	let saving = $state(false);
-	let said = $state('');
-	let list = $state<HTMLUListElement>();
 
 	const named = $derived(byFileName(files));
 	const outOfNameOrder = $derived(offersNameSort(files));
@@ -34,22 +27,12 @@
 	function stop() {
 		draft = null;
 		history = [];
-		dragging = over = null;
 	}
 
-	async function move(from: number, to: number, focus?: 'up' | 'down') {
-		if (!draft || to < 0 || to >= draft.length || from === to) return;
-		const f = draft[from];
+	function move(from: number, to: number) {
+		if (!draft) return;
 		history = [...history, draft];
 		draft = moveItem(draft, from, to);
-		said = `${f.file_name}, ${to + 1} of ${draft.length}`;
-		if (!focus) return;
-		await tick();
-		const row = list?.querySelector<HTMLElement>(`[data-id="${f.id}"]`);
-		const btn =
-			row?.querySelector<HTMLButtonElement>(`[data-move="${focus}"]:not(:disabled)`) ??
-			row?.querySelector<HTMLButtonElement>('[data-move]:not(:disabled)');
-		btn?.focus();
 	}
 
 	function undo() {
@@ -80,11 +63,6 @@
 			saving = false;
 		}
 	}
-
-	function drop(to: number) {
-		if (dragging !== null) void move(dragging, to);
-		dragging = over = null;
-	}
 </script>
 
 {#if outOfNameOrder && !draft}
@@ -94,28 +72,9 @@
 	</p>
 {/if}
 
-<ul class={['files', { editing: !!draft }]} bind:this={list}>
-	{#each shown as f, i (f.id)}
-		<li
-			data-id={f.id}
-			class={{ dragging: dragging === i, over: over === i && dragging !== i }}
-			draggable={draft ? 'true' : undefined}
-			ondragstart={(e) => {
-				dragging = i;
-				e.dataTransfer?.setData('text/plain', f.id);
-			}}
-			ondragover={(e) => {
-				if (dragging === null) return;
-				e.preventDefault();
-				over = i;
-			}}
-			ondrop={(e) => {
-				e.preventDefault();
-				drop(i);
-			}}
-			ondragend={() => (dragging = over = null)}
-		>
-			{#if draft}<span class="grip" aria-hidden="true"><GripVertical size={18} /></span>{/if}
+<div class={['files', { editing: !!draft }]}>
+	<ReorderList items={shown} name={(f) => f.file_name} editing={!!draft} onmove={move}>
+		{#snippet row(f)}
 			<span class="name">
 				<span class="path" title={f.file_name}>{f.file_name}</span>
 				<span class="muted small">
@@ -127,30 +86,9 @@
 					)}
 				</span>
 			</span>
-			{#if draft}
-				<button
-					class="icon-btn"
-					data-move="up"
-					aria-label="Move {f.file_name} up"
-					disabled={i === 0}
-					onclick={() => move(i, i - 1, 'up')}
-				>
-					<ArrowUp size={18} />
-				</button>
-				<button
-					class="icon-btn"
-					data-move="down"
-					aria-label="Move {f.file_name} down"
-					disabled={i === shown.length - 1}
-					onclick={() => move(i, i + 1, 'down')}
-				>
-					<ArrowDown size={18} />
-				</button>
-			{/if}
-		</li>
-	{/each}
-</ul>
-<p class="sr-only" aria-live="polite">{said}</p>
+		{/snippet}
+	</ReorderList>
+</div>
 
 {#if draft}
 	<div class="btns">
@@ -181,40 +119,11 @@
 
 <style>
 	.files {
-		list-style: none;
-		margin: 0;
-		padding: 0;
-		display: flex;
-		flex-direction: column;
-		gap: 8px;
 		max-height: 260px;
 		overflow-y: auto;
 	}
 	.files.editing {
 		max-height: 420px;
-		gap: 2px;
-	}
-	li {
-		display: flex;
-		align-items: center;
-		gap: 4px;
-		min-width: 0;
-		border-radius: var(--r2);
-	}
-	.editing li {
-		padding-left: 4px;
-		background: var(--elev2);
-	}
-	li.dragging {
-		opacity: 0.5;
-	}
-	li.over {
-		box-shadow: inset 0 2px 0 var(--action);
-	}
-	.grip {
-		display: inline-grid;
-		color: var(--text-lo);
-		cursor: grab;
 	}
 	.name {
 		display: flex;

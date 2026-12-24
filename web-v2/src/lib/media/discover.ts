@@ -119,6 +119,8 @@ export interface HomeRow {
 	shape: 'wide' | 'poster';
 	tiles: Tile[];
 	badge: 'discover' | 'none';
+	/** Book covers, which may be square. */
+	covers?: boolean;
 	/** Cards at the end of the row that open the whole list. */
 	ends?: { label: string; href: string }[];
 }

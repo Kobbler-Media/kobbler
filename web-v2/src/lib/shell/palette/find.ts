@@ -1,3 +1,4 @@
+import type { SectionId, Shown } from '#lib/shell/menu.js';
 import { searchBooks, searchMovies, searchTvShows, type MetadataResult } from '#lib/api/index.js';
 import type { MovieSearchResult, TvSearchResult } from '#lib/api/types.js';
 import { discoverHref } from '#lib/media/discover.js';
@@ -12,6 +13,15 @@ export const FIND_KINDS: { id: FindKind; label: string }[] = [
 	{ id: 'tv', label: 'TV shows' },
 	{ id: 'book', label: 'Books' }
 ];
+
+export const findKinds = (on: Shown) =>
+	FIND_KINDS.filter((k) => FIND_NEEDS[k.id].some((id) => on.has(id)));
+
+const FIND_NEEDS: Record<FindKind, SectionId[]> = {
+	movie: ['movies'],
+	tv: ['tv'],
+	book: ['books', 'audiobooks']
+};
 
 const KIND = { movie: 'Movie', tv: 'TV series', book: 'Book' } as const;
 
