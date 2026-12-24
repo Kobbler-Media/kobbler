@@ -1603,8 +1603,12 @@ pub async fn master_playlist(
         }
     } else {
         // Non-ABR: single stream with seek generation cache buster.
+        let codecs = session
+            .hls_codecs()
+            .map(|c| format!(",CODECS=\"{c}\""))
+            .unwrap_or_default();
         playlist.push_str(&format!(
-            "#EXT-X-STREAM-INF:BANDWIDTH=5000000\n{base_url}/stream.m3u8?g={seek_gen}\n"
+            "#EXT-X-STREAM-INF:BANDWIDTH=5000000{codecs}\n{base_url}/stream.m3u8?g={seek_gen}\n"
         ));
     }
 

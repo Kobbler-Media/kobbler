@@ -13,6 +13,7 @@ pub mod download_lane;
 pub mod download_meter;
 pub mod failure_reason;
 pub mod feed;
+pub mod hls_codecs;
 pub mod language;
 pub mod mpegts;
 pub mod offline_export;

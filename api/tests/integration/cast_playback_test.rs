@@ -9,7 +9,7 @@ use uuid::Uuid;
 const SRT: &str =
     "1\n00:00:02,000 --> 00:00:03,000\nEarly\n\n2\n00:00:15,000 --> 00:00:17,500\nLate\n";
 
-fn encode_mkv(subtitles: bool) -> Vec<u8> {
+fn encode_mkv(subtitles: bool, video: &str, audio: &str) -> Vec<u8> {
     let srt = tempfile::NamedTempFile::with_suffix(".srt").unwrap();
     std::fs::write(srt.path(), SRT).unwrap();
     let file = tempfile::NamedTempFile::with_suffix(".mkv").unwrap();
@@ -21,15 +21,18 @@ fn encode_mkv(subtitles: bool) -> Vec<u8> {
         cmd.arg("-i").arg(srt.path());
         cmd.args("-map 0 -map 1 -map 2 -c:s srt".split_whitespace());
     }
-    cmd.args(
-        "-t 20 -c:v libx264 -preset ultrafast -g 25 -c:a aac -b:a 32k -ac 1".split_whitespace(),
-    );
+    cmd.args(["-c:v", video, "-c:a", audio]);
+    cmd.args("-t 20 -preset ultrafast -g 25 -b:a 32k -ac 1".split_whitespace());
     let status = cmd.arg(file.path()).status().expect("ffmpeg");
     assert!(status.success());
     std::fs::read(file.path()).unwrap()
 }
 
 async fn seed_movie_file(server: &TestServer, subtitles: bool) -> Uuid {
+    seed_movie(server, encode_mkv(subtitles, "libx264", "aac")).await
+}
+
+async fn seed_movie(server: &TestServer, bytes: Vec<u8>) -> Uuid {
     let movie = server
         .admin_client()
         .post_json(
@@ -42,7 +45,6 @@ async fn seed_movie_file(server: &TestServer, subtitles: bool) -> Uuid {
         .unwrap()
         .parse()
         .unwrap();
-    let bytes = encode_mkv(subtitles);
     let path = std::path::Path::new(&server.storage_root()).join(format!("{movie_id}.mkv"));
     std::fs::write(&path, &bytes).unwrap();
     movie_files::create(
@@ -229,4 +231,54 @@ async fn subtitles_can_be_fetched_on_a_timeline_that_starts_part_way_in() {
         shifted.contains("00:00:03.000 --> 00:00:05.500\nLate"),
         "{shifted}"
     );
+}
+
+/// A receiver told no codecs assumes H.264 and drops the stream at its first HEVC segment.
+#[tokio::test]
+async fn a_copied_picture_that_is_not_h264_is_named_in_the_playlist() {
+    let server = TestServer::start_api_only().await;
+    let cases = [
+        (
+            "libx265",
+            "ac3",
+            json!(["aac"]),
+            Some("hvc1.1.6.L120.90,mp4a.40.2"),
+        ),
+        (
+            "libx265",
+            "ac3",
+            json!(["aac", "ac3"]),
+            Some("hvc1.1.6.L120.90,ac-3"),
+        ),
+        ("libx264", "ac3", json!(["aac"]), None),
+    ];
+    for (video, audio, audio_codecs, expected) in cases {
+        let file_id = seed_movie(&server, encode_mkv(false, video, audio)).await;
+        let resp = server
+            .admin_client()
+            .post_json(
+                "/api/v1/admin/playback/sessions",
+                &json!({
+                    "media_type": "movie",
+                    "file_id": file_id.to_string(),
+                    "capabilities": {
+                        "video_codecs": ["h264", "hevc"],
+                        "audio_codecs": audio_codecs,
+                        "containers": ["mp4"]
+                    }
+                }),
+            )
+            .await;
+        resp.assert_ok();
+        let session: Value = resp.json();
+        let master = server
+            .api_client()
+            .get(session["playlist_url"].as_str().unwrap())
+            .await
+            .text();
+        let named = master
+            .split_once("CODECS=\"")
+            .and_then(|(_, rest)| rest.split('"').next());
+        assert_eq!(named, expected, "{video}+{audio}: {session} {master}");
+    }
 }
