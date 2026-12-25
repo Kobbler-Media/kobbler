@@ -73,14 +73,11 @@ vi.stubGlobal(
 	}
 );
 
-const modules = import.meta.glob([
-	'./*.ts',
-	'!./*.test.ts',
-	'!./index.ts',
-	'!./client.ts',
-	'!./config.ts',
-	'!./types.ts'
-]);
+// Eager, so compiling the modules counts as setup and not against the test's time limit.
+const modules = import.meta.glob<Record<string, unknown>>(
+	['./*.ts', '!./*.test.ts', '!./index.ts', '!./client.ts', '!./config.ts', '!./types.ts'],
+	{ eager: true }
+);
 
 function matches(method: string, url: string): boolean {
 	const path = url.split('?')[0];
@@ -94,8 +91,7 @@ describe('API wrappers match backend routes', () => {
 
 	it('every wrapper calls a registered method + path', async () => {
 		const bad: string[] = [];
-		for (const [file, load] of Object.entries(modules)) {
-			const mod = (await load()) as Record<string, unknown>;
+		for (const [file, mod] of Object.entries(modules)) {
 			for (const [name, fn] of Object.entries(mod)) {
 				if (typeof fn !== 'function' || /^[A-Z]/.test(name)) continue;
 				current = `${file}:${name}`;
