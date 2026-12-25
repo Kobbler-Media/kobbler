@@ -27,6 +27,9 @@ function libraryStatus(i: DiscoverItem): Tile['status'] {
 	return isActivelyWanted(i.want_status) ? 'wanted' : undefined;
 }
 
+/** The day alone, so it isn't read as midnight UTC, which is the day before in the Americas. */
+export const releaseDay = (date: string) => dayTag(`${date}T00:00`);
+
 const KIND = { movie: 'Movie', tv: 'TV series', book: 'Book' } as const;
 
 export function discoverTile(i: DiscoverItem, eyebrow?: string): Tile {
@@ -35,6 +38,7 @@ export function discoverTile(i: DiscoverItem, eyebrow?: string): Tile {
 		key: `d:${i.media_type}:${i.provider}:${i.provider_id}`,
 		href,
 		title: i.title,
+		meta: i.release_date ? releaseDay(i.release_date) : undefined,
 		poster: i.poster_url,
 		backdrop: i.backdrop_url,
 		status: libraryStatus(i),
@@ -170,7 +174,17 @@ export function homeRows(d: DiscoverResponse, now = new Date()): HomeRow[] {
 			.filter((i) => i.media_type !== 'book')
 			.map((i) => discoverTile(i, s.title));
 		if (tiles.length)
-			rows.push({ key: s.section_key, title: s.title, shape: 'poster', tiles, badge: 'discover' });
+			rows.push({
+				key: s.section_key,
+				title: s.title,
+				shape: 'poster',
+				tiles,
+				badge: 'discover',
+				ends:
+					s.section_key === 'new_releases'
+						? [{ label: 'See all', href: link('/discover/new') }]
+						: undefined
+			});
 	}
 	return rows;
 }

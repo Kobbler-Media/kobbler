@@ -53,6 +53,7 @@ const PAGES: [prefix: string, needs: string[]][] = [
 	['/series', READING],
 	['/shelves', READING],
 	['/people', ['movies', 'tv']],
+	['/discover/new', ['movies', 'tv']],
 	['/livetv/iptv', ['iptv']],
 	['/livetv', ['livetv', 'iptv']],
 	['/watchlist', ['watchlist']],

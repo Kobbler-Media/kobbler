@@ -14,7 +14,7 @@
 		ontoggle
 	}: {
 		tile: Tile;
-		badge?: 'library' | 'none';
+		badge?: 'library' | 'discover' | 'none';
 		covers?: boolean;
 		checked?: boolean;
 		active?: boolean;

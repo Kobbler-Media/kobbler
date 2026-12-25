@@ -183,3 +183,20 @@ describe('the end of Recently added', () => {
 		expect(row.ends?.map((e) => e.href)).toEqual(want);
 	});
 });
+
+it('New Releases dates its titles and ends in the whole list', () => {
+	const item = { provider: 'tmdb', provider_id: '1', media_type: 'movie' as const, title: 'x' };
+	const sections = [
+		{
+			title: 'New Releases',
+			section_key: 'new_releases',
+			sort_order: 0,
+			items: [{ ...item, release_date: '2020-12-08' }]
+		},
+		{ title: 'Popular', section_key: 'popular_movies', sort_order: 1, items: [item] }
+	];
+	const [fresh, popular] = homeRows({ ...empty, sections });
+	expect(fresh.ends).toEqual([{ label: 'See all', href: '/discover/new' }]);
+	expect(fresh.tiles[0].meta).toBe('8 Dec');
+	expect([popular.ends, popular.tiles[0].meta]).toEqual([undefined, undefined]);
+});

@@ -34,6 +34,8 @@ export interface Section<T extends { id: string }> {
 	genres?: (s: ListState) => Promise<Genre[]>;
 	/** Covers come in any shape and are shown whole. */
 	covers?: boolean;
+	/** Left out for the library's own titles, which only mark what is missing. */
+	badge?: 'discover';
 }
 
 export interface ListData<T extends { id: string }> {

@@ -42,7 +42,7 @@
 			.map(([key, x]) => [key, { ...x, options: can(x.options) }] as const)
 			.filter(([, x]) => x.options.length > 1)
 	);
-	const second = $derived(thenBy(keys[0], sorts));
+	const second = $derived(spec.oneSort ? [] : thenBy(keys[0], sorts));
 	const narrowed = $derived(narrowedBy(view, spec) + (view.sort === spec.sorts[0].id ? 0 : 1));
 	const adjustable = $derived(
 		spec.searchable !== false || spec.genres || sorts.length > 1 || extras.length > 0
@@ -234,7 +234,9 @@
 			>
 				Clear
 			</button>
-			<button class="btn btn-primary" onclick={() => (sheet = false)}>Show {counted}</button>
+			<button class="btn btn-primary" onclick={() => (sheet = false)}>
+				Show {counted || spec.noun[1]}
+			</button>
 		{/snippet}
 	</Modal>
 {/if}

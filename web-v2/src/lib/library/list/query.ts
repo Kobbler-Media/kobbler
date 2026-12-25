@@ -16,6 +16,8 @@ export interface ListSpec {
 	filters: readonly Option[];
 	/** The first one is the default. */
 	sorts: readonly SortOption[];
+	/** The server can't break ties with a second order. */
+	oneSort?: boolean;
 	genres?: boolean;
 	/** False when the server can't look for a name in this list. */
 	searchable?: boolean;
@@ -38,7 +40,8 @@ export function readState(p: URLSearchParams, spec: ListSpec): ListState {
 	const sort = p.get('sort') ?? '';
 	return {
 		filter: oneOf(p.get('filter'), spec.filters),
-		sort: isSort(sort, spec.sorts) ? sort : spec.sorts[0].id,
+		sort:
+			isSort(sort, spec.sorts) && !(spec.oneSort && sort.includes(',')) ? sort : spec.sorts[0].id,
 		genre: spec.genres ? (p.get('genre') ?? '') : '',
 		q: spec.searchable === false ? '' : (p.get('q')?.trim() ?? ''),
 		extras: Object.fromEntries(

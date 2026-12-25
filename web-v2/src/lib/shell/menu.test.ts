@@ -69,6 +69,8 @@ describe('pages', () => {
 		['/movies/[id]', ['tv'], false],
 		['/authors', ['audiobooks'], true],
 		['/authors', ['movies'], false],
+		['/discover/new', ['tv'], true],
+		['/discover/new', ['books'], false],
 		['/livetv', ['iptv'], true],
 		['/livetv/iptv/review', ['livetv'], false],
 		['/settings', [], true],

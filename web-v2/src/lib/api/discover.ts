@@ -1,8 +1,9 @@
 // Discover (trending/popular content) · Stremio API Keys
 // Ported from the old web's src/lib/api/client.ts.
 
-import { request } from './client.js';
+import { buildQueryString, request } from './client.js';
 import type {
+	PaginatedResponse,
 	ReadNextItem,
 	RecentBook,
 	RecentItem,
@@ -16,6 +17,8 @@ export interface DiscoverItem {
 	media_type: 'movie' | 'tv' | 'book';
 	title: string;
 	year?: number | null;
+	/** `YYYY-MM-DD`, on New Releases only. */
+	release_date?: string | null;
 	description?: string | null;
 	poster_url?: string | null;
 	backdrop_url?: string | null;
@@ -160,6 +163,33 @@ export interface DiscoverDetailResponse {
 
 export async function getDiscoverLists(): Promise<DiscoverResponse> {
 	return request('/api/v1/admin/discover');
+}
+
+export interface NewReleaseParams {
+	type?: string;
+	sort?: string;
+	days?: string;
+	min_score?: string;
+	min_votes?: string;
+	genre?: string;
+	service?: string;
+	cursor?: string;
+	limit?: number;
+}
+
+export async function getNewReleases(
+	params: NewReleaseParams
+): Promise<PaginatedResponse<DiscoverItem>> {
+	return request(`/api/v1/admin/discover/new${buildQueryString({ ...params })}`);
+}
+
+export interface NewReleaseFilters {
+	genres: string[];
+	services: { id: number; name: string }[];
+}
+
+export async function getNewReleaseFilters(): Promise<NewReleaseFilters> {
+	return request('/api/v1/admin/discover/new/filters');
 }
 
 export interface RecommendationTitle {

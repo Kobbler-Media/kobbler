@@ -264,7 +264,7 @@
 					{:else}
 						<GridCell
 							tile={tileFor(item)}
-							badge={view.filter === 'wanted' ? 'none' : 'library'}
+							badge={section.badge ?? (view.filter === 'wanted' ? 'none' : 'library')}
 							covers={section.covers}
 							checked={selection.ids.has(item.id)}
 							active={selection.active}
