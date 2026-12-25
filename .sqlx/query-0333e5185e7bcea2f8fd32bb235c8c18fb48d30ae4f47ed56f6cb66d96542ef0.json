@@ -1,0 +1,23 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "\n        SELECT mf.movie_id AS \"id!\" FROM movie_files mf WHERE mf.movie_id = ANY($1)\n        UNION\n        SELECT efe.episode_id FROM tv_episode_file_episodes efe\n        JOIN tv_episode_files ef ON ef.id = efe.episode_file_id\n        WHERE efe.episode_id = ANY($1)\n        ",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "id!",
+        "type_info": "Uuid",
+        "origin": "Expression"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "UuidArray"
+      ]
+    },
+    "nullable": [
+      null
+    ]
+  },
+  "hash": "0333e5185e7bcea2f8fd32bb235c8c18fb48d30ae4f47ed56f6cb66d96542ef0"
+}

@@ -1,5 +1,7 @@
 //! Dashboard / "What to Watch" queries.
 
+use std::collections::HashSet;
+
 use sqlx::{Executor, Postgres};
 use time::OffsetDateTime;
 use uuid::Uuid;
@@ -86,6 +88,26 @@ pub struct WatchlistMovieRow {
     pub year: Option<i32>,
     pub images: serde_json::Value,
     pub surfaced_at: OffsetDateTime,
+}
+
+/// Which of these movies and episodes have a file here, rather than only a stream.
+pub async fn titles_in_library<'e, E>(exec: E, ids: &[Uuid]) -> Result<HashSet<Uuid>, sqlx::Error>
+where
+    E: Executor<'e, Database = Postgres>,
+{
+    let rows = sqlx::query_scalar!(
+        r#"
+        SELECT mf.movie_id AS "id!" FROM movie_files mf WHERE mf.movie_id = ANY($1)
+        UNION
+        SELECT efe.episode_id FROM tv_episode_file_episodes efe
+        JOIN tv_episode_files ef ON ef.id = efe.episode_file_id
+        WHERE efe.episode_id = ANY($1)
+        "#,
+        ids,
+    )
+    .fetch_all(exec)
+    .await?;
+    Ok(rows.into_iter().collect())
 }
 
 pub async fn in_progress_movies<'e, E>(

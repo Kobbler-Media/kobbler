@@ -1538,6 +1538,7 @@ export type WatchNextItem = {
   position_seconds: number | null;
   duration_seconds: number | null;
   updated_at: string;
+  is_in_library: boolean;
 };
 
 export type ReadNextItem = {

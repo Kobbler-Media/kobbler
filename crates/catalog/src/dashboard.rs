@@ -65,6 +65,7 @@ pub struct WatchNextItem {
     duration_seconds: Option<f64>,
     #[serde(with = "time::serde::rfc3339")]
     updated_at: OffsetDateTime,
+    is_in_library: bool,
 }
 
 impl WatchNextItem {
@@ -353,6 +354,7 @@ async fn fetch_watch_next(
             position_seconds: Some(r.position_seconds),
             duration_seconds: r.duration_seconds,
             updated_at: r.updated_at,
+            is_in_library: false,
         });
     }
 
@@ -400,6 +402,7 @@ async fn fetch_watch_next(
             position_seconds: r.position_seconds,
             duration_seconds: r.duration_seconds,
             updated_at: r.updated_at,
+            is_in_library: false,
         });
     }
 
@@ -445,6 +448,7 @@ async fn fetch_watch_next(
             position_seconds: None,
             duration_seconds: None,
             updated_at: r.surfaced_at,
+            is_in_library: false,
         });
     }
 
@@ -481,11 +485,24 @@ async fn fetch_watch_next(
             position_seconds: None,
             duration_seconds: None,
             updated_at: r.surfaced_at,
+            is_in_library: false,
         });
     }
 
     items.sort_by_key(|b| std::cmp::Reverse(b.updated_at));
     items.truncate(20);
+
+    let ids: Vec<Uuid> = items
+        .iter()
+        .filter_map(|i| i.media_id.parse().ok())
+        .collect();
+    let in_library = repo::titles_in_library(pool, &ids).await?;
+    for item in &mut items {
+        item.is_in_library = item
+            .media_id
+            .parse()
+            .is_ok_and(|id| in_library.contains(&id));
+    }
 
     Ok(items)
 }

@@ -89,6 +89,7 @@ const next = (w: Partial<WatchNextItem> = {}): WatchNextItem => ({
 	position_seconds: null,
 	duration_seconds: null,
 	updated_at: '2026-12-20T00:00:00Z',
+	is_in_library: true,
 	...w
 });
 

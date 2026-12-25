@@ -210,6 +210,49 @@ async fn test_watch_next_in_progress_movie() {
 }
 
 #[tokio::test]
+async fn test_watch_next_says_what_is_in_the_library() {
+    let server = TestServer::start_api_only().await;
+    let pool = &server.pool;
+
+    let mut expected = std::collections::HashMap::new();
+    for in_library in [true, false] {
+        let movie = create_movie(&server, &format!("Film {in_library}")).await;
+        let show = create_show(&server, &format!("Show {in_library}")).await;
+        let season = create_season(pool, show, 1).await;
+        let episode = create_episode(pool, season, 1).await;
+        if in_library {
+            create_stub_movie_file(pool, movie).await;
+            create_stub_episode_file(pool, episode).await;
+        }
+        server
+            .admin_client()
+            .put_json(
+                &format!("/api/v1/admin/movies/{movie}/watch-state"),
+                &json!({ "watched": false, "position_seconds": 120 }),
+            )
+            .await
+            .assert_ok();
+        set_position(&server, episode, 120).await;
+        expected.insert(movie.to_string(), in_library);
+        expected.insert(episode.to_string(), in_library);
+    }
+
+    let json = get_discover(&server).await;
+    let reported: std::collections::HashMap<_, _> = json["watch_next"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|i| {
+            (
+                i["media_id"].as_str().unwrap().to_owned(),
+                i["is_in_library"].as_bool().expect("is_in_library"),
+            )
+        })
+        .collect();
+    assert_eq!(reported, expected);
+}
+
+#[tokio::test]
 async fn test_watch_next_in_progress_episode_not_duplicated_with_up_next() {
     let server = TestServer::start_api_only().await;
     let pool = &server.pool;

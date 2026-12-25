@@ -42,7 +42,8 @@ describe('hideTargets', () => {
 					progress_percent: 10,
 					position_seconds: 1,
 					duration_seconds: 10,
-					updated_at: ''
+					updated_at: '',
+					is_in_library: true
 				}
 			],
 			recently_added: [],
