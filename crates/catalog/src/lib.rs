@@ -15,6 +15,7 @@ pub mod media_root_sorting;
 pub mod media_roots;
 pub mod metadata;
 pub mod movies;
+pub mod new_releases;
 pub mod people;
 pub mod replace_audiobook;
 pub mod router;

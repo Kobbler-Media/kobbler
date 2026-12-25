@@ -79,6 +79,7 @@ pub async fn continue_watching(
                         media_type: r.media_type,
                         title: r.title,
                         year: r.year,
+                        release_date: None,
                         description: r.description,
                         poster_url: r.poster_url.as_deref().map(art_url),
                         backdrop_url: r.backdrop_url.as_deref().map(art_url),

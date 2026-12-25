@@ -408,6 +408,7 @@ mod tests {
             media_type: media_type.into(),
             title: format!("Title {id}"),
             year: None,
+            release_date: None,
             description: None,
             poster_url: Some(format!("https://image.tmdb.org/t/p/w500/{id}.jpg")),
             backdrop_url: None,

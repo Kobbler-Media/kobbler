@@ -8,8 +8,8 @@ use tracing::debug;
 use uuid::Uuid;
 
 use super::tmdb::TmdbProvider;
+use kobbler_db::repositories::original_language as stored;
 use kobbler_db::repositories::original_language::Known;
-use kobbler_db::repositories::{original_language as stored, video_metadata_providers};
 
 // Playback waits on this, so a slow TMDB costs the answer rather than the start.
 const LOOKUP_TIMEOUT: Duration = Duration::from_secs(2);
@@ -70,7 +70,7 @@ async fn lookup(pool: &PgPool, title: &Title) -> anyhow::Result<Option<String>> 
     else {
         return Ok(None);
     };
-    let Some(tmdb) = provider(pool).await? else {
+    let Some(tmdb) = TmdbProvider::configured(pool).await? else {
         return Ok(None);
     };
     let path = match kind {
@@ -87,19 +87,4 @@ async fn lookup(pool: &PgPool, title: &Title) -> anyhow::Result<Option<String>> 
         }
     }
     Ok(Some(language))
-}
-
-async fn provider(pool: &PgPool) -> anyhow::Result<Option<TmdbProvider>> {
-    Ok(video_metadata_providers::list_enabled(pool)
-        .await?
-        .into_iter()
-        .find(|p| p.provider_type == super::tmdb::INFO.id)
-        .map(|p| p.config)
-        .filter(|config| {
-            config
-                .get("api_key")
-                .and_then(|key| key.as_str())
-                .is_some_and(|key| !key.is_empty())
-        })
-        .map(|config| TmdbProvider::from_config(kobbler_core::http::new_client(), &config)))
 }

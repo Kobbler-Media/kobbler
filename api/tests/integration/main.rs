@@ -180,6 +180,7 @@ mod movie_want_sync_test;
 mod multi_episode_ingest_test;
 mod nats_event_consumers_test;
 mod nats_queue_test;
+mod new_releases_test;
 mod newest_file_selection_test;
 mod notification_types_test;
 mod offline_export_test;

@@ -14,6 +14,9 @@ use super::{
 };
 use kobbler_core::release_dates;
 use kobbler_db::images::MediaImage;
+use kobbler_db::repositories::video_metadata_providers;
+
+pub mod new_releases;
 
 // ============================================================================
 // Provider Info
@@ -156,6 +159,16 @@ pub struct TmdbProvider {
 }
 
 impl TmdbProvider {
+    /// `None` when TMDB is off or has no API key, as on every fresh install.
+    pub async fn configured(pool: &sqlx::PgPool) -> anyhow::Result<Option<Self>> {
+        Ok(video_metadata_providers::list_enabled(pool)
+            .await?
+            .into_iter()
+            .find(|p| p.provider_type == INFO.id)
+            .map(|p| Self::from_config(kobbler_core::http::new_client(), &p.config))
+            .filter(|tmdb| !tmdb.api_key.is_empty()))
+    }
+
     /// Create a provider directly from a config JSON value.
     pub fn from_config(client: reqwest::Client, config: &serde_json::Value) -> Self {
         let api_key = config
@@ -1473,6 +1486,8 @@ pub struct TmdbTitlePage {
 
 #[derive(Deserialize)]
 struct TmdbSearchResponse {
+    #[serde(default)]
+    total_pages: u32,
     results: Vec<TmdbMovieSearchItem>,
 }
 
@@ -1492,6 +1507,8 @@ struct TmdbMovieSearchItem {
 
 #[derive(Deserialize)]
 struct TmdbTvSearchResponse {
+    #[serde(default)]
+    total_pages: u32,
     results: Vec<TmdbTvSearchItem>,
 }
 

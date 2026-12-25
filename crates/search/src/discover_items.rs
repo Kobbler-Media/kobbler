@@ -17,6 +17,9 @@ pub struct DiscoverItem {
     pub title: String,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub year: Option<i32>,
+    /// `YYYY-MM-DD`; only New Releases knows it.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub release_date: Option<String>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub description: Option<String>,
     #[serde(skip_serializing_if = "Option::is_none")]
@@ -42,6 +45,7 @@ pub fn movie_to_discover_item(m: MovieResult) -> DiscoverItem {
         media_type: "movie".into(),
         title: m.title,
         year: m.year.map(|y| y as i32),
+        release_date: None,
         description: m.description,
         poster_url: m.poster_url,
         backdrop_url: m.backdrop_url,
@@ -60,6 +64,7 @@ pub fn tv_to_discover_item(s: TvShowResult) -> DiscoverItem {
         media_type: "tv".into(),
         title: s.title,
         year: s.year.map(|y| y as i32),
+        release_date: None,
         description: s.description,
         poster_url: s.poster_url,
         backdrop_url: s.backdrop_url,

@@ -5,6 +5,7 @@ use async_trait::async_trait;
 use kobbler_search::discover_items::{
     DISCOVER_PROVIDER, DiscoverItem, DiscoverSection, movie_to_discover_item, tv_to_discover_item,
 };
+use kobbler_search::new_releases;
 use serde_json::{Value, json};
 use sqlx::PgPool;
 use time::OffsetDateTime;
@@ -121,12 +122,30 @@ impl DiscoverSyncHandler {
             kobbler_metadata::video_metadata::tmdb::TmdbProvider::from_config(client, &config);
         let expires = OffsetDateTime::now_utc() + time::Duration::seconds(CACHE_TTL_SECS);
 
+        let region = self.config.discover_region().await;
+        match new_releases::row(&self.pool, &tmdb, &region).await {
+            Ok(items) => {
+                total += items.len();
+                let section = DiscoverSection {
+                    title: "New Releases".to_string(),
+                    section_key: new_releases::SECTION_KEY.to_string(),
+                    sort_order: 0,
+                    kids: false,
+                    items,
+                };
+                if let Err(e) = self.cache_section(&section, expires).await {
+                    errors.push(e);
+                }
+            }
+            Err(e) => errors.push(format!("TMDB new releases: {e}")),
+        }
+
         // Standard rows — TV first
         let standard_sections: Vec<(&str, &str, i32)> = vec![
-            ("trending_tv", "Trending TV Shows", 0),
-            ("popular_tv", "Popular TV Shows", 1),
-            ("trending_movies", "Trending Movies", 2),
-            ("popular_movies", "Popular Movies", 3),
+            ("trending_tv", "Trending TV Shows", 1),
+            ("popular_tv", "Popular TV Shows", 2),
+            ("trending_movies", "Trending Movies", 3),
+            ("popular_movies", "Popular Movies", 4),
         ];
 
         for (key, title, order) in &standard_sections {
