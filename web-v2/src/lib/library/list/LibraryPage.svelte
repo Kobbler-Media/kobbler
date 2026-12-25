@@ -69,6 +69,8 @@
 	let letters = $state.raw<string[]>([]);
 	let genres = $state.raw<Genre[]>([]);
 	let top = $state.raw<T | null>(null);
+	/** The view being loaded, so a second choice adds to the first instead of undoing it. */
+	let asked = $state.raw<ListState | null>(null);
 	let jumping = $state<string | null>(null);
 	let loadingAll = $state(false);
 	let restore: { scrollY?: number; place: Place | null } | null = null;
@@ -150,7 +152,13 @@
 	});
 
 	function change(next: ListState, opts: { typing?: boolean } = {}) {
-		void goto(link(spec.path, urlQuery(next, spec)), { reset: false, replace: !!opts.typing });
+		asked = next;
+		void goto(link(spec.path, urlQuery(next, spec)), {
+			reset: false,
+			replace: !!opts.typing
+		}).finally(() => {
+			if (asked === next) asked = null;
+		});
 	}
 
 	function refresh(force = false) {
@@ -235,7 +243,7 @@
 
 	<ListToolbar
 		{spec}
-		{view}
+		view={asked ?? view}
 		{genres}
 		total={list.total}
 		manage={auth.canManage}

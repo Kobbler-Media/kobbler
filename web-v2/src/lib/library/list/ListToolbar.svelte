@@ -223,7 +223,7 @@
 {#if sheet && phone.current}
 	<Modal title="Filter and sort" subtitle={counted} bottomSheet onClose={() => (sheet = false)}>
 		<div class="sheet">
-			{@render filterBox()}
+			{#if spec.searchable !== false}{@render filterBox()}{/if}
 			{@render controls()}
 		</div>
 		{#snippet footer()}
