@@ -120,8 +120,13 @@ fn a_worker_blocked_in_a_syscall_is_reported_with_the_call_and_the_file() {
             "{call}: {blocked}"
         );
 
-        let _unblock = std::fs::OpenOptions::new().write(true).open(&fifo);
-        std::io::Write::write_all(&mut _unblock.unwrap(), b"x").unwrap();
+        // Held open for reading too: the worker may close its end before the write.
+        let mut unblock = std::fs::OpenOptions::new()
+            .read(true)
+            .write(true)
+            .open(&fifo)
+            .unwrap();
+        std::io::Write::write_all(&mut unblock, b"x").unwrap();
         rt.shutdown_background();
     }
 }
