@@ -62,7 +62,8 @@ pub async fn add_source(
         iptv_providers::CreateProvider {
             name: format!("p-{}", Uuid::new_v4()),
             url: provider_url.to_string(),
-            username: Uuid::new_v4().to_string(),
+            // Digits of a status code, which must not be read out of an error's URL.
+            username: format!("458-{}", Uuid::new_v4()),
             password: "p".into(),
             preferred_format: Some("ts".into()),
             sync_interval_secs: None,

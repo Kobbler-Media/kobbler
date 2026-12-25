@@ -370,7 +370,13 @@ pub async fn reopen_direct(
 /// HTTP 458 is commonly returned by IPTV providers when max connections are exceeded.
 /// Other 4xx errors on stream URLs are also likely connection/auth issues, not source problems.
 pub fn is_connection_limit_error(error_msg: &str) -> bool {
-    let lower = error_msg.to_lowercase();
+    // The URL's port, account and stream number can hold any of these digits.
+    let lower = error_msg
+        .split_whitespace()
+        .filter(|word| !word.contains("://"))
+        .collect::<Vec<_>>()
+        .join(" ")
+        .to_lowercase();
     // HTTP 458 is the canonical "max connections exceeded" error from xtream providers
     if lower.contains("458") {
         return true;

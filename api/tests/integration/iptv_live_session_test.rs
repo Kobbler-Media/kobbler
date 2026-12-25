@@ -45,6 +45,18 @@ fn test_connection_limit_error_detection() {
         "Server returned 500 Internal Server Error"
     ));
     assert!(!is_connection_limit_error("timeout waiting for stream"));
+    for url in [
+        "http://provider.example.com:45800/live/user/pass/1.ts",
+        "http://provider.example.com/live/a429b/pass/1.ts",
+        "http://provider.example.com/live/user/pass/14037.ts",
+    ] {
+        for error in [
+            format!("recording failed: opening {url}: Server returned 404 Not Found"),
+            format!("HTTP status server error (503 Service Unavailable) for url ({url})"),
+        ] {
+            assert!(!is_connection_limit_error(&error), "{error}");
+        }
+    }
 }
 
 // =============================================================================
