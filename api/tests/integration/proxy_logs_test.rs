@@ -1,6 +1,29 @@
 use crate::common::*;
 use axum::http::StatusCode;
 use serde_json::Value;
+use std::time::Duration;
+
+/// A log is written when the request arrives and completed after its response has gone out.
+async fn completed_log(server: &TestServer) -> Value {
+    let read = async {
+        loop {
+            let resp: Value = server
+                .admin_client()
+                .get("/api/v1/admin/proxy-logs")
+                .await
+                .assert_ok()
+                .json();
+            let log = resp["logs"][0].clone();
+            if log["status"] == "complete" {
+                return log;
+            }
+            tokio::time::sleep(Duration::from_millis(20)).await;
+        }
+    };
+    tokio::time::timeout(Duration::from_secs(10), read)
+        .await
+        .expect("no proxy log completed")
+}
 
 /// Test that proxy logging can be disabled entirely.
 #[tokio::test]
@@ -71,26 +94,10 @@ async fn test_proxy_logging_enabled_creates_logs() {
         .await
         .assert_ok();
 
-    // Check proxy logs - should have at least one entry
-    let resp: Value = server
-        .admin_client()
-        .get("/api/v1/admin/proxy-logs")
-        .await
-        .assert_ok()
-        .json();
-    let logs = resp["logs"].as_array().expect("Expected logs array");
-
-    assert!(
-        !logs.is_empty(),
-        "Expected logs when proxy_logging_enabled=true"
-    );
-
-    // Verify the log has expected fields
-    let log = &logs[0];
+    let log = completed_log(&server).await;
     assert!(log["request_method"].is_string());
     assert!(log["request_path"].is_string());
     assert!(log["response_status"].is_number());
-    assert!(log["status"].is_string()); // 'complete', 'in_progress', or 'error'
 }
 
 /// Test that completed requests have status='complete'.
@@ -118,26 +125,8 @@ async fn test_completed_requests_have_complete_status() {
         .await
         .assert_ok();
 
-    // Give a moment for async logging to complete
-    tokio::time::sleep(tokio::time::Duration::from_millis(100)).await;
-
-    // Check that the log has status='complete'
-    let resp: Value = server
-        .admin_client()
-        .get("/api/v1/admin/proxy-logs")
-        .await
-        .assert_ok()
-        .json();
-    let logs = resp["logs"].as_array().expect("Expected logs array");
-
-    assert!(!logs.is_empty(), "Expected at least one log entry");
-
-    let log = &logs[0];
-    assert_eq!(
-        log["status"].as_str(),
-        Some("complete"),
-        "Expected status='complete' for finished request"
-    );
+    let log = completed_log(&server).await;
+    assert_eq!(log["status"], "complete");
 }
 
 /// Test that binary responses show placeholder when blob capture is disabled.
