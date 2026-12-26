@@ -1,11 +1,13 @@
 //! Blu-ray backups in the library: a disc image or a BDMV folder is one movie
 //! file, and its probe reads the titles, tracks and chapters off the disc.
 
-use crate::common::bluray::{NO_DISCDB, movie_file, probe, unpack_folder, unpack_image};
-use crate::common::server::TestServer;
+use crate::common::bluray::{
+    NO_DISCDB, movie_file, probe, probed_folder, probed_image, unpack_folder, unpack_image,
+};
+use crate::common::server::{TestServer, create_user_client};
 use kobbler_db::queue::worker::JobHandler;
 use kobbler_jobs::handlers::media_root_scan::MediaRootScanHandler;
-use serde_json::json;
+use serde_json::{Value, json};
 use std::sync::Arc;
 use std::sync::atomic::AtomicBool;
 use tokio::sync::Semaphore;
@@ -225,4 +227,56 @@ async fn probing_a_disc_image_reads_the_main_titles_tracks_and_chapters() {
     .await
     .unwrap();
     assert_eq!(chapters, vec![0.0, 5.0, 10.0, 15.0]);
+}
+
+async fn movie_of(server: &TestServer, file_id: Uuid) -> Uuid {
+    sqlx::query_scalar("SELECT movie_id FROM movie_files WHERE id = $1")
+        .bind(file_id)
+        .fetch_one(&server.pool)
+        .await
+        .unwrap()
+}
+
+/// A plain video beside the movie's disc, newer than it.
+async fn add_newer_video(server: &TestServer, movie_id: Uuid, available: bool) {
+    sqlx::query(
+        "INSERT INTO movie_files (id, movie_id, file_path, format, available, created_at) \
+         VALUES ($1, $2, $3, 'MKV', $4, now() + interval '1 day')",
+    )
+    .bind(Uuid::now_v7())
+    .bind(movie_id)
+    .bind(format!("/media/{movie_id}.mkv"))
+    .bind(available)
+    .execute(&server.pool)
+    .await
+    .unwrap();
+}
+
+#[tokio::test]
+async fn a_movie_says_whether_it_plays_from_a_disc_image() {
+    let server = TestServer::start_api_only().await;
+    let viewer = create_user_client(&server, "viewer@example.com", "viewer").await;
+
+    let (image, _) = probed_image(&server).await;
+    let (folder, _) = probed_folder(&server).await;
+    let (replaced, _) = probed_image(&server).await;
+    add_newer_video(&server, movie_of(&server, replaced).await, true).await;
+    let (kept, _) = probed_image(&server).await;
+    add_newer_video(&server, movie_of(&server, kept).await, false).await;
+    let unread = movie_file(&server, std::path::Path::new("/media/unread.iso")).await;
+
+    for (what, file_id, expected) in [
+        ("an image", image, true),
+        ("a folder, which goes out title by title", folder, false),
+        ("an image with a newer video", replaced, false),
+        ("an image whose newer video is gone", kept, true),
+        ("an image not read yet", unread, false),
+    ] {
+        let movie_id = movie_of(&server, file_id).await;
+        let resp = viewer
+            .get(&format!("/api/v1/admin/movies/{movie_id}"))
+            .await;
+        resp.assert_ok();
+        assert_eq!(resp.json::<Value>()["is_disc_image"], expected, "{what}");
+    }
 }

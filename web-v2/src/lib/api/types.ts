@@ -1235,6 +1235,8 @@ export type Movie = {
 	kids_allowed?: boolean;
 	runtime: number | null;
 	is_in_library: boolean;
+	/** Plays from a Blu-ray image. Detail responses only. */
+	is_disc_image?: boolean;
 	want_status: string;
 	watched?: boolean | null;
 	watch_position_seconds?: number | null;

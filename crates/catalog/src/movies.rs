@@ -37,6 +37,7 @@ use kobbler_db::repositories::{
     PaginationDirection, audio_tracks, external_subtitles, listed_lengths, media_roots,
     movie_files, movie_watch_states, movies, storage_usage, subtitle_tracks, wanted_attempts,
 };
+use kobbler_media::bluray;
 use kobbler_media::streaming::language::{Named, named};
 
 // =============================================================================
@@ -187,6 +188,8 @@ struct MovieDetailResponse {
     media_root_id: Option<Uuid>,
     alternate_titles: Vec<String>,
     is_in_library: bool,
+    /// What plays is a Blu-ray image, which a player that runs disc menus can open whole.
+    is_disc_image: bool,
     want_status: String,
     #[serde(skip_serializing_if = "Option::is_none")]
     watched: Option<bool>,
@@ -723,7 +726,8 @@ pub async fn get_movie(
         .ok_or_else(|| AppError::NotFound("Movie not found".into()))?;
 
     let region = state.runtime_config.discover_region().await;
-    let mut response = movie_detail_response(detail, &region);
+    let is_disc_image = plays_disc_image(&state, id).await?;
+    let mut response = movie_detail_response(detail, is_disc_image, &region);
 
     if let Ok(Some(ws)) = movie_watch_states::get(&state.pool, id, auth.user_id).await {
         response.watched = Some(ws.watched);
@@ -1232,7 +1236,8 @@ pub async fn refresh_metadata(
         .ok_or_else(|| AppError::Internal("Movie disappeared after update".into()))?;
 
     let region = state.runtime_config.discover_region().await;
-    Ok(Json(movie_detail_response(updated, &region)))
+    let is_disc_image = plays_disc_image(&state, id).await?;
+    Ok(Json(movie_detail_response(updated, is_disc_image, &region)))
 }
 
 // =============================================================================
@@ -1698,7 +1703,20 @@ pub async fn get_movie_tracks(
 // Helpers
 // =============================================================================
 
-fn movie_detail_response(detail: movies::MovieDetail, region: &str) -> MovieDetailResponse {
+async fn plays_disc_image(state: &AppState, id: Uuid) -> Result<bool, AppError> {
+    let file = movie_files::get_preferred_available(&state.pool, id)
+        .await
+        .map_err(|e| AppError::Internal(format!("Failed to get movie file: {e}")))?;
+    Ok(file.is_some_and(|f| {
+        f.disc_playlist.is_some() && bluray::is_image(std::path::Path::new(&f.file_path))
+    }))
+}
+
+fn movie_detail_response(
+    detail: movies::MovieDetail,
+    is_disc_image: bool,
+    region: &str,
+) -> MovieDetailResponse {
     let base = "/api/v1/admin/movies/";
     let poster_url = endpoint_url(&detail.images, "poster", base, detail.id, "/poster");
     let backdrop_url = endpoint_url(&detail.images, "backdrop", base, detail.id, "/backdrop");
@@ -1730,6 +1748,7 @@ fn movie_detail_response(detail: movies::MovieDetail, region: &str) -> MovieDeta
         media_root_id: detail.media_root_id,
         alternate_titles: detail.alternate_titles,
         is_in_library: detail.is_in_library,
+        is_disc_image,
         want_status: detail.want_status,
         watched: None,
         watch_position_seconds: None,
