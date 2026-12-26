@@ -97,6 +97,7 @@ pub mod media_fingerprints;
 pub mod media_root_dir_mtimes;
 pub mod media_root_files;
 pub mod media_root_inbox;
+pub mod media_root_returned;
 pub mod media_roots;
 pub mod metadata_cache;
 pub mod metadata_providers;

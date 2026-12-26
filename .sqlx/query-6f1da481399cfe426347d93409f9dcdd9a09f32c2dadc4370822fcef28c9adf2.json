@@ -1,0 +1,14 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "UPDATE movie_files f SET available = TRUE\n         FROM media_root_files m\n         WHERE m.file_path = f.file_path AND m.media_root_id = $1\n           AND m.available AND NOT f.available",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Uuid"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "6f1da481399cfe426347d93409f9dcdd9a09f32c2dadc4370822fcef28c9adf2"
+}

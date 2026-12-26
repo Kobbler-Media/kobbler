@@ -106,6 +106,20 @@ pub async fn resync(
     Ok(())
 }
 
+pub async fn on_file_returned(
+    pool: &PgPool,
+    publisher: &Publisher,
+    episode: Uuid,
+) -> kobbler_db::repositories::Result<()> {
+    if let Some(row) = tv_episodes::get(pool, episode).await?
+        && is_active(&row.want_status)
+    {
+        tv_episodes::set_want_status_batch(pool, &[episode], "none").await?;
+        resync(pool, publisher, &[episode]).await?;
+    }
+    Ok(())
+}
+
 pub async fn drop_patterns(publisher: &Publisher, sources: Vec<Uuid>) {
     for source in sources {
         want_sync::drop_pattern(publisher, source.to_string()).await;

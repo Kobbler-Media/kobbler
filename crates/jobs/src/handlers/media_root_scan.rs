@@ -5,6 +5,8 @@
 //! Enqueues `media_root_interpret` for newly discovered files.
 
 use async_trait::async_trait;
+use kobbler_acquire::media_root_resolve::ResolveContext;
+use kobbler_acquire::media_root_returned;
 use kobbler_app::ingest::kobload::parse_subtitle_filename_hints;
 use kobbler_db::queue::worker::JobHandler;
 use kobbler_db::queue::{JobContext, JobError, JobResult};
@@ -235,6 +237,12 @@ impl JobHandler for MediaRootScanHandler {
         // Partial scans (batch limit hit) keep the "scanning" state so the
         // re-enqueued job continues.
         if walk.scan_complete {
+            let ctx = ResolveContext {
+                pool: &self.pool,
+                nats: &self.nats,
+                search: self.search.as_ref(),
+            };
+            media_root_returned::relink(&ctx, &root).await?;
             media_roots::set_scan_completed(&self.pool, root.id).await?;
 
             // Signal that at least one full scan has completed this boot,

@@ -12,6 +12,7 @@ pub mod kobload_bridge;
 pub mod kobo;
 pub mod media_root_disk;
 pub mod media_root_resolve;
+pub mod media_root_returned;
 mod media_root_sport;
 pub mod notifications;
 pub mod plex_sync;

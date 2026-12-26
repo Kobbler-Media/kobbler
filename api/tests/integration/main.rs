@@ -214,6 +214,7 @@ mod recommendations_test;
 mod regrab_additional_copy_test;
 mod release_key_test;
 mod resolve_media_test;
+mod returned_file_test;
 mod route_roles_test;
 mod search_backend_test;
 mod search_facets_test;

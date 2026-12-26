@@ -1077,7 +1077,7 @@ pub async fn delete_movie_file(
     kobbler_acquire::wanted::movie_sync::on_file_removed(
         &state.pool,
         state.nats.publisher(),
-        file.movie_id,
+        &file,
     )
     .await
     .map_err(|e| AppError::Internal(format!("Failed to update the movie's want: {e}")))?;

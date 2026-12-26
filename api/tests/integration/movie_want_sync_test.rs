@@ -302,6 +302,33 @@ async fn deleting_one_of_two_files_changes_nothing() {
     assert!(dropped_since(&server, tip, &[id]).await.is_empty());
 }
 
+/// The upgrade watch belongs to the file Kobload delivered, not to one the person added.
+#[tokio::test]
+async fn deleting_the_download_beside_another_file_ends_its_upgrade_watch() {
+    let (server, _kobload) = rig().await;
+    for (other_is_download, status, dropped) in [(false, "none", 1), (true, "imported", 0)] {
+        let id = movie(&server, "imported", false).await;
+        let kept = add_file(&server, id).await;
+        let download = add_file(&server, id).await;
+        let downloads = if other_is_download {
+            vec![kept, download]
+        } else {
+            vec![download]
+        };
+        sqlx::query("UPDATE movie_files SET source_type = 'kobload' WHERE id = ANY($1)")
+            .bind(&downloads)
+            .execute(&server.pool)
+            .await
+            .unwrap();
+        let tip = stream_tip(&server).await;
+
+        delete_file(&server, id, download).await;
+
+        assert_eq!(want_status(&server, id).await, status);
+        assert_eq!(dropped_since(&server, tip, &[id]).await.len(), dropped);
+    }
+}
+
 #[tokio::test]
 async fn unwanting_a_film_drops_its_pattern() {
     let (server, _kobload) = rig().await;

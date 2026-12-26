@@ -428,20 +428,6 @@ where
     Ok(row)
 }
 
-/// Count files for a movie.
-pub async fn count_by_movie<'e, E>(exec: E, movie_id: Uuid) -> Result<i64>
-where
-    E: Executor<'e, Database = Postgres>,
-{
-    let count: i64 = sqlx::query_scalar!(
-        r#"SELECT COUNT(*) AS "count!" FROM movie_files WHERE movie_id = $1"#,
-        movie_id,
-    )
-    .fetch_one(exec)
-    .await?;
-    Ok(count)
-}
-
 /// Move a movie file to a different movie.
 pub async fn move_to_movie<'e, E>(exec: E, file_id: Uuid, new_movie_id: Uuid) -> Result<bool>
 where

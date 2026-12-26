@@ -1,0 +1,28 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT m.id FROM media_root_files m\n         WHERE m.media_root_id = $1 AND m.match_status = 'added' AND m.available\n           AND ((m.entity_type = 'movie'\n                 AND EXISTS (SELECT 1 FROM movies t WHERE t.id = m.entity_id)\n                 AND NOT EXISTS (SELECT 1 FROM movie_files f WHERE f.file_path = m.file_path))\n             OR (m.entity_type = 'tv_episode'\n                 AND EXISTS (SELECT 1 FROM tv_episodes t WHERE t.id = m.entity_id)\n                 AND NOT EXISTS (SELECT 1 FROM tv_episode_files f WHERE f.file_path = m.file_path)))",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "id",
+        "type_info": "Uuid",
+        "origin": {
+          "Table": {
+            "table": "media_root_files",
+            "name": "id"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Uuid"
+      ]
+    },
+    "nullable": [
+      false
+    ]
+  },
+  "hash": "551315693c3932bff9e58ac91559294c9e779a8e510dc73b3a2732108404bbc7"
+}

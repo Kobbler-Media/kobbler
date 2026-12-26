@@ -287,7 +287,10 @@ async fn regrab_adds_a_second_movie_file_and_the_new_one_plays() {
         "a regrab deletes nothing, got {replaced:?}"
     );
     assert_eq!(
-        movie_files::count_by_movie(pool, movie_id).await.unwrap(),
+        movie_files::list_by_movie(pool, movie_id)
+            .await
+            .unwrap()
+            .len(),
         2,
         "the old movie file must still be there"
     );
@@ -317,7 +320,10 @@ async fn default_movie_link_still_replaces() {
 
     assert_eq!(replaced.len(), 1);
     assert_eq!(
-        movie_files::count_by_movie(pool, movie_id).await.unwrap(),
+        movie_files::list_by_movie(pool, movie_id)
+            .await
+            .unwrap()
+            .len(),
         1
     );
     assert!(movie_files::get(pool, old_file).await.unwrap().is_none());
