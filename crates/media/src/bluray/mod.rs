@@ -11,7 +11,7 @@ mod probe;
 pub mod thediscdb;
 mod udf;
 
-pub use disc::{Disc, DiscError, DiscScan, folder_of, is_disc};
+pub use disc::{Disc, DiscError, DiscScan, folder_of, is_disc, is_image};
 pub use probe::{enrich, probe_playlist};
 
 /// The disc title a playback session plays.

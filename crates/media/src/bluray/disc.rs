@@ -53,6 +53,11 @@ pub fn is_disc(path: &Path) -> bool {
     if path.is_dir() {
         return path.join("BDMV").join("index.bdmv").is_file();
     }
+    is_image(path)
+}
+
+/// By its name alone, so a file that is not mounted can be asked about.
+pub fn is_image(path: &Path) -> bool {
     path.extension()
         .is_some_and(|e| e.eq_ignore_ascii_case("iso"))
 }
