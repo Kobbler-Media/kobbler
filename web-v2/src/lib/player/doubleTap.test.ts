@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { isPauseTap, isSeekTap, tapZone, type Tap } from './doubleTap.js';
+import { isSeekTap, tapAction, tapZone, type Tap, type TapAction } from './doubleTap.js';
 
 describe('tapZone', () => {
 	it.each([
@@ -25,8 +25,27 @@ describe('isSeekTap', () => {
 	});
 });
 
-it('pauses on two quick taps in the middle, and nowhere else', () => {
-	expect(isPauseTap({ zone: 'center', at: 0 }, { zone: 'center', at: 200 })).toBe(true);
-	expect(isPauseTap({ zone: 'center', at: 0 }, { zone: 'center', at: 400 })).toBe(false);
-	expect(isPauseTap({ zone: 'back', at: 0 }, { zone: 'back', at: 200 })).toBe(false);
+describe('tapAction', () => {
+	const tap = (zone: Tap['zone'], at: number): Tap => ({ zone, at });
+	const clear = { playing: true, controls: false, canSeek: true };
+	it.each<[string, Tap | null, Tap, Partial<typeof clear>, TapAction]>([
+		['the middle pauses', null, tap('center', 0), {}, 'toggle'],
+		[
+			'the middle pauses with the controls up',
+			null,
+			tap('center', 0),
+			{ controls: true },
+			'toggle'
+		],
+		['the middle plays', null, tap('center', 0), { playing: false }, 'toggle'],
+		['a side plays when paused', null, tap('back', 0), { playing: false }, 'toggle'],
+		['a side shows the controls', null, tap('forward', 0), {}, 'show'],
+		['a side hides the controls', null, tap('forward', 0), { controls: true }, 'hide'],
+		['a double tap in the middle counts once', tap('center', 0), tap('center', 200), {}, 'nothing'],
+		['a later tap in the middle counts', tap('center', 0), tap('center', 400), {}, 'toggle'],
+		['a double tap on a side seeks', tap('back', 0), tap('back', 200), { playing: false }, 'seek'],
+		['nothing to seek in', tap('back', 0), tap('back', 200), { canSeek: false }, 'show']
+	])('%s', (_name, prev, next, state, want) => {
+		expect(tapAction(prev, next, { ...clear, ...state })).toBe(want);
+	});
 });

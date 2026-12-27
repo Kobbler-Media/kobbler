@@ -40,7 +40,7 @@ async function wake(page: Page) {
 	await expect(async () => {
 		if (await page.locator('.player.picture').count()) {
 			const { width, height } = page.viewportSize()!;
-			await page.touchscreen.tap(width * 0.4, height * 0.35);
+			await page.touchscreen.tap(width * 0.2, height * 0.35);
 		}
 		await pause.tap({ timeout: 1000 });
 	}).toPass({ timeout: 20_000 });

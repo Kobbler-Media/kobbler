@@ -6,7 +6,7 @@
 	import Sun from '@lucide/svelte/icons/sun';
 	import Volume2 from '@lucide/svelte/icons/volume-2';
 	import { onDestroy, onMount } from 'svelte';
-	import { isPauseTap, isSeekTap, tapZone, type Tap, type TapZone } from '../doubleTap.js';
+	import { tapAction, tapZone, type Tap, type TapZone } from '../doubleTap.js';
 	import {
 		CHANNEL_SWIPE,
 		dragged,
@@ -22,8 +22,10 @@
 	import { useLayout } from './layout.svelte.js';
 	import Thumb from './Thumb.svelte';
 
-	/** The picture itself. A click plays and pauses; a finger shows the controls, and drags. */
+	/** The picture itself. A click plays and pauses; so does a finger in the middle, which
+	 *  also drags. */
 	let {
+		playing,
 		controls,
 		canSeek,
 		slide,
@@ -34,6 +36,7 @@
 		onchannel,
 		onpress
 	}: {
+		playing: boolean;
 		controls: boolean;
 		canSeek: boolean;
 		/** Set where dragging sideways moves through the video. */
@@ -68,7 +71,7 @@
 	let meterTimer: ReturnType<typeof setTimeout> | undefined;
 	let hintTimer: ReturnType<typeof setTimeout> | undefined;
 
-	let lastTap: (Tap & { shown: boolean }) | null = null;
+	let lastTap: (Tap & { shown: boolean; toggled: boolean }) | null = null;
 	let burst = $state<{ zone: TapZone; seconds: number } | null>(null);
 	let burstTimer: ReturnType<typeof setTimeout> | undefined;
 
@@ -137,18 +140,18 @@
 		tap(tapZone(e.offsetX, layout.width), e.timeStamp);
 	}
 
-	/** Acts at once and takes it back when a second tap turns the pair into something else, so one
-	 *  tap never waits. */
+	/** Acts at once and takes it back when a second tap turns the pair into a seek, so one tap
+	 *  never waits. */
 	function tap(zone: TapZone, at: number) {
 		const prev = lastTap;
-		const next = { zone, at };
-		if (isPauseTap(prev, next)) {
+		const action = tapAction(prev, { zone, at }, { playing, controls, canSeek });
+		if (action === 'nothing') {
 			lastTap = null;
-			oncontrols(prev!.shown);
-			return ontoggle();
+			return;
 		}
-		if (canSeek && isSeekTap(prev, next)) {
-			lastTap = { ...next, shown: prev!.shown };
+		if (action === 'seek') {
+			lastTap = { zone, at, shown: prev!.shown, toggled: false };
+			if (prev!.toggled) ontoggle();
 			oncontrols(prev!.shown);
 			onseekby(zone === 'back' ? -10 : 10);
 			burst = { zone, seconds: (burst?.zone === zone ? burst.seconds : 0) + 10 };
@@ -156,8 +159,9 @@
 			burstTimer = setTimeout(() => (burst = null), 700);
 			return;
 		}
-		lastTap = { ...next, shown: controls };
-		oncontrols(!controls);
+		lastTap = { zone, at, shown: controls, toggled: action === 'toggle' };
+		if (action === 'toggle') ontoggle();
+		oncontrols(action !== 'hide');
 	}
 
 	function cancel() {

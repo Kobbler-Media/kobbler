@@ -7,15 +7,12 @@
 <script lang="ts">
 	import { MediaQuery } from 'svelte/reactivity';
 	import type { Snippet } from 'svelte';
-	import type { LivetvTint } from '#lib/api/types.js';
-	import { tintVars } from '#lib/livetv/tint.js';
 	import type { PlayerLayout } from './layout.svelte.js';
 
-	/** The whole player: always dark, tinted by what is playing. */
+	/** The whole player: always dark. */
 	let {
 		layout,
 		label,
-		tint,
 		scene,
 		picture,
 		children,
@@ -23,7 +20,6 @@
 	}: {
 		layout: PlayerLayout;
 		label: string;
-		tint: LivetvTint | null;
 		scene: Scene;
 		picture: Snippet;
 		children: Snippet;
@@ -40,7 +36,6 @@
 <div
 	class={['player', scene, { phone: layout.phone, upright: layout.upright }]}
 	data-theme="dark"
-	style={tintVars(tint)}
 	style:--side="{layout.side}px"
 	bind:this={layout.root}
 	bind:clientWidth={layout.width}
@@ -58,7 +53,6 @@
 	.player {
 		--left: max(var(--side), env(safe-area-inset-left));
 		--right: max(var(--side), env(safe-area-inset-right));
-		--deep: hsl(var(--h) var(--s) 6%);
 		position: fixed;
 		inset: 0;
 		overflow: hidden;
@@ -101,11 +95,12 @@
 		inset: 0;
 		z-index: 1;
 		background:
-			linear-gradient(rgb(0 0 0 / 0.67), transparent 22%),
+			linear-gradient(rgb(0 0 0 / 0.55), rgb(0 0 0 / 0.18) 13%, transparent 24%),
 			linear-gradient(
-				transparent 48%,
-				hsl(var(--h) var(--s) 7% / 0.76) 72%,
-				hsl(var(--h) var(--s) 6% / 0.94) 90%
+				transparent 46%,
+				rgb(0 0 0 / 0.2) 60%,
+				rgb(0 0 0 / 0.58) 76%,
+				rgb(0 0 0 / 0.8)
 			);
 		pointer-events: none;
 	}
@@ -118,47 +113,36 @@
 	}
 	.phone .shade {
 		background:
-			linear-gradient(rgb(0 0 0 / 0.73), transparent 30%),
+			linear-gradient(rgb(0 0 0 / 0.6), rgb(0 0 0 / 0.22) 18%, transparent 32%),
 			linear-gradient(
-				transparent 52%,
-				hsl(var(--h) var(--s) 7% / 0.75) 76%,
-				hsl(var(--h) var(--s) 6% / 0.93) 94%
+				transparent 46%,
+				rgb(0 0 0 / 0.2) 61%,
+				rgb(0 0 0 / 0.58) 78%,
+				rgb(0 0 0 / 0.8)
 			);
 	}
 	.list .shade {
-		background: linear-gradient(
-			transparent 24%,
-			hsl(var(--h) var(--s) 7% / 0.82) 56%,
-			hsl(var(--h) var(--s) 6% / 0.96) 84%
-		);
+		background: linear-gradient(transparent 20%, rgb(0 0 0 / 0.65) 54%, rgb(0 0 0 / 0.86) 84%);
 	}
 	.menu .shade {
 		background:
-			linear-gradient(rgb(0 0 0 / 0.73), transparent 30%),
-			linear-gradient(
-				transparent 34%,
-				hsl(var(--h) var(--s) 7% / 0.8) 62%,
-				hsl(var(--h) var(--s) 6% / 0.97) 86%
-			);
+			linear-gradient(rgb(0 0 0 / 0.6), rgb(0 0 0 / 0.22) 18%, transparent 32%),
+			linear-gradient(transparent 28%, rgb(0 0 0 / 0.58) 62%, rgb(0 0 0 / 0.82) 86%);
 	}
 	.peek .shade {
-		background: linear-gradient(90deg, hsl(var(--h) var(--s) 7% / 0.92) 22%, transparent 62%);
+		background: linear-gradient(90deg, rgb(0 0 0 / 0.92) 22%, transparent 62%);
 	}
 	.upright.peek .shade {
-		background: hsl(var(--h) var(--s) 7% / 0.8);
+		background: rgb(0 0 0 / 0.8);
 	}
 	.starting .shade {
-		background: linear-gradient(
-			90deg,
-			hsl(var(--h) var(--s) 7% / 0.86),
-			hsl(var(--h) var(--s) 7% / 0.25)
-		);
+		background: linear-gradient(90deg, rgb(0 0 0 / 0.86), rgb(0 0 0 / 0.25));
 	}
 	.changing .shade {
-		background: linear-gradient(transparent 55%, hsl(var(--h) var(--s) 7% / 0.9) 82%);
+		background: linear-gradient(transparent 55%, rgb(0 0 0 / 0.9) 82%);
 	}
 	.failed .shade {
-		background: hsl(var(--h) var(--s) 7% / 0.8);
+		background: rgb(0 0 0 / 0.8);
 	}
 	@media (prefers-reduced-motion: reduce) {
 		.shade {

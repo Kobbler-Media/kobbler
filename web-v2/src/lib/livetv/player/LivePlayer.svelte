@@ -529,15 +529,9 @@
 	/>
 {/snippet}
 
-<Frame
-	{layout}
-	label="Live TV player"
-	tint={(surf.target ?? row).show?.tint ?? null}
-	{scene}
-	{picture}
-	onstir={() => idle?.poke()}
->
+<Frame {layout} label="Live TV player" {scene} {picture} onstir={() => idle?.poke()}>
 	<Surface
+		playing={feed.playing || !ready}
 		{controls}
 		canSeek={at !== null}
 		slide={null}

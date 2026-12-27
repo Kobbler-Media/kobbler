@@ -663,15 +663,9 @@
 	/>
 {/snippet}
 
-<Frame
-	{layout}
-	label="{meta.title} player"
-	tint={null}
-	{scene}
-	{picture}
-	onstir={() => idle?.poke()}
->
+<Frame {layout} label="{meta.title} player" {scene} {picture} onstir={() => idle?.poke()}>
 	<Surface
+		playing={engine.playing || starting}
 		controls={showing}
 		canSeek
 		slide={{ position, duration, thumbAt: (t) => thumbs.at(t), seek: (t) => void engine.seek(t) }}
