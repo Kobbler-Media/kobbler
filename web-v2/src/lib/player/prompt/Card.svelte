@@ -115,6 +115,9 @@
 		color: #1b1812;
 	}
 	.left {
+		/* Room for two digits, so the words hold still as the count reaches 9. */
+		min-width: 2ch;
+		text-align: left;
 		font-variant-numeric: tabular-nums;
 		opacity: 0.7;
 	}
