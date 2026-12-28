@@ -218,6 +218,30 @@ async fn filters_reach_tmdb() {
 }
 
 #[tokio::test]
+async fn all_time_reaches_past_the_first_films() {
+    let (server, tmdb) = server_with_tmdb().await;
+    mount(
+        &tmdb,
+        "movie",
+        1,
+        1,
+        vec![movie(1, 1, 6.0), movie(2, 40_000, 9.0)],
+    )
+    .await;
+    mount(&tmdb, "tv", 1, 1, vec![show(3, 20_000, 8.0)]).await;
+    let client = server.admin_client();
+
+    for (days, expected) in [
+        (55_000, vec!["Movie 1", "Show 3", "Movie 2"]),
+        (i64::MAX, vec!["Movie 1", "Show 3", "Movie 2"]),
+        (365, vec!["Movie 1"]),
+    ] {
+        let body = list(&client, &format!("days={days}")).await;
+        assert_eq!(titles(&body), expected, "{days} days");
+    }
+}
+
+#[tokio::test]
 async fn who_may_ask_and_what_is_refused() {
     let (server, tmdb) = server_with_tmdb().await;
     mount(&tmdb, "movie", 1, 1, vec![movie(1, 1, 6.0)]).await;

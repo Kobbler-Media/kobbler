@@ -16,7 +16,8 @@ use serde_json::json;
 const DEFAULT_LIMIT: usize = 40;
 const MAX_LIMIT: usize = 60;
 const DEFAULT_DAYS: i64 = 90;
-const MAX_DAYS: i64 = 365;
+/// Further back than film goes, which is how a client asks for all time.
+const MAX_DAYS: i64 = 55_000;
 /// Under this a score means little, and most of what TMDB lists is nothing anyone has heard of.
 const DEFAULT_MIN_VOTES: u32 = 10;
 
