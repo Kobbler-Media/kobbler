@@ -602,14 +602,12 @@ def seed_tv_shows(db_container, rng, count):
         # Show monitoring distribution: ~40% all, ~20% new, ~40% not monitored
         roll = rng.random()
         if roll < 0.40:
-            is_monitored = True
             auto_want_mode = "all"
         elif roll < 0.60:
-            is_monitored = True
             auto_want_mode = "new_only"
         else:
-            is_monitored = False
             auto_want_mode = "none"
+        is_monitored = auto_want_mode != "none"
 
         genres_sql = "ARRAY[" + ",".join(f"'{g}'" for g in show["genres"]) + "]::text[]"
         identifiers_json = json.dumps(show["identifiers"]).replace("'", "''")
@@ -632,14 +630,14 @@ def seed_tv_shows(db_container, rng, count):
 
         statements.append(f"""INSERT INTO tv_shows (id, title, sort_title, year, status, description, genres,
             rating, rating_count, content_rating, network, identifiers,
-            is_monitored, auto_want_mode, total_episode_count, first_aired,
+            auto_want_mode, total_episode_count, first_aired,
             created_at, updated_at)
         VALUES (
             '{show_id}', '{title_sql}', '{sort_title_sql}', {show['year']},
             '{db_status}', '{desc_sql}', {genres_sql},
             {show['rating']}, {show['rating_count']}, '{show.get("content_rating", "TV-14")}',
             {network_val}, '{identifiers_json}'::jsonb,
-            {str(is_monitored).upper()}, '{auto_want_mode}', {total_ep_count},
+            '{auto_want_mode}', {total_ep_count},
             {first_aired},
             NOW(), NOW()
         ) ON CONFLICT DO NOTHING;""")
@@ -654,11 +652,11 @@ def seed_tv_shows(db_container, rng, count):
             is_latest = (season_num == num_seasons)
 
             statements.append(f"""INSERT INTO tv_seasons (id, show_id, season_identifier, season_sort_order,
-                title, episode_count, is_monitored, is_special, created_at)
+                title, episode_count, is_special, created_at)
             VALUES (
                 '{season_id}', '{show_id}', '{season_num}', {season_num},
                 'Season {season_num}', {season_info["episode_count"]},
-                {str(is_monitored).upper()}, FALSE, NOW()
+                FALSE, NOW()
             ) ON CONFLICT DO NOTHING;""")
 
             for ep_num in range(1, season_info["episode_count"] + 1):
@@ -1310,9 +1308,9 @@ def seed_monitored_authors(base, admin_token, rng, author_ids):
         try:
             request_json(
                 "PUT",
-                f"{base}/api/v1/library/authors/{author_id}/monitoring",
+                f"{base}/api/v1/library/authors/{author_id}/auto-want",
                 admin_token,
-                {"is_monitored": True, "auto_want_mode": mode}
+                {"auto_want_mode": mode}
             )
             count += 1
         except Exception as e:
@@ -1336,9 +1334,9 @@ def seed_monitored_series(base, admin_token, rng, series_ids):
         try:
             request_json(
                 "PUT",
-                f"{base}/api/v1/library/series/{series_id}/monitoring",
+                f"{base}/api/v1/library/series/{series_id}/auto-want",
                 admin_token,
-                {"is_monitored": True, "auto_want_mode": mode}
+                {"auto_want_mode": mode}
             )
             count += 1
         except Exception as e:
@@ -1665,12 +1663,11 @@ def seed_people_and_credits(db_container, rng, movie_results, tv_show_count):
 
     if statements:
         execute_sql_batch(db_container, statements)
-    movie_credit_count = len(statements)
 
     # Assign cast and crew to TV shows — need show IDs from DB
     tv_ids_raw = execute_sql(db_container, "SELECT id FROM tv_shows;")
     if not tv_ids_raw:
-        return movie_credit_count
+        return {"count": len(people), "people": people}
 
     tv_ids = [line.strip() for line in tv_ids_raw.strip().split("\n") if line.strip()]
 
