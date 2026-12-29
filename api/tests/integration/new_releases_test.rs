@@ -242,6 +242,55 @@ async fn all_time_reaches_past_the_first_films() {
 }
 
 #[tokio::test]
+async fn all_time_leaves_out_reissues_of_the_last_year_and_reads_on_into_older_films() {
+    let (server, tmdb) = server_with_tmdb().await;
+    let answer = |results: Vec<Value>| {
+        ResponseTemplate::new(200).set_body_json(json!({ "total_pages": 1, "results": results }))
+    };
+    let reissue = movie(9, 0, 7.0);
+    Mock::given(path("/discover/movie"))
+        .and(query_param("primary_release_date.gte", day(730)))
+        .respond_with(answer(vec![movie(1, 1, 6.0), movie(2, 300, 6.0)]))
+        .mount(&tmdb)
+        .await;
+    Mock::given(path("/discover/movie"))
+        .respond_with(answer(vec![
+            reissue,
+            movie(1, 1, 6.0),
+            movie(2, 300, 6.0),
+            movie(3, 366, 6.0),
+            movie(4, 9000, 6.0),
+        ]))
+        .with_priority(10)
+        .mount(&tmdb)
+        .await;
+    mount(&tmdb, "tv", 1, 1, vec![show(5, 400, 8.0)]).await;
+    let client = server.admin_client();
+
+    for limit in [1, 2, 40] {
+        let mut seen = Vec::new();
+        let mut cursor = String::new();
+        loop {
+            let body = list(
+                &client,
+                &format!("days=55000&limit={limit}&cursor={cursor}"),
+            )
+            .await;
+            seen.extend(titles(&body));
+            match body["next_cursor"].as_str() {
+                Some(next) => cursor = next.to_string(),
+                None => break,
+            }
+        }
+        assert_eq!(
+            seen,
+            ["Movie 1", "Movie 2", "Movie 3", "Show 5", "Movie 4"],
+            "{limit} at a time"
+        );
+    }
+}
+
+#[tokio::test]
 async fn who_may_ask_and_what_is_refused() {
     let (server, tmdb) = server_with_tmdb().await;
     mount(&tmdb, "movie", 1, 1, vec![movie(1, 1, 6.0)]).await;

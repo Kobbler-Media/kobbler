@@ -11,7 +11,7 @@ use serde::{Deserialize, Serialize};
 use serde_json::json;
 use sqlx::PgPool;
 use std::cmp::Ordering;
-use time::{Date, Duration, OffsetDateTime};
+use time::{Duration, OffsetDateTime};
 use tracing::warn;
 
 use crate::discover_items::{DiscoverItem, movie_to_discover_item, tv_to_discover_item};
@@ -19,6 +19,11 @@ use crate::discover_items::{DiscoverItem, movie_to_discover_item, tv_to_discover
 pub const SECTION_KEY: &str = "new_releases";
 const CACHE_PROVIDER: &str = "new_releases";
 const CACHE_TTL: Duration = Duration::hours(6);
+
+/// How many titles TMDB lets one list reach.
+const LIST_LEN: usize = LAST_PAGE as usize * PAGE_SIZE;
+/// The longest stretch over which a film's premiere still tells a reissue from a new release.
+const RECENT: Duration = Duration::days(365);
 
 const ROW_LEN: usize = 20;
 const ROW_DAYS: i64 = 90;
@@ -139,11 +144,13 @@ pub async fn list(
             ..query.clone()
         }),
     };
-    let movies = in_genre(|g| g.movie).filter(|_| filter.movies);
-    let shows = in_genre(|g| g.tv).filter(|_| filter.shows);
+    let movies = in_genre(|g| g.movie)
+        .filter(|_| filter.movies)
+        .map_or(vec![], recent_first);
+    let shows = Vec::from_iter(in_genre(|g| g.tv).filter(|_| filter.shows));
     let source = Source { pool, tmdb };
-    let mut movies = Feed::new(&source, Kind::Movie, movies.as_ref(), from.movies);
-    let mut shows = Feed::new(&source, Kind::Show, shows.as_ref(), from.shows);
+    let mut movies = Feed::new(&source, Kind::Movie, &movies, from.movies);
+    let mut shows = Feed::new(&source, Kind::Show, &shows, from.shows);
 
     let items = deal(&mut movies, &mut shows, limit, |dealt, movie, show| {
         match filter.order {
@@ -164,6 +171,26 @@ pub async fn list(
     })
 }
 
+/// Splits a long newest-first list so that its first year leaves out reissues as a short one does.
+/// Other orders can't be read in stretches.
+fn recent_first(query: ReleaseQuery) -> Vec<ReleaseQuery> {
+    let recent = query.until - RECENT;
+    if query.order != ReleaseOrder::Newest || query.since >= recent {
+        return vec![query];
+    }
+    let older = ReleaseQuery {
+        until: recent - Duration::days(1),
+        ..query.clone()
+    };
+    vec![
+        ReleaseQuery {
+            since: recent,
+            ..query
+        },
+        older,
+    ]
+}
+
 /// The row on Home: the newest films and the newest shows by turns.
 pub async fn row(
     pool: &PgPool,
@@ -182,9 +209,9 @@ pub async fn row(
         service_id: None,
     };
     let source = Source { pool, tmdb };
-    let (movies, shows) = (query(ROW_MOVIE_VOTES), query(ROW_TV_VOTES));
-    let mut movies = Feed::new(&source, Kind::Movie, Some(&movies), Some(0));
-    let mut shows = Feed::new(&source, Kind::Show, Some(&shows), Some(0));
+    let (movies, shows) = ([query(ROW_MOVIE_VOTES)], [query(ROW_TV_VOTES)]);
+    let mut movies = Feed::new(&source, Kind::Movie, &movies, Some(0));
+    let mut shows = Feed::new(&source, Kind::Show, &shows, Some(0));
     deal(&mut movies, &mut shows, ROW_LEN, |dealt, _, _| {
         dealt % 2 == 0
     })
@@ -224,13 +251,17 @@ enum Kind {
     Show,
 }
 
-/// One TMDB list, read a title at a time.
-struct Feed<'a> {
-    source: &'a Source<'a>,
-    kind: Kind,
+struct Stretch {
     path: String,
     since: String,
     until: String,
+}
+
+/// TMDB lists read one after another, a title at a time. Each takes up `LIST_LEN` offsets.
+struct Feed<'a> {
+    source: &'a Source<'a>,
+    kind: Kind,
+    stretches: Vec<Stretch>,
     offset: Option<usize>,
     page: Option<(usize, CachedPage)>,
 }
@@ -239,21 +270,25 @@ impl<'a> Feed<'a> {
     fn new(
         source: &'a Source<'a>,
         kind: Kind,
-        query: Option<&ReleaseQuery>,
+        queries: &[ReleaseQuery],
         offset: Option<usize>,
     ) -> Self {
-        let date =
-            |of: fn(&ReleaseQuery) -> Date| query.map_or(String::new(), |q| of(q).to_string());
+        let stretches = queries
+            .iter()
+            .map(|q| Stretch {
+                path: match kind {
+                    Kind::Movie => q.movie_path(),
+                    Kind::Show => q.tv_path(),
+                },
+                since: q.since.to_string(),
+                until: q.until.to_string(),
+            })
+            .collect();
         Self {
             source,
             kind,
-            path: query.map_or(String::new(), |q| match kind {
-                Kind::Movie => q.movie_path(),
-                Kind::Show => q.tv_path(),
-            }),
-            since: date(|q| q.since),
-            until: date(|q| q.until),
-            offset: offset.filter(|_| query.is_some()),
+            stretches,
+            offset,
             page: None,
         }
     }
@@ -262,23 +297,28 @@ impl<'a> Feed<'a> {
     /// disc or reissue, and then gives the date it first came out.
     async fn advance(&mut self) -> Result<(), VideoProviderError> {
         while let Some(offset) = self.offset {
-            let number = offset / PAGE_SIZE;
-            if number >= LAST_PAGE as usize {
+            let list = offset / LIST_LEN;
+            let Some(stretch) = self.stretches.get(list) else {
                 self.offset = None;
                 break;
-            }
+            };
+            let number = offset / PAGE_SIZE;
+            let in_list = number % LAST_PAGE as usize;
             if self.page.as_ref().is_none_or(|(held, _)| *held != number) {
-                let page = self.source.page(self.kind, &self.path, number).await?;
+                let page = self.source.page(self.kind, &stretch.path, in_list).await?;
                 self.page = Some((number, page));
             }
             let Some((_, page)) = &self.page else { break };
             let Some(item) = page.items.get(offset % PAGE_SIZE) else {
-                self.offset =
-                    (number + 1 < page.total_pages as usize).then_some((number + 1) * PAGE_SIZE);
+                self.offset = Some(if in_list + 1 < page.total_pages as usize {
+                    (number + 1) * PAGE_SIZE
+                } else {
+                    (list + 1) * LIST_LEN
+                });
                 continue;
             };
             let date = item.release_date.as_deref().unwrap_or_default();
-            if self.since.as_str() <= date && date <= self.until.as_str() {
+            if stretch.since.as_str() <= date && date <= stretch.until.as_str() {
                 break;
             }
             self.offset = Some(offset + 1);
