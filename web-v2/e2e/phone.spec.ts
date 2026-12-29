@@ -1,5 +1,6 @@
 import type { Page } from '@playwright/test';
 import { expect, test } from './browser.js';
+import { Library } from './library.js';
 
 test.skip(({ isMobile }) => !isMobile, 'phone layout');
 
@@ -66,4 +67,25 @@ test('home and library posters are one size, three to a row', async ({ page }) =
 	const across = page.viewportSize()!.width / library;
 	expect(across).toBeGreaterThan(3);
 	expect(across).toBeLessThan(4);
+});
+
+test('genres under the rating open their list', async ({ page, request }) => {
+	const library = new Library(request);
+	const movies = await Promise.all(
+		(await library.list('/admin/movies?limit=20')).map((m) =>
+			library.get<{ id: string; rating?: number; genres?: string[] }>(`/admin/movies/${m.id}`)
+		)
+	);
+	const movie = movies.find((m) => m.rating && m.genres?.length);
+	test.skip(!movie, 'no rated movie with genres');
+	await page.goto(`/movies/${movie!.id}`);
+	const genres = page.locator('.hero .facts a');
+	await expect(genres.first()).toBeVisible();
+	// Where the line wraps decides which genre lands under the rating.
+	for (let width = 320; width <= 440; width += 20) {
+		await page.setViewportSize({ width, height: 844 });
+		for (const genre of await genres.all()) await genre.tap({ trial: true, timeout: 2_000 });
+	}
+	await genres.first().tap();
+	await expect(page).toHaveURL(/\/movies\?genre=/);
 });

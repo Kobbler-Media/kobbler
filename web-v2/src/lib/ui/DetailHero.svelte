@@ -223,6 +223,10 @@
 	.facts {
 		color: var(--text-hi);
 	}
+	/* Above the padded touch target of the rating, which reaches into the next line. */
+	.facts :global(a) {
+		position: relative;
+	}
 	.sep {
 		margin: 0 0.3em;
 	}

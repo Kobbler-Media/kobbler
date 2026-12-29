@@ -149,7 +149,7 @@
 		margin-right: 0.25em;
 	}
 	/* Drawn small; the ::after pads the target out to --hit. */
-	.chip::after {
+	button.chip::after {
 		content: '';
 		position: absolute;
 		inset: calc((var(--hit) - 100%) / -2) 0;
