@@ -568,6 +568,9 @@ fn render_release(payload: &NotificationPayload) -> String {
         Some(url) => format!("**{}**", masked_link(name, &url)),
         None => format!("**{name}**"),
     };
+    if payload.stream_for.is_some() {
+        out.push_str(" · ready to stream");
+    }
     let file = payload.details.as_ref().and_then(|d| d.file.as_ref());
     if let Some(quality) = file.and_then(|f| f.quality()) {
         out.push_str(&format!(" · {quality}"));
@@ -719,6 +722,7 @@ mod tests {
             season_number: None,
             show_year: None,
             upgraded: false,
+            stream_for: None,
             details: None,
         }
     }
@@ -773,6 +777,13 @@ mod tests {
         let mut p = payload(None, None);
         p.entity_name = Some("Some Season Pack".to_string());
         assert_eq!(render_release(&p), "**Some Season Pack**");
+    }
+
+    #[test]
+    fn a_stream_says_there_is_no_file() {
+        let mut p = payload(None, None);
+        p.stream_for = Some(vec![Uuid::nil()]);
+        assert_eq!(render_release(&p), "**someFilm** · ready to stream");
     }
 
     #[test]

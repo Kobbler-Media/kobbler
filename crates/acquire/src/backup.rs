@@ -202,6 +202,7 @@ pub const TABLES_IN_ORDER: &[&str] = &[
     "search_recents",
     // Depends on users
     "user_notifications",
+    "stream_ready_notices",
     // Depends on people
     "person_dismissed_credits",
     // IPTV

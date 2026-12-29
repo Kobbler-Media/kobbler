@@ -534,9 +534,7 @@ pub async fn get_show(
         .seasons
         .iter()
         .flat_map(|season| &season.episodes)
-        .filter(|ep| {
-            !is_sport && ep.want_status == "none" && ep.air_date.is_some_and(|d| d > today)
-        })
+        .filter(|ep| !is_sport && ep.air_date.is_some_and(|d| d >= today))
         .map(|ep| ep.id)
         .collect();
     let on_disk = debrid_new_episodes::on_disk(&state.pool, &listed_later)
@@ -742,9 +740,9 @@ pub async fn set_auto_want(
 #[derive(Debug, Deserialize)]
 pub struct BulkShowUpdateRequest {
     pub show_ids: Vec<Uuid>,
-    #[serde(default, deserialize_with = "kobbler_core::serde_patch::double_option")]
     pub auto_want_mode: Option<String>,
     /// Outer Option = field provided; inner Option = value or null (clear).
+    #[serde(default, deserialize_with = "kobbler_core::serde_patch::double_option")]
     pub quality_profile_id: Option<Option<Uuid>>,
 }
 
@@ -3595,8 +3593,9 @@ impl ContinueCandidate {
 /// instead, and only when it is newer than every watched one. Step 1 likewise passes over
 /// an event left half way once a newer one has been watched.
 ///
-/// Available is a local file, or an episode nobody has wanted that has aired or is already
-/// downloaded from debrid, which the client offers as "Stream" rather than "Resume".
+/// Available is a local file, or an episode that has aired or is already downloaded from
+/// debrid, which the client offers as "Stream" rather than "Resume". A wanted one has its
+/// release day to arrive first.
 fn compute_continue_episode(
     seasons: &[SeasonResponse],
     watch_states: &[tv_watch_states::TvWatchStateRow],
@@ -3605,21 +3604,17 @@ fn compute_continue_episode(
 ) -> Option<ContinueEpisodeResponse> {
     let today = time::OffsetDateTime::now_utc().date();
 
-    // A local file is always playable. Without one, an episode still counts if it has
-    // aired and nobody has wanted it — a show being streamed rather than collected.
-    // While an episode is wanted the file is on its way, so offering it here sends the
-    // viewer off to debrid for something they already asked the library to fetch; air
-    // dates run early often enough that "aired" alone meant Resume pointed at an
-    // episode nobody could play. Same rule the Home row's `watch_next_episodes` applies.
-    // Skip specials — they shouldn't be candidates for continue/next-up.
+    // Specials are no candidates for continue/next-up.
     let episodes: Vec<ContinueCandidate> = seasons
         .iter()
         .enumerate()
         .filter(|(_, season)| !season.is_special)
         .flat_map(|(si, season)| {
             season.episodes.iter().enumerate().map(move |(ei, ep)| {
-                let streamable = ep.want_status == "none"
-                    && (ep.air_date.is_some_and(|d| d <= today) || on_disk.contains(&ep.id));
+                let aired = ep.air_date.is_some_and(|d| {
+                    d <= today && (ep.want_status == "none" || (!is_sport && d < today))
+                });
+                let streamable = aired || on_disk.contains(&ep.id);
                 ContinueCandidate {
                     season_idx: si,
                     episode_idx: ei,

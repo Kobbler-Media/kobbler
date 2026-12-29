@@ -1,0 +1,32 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "\n        WITH last_watched AS (\n            SELECT DISTINCT ON (ws.user_id, ts.show_id)\n                ws.user_id,\n                ts.show_id,\n                ts.season_sort_order AS last_season_sort,\n                te.episode_sort_order AS last_episode_sort,\n                MAX(COALESCE(ws.watched_at, ws.updated_at))\n                    OVER (PARTITION BY ws.user_id, ts.show_id) AS last_watched_at\n            FROM tv_watch_states ws\n            JOIN tv_episodes te ON te.id = ws.episode_id\n            JOIN tv_seasons ts ON ts.id = te.season_id AND NOT ts.is_special\n            WHERE ws.watched\n            ORDER BY ws.user_id, ts.show_id, ts.season_sort_order DESC, te.episode_sort_order DESC\n        ),\n        following AS (\n            SELECT DISTINCT ON (lw.user_id, lw.show_id)\n                lw.user_id,\n                lw.show_id,\n                lw.last_watched_at,\n                lw.last_season_sort < ts.season_sort_order AS new_season,\n                te.id AS episode_id,\n                te.air_date,\n                te.want_status\n            FROM last_watched lw\n            JOIN tv_shows sh ON sh.id = lw.show_id AND sh.content_category = 'tv'\n            JOIN tv_seasons ts ON ts.show_id = lw.show_id AND NOT ts.is_special\n            JOIN tv_episodes te ON te.season_id = ts.id\n            WHERE (ts.season_sort_order, te.episode_sort_order)\n                  > (lw.last_season_sort, lw.last_episode_sort)\n              AND EXISTS (\n                  SELECT 1 FROM tv_watch_states ws\n                  JOIN tv_episodes te2 ON te2.id = ws.episode_id\n                  JOIN tv_seasons ts2 ON ts2.id = te2.season_id\n                  WHERE ws.user_id = lw.user_id AND ts2.show_id = lw.show_id\n                    AND ws.source <> 'stremio'\n              )\n            ORDER BY lw.user_id, lw.show_id, ts.season_sort_order, te.episode_sort_order\n        ),\n        listed AS (\n            SELECT DISTINCT ON (w.user_id, w.media_id)\n                w.user_id,\n                w.media_id AS show_id,\n                w.added_at AS last_watched_at,\n                TRUE AS new_season,\n                te.id AS episode_id,\n                te.air_date,\n                te.want_status\n            FROM watchlist_items w\n            JOIN tv_shows sh ON sh.id = w.media_id AND sh.content_category = 'tv'\n            JOIN tv_seasons ts ON ts.show_id = sh.id AND NOT ts.is_special\n            JOIN tv_episodes te ON te.season_id = ts.id\n            WHERE w.media_type = 'show'\n              AND NOT EXISTS (\n                  SELECT 1 FROM last_watched lw\n                  WHERE lw.user_id = w.user_id AND lw.show_id = w.media_id\n              )\n            ORDER BY w.user_id, w.media_id, ts.season_sort_order, te.episode_sort_order\n        )\n        SELECT n.user_id AS \"user_id!\", n.episode_id AS \"episode_id!\"\n        FROM (SELECT * FROM following UNION ALL SELECT * FROM listed) n\n        CROSS JOIN LATERAL (\n            SELECT MIN(c.completed_at) AS since\n            FROM debrid_stream_sessions s\n            JOIN debrid_cache_files c ON c.file_path = s.cache_path\n            WHERE s.media_type = 'episode' AND s.media_id = n.episode_id\n        ) disk\n        WHERE n.air_date <= CURRENT_DATE + $2::int\n          AND n.air_date >= n.last_watched_at::date\n          AND n.air_date >= CURRENT_DATE - $1::int\n          AND (n.last_watched_at >= NOW() - INTERVAL '14 days' OR n.new_season)\n          AND CASE WHEN $3::bool\n              THEN disk.since > n.last_watched_at AND NOT EXISTS (\n                  SELECT 1 FROM stream_ready_notices sn\n                  WHERE sn.user_id = n.user_id AND sn.entity_id = n.episode_id\n              )\n              ELSE disk.since IS NULL AND (n.want_status = 'none' OR n.air_date < CURRENT_DATE)\n          END\n          AND NOT EXISTS (\n              SELECT 1 FROM up_next_dismissals d\n              WHERE d.user_id = n.user_id AND d.kind = 'show' AND d.target = n.show_id::text\n                AND d.dismissed_at >= n.last_watched_at\n          )\n          AND NOT EXISTS (\n              SELECT 1 FROM tv_episode_file_episodes fe\n              JOIN tv_episode_files f ON f.id = fe.episode_file_id\n              WHERE fe.episode_id = n.episode_id AND f.available\n          )\n          AND NOT EXISTS (\n              SELECT 1 FROM tv_watch_states ws\n              WHERE ws.user_id = n.user_id AND ws.episode_id = n.episode_id\n                AND ws.position_seconds > 0\n          )\n        ORDER BY n.episode_id, n.last_watched_at DESC\n        ",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "user_id!",
+        "type_info": "Uuid",
+        "origin": "Expression"
+      },
+      {
+        "ordinal": 1,
+        "name": "episode_id!",
+        "type_info": "Uuid",
+        "origin": "Expression"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Int4",
+        "Int4",
+        "Bool"
+      ]
+    },
+    "nullable": [
+      null,
+      null
+    ]
+  },
+  "hash": "c6bd7fdc78197c059e54ef1b344a70c22ffdf39739f16fa4c1c6f0542cb67205"
+}

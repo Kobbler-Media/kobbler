@@ -18,7 +18,7 @@ fn sections_for(job_type: &str) -> Option<&'static [Section]> {
         | "hardcover_titles_sync" => READING,
         "kepub_check" => &[Section::Books],
         "transcribe_backfill" => &[Section::Audiobooks],
-        "movie_want_check" => &[Section::Movies],
+        "movie_want_check" | "film_release_watch" => &[Section::Movies],
         "tv_monitor" | "debrid_new_episode_watch" => &[Section::Tv],
         "episode_want_check" => &[Section::Tv, Section::Sports],
         "sports_monitor" => &[Section::Sports],

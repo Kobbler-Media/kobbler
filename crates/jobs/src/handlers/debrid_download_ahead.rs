@@ -17,6 +17,7 @@ use kobbler_app::playback::progressive::{DownloadError, DownloadTarget};
 use kobbler_app::playback::stream_prewarm::TriedReleases;
 use kobbler_app::playback::{cache_download, stream_local, stream_prewarm};
 use kobbler_app::state::AppState;
+use kobbler_app::stream_ready;
 use kobbler_db::queue::worker::JobHandler;
 use kobbler_db::queue::{JobError, JobResult};
 use kobbler_db::repositories::debrid_cache_files::CacheRelease;
@@ -146,6 +147,7 @@ impl JobHandler for DebridDownloadAheadHandler {
                         .await?;
                 }
                 info!(%episode_id, %session_id, "downloaded the next episode ahead");
+                stream_ready::announce_new_episodes(state).await;
                 Ok(json!({ "episode_id": episode_id, "session_id": session_id }))
             }
             Err(_) if handed_over => Ok(json!({ "handed_over": session_id })),

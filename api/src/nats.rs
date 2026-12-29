@@ -55,6 +55,7 @@ use kobbler_jobs::handlers::episode_cache_gc::EpisodeCacheGcHandler;
 use kobbler_jobs::handlers::episode_cache_migrate::EpisodeCacheMigrateHandler;
 use kobbler_jobs::handlers::episode_want_check::EpisodeWantCheckHandler;
 use kobbler_jobs::handlers::file_availability::FileAvailabilityHandler;
+use kobbler_jobs::handlers::film_release_watch::FilmReleaseWatchHandler;
 use kobbler_jobs::handlers::forced_subtitle_check::ForcedSubtitleCheckHandler;
 use kobbler_jobs::handlers::format_conversion::FormatConversionHandler;
 use kobbler_jobs::handlers::hardcover_pull::HardcoverPullHandler;
@@ -297,6 +298,9 @@ pub async fn start_nats_worker(
         app_state.clone(),
     )));
     worker.register_handler(HandlerAdapter::new(DebridNewEpisodeWatchHandler::new(
+        app_state.clone(),
+    )));
+    worker.register_handler(HandlerAdapter::new(FilmReleaseWatchHandler::new(
         app_state.clone(),
     )));
 
@@ -1122,6 +1126,14 @@ pub async fn start_scheduler(nats: NatsClient, shutdown_rx: watch::Receiver<bool
         "kobbler",
         "debrid_new_episode_watch",
         std::time::Duration::from_secs(1800),
+    ));
+
+    // Release dates of films someone waits for, and word of those now out to stream
+    scheduler.register(ScheduledJob::new(
+        "film-release-watch",
+        "kobbler",
+        "film_release_watch",
+        std::time::Duration::from_secs(2 * 3600),
     ));
 
     // Media integrity check — re-examines files already in the library for the

@@ -22,23 +22,36 @@ pub async fn notify_household(pool: &PgPool, notification: &InAppNotification) -
     if notification.trigger != NotificationTrigger::OnImport {
         return Ok(());
     }
+    let users = who_may_hear(
+        pool,
+        notification.entity_type.as_deref(),
+        notification.entity_id,
+    )
+    .await?;
+    notify_users(pool, &users, notification).await;
+    Ok(())
+}
+
+/// Every profile, less the Kids profiles that could not open the title.
+pub async fn who_may_hear(
+    pool: &PgPool,
+    entity_type: Option<&str>,
+    entity_id: Option<Uuid>,
+) -> sqlx::Result<Vec<Uuid>> {
     let users = sqlx::query_as::<_, (Uuid, bool)>("SELECT id, is_kids FROM users")
         .fetch_all(pool)
         .await?;
-    let kids_may_see = if users.iter().any(|(_, is_kids)| *is_kids) {
-        kobbler_db::kids::entity_allowed(
-            pool,
-            notification.entity_type.as_deref(),
-            notification.entity_id,
-        )
-        .await?
-    } else {
-        true
-    };
-    for (user_id, is_kids) in users {
-        if is_kids && !kids_may_see {
-            continue;
-        }
+    let kids_may_see = !users.iter().any(|(_, is_kids)| *is_kids)
+        || kobbler_db::kids::entity_allowed(pool, entity_type, entity_id).await?;
+    Ok(users
+        .into_iter()
+        .filter(|(_, is_kids)| !is_kids || kids_may_see)
+        .map(|(id, _)| id)
+        .collect())
+}
+
+pub async fn notify_users(pool: &PgPool, users: &[Uuid], notification: &InAppNotification) {
+    for &user_id in users {
         if let Err(e) = user_notifications::create(
             pool,
             CreateUserNotification {
@@ -55,5 +68,4 @@ pub async fn notify_household(pool: &PgPool, notification: &InAppNotification) -
             tracing::warn!(error = %e, "Failed to create in-app notification");
         }
     }
-    Ok(())
 }

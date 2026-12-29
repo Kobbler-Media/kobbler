@@ -117,7 +117,11 @@ impl NotificationAgent for PlexAgent {
         &INFO
     }
 
-    async fn send(&self, _payload: &NotificationPayload) -> Result<(), NotificationError> {
+    async fn send(&self, payload: &NotificationPayload) -> Result<(), NotificationError> {
+        // A stream leaves nothing on disk for Plex to find.
+        if payload.stream_for.is_some() {
+            return Ok(());
+        }
         if self.base_url.is_empty() {
             return Err(NotificationError::ConfigMissing("base_url".into()));
         }

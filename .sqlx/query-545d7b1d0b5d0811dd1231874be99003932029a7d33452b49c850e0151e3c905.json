@@ -1,0 +1,30 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "\n        SELECT m.id\n        FROM movies m\n        WHERE (m.want_status = ANY($1) OR EXISTS (\n                  SELECT 1 FROM watchlist_items w\n                  WHERE w.media_type = 'movie' AND w.media_id = m.id))\n          AND (m.release_date IS NULL OR m.release_date >= CURRENT_DATE - $2::int)\n          AND COALESCE(m.release_dates_checked_at, m.enriched_at, '-infinity')\n              < NOW() - INTERVAL '1 day'\n          AND m.identifiers IS NOT NULL\n          AND NOT EXISTS (SELECT 1 FROM movie_files mf WHERE mf.movie_id = m.id)\n        ORDER BY m.release_dates_checked_at NULLS FIRST\n        LIMIT $3\n        ",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "id",
+        "type_info": "Uuid",
+        "origin": {
+          "Table": {
+            "table": "movies",
+            "name": "id"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "TextArray",
+        "Int4",
+        "Int8"
+      ]
+    },
+    "nullable": [
+      false
+    ]
+  },
+  "hash": "545d7b1d0b5d0811dd1231874be99003932029a7d33452b49c850e0151e3c905"
+}

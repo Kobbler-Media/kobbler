@@ -41,7 +41,9 @@ impl NotificationTrigger {
     pub fn description(&self) -> &'static str {
         match self {
             Self::OnGrab => "When a download starts",
-            Self::OnImport => "When an item is added to the library",
+            Self::OnImport => {
+                "When an item is added to the library, or something you follow is ready to stream"
+            }
             Self::OnFailed => "When acquisition fails",
             Self::OnMediaCorrupt => "When a file in the library is found incomplete or unreadable",
             Self::OnServerHealth => "When the server stalls or its watchdog restarts it",
@@ -85,6 +87,10 @@ pub struct NotificationPayload {
     /// rather than announcing the same item twice.
     #[serde(default)]
     pub upgraded: bool,
+    /// Set when there is a stream to play and no library file: the viewers waiting for it.
+    /// Agents that address people tell only these.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub stream_for: Option<Vec<Uuid>>,
     /// What the item is about — episode title, air date, summary, artwork — for
     /// agents that can show more than one line (Discord renders it as an embed).
     #[serde(default, skip_serializing_if = "Option::is_none")]

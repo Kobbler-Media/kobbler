@@ -36,6 +36,7 @@ pub mod episode_cache_gc;
 pub mod episode_cache_migrate;
 pub mod episode_want_check;
 pub mod file_availability;
+pub mod film_release_watch;
 pub mod forced_subtitle_check;
 pub mod format_conversion;
 pub mod hardcover_pull;

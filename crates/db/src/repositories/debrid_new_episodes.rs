@@ -18,14 +18,33 @@ pub struct Due {
     pub episode_id: Uuid,
 }
 
-/// Debrid episodes Up Next is holding back for want of a download: each viewer's next
-/// episode of a show they had caught up on, out or about to be, and not yet on disk. A show
-/// leaves once Up Next would drop it anyway (14 days without a watch, unless it is a new
-/// season, or known only from Stremio history) or was dismissed, and an episode once it has been out `wait_days` with nothing
-/// usable.
-/// One whose last download ahead is still standing is left to it: see [`retry_due`].
+/// Debrid episodes Up Next is holding back for want of a download, each for the viewer who
+/// watched its show last. One whose last download ahead is still standing is left to it: see
+/// [`retry_due`].
 pub async fn due(pool: &PgPool, job_type: &str, wait_days: i32) -> Result<Vec<Due>> {
-    let candidates = sqlx::query_as!(
+    let mut candidates = awaited(pool, wait_days, false).await?;
+    candidates.dedup_by_key(|c| c.episode_id);
+    let ids: Vec<Uuid> = candidates.iter().map(|c| c.episode_id).collect();
+    let ready = retry_due(pool, job_type, &ids).await?;
+    Ok(candidates
+        .into_iter()
+        .filter(|c| ready.contains(&c.episode_id))
+        .collect())
+}
+
+/// New episodes on disk, for every viewer waiting on one who was not told. One that was there
+/// while they still watched the show is no news: it was what played next.
+pub async fn unannounced(pool: &PgPool, wait_days: i32) -> Result<Vec<Due>> {
+    awaited(pool, wait_days, true).await
+}
+
+/// Each viewer's next episode of a show they had caught up on, out or about to be, or the
+/// premiere of one they listed before it aired. A show leaves once Up Next would drop it anyway
+/// (14 days without a watch, unless it is a new season, or known only from Stremio history) or
+/// was dismissed, and an episode once it has been out `wait_days` with nothing usable. A
+/// wanted episode is Kobload's to fetch on its release day; one still missing after it streams.
+async fn awaited(pool: &PgPool, wait_days: i32, on_disk: bool) -> Result<Vec<Due>> {
+    Ok(sqlx::query_as!(
         Due,
         r#"
         WITH last_watched AS (
@@ -42,7 +61,7 @@ pub async fn due(pool: &PgPool, job_type: &str, wait_days: i32) -> Result<Vec<Du
             WHERE ws.watched
             ORDER BY ws.user_id, ts.show_id, ts.season_sort_order DESC, te.episode_sort_order DESC
         ),
-        next AS (
+        following AS (
             SELECT DISTINCT ON (lw.user_id, lw.show_id)
                 lw.user_id,
                 lw.show_id,
@@ -57,21 +76,54 @@ pub async fn due(pool: &PgPool, job_type: &str, wait_days: i32) -> Result<Vec<Du
             JOIN tv_episodes te ON te.season_id = ts.id
             WHERE (ts.season_sort_order, te.episode_sort_order)
                   > (lw.last_season_sort, lw.last_episode_sort)
+              AND EXISTS (
+                  SELECT 1 FROM tv_watch_states ws
+                  JOIN tv_episodes te2 ON te2.id = ws.episode_id
+                  JOIN tv_seasons ts2 ON ts2.id = te2.season_id
+                  WHERE ws.user_id = lw.user_id AND ts2.show_id = lw.show_id
+                    AND ws.source <> 'stremio'
+              )
             ORDER BY lw.user_id, lw.show_id, ts.season_sort_order, te.episode_sort_order
+        ),
+        listed AS (
+            SELECT DISTINCT ON (w.user_id, w.media_id)
+                w.user_id,
+                w.media_id AS show_id,
+                w.added_at AS last_watched_at,
+                TRUE AS new_season,
+                te.id AS episode_id,
+                te.air_date,
+                te.want_status
+            FROM watchlist_items w
+            JOIN tv_shows sh ON sh.id = w.media_id AND sh.content_category = 'tv'
+            JOIN tv_seasons ts ON ts.show_id = sh.id AND NOT ts.is_special
+            JOIN tv_episodes te ON te.season_id = ts.id
+            WHERE w.media_type = 'show'
+              AND NOT EXISTS (
+                  SELECT 1 FROM last_watched lw
+                  WHERE lw.user_id = w.user_id AND lw.show_id = w.media_id
+              )
+            ORDER BY w.user_id, w.media_id, ts.season_sort_order, te.episode_sort_order
         )
-        SELECT DISTINCT ON (n.episode_id) n.user_id AS "user_id!", n.episode_id AS "episode_id!"
-        FROM next n
-        WHERE n.want_status = 'none'
-          AND n.air_date <= CURRENT_DATE + $2::int
+        SELECT n.user_id AS "user_id!", n.episode_id AS "episode_id!"
+        FROM (SELECT * FROM following UNION ALL SELECT * FROM listed) n
+        CROSS JOIN LATERAL (
+            SELECT MIN(c.completed_at) AS since
+            FROM debrid_stream_sessions s
+            JOIN debrid_cache_files c ON c.file_path = s.cache_path
+            WHERE s.media_type = 'episode' AND s.media_id = n.episode_id
+        ) disk
+        WHERE n.air_date <= CURRENT_DATE + $2::int
           AND n.air_date >= n.last_watched_at::date
           AND n.air_date >= CURRENT_DATE - $1::int
           AND (n.last_watched_at >= NOW() - INTERVAL '14 days' OR n.new_season)
-          AND EXISTS (
-              SELECT 1 FROM tv_watch_states ws
-              JOIN tv_episodes te ON te.id = ws.episode_id
-              JOIN tv_seasons ts ON ts.id = te.season_id
-              WHERE ws.user_id = n.user_id AND ts.show_id = n.show_id AND ws.source <> 'stremio'
-          )
+          AND CASE WHEN $3::bool
+              THEN disk.since > n.last_watched_at AND NOT EXISTS (
+                  SELECT 1 FROM stream_ready_notices sn
+                  WHERE sn.user_id = n.user_id AND sn.entity_id = n.episode_id
+              )
+              ELSE disk.since IS NULL AND (n.want_status = 'none' OR n.air_date < CURRENT_DATE)
+          END
           AND NOT EXISTS (
               SELECT 1 FROM up_next_dismissals d
               WHERE d.user_id = n.user_id AND d.kind = 'show' AND d.target = n.show_id::text
@@ -87,20 +139,14 @@ pub async fn due(pool: &PgPool, job_type: &str, wait_days: i32) -> Result<Vec<Du
               WHERE ws.user_id = n.user_id AND ws.episode_id = n.episode_id
                 AND ws.position_seconds > 0
           )
-          AND NOT debrid_episode_on_disk(n.episode_id)
         ORDER BY n.episode_id, n.last_watched_at DESC
         "#,
         wait_days,
         EARLY_RELEASE_DAYS,
+        on_disk,
     )
     .fetch_all(pool)
-    .await?;
-    let ids: Vec<Uuid> = candidates.iter().map(|c| c.episode_id).collect();
-    let ready = retry_due(pool, job_type, &ids).await?;
-    Ok(candidates
-        .into_iter()
-        .filter(|c| ready.contains(&c.episode_id))
-        .collect())
+    .await?)
 }
 
 /// Which of these episodes have a whole debrid download on disk.

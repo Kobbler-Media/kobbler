@@ -22,7 +22,7 @@ async fn exec(server: &TestServer, sql: &'static str, id: Uuid, n: i32) {
         .unwrap();
 }
 
-async fn aired_days_ago(server: &TestServer, episode: Uuid, days: i32) {
+pub(crate) async fn aired_days_ago(server: &TestServer, episode: Uuid, days: i32) {
     exec(
         server,
         "UPDATE tv_episodes SET air_date = CURRENT_DATE - $2 WHERE id = $1",
@@ -32,7 +32,7 @@ async fn aired_days_ago(server: &TestServer, episode: Uuid, days: i32) {
     .await;
 }
 
-async fn watched_days_ago(server: &TestServer, episode: Uuid, days: i32) {
+pub(crate) async fn watched_days_ago(server: &TestServer, episode: Uuid, days: i32) {
     mark_watched(server, episode).await;
     exec(
         server,
@@ -46,7 +46,7 @@ async fn watched_days_ago(server: &TestServer, episode: Uuid, days: i32) {
 }
 
 /// Episode 1 watched three days ago, episode 2 out since yesterday, episode 3 unaired.
-async fn caught_up(server: &TestServer) -> Vec<Uuid> {
+pub(crate) async fn caught_up(server: &TestServer) -> Vec<Uuid> {
     let episodes = season_of(server, 3).await;
     aired_days_ago(server, episodes[0], 10).await;
     aired_days_ago(server, episodes[1], 1).await;
@@ -55,7 +55,12 @@ async fn caught_up(server: &TestServer) -> Vec<Uuid> {
     episodes
 }
 
-async fn cached_release(server: &TestServer, episode: Uuid, release_key: &str, complete: bool) {
+pub(crate) async fn cached_release(
+    server: &TestServer,
+    episode: Uuid,
+    release_key: &str,
+    complete: bool,
+) {
     let path = format!("/cache/{release_key}/ep.mkv");
     sqlx::query(
         "INSERT INTO debrid_stream_sessions
@@ -94,7 +99,7 @@ async fn up_next(server: &TestServer) -> Vec<String> {
         .collect()
 }
 
-async fn queued(server: &TestServer) -> Vec<Value> {
+pub(crate) async fn queued(server: &TestServer) -> Vec<Value> {
     sqlx::query_scalar("SELECT payload FROM job_status WHERE job_type = $1 ORDER BY created_at")
         .bind(AHEAD_JOB)
         .fetch_all(&server.pool)
@@ -102,7 +107,7 @@ async fn queued(server: &TestServer) -> Vec<Value> {
         .unwrap()
 }
 
-async fn with_kobload(server: &TestServer) {
+pub(crate) async fn with_kobload(server: &TestServer) {
     server
         .admin_client()
         .patch_json(
@@ -113,7 +118,7 @@ async fn with_kobload(server: &TestServer) {
         .assert_ok();
 }
 
-async fn watch(server: &TestServer) {
+pub(crate) async fn watch(server: &TestServer) {
     DebridNewEpisodeWatchHandler::new(server.app_state.clone())
         .execute(Uuid::now_v7(), json!({}), CancellationToken::new())
         .await
@@ -249,7 +254,7 @@ async fn the_watch_retries_only_after_a_pause() {
 enum Skip {
     Unaired,
     AiredOverAWeekAgo,
-    WantedThroughKobload,
+    WantedOnReleaseDay,
     AlreadyCached,
     ShowDismissed,
     ShowAbandoned,
@@ -266,7 +271,8 @@ async fn arrange(server: &TestServer, skip: Skip, e: &[Uuid]) {
             aired_days_ago(server, e[1], 8).await;
             exec(server, watched_ago, e[0], 9).await;
         }
-        Skip::WantedThroughKobload => {
+        Skip::WantedOnReleaseDay => {
+            aired_days_ago(server, e[1], 0).await;
             exec(
                 server,
                 "UPDATE tv_episodes SET want_status = 'wanted' WHERE id = $1 AND $2 = $2",
@@ -299,7 +305,7 @@ async fn the_watch_leaves_episodes_it_should_not_fetch() {
     for skip in [
         Skip::Unaired,
         Skip::AiredOverAWeekAgo,
-        Skip::WantedThroughKobload,
+        Skip::WantedOnReleaseDay,
         Skip::AlreadyCached,
         Skip::ShowDismissed,
         Skip::ShowAbandoned,
@@ -313,6 +319,38 @@ async fn the_watch_leaves_episodes_it_should_not_fetch() {
         watch(&server).await;
         assert!(queued(&server).await.is_empty(), "{skip:?}");
     }
+}
+
+/// Kobload gets the release day; after that a wanted episode without a file streams.
+#[tokio::test]
+async fn a_wanted_episode_that_never_arrived_is_streamed() {
+    let server = TestServer::start_api_only().await;
+    with_kobload(&server).await;
+    let want = "UPDATE tv_episodes SET want_status = 'watching' WHERE id = $1 AND $2 = $2";
+
+    let episodes = caught_up(&server).await;
+    exec(&server, want, episodes[1], 0).await;
+    watch(&server).await;
+    assert_eq!(queued(&server).await[0]["episode_id"], json!(episodes[1]));
+    assert!(up_next(&server).await.is_empty(), "nothing to play yet");
+    cached_release(&server, episodes[1], "whole", true).await;
+    assert_eq!(up_next(&server).await, vec![episodes[1].to_string()]);
+
+    sqlx::query("TRUNCATE tv_shows, debrid_stream_sessions, debrid_cache_files CASCADE")
+        .execute(&server.pool)
+        .await
+        .unwrap();
+    let episodes = season_of(&server, 2).await;
+    aired_days_ago(&server, episodes[0], 40).await;
+    aired_days_ago(&server, episodes[1], 30).await;
+    watched_days_ago(&server, episodes[0], 1).await;
+    exec(&server, want, episodes[1], 0).await;
+    let expected = episodes[1].to_string();
+    assert_eq!(up_next(&server).await, vec![expected.clone()]);
+    assert_eq!(
+        continue_episode(&server, episodes[1]).await,
+        json!(expected)
+    );
 }
 
 async fn copy_on_disk(server: &TestServer, episode: Uuid) -> bool {
@@ -365,12 +403,8 @@ async fn a_future_listed_episode_shows_once_a_whole_copy_is_on_disk() {
         ("no copy", None, "none", false),
         ("partial copy", Some(false), "none", false),
         ("whole copy", Some(true), "none", true),
-        (
-            "whole copy of a wanted episode",
-            Some(true),
-            "wanted",
-            false,
-        ),
+        ("whole copy of a wanted episode", Some(true), "wanted", true),
+        ("no copy of a wanted episode", None, "wanted", false),
     ] {
         sqlx::query("TRUNCATE tv_shows, debrid_stream_sessions, debrid_cache_files CASCADE")
             .execute(&server.pool)

@@ -550,9 +550,7 @@ async fn set_episode_want_status(pool: &sqlx::PgPool, episode_id: Uuid, status: 
 }
 
 #[tokio::test]
-async fn test_watch_next_wanted_episode_without_file_hidden() {
-    // A wanted episode whose air date has passed but which has no file yet
-    // must NOT appear in watch-next — kobload will surface it once the grab lands.
+async fn test_watch_next_offers_a_wanted_episode_only_after_its_release_day() {
     let server = TestServer::start_api_only().await;
     let pool = &server.pool;
 
@@ -562,19 +560,24 @@ async fn test_watch_next_wanted_episode_without_file_hidden() {
     let ep2 = create_episode_with_air_date(pool, season_id, 2, Some(date!(2024 - 01 - 08))).await;
 
     create_stub_episode_file(pool, ep1).await;
-    // ep2: no file, but wanted
     set_episode_want_status(pool, ep2, "wanted").await;
-
     mark_watched(&server, ep1).await;
 
-    let json = get_discover(&server).await;
-    let watch_next = json["watch_next"].as_array().unwrap();
-
-    let has_show = watch_next.iter().any(|i| i["title"] == "Wanted Show");
-    assert!(
-        !has_show,
-        "Wanted episode without a file must not appear — air_date is not a reliable availability signal for wanted episodes"
-    );
+    for (days_ago, offered) in [(0, false), (400, true)] {
+        sqlx::query("UPDATE tv_episodes SET air_date = CURRENT_DATE - $1::int WHERE id = $2")
+            .bind(days_ago)
+            .bind(ep2)
+            .execute(pool)
+            .await
+            .unwrap();
+        let json = get_discover(&server).await;
+        let shown = json["watch_next"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .any(|i| i["media_id"] == ep2.to_string());
+        assert_eq!(shown, offered, "aired {days_ago} days ago");
+    }
 }
 
 #[tokio::test]

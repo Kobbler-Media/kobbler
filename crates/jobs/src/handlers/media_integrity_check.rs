@@ -319,6 +319,7 @@ impl JobHandler for MediaIntegrityCheckHandler {
                     season_number: None,
                     show_year: None,
                     upgraded: false,
+                    stream_for: None,
                     details: None,
                 },
             )

@@ -247,6 +247,7 @@ mod storage_sort_test;
 mod stream_discover_test;
 mod stream_keep_test;
 mod stream_prewarm_test;
+mod stream_ready_test;
 mod stream_season_premiere_test;
 mod stremio_continue_test;
 mod stremio_history_test;

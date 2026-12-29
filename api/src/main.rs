@@ -694,6 +694,7 @@ async fn run(tracker: Arc<PollTracker>) {
                         season_number: resolved.as_ref().and_then(|r| r.season_number),
                         show_year: resolved.as_ref().and_then(|r| r.show_year),
                         upgraded: translated.upgraded,
+                        stream_for: None,
                         details: resolved.as_ref().and_then(|r| r.details.clone()),
                     };
 

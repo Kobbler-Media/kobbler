@@ -343,6 +343,7 @@ const ROUTINE_JOB_TYPES: &[&str] = &[
     "hardcover_reconcile",
     "kepub_check",
     "movie_want_check",
+    "film_release_watch",
     "episode_want_check",
     "book_want_check",
     "discover_sync",

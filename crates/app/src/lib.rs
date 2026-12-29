@@ -12,6 +12,7 @@ pub mod request_auth;
 pub mod router;
 pub mod speech;
 pub mod state;
+pub mod stream_ready;
 pub mod stremio_library;
 pub mod stremio_sessions;
 pub mod watch_handoff;

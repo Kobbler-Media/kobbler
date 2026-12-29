@@ -82,7 +82,7 @@ impl JobHandler for NotificationSendHandler {
 
         // Build the effective config (may need enrichment for webpush)
         let effective_config = if agent_row.agent_type == "webpush" {
-            enrich_webpush_config(&self.pool, &agent_row.config, payload.payload.trigger).await?
+            enrich_webpush_config(&self.pool, &agent_row.config, &payload.payload).await?
         } else {
             agent_row.config.clone()
         };
@@ -101,7 +101,10 @@ impl JobHandler for NotificationSendHandler {
             .await
             .map_err(|e| JobError::ExecutionFailed(format!("DB error: {e}")))?;
 
-            if let ChatDelivery::Scoped(recipients) = delivery {
+            if let ChatDelivery::Scoped(mut recipients) = delivery {
+                if let Some(waiting) = &payload.payload.stream_for {
+                    recipients.retain(|r| waiting.contains(&r.user_id));
+                }
                 let interested = recipients.len();
                 let outcome =
                     google_chat::send_scoped(&effective_config, &recipients, &payload.payload)
@@ -182,18 +185,22 @@ impl JobHandler for NotificationSendHandler {
 /// Enrich a webpush agent config with subscription list and VAPID keys.
 ///
 /// An import means "something is available to watch", so it reaches every
-/// subscriber. Grabs and failures are operational and stay with the people who
-/// can act on them.
+/// subscriber; a stream reaches those waiting for it. Grabs and failures are
+/// operational and stay with the people who can act on them.
 async fn enrich_webpush_config(
     pool: &PgPool,
     base_config: &Value,
-    trigger: NotificationTrigger,
+    payload: &NotificationPayload,
 ) -> JobResult<Value> {
-    let subscriptions = match trigger {
+    let mut subscriptions = match payload.trigger {
         NotificationTrigger::OnImport => webpush_subscriptions::list_all(pool).await,
         _ => webpush_subscriptions::list_for_roles(pool, &["admin", "contributor"]).await,
     }
     .map_err(|e| JobError::ExecutionFailed(format!("Failed to load subscriptions: {e}")))?;
+
+    if let Some(waiting) = &payload.stream_for {
+        subscriptions.retain(|s| waiting.contains(&s.user_id));
+    }
 
     let subs_json: Vec<Value> = subscriptions
         .into_iter()

@@ -1,5 +1,6 @@
 //! Up Next holds back a debrid episode that came out after the viewer caught up until it is
-//! downloaded, so this keeps looking for a cached release of it and downloads it ahead.
+//! downloaded, so this keeps looking for a cached release of it, downloads it ahead, and tells
+//! the viewer once it is there however it got there.
 
 use async_trait::async_trait;
 use serde_json::{Value, json};
@@ -10,6 +11,7 @@ use kobbler_acquire::kobload::build_kobload_client;
 use kobbler_app::download_ahead;
 use kobbler_app::download_ahead::DOWNLOAD_AHEAD_JOB;
 use kobbler_app::state::AppState;
+use kobbler_app::stream_ready;
 use kobbler_db::queue::JobResult;
 use kobbler_db::queue::worker::JobHandler;
 use kobbler_db::repositories::dashboard::NEW_EPISODE_WAIT_DAYS;
@@ -52,6 +54,7 @@ impl JobHandler for DebridNewEpisodeWatchHandler {
         for d in &due {
             download_ahead::queue(state, d.user_id, d.episode_id, Some(HOLD_DAYS)).await;
         }
+        stream_ready::announce_new_episodes(state).await;
         Ok(json!({ "queued": due.len() }))
     }
 }

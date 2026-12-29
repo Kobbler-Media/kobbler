@@ -163,12 +163,13 @@ where
 /// new-season exception.
 ///
 /// Availability rules for the `up_next` CTE branch:
-///   - Wanted episodes require a real file (kobload will set one once grabbed).
-///   - A debrid-only episode (`want_status = 'none'`) that aired on or after the
-///     viewer's last watch of the show, within `NEW_EPISODE_WAIT_DAYS`, or is listed for
-///     later, waits until a release of it is downloaded (`debrid_new_episode_watch`
+///   - An episode without a file is streamed, wanted or not: a want that never arrives must
+///     not hide it.
+///   - One that aired on or after the viewer's last watch of the show, within
+///     `NEW_EPISODE_WAIT_DAYS`, or is listed for later, waits until a release of it is
+///     downloaded (`debrid_new_episode_watch`
 ///     fetches it): release day rarely has one yet, and listed dates can run late.
-///   - Other debrid-only episodes appear 24h after their stored DATE, so a binge
+///   - Others appear 24h after their stored DATE, so a binge
 ///     doesn't hinge on a download ahead surviving eviction, and an episode the watch
 ///     gave up on isn't hidden for good.
 ///
@@ -316,8 +317,7 @@ where
                       JOIN tv_episode_files ef ON ef.id = efe.episode_file_id
                       WHERE efe.episode_id = te.id
                   )
-                  OR (te.want_status = 'none'
-                      AND te.air_date IS NOT NULL
+                  OR (te.air_date IS NOT NULL
                       AND CASE
                           WHEN te.air_date >= lw.last_watched_at::date
                                AND te.air_date >= CURRENT_DATE - $3::int
