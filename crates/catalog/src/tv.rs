@@ -267,8 +267,11 @@ pub struct UpdateShowRequest {
     pub next_airing: Option<time::Date>,
     pub runtime: Option<i32>,
     pub total_episode_count: Option<i32>,
+    #[serde(default, deserialize_with = "kobbler_core::serde_patch::double_option")]
     pub quality_profile_id: Option<Option<Uuid>>,
+    #[serde(default, deserialize_with = "kobbler_core::serde_patch::double_option")]
     pub preferred_languages: Option<Option<Vec<String>>>,
+    #[serde(default, deserialize_with = "kobbler_core::serde_patch::double_option")]
     pub media_root_id: Option<Option<Uuid>>,
     /// Stops the scheduled provider refresh for this title.
     pub refresh_paused: Option<bool>,
@@ -739,6 +742,7 @@ pub async fn set_auto_want(
 #[derive(Debug, Deserialize)]
 pub struct BulkShowUpdateRequest {
     pub show_ids: Vec<Uuid>,
+    #[serde(default, deserialize_with = "kobbler_core::serde_patch::double_option")]
     pub auto_want_mode: Option<String>,
     /// Outer Option = field provided; inner Option = value or null (clear).
     pub quality_profile_id: Option<Option<Uuid>>,

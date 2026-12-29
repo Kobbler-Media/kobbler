@@ -519,7 +519,7 @@ where
     let id_update = input.identifiers.is_some();
     let identifiers = input.identifiers.unwrap_or_default();
     let qp_update = input.quality_profile_id;
-    let pl_update = input.preferred_languages.flatten();
+    let pl_update = input.preferred_languages;
     let mr_update = input.media_root_id;
     let rating = input.rating.map(normalize_video_rating);
     let release_dates = input
@@ -545,7 +545,7 @@ where
             release_date = COALESCE($16, release_date),
             is_released = COALESCE($17, is_released),
             quality_profile_id = CASE WHEN $18 THEN $19 ELSE quality_profile_id END,
-            preferred_languages = COALESCE($20, preferred_languages),
+            preferred_languages = CASE WHEN $26 THEN $20 ELSE preferred_languages END,
             media_root_id = CASE WHEN $21 THEN $22 ELSE media_root_id END,
             alternate_titles = COALESCE($23, alternate_titles),
             streamed_at = COALESCE($24, streamed_at),
@@ -572,12 +572,13 @@ where
         input.is_released,
         qp_update.is_some(),
         qp_update.flatten(),
-        pl_update.as_deref(),
+        pl_update.as_ref().and_then(|l| l.as_deref()),
         mr_update.is_some(),
         mr_update.flatten(),
         input.alternate_titles.as_deref(),
         input.streamed_at,
         release_dates,
+        pl_update.is_some(),
     )
     .execute(exec)
     .await?;

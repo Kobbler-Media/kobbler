@@ -217,3 +217,114 @@ async fn book_fields_clear_on_null_and_stay_when_absent() {
     }
     assert_eq!(after["title"], "Clearable 2");
 }
+
+#[tokio::test]
+async fn book_identifier_goes_on_null_and_the_others_stay() {
+    let server = TestServer::start_api_only().await;
+    let admin = server.admin_client();
+    let url = format!(
+        "/api/v1/library/books/{}",
+        create_book(&server, "Dune").await
+    );
+    let identifiers = || async { admin.get(&url).await.json::<Value>()["identifiers"].clone() };
+
+    for (sent, want) in [
+        (
+            json!({"goodreads": "1", "isbn13": "9780441013593"}),
+            json!({"goodreads": "1", "isbn13": "9780441013593"}),
+        ),
+        (
+            json!({"goodreads": null, "hardcover": "7"}),
+            json!({"hardcover": "7", "isbn13": "9780441013593"}),
+        ),
+    ] {
+        admin
+            .patch_json(&url, &json!({"identifiers": sent}))
+            .await
+            .assert_status(StatusCode::NO_CONTENT);
+        assert_eq!(identifiers().await, want);
+    }
+}
+
+#[tokio::test]
+async fn movie_and_show_download_settings_go_back_to_default_on_null() {
+    let server = TestServer::start_api_only().await;
+    let admin = server.admin_client();
+    let dir = TempDir::new().unwrap();
+
+    for (titles, media_type) in [
+        ("/api/v1/admin/movies", "movie"),
+        ("/api/v1/admin/tv/shows", "tv"),
+    ] {
+        let root = admin
+            .post_json(
+                "/api/v1/admin/media-roots",
+                &json!({"path": dir.path().join(media_type), "name": media_type, "media_type": media_type}),
+            )
+            .await
+            .json::<Value>()["id"]
+            .clone();
+        let title = admin
+            .post_json(titles, &json!({"title": "Dune"}))
+            .await
+            .json::<Value>()["id"]
+            .clone();
+        let url = format!("{titles}/{}", title.as_str().unwrap());
+        let settings = || async {
+            let t: Value = admin.get(&url).await.json();
+            json!({
+                "quality_profile_id": t["quality_profile_id"],
+                "preferred_languages": t["preferred_languages"],
+                "media_root_id": t["media_root_id"],
+            })
+        };
+        let set = json!({
+            "quality_profile_id": uuid::Uuid::now_v7(),
+            "preferred_languages": ["fr"],
+            "media_root_id": root,
+        });
+        let unset = json!({
+            "quality_profile_id": null,
+            "preferred_languages": null,
+            "media_root_id": null,
+        });
+        for (sent, want) in [
+            (&set, &set),
+            (&json!({"year": 2021}), &set),
+            (&unset, &unset),
+        ] {
+            admin.patch_json(&url, sent).await.assert_success();
+            assert_eq!(&settings().await, want, "{media_type} after {sent}");
+        }
+    }
+}
+
+#[tokio::test]
+async fn bulk_show_update_puts_the_quality_profile_back_to_default_on_null() {
+    let server = TestServer::start_api_only().await;
+    let admin = server.admin_client();
+    let id = admin
+        .post_json("/api/v1/admin/tv/shows", &json!({"title": "Dune"}))
+        .await
+        .json::<Value>()["id"]
+        .clone();
+    let url = format!("/api/v1/admin/tv/shows/{}", id.as_str().unwrap());
+    let profile = json!(uuid::Uuid::now_v7());
+
+    for (change, want) in [
+        (json!({"quality_profile_id": profile}), profile.clone()),
+        (json!({"auto_want_mode": "all"}), profile),
+        (json!({"quality_profile_id": null}), Value::Null),
+    ] {
+        let mut body = change;
+        body["show_ids"] = json!([id]);
+        admin
+            .post_json("/api/v1/admin/tv/shows/bulk", &body)
+            .await
+            .assert_success();
+        assert_eq!(
+            admin.get(&url).await.json::<Value>()["quality_profile_id"],
+            want
+        );
+    }
+}

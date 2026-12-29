@@ -254,8 +254,11 @@ pub struct UpdateMovieRequest {
     #[serde(default, with = "kobbler_core::serde_date::option_date")]
     pub release_date: Option<time::Date>,
     pub is_released: Option<bool>,
+    #[serde(default, deserialize_with = "kobbler_core::serde_patch::double_option")]
     pub quality_profile_id: Option<Option<Uuid>>,
+    #[serde(default, deserialize_with = "kobbler_core::serde_patch::double_option")]
     pub preferred_languages: Option<Option<Vec<String>>>,
+    #[serde(default, deserialize_with = "kobbler_core::serde_patch::double_option")]
     pub media_root_id: Option<Option<Uuid>>,
     /// Replaces the whole list; names it also goes by, sent along with download searches.
     pub alternate_titles: Option<Vec<String>>,

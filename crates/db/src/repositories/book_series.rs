@@ -157,31 +157,21 @@ where
 
 /// Bulk-replace all series memberships for a book.
 ///
-/// Deletes existing entries and inserts new ones. Exactly one entry should have `is_primary = true`.
-pub async fn set_all<'e, E>(
-    exec: E,
+/// Exactly one entry should have `is_primary = true`.
+pub async fn set_all(
+    pool: &sqlx::PgPool,
     book_id: Uuid,
     entries: &[(Uuid, Option<f64>, bool)],
-) -> Result<()>
-where
-    E: Executor<'e, Database = Postgres>,
-{
-    // Build as a single statement to avoid needing a transaction
-    let mut series_ids = Vec::with_capacity(entries.len());
-    let mut indexes = Vec::with_capacity(entries.len());
-    let mut primaries = Vec::with_capacity(entries.len());
+) -> Result<()> {
+    let series_ids: Vec<Uuid> = entries.iter().map(|e| e.0).collect();
+    let indexes: Vec<Option<f64>> = entries.iter().map(|e| e.1).collect();
+    let primaries: Vec<bool> = entries.iter().map(|e| e.2).collect();
 
-    for (sid, idx, primary) in entries {
-        series_ids.push(*sid);
-        indexes.push(*idx);
-        primaries.push(*primary);
-    }
-
+    // Two statements: an insert in the same one as the delete still collides with the old rows.
+    let mut tx = pool.begin().await?;
+    clear_for_book(&mut *tx, book_id).await?;
     sqlx::query(
         r#"
-        WITH deleted AS (
-            DELETE FROM book_series WHERE book_id = $1
-        )
         INSERT INTO book_series (book_id, series_id, series_index, is_primary)
         SELECT $1, unnest($2::uuid[]), unnest($3::double precision[]), unnest($4::boolean[])
         "#,
@@ -190,8 +180,9 @@ where
     .bind(&series_ids)
     .bind(&indexes)
     .bind(&primaries)
-    .execute(exec)
+    .execute(&mut *tx)
     .await?;
+    tx.commit().await?;
 
     Ok(())
 }

@@ -22,7 +22,7 @@ use kobbler_db::repositories::{
 use super::helpers::{
     Cursor, NameCursor, book_cover_url, decode_cursor, decode_name_cursor, encode_cursor,
     encode_name_cursor, extracted_cover_url, fetch_author_ids, normalize_optional_string,
-    parse_flexible_date, parse_search_query, patch_text, record_event,
+    parse_flexible_date, parse_search_query, patch_identifiers, patch_text, record_event,
 };
 use super::list_page::{decode_offset_cursor, encode_offset_cursor};
 use super::types::{
@@ -805,7 +805,9 @@ pub async fn update_book(
         None => existing_pubdate,
     };
 
-    let identifiers = payload.identifiers.unwrap_or(existing_identifiers);
+    let identifiers = payload
+        .identifiers
+        .map(|patch| patch_identifiers(existing_identifiers, patch));
     let page_count = payload.page_count.unwrap_or(existing_page_count);
     let rating = payload.rating.or(existing_rating);
     let rating_count = payload.rating_count.or(existing_rating_count);
@@ -824,7 +826,6 @@ pub async fn update_book(
         language,
         publisher,
         pubdate,
-        identifiers: Some(identifiers),
         page_count,
         rating,
         rating_count,
@@ -836,6 +837,12 @@ pub async fn update_book(
 
     if let Err(e) = books::update(&state.pool, book_id, update).await {
         tracing::error!(error = %e, book_id = %book_id, "failed to update book");
+        return (StatusCode::INTERNAL_SERVER_ERROR, "failed to update book").into_response();
+    }
+    if let Some(identifiers) = identifiers
+        && let Err(e) = books::set_identifiers(&state.pool, book_id, identifiers).await
+    {
+        tracing::error!(error = %e, book_id = %book_id, "failed to update book identifiers");
         return (StatusCode::INTERNAL_SERVER_ERROR, "failed to update book").into_response();
     }
     if let Err(e) = books::clear_fields(&state.pool, book_id, &clears).await {
@@ -854,6 +861,7 @@ pub async fn update_book(
             kobbler_db::repositories::book_series::set_all(&state.pool, book_id, &entries).await
         {
             tracing::error!(error = %e, book_id = %book_id, "failed to set book series memberships");
+            return (StatusCode::INTERNAL_SERVER_ERROR, "failed to update book").into_response();
         }
     } else if (series_id != existing_series_id || series_index != existing_series_index)
         && let Err(e) = books::set_series(&state.pool, book_id, series_id, series_index).await

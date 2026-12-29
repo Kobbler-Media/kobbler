@@ -616,3 +616,66 @@ async fn test_delete_series_cascades_junction_entries() {
     assert_eq!(entries.len(), 1);
     assert_eq!(entries[0].0, series_b);
 }
+
+#[tokio::test]
+async fn updating_a_book_replaces_its_series_and_keeps_the_shared_ones() {
+    let server = TestServer::start_api_only().await;
+    let book_id = create_book(&server, "Into the Wild").await;
+    let warriors = create_series(&server, "Warriors").await;
+    let prophecies = create_series(&server, "Warriors: The Prophecies Begin").await;
+    let cats = create_series(&server, "Cats").await;
+    add_book_to_series(&server, book_id, warriors, Some(1.0), true).await;
+    add_book_to_series(&server, book_id, prophecies, Some(1.0), false).await;
+
+    let entry = |id: Uuid, index: f64, primary: bool| json!({"series_id": id, "series_index": index, "is_primary": primary});
+    for (sent, want) in [
+        (
+            json!([
+                entry(prophecies, 2.0, true),
+                entry(warriors, 1.0, false),
+                entry(cats, 3.0, false)
+            ]),
+            vec![
+                (prophecies, Some(2.0), true),
+                (warriors, Some(1.0), false),
+                (cats, Some(3.0), false),
+            ],
+        ),
+        (
+            json!([entry(cats, 3.0, true)]),
+            vec![(cats, Some(3.0), true)],
+        ),
+        (json!([]), vec![]),
+    ] {
+        server
+            .admin_client()
+            .patch_json(
+                &format!("/api/v1/library/books/{book_id}"),
+                &json!({"series_memberships": sent}),
+            )
+            .await
+            .assert_status(StatusCode::NO_CONTENT);
+        assert_eq!(get_book_series_entries(&server, book_id).await, want);
+    }
+}
+
+#[tokio::test]
+async fn a_book_update_that_cannot_save_its_series_fails_and_leaves_them() {
+    let server = TestServer::start_api_only().await;
+    let book_id = create_book(&server, "Into the Wild").await;
+    let warriors = create_series(&server, "Warriors").await;
+    add_book_to_series(&server, book_id, warriors, Some(1.0), true).await;
+
+    server
+        .admin_client()
+        .patch_json(
+            &format!("/api/v1/library/books/{book_id}"),
+            &json!({"series_memberships": [{"series_id": Uuid::now_v7(), "series_index": 1.0, "is_primary": true}]}),
+        )
+        .await
+        .assert_status(StatusCode::INTERNAL_SERVER_ERROR);
+    assert_eq!(
+        get_book_series_entries(&server, book_id).await,
+        vec![(warriors, Some(1.0), true)]
+    );
+}

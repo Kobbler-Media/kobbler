@@ -327,6 +327,15 @@ pub fn patch_text(value: Option<Option<String>>, existing: Option<String>) -> Op
     }
 }
 
+/// Identifiers from a PATCH body laid over the stored ones: a null removes its key.
+pub fn patch_identifiers(mut stored: serde_json::Value, patch: serde_json::Value) -> serde_json::Value {
+    if let (Some(ids), serde_json::Value::Object(patch)) = (stored.as_object_mut(), patch) {
+        ids.extend(patch);
+        ids.retain(|_, v| !v.is_null());
+    }
+    stored
+}
+
 pub async fn fetch_author_ids(state: &AppState, book_id: Uuid) -> Vec<Uuid> {
     authors::get_book_author_ids(&state.pool, book_id)
         .await
