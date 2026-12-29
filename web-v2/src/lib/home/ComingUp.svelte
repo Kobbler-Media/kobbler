@@ -1,18 +1,18 @@
 <script lang="ts">
-	import type { CalendarItem } from '#lib/api/types.js';
+	import type { UpcomingItem } from '#lib/api/index.js';
 	import { comingLabel } from '#lib/manage/calendar.js';
 	import { appLink } from '#lib/media/links.js';
 	import { episodeLabel } from '#lib/media/format.js';
 	import { link } from '#lib/shell/link.js';
-	import Art from './Art.svelte';
-	import EndTile from './EndTile.svelte';
-	import Rail from './Rail.svelte';
+	import Art from '#lib/ui/Art.svelte';
+	import EndTile from '#lib/ui/EndTile.svelte';
+	import Rail from '#lib/ui/Rail.svelte';
 
-	let { items }: { items: CalendarItem[] } = $props();
+	let { items }: { items: UpcomingItem[] } = $props();
 </script>
 
-<div class="week">
-	<Rail title="This week">
+<div class="coming">
+	<Rail title="Coming up">
 		{#each items as c (c.id)}
 			<a class="soon" href={appLink(c.link)}>
 				<span class="thumb"><Art src={c.image_url} seed={c.title} /></span>
@@ -28,7 +28,7 @@
 </div>
 
 <style>
-	.week {
+	.coming {
 		--soon-h: 96px;
 	}
 	.soon {

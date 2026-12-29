@@ -7,7 +7,6 @@ import {
 	relativeDay,
 	shiftDate,
 	shiftMonth,
-	stillToCome,
 	viewRange,
 	weekOf
 } from './calendar.js';
@@ -100,33 +99,5 @@ describe('day labels', () => {
 	it('names a day', () => {
 		expect(dayName('2026-12-19')).toBe('Saturday 19 December');
 		expect(dayName('2026-12-19', 'short')).toBe('Sat 19 Dec');
-	});
-});
-
-describe('stillToCome', () => {
-	const item = (id: string, date: string, over = {}) => ({
-		id,
-		media_type: 'tv' as const,
-		date,
-		title: id,
-		subtitle: null,
-		image_url: null,
-		link: '/',
-		in_library: false,
-		watched: false,
-		...over
-	});
-	it('drops what is here, seen or already aired, soonest first', () => {
-		const out = stillToCome(
-			[
-				item('later', '2026-12-22'),
-				item('have', '2026-12-21', { in_library: true }),
-				item('seen', '2026-12-21', { watched: true }),
-				item('aired', '2026-12-18'),
-				item('today', '2026-12-19')
-			],
-			'2026-12-19'
-		);
-		expect(out.map((i) => i.id)).toEqual(['today', 'later']);
 	});
 });

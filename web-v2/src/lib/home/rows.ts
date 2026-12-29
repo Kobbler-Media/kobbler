@@ -31,6 +31,10 @@ export function homePage(
 		.flatMap((b) => b.rows);
 }
 
+/** The row "Coming up" sits under: Recently added, or the first row when nothing was. */
+export const comingUpAfter = (rows: Pick<HomeRow, 'key'>[]): string | undefined =>
+	(rows.find((r) => r.key === 'recent') ?? rows[0])?.key;
+
 const FOLDERS = ['movies', 'tv', 'sports', 'books', 'audiobooks'];
 
 /** What an empty Home asks for, going by the sections that are on. */

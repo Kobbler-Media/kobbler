@@ -1,7 +1,10 @@
 import { untrack } from 'svelte';
-import { getCalendar, getDiscoverLists, type DiscoverResponse } from '#lib/api/index.js';
-import type { CalendarItem } from '#lib/api/types.js';
-import { iso, shiftDate } from '#lib/manage/calendar.js';
+import {
+	getDiscoverLists,
+	getUpcoming,
+	type DiscoverResponse,
+	type UpcomingItem
+} from '#lib/api/index.js';
 import { watches } from '#lib/shell/menu.js';
 import { auth } from '#lib/state/auth.svelte.js';
 import { spotlight } from '#lib/state/spotlight.svelte.js';
@@ -10,16 +13,13 @@ import { HiddenTiles } from './hidden.svelte.js';
 
 export interface FeedDeps {
 	lists: () => Promise<DiscoverResponse>;
-	week: () => Promise<CalendarItem[]>;
+	upcoming: () => Promise<UpcomingItem[]>;
 	live: () => Promise<LiveNow | null>;
 }
 
 const live: FeedDeps = {
 	lists: getDiscoverLists,
-	week: () => {
-		const today = iso(new Date());
-		return getCalendar(today, shiftDate(today, 7));
-	},
+	upcoming: getUpcoming,
 	live: async () =>
 		watches(auth.shown)
 			? null
@@ -33,7 +33,7 @@ const live: FeedDeps = {
 export class HomeFeed {
 	discover = $state.raw<DiscoverResponse | null>(null);
 	/** Null until the first answer; Home never waits for it. */
-	calendar = $state.raw<CalendarItem[] | null>(null);
+	comingUp = $state.raw<UpcomingItem[] | null>(null);
 	/** What is on television now; asked for once the rest is there. */
 	onAir = $state.raw<LiveNow | null>(null);
 	hidden = new HiddenTiles();
@@ -64,7 +64,7 @@ export class HomeFeed {
 		this.#age++;
 		this.#running = null;
 		this.discover = null;
-		this.calendar = null;
+		this.comingUp = null;
 		this.onAir = null;
 		this.hidden = new HiddenTiles();
 	}
@@ -72,10 +72,10 @@ export class HomeFeed {
 	async #fetch() {
 		const age = this.#age;
 		void this.#deps
-			.week()
-			.catch(() => this.calendar ?? [])
+			.upcoming()
+			.catch(() => this.comingUp ?? [])
 			.then((items) => {
-				if (age === this.#age) this.calendar = keep(this.calendar, items);
+				if (age === this.#age) this.comingUp = keep(this.comingUp, items);
 			});
 		const lists = await this.#deps.lists();
 		if (age !== this.#age) return;

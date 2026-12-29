@@ -122,10 +122,3 @@ export function comingLabel(date: string, today = iso(new Date())): string {
 		year: d.getFullYear() === local(today).getFullYear() ? undefined : 'numeric'
 	});
 }
-
-/** Home's "This week": only what is still to come, so nothing already here or already seen. */
-export function stillToCome(items: CalendarItem[], today = iso(new Date())): CalendarItem[] {
-	return items
-		.filter((i) => !i.in_library && !i.watched && i.date.slice(0, 10) >= today)
-		.sort((a, b) => a.date.localeCompare(b.date));
-}

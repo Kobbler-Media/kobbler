@@ -6,15 +6,14 @@
 	import WideCard from '#lib/ui/WideCard.svelte';
 	import EndTile from '#lib/ui/EndTile.svelte';
 	import SpotlightLayer from '#lib/ui/SpotlightLayer.svelte';
-	import WeekStrip from '#lib/ui/WeekStrip.svelte';
 	import { opening, type HomeRow } from '#lib/media/discover.js';
-	import { firstSteps, homePage } from '#lib/home/rows.js';
+	import { comingUpAfter, firstSteps, homePage } from '#lib/home/rows.js';
 	import { auth } from '#lib/state/auth.svelte.js';
+	import ComingUp from '#lib/home/ComingUp.svelte';
 	import Hideable from '#lib/home/Hideable.svelte';
 	import { hideLabel, hideTargets } from '#lib/home/hide.js';
 	import { home } from '#lib/home/feed.svelte.js';
 	import { followScroll } from '#lib/home/settle.js';
-	import { stillToCome } from '#lib/manage/calendar.js';
 	import { spotlight } from '#lib/state/spotlight.svelte.js';
 	import { shell } from '#lib/state/shell.svelte.js';
 	import type { Tile } from '#lib/media/tile.js';
@@ -28,7 +27,7 @@
 			.map((r) => ({ ...r, tiles: r.tiles.filter((t) => !home.hidden.has(t.key)) }))
 			.filter((r) => r.tiles.length)
 	);
-	const week = $derived(home.calendar && stillToCome(home.calendar));
+	const comingAfter = $derived(comingUpAfter(rows));
 	const first = $derived(opening(rows));
 	// Looked up again in the rows, so a refresh updates it and a tile that has left gives way. One
 	// title can sit in two rows; the eyebrow tells which of them was pointed at.
@@ -113,11 +112,11 @@
 				{/each}
 			</Rail>
 		</div>
-		{#if i === 0}
-			{#if !week}
-				<div class="week-space"></div>
-			{:else if week.length}
-				<WeekStrip items={week} />
+		{#if row.key === comingAfter}
+			{#if !home.comingUp}
+				<div class="coming-space"></div>
+			{:else if home.comingUp.length}
+				<ComingUp items={home.comingUp} />
 			{/if}
 		{/if}
 	{/each}
@@ -134,7 +133,7 @@
 		content-visibility: auto;
 		contain-intrinsic-height: auto 330px;
 	}
-	.week-space {
+	.coming-space {
 		height: 184px;
 	}
 	.empty {

@@ -6,7 +6,7 @@ vi.mock('$app/paths', () => ({
 		id.replace(/\[(\w+)\]/g, (_, k) => params[k])
 }));
 
-const { firstSteps, homePage } = await import('./rows.js');
+const { comingUpAfter, firstSteps, homePage } = await import('./rows.js');
 type LiveNow = NonNullable<Parameters<typeof homePage>[1]>;
 
 const now = new Date('2026-12-24T20:00:00Z');
@@ -166,4 +166,16 @@ describe('firstSteps', () => {
 		[['books', 'livetv', 'iptv'], 'Add a media folder, connect a tuner or add an IPTV source'],
 		[[], 'Every section is hidden']
 	])('%j', (ids, want) => expect(firstSteps(new Set(ids))).toContain(want));
+});
+
+describe('comingUpAfter', () => {
+	it.each([
+		['Recently added, as in kobapp', ['up-next', 'recent', 'for-you'], 'recent'],
+		['Recently added when nothing is up next', ['recent', 'for-you'], 'recent'],
+		['Up next when nothing was added', ['up-next', 'for-you'], 'up-next'],
+		['the first row of a Home without films and TV', ['sports', 'reading'], 'sports'],
+		['nothing on an empty Home', [], undefined]
+	])('follows %s', (_, keys, want) => {
+		expect(comingUpAfter(keys.map((key) => ({ key })))).toBe(want);
+	});
 });
