@@ -14,6 +14,7 @@
 		layout,
 		label,
 		scene,
+		away = false,
 		picture,
 		children,
 		onstir
@@ -21,6 +22,8 @@
 		layout: PlayerLayout;
 		label: string;
 		scene: Scene;
+		/** Only the small window shows it. */
+		away?: boolean;
 		picture: Snippet;
 		children: Snippet;
 		/** Someone is there. */
@@ -34,7 +37,7 @@
 </script>
 
 <div
-	class={['player', scene, { phone: layout.phone, upright: layout.upright }]}
+	class={['player', scene, { phone: layout.phone, upright: layout.upright, away }]}
 	data-theme="dark"
 	style:--side="{layout.side}px"
 	bind:this={layout.root}
@@ -60,12 +63,15 @@
 		color: var(--text-hi);
 		user-select: none;
 	}
+	.player.away {
+		display: none;
+	}
 	/* The page behind reserves a scrollbar, which would leave a strip of it showing. */
-	:global(html:has(.player)) {
+	:global(html:has(.player:not(.away))) {
 		scrollbar-gutter: auto;
 	}
 	/* At the bottom they would cover the button that was just pressed. */
-	:global(html:has(.player) .toaster) {
+	:global(html:has(.player:not(.away)) .toaster) {
 		top: calc(72px + env(safe-area-inset-top, 0px));
 		bottom: auto;
 	}

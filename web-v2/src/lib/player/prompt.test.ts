@@ -38,9 +38,37 @@ describe('offerAt', () => {
 		expect(offerAt(at(2905))).toMatchObject({ kind: 'next', atEnd: false, seconds: 10 });
 	});
 
-	it('waits for the end of the file when credits are not marked', () => {
+	const NEAR = { kind: 'next', atEnd: false, seconds: null };
+	it.each<[string, number, Partial<Moment>, object | null]>([
+		['before the last forty seconds', 2959, {}, null],
+		['in the last forty seconds', 2960, {}, NEAR],
+		['after a seek past that point', 2999, {}, NEAR],
+		['past a length that was a little short', 3004, {}, NEAR],
+		['a five minute video, before its last tenth', 269, { duration: 300 }, null],
+		['a five minute video, in its last tenth', 270, { duration: 300 }, NEAR],
+		['a twenty second clip, before its last tenth', 17, { duration: 20 }, null],
+		['a twenty second clip, in its last tenth', 18, { duration: 20 }, NEAR],
+		['an unknown length', 2990, { duration: 0 }, null],
+		['a length that is not a number yet', 2990, { duration: NaN }, null],
+		['something live, which has no end', 2990, { duration: Infinity }, null],
+		['nothing to play next', 2990, { hasNext: false }, null],
+		['credits marked somewhere earlier', 2990, { segments: [seg('credits', 2000, 2100)] }, null],
+		[
+			'a scene after the credits',
+			2990,
+			{ segments: [seg('post_credits_scene', 2950, 3000)] },
+			null
+		],
+		['ads running at the end', 2990, { segments: [seg('ad_break', 2900, 3000)] }, { kind: 'skip' }]
+	])('without marked credits: %s', (_n, position, patch, want) => {
+		const offer = offerAt(at(position, { segments: [], ...patch }));
+		if (want) expect(offer).toMatchObject(want);
+		else expect(offer).toBeNull();
+	});
+
+	it('asks again at the end of the file when credits are not marked', () => {
 		const plain = { segments: [] };
-		expect(offerAt(at(2950, plain))).toBeNull();
+		expect(offerAt(at(3000, plain))?.id).not.toBe(offerAt(at(3000, { ...plain, ended: true }))?.id);
 		expect(offerAt(at(3000, { ...plain, ended: true }))).toMatchObject({
 			kind: 'next',
 			atEnd: true,

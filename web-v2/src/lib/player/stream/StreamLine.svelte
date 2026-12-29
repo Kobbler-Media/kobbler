@@ -80,7 +80,7 @@
 		text-align: left;
 	}
 	.pick:hover {
-		background: rgb(255 255 255 / 0.1);
+		background: color-mix(in srgb, currentColor 10%, transparent);
 	}
 	.quality {
 		flex: none;
@@ -139,7 +139,7 @@
 		text-align: right;
 	}
 	.state.ready {
-		color: #8fcf9b;
+		color: var(--ready, #8fcf9b);
 	}
 	.state.playing {
 		color: var(--action);

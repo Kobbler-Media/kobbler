@@ -53,6 +53,13 @@ export function parsePlayRequest(kind: string, id: string, q: URLSearchParams): 
 	};
 }
 
+/** What a link to the player asks for. */
+export function requestAt(href: string): PlayRequest | null {
+	const url = new URL(href, 'http://app');
+	const [kind, id] = url.pathname.split('/').slice(-2).map(decodeURIComponent);
+	return parsePlayRequest(kind, id, url.searchParams);
+}
+
 /** Sports events are episodes to the debrid search. */
 const STREAMS: readonly PlayKind[] = ['movie', 'episode', 'event'];
 

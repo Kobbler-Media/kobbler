@@ -209,6 +209,21 @@ describe('choosing a stream', () => {
 		expect(h.api.streamSearch).toHaveBeenCalledOnce();
 	});
 
+	it.each([
+		['nothing to say when there are streams', undefined, [], null],
+		[
+			'why there are none',
+			[],
+			['torrentio: connect ECONNREFUSED'],
+			"We couldn't find a stream for this title. Some stream sources didn't answer, so trying again later may help."
+		]
+	])('has %s', async (_name, options, errors, want) => {
+		const h = harness({ options, errors });
+		expect(h.source.noneFound).toBeNull();
+		await h.source.list();
+		expect(h.source.noneFound).toBe(want);
+	});
+
 	it('plays the one picked from where it was, even one that failed before', async () => {
 		const h = harness({ answers: { a: refused('timeout') } });
 		await h.source.open({ start: 0 });
@@ -221,6 +236,16 @@ describe('choosing a stream', () => {
 		await expect(h.source.open({ start: 600 })).resolves.toMatchObject({ session_id: 's-a' });
 		expect(h.resolves.at(-1)).toMatchObject({ release_key: 'a', start_time: 600 });
 		expect(h.api.deleteStreamSession).toHaveBeenCalledWith('s-b');
+	});
+
+	it('plays the one picked before anything else was opened', async () => {
+		const h = harness({
+			warm: { option: option('w'), session: session({ session_id: 's-w' }) },
+			local: option('disk')
+		});
+		h.source.pick((await h.source.list())[1]);
+		await expect(h.source.open({ start: 90 })).resolves.toMatchObject({ session_id: 's-b' });
+		expect(h.resolves).toMatchObject([{ release_key: 'b', start_time: 90 }]);
 	});
 
 	it('says why the one picked would not play instead of trying others', async () => {

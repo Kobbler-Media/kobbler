@@ -12,6 +12,7 @@
 	import TitlePage from '#lib/ui/TitlePage.svelte';
 	import { formatRuntime, joinMeta } from '#lib/media/format.js';
 	import { discoverPlay } from '#lib/player/stream/links.js';
+	import StreamsButton from '#lib/player/stream/StreamsButton.svelte';
 	import { auth } from '#lib/state/auth.svelte.js';
 	import { link } from '#lib/shell/link.js';
 	import DiscoverSeasons from './DiscoverSeasons.svelte';
@@ -111,6 +112,7 @@
 				<Play size={18} fill="currentColor" />
 				{play.label}
 			</a>
+			<StreamsButton href={play.href} title={t} />
 		{/if}
 		{#if auth.canManage}
 			<button

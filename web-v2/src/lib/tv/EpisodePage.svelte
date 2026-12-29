@@ -22,6 +22,7 @@
 	import type { ShowKind } from './kind.js';
 	import type { EpisodeData } from './load.js';
 	import { canStream } from '#lib/library/streaming.js';
+	import StreamsButton from '#lib/player/stream/StreamsButton.svelte';
 	import TitleEditor from '#lib/library/editor/TitleEditor.svelte';
 	import { episodeAdapter } from '#lib/library/editor/episodeAdapter.js';
 	import { eventAdapter } from '#lib/library/editor/leagueAdapter.js';
@@ -50,7 +51,7 @@
 	const seasonHref = $derived(kind.showHref(show.id, { season: season.season_identifier }));
 	const adapter = $derived(kind.id === 'tv' ? episodeAdapter : eventAdapter);
 	const onDisk = $derived(data.files.some((f) => f.available));
-	const watchable = $derived(onDisk || isStreamable(e, canStream() && kind.streams));
+	const watchable = $derived(onDisk || isStreamable(e, canStream()));
 	const playHref = (from?: number) =>
 		episodePlayHref({ id: e.id, is_in_library: onDisk }, from, kind.episode);
 	const watched = $derived(data.watch?.watched ?? false);
@@ -144,6 +145,7 @@
 				<Play size={18} fill="currentColor" />
 				{resumeLeft ? `Resume · ${resumeLeft}` : 'Play'}
 			</a>
+			{#if !onDisk}<StreamsButton href={playHref(resumeLeft ? undefined : 0)} />{/if}
 		{/if}
 		{#if canWant}
 			<button

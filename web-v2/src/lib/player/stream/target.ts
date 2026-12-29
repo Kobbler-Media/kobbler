@@ -47,6 +47,13 @@ export function discoverTarget(req: PlayRequest, d: Debrid, t: DiscoverTitle): S
 	};
 }
 
+/** What to search for the streams of a title before it plays. `title` is for one from Discover. */
+export function targetFor(req: PlayRequest, title: DiscoverTitle | null): StreamTarget {
+	return req.debrid?.discover && title
+		? discoverTarget(req, req.debrid, title)
+		: libraryTarget(req);
+}
+
 export async function discoverMeta(req: PlayRequest, d: Debrid): Promise<PlayMeta> {
 	const tv = req.kind === 'episode';
 	const [detail, season] = await Promise.all([

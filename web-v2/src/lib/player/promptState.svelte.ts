@@ -44,6 +44,7 @@ export class PromptState {
 		}
 		// At the end of the file nothing plays, so there the count needs no picture.
 		const atEnd = this.offer.kind === 'next' && this.offer.atEnd;
+		if (this.offer.kind === 'next' && this.offer.seconds === null) return this.disarm();
 		if (this.offer.kind === 'next' && !this.held && (playing || atEnd)) this.startCount();
 		else if (!this.fade && !this.faded && !this.count) {
 			this.fade = setTimeout(() => (this.faded = true), FADE_MS);

@@ -48,6 +48,7 @@
 	import { isVisibleSkipSegment, SEGMENT_LABELS } from './segments.js';
 	import { replaceTypes, skipTarget } from './skips/target.js';
 	import { bindStream } from './stream/bind.svelte.js';
+	import { chosenStream } from './stream/chosen.js';
 	import { streamSource } from './stream/create.js';
 	import { describeStream } from './stream/describe.js';
 	import type { StreamOption } from '#lib/api/stream.js';
@@ -75,22 +76,43 @@
 		meta: PlayMeta;
 		backHref: string;
 		backLabel: string;
+		/** Another page is open and this plays on in the small window. */
+		away?: boolean;
+		/** A Discover title is in the library now, under this id. */
+		onadded?: (id: string) => void;
+		/** The small window was closed. */
+		onclosed?: () => void;
+		/** The small window was sent back to the page. */
+		onreturn?: () => void;
 	}
 
-	let { req, meta, backHref, backLabel }: Props = $props();
+	let {
+		req,
+		meta,
+		backHref,
+		backLabel,
+		away = false,
+		onadded,
+		onclosed,
+		onreturn
+	}: Props = $props();
 
 	// One engine per title: the page re-keys this component on navigation.
-	const stream = untrack(() => streamSource(meta.stream));
+	const stream =
+		untrack(() => meta.stream && (chosenStream.take(req) ?? streamSource(meta.stream))) ?? null;
 	const engine = untrack(() => new PlayerEngine(engineDeps(req, stream)));
 	const target = untrack(() => progressTarget(req));
 	const start = untrack(() => startPosition(req, meta.saved));
 
 	const layout = provideLayout();
 	const screen = new PlayerWindow();
-	const { leave, back } = wayOut(
+	const { leave: exit, back } = wayOut(
 		() => backHref,
 		() => backLabel
 	);
+	const leave = () => (away ? onclosed?.() : exit());
+	/** A browser that closes the small window pauses first; one that sends it back does not. */
+	const SETTLE_MS = 300;
 
 	let video = $state<HTMLVideoElement>();
 	let controls = $state(true);
@@ -189,7 +211,8 @@
 		ads: meta.ads ?? BUTTON_ADS
 	});
 	$effect(() => {
-		const offer = asking || panel || starting || engine.error ? null : offerAt(moment);
+		const quiet = away || asking || panel || starting || engine.error;
+		const offer = quiet ? null : offerAt(moment);
 		const at = { controls: showing, playing: engine.playing };
 		untrack(() => prompt.update(offer, at));
 	});
@@ -212,7 +235,7 @@
 	$effect(() => {
 		if (!engine.ended) return;
 		untrack(() => {
-			if (!nextHref) leave();
+			if (away || !nextHref) leave();
 			else if (sawCredits) playNext();
 			else idle?.hide();
 		});
@@ -327,7 +350,7 @@
 	});
 	// Progress is saved from here on, so a reload or a sign-in round trip should resume, not reopen at ?from.
 	$effect(() => {
-		if (!engine.playing || !target) return;
+		if (away || !engine.playing || !target) return;
 		untrack(() => {
 			const href = resumeHref(location.href);
 			if (href) replaceState(href, page.state);
@@ -346,8 +369,8 @@
 				seekbackward: () => seekBy(-10),
 				seekforward: () => seekBy(10),
 				seekto: (d) => d.seekTime != null && void engine.seek(d.seekTime),
-				nexttrack: nextHref ? playNext : null,
-				previoustrack: meta.showId ? () => void playPrevious() : null
+				nexttrack: nextHref && !away ? playNext : null,
+				previoustrack: meta.showId && !away ? () => void playPrevious() : null
 			}
 		)
 	);
@@ -370,7 +393,7 @@
 	}
 
 	function onKey(e: KeyboardEvent) {
-		if (e.defaultPrevented) return;
+		if (away || e.defaultPrevented) return;
 		if (panel === 'skips') {
 			if (editor?.key(e)) e.preventDefault();
 			return;
@@ -425,6 +448,39 @@
 		}
 	}
 
+	// Changing between the app's pages and the player's drops every listener there is.
+	$effect(() => {
+		if (away) return;
+		const onSkips = (d: { file_id: string; segments: SkipSegment[] }) => {
+			const s = engine.session;
+			if (s && d.file_id === s.file_id && Array.isArray(d.segments)) s.skip_segments = d.segments;
+		};
+		on('skip_segments_ready', onSkips);
+		const stopHandoff = untrack(() => handoff.listen());
+		return () => {
+			off('skip_segments_ready', onSkips);
+			stopHandoff();
+		};
+	});
+	$effect(() => {
+		if (!away) return;
+		// Nobody can see a question from here.
+		untrack(() => {
+			handoff.close();
+			resume?.close();
+			menu = panel = null;
+		});
+	});
+	$effect(() => {
+		if (!away || screen.pip) return;
+		const settled = setTimeout(() => (video?.paused ? onclosed?.() : onreturn?.()), SETTLE_MS);
+		return () => clearTimeout(settled);
+	});
+	$effect(() => {
+		const id = stream?.mediaId;
+		if (id && req.debrid?.discover) untrack(() => onadded?.(id));
+	});
+
 	onMount(() => {
 		const v = video!;
 		const detach = engine.attach(v);
@@ -433,17 +489,9 @@
 		idle = createIdle(3000, (visible) => (controls = visible));
 		if (target) progress = reporter(target);
 		engine.onUserPause = () => void progress?.flush();
-		const onSkips = (d: { file_id: string; segments: SkipSegment[] }) => {
-			const s = engine.session;
-			if (s && d.file_id === s.file_id && Array.isArray(d.segments)) s.skip_segments = d.segments;
-		};
-		on('skip_segments_ready', onSkips);
-		const stopHandoff = handoff.listen();
 		void engine.open(start);
 
 		return () => {
-			off('skip_segments_ready', onSkips);
-			stopHandoff();
 			resume?.close();
 			prompt.stop();
 			idle?.stop();
@@ -663,7 +711,7 @@
 	/>
 {/snippet}
 
-<Frame {layout} label="{meta.title} player" {scene} {picture} onstir={() => idle?.poke()}>
+<Frame {layout} label="{meta.title} player" {away} {scene} {picture} onstir={() => idle?.poke()}>
 	<Surface
 		playing={engine.playing || starting}
 		controls={showing}

@@ -4,6 +4,7 @@ import {
 	isLiveKind,
 	openPlan,
 	parsePlayRequest,
+	requestAt,
 	resumeHref,
 	startPosition,
 	type PlayRequest
@@ -34,6 +35,16 @@ describe('parsePlayRequest', () => {
 			from: 0,
 			extra: { fileId: 'file7', playlist: 3 }
 		});
+	});
+});
+
+describe('requestAt', () => {
+	it.each([
+		['/play/movie/m1?debrid=1&from=0', req('movie', 'm1', 'debrid=1&from=0')],
+		['/base/play/episode/13%2F99?discover=tmdb', req('episode', '13/99', 'discover=tmdb')],
+		['/movies/m1', null]
+	])('%s', (href, want) => {
+		expect(requestAt(href)).toEqual(want);
 	});
 });
 

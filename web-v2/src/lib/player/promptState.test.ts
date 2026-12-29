@@ -89,6 +89,15 @@ describe('the next episode', () => {
 		expect(onNext).not.toHaveBeenCalled();
 	});
 
+	it('waits without counting or fading when it only says what is coming', () => {
+		p.update({ ...next, id: 'near', seconds: null }, watching);
+		vi.advanceTimersByTime(60_000);
+		expect([p.countdown, p.faded, p.offer?.id]).toEqual([null, false, 'near']);
+		expect(onNext).not.toHaveBeenCalled();
+		p.update({ ...next, id: 'end', atEnd: true, seconds: 8 }, { controls: false, playing: false });
+		expect(p.countdown).toBe(8);
+	});
+
 	it('counts at the end of the file, where nothing plays', () => {
 		p.update({ ...next, id: 'end', atEnd: true, seconds: 8 }, { controls: false, playing: false });
 		vi.advanceTimersByTime(8_000);

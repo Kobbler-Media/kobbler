@@ -1,4 +1,4 @@
-import { expect, test, type Locator, type Page } from '@playwright/test';
+import { expect, test, type Locator, type Page, type Request } from '@playwright/test';
 import { reach, type Box } from '../src/lib/player/ui/thumb.js';
 import { fakeServer } from './playerServer.js';
 
@@ -144,6 +144,306 @@ for (const size of SIZES) {
 			await expect(save).toBeVisible();
 			const from = await box(button(page, 'Set here'));
 			expect(reach(from, await box(save))).toBeLessThanOrEqual(SET_TO_SAVE);
+		});
+	});
+}
+
+/** Every request to the server so far, as "PATCH /movies/m1/watch-state/position". */
+function requests(page: Page) {
+	const all: Request[] = [];
+	page.on('request', (r) => r.url().includes('/api/v1/admin/') && all.push(r));
+	const name = (r: Request) => `${r.method()} ${new URL(r.url()).pathname.split('/admin')[1]}`;
+	return {
+		of: (what: string) => all.filter((r) => name(r) === what),
+		body: (what: string) => all.findLast((r) => name(r) === what)?.postDataJSON()
+	};
+}
+
+const small = (page: Page) => page.evaluate(() => !!document.pictureInPictureElement);
+const clockOf = (page: Page) =>
+	page.evaluate(() => {
+		const v = document.querySelector('video');
+		return v && !v.paused ? v.currentTime : -1;
+	});
+async function playsOn(page: Page) {
+	const before = await clockOf(page);
+	expect(before).toBeGreaterThan(0);
+	await expect.poll(() => clockOf(page)).toBeGreaterThan(before);
+}
+
+test.describe('the small window', () => {
+	test.use({ viewport: { width: 1440, height: 900 } });
+	const SAVE = 'PATCH /movies/m1/watch-state/position';
+
+	/** Plays a film from its page, opens the small window and goes back to that page. */
+	async function browse(page: Page) {
+		// Lets a test speak for the server.
+		await page.addInitScript(() => {
+			class Events extends EventTarget {
+				static CLOSED = 2;
+				readyState = 1;
+				onopen: (() => void) | null = null;
+				constructor() {
+					super();
+					Object.assign(window, { serverEvents: this });
+				}
+				close() {
+					this.readyState = 2;
+				}
+			}
+			Object.assign(window, { EventSource: Events });
+		});
+		await fakeServer(page);
+		await page.goto('/movies/m1');
+		await page.getByRole('link', { name: 'Play', exact: true }).click();
+		await expect.poll(() => clockOf(page), { timeout: 20_000 }).toBeGreaterThan(0);
+		await page.evaluate(() => {
+			const v = document.querySelector('video')!;
+			v.currentTime = 1200;
+			v.dataset.same = 'yes';
+		});
+		await page.mouse.move(400, 400);
+		await button(page, 'Picture in picture').click();
+		await expect.poll(() => small(page)).toBe(true);
+		await page.getByRole('link', { name: 'Back to the movie' }).click();
+		await expect(page).toHaveURL(/\/movies\/m1$/);
+	}
+
+	test('plays on over other pages', async ({ page }) => {
+		await browse(page);
+		await expect(page.locator('.player')).toBeHidden();
+		expect(await small(page)).toBe(true);
+		await playsOn(page);
+		await page.getByRole('link', { name: 'Calendar' }).click();
+		await expect(page).toHaveURL(/\/calendar/);
+		expect(await small(page)).toBe(true);
+		await playsOn(page);
+	});
+
+	test('keeps saving the place', async ({ page }) => {
+		const asked = requests(page);
+		await browse(page);
+		const before = asked.of(SAVE).length;
+		await page.clock.fastForward(31_000);
+		await expect.poll(() => asked.of(SAVE).length).toBeGreaterThan(before);
+		expect(asked.body(SAVE).position_seconds).toBeGreaterThanOrEqual(1200);
+	});
+
+	test('leaves the keyboard to the page', async ({ page }) => {
+		await browse(page);
+		await page.keyboard.press('Space');
+		await page.keyboard.press('Escape');
+		await playsOn(page);
+		await expect(page).toHaveURL(/\/movies\/m1$/);
+	});
+
+	test('goes back to the same player', async ({ page }) => {
+		await browse(page);
+		await page.evaluate(() => document.exitPictureInPicture());
+		await expect(page).toHaveURL(/\/play\/movie\/m1$/);
+		await expect(page.locator('.player')).toBeVisible();
+		await expect(page.locator('video')).toHaveAttribute('data-same', 'yes');
+		await playsOn(page);
+		await page.evaluate(() =>
+			(window as unknown as { serverEvents: EventTarget }).serverEvents.dispatchEvent(
+				new MessageEvent('skip_segments_ready', {
+					data: JSON.stringify({
+						file_id: 'file',
+						segments: [{ segment_type: 'recap', start_seconds: 1100, end_seconds: 1500 }]
+					})
+				})
+			)
+		);
+		await expect(page.getByRole('button', { name: /Skip recap/ })).toBeVisible();
+		await page.keyboard.press('Escape');
+		await expect(page).toHaveURL(/\/movies\/m1$/);
+		await expect(page.locator('video')).toHaveCount(0);
+	});
+
+	test('returns to the page when its title is opened again', async ({ page }) => {
+		await browse(page);
+		await page.goForward();
+		await expect(page.locator('.player')).toBeVisible();
+		await expect.poll(() => small(page)).toBe(false);
+		await expect(page.locator('video')).toHaveAttribute('data-same', 'yes');
+	});
+
+	test('saves and stops when it is closed', async ({ page }) => {
+		const asked = requests(page);
+		await browse(page);
+		await page.evaluate(() => {
+			document.querySelector('video')!.pause();
+			return document.exitPictureInPicture();
+		});
+		await expect(page.locator('video')).toHaveCount(0);
+		await expect(page).toHaveURL(/\/movies\/m1$/);
+		expect(asked.body(SAVE).position_seconds).toBeGreaterThanOrEqual(1200);
+		expect(asked.of('DELETE /playback/sessions/play')).toHaveLength(1);
+	});
+
+	test('gives way to another title', async ({ page }) => {
+		const asked = requests(page);
+		await browse(page);
+		await page.evaluate(() => {
+			history.pushState(history.state, '', location.href);
+			const a = Object.assign(document.createElement('a'), {
+				href: '/play/episode/e2',
+				textContent: 'Another'
+			});
+			document.querySelector('main')!.prepend(a);
+			a.click();
+		});
+		await expect(page).toHaveURL(/\/play\/episode\/e2/);
+		await expect(page.locator('video')).toHaveCount(1);
+		await expect(page.locator('video')).not.toHaveAttribute('data-same', 'yes');
+		expect(await small(page)).toBe(false);
+		expect(asked.of('DELETE /playback/sessions/play')).toHaveLength(1);
+	});
+
+	test('stops when signing out', async ({ page }) => {
+		await browse(page);
+		await page.getByRole('button', { name: /Account and manage/ }).click();
+		await page.getByRole('menuitem', { name: 'Sign out' }).click();
+		await expect(page).toHaveURL(/\/login/);
+		await expect(page.locator('video')).toHaveCount(0);
+		expect(await small(page)).toBe(false);
+	});
+});
+
+test.describe('turning a phone', () => {
+	test.use({ viewport: { width: 390, height: 844 } });
+
+	async function phone(page: Page) {
+		const cdp = await page.context().newCDPSession(page);
+		return async (landscape: boolean) => {
+			const [width, height] = landscape ? [844, 390] : [390, 844];
+			await cdp.send('Emulation.setDeviceMetricsOverride', {
+				width,
+				height,
+				deviceScaleFactor: 1,
+				mobile: true,
+				screenOrientation: landscape
+					? { type: 'landscapePrimary', angle: 90 }
+					: { type: 'portraitPrimary', angle: 0 }
+			});
+		};
+	}
+	const full = (page: Page) => page.evaluate(() => !!document.fullscreenElement);
+	async function play(page: Page) {
+		await page.addInitScript(() => {
+			const calls: string[] = [];
+			Object.assign(window, { calls });
+			ScreenOrientation.prototype.lock = async (o) => void calls.push(`lock ${o}`);
+			ScreenOrientation.prototype.unlock = () => void calls.push('unlock');
+		});
+		const turn = await phone(page);
+		await turn(false);
+		await open(page, '/play/movie/m1');
+		await button(page, 'Play').first().tap();
+		return turn;
+	}
+	const calls = (page: Page) =>
+		page.evaluate(() => (window as unknown as { calls: string[] }).calls);
+
+	test('goes full screen, and back out', async ({ page }) => {
+		const turn = await play(page);
+		await turn(true);
+		await expect.poll(() => full(page)).toBe(true);
+		expect(await calls(page)).not.toContain('lock landscape');
+		await turn(false);
+		await expect.poll(() => full(page)).toBe(false);
+	});
+
+	test('leaves alone what the button did, which holds it in landscape', async ({ page }) => {
+		const turn = await play(page);
+		await wake(page);
+		await button(page, 'Full screen').tap();
+		await expect.poll(() => full(page)).toBe(true);
+		expect((await calls(page)).at(-1)).toBe('lock landscape');
+		await turn(true);
+		await turn(false);
+		expect(await full(page)).toBe(true);
+		await button(page, 'Exit full screen').tap();
+		await expect.poll(() => full(page)).toBe(false);
+		expect((await calls(page)).at(-1)).toBe('unlock');
+	});
+});
+
+for (const width of [390, 1440]) {
+	test(`the next episode shows near an end with no credits marked, at ${width}`, async ({
+		page
+	}) => {
+		await page.setViewportSize({ width, height: 844 });
+		const unmarked = { skip_segments: [], chapters: [] };
+		await fakeServer(page, {
+			answer: (method, path, _query, usual) =>
+				path === '/playback/sessions' ? { ...(usual as object), ...unmarked } : undefined
+		});
+		await page.goto('/play/episode/e2?from=3150');
+		await expect.poll(() => clockOf(page), { timeout: 20_000 }).toBeGreaterThan(3140);
+		const card = page.getByRole('dialog', { name: 'Next episode' });
+		await page.waitForTimeout(3500);
+		await expect(card).toBeHidden();
+		await page.evaluate(() => (document.querySelector('video')!.currentTime = 3205));
+		await expect(card).toBeVisible();
+		await page.waitForTimeout(12_000);
+		await expect(page).toHaveURL(/\/play\/episode\/e2/);
+		await expect(card.getByRole('button', { name: 'Keep watching' })).toBeVisible();
+		await page.screenshot({ path: test.info().outputPath('card.png') });
+		await page.keyboard.press('Escape');
+		await expect(card).toBeHidden();
+	});
+
+	test.describe(`streams at ${width}`, () => {
+		test.use({ viewport: { width, height: 844 } });
+
+		test('one can be chosen before playing', async ({ page }) => {
+			const asked = requests(page);
+			await fakeServer(page);
+			await page.goto('/movies/m2');
+			await button(page, 'Streams').click();
+			await page
+				.getByRole('dialog')
+				.getByRole('button', { name: /^1080p/ })
+				.click();
+			await expect(page).toHaveURL(/\/play\/movie\/m2/);
+			await expect.poll(() => asked.of('POST /stream/resolve').length).toBe(1);
+			expect(asked.body('POST /stream/resolve').release_key).toBe('key-1');
+			expect(asked.of('POST /stream/search')).toHaveLength(1);
+		});
+
+		test('one can be chosen for a title from Discover', async ({ page }) => {
+			const asked = requests(page);
+			await fakeServer(page);
+			await page.goto('/discover/movie/tmdb/438631');
+			await button(page, 'Streams').click();
+			await page.screenshot({ path: test.info().outputPath('discover.png') });
+			await page
+				.getByRole('dialog')
+				.getByRole('button', { name: /^1080p/ })
+				.click();
+			await expect.poll(() => asked.of('POST /stream/resolve').length).toBe(1);
+			expect(asked.body('POST /stream/resolve')).toMatchObject({
+				release_key: 'key-1',
+				auto_create: { title: 'Dune' }
+			});
+			await expect(page).toHaveURL(/\/play\/movie\/m2\?debrid=1/);
+		});
+
+		test('Play still picks for itself', async ({ page }) => {
+			const asked = requests(page);
+			await fakeServer(page);
+			await page.goto('/movies/m2');
+			await page.getByRole('link', { name: 'Play', exact: true }).click();
+			await expect.poll(() => asked.of('POST /stream/resolve').length).toBe(1);
+			expect(asked.body('POST /stream/resolve').release_key).toBe('key-0');
+		});
+
+		test('a title with a file has none to choose', async ({ page }) => {
+			await fakeServer(page);
+			await page.goto('/movies/m1');
+			await expect(page.getByRole('link', { name: 'Play', exact: true })).toBeVisible();
+			await expect(button(page, 'Streams')).toHaveCount(0);
 		});
 	});
 }

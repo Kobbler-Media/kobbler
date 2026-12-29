@@ -18,8 +18,10 @@
 	import ReleaseDialog from '#lib/acquire/ReleaseDialog.svelte';
 	import { auth } from '#lib/state/auth.svelte.js';
 	import { canStream } from '#lib/library/streaming.js';
+	import StreamsButton from '#lib/player/stream/StreamsButton.svelte';
 	import { link, route } from '#lib/shell/link.js';
 	import { formatBytes, formatLeft, formatRuntime, joinMeta } from '#lib/media/format.js';
+	import { genreLinks } from '#lib/media/genres.js';
 	import { isActivelyWanted, statusPill } from '#lib/media/status.js';
 	import { untrack } from 'svelte';
 
@@ -141,13 +143,11 @@
 		poster: m.poster_url,
 		logo: m.logo_url,
 		back: { label: 'Movies', href: link('/movies') },
-		facts: joinMeta(
-			m.year,
-			m.content_rating,
-			formatRuntime(m.runtime),
-			m.genres?.slice(0, 3).join(', '),
+		facts: [
+			joinMeta(m.year, m.content_rating, formatRuntime(m.runtime)),
+			genreLinks('/movies', m.genres?.slice(0, 3)),
 			quality?.split(' ')[0]
-		),
+		],
 		overview: m.description,
 		progress
 	}}
@@ -175,6 +175,7 @@
 				<Play size={18} fill="currentColor" />
 				{resumeLeft ? `Resume · ${resumeLeft}` : 'Play'}
 			</a>
+			{#if !playable}<StreamsButton href={watchHref(resumeLeft ? undefined : 0)} />{/if}
 		{/if}
 		{#if canWant}
 			<button
@@ -225,7 +226,7 @@
 					['Directed by', people(director)],
 					['Written by', people(writers)],
 					['Released', longDate(m.release_date)],
-					['Genres', m.genres?.join(', ')],
+					['Genres', genreLinks('/movies', m.genres)],
 					['Original title', m.original_title !== m.title && m.original_title]
 				)}
 			/>
@@ -289,7 +290,7 @@
 			{/each}
 		</ul>
 	{:else if tab === 'manage' && auth.canManage}
-		<MovieManage movie={m} files={data.files} tracks={data.tracks} />
+		<div class="pad"><MovieManage movie={m} files={data.files} tracks={data.tracks} /></div>
 	{/if}
 </TitlePage>
 

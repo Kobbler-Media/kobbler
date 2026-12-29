@@ -62,7 +62,7 @@ export interface ShowKind {
 	network: string;
 	genres: string;
 	unwatchAll: string;
-	/** Whether episodes without a file can play from the debrid service. */
+	/** Whether lists offer to play episodes without a file. Their own pages always do. */
 	streams: boolean;
 	refresh: (id: string) => Promise<void>;
 	/** The metadata source a show has to be matched to before it can be refreshed. */

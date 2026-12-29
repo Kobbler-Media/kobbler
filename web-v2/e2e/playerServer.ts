@@ -9,7 +9,7 @@ export interface Fake {
 	/** Art by name: 'still-2', 'show-4', 'logo-1'. Null leaves it out. */
 	art?: (name: string) => string | null;
 	/** More answers, or other ones. Undefined falls through to the ones here. */
-	answer?: (method: string, path: string, query: URLSearchParams) => unknown;
+	answer?: (method: string, path: string, query: URLSearchParams, usual: unknown) => unknown;
 	/** Asked for, in order: "GET /me". */
 	log?: string[];
 }
@@ -245,6 +245,54 @@ export function fakeServer(page: Page, fake: Fake = {}): Promise<void> {
 			poster_url: null,
 			logo_url: art('film-logo')
 		},
+		'/movies/m1/files': [{ id: 'f1', format: 'mkv', file_size: 4e9, available: true }],
+		'/movies/m2': {
+			id: 'm2',
+			title: 'Clayface',
+			year: 2024,
+			runtime: 100,
+			is_in_library: false,
+			release_date: '2024-09-11',
+			backdrop_url: art('film-2'),
+			poster_url: null
+		},
+		'/movies/m2/files': [],
+		'/movies/m1/extras': [],
+		'/movies/m2/extras': [],
+		'/discover/movie/tmdb/438631': {
+			media_type: 'movie',
+			provider: 'tmdb',
+			details: {
+				title: 'Dune',
+				year: 2021,
+				runtime: 155,
+				release_date: '2021-10-22',
+				description: 'A gifted young man travels to the most dangerous planet in the universe.',
+				identifiers: { tmdb_id: '438631' }
+			}
+		},
+		'/stream/search': {
+			errors: [],
+			options: ['Clayface.2024.2160p.WEB', 'Clayface.2024.1080p.BluRay'].map((title, i) => ({
+				id: `o${i}`,
+				release_title: title,
+				size: 8e9 - i * 3e9,
+				indexer: 'Tracker',
+				release_key: `key-${i}`,
+				quality: { resolution: i ? '1080p' : '2160p', codec: 'HEVC' },
+				total_score: 1,
+				match_score: 1,
+				quality_score: 1,
+				debrid_provider: 'Debrid',
+				debrid_provider_id: 'rd',
+				cached: true,
+				availability: 'ready',
+				source_type: 'torrent',
+				files: [{ id: 1, path: `${title}.mkv`, size: 8e9 - i * 3e9 }]
+			}))
+		},
+		'/stream/resolve': session({ session_id: 'streamed', media_id: 'm2' }),
+		'/api/v1/library/stats': { kobload_configured: true },
 		'/playback/sessions': session(),
 		'/livetv/recordings/r1/playback': session({
 			skip_segments: [],
@@ -277,7 +325,7 @@ export function fakeServer(page: Page, fake: Fake = {}): Promise<void> {
 		const method = request.method();
 		if (path.endsWith('/events') && !path.includes('iptv')) return;
 		fake.log?.push(`${method} ${path}${url.search}`);
-		const own = fake.answer?.(method, path, url.searchParams);
+		const own = fake.answer?.(method, path, url.searchParams, answers[path]);
 		if (typeof own === 'number')
 			return route.fulfill({
 				status: own,

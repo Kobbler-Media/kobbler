@@ -92,9 +92,9 @@
 			detail={episodeSubtitle(next.season_identifier, next.episode_identifier, null)}
 			art={next.still_url}
 			yes="Play now"
-			no={offer.atEnd ? 'Stay here' : 'Watch credits'}
+			no={offer.atEnd ? 'Stay here' : offer.seconds === null ? 'Keep watching' : 'Watch credits'}
 			countdown={prompt.countdown}
-			seconds={offer.seconds}
+			seconds={offer.seconds ?? 0}
 			onyes={ontake}
 			onno={ondismiss}
 		/>

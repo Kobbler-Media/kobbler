@@ -82,7 +82,7 @@ export class StreamSource {
 	private target: StreamTarget;
 	private deps: StreamDeps;
 	private run: WalkState | null = null;
-	private search: StreamSearchResponse | null = null;
+	private search = $state.raw<StreamSearchResponse | null>(null);
 	private picked: StreamOption | null = null;
 	private current: Current | null = null;
 	private controller = new AbortController();
@@ -169,6 +169,11 @@ export class StreamSource {
 	async list(): Promise<StreamOption[]> {
 		if (!this.search) this.found(await this.deps.api.streamSearch(this.target.search));
 		return this.options;
+	}
+
+	/** Why the search came back empty, once it has. */
+	get noneFound(): string | null {
+		return this.search && !this.options.length ? summarizeNoStreams(this.search) : null;
 	}
 
 	/** The next open plays this release, whatever became of it before. */

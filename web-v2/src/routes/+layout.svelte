@@ -11,12 +11,16 @@
 	import { auth } from '#lib/state/auth.svelte.js';
 	import { routePath } from '#lib/shell/active.js';
 	import { link } from '#lib/shell/link.js';
+	import PlayerHost from '#lib/player/pip/PlayerHost.svelte';
+	import { theme } from '#lib/state/theme.svelte.js';
 	import { registerWorker } from '#lib/shell/worker.js';
 	import { Splash, Toaster } from '@koblibs/ui';
 
 	let { children } = $props();
 
 	const onLogin = $derived(routePath(page.route.id) === '/login');
+	// Browsers take the first theme-color they find, and the player's layout sets its own.
+	const playing = $derived(routePath(page.route.id).startsWith('/play/'));
 
 	onMount(() => {
 		registerWorker();
@@ -42,6 +46,10 @@
 	});
 </script>
 
+<svelte:head>
+	{#if !playing}<meta name="theme-color" content={theme.color} />{/if}
+</svelte:head>
+
 {#if onLogin}
 	{@render children()}
 {:else if auth.status === 'loading'}
@@ -50,6 +58,7 @@
 	<Splash logo={asset('brand.png')} name="kobbler" unreachable onRetry={() => auth.refresh()} />
 {:else if auth.status === 'authed'}
 	{@render children()}
+	<PlayerHost />
 {/if}
 
 <Toaster />
