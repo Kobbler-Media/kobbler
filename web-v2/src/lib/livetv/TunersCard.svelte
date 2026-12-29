@@ -1,8 +1,9 @@
 <script lang="ts">
 	import { invalidateAll } from '$app/navigation';
-	import { Modal, Confirm, toasts } from '@koblibs/ui';
+	import { Modal, toasts } from '@koblibs/ui';
 	import * as api from '#lib/api/index.js';
 	import type { LivetvDiscoveredTuner, LivetvTuner } from '#lib/api/types.js';
+	import RemoveTuner from '#lib/settings/livetv/RemoveTuner.svelte';
 	import { dayLabel, clock } from './guide.js';
 
 	let {
@@ -155,21 +156,7 @@
 	</Modal>
 {/if}
 
-{#if removing}
-	{const t = $derived(removing)}
-	<Confirm
-		title="Remove {t.friendly_name || t.device_id}?"
-		message="Its channels, guide and scheduled recordings go with it. Finished recordings stay. If it is busy right now it is removed anyway."
-		confirmLabel="Remove tuner"
-		onCancel={() => (removing = null)}
-		onConfirm={async () => {
-			await api.deleteLivetvTuner(t.id, true);
-			removing = null;
-			toasts.show('Tuner removed');
-			await invalidateAll();
-		}}
-	/>
-{/if}
+{#if removing}<RemoveTuner tuner={removing} onClose={() => (removing = null)} />{/if}
 
 <style>
 	.card {
