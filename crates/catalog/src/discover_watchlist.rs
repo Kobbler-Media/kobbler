@@ -78,6 +78,8 @@ pub async fn add_discover_to_watchlist(
                 .library_events
                 .send(LibraryEvent::movie_updated(media_id));
         }
+    } else {
+        kobbler_app::download_ahead::after_listing(&state, media_type).await;
     }
 
     (

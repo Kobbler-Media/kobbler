@@ -31,6 +31,20 @@ where
     Ok(())
 }
 
+/// Whether anyone has it on their watchlist.
+pub async fn is_listed<'e, E>(exec: E, media_type: &str, media_id: Uuid) -> Result<bool>
+where
+    E: Executor<'e, Database = Postgres>,
+{
+    Ok(sqlx::query_scalar!(
+        r#"SELECT EXISTS (SELECT 1 FROM watchlist_items WHERE media_type = $1 AND media_id = $2) AS "listed!""#,
+        media_type,
+        media_id,
+    )
+    .fetch_one(exec)
+    .await?)
+}
+
 pub async fn remove<'e, E>(exec: E, user_id: Uuid, media_type: &str, media_id: Uuid) -> Result<()>
 where
     E: Executor<'e, Database = Postgres>,

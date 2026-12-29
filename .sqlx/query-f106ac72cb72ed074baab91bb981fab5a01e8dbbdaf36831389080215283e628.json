@@ -1,0 +1,27 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "\n        SELECT t.id AS \"id!\"\n        FROM (SELECT id, air_date AS out_on FROM tv_episodes WHERE id = ANY($1)\n              UNION ALL\n              SELECT id, movie_home_release(release_dates, release_date)\n              FROM movies WHERE id = ANY($1)) t\n        WHERE NOT EXISTS (\n              SELECT 1 FROM job_status j\n              WHERE j.job_type = $2\n                AND t.id::text IN (j.payload->>'episode_id', j.payload->>'movie_id')\n                AND CASE\n                    WHEN j.status IN ('pending', 'running', 'retrying')\n                        THEN COALESCE(j.updated_at, j.created_at)\n                             > NOW() - $5::float8 * INTERVAL '1 hour'\n                    WHEN j.status = 'completed' AND j.result->>'skipped' IS NULL\n                        THEN COALESCE(j.completed_at, j.created_at)\n                             > NOW() - $5::float8 * INTERVAL '1 hour'\n                    ELSE COALESCE(j.completed_at, j.created_at) > NOW()\n                         - CASE WHEN t.out_on BETWEEN CURRENT_DATE - $3::int AND CURRENT_DATE\n                                THEN $4::float8 ELSE $5::float8 END * INTERVAL '1 hour'\n                END\n          )\n        ",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "id!",
+        "type_info": "Uuid",
+        "origin": "Expression"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "UuidArray",
+        "Text",
+        "Int4",
+        "Float8",
+        "Float8"
+      ]
+    },
+    "nullable": [
+      null
+    ]
+  },
+  "hash": "f106ac72cb72ed074baab91bb981fab5a01e8dbbdaf36831389080215283e628"
+}

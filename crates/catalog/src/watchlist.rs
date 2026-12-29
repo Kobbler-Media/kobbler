@@ -128,6 +128,7 @@ pub async fn add_to_watchlist(
     watchlist::add(&state.pool, auth.user_id, &body.media_type, body.media_id)
         .await
         .map_err(|e| AppError::Internal(format!("Failed to add to watchlist: {e}")))?;
+    kobbler_app::download_ahead::after_listing(&state, &body.media_type).await;
 
     Ok(StatusCode::NO_CONTENT)
 }

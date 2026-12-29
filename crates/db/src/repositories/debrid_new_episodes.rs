@@ -4,6 +4,7 @@ use sqlx::PgPool;
 use uuid::Uuid;
 
 use super::Result;
+use super::dashboard::WATCHLIST_DAYS;
 
 // Air dates are stored as the broadcast date and compared to the database's UTC date, where
 // a US evening premiere is already tomorrow.
@@ -15,9 +16,12 @@ pub(super) const EARLY_RELEASE_DAYS: i32 = 3;
 /// An episode found later than this after it aired is no longer news.
 const NEWS_DAYS: i32 = 7;
 
+/// An episode or film a viewer waits for.
 pub struct Due {
     pub user_id: Uuid,
-    pub episode_id: Uuid,
+    pub media_id: Uuid,
+    /// On their watchlist, not started.
+    pub listed: bool,
 }
 
 struct Awaited {
@@ -26,13 +30,15 @@ struct Awaited {
     on_disk: bool,
     streams: bool,
     news: bool,
+    listed: bool,
 }
 
 impl Awaited {
     fn due(&self) -> Due {
         Due {
             user_id: self.user_id,
-            episode_id: self.episode_id,
+            media_id: self.episode_id,
+            listed: self.listed,
         }
     }
 }
@@ -72,8 +78,8 @@ pub async fn unannounced(pool: &PgPool) -> Result<Vec<Due>> {
         .collect())
 }
 
-/// Each viewer's next episode of a show they follow, out or about to be, or the premiere of one
-/// they listed before it aired. A show leaves once Up Next would drop it anyway (14 days without
+/// Each viewer's next episode of a show they follow, out or about to be, or the one they would
+/// start a watchlisted show on. A show leaves once Up Next would drop it anyway (14 days without
 /// a watch, unless it is a new season, or known only from Stremio history) or was dismissed. A
 /// wanted episode is Kobload's to fetch on its release day; one still missing after it streams.
 async fn awaited(pool: &PgPool) -> Result<Vec<Awaited>> {
@@ -125,7 +131,7 @@ async fn awaited(pool: &PgPool) -> Result<Vec<Awaited>> {
                 w.added_at AS last_watched_at,
                 TRUE AS new_season,
                 te.id AS episode_id,
-                te.air_date,
+                COALESCE(te.air_date, sh.first_aired) AS air_date,
                 te.want_status
             FROM watchlist_items w
             JOIN tv_shows sh ON sh.id = w.media_id AND sh.content_category = 'tv'
@@ -133,8 +139,15 @@ async fn awaited(pool: &PgPool) -> Result<Vec<Awaited>> {
             JOIN tv_episodes te ON te.season_id = ts.id
             WHERE w.media_type = 'show'
               AND NOT EXISTS (
-                  SELECT 1 FROM last_watched lw
-                  WHERE lw.user_id = w.user_id AND lw.show_id = w.media_id
+                  SELECT 1 FROM tv_watch_states ws
+                  JOIN tv_episodes te2 ON te2.id = ws.episode_id
+                  JOIN tv_seasons ts2 ON ts2.id = te2.season_id
+                  WHERE ws.user_id = w.user_id AND ts2.show_id = w.media_id
+                    AND ws.source <> 'stremio'
+              )
+              AND NOT EXISTS (
+                  SELECT 1 FROM tv_watch_states ws
+                  WHERE ws.user_id = w.user_id AND ws.episode_id = te.id AND ws.watched
               )
             ORDER BY w.user_id, w.media_id, ts.season_sort_order, te.episode_sort_order
         )
@@ -147,7 +160,8 @@ async fn awaited(pool: &PgPool) -> Result<Vec<Awaited>> {
                    AND NOT EXISTS (
                        SELECT 1 FROM stream_ready_notices sn
                        WHERE sn.user_id = n.user_id AND sn.entity_id = n.episode_id
-                   ) AS "news!"
+                   ) AS "news!",
+               n.listed AS "listed!"
         FROM (SELECT *, FALSE AS listed FROM following
               UNION ALL
               SELECT *, TRUE FROM listed) n
@@ -159,8 +173,8 @@ async fn awaited(pool: &PgPool) -> Result<Vec<Awaited>> {
         ) disk
         WHERE n.air_date <= CURRENT_DATE + $2::int
           AND CASE WHEN n.listed
-              THEN n.air_date >= n.last_watched_at::date
-                   AND n.air_date >= CURRENT_DATE - $1::int
+              THEN GREATEST(n.last_watched_at, n.air_date::timestamptz)
+                   >= NOW() - make_interval(days => $3)
               ELSE n.last_watched_at >= NOW() - INTERVAL '14 days'
                    OR (n.new_season AND n.air_date >= CURRENT_DATE - 30)
           END
@@ -179,10 +193,11 @@ async fn awaited(pool: &PgPool) -> Result<Vec<Awaited>> {
               WHERE ws.user_id = n.user_id AND ws.episode_id = n.episode_id
                 AND ws.position_seconds > 0
           )
-        ORDER BY n.episode_id, n.last_watched_at DESC
+        ORDER BY n.episode_id, n.listed, n.last_watched_at DESC
         "#,
         NEWS_DAYS,
         EARLY_RELEASE_DAYS,
+        WATCHLIST_DAYS,
     )
     .fetch_all(pool)
     .await?)
@@ -210,22 +225,21 @@ pub async fn preload_due(pool: &PgPool, job_type: &str, after: Uuid) -> Result<O
         .then_some(next))
 }
 
-/// Which of these episodes may be queued again. A job still alive holds its episode for as
-/// long as it heartbeats; one that downloaded holds it for the long interval; one that
-/// found nothing or failed holds it for an interval set by how recently the episode aired.
-pub async fn retry_due(
-    pool: &PgPool,
-    job_type: &str,
-    episode_ids: &[Uuid],
-) -> Result<HashSet<Uuid>> {
+/// Which of these episodes and films may be queued again. A job still alive holds its title for
+/// as long as it heartbeats; one that downloaded holds it for the long interval; one that
+/// found nothing or failed holds it for an interval set by how recently the title came out.
+pub async fn retry_due(pool: &PgPool, job_type: &str, media_ids: &[Uuid]) -> Result<HashSet<Uuid>> {
     let due = sqlx::query_scalar!(
         r#"
-        SELECT e.id
-        FROM tv_episodes e
-        WHERE e.id = ANY($1)
-          AND NOT EXISTS (
+        SELECT t.id AS "id!"
+        FROM (SELECT id, air_date AS out_on FROM tv_episodes WHERE id = ANY($1)
+              UNION ALL
+              SELECT id, movie_home_release(release_dates, release_date)
+              FROM movies WHERE id = ANY($1)) t
+        WHERE NOT EXISTS (
               SELECT 1 FROM job_status j
-              WHERE j.job_type = $2 AND j.payload->>'episode_id' = e.id::text
+              WHERE j.job_type = $2
+                AND t.id::text IN (j.payload->>'episode_id', j.payload->>'movie_id')
                 AND CASE
                     WHEN j.status IN ('pending', 'running', 'retrying')
                         THEN COALESCE(j.updated_at, j.created_at)
@@ -234,12 +248,12 @@ pub async fn retry_due(
                         THEN COALESCE(j.completed_at, j.created_at)
                              > NOW() - $5::float8 * INTERVAL '1 hour'
                     ELSE COALESCE(j.completed_at, j.created_at) > NOW()
-                         - CASE WHEN e.air_date BETWEEN CURRENT_DATE - $3::int AND CURRENT_DATE
+                         - CASE WHEN t.out_on BETWEEN CURRENT_DATE - $3::int AND CURRENT_DATE
                                 THEN $4::float8 ELSE $5::float8 END * INTERVAL '1 hour'
                 END
           )
         "#,
-        episode_ids,
+        media_ids,
         job_type,
         RECENT_AIR_DAYS,
         RECENT_RETRY_HOURS,

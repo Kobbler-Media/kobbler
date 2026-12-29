@@ -712,6 +712,7 @@ async fn test_watchlist_movie_round_trip() {
     let server = TestServer::start_api_only().await;
 
     let movie_id = create_movie(&server, "On The List").await;
+    create_stub_movie_file(&server.pool, movie_id).await;
     add_watchlist(&server, "movie", movie_id).await;
 
     let json = get_discover(&server).await;

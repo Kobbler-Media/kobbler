@@ -291,3 +291,4 @@ mod watch_handoff_test;
 mod watch_history_test;
 mod watchdog_test;
 mod watcher_test;
+mod watchlist_cached_test;

@@ -39,11 +39,7 @@ pub async fn of_media(
     }
 }
 
-pub(crate) async fn listed_minutes(
-    pool: &sqlx::PgPool,
-    media_type: &str,
-    media_id: Uuid,
-) -> Option<u32> {
+pub async fn listed_minutes(pool: &sqlx::PgPool, media_type: &str, media_id: Uuid) -> Option<u32> {
     match media_type {
         "episode" => listed_lengths::episode(pool, media_id).await.ok()?,
         "movie" => {

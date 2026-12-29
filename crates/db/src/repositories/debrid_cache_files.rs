@@ -136,10 +136,11 @@ where
     Ok(())
 }
 
-/// Keep the whole copies of these episodes from expiring before then.
-pub async fn hold_episodes_until<'e, E>(
+/// Keep the whole copies of these episodes or films from expiring before then.
+pub async fn hold_titles_until<'e, E>(
     exec: E,
-    episode_ids: &[Uuid],
+    media_type: &str,
+    media_ids: &[Uuid],
     until: OffsetDateTime,
 ) -> Result<()>
 where
@@ -149,10 +150,11 @@ where
         "UPDATE debrid_cache_files c SET expires_at = GREATEST(c.expires_at, $2)
          WHERE c.completed_at IS NOT NULL AND EXISTS (
              SELECT 1 FROM debrid_stream_sessions s
-             WHERE s.cache_path = c.file_path AND s.media_type = 'episode'
+             WHERE s.cache_path = c.file_path AND s.media_type = $3
                AND s.media_id = ANY($1))",
-        episode_ids,
+        media_ids,
         until,
+        media_type,
     )
     .execute(exec)
     .await?;

@@ -1,5 +1,6 @@
 //! Up Next offers an episode without a library file only once it is downloaded, so this keeps
-//! looking for a cached release of the one each viewer is up to, downloads it ahead, keeps it
+//! looking for a cached release of the one each viewer is up to or would start a watchlisted
+//! show on, downloads it ahead, keeps it
 //! until they get to it, and tells them of a new one once it is there however it got there.
 
 use async_trait::async_trait;
@@ -13,7 +14,6 @@ use kobbler_app::state::AppState;
 use kobbler_app::stream_ready;
 use kobbler_db::queue::JobResult;
 use kobbler_db::queue::worker::JobHandler;
-use kobbler_db::repositories::{debrid_cache_files, debrid_new_episodes};
 
 pub const NEW_EPISODE_WATCH_JOB: &str = "debrid_new_episode_watch";
 
@@ -44,11 +44,8 @@ impl JobHandler for DebridNewEpisodeWatchHandler {
         if build_kobload_client(&runtime).is_err() {
             return Ok(json!({ "skipped": "kobload not configured" }));
         }
-        let queued = download_ahead::fetch_awaited(state).await?;
-        let waiting = debrid_new_episodes::waiting_on_disk(&state.pool).await?;
-        let until =
-            time::OffsetDateTime::now_utc() + time::Duration::days(download_ahead::HOLD_DAYS);
-        debrid_cache_files::hold_episodes_until(&state.pool, &waiting, until).await?;
+        let queued = download_ahead::fetch_episodes(state).await?;
+        download_ahead::hold_episodes(state).await?;
         stream_ready::announce_new_episodes(state).await;
         Ok(json!({ "queued": queued }))
     }

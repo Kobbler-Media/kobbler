@@ -133,6 +133,7 @@ async fn dismissing_an_episode_hides_its_show_until_watched_again() {
 async fn dismissing_a_watchlisted_title_drops_it_from_the_watchlist() {
     let server = TestServer::start_api_only().await;
     let movie_id = create_movie(&server, "Someday Movie").await;
+    create_stub_movie_file(&server.pool, movie_id).await;
     let eps = show_with_episodes(&server, "Someday Show", 1).await;
     let show_id: Uuid = sqlx::query_scalar(
         "SELECT s.show_id FROM tv_episodes e JOIN tv_seasons s ON s.id = e.season_id WHERE e.id = $1",

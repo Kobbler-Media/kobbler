@@ -1,24 +1,67 @@
 //! Download Ahead: halfway through an episode of a show being watched, the next episode's
 //! release is downloaded whole and analysed, so it starts from disk with its intro and
-//! credits known. A player opening the same release joins the download in flight.
+//! credits known. A player opening the same release joins the download in flight. What viewers
+//! put on their watchlist is downloaded the same way, so Up Next can offer it.
 
 use std::sync::Arc;
 
 use dashmap::DashMap;
+use serde::{Deserialize, Serialize};
 use tokio_util::sync::CancellationToken;
 use tracing::warn;
 use uuid::Uuid;
 
 use crate::state::AppState;
 use kobbler_acquire::kobload::build_kobload_client;
-use kobbler_db::repositories::{Result, debrid_new_episodes};
+use kobbler_db::repositories::debrid_new_episodes::Due;
+use kobbler_db::repositories::{
+    Result, debrid_cache_files, debrid_new_episodes, film_releases, watchlist,
+};
 use kobbler_media::streaming::download_lane::DownloadLane;
 use kobbler_media::streaming::download_meter::DownloadMeter;
 
 pub const DOWNLOAD_AHEAD_JOB: &str = "debrid_download_ahead";
 
 /// As long as Up Next keeps a show without a watch.
-pub const HOLD_DAYS: i64 = 14;
+const HOLD_DAYS: i64 = 14;
+
+#[derive(Debug, Clone, Copy, Serialize, Deserialize)]
+pub enum Title {
+    #[serde(rename = "episode_id")]
+    Episode(Uuid),
+    #[serde(rename = "movie_id")]
+    Movie(Uuid),
+}
+
+impl Title {
+    pub fn id(self) -> Uuid {
+        match self {
+            Self::Episode(id) | Self::Movie(id) => id,
+        }
+    }
+
+    /// As `debrid_stream_sessions.media_type` has it.
+    pub fn media_type(self) -> &'static str {
+        match self {
+            Self::Episode(_) => "episode",
+            Self::Movie(_) => "movie",
+        }
+    }
+}
+
+/// Payload of a [`DOWNLOAD_AHEAD_JOB`].
+#[derive(Debug, Serialize, Deserialize)]
+pub struct DownloadAhead {
+    pub user_id: Uuid,
+    #[serde(flatten)]
+    pub title: Title,
+    /// Keeps the download from expiring out of the cache before then.
+    #[serde(default)]
+    pub hold_days: Option<i64>,
+    /// From a watchlist, which can be longer than the cache: only while there is room to spare.
+    #[serde(default)]
+    pub if_room: bool,
+}
 
 #[derive(Clone)]
 struct InFlight {
@@ -169,45 +212,102 @@ pub async fn consider(state: &AppState, user_id: Uuid, episode_id: Uuid) {
     .await
     .unwrap_or(false);
     if missing {
-        queue(state, user_id, next, None).await;
+        let title = Title::Episode(next);
+        queue(
+            state,
+            &DownloadAhead {
+                user_id,
+                title,
+                hold_days: None,
+                if_room: false,
+            },
+        )
+        .await;
     }
 }
 
 /// Queue the episodes viewers are up to that Up Next cannot offer until they are downloaded.
-pub async fn fetch_awaited(state: &AppState) -> Result<usize> {
+pub async fn fetch_episodes(state: &AppState) -> Result<usize> {
     if build_kobload_client(&state.runtime_config.get().await).is_err() {
         return Ok(0);
     }
     let due = debrid_new_episodes::due(&state.pool, DOWNLOAD_AHEAD_JOB).await?;
-    for d in &due {
-        queue(state, d.user_id, d.episode_id, Some(HOLD_DAYS)).await;
-    }
-    Ok(due.len())
+    Ok(fetch(state, &due, Title::Episode).await)
 }
 
-/// [`fetch_awaited`] for a viewer who just marked something watched.
+/// Queue the watchlisted films that Up Next cannot offer until they are downloaded.
+pub async fn fetch_films(state: &AppState) -> Result<usize> {
+    if build_kobload_client(&state.runtime_config.get().await).is_err() {
+        return Ok(0);
+    }
+    let due = film_releases::due(&state.pool, DOWNLOAD_AHEAD_JOB).await?;
+    Ok(fetch(state, &due, Title::Movie).await)
+}
+
+async fn fetch(state: &AppState, due: &[Due], title: fn(Uuid) -> Title) -> usize {
+    for d in due {
+        let request = DownloadAhead {
+            user_id: d.user_id,
+            title: title(d.media_id),
+            hold_days: Some(HOLD_DAYS),
+            if_room: d.listed,
+        };
+        queue(state, &request).await;
+    }
+    due.len()
+}
+
+/// Keep the downloaded episodes viewers are up to.
+pub async fn hold_episodes(state: &AppState) -> Result<()> {
+    let waiting = debrid_new_episodes::waiting_on_disk(&state.pool).await?;
+    debrid_cache_files::hold_titles_until(&state.pool, "episode", &waiting, hold_until()).await
+}
+
+/// Keep the downloaded films on watchlists.
+pub async fn hold_films(state: &AppState) -> Result<()> {
+    let waiting = film_releases::waiting_on_disk(&state.pool).await?;
+    debrid_cache_files::hold_titles_until(&state.pool, "movie", &waiting, hold_until()).await
+}
+
+fn hold_until() -> time::OffsetDateTime {
+    time::OffsetDateTime::now_utc() + time::Duration::days(HOLD_DAYS)
+}
+
+/// [`fetch_episodes`] for a viewer who just marked something watched.
 pub async fn after_marking_watched(state: &AppState) {
-    if let Err(e) = fetch_awaited(state).await {
+    if let Err(e) = fetch_episodes(state).await {
         warn!(error = %e, "could not look for the next episode to download");
     }
 }
 
-/// `hold_days` keeps the download from expiring out of the cache before then.
-pub async fn queue(state: &AppState, user_id: Uuid, episode_id: Uuid, hold_days: Option<i64>) {
+/// Fetch what a viewer just put on their watchlist.
+pub async fn after_listing(state: &AppState, media_type: &str) {
+    let fetched = if media_type == watchlist::MOVIE {
+        fetch_films(state).await
+    } else {
+        fetch_episodes(state).await
+    };
+    if let Err(e) = fetched {
+        warn!(error = %e, media_type, "could not look for a watchlisted title to download");
+    }
+}
+
+async fn queue(state: &AppState, request: &DownloadAhead) {
+    let (entity, label) = match request.title {
+        Title::Episode(_) => ("tv_episode", "Downloading the next episode ahead"),
+        Title::Movie(_) => ("movie", "Downloading a watchlisted film ahead"),
+    };
+    let id = request.title.id();
     if let Err(e) = kobbler_db::queue::enqueue(
         &state.pool,
         state.nats.publisher(),
         DOWNLOAD_AHEAD_JOB,
-        serde_json::json!({ "user_id": user_id, "episode_id": episode_id, "hold_days": hold_days }),
-        kobbler_db::queue::JobContext::for_entity(
-            "tv_episode",
-            episode_id,
-            "Downloading the next episode ahead",
-        ),
+        serde_json::json!(request),
+        kobbler_db::queue::JobContext::for_entity(entity, id, label),
     )
     .await
     {
-        warn!(error = %e, %episode_id, "failed to queue download ahead");
+        warn!(error = %e, %id, "failed to queue download ahead");
     }
 }
 

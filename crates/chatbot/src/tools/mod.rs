@@ -459,8 +459,8 @@ impl Tool {
                 }),
             ),
             Tool::AddToWatchlist => (
-                "Put a film or show on their own list so it turns up in Up Next. Costs nothing \
-                 and nothing gets downloaded. It is the right offer when something is not out \
+                "Put a film or show on their own list so it turns up in Up Next once it can be \
+                 played. Costs nothing and adds nothing to the library. It is the right offer when something is not out \
                  yet or they are not sure.",
                 json!({
                     "type": "object",

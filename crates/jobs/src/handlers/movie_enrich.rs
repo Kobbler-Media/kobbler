@@ -7,6 +7,7 @@ use async_trait::async_trait;
 use kobbler_db::images;
 use kobbler_db::queue::worker::JobHandler;
 use kobbler_db::queue::{JobContext, JobError, JobResult};
+use kobbler_db::repositories::watchlist;
 use kobbler_metadata::enrich::movie::enrich_movie;
 use nats_jobs::Publisher;
 use serde::{Deserialize, Serialize};
@@ -109,6 +110,9 @@ impl JobHandler for MovieEnrichHandler {
             img_context,
         )
         .await;
+
+        crate::listed::fetch_if_listed(&self.pool, &self.nats, watchlist::MOVIE, payload.movie_id)
+            .await;
 
         // Broadcast update event for SSE
         let _ = self

@@ -20,6 +20,7 @@ use tokio_util::sync::CancellationToken;
 use tracing::{info, warn};
 use uuid::Uuid;
 
+use crate::download_ahead;
 use crate::playback::debrid_open::{OpenMode, WarmGate, live_response, probe_json, upgrade};
 use crate::playback::debrid_stream::{AutoCreateMedia, StreamResolveBody, kids_may_resolve};
 use crate::playback::progressive::DownloadTarget;
@@ -346,16 +347,16 @@ fn warm_reply(state: &AppState, prewarm: &Prewarm) -> Response {
     .into_response()
 }
 
-/// The release a prewarm of the episode would pick, passing over those already tried.
-pub async fn pick_episode(
+/// The release a prewarm of the episode or film would pick, passing over those already tried.
+pub async fn pick_release(
     state: &AppState,
     user_id: Uuid,
-    episode_id: Uuid,
+    wanted: download_ahead::Title,
     tried: &mut TriedReleases,
 ) -> Option<StreamResolveBody> {
     let title = PrewarmBody {
-        media_type: "episode".to_string(),
-        media_id: Some(episode_id),
+        media_type: wanted.media_type().to_string(),
+        media_id: Some(wanted.id()),
         auto_create: None,
         season: None,
         episode: None,

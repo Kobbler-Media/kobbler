@@ -1784,6 +1784,7 @@ pub async fn add_to_watchlist(ctx: &Ctx<'_>, args: &Value) -> ToolOutcome {
     if let Err(e) = watchlist::add(&ctx.state.pool, ctx.auth.user_id, media_type, id).await {
         return ToolOutcome::failed(format!("could not add that to your list: {e}"));
     }
+    kobbler_app::download_ahead::after_listing(ctx.state, media_type).await;
     kobbler_acquire::activity::record_activity_for_entity(
         &ctx.state.pool,
         "watchlist_added",
@@ -1797,7 +1798,7 @@ pub async fn add_to_watchlist(ctx: &Ctx<'_>, args: &Value) -> ToolOutcome {
             "done": true,
             "target": subject.label,
             "entity_id": id,
-            "say": format!("Added {} to your list. It'll show up in Up Next.", subject.label),
+            "say": format!("Added {} to your list. It'll show up in Up Next once it can be played.", subject.label),
         }),
         format!("watchlisted {}", subject.label),
     )

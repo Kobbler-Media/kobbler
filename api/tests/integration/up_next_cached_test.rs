@@ -61,18 +61,29 @@ pub(crate) async fn cached_release(
     release_key: &str,
     complete: bool,
 ) {
+    cached_copy(server, "episode", episode, release_key, complete).await;
+}
+
+pub(crate) async fn cached_copy(
+    server: &TestServer,
+    media_type: &str,
+    media_id: Uuid,
+    release_key: &str,
+    complete: bool,
+) {
     let path = format!("/cache/{release_key}/ep.mkv");
     sqlx::query(
         "INSERT INTO debrid_stream_sessions
             (id, user_id, media_type, media_id, release_title, release_key, debrid_provider,
              filename, filesize, cache_path)
-         SELECT $1, id, 'episode', $2, 'Release', $3, 'realdebrid', 'ep.mkv', 1, $4
+         SELECT $1, id, $5, $2, 'Release', $3, 'realdebrid', 'ep.mkv', 1, $4
          FROM users WHERE role = 'admin' LIMIT 1",
     )
     .bind(Uuid::now_v7())
-    .bind(episode)
+    .bind(media_id)
     .bind(release_key)
     .bind(&path)
+    .bind(media_type)
     .execute(&server.pool)
     .await
     .unwrap();
@@ -90,7 +101,7 @@ pub(crate) async fn cached_release(
     .unwrap();
 }
 
-async fn up_next(server: &TestServer) -> Vec<String> {
+pub(crate) async fn up_next(server: &TestServer) -> Vec<String> {
     get_discover(server).await["watch_next"]
         .as_array()
         .unwrap()

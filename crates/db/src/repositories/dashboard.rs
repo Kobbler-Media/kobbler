@@ -703,11 +703,12 @@ where
 
 /// Days a watchlisted title stays on Up Next once it could be watched, counted from the
 /// latest of being listed, coming out and arriving in the library.
-const WATCHLIST_DAYS: i32 = 30;
+pub(super) const WATCHLIST_DAYS: i32 = 30;
 
 /// Watchlisted shows the user has not started, resolved to the episode they
 /// would start on: the first non-special episode with no watched state, or for a sport
-/// league its newest available event.
+/// league its newest available event. An episode without a library file waits for a copy that
+/// was downloaded ahead, as in [`watch_next_episodes`].
 ///
 /// Shows watched in Kobbler or Plex are excluded — `dashboard::watch_next_episodes`
 /// already covers those through its `show_activity` branch, and surfacing both
@@ -788,7 +789,9 @@ where
                episode_title,
                GREATEST(added_at, file_at, out_on::timestamptz) AS "surfaced_at!"
         FROM start
-        WHERE (file_at IS NOT NULL OR out_on <= CURRENT_DATE)
+        WHERE (file_at IS NOT NULL
+               OR (content_category = 'sport' AND out_on <= CURRENT_DATE)
+               OR debrid_episode_on_disk(episode_id))
           AND GREATEST(added_at, file_at, out_on::timestamptz) >= NOW() - make_interval(days => $3)
           AND (content_category <> 'sport' OR out_on >= CURRENT_DATE - $4::int)
         "#,
@@ -802,8 +805,8 @@ where
     .await
 }
 
-/// Watchlisted movies the user has neither watched nor started. In-progress
-/// ones are already returned by `dashboard::in_progress_movies`.
+/// Watchlisted movies the user has neither watched nor started, in the library or downloaded
+/// ahead (`film_release_watch` fetches them). In-progress ones are already returned by `dashboard::in_progress_movies`.
 pub async fn watchlist_movies<'e, E>(
     exec: E,
     user_id: Uuid,
@@ -816,7 +819,7 @@ where
         WatchlistMovieRow,
         r#"
         WITH listed AS (
-            SELECT m.id, m.title, m.year, m.images, m.is_released, w.added_at,
+            SELECT m.id, m.title, m.year, m.images, w.added_at,
                    movie_home_release(m.release_dates, m.release_date) AS out_on,
                    (SELECT MAX(mf.created_at) FROM movie_files mf WHERE mf.movie_id = m.id)
                        AS file_at
@@ -840,8 +843,7 @@ where
         SELECT id AS movie_id, title, year, images AS "images: serde_json::Value",
                GREATEST(added_at, file_at, out_on::timestamptz) AS "surfaced_at!"
         FROM listed
-        WHERE (file_at IS NOT NULL OR out_on <= CURRENT_DATE
-               OR (out_on IS NULL AND is_released IS NOT FALSE))
+        WHERE (file_at IS NOT NULL OR debrid_movie_on_disk(id))
           AND GREATEST(added_at, file_at, out_on::timestamptz) >= NOW() - make_interval(days => $3)
         "#,
         user_id,

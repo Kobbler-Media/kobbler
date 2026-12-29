@@ -7,7 +7,7 @@ use crate::dashboard_test::{
     mark_watched, set_position,
 };
 use crate::kids_mode_test::kids_client;
-use crate::up_next_cached_test::cached_release;
+use crate::up_next_cached_test::{cached_copy, cached_release};
 use serde_json::{Value, json};
 use std::collections::BTreeSet;
 use uuid::Uuid;
@@ -161,6 +161,9 @@ async fn watchlisted_titles_leave_up_next_when_ignored() {
         .await
         .unwrap();
         backdate_watchlist(&server, id, added).await;
+        if home.unwrap_or(theatrical) <= 0 || theatrical < -365 {
+            cached_copy(&server, "movie", id, title, true).await;
+        }
     }
     for (title, added, airs) in [
         ("Show added lately", 2, -900),
@@ -168,9 +171,12 @@ async fn watchlisted_titles_leave_up_next_when_ignored() {
         ("Show premiered lately", 60, -3),
         ("Show to come", 2, 20),
     ] {
-        let (show, _) = show_airing(&server, title, &[airs, airs + 7]).await;
+        let (show, episodes) = show_airing(&server, title, &[airs, airs + 7]).await;
         add_watchlist(&server, "show", show).await;
         backdate_watchlist(&server, show, added).await;
+        if airs <= 0 {
+            cached_copy(&server, "episode", episodes[0], title, true).await;
+        }
     }
 
     let mut want: BTreeSet<String> = cases

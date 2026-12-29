@@ -25,7 +25,7 @@ async fn admin(server: &TestServer) -> Uuid {
 }
 
 /// Who was told, about what.
-async fn told(server: &TestServer) -> Vec<(Uuid, Uuid)> {
+pub(crate) async fn told(server: &TestServer) -> Vec<(Uuid, Uuid)> {
     sqlx::query_as(
         "SELECT user_id, entity_id FROM user_notifications
          WHERE title = 'Ready to Stream' ORDER BY created_at",
@@ -47,7 +47,7 @@ async fn agent(server: &TestServer, agent_type: &str) {
     .unwrap();
 }
 
-async fn list(server: &TestServer, media_type: &str, media_id: Uuid, days_ago: i32) {
+pub(crate) async fn list(server: &TestServer, media_type: &str, media_id: Uuid, days_ago: i32) {
     sqlx::query(
         "INSERT INTO watchlist_items (user_id, media_type, media_id, added_at)
          SELECT id, $1, $2, NOW() - make_interval(days => $3) FROM users WHERE role = 'admin'",
@@ -151,7 +151,7 @@ async fn a_kids_profile_hears_only_of_what_it_may_open() {
 async fn the_premiere_of_a_watchlisted_show_is_fetched_and_announced() {
     let server = TestServer::start_api_only().await;
     with_kobload(&server).await;
-    for (label, aired, listed, fetched) in [
+    for (label, aired, listed, heard) in [
         ("premiered since it was listed", 1, 20, true),
         ("already out when it was listed", 5, 2, false),
     ] {
@@ -168,20 +168,27 @@ async fn the_premiere_of_a_watchlisted_show_is_fetched_and_announced() {
             .unwrap();
         list(&server, "show", show, listed).await;
         watch(&server).await;
-        assert_eq!(!queued(&server).await.is_empty(), fetched, "{label}");
-        if fetched {
-            cached_release(&server, episodes[0], "premiere", true).await;
-            watch(&server).await;
-            assert_eq!(told(&server).await, [(admin(&server).await, episodes[0])]);
-        }
+        assert_eq!(queued(&server).await.len(), 1, "{label}");
+        cached_release(&server, episodes[0], label, true).await;
+        watch(&server).await;
+        let expected = if heard {
+            vec![(admin(&server).await, episodes[0])]
+        } else {
+            vec![]
+        };
+        assert_eq!(told(&server).await, expected, "{label}");
+        sqlx::query("DELETE FROM user_notifications")
+            .execute(&server.pool)
+            .await
+            .unwrap();
     }
 }
 
-fn days_ago(days: i64) -> Date {
+pub(crate) fn days_ago(days: i64) -> Date {
     OffsetDateTime::now_utc().date() - Duration::days(days)
 }
 
-async fn film(server: &TestServer, tmdb_id: &str, out: Date) -> Uuid {
+pub(crate) async fn film(server: &TestServer, tmdb_id: &str, out: Date) -> Uuid {
     let id = Uuid::now_v7();
     sqlx::query(
         "INSERT INTO movies (id, title, year, release_date, identifiers, enriched_at)
@@ -196,7 +203,7 @@ async fn film(server: &TestServer, tmdb_id: &str, out: Date) -> Uuid {
     id
 }
 
-async fn watch_films(server: &TestServer) {
+pub(crate) async fn watch_films(server: &TestServer) {
     FilmReleaseWatchHandler::new(server.app_state.clone())
         .execute(Uuid::now_v7(), json!({}), CancellationToken::new())
         .await
@@ -204,7 +211,7 @@ async fn watch_films(server: &TestServer) {
 }
 
 #[tokio::test]
-async fn a_watchlisted_film_is_announced_once_it_is_out_and_streams() {
+async fn a_watchlisted_film_is_announced_once_it_is_out_and_a_copy_is_here() {
     for (label, out, listed, streams, heard) in [
         ("out since it was listed", 1, 10, true, true),
         ("nothing to stream yet", 1, 10, false, false),
@@ -222,6 +229,10 @@ async fn a_watchlisted_film_is_announced_once_it_is_out_and_streams() {
         let movie = film(server, "550", days_ago(out)).await;
         list(server, "movie", movie, listed).await;
         watch_films(server).await;
+        assert!(told(server).await.is_empty(), "{label}: no copy yet");
+        server
+            .process_pending_jobs(&DebridDownloadAheadHandler::new(server.app_state.clone()))
+            .await;
         watch_films(server).await;
         let expected = if heard {
             vec![(admin(server).await, movie)]
@@ -232,11 +243,9 @@ async fn a_watchlisted_film_is_announced_once_it_is_out_and_streams() {
     }
 }
 
-#[tokio::test]
-async fn an_awaited_films_dates_are_looked_up_again_and_nothing_else_changes() {
-    let server = TestServer::start_api_only().await;
+/// TMDB knowing film 550, out at home on that date.
+pub(crate) async fn tmdb_with_film(server: &TestServer, digital: Date) -> MockServer {
     let tmdb = MockServer::start().await;
-    let digital = days_ago(-20);
     Mock::given(method("GET"))
         .and(path("/movie/550"))
         .respond_with(ResponseTemplate::new(200).set_body_json(json!({
@@ -257,6 +266,14 @@ async fn an_awaited_films_dates_are_looked_up_again_and_nothing_else_changes() {
     .execute(&server.pool)
     .await
     .unwrap();
+    tmdb
+}
+
+#[tokio::test]
+async fn an_awaited_films_dates_are_looked_up_again_and_nothing_else_changes() {
+    let server = TestServer::start_api_only().await;
+    let digital = days_ago(-20);
+    let tmdb = tmdb_with_film(&server, digital).await;
     let movie = film(&server, "550", days_ago(40)).await;
     let nobodys = film(&server, "551", days_ago(40)).await;
     sqlx::query("UPDATE movies SET enriched_at = NOW() - INTERVAL '3 days'")
