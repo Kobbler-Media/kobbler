@@ -161,10 +161,9 @@ services:
   web:
     image: ${KOBBLER_REGISTRY:-ghcr.io/kobbler-media}/kobbler-web:${KOBBLER_TAG:-latest}
     build:
-      context: ./web
+      context: ./web-v2
       additional_contexts:
         koblibs: ${KOBLIBS_DIR:-../koblibs}
-        web-v2: ./web-v2
         settings-catalog: ./api/settings
       target: prod
     restart: unless-stopped

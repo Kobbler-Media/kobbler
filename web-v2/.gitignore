@@ -5,3 +5,5 @@ static/jassub
 e2e/.session.json
 e2e/report
 e2e/results
+# kobapp's web build, copied in by `make player`
+static/player

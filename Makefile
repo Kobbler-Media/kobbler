@@ -1,4 +1,4 @@
-.PHONY: all quick web up deps deps-web deps-web-v2 deps-plugin fmt fmt-api fmt-web fmt-plugin lint lint-api lint-web lint-plugin check check-web check-web-v2 check-plugin sqlx-check sqlx-prepare sqlx-migrate build build-api build-web build-web-v2 test test-api test-web test-web-v2 smoke-web-v2 test-db-up test-db-down docker-push player tools dev-api
+.PHONY: all quick web up deps deps-web deps-plugin fmt fmt-api fmt-web fmt-plugin lint lint-api lint-web lint-plugin check check-web check-plugin sqlx-check sqlx-prepare sqlx-migrate build build-api build-web test test-api test-web smoke-web test-db-up test-db-down docker-push player tools dev-api
 
 # Prerequisites for a fresh clone:
 #   - Rust stable + `cargo install sqlx-cli` (for the sqlx-check / sqlx-prepare targets)
@@ -12,12 +12,9 @@ all: fmt lint check build test
 quick: fmt lint check build
 
 # One-time setup for a fresh clone.
-deps: deps-web deps-web-v2 deps-plugin
+deps: deps-web deps-plugin
 
 deps-web:
-	npm --prefix web install
-
-deps-web-v2:
 	npm --prefix web-v2 install
 
 deps-plugin:
@@ -29,8 +26,8 @@ web: fmt-web lint-web check-web build-web
 
 fmt: fmt-api fmt-web fmt-plugin
 lint: lint-api lint-web lint-plugin
-check: check-web check-web-v2 check-plugin sqlx-check
-build: build-api build-web build-web-v2
+check: check-web check-plugin sqlx-check
+build: build-api build-web
 
 fmt-api:
 	cargo fmt --all
@@ -65,23 +62,15 @@ build-api:
 	SQLX_OFFLINE=true cargo build --workspace
 
 fmt-web:
-	npm --prefix web run format
 	npm --prefix web-v2 run format
 
 lint-web:
-	npm --prefix web run lint
 	npm --prefix web-v2 run lint
 
 check-web:
-	npm --prefix web run check
-
-check-web-v2:
 	npm --prefix web-v2 run check
 
 build-web:
-	npm --prefix web run build
-
-build-web-v2:
 	npm --prefix web-v2 run build
 
 # Uses the local .venv created by `make deps-plugin`; falls back to a ruff on PATH.
@@ -97,17 +86,14 @@ lint-plugin:
 
 check-plugin: lint-plugin
 
-test: test-api test-web test-web-v2
+test: test-api test-web
 
 test-web:
-	npm --prefix web test
-
-test-web-v2:
 	npm --prefix web-v2 test
 
-# Opens every page of the new web UI in a browser, against a running server: see web-v2/e2e/README.md.
+# Opens every page of the web UI in a browser, against a running server: see web-v2/e2e/README.md.
 KOBBLER_URL ?= http://localhost:5196
-smoke-web-v2:
+smoke-web:
 	KOBBLER_URL=$(KOBBLER_URL) npm --prefix web-v2 run smoke
 
 test-db-up:
@@ -140,8 +126,8 @@ endif
 KOBAPP_DIR ?= ../kobapp
 player:
 	cd $(KOBAPP_DIR) && ./gradlew :composeApp:wasmJsBrowserDistribution
-	rm -rf web/static/player
-	cp -r $(KOBAPP_DIR)/composeApp/build/dist/wasmJs/productionExecutable web/static/player
+	rm -rf web-v2/static/player
+	cp -r $(KOBAPP_DIR)/composeApp/build/dist/wasmJs/productionExecutable web-v2/static/player
 
 docker-push: player
 	@docker image inspect kobbler-tools:latest >/dev/null 2>&1 || $(MAKE) tools

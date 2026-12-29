@@ -3,7 +3,7 @@
 The kobbler web UI rebuilt on the kobapp look: art first, one obvious action per
 screen, admin features one click away instead of on the page. SvelteKit 3
 (adapter-static SPA), Svelte 5 runes, TypeScript 6, Vite 8, `@koblibs/ui` from
-the sibling `koblibs` checkout. It replaces `web/` once it reaches parity.
+the sibling `koblibs` checkout.
 
 ```bash
 npm install
@@ -16,10 +16,9 @@ npm run build    # SPA in build/, then scripts/check-bundle.mjs
 `VITE_API_PROXY_TARGET` points the dev proxy at another API.
 `scripts/shots.mjs` takes logged-in screenshots of any route at several widths.
 
-**Deploying:** there's no image of its own. `web/Dockerfile` builds this app beside
-the classic one, and `web/nginx.conf` serves whichever the `kobbler_ui` cookie picks
-(`v2` gets this app; anything else gets the classic one). Each app's profile page
-has the switch. Cutover means flipping the map's default in `web/nginx.conf`.
+**Deploying:** `Dockerfile` builds the image and `nginx.conf` serves it. The same image carries
+kobapp's wasm build at `/player/` (`make player` copies it into `static/player`) and the Cast
+receiver, `static/cast-receiver/`.
 
 ## How it is put together
 
@@ -37,10 +36,9 @@ has the switch. Cutover means flipping the map's default in `web/nginx.conf`.
   `auth.canManage` / `auth.isAdmin`.
 - **Links** use `resolve()` from `$app/paths` or `link()` from
   `#lib/shell/link.js`. Both are typed against the route manifest, so a link
-  to a route that doesn't exist fails `npm run check`. Never hand-build
-  `/v2/...` paths. API `link` fields hold web v1 paths; map them with
-  `appLink()`.
-- **Old addresses**: `shell/legacy.ts` says where each web v1 page lives now. The root
+  to a route that doesn't exist fails `npm run check`. API `link` fields hold
+  older addresses; map them with `appLink()`.
+- **Old addresses**: `shell/legacy.ts` says where each page of the UI before this one lives now. The root
   `+layout.ts` redirects to it before any page's own gate runs, and search page hits use it too.
 - **Live updates**: `state/events.svelte.ts` is the single SSE connection
   (`/api/v1/admin/events`) with reconnect. Subscribe with `on`/`onDebounced`

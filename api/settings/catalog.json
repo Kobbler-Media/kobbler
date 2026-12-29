@@ -1868,12 +1868,12 @@
 				},
 				{
 					"id": "look",
-					"title": "Look",
-					"help": "Switch between the new look and the classic one.",
+					"title": "Colours",
+					"help": "Dark, light, or whatever this device uses.",
 					"aliases": [
 						"Theme",
-						"Classic",
-						"New look",
+						"Dark mode",
+						"Light mode",
 						"Appearance"
 					]
 				},

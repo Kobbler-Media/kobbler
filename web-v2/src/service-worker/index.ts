@@ -6,7 +6,10 @@ import { pushNotice } from '#lib/profile/push.js';
 // Only here for web push: no fetch handler, so every request goes to the network as before.
 
 self.addEventListener('install', () => void self.skipWaiting());
-self.addEventListener('activate', (event) => event.waitUntil(self.clients.claim()));
+self.addEventListener('activate', (event) =>
+	// The worker this one replaces in older installs kept every file it fetched.
+	event.waitUntil(Promise.all([caches.delete('kobbler-v1'), self.clients.claim()]))
+);
 
 self.addEventListener('push', (event) => {
 	let data: unknown;

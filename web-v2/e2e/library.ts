@@ -78,6 +78,10 @@ export const PARAMS: Record<string, (l: Library) => Promise<Found> | Found> = {
 		kind: 'movie',
 		id: (await l.list('/admin/movies?limit=20')).find((m) => m.is_in_library)?.id
 	}),
+	'/profile/readers/[id]': async (l) => {
+		const me = await l.get<{ user_id: string }>('/admin/me');
+		return { id: (await l.list('/admin/devices')).find((d) => d.user_id === me.user_id)?.id };
+	},
 	'/series/[id]': id('/library/series?limit=1'),
 	'/settings/[group]': () => settings.map((g) => ({ group: g.id })),
 	'/settings/[group]/[topic]': () =>

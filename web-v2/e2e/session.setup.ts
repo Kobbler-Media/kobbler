@@ -3,8 +3,7 @@ import { expect, test as setup } from '@playwright/test';
 const email = process.env.KOBBLER_EMAIL ?? 'admin@localhost';
 const password = process.env.KOBBLER_PASSWORD ?? 'kob-dev-password';
 
-setup('sign in', async ({ page, context, baseURL }) => {
-	await context.addCookies([{ name: 'kobbler_ui', value: 'v2', url: baseURL! }]);
+setup('sign in', async ({ page, context }) => {
 	await page.goto('/login');
 	await page.getByLabel('Email').fill(email);
 	await page.getByLabel('Password').fill('not the password');

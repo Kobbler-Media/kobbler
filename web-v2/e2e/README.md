@@ -5,7 +5,7 @@ the everyday actions.
 
 ```bash
 npx playwright install chromium   # once
-KOBBLER_EMAIL=… KOBBLER_PASSWORD=… make smoke-web-v2 KOBBLER_URL=https://kobbler.example
+KOBBLER_EMAIL=… KOBBLER_PASSWORD=… make smoke-web KOBBLER_URL=https://kobbler.example
 ```
 
 By default nothing on the server changes: every request that could write is stopped in the browser,

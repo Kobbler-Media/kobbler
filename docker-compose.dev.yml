@@ -143,27 +143,25 @@ services:
   web:
     image: kobbler-web:dev
     build:
-      context: ./web
+      context: ./web-v2
       additional_contexts:
         koblibs: ${KOBLIBS_DIR:-../koblibs}
+        settings-catalog: ./api/settings
       target: dev
     container_name: kobbler-web
     env_file:
       - path: .env.dev
         required: false
     environment:
-      # Container-internal settings (not overridable via .env files)
-      VITE_PROXY_TARGET: http://api:8080
-      VITE_API_BASE_URL: ""
-      # Hardcoded for dev compose - frontend always in dev mode
-      PUBLIC_DEV_MODE: 1
+      VITE_API_PROXY_TARGET: http://api:8080
     ports:
-      - "${KOBBLER_WEB_PORT:-5173}:5173"
+      - "${KOBBLER_WEB_PORT:-5173}:5196"
     volumes:
-      - ./web:/app
-      - ${KOBLIBS_DIR:-../koblibs}:/koblibs
-      - kobbler_web_node_modules:/app/node_modules
-      - kobbler_web_svelte_kit:/app/.svelte-kit
+      - ./web-v2:/src/mono/web-v2
+      - ./api/settings:/src/mono/api/settings:ro
+      - ${KOBLIBS_DIR:-../koblibs}:/src/koblibs
+      - kobbler_web_node_modules:/src/mono/web-v2/node_modules
+      - kobbler_web_svelte_kit:/src/mono/web-v2/.svelte-kit
     depends_on:
       - api
     networks:

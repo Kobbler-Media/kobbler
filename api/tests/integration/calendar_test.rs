@@ -68,7 +68,7 @@ async fn get_calendar(server: &TestServer, from: &str, to: &str) -> Value {
 #[tokio::test]
 async fn test_calendar_sport_link_uses_events_route() {
     // Sport calendar items must link to /sports/events/{id} — the actual
-    // SvelteKit route is web/src/routes/sports/events/[id]; using
+    // SvelteKit route is web-v2/src/routes/(app)/sports/events/[id]; using
     // /sports/episodes/{id} 404s on the frontend.
     let server = TestServer::start_api_only().await;
     let pool = &server.pool;
