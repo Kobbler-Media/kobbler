@@ -342,3 +342,60 @@ async fn moving_a_file_to_another_episode_keeps_the_copy_there() {
     .await;
     t.assert_all_kept("move").await;
 }
+
+/// "Identify as" on a film already in the library: its file goes to the film picked.
+#[tokio::test]
+async fn every_way_of_adding_takes_a_file_from_the_film_it_was_on() {
+    let mut t = Title::new("movie").await;
+    let _tmdb = mock_tmdb(&t.server).await;
+    let resp = t
+        .server
+        .admin_client()
+        .post_json("/api/v1/admin/movies", &json!({"title": "The Wrong Film"}))
+        .await;
+    let wrong = id_of(&resp.json());
+    let link = json!({"entity_type": "movie", "entity_id": t.entity});
+
+    for way in ["add", "link", "bulk-link", "group", "manual", "library", "scan"] {
+        let name = format!("wrong-{way}.mkv");
+        let status = if way == "scan" { "identified" } else { "review" };
+        let f = t.scanned(&name, status).await;
+        t.post(
+            &format!("/api/v1/admin/movies/{wrong}/files"),
+            &json!({"file_path": t.dir.path().join(&name).to_string_lossy(), "format": "mkv"}),
+        )
+        .await;
+        sqlx::query("DELETE FROM job_status WHERE job_type = 'search_index'")
+            .execute(&t.server.pool)
+            .await
+            .unwrap();
+        match way {
+            "add" => t.post(&format!("{FILES}/{f}/add"), &json!({})).await,
+            "link" => t.post(&format!("{FILES}/{f}/link"), &link).await,
+            "bulk-link" => {
+                let body = json!({"file_ids": [f], "entity_type": "movie", "entity_id": t.entity});
+                t.post(&format!("{FILES}/bulk-link"), &body).await;
+            }
+            "group" => t.bulk_resolve(json!({"file_ids": [f]})).await,
+            "manual" => {
+                t.bulk_resolve(json!({"file_ids": [f], "candidate": t.candidate()}))
+                    .await;
+            }
+            "library" => {
+                t.bulk_resolve(json!({"file_ids": [f], "link_to_library": true}))
+                    .await;
+            }
+            _ => t.run_match().await,
+        }
+        t.assert_all_kept(way).await;
+        let reindexed: bool = sqlx::query_scalar(
+            "SELECT EXISTS (SELECT 1 FROM job_status
+             WHERE job_type = 'search_index' AND payload->>'entity_id' = $1)",
+        )
+        .bind(wrong.to_string())
+        .fetch_one(&t.server.pool)
+        .await
+        .unwrap();
+        assert!(reindexed, "{way}: search still has the file on the old film");
+    }
+}

@@ -136,7 +136,7 @@ where
 /// Create or update a movie file record (upsert on file_path).
 ///
 /// If a record already exists for this file_path, updates metadata fields
-/// but preserves the existing movie_id link and id.
+/// but preserves the existing id. The file goes to `movie_id`, leaving any other movie it was on.
 pub async fn create_or_update<'e, E>(exec: E, input: MovieFileInput) -> Result<Uuid>
 where
     E: Executor<'e, Database = Postgres>,
@@ -153,6 +153,7 @@ where
         VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10,
                 $11, $12, $13, $14, $15, $16, $17, $18, $19, $20, $21, $22, $23)
         ON CONFLICT (file_path) DO UPDATE SET
+            movie_id = EXCLUDED.movie_id,
             file_size = COALESCE(EXCLUDED.file_size, movie_files.file_size),
             file_fingerprint = COALESCE(EXCLUDED.file_fingerprint, movie_files.file_fingerprint),
             format = EXCLUDED.format,
@@ -426,6 +427,18 @@ where
     .await?;
 
     Ok(row)
+}
+
+/// The movie the file at this path is on.
+pub async fn movie_at_path<'e, E>(exec: E, file_path: &str) -> Result<Option<Uuid>>
+where
+    E: Executor<'e, Database = Postgres>,
+{
+    let id = sqlx::query_scalar("SELECT movie_id FROM movie_files WHERE file_path = $1")
+        .bind(file_path)
+        .fetch_optional(exec)
+        .await?;
+    Ok(id)
 }
 
 /// Move a movie file to a different movie.

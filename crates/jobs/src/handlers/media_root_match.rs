@@ -6,6 +6,7 @@
 //! - Books: Uses ProviderRegistry (Hardcover, OpenLibrary, Google Books)
 
 use async_trait::async_trait;
+use kobbler_acquire::media_root_resolve::add_movie_file;
 use kobbler_acquire::sport_want::episode_match::match_sport_episode;
 use kobbler_db::queue::worker::JobHandler;
 use kobbler_db::queue::{JobContext, JobError, JobResult};
@@ -573,7 +574,7 @@ async fn match_tv_files(
                     {
                         warn!(error = %e, "Failed to link episodes to file");
                     }
-                    enqueue_media_probe(pool, nats, ep_file_id, "episode").await;
+                    enqueue_episode_probe(pool, nats, ep_file_id).await;
                 }
 
                 // Collect for batch updates
@@ -749,7 +750,7 @@ async fn match_sport_files(
                         {
                             warn!(error = %e, "Failed to link episode to file");
                         }
-                        enqueue_media_probe(pool, nats, ep_file_id, "episode").await;
+                        enqueue_episode_probe(pool, nats, ep_file_id).await;
                     }
                     added_updates.push((file.id, "tv_episode", episode_id));
                     result.added += 1;
@@ -1042,15 +1043,10 @@ async fn match_movie_files(
         // Link files to movie
         let mut added_updates = Vec::new();
         for file in group_files {
-            if let Some(mf_id) = create_movie_file(
-                pool,
-                movie_id,
-                &file.file_path,
-                file.file_fingerprint.as_deref(),
-            )
-            .await
+            let fingerprint = file.file_fingerprint.as_deref();
+            if let Err(e) = add_movie_file(pool, nats, movie_id, &file.file_path, fingerprint).await
             {
-                enqueue_media_probe(pool, nats, mf_id, "movie").await;
+                warn!(file_path = %file.file_path, error = %e, "Failed to add movie file");
             }
             added_updates.push((file.id, "movie", movie_id));
             result.added += 1;
@@ -2041,58 +2037,9 @@ async fn create_episode_file(
     }
 }
 
-async fn create_movie_file(
-    pool: &PgPool,
-    movie_id: Uuid,
-    file_path: &str,
-    fingerprint: Option<&str>,
-) -> Option<Uuid> {
-    use kobbler_db::repositories::movie_files;
-    let format = std::path::Path::new(file_path)
-        .extension()
-        .and_then(|e| e.to_str())
-        .unwrap_or("unknown")
-        .to_uppercase();
-    let input = movie_files::MovieFileInput {
-        movie_id,
-        file_path: file_path.to_string(),
-        file_size: None,
-        file_fingerprint: fingerprint.map(str::to_string),
-        format,
-        quality: None,
-        languages: None,
-        subtitles: None,
-        source_type: Some("media_root".to_string()),
-        source_metadata: None,
-        video_codec: None,
-        video_width: None,
-        video_height: None,
-        video_bitrate_kbps: None,
-        framerate: None,
-        bit_depth: None,
-        is_hdr: false,
-        hdr_format: None,
-        is_interlaced: false,
-        duration_seconds: None,
-        container: None,
-        overall_bitrate_kbps: None,
-    };
-    match movie_files::create_or_update(pool, input).await {
-        Ok(id) => Some(id),
-        Err(e) => {
-            trace!(movie_id = %movie_id, error = %e, "Failed to upsert movie file");
-            None
-        }
-    }
-}
-
 /// Enqueue a media_probe job for a newly created file.
-async fn enqueue_media_probe(pool: &PgPool, nats: &Publisher, file_id: Uuid, media_type: &str) {
-    let entity_type = if media_type == "movie" {
-        "movie_file"
-    } else {
-        "tv_episode_file"
-    };
+async fn enqueue_episode_probe(pool: &PgPool, nats: &Publisher, file_id: Uuid) {
+    let entity_type = "tv_episode_file";
     let display = kobbler_db::queue::fetch_job_display(pool, entity_type, file_id).await;
     let context = JobContext::for_entity(entity_type, file_id, "Probing media file".to_string())
         .with_display_opt(display);
@@ -2100,7 +2047,7 @@ async fn enqueue_media_probe(pool: &PgPool, nats: &Publisher, file_id: Uuid, med
         pool,
         nats,
         "media_probe",
-        json!({"file_id": file_id, "media_type": media_type}),
+        json!({"file_id": file_id, "media_type": "episode"}),
         context,
     )
     .await;

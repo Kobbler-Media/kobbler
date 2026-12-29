@@ -399,56 +399,15 @@ pub async fn resolve_movie(
         .execute(ctx.pool)
         .await;
 
-    // Create movie file record
-    let format = std::path::Path::new(&file.file_path)
-        .extension()
-        .and_then(|e| e.to_str())
-        .unwrap_or("unknown")
-        .to_uppercase();
-    let file_input = movie_files::MovieFileInput {
-        movie_id,
-        file_path: file.file_path.clone(),
-        file_size: None,
-        file_fingerprint: file.file_fingerprint.clone(),
-        format,
-        quality: None,
-        languages: None,
-        subtitles: None,
-        source_type: Some("media_root".to_string()),
-        source_metadata: None,
-        video_codec: None,
-        video_width: None,
-        video_height: None,
-        video_bitrate_kbps: None,
-        framerate: None,
-        bit_depth: None,
-        is_hdr: false,
-        hdr_format: None,
-        is_interlaced: false,
-        duration_seconds: None,
-        container: None,
-        overall_bitrate_kbps: None,
-    };
-    let movie_file_id = movie_files::create_or_update(ctx.pool, file_input)
-        .await
-        .map_err(|e| format!("Failed to create movie file: {e}"))?;
-
-    // Enqueue media probe job to populate video metadata via ffprobe
-    let display = kobbler_db::queue::fetch_job_display(ctx.pool, "movie_file", movie_file_id).await;
-    let probe_context = JobContext::for_entity(
-        "movie_file",
-        movie_file_id,
-        "Probing media file".to_string(),
-    )
-    .with_display_opt(display);
-    let _ = kobbler_db::queue::enqueue(
+    let path = &file.file_path;
+    add_movie_file(
         ctx.pool,
         ctx.nats,
-        "media_probe",
-        json!({"file_id": movie_file_id, "media_type": "movie"}),
-        probe_context,
+        movie_id,
+        path,
+        file.file_fingerprint.as_deref(),
     )
-    .await;
+    .await?;
 
     // Mark file as added
     let _ = media_root_files::set_added(ctx.pool, file_id, "movie", movie_id).await;
@@ -1131,56 +1090,17 @@ pub async fn resolve_movie_group(
 
     for fwc in files {
         let file = &fwc.file;
-        let format = std::path::Path::new(&file.file_path)
-            .extension()
-            .and_then(|e| e.to_str())
-            .unwrap_or("unknown")
-            .to_uppercase();
-        let file_input = movie_files::MovieFileInput {
+        let path = &file.file_path;
+        match add_movie_file(
+            ctx.pool,
+            ctx.nats,
             movie_id,
-            file_path: file.file_path.clone(),
-            file_size: None,
-            file_fingerprint: file.file_fingerprint.clone(),
-            format,
-            quality: None,
-            languages: None,
-            subtitles: None,
-            source_type: Some("media_root".to_string()),
-            source_metadata: None,
-            video_codec: None,
-            video_width: None,
-            video_height: None,
-            video_bitrate_kbps: None,
-            framerate: None,
-            bit_depth: None,
-            is_hdr: false,
-            hdr_format: None,
-            is_interlaced: false,
-            duration_seconds: None,
-            container: None,
-            overall_bitrate_kbps: None,
-        };
-        match movie_files::create_or_update(ctx.pool, file_input).await {
-            Ok(movie_file_id) => {
-                // Enqueue probe
-                let display =
-                    kobbler_db::queue::fetch_job_display(ctx.pool, "movie_file", movie_file_id)
-                        .await;
-                let probe_context = JobContext::for_entity(
-                    "movie_file",
-                    movie_file_id,
-                    "Probing media file".to_string(),
-                )
-                .with_display_opt(display);
-                let _ = kobbler_db::queue::enqueue(
-                    ctx.pool,
-                    ctx.nats,
-                    "media_probe",
-                    json!({"file_id": movie_file_id, "media_type": "movie"}),
-                    probe_context,
-                )
-                .await;
-
+            path,
+            file.file_fingerprint.as_deref(),
+        )
+        .await
+        {
+            Ok(_) => {
                 set_added_batch.push((fwc.file_id, "movie", movie_id));
                 search_file_ids.push(fwc.file_id);
                 results.push(GroupFileResult {
@@ -1194,7 +1114,7 @@ pub async fn resolve_movie_group(
             Err(e) => {
                 results.push(GroupFileResult {
                     file_id: fwc.file_id,
-                    result: Err(format!("Failed to create movie file: {e}")),
+                    result: Err(e),
                 });
             }
         }
@@ -1552,6 +1472,57 @@ async fn link_to_book(
     })
 }
 
+/// Put a file found in a media root on a film and probe it. A file already on another film leaves it.
+pub async fn add_movie_file(
+    pool: &PgPool,
+    nats: &Publisher,
+    movie_id: Uuid,
+    file_path: &str,
+    fingerprint: Option<&str>,
+) -> Result<Uuid, String> {
+    let before = movie_files::movie_at_path(pool, file_path)
+        .await
+        .map_err(|e| e.to_string())?;
+    let format = std::path::Path::new(file_path)
+        .extension()
+        .and_then(|e| e.to_str())
+        .unwrap_or("unknown")
+        .to_uppercase();
+    let movie_file_id = movie_files::create_or_update(
+        pool,
+        movie_files::MovieFileInput {
+            movie_id,
+            file_path: file_path.to_string(),
+            file_fingerprint: fingerprint.map(str::to_string),
+            format,
+            source_type: Some("media_root".to_string()),
+            ..Default::default()
+        },
+    )
+    .await
+    .map_err(|e| format!("Failed to create movie file: {e}"))?;
+    if let Some(old) = before.filter(|old| *old != movie_id) {
+        kobbler_db::queue::enqueue_movie_index(pool, nats, old).await;
+    }
+
+    let display = kobbler_db::queue::fetch_job_display(pool, "movie_file", movie_file_id).await;
+    let context = JobContext::for_entity(
+        "movie_file",
+        movie_file_id,
+        "Probing media file".to_string(),
+    )
+    .with_display_opt(display);
+    let _ = kobbler_db::queue::enqueue(
+        pool,
+        nats,
+        "media_probe",
+        json!({"file_id": movie_file_id, "media_type": "movie"}),
+        context,
+    )
+    .await;
+    Ok(movie_file_id)
+}
+
 async fn link_to_movie(
     ctx: &ResolveContext<'_>,
     root: &MediaRootRow,
@@ -1575,56 +1546,15 @@ async fn link_to_movie(
             .execute(ctx.pool)
             .await;
 
-    // Create movie file record
-    let format = std::path::Path::new(&file.file_path)
-        .extension()
-        .and_then(|e| e.to_str())
-        .unwrap_or("unknown")
-        .to_uppercase();
-    let file_input = movie_files::MovieFileInput {
-        movie_id,
-        file_path: file.file_path.clone(),
-        file_size: None,
-        file_fingerprint: file.file_fingerprint.clone(),
-        format,
-        quality: None,
-        languages: None,
-        subtitles: None,
-        source_type: Some("media_root".to_string()),
-        source_metadata: None,
-        video_codec: None,
-        video_width: None,
-        video_height: None,
-        video_bitrate_kbps: None,
-        framerate: None,
-        bit_depth: None,
-        is_hdr: false,
-        hdr_format: None,
-        is_interlaced: false,
-        duration_seconds: None,
-        container: None,
-        overall_bitrate_kbps: None,
-    };
-    let movie_file_id = movie_files::create_or_update(ctx.pool, file_input)
-        .await
-        .map_err(|e| format!("Failed to create movie file: {e}"))?;
-
-    // Enqueue media probe
-    let display = kobbler_db::queue::fetch_job_display(ctx.pool, "movie_file", movie_file_id).await;
-    let probe_context = JobContext::for_entity(
-        "movie_file",
-        movie_file_id,
-        "Probing media file".to_string(),
-    )
-    .with_display_opt(display);
-    let _ = kobbler_db::queue::enqueue(
+    let path = &file.file_path;
+    add_movie_file(
         ctx.pool,
         ctx.nats,
-        "media_probe",
-        json!({"file_id": movie_file_id, "media_type": "movie"}),
-        probe_context,
+        movie_id,
+        path,
+        file.file_fingerprint.as_deref(),
     )
-    .await;
+    .await?;
 
     // Mark file as added
     let _ = media_root_files::set_added(ctx.pool, file_id, "movie", movie_id).await;
