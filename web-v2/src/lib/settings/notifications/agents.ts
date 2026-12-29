@@ -2,7 +2,7 @@ import type { NotificationAgent, NotificationAgentType } from '#lib/api/notifica
 
 const TRIGGER_LABELS: Record<string, string> = {
 	on_grab: 'Download started',
-	on_import: 'Added to library',
+	on_import: 'Added to library or ready to stream',
 	on_failed: 'Download failed',
 	on_media_corrupt: 'Damaged file found',
 	on_server_health: 'Server health alerts'

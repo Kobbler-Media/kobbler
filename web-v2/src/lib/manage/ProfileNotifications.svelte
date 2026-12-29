@@ -32,7 +32,7 @@
 
 	const TRIGGERS: { id: NotificationTrigger; label: string }[] = [
 		{ id: 'on_grab', label: 'A download starting' },
-		{ id: 'on_import', label: 'Something arriving in the library' },
+		{ id: 'on_import', label: 'Something arriving in the library or ready to stream' },
 		{ id: 'on_failed', label: 'A search giving up' },
 		{ id: 'on_media_corrupt', label: 'A file turning out to be broken' }
 	];
