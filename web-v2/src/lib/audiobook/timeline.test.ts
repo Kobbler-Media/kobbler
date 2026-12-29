@@ -4,6 +4,7 @@ import {
 	chapterAt,
 	chapterSources,
 	chaptersFrom,
+	chosenSources,
 	fileOffsets,
 	formatClock,
 	locate,
@@ -69,6 +70,19 @@ describe('timeline', () => {
 		expect(chaptersFrom(list, ['embedded']).map((c) => c.id)).toEqual(['b']);
 		expect(chaptersFrom(list, []).length).toBe(3);
 	});
+
+	it.each([
+		['the best one at first', [], ['embedded', 'detected'], ['embedded']],
+		['the best one when a chosen one has gone', ['odd'], ['detected'], ['detected']]
+	])('shows %s', (_, chosen, available, want) =>
+		expect(chosenSources(chosen, available)).toEqual(want)
+	);
+	it.each([
+		['a choice that still holds', ['embedded'], ['embedded']],
+		['nothing when there are no chapters', [], []]
+	])('keeps %s as the same list, so nothing redraws', (_, chosen, available) =>
+		expect(chosenSources(chosen, available)).toBe(chosen)
+	);
 
 	it.each([
 		[0, '0:00'],

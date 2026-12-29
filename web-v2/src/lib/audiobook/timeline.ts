@@ -46,6 +46,12 @@ export function chapterSources(chapters: UnifiedChapter[]): string[] {
 	return [...known, ...[...present].filter((s) => !SOURCE_PRIORITY.includes(s)).sort()];
 }
 
+/** The sources to show: those chosen while they all exist, else the best one. */
+export function chosenSources(chosen: string[], available: string[]): string[] {
+	const holds = chosen.length ? chosen.every((s) => available.includes(s)) : !available.length;
+	return holds ? chosen : available.slice(0, 1);
+}
+
 export function chaptersFrom(chapters: UnifiedChapter[], sources: string[]): UnifiedChapter[] {
 	if (sources.length === 0) return chapters;
 	return chapters.filter((c) => sources.includes(c.source));

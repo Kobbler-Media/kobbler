@@ -1,6 +1,12 @@
 <script lang="ts">
 	import type { UnifiedChapter } from '#lib/api/types.js';
-	import { chapterSources, chaptersFrom, formatClock, SOURCE_LABELS } from './timeline.js';
+	import {
+		chapterSources,
+		chaptersFrom,
+		chosenSources,
+		formatClock,
+		SOURCE_LABELS
+	} from './timeline.js';
 
 	let {
 		chapters,
@@ -16,8 +22,7 @@
 
 	const available = $derived(chapterSources(chapters));
 	$effect(() => {
-		if (sources.length === 0 || !sources.every((s) => available.includes(s)))
-			sources = available.slice(0, 1);
+		sources = chosenSources(sources, available);
 	});
 	const shown = $derived(chaptersFrom(chapters, sources));
 	const multiFile = $derived(new Set(shown.map((c) => c.file_id)).size > 1);
