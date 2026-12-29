@@ -209,7 +209,7 @@ export async function bulkManualResolveMediaRootFiles(
 
 export async function matchMediaRootToLibrary(
 	rootId: string
-): Promise<{ job_id: string; file_count: number }> {
+): Promise<{ job_id?: string; file_count: number }> {
 	return request(`/api/v1/admin/media-roots/${rootId}/match-to-library`, { method: 'POST' });
 }
 

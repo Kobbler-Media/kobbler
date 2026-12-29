@@ -15,13 +15,23 @@
 	let {
 		kind,
 		initialTitle = '',
+		initialYear = '',
+		oncreated,
 		onClose
-	}: { kind: NewKind; initialTitle?: string; onClose: () => void } = $props();
+	}: {
+		kind: NewKind;
+		initialTitle?: string;
+		/** Movies and shows. */
+		initialYear?: string;
+		/** Takes the new title instead of opening its page. */
+		oncreated?: (id: string, title: string) => Promise<void>;
+		onClose: () => void;
+	} = $props();
 
 	const NOUN = { movie: 'movie', tv: 'show', book: 'book' } as const;
 	const f = $state<NewTitleForm>({
 		title: untrack(() => initialTitle),
-		year: '',
+		year: untrack(() => (kind === 'book' ? '' : initialYear)),
 		description: '',
 		authors: ''
 	});
@@ -35,7 +45,7 @@
 			if (!body) throw missing;
 			const { id } = await api.createBook(body);
 			await upload([[poster, (p) => api.uploadBookCover(id, p)]]);
-			return route('/books/[id]', { id });
+			return id;
 		}
 		const body = videoTitlePayload(f);
 		if (!body) throw missing;
@@ -45,14 +55,14 @@
 				[poster, (p) => api.uploadMoviePoster(id, p)],
 				[backdrop, (b) => api.uploadMovieBackdrop(id, b)]
 			]);
-			return route('/movies/[id]', { id });
+			return id;
 		}
 		const { id } = await api.createTvShow(body);
 		await upload([
 			[poster, (p) => api.uploadTvShowPoster(id, p)],
 			[backdrop, (b) => api.uploadTvShowBackdrop(id, b)]
 		]);
-		return route('/tv/[id]', { id });
+		return id;
 	}
 
 	// The title exists by now, so a failed upload is reported but doesn't undo it.
@@ -64,11 +74,19 @@
 				);
 	}
 
+	const page = (id: string) =>
+		kind === 'book'
+			? route('/books/[id]', { id })
+			: kind === 'movie'
+				? route('/movies/[id]', { id })
+				: route('/tv/[id]', { id });
+
 	async function save() {
-		const href = await create();
+		const id = await create();
+		if (oncreated) return oncreated(id, f.title.trim());
 		toasts.show(`Added ${f.title.trim()}`);
 		onClose();
-		await goto(href);
+		await goto(page(id));
 	}
 </script>
 

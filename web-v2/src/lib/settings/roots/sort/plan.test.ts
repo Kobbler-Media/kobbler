@@ -4,6 +4,8 @@ import { toRow } from './inbox.js';
 import {
 	episodesText,
 	keepBetter,
+	linkIssues,
+	newEpisodes,
 	numberInOrder,
 	parseEpisodes,
 	placements,
@@ -91,3 +93,16 @@ it('numbers only what has no number, in order', () => {
 });
 
 it('runs', () => expect(runs([2, 4, 5, 6, 9])).toBe('2, 4 to 6, 9'));
+
+describe('linking to a show in the library', () => {
+	const p = plan(['Show 1x01.avi', 'Show S01E02-E03.avi', 'Show 1x04.avi', 'Show 2x01.avi']);
+	it('takes one episode per file', () => {
+		expect(Object.fromEntries(linkIssues(p))).toEqual({ f1: 'double' });
+		expect(linkIssues(p.map((x) => ({ ...x, include: x.row.id !== 'f1' }))).size).toBe(0);
+	});
+	it('names the episodes the show does not have', () => {
+		const known = new Map([[1, [1, 2, 3]]]);
+		expect(newEpisodes(p, known)).toEqual(['S1 E4', 'S2 E1']);
+		expect(newEpisodes(p, new Map([...known, [1, [1, 2, 3, 4]], [2, [1]]]))).toEqual([]);
+	});
+});

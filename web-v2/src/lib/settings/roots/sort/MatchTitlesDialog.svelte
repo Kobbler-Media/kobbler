@@ -3,7 +3,8 @@
 	import { untrack } from 'svelte';
 	import { SvelteMap, SvelteSet } from 'svelte/reactivity';
 	import type { ManualCandidate } from '#lib/api/media-roots.js';
-	import IdentifyDialog from '#lib/identify/IdentifyDialog.svelte';
+	import FindTitle from '#lib/identify/FindTitle.svelte';
+	import type { LibraryTitle } from '#lib/identify/library.js';
 	import { manualCandidate } from '#lib/identify/pick.js';
 	import Art from '#lib/ui/Art.svelte';
 	import { plural } from '../detail/labels.js';
@@ -29,7 +30,7 @@
 
 	const titles = untrack(() => clusters(rows));
 	const nameless = untrack(() => rows.filter((r) => !r.title).length);
-	const chosen = new SvelteMap<string, ManualCandidate>();
+	const chosen = new SvelteMap<string, ManualCandidate | LibraryTitle>();
 	const left = new SvelteSet<string>();
 	let choosing = $state<Cluster | null>(null);
 	let busy = $state(false);
@@ -37,6 +38,12 @@
 	let error = $state('');
 
 	$effect(() => untrack(() => titles.forEach((c) => suggestions.want(c))));
+
+	function choose(c: Cluster, as: ManualCandidate | LibraryTitle) {
+		chosen.set(c.key, as);
+		left.delete(c.key);
+		choosing = null;
+	}
 
 	const matchOf = (c: Cluster) => chosen.get(c.key) ?? suggestions.get(c);
 	const going = $derived(titles.filter((c) => matchOf(c) && !left.has(c.key)));
@@ -57,19 +64,17 @@
 
 {#if choosing}
 	{const c = $derived(choosing)}
-	<IdentifyDialog
+	<FindTitle
 		title="Which film is it?"
-		domain="video"
-		kinds={['movie']}
-		initialQuery={c.title}
+		type="movie"
+		query={c.title}
 		forLine="For {c.rows[0].item.file_name}"
 		useLabel="Use this film"
+		libraryLabel="Use this film"
+		only={c.rows.some((r) => r.kind === 'added') ? 'sources' : undefined}
 		onClose={() => (choosing = null)}
-		onuse={async (s) => {
-			chosen.set(c.key, manualCandidate(s));
-			left.delete(c.key);
-			choosing = null;
-		}}
+		onuse={async (s) => choose(c, manualCandidate(s))}
+		onlibrary={async (t) => choose(c, t)}
 	/>
 {:else}
 	<Modal

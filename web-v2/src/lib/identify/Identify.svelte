@@ -212,7 +212,7 @@
 				<span class="sr-only">Search</span>
 				<input type="search" bind:value={query} placeholder={PLACEHOLDER[domain]} />
 			</label>
-			<button class="btn btn-quiet" disabled={searching || !query.trim()}>
+			<button class="btn btn-quiet" disabled={!query.trim()}>
 				{searching ? 'Searching…' : 'Search'}
 			</button>
 		</form>

@@ -14,13 +14,15 @@
 	import IngestReviewDialog from './IngestReviewDialog.svelte';
 	import Tick from './Tick.svelte';
 
-	let { oncount }: { oncount?: (n: number) => void } = $props();
+	/** `open` is the one to start on, from a link to it. */
+	let { oncount, open = null }: { oncount?: (n: number) => void; open?: string | null } = $props();
 
 	let waiting = $state<IngestQueueGroup[]>([]);
 	let rejected = $state<IngestQueueGroup[]>([]);
 	let showRejected = $state(false);
 	let sel = $state<string[]>([]);
-	let reviewing = $state<string | null>(null);
+	// svelte-ignore state_referenced_locally
+	let reviewing = $state<string | null>(open);
 	let approving = $state<Book[] | null>(null);
 	let rejecting = $state(false);
 	let busy = $state(false);

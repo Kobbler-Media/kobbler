@@ -7,6 +7,7 @@
 	import { SvelteSet } from 'svelte/reactivity';
 	import type { ManualCandidate } from '#lib/api/media-roots.js';
 	import type { MediaRoot } from '#lib/api/types.js';
+	import { isLibraryTitle, type LibraryTitle } from '#lib/identify/library.js';
 	import { toggleSelection } from '#lib/library/selection.js';
 	import { formatBytes, joinMeta } from '#lib/media/format.js';
 	import { auth } from '#lib/state/auth.svelte.js';
@@ -21,6 +22,7 @@
 		moveFiles,
 		skipFiles
 	} from './actions.js';
+	import AddedConfirm from './AddedConfirm.svelte';
 	import FileDetails from './FileDetails.svelte';
 	import FileLine from './FileLine.svelte';
 	import GroupLine from './GroupLine.svelte';
@@ -38,11 +40,13 @@
 		type Line
 	} from './groups.js';
 	import { better, filterCounts, inFilter, type SortFilter, type SortRow } from './inbox.js';
+	import { linkEpisodes, matchToLibrary } from './link.js';
 	import MatchTitlesDialog from './MatchTitlesDialog.svelte';
 	import MoveDialog from './MoveDialog.svelte';
 	import { placements, planIssues, startPlan } from './plan.js';
 	import PlanDialog from './PlanDialog.svelte';
 	import { similar } from './similar.js';
+	import type { AddedAction } from './settled.js';
 	import SortIdentify from './SortIdentify.svelte';
 	import { Suggestions } from './suggest.svelte.js';
 	import WindowedList from './WindowedList.svelte';
@@ -126,7 +130,11 @@
 	let treeEl = $state<HTMLDivElement>();
 
 	let identifying = $state<SortRow[] | null>(null);
-	let planning = $state<{ rows: SortRow[]; show: ManualCandidate | null } | null>(null);
+	let planning = $state<{ rows: SortRow[]; show: ManualCandidate | LibraryTitle | null } | null>(
+		null
+	);
+	let asking = $state<{ what: AddedAction; rows: SortRow[] } | null>(null);
+	let matchingLibrary = $state(false);
 	let matching = $state<SortRow[] | null>(null);
 	let moving = $state<SortRow[] | null>(null);
 	let deleting = $state<SortRow[] | null>(null);
@@ -134,7 +142,12 @@
 
 	const ready = $derived(rows.filter((r) => r.kind === 'ready'));
 	const movable = $derived(picked.filter((r) => r.kind !== 'added'));
-	const ignorable = $derived(picked.filter((r) => r.kind !== 'ignored' && r.kind !== 'added'));
+	const ignorable = $derived(picked.filter((r) => r.kind !== 'ignored'));
+	const libraryMatch = $derived(
+		auth.isAdmin &&
+			(tv || root.media_type === 'movie') &&
+			rows.some((r) => r.item.match_status === 'review')
+	);
 	const suggested = $derived(picked.filter((r) => r.kind === 'ready' || r.kind === 'check'));
 
 	$effect(() => {
@@ -253,17 +266,40 @@
 
 	const add = (rs: SortRow[]) => act(() => addFiles(ids(rs)), 'Could not add the files');
 
+	const inLibrary = (rs: SortRow[]) => rs.some((r) => r.kind === 'added');
+
+	const searchAgain = (rs: SortRow[]) =>
+		act(() => lookAgain(ids(rs)), 'Could not start a new search');
+
+	function look(rs: SortRow[]) {
+		if (inLibrary(rs)) asking = { what: 'look', rows: rs };
+		else void searchAgain(rs);
+	}
+
 	function ignore(rs: SortRow[]) {
+		if (inLibrary(rs)) asking = { what: 'ignore', rows: rs };
+		else void hide(rs);
+	}
+
+	function hide(rs: SortRow[]) {
 		const gone = ids(rs);
-		void act(
+		return act(
 			() => skipFiles(gone),
 			'Could not ignore the files',
-			() => void act(() => lookAgain(gone), 'Could not bring the files back')
+			inLibrary(rs)
+				? undefined
+				: () => void act(() => lookAgain(gone), 'Could not bring the files back')
 		);
 	}
 
+	async function addKnown() {
+		matchingLibrary = true;
+		await act(() => matchToLibrary(root.id), 'Could not match the files to your library');
+		matchingLibrary = false;
+	}
+
 	function identify(rs: SortRow[]) {
-		if (tv && rs.every((r) => r.kind !== 'added')) planning = { rows: rs, show: null };
+		if (tv && !inLibrary(rs)) planning = { rows: rs, show: null };
 		else if (root.media_type === 'movie' && clusters(rs).length > 1) matching = rs;
 		else identifying = rs;
 	}
@@ -348,6 +384,17 @@
 				Add {plural(ready.length, 'ready file')}
 			</button>
 		{/if}
+		{#if libraryMatch}
+			<button
+				type="button"
+				class="btn btn-quiet btn-sm"
+				title="Adds only the files whose film or show is already in your library"
+				disabled={matchingLibrary}
+				onclick={addKnown}
+			>
+				{matchingLibrary ? 'Matching…' : 'Match to library'}
+			</button>
+		{/if}
 	</div>
 </div>
 
@@ -422,7 +469,12 @@
 										>
 											Put back to sort
 										</button>
-									{:else if r.kind !== 'added'}
+									{:else}
+										{#if r.kind === 'added'}
+											<button type="button" class="btn btn-quiet btn-sm" onclick={() => look([r])}>
+												Look again
+											</button>
+										{/if}
 										<button type="button" class="btn btn-quiet btn-sm" onclick={() => ignore([r])}>
 											Ignore
 										</button>
@@ -484,12 +536,7 @@
 					Add {suggested.length} as suggested
 				</button>
 			{/if}
-			<button
-				role="menuitem"
-				type="button"
-				disabled={!movable.length}
-				onclick={() => act(() => lookAgain(ids(movable)), 'Could not start a new search')}
-			>
+			<button role="menuitem" type="button" onclick={() => look(picked)}>
 				Look again<span class="hint">Reads the names and searches from scratch</span>
 			</button>
 			{#if auth.isAdmin}
@@ -518,13 +565,20 @@
 {#if planning}
 	<PlanDialog
 		rows={planning.rows}
+		type={root.media_type}
 		show={planning.show}
 		query={queryFor(planning.rows)}
 		autoAdd={root.auto_add}
 		onclose={closeDialogs}
 		onapply={(show, placed) => {
 			void closeDialogs();
-			void act(() => addEpisodes(show, placed, root.auto_add), 'Could not add the episodes');
+			void act(
+				() =>
+					isLibraryTitle(show)
+						? linkEpisodes(show, placed)
+						: addEpisodes(show, placed, root.auto_add),
+				'Could not add the episodes'
+			);
 		}}
 	/>
 {:else if matching && suggestions}
@@ -539,11 +593,20 @@
 		}}
 	/>
 {:else if identifying}
+	{const files = $derived(identifying)}
 	<SortIdentify
 		{root}
-		fileIds={ids(identifying)}
-		label={named(identifying)}
-		query={queryFor(identifying)}
+		fileIds={ids(files)}
+		fileNames={files.map((r) => r.item.file_name)}
+		added={inLibrary(files)}
+		onepisodes={tv || root.media_type === 'sport'
+			? (show) => {
+					planning = { rows: files, show };
+					identifying = null;
+				}
+			: undefined}
+		label={named(files)}
+		query={queryFor(files)}
 		onclose={closeDialogs}
 		ondone={() => {
 			void closeDialogs();
@@ -572,6 +635,20 @@
 		onresolve={(f) => {
 			info = null;
 			identify(rows.filter((r) => r.id === f.id));
+		}}
+	/>
+{/if}
+
+{#if asking}
+	{const { what, rows: files } = $derived(asking)}
+	<AddedConfirm
+		{what}
+		rows={files}
+		{root}
+		onclose={() => (asking = null)}
+		onconfirm={async () => {
+			await (what === 'look' ? searchAgain(files) : hide(files));
+			asking = null;
 		}}
 	/>
 {/if}

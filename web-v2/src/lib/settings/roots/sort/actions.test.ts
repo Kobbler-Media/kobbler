@@ -7,6 +7,7 @@ const api = vi.hoisted(() => ({
 	bulkMoveMediaRootFiles: vi.fn(),
 	bulkRematchMediaRootFiles: vi.fn(),
 	bulkResolveMediaRootFiles: vi.fn(async () => ({ job_id: 'add' })),
+	linkMediaRootFileToEntity: vi.fn(async () => ({ status: 'linked' })),
 	placeEpisodes: vi.fn(async () => ({ placed: 2 })),
 	resolveMediaRootFileMatch: vi.fn(async () => ({ status: 'confirmed' }))
 }));
@@ -47,4 +48,20 @@ describe('saying what files are', () => {
 		expect(await adds()).toMatch(/added/i);
 		expect(api.bulkResolveMediaRootFiles).toHaveBeenCalledOnce();
 	});
+});
+
+it('films picked from the library are linked at once, the rest wait for the folder', async () => {
+	const alien = { library_id: 'm', title: 'Alien', year: 1979, poster_url: null };
+	const both = [
+		{ ids: ['a'], as: alien },
+		{ ids: ['b'], as: scrubs }
+	];
+	expect(await addTitles(both, false, () => {})).toBe('Added 1 film, 1 film ready to add');
+	expect(await addTitles([both[0]], false, () => {})).toBe('Added 1 film');
+	expect(await addTitles(both, true, () => {})).toBe('Added 2 films');
+	expect(api.linkMediaRootFileToEntity).toHaveBeenCalledWith('a', {
+		entity_type: 'movie',
+		entity_id: 'm'
+	});
+	expect(api.bulkResolveMediaRootFiles).toHaveBeenCalledExactlyOnceWith(['b']);
 });

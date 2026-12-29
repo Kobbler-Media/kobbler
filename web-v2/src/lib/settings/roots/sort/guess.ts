@@ -17,7 +17,7 @@ export interface Guess {
 
 const GENERIC_FOLDER =
 	/^(?:downloads?|incoming|incomplete|completed?|torrents?|usenet|nzb|tv|tv ?shows?|shows?|series|movies?|films?|videos?|media|misc|unsorted|to ?sort|sort|new|old|other|stuff|dump|backups?(?: \d+)?|archive|temp|tmp|new folder(?: \(?\d+\)?)?|home movies|camera roll|dcim|data|rips?|library|kids|disc ?\d+|cd ?\d+|dvd ?\d*|video_ts|bdmv|stream|[a-z0-9])$/i;
-const SEASON_FOLDER = /^(?:season|series|s)[ ._-]*(\d{1,2})$/i;
+const SEASON_FOLDER = /^(?:season|series|s)[ ._-]*((?:19|20)\d{2}|\d{1,2})$/i;
 const SPECIALS_FOLDER = /^(?:specials?|extras?)$/i;
 
 const CAMERA =
@@ -30,8 +30,8 @@ const RESOLUTION = /\b(2160p|1440p|1080[pi]|720p|576p|480p|4k|uhd)\b/i;
 
 /** Ordered strictest first. Each names its season and episode groups. */
 const EPISODE: RegExp[] = [
-	/(?:^|[^a-z0-9])s(?<s>\d{1,2})[ ._-]*e(?<e>\d{1,3})(?<more>(?:[ ._-]*(?:e|-e?)\d{1,3}(?!\d|p))*)/i,
-	/(?:^|[^a-z0-9])(?:season|series)[ ._-]*(?<s>\d{1,2})[ ._,-]*(?:episode|ep)[ ._-]*(?<e>\d{1,3})/i,
+	/(?:^|[^a-z0-9])s(?<s>(?:19|20)\d{2}|\d{1,2})[ ._-]*e(?<e>\d{1,3})(?<more>(?:[ ._-]*(?:e|-e?)\d{1,3}(?!\d|p))*)/i,
+	/(?:^|[^a-z0-9])(?:season|series)[ ._-]*(?<s>(?:19|20)\d{2}|\d{1,2})[ ._,-]*(?:episode|ep)[ ._-]*(?<e>\d{1,3})/i,
 	/(?:^|[^a-z0-9])(?<s>\d{1,2})x(?<e>\d{2,3})(?<more>(?:-\d{1,2}x?\d{2,3})*)(?!\d)/i,
 	/(?:^|[^a-z0-9])(?:episode|epi|ep|e)[ ._-]*(?<e>\d{1,3})(?!\d)/i
 ];
@@ -119,7 +119,7 @@ function folderTitle(folders: string[]): { title: string | null; year: number | 
 		const name = spaced(f);
 		if (SEASON_FOLDER.test(name) || SPECIALS_FOLDER.test(name)) continue;
 		if (GENERIC_FOLDER.test(name) || isRandomName(f)) continue;
-		const cut = name.replace(/[\s-]+(?:season|series|s)[ ]?\d{1,2}\b.*$/i, '');
+		const cut = name.replace(/[\s-]+(?:season|series|s)[ ]?(?:(?:19|20)\d{2}|\d{1,2})\b.*$/i, '');
 		const r = titleAndYear(cut);
 		if (r.title) return r;
 	}
@@ -129,7 +129,7 @@ function folderTitle(folders: string[]): { title: string | null; year: number | 
 function folderSeason(folders: string[]): number | null {
 	for (const f of [...folders].reverse()) {
 		if (SPECIALS_FOLDER.test(f.trim())) return 0;
-		const m = /(?:^|[\s._-])(?:season|series|s)[ ._-]*(\d{1,2})$/i.exec(f.trim());
+		const m = /(?:^|[\s._-])(?:season|series|s)[ ._-]*((?:19|20)\d{2}|\d{1,2})$/i.exec(f.trim());
 		if (m) return Number(m[1]);
 	}
 	return null;

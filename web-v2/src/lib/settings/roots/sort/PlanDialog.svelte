@@ -1,17 +1,22 @@
 <script lang="ts">
-	import { Modal } from '@koblibs/ui';
+	import { Modal, errorText } from '@koblibs/ui';
 	import { untrack } from 'svelte';
 	import { SvelteMap } from 'svelte/reactivity';
-	import { getDiscoverSeason, type DiscoverEpisode } from '#lib/api/discover.js';
+	import { getDiscoverSeason } from '#lib/api/discover.js';
 	import type { EpisodePlacement, ManualCandidate } from '#lib/api/media-roots.js';
-	import IdentifyDialog from '#lib/identify/IdentifyDialog.svelte';
+	import { getTvShow } from '#lib/api/tv.js';
+	import type { TvSeason } from '#lib/api/types.js';
+	import FindTitle from '#lib/identify/FindTitle.svelte';
+	import { isLibraryTitle, type LibraryTitle } from '#lib/identify/library.js';
 	import { manualCandidate } from '#lib/identify/pick.js';
 	import Art from '#lib/ui/Art.svelte';
-	import { plural } from '../detail/labels.js';
+	import { plural, type RootMediaType } from '../detail/labels.js';
 	import type { SortRow } from './inbox.js';
 	import {
 		episodesText,
 		keepBetter,
+		linkIssues,
+		newEpisodes,
 		numberInOrder,
 		parseEpisodes,
 		placements,
@@ -23,8 +28,15 @@
 		type PlanRow
 	} from './plan.js';
 
+	type Show = ManualCandidate | LibraryTitle;
+	interface Named {
+		episode_number: number;
+		title: string | null;
+	}
+
 	let {
 		rows,
+		type,
 		autoAdd,
 		show: initialShow,
 		query,
@@ -32,20 +44,52 @@
 		onapply
 	}: {
 		rows: SortRow[];
+		type: RootMediaType;
 		/** The folder adds on its own, so the episodes go straight into the library. */
 		autoAdd: boolean;
-		show: ManualCandidate | null;
+		show: Show | null;
 		query: string;
 		onclose: () => void;
-		onapply: (show: ManualCandidate, placements: EpisodePlacement[]) => void;
+		onapply: (show: Show, placements: EpisodePlacement[]) => void;
 	} = $props();
 
-	let show = $state<ManualCandidate | null>(untrack(() => initialShow));
+	let show = $state.raw<Show | null>(untrack(() => initialShow));
 	let finding = $state(untrack(() => !initialShow));
 	let plan = $state.raw<PlanRow[]>(untrack(() => startPlan(rows)));
 	let season = $state(untrack(() => plan.find((p) => p.season != null)?.season ?? 1));
 	let start = $state(1);
-	const seasons = new SvelteMap<number, DiscoverEpisode[]>();
+	const seasons = new SvelteMap<number, Named[]>();
+	let known = $state.raw(false);
+	let loadError = $state('');
+
+	const library = $derived(!!show && isLibraryTitle(show));
+	/** Placing by provider only takes files of a TV folder that are still waiting. */
+	const libraryOnly = $derived(type !== 'tv' || rows.some((r) => r.kind === 'added'));
+
+	function choose(next: Show) {
+		seasons.clear();
+		known = false;
+		loadError = '';
+		show = next;
+		finding = false;
+	}
+
+	$effect(() => {
+		const s = show;
+		if (!s || !isLibraryTitle(s)) return;
+		getTvShow(s.library_id).then(
+			(full) => {
+				if (show !== s) return;
+				for (const x of full.seasons ?? []) seasons.set(x.season_sort_order, named(x));
+				known = true;
+			},
+			(e) => {
+				if (show === s) loadError = errorText(e, 'Unknown error');
+			}
+		);
+	});
+	const named = (s: TvSeason): Named[] =>
+		(s.episodes ?? []).map((e) => ({ episode_number: e.episode_sort_order, title: e.title }));
 
 	const wanted = $derived(
 		[...new Set(plan.map((p) => p.season).filter((s): s is number => s != null))].join()
@@ -53,7 +97,7 @@
 	$effect(() => {
 		const s = show;
 		const list = wanted ? wanted.split(',').map(Number) : [];
-		if (!s || !['tmdb', 'tvdb'].includes(s.provider)) return;
+		if (!s || isLibraryTitle(s) || !['tmdb', 'tvdb'].includes(s.provider)) return;
 		for (const n of list) {
 			if (untrack(() => seasons.has(n))) continue;
 			getDiscoverSeason(s.provider, String(s.provider_id), n).then(
@@ -72,20 +116,32 @@
 				.map(([n, e]) => [n, Math.max(...e.map((x) => x.episode_number))])
 		)
 	);
-	const issues = $derived(planIssues(plan, lengths));
+	const issues = $derived(library ? linkIssues(plan) : planIssues(plan, lengths));
 	const count = (i: PlanIssue) => [...issues.values()].filter((x) => x === i).length;
 	const clashes = $derived(count('clash'));
 	const unnumbered = $derived(count('season') + count('episode'));
 	const past = $derived(count('past'));
-	const gaps = $derived(planGaps(plan, lengths));
-	const ready = $derived(placements(plan));
+	const doubles = $derived(count('double'));
+	const gaps = $derived(library ? [] : planGaps(plan, lengths));
+	const made = $derived(
+		library && known
+			? newEpisodes(
+					plan,
+					new Map([...seasons].map(([n, eps]) => [n, eps.map((e) => e.episode_number)]))
+				)
+			: []
+	);
+	const ready = $derived(doubles ? null : placements(plan));
+	/** Linking to the library adds at once, whatever the folder's setting. */
+	const adds = $derived(library || autoAdd);
 	const ticked = $derived(plan.filter((p) => p.include).length);
 
 	const WARNING: Record<PlanIssue, string> = {
 		season: 'Needs a season and an episode',
 		episode: 'Needs an episode',
 		clash: 'Another file here is the same episode',
-		past: 'Past the last episode of the season'
+		past: 'Past the last episode of the season',
+		double: 'Pick one episode'
 	};
 
 	const titleOf = (p: PlanRow) =>
@@ -97,31 +153,29 @@
 	function set(id: string, change: Partial<PlanRow>) {
 		plan = plan.map((p) => (p.row.id === id ? { ...p, ...change } : p));
 	}
-	const whole = (v: string) => (/^\d{1,3}$/.test(v.trim()) ? Number(v) : null);
+	const whole = (v: string) => (/^\d{1,4}$/.test(v.trim()) ? Number(v) : null);
 </script>
 
 {#if finding}
-	<IdentifyDialog
-		title="Which show are they?"
+	<FindTitle
+		title={type === 'sport' ? 'Which league are they?' : 'Which show are they?'}
+		{type}
+		only={libraryOnly ? 'library' : undefined}
 		onClose={() => (show ? (finding = false) : onclose())}
-		domain="video"
-		kinds={['tv']}
-		initialQuery={show?.title ?? query}
+		query={show?.title ?? query}
 		forLine={rows.length === 1
 			? `For ${rows[0].item.file_name}`
 			: `For ${plural(rows.length, 'file')}. Next you check which episode each one is.`}
 		useLabel="Use this show"
-		onuse={async (s) => {
-			seasons.clear();
-			show = manualCandidate(s);
-			finding = false;
-		}}
+		libraryLabel="Pick episodes"
+		onuse={async (s) => choose(manualCandidate(s))}
+		onlibrary={async (t) => choose(t)}
 	/>
 {:else if show}
 	{const s = $derived(show)}
 	<Modal
 		title="Check the episodes"
-		subtitle={autoAdd
+		subtitle={adds
 			? 'Nothing is added until you press the button.'
 			: 'They wait here, ready to add, until you add them.'}
 		onClose={onclose}
@@ -170,6 +224,24 @@
 						{plural(unnumbered, 'file')} still need a season and episode, or untick them.
 					</li>
 				{/if}
+				{#if doubles}
+					<li class="bad">
+						A file can go on one episode of a show picked from your library. Pick one for {plural(
+							doubles,
+							'file'
+						)}.
+					</li>
+				{/if}
+				{#if loadError}
+					<li class="bad">Could not load the show's episodes: {loadError}</li>
+				{/if}
+				{#if made.length}
+					<li>
+						{s.title} has no {made.slice(0, 5).join(', ')}{made.length > 5
+							? ` and ${made.length - 5} more`
+							: ''} yet. {made.length === 1 ? 'It is' : 'They are'} made when you add the files.
+					</li>
+				{/if}
 				{#if past}
 					<li class="bad">{plural(past, 'file')} go past the end of the season.</li>
 				{/if}
@@ -179,7 +251,11 @@
 						{runs(g.missing)}.
 					</li>
 				{/each}
-				{#if !issues.size && !gaps.length}<li class="ok">No clashes and no gaps.</li>{/if}
+				{#if !issues.size && !gaps.length && !loadError}
+					<li class="ok">
+						{library ? 'Every file has its own episode.' : 'No clashes and no gaps.'}
+					</li>
+				{/if}
 			</ul>
 
 			<ul class="plan" aria-label="Files and their episodes">
@@ -226,7 +302,7 @@
 					</li>
 				{/each}
 			</ul>
-			<p class="muted small">A file with two episodes takes "3-4".</p>
+			{#if !library}<p class="muted small">A file with two episodes takes "3-4".</p>{/if}
 		</div>
 		{#snippet footer()}
 			<button type="button" class="btn btn-quiet" onclick={onclose}>Cancel</button>
@@ -236,7 +312,7 @@
 				disabled={!ready}
 				onclick={() => ready && onapply(s, ready)}
 			>
-				{autoAdd ? 'Add' : 'Match'}
+				{adds ? 'Add' : 'Match'}
 				{plural(ticked, 'file')} to {s.title}
 			</button>
 		{/snippet}
@@ -296,7 +372,7 @@
 		color: var(--text-lo);
 	}
 	.number .input {
-		width: 68px;
+		width: 84px;
 		margin-left: 4px;
 	}
 	.notes {
@@ -369,7 +445,7 @@
 		font-weight: 600;
 	}
 	.where .input {
-		width: 48px;
+		width: 56px;
 		min-height: 40px;
 		margin-left: 5px;
 		padding: 0 6px;

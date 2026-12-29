@@ -11,9 +11,11 @@ import {
 	type FileFailure,
 	type ManualCandidate
 } from '#lib/api/media-roots.js';
+import { isLibraryTitle, type LibraryTitle } from '#lib/identify/library.js';
 import { followLiveJob } from '../detail/live.js';
 import { bulkMessage, bulkOutcome, type BulkOutcome } from '../detail/match.js';
 import { plural } from '../detail/labels.js';
+import { linkFiles } from './link.js';
 
 async function job(jobId: string): Promise<BulkOutcome> {
 	const j = await followLiveJob(jobId);
@@ -49,25 +51,36 @@ export async function addAs(ids: string[], c: ManualCandidate, autoAdd: boolean)
 	return `${c.title}: ${added ? `added ${plural(ids.length, 'file')}` : await addFiles(ids)}`;
 }
 
-/** Several films at once: every file is matched first, then all join the library together if the folder adds on its own. */
+/** Several films at once: every file is matched first, then all join the library together if the folder adds on its own.
+ *  Films already in the library take their files straight away. */
 export async function addTitles(
-	titles: { ids: string[]; as: ManualCandidate }[],
+	titles: { ids: string[]; as: ManualCandidate | LibraryTitle }[],
 	autoAdd: boolean,
 	ondone: (n: number) => void
 ): Promise<string> {
 	const waiting: string[] = [];
 	let failed = 0;
+	let linked = 0;
 	for (const [i, t] of titles.entries()) {
 		try {
-			if (!(await matchOnly(t.ids, t.as))) waiting.push(...t.ids);
+			if (isLibraryTitle(t.as)) {
+				await linkFiles(t.ids, 'movie', t.as);
+				linked++;
+			} else if (!(await matchOnly(t.ids, t.as))) waiting.push(...t.ids);
 		} catch {
 			failed++;
 		}
 		ondone(i + 1);
 	}
 	if (autoAdd && waiting.length) await addFiles(waiting);
-	const films = plural(titles.length - failed, 'film');
-	const ok = autoAdd ? `Added ${films}` : `${films} ready to add`;
+	const added = autoAdd ? titles.length - failed : linked;
+	const ready = titles.length - failed - added;
+	const ok = [
+		added || autoAdd ? `Added ${plural(added, 'film')}` : '',
+		ready || !(added || autoAdd) ? `${plural(ready, 'film')} ready to add` : ''
+	]
+		.filter(Boolean)
+		.join(', ');
 	return failed ? `${ok}. ${plural(failed, 'film')} could not be matched.` : ok;
 }
 

@@ -31,6 +31,15 @@ describe('guessFile for TV', () => {
 	});
 });
 
+it.each([
+	['Backyard Cup/Season 2025/Backyard Cup S2025E02.mkv', 'Backyard Cup', 2025, [2]],
+	['Backyard Cup/Season 2025/Round ep3.mkv', 'Round', 2025, [3]],
+	['Backyard Cup/Season 2025/Final.mkv', 'Backyard Cup', null, []],
+	['Backyard Cup Season 2025 Episode 4.mkv', 'Backyard Cup', 2025, [4]]
+])('seasons named by year: %s', (path, title, season, episodes) => {
+	expect(guessFile(path, 'sport')).toMatchObject({ title, season, episodes });
+});
+
 describe('guessFile for films', () => {
 	it.each([
 		['dump/The.Matrix.1999.1080p.BluRay.x264-GRP.mkv', 'The Matrix', 1999],

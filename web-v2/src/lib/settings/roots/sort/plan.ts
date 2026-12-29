@@ -1,5 +1,5 @@
 import type { EpisodePlacement } from '#lib/api/media-roots.js';
-import { better, type SortRow } from './inbox.js';
+import { better, episodeTag, type SortRow } from './inbox.js';
 
 /** One file's line in the preview before a show is applied. */
 export interface PlanRow {
@@ -9,7 +9,7 @@ export interface PlanRow {
 	episodes: number[];
 }
 
-export type PlanIssue = 'season' | 'episode' | 'clash' | 'past';
+export type PlanIssue = 'season' | 'episode' | 'clash' | 'past' | 'double';
 
 const natural = new Intl.Collator(undefined, { numeric: true, sensitivity: 'base' }).compare;
 
@@ -62,6 +62,28 @@ export function planIssues(
 		else if (length && p.episodes.some((e) => e > length)) out.set(p.row.id, 'past');
 	}
 	return out;
+}
+
+/** The issues of files going to a show in the library, which takes one episode per file. */
+export function linkIssues(plan: PlanRow[]): Map<string, PlanIssue> {
+	const out = planIssues(plan, new Map());
+	for (const p of plan)
+		if (p.include && p.season != null && p.episodes.length > 1) out.set(p.row.id, 'double');
+	return out;
+}
+
+/** Placed episodes the show does not have, given its episode numbers by season. */
+export function newEpisodes(
+	plan: PlanRow[],
+	known: ReadonlyMap<number, readonly number[]>
+): string[] {
+	const out = new Set<string>();
+	for (const { include, season, episodes } of plan) {
+		if (!include || season == null) continue;
+		for (const e of episodes)
+			if (!known.get(season)?.includes(e)) out.add(episodeTag({ season, episodes: [e] }));
+	}
+	return [...out];
 }
 
 /** Episodes between the first and the last of each season that no ticked file covers. */
