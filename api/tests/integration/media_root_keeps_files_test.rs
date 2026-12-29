@@ -356,9 +356,21 @@ async fn every_way_of_adding_takes_a_file_from_the_film_it_was_on() {
     let wrong = id_of(&resp.json());
     let link = json!({"entity_type": "movie", "entity_id": t.entity});
 
-    for way in ["add", "link", "bulk-link", "group", "manual", "library", "scan"] {
+    for way in [
+        "add",
+        "link",
+        "bulk-link",
+        "group",
+        "manual",
+        "library",
+        "scan",
+    ] {
         let name = format!("wrong-{way}.mkv");
-        let status = if way == "scan" { "identified" } else { "review" };
+        let status = if way == "scan" {
+            "identified"
+        } else {
+            "review"
+        };
         let f = t.scanned(&name, status).await;
         t.post(
             &format!("/api/v1/admin/movies/{wrong}/files"),
@@ -396,6 +408,9 @@ async fn every_way_of_adding_takes_a_file_from_the_film_it_was_on() {
         .fetch_one(&t.server.pool)
         .await
         .unwrap();
-        assert!(reindexed, "{way}: search still has the file on the old film");
+        assert!(
+            reindexed,
+            "{way}: search still has the file on the old film"
+        );
     }
 }

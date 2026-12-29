@@ -41,6 +41,7 @@ mod book_cast_test;
 mod book_cast_triage_test;
 mod book_cast_vetting_test;
 mod book_dedup_test;
+mod book_file_identify_test;
 mod book_moves_test;
 mod book_series_test;
 mod book_want_check_test;

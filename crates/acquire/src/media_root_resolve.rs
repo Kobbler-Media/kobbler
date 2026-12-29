@@ -538,40 +538,8 @@ pub async fn resolve_book(
         }
     }
 
-    // Create file record — audiobook formats go to audiobook_files, ebooks to book_files
-    let format = std::path::Path::new(&file.file_path)
-        .extension()
-        .and_then(|e| e.to_str())
-        .unwrap_or("unknown")
-        .to_uppercase();
-    let is_audio =
-        kobbler_media::file_types::AUDIOBOOK_EXTENSIONS.contains(&format.to_lowercase().as_str());
-    if is_audio {
-        let _ = audiobook_files::upsert_by_path(
-            ctx.pool,
-            audiobook_files::AudiobookFileInput {
-                book_id,
-                format,
-                file_path: file.file_path.clone(),
-                file_size: file.file_size.unwrap_or(0),
-                source_type: Some("media_root".to_string()),
-                ..Default::default()
-            },
-        )
-        .await;
-
-        // Enqueue probe job to extract duration, codec info, and chapters
+    if add_book_file(ctx.pool, ctx.nats, book_id, file).await? {
         kobbler_db::queue::enqueue_audiobook_probe(ctx.pool, ctx.nats, book_id, &title).await;
-    } else {
-        let file_input = book_files::BookFileInput {
-            book_id,
-            format,
-            size_bytes: file.file_size.unwrap_or(0),
-            file_path: file.file_path.clone(),
-            source_type: Some("media_root".to_string()),
-            ..Default::default()
-        };
-        let _ = book_files::upsert(ctx.pool, file_input).await;
     }
 
     // Create per-device entitlements for auto-sync devices
@@ -1278,47 +1246,9 @@ pub async fn resolve_book_group(
 
     for fwc in files {
         let file = &fwc.file;
-        let format = std::path::Path::new(&file.file_path)
-            .extension()
-            .and_then(|e| e.to_str())
-            .unwrap_or("unknown")
-            .to_uppercase();
-        let is_audio = kobbler_media::file_types::AUDIOBOOK_EXTENSIONS
-            .contains(&format.to_lowercase().as_str());
-
-        let file_ok = if is_audio {
-            has_audio = true;
-            audiobook_files::upsert_by_path(
-                ctx.pool,
-                audiobook_files::AudiobookFileInput {
-                    book_id,
-                    format,
-                    file_path: file.file_path.clone(),
-                    file_size: file.file_size.unwrap_or(0),
-                    source_type: Some("media_root".to_string()),
-                    ..Default::default()
-                },
-            )
-            .await
-            .map(|_| ())
-            .map_err(|e| e.to_string())
-        } else {
-            let file_input = book_files::BookFileInput {
-                book_id,
-                format,
-                size_bytes: file.file_size.unwrap_or(0),
-                file_path: file.file_path.clone(),
-                source_type: Some("media_root".to_string()),
-                ..Default::default()
-            };
-            book_files::upsert(ctx.pool, file_input)
-                .await
-                .map(|_| ())
-                .map_err(|e| e.to_string())
-        };
-
-        match file_ok {
-            Ok(()) => {
+        match add_book_file(ctx.pool, ctx.nats, book_id, file).await {
+            Ok(is_audio) => {
+                has_audio |= is_audio;
                 set_added_batch.push((fwc.file_id, "book", book_id));
                 search_file_ids.push(fwc.file_id);
                 results.push(GroupFileResult {
@@ -1421,39 +1351,8 @@ async fn link_to_book(
             .execute(ctx.pool)
             .await;
 
-    // Create file record — audiobook formats go to audiobook_files, ebooks to book_files
-    let format = std::path::Path::new(&file.file_path)
-        .extension()
-        .and_then(|e| e.to_str())
-        .unwrap_or("unknown")
-        .to_uppercase();
-    let is_audio =
-        kobbler_media::file_types::AUDIOBOOK_EXTENSIONS.contains(&format.to_lowercase().as_str());
-    if is_audio {
-        let _ = audiobook_files::upsert_by_path(
-            ctx.pool,
-            audiobook_files::AudiobookFileInput {
-                book_id,
-                format,
-                file_path: file.file_path.clone(),
-                file_size: file.file_size.unwrap_or(0),
-                source_type: Some("media_root".to_string()),
-                ..Default::default()
-            },
-        )
-        .await;
-
+    if add_book_file(ctx.pool, ctx.nats, book_id, file).await? {
         kobbler_db::queue::enqueue_audiobook_probe(ctx.pool, ctx.nats, book_id, &title).await;
-    } else {
-        let file_input = book_files::BookFileInput {
-            book_id,
-            format,
-            size_bytes: file.file_size.unwrap_or(0),
-            file_path: file.file_path.clone(),
-            source_type: Some("media_root".to_string()),
-            ..Default::default()
-        };
-        let _ = book_files::upsert(ctx.pool, file_input).await;
     }
 
     // Create per-device entitlements for auto-sync devices
@@ -1470,6 +1369,60 @@ async fn link_to_book(
         entity_type: "book".to_string(),
         entity_id: book_id,
     })
+}
+
+/// Put a file found in a media root on a book: audio in audiobook_files, the rest in book_files.
+/// Any other book it was on loses it. True when it is audio, which wants probing.
+pub async fn add_book_file(
+    pool: &PgPool,
+    nats: &Publisher,
+    book_id: Uuid,
+    file: &MediaRootFileRow,
+) -> Result<bool, String> {
+    let extension = std::path::Path::new(&file.file_path)
+        .extension()
+        .and_then(|e| e.to_str())
+        .unwrap_or("unknown");
+    let is_audio = kobbler_media::file_types::AUDIOBOOK_EXTENSIONS
+        .contains(&extension.to_lowercase().as_str());
+    let format = extension.to_uppercase();
+    let file_path = file.file_path.clone();
+    let size = file.file_size.unwrap_or(0);
+    let source_type = Some("media_root".to_string());
+
+    let (taken, added) = if is_audio {
+        let input = audiobook_files::AudiobookFileInput {
+            book_id,
+            format,
+            file_path,
+            file_size: size,
+            source_type,
+            ..Default::default()
+        };
+        (
+            audiobook_files::take_path(pool, &file.file_path, book_id).await,
+            audiobook_files::upsert_by_path(pool, input).await,
+        )
+    } else {
+        let input = book_files::BookFileInput {
+            book_id,
+            format,
+            file_path,
+            size_bytes: size,
+            source_type,
+            ..Default::default()
+        };
+        (
+            book_files::take_path(pool, &file.file_path, book_id).await,
+            book_files::upsert(pool, input).await,
+        )
+    };
+    let had_it = taken.map_err(|e| format!("Failed to move book file: {e}"))?;
+    added.map_err(|e| format!("Failed to create book file: {e}"))?;
+    for old in had_it {
+        kobbler_db::queue::enqueue_book_index(pool, nats, old).await;
+    }
+    Ok(is_audio)
 }
 
 /// Put a file found in a media root on a film and probe it. A file already on another film leaves it.

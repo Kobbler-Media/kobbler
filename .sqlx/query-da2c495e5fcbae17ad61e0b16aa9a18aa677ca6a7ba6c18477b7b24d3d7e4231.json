@@ -1,0 +1,16 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "UPDATE book_files SET book_id = $2 WHERE id = $1\n             AND NOT EXISTS (SELECT 1 FROM book_files WHERE book_id = $2 AND format = $3)",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Uuid",
+        "Text"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "da2c495e5fcbae17ad61e0b16aa9a18aa677ca6a7ba6c18477b7b24d3d7e4231"
+}

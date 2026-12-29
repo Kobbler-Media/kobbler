@@ -78,6 +78,39 @@ where
     Ok(id)
 }
 
+/// Give the file at this path to one book, and return the books that had it.
+pub async fn take_path(pool: &sqlx::PgPool, file_path: &str, book_id: Uuid) -> Result<Vec<Uuid>> {
+    let mut tx = pool.begin().await?;
+    let others = sqlx::query!(
+        "SELECT id, book_id FROM audiobook_files WHERE file_path = $1 AND book_id <> $2
+         ORDER BY added_at FOR UPDATE",
+        file_path,
+        book_id,
+    )
+    .fetch_all(&mut *tx)
+    .await?;
+    for other in &others {
+        let moved = sqlx::query!(
+            "UPDATE audiobook_files SET book_id = $2,
+                file_index = COALESCE((SELECT MAX(file_index) + 1 FROM audiobook_files WHERE book_id = $2), 0)
+             WHERE id = $1
+             AND NOT EXISTS (SELECT 1 FROM audiobook_files WHERE book_id = $2 AND file_path = $3)",
+            other.id,
+            book_id,
+            file_path,
+        )
+        .execute(&mut *tx)
+        .await?;
+        if moved.rows_affected() == 0 {
+            sqlx::query!("DELETE FROM audiobook_files WHERE id = $1", other.id)
+                .execute(&mut *tx)
+                .await?;
+        }
+    }
+    tx.commit().await?;
+    Ok(others.into_iter().map(|o| o.book_id).collect())
+}
+
 /// Upsert an audiobook file by path (for re-ingest / re-scan).
 /// On conflict with (book_id, file_path), updates metadata.
 pub async fn upsert_by_path(pool: &sqlx::PgPool, input: AudiobookFileInput) -> Result<Uuid> {

@@ -1,0 +1,16 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "UPDATE audiobook_files SET book_id = $2,\n                file_index = COALESCE((SELECT MAX(file_index) + 1 FROM audiobook_files WHERE book_id = $2), 0)\n             WHERE id = $1\n             AND NOT EXISTS (SELECT 1 FROM audiobook_files WHERE book_id = $2 AND file_path = $3)",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Uuid",
+        "Text"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "0c33d947a76ff42175e294762f8552dd48a9e909c4d54d6261092ac784e510ae"
+}

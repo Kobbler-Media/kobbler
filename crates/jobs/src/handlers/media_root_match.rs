@@ -6,13 +6,13 @@
 //! - Books: Uses ProviderRegistry (Hardcover, OpenLibrary, Google Books)
 
 use async_trait::async_trait;
-use kobbler_acquire::media_root_resolve::add_movie_file;
+use kobbler_acquire::media_root_resolve::{add_book_file, add_movie_file};
 use kobbler_acquire::sport_want::episode_match::match_sport_episode;
 use kobbler_db::queue::worker::JobHandler;
 use kobbler_db::queue::{JobContext, JobError, JobResult};
 use kobbler_db::repositories::{
-    audiobook_files, authors, book_files, book_series, books, media_root_files, media_roots,
-    movies, series, tv_episode_files, tv_episodes, tv_seasons, tv_shows,
+    authors, book_series, books, media_root_files, media_roots, movies, series, tv_episode_files,
+    tv_episodes, tv_seasons, tv_shows,
 };
 use kobbler_metadata::media_interpreter::InterpretResult;
 use kobbler_metadata::metadata::similarity::{fuzzy_match, strip_punctuation};
@@ -1489,7 +1489,9 @@ async fn match_book_files(
                     let mut has_audio = false;
                     let mut added_updates = Vec::new();
                     for file in group_files {
-                        create_book_file_record(pool, book_id, file).await;
+                        if let Err(e) = add_book_file(pool, nats, book_id, file).await {
+                            warn!(file_path = %file.file_path, error = %e, "Failed to add book file");
+                        }
                         added_updates.push((file.id, "book", book_id));
                         result.added += 1;
                         if !has_audio {
@@ -1827,49 +1829,6 @@ async fn create_book_from_result(
     kobbler_acquire::auto_sync::create_auto_sync_entitlements(pool, nats, book_id).await;
 
     Ok(book_id)
-}
-
-/// Create a book_files or audiobook_files record for an added file.
-/// Audio formats go to audiobook_files (supports multiple files per book),
-/// ebook formats go to book_files.
-async fn create_book_file_record(
-    pool: &PgPool,
-    book_id: Uuid,
-    file: &media_root_files::MediaRootFileRow,
-) {
-    let ext = std::path::Path::new(&file.file_path)
-        .extension()
-        .and_then(|e| e.to_str())
-        .unwrap_or("unknown");
-    let format = ext.to_uppercase();
-    let is_audio =
-        kobbler_media::file_types::AUDIOBOOK_EXTENSIONS.contains(&ext.to_lowercase().as_str());
-
-    if is_audio {
-        let input = audiobook_files::AudiobookFileInput {
-            book_id,
-            format,
-            file_path: file.file_path.clone(),
-            file_size: file.file_size.unwrap_or(0),
-            source_type: Some("media_root".to_string()),
-            ..Default::default()
-        };
-        if let Err(e) = audiobook_files::create(pool, input).await {
-            trace!(book_id = %book_id, error = %e, "Failed to create audiobook file (may already exist)");
-        }
-    } else {
-        let input = book_files::BookFileInput {
-            book_id,
-            format,
-            size_bytes: file.file_size.unwrap_or(0),
-            file_path: file.file_path.clone(),
-            source_type: Some("media_root".to_string()),
-            ..Default::default()
-        };
-        if let Err(e) = book_files::upsert(pool, input).await {
-            trace!(book_id = %book_id, error = %e, "Failed to create book file (may already exist)");
-        }
-    }
 }
 
 // =============================================================================
