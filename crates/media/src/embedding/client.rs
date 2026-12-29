@@ -57,6 +57,8 @@ pub struct EmbeddingClient {
 struct HealthResponse {
     #[serde(default)]
     status: Option<String>,
+    #[serde(default)]
+    vision: Option<bool>,
 }
 
 fn normalise_url(url: &str) -> String {
@@ -228,11 +230,16 @@ async fn health(base_url: &str) -> bool {
     if !resp.status().is_success() {
         return false;
     }
-    // llama-server and koblem both answer `{"status":"ok"}`; a body that names
-    // another status (e.g. "loading") is not ready.
+    // koblem's `status` is about its LLM; `vision` is the field about this
+    // service. llama-server has only `status`, e.g. "loading" until it is ready.
     match resp.json::<HealthResponse>().await {
         Ok(HealthResponse {
+            vision: Some(vision),
+            ..
+        }) => vision,
+        Ok(HealthResponse {
             status: Some(status),
+            ..
         }) => status == "ok",
         _ => true,
     }
@@ -309,5 +316,46 @@ mod tests {
             ..RuntimeConfig::default()
         };
         assert!(EmbeddingClient::from_config(&config).is_none());
+    }
+
+    async fn serve_health_once(body: &'static str) -> String {
+        use tokio::io::{AsyncReadExt, AsyncWriteExt};
+        let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+        let url = format!("http://{}", listener.local_addr().unwrap());
+        tokio::spawn(async move {
+            let (mut socket, _) = listener.accept().await.unwrap();
+            let mut request = [0u8; 1024];
+            let _ = socket.read(&mut request).await.unwrap();
+            let response = format!(
+                "HTTP/1.1 200 OK\r\ncontent-type: application/json\r\ncontent-length: {}\r\nconnection: close\r\n\r\n{body}",
+                body.len()
+            );
+            socket.write_all(response.as_bytes()).await.unwrap();
+        });
+        url
+    }
+
+    #[tokio::test]
+    async fn health_is_about_the_vision_service() {
+        for (body, healthy) in [
+            (r#"{"status":"ok"}"#, true),
+            (r#"{"status":"loading"}"#, false),
+            (r#"{"status":"ok","llama_server":true,"vision":true}"#, true),
+            (
+                r#"{"status":"degraded","llama_server":false,"vision":true}"#,
+                true,
+            ),
+            (
+                r#"{"status":"ok","llama_server":true,"vision":false}"#,
+                false,
+            ),
+        ] {
+            let url = serve_health_once(body).await;
+            assert_eq!(
+                EmbeddingClient::for_url(&url).health().await,
+                healthy,
+                "{body}"
+            );
+        }
     }
 }
