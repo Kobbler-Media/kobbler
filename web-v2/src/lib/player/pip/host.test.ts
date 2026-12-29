@@ -24,7 +24,7 @@ let host: InstanceType<typeof PlayerHost>;
 beforeEach(() => {
 	small = false;
 	exit.mockClear();
-	host = new PlayerHost({ active: () => small, exit });
+	host = new PlayerHost({ active: () => small, exit }, () => ({}) as HTMLVideoElement);
 });
 /** Plays it, then browses away with the small window open. */
 function browse(s: Showing) {
@@ -102,6 +102,42 @@ describe('one title after another in the player', () => {
 		host.show(showing('episode', 'e2'));
 		expect(host.held?.mount).not.toBe(first);
 	});
+});
+
+describe('the next episode while the small window is open', () => {
+	it('takes over its picture on another page', () => {
+		const mount = browse(showing('episode', 'e1'));
+		const video = host.held?.video;
+		host.follow(showing('episode', 'e2', 'from=0'));
+		expect(host.held?.mount).not.toBe(mount);
+		expect(host.held?.video).toBe(video);
+		expect([host.away, host.place]).toEqual([true, '/play/episode/e2']);
+		expect(exit).not.toHaveBeenCalled();
+	});
+
+	it('takes over its picture on the player page', () => {
+		host.show(showing('episode', 'e1'));
+		const { mount, video } = host.held!;
+		small = true;
+		host.show(showing('episode', 'e2'));
+		expect(host.held?.mount).not.toBe(mount);
+		expect(host.held?.video).toBe(video);
+		expect(exit).not.toHaveBeenCalled();
+	});
+
+	it('is not started once the player is back on its page', () => {
+		browse(showing('episode', 'e1'));
+		host.show(showing('episode', 'e1'));
+		host.follow(showing('episode', 'e2'));
+		expect(host.place).toBe('/play/episode/e1');
+	});
+});
+
+it('gives a title of its own a picture of its own', () => {
+	host.show(showing('episode', 'e1'));
+	const video = host.held?.video;
+	host.show(showing('episode', 'e2'));
+	expect(host.held?.video).not.toBe(video);
 });
 
 it('ends for good, whatever is showing', () => {

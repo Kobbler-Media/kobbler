@@ -32,6 +32,8 @@ export class PlayerWindow {
 	attach(video: HTMLVideoElement): () => void {
 		this.video = video;
 		open++;
+		// The small window stays open from one episode's player to the next.
+		this.pip = document.pictureInPictureElement === video;
 		this.canPip =
 			!!document.pictureInPictureEnabled && typeof video.requestPictureInPicture === 'function';
 		this.canFullscreen = canFullscreen(document.documentElement, video as AnyVideo);

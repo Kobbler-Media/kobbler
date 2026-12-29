@@ -29,7 +29,9 @@
 	import Controls from '#lib/player/ui/Controls.svelte';
 	import Frame, { type Scene } from '#lib/player/ui/Frame.svelte';
 	import { provideLayout } from '#lib/player/ui/layout.svelte.js';
-	import Picture from '#lib/player/ui/Picture.svelte';
+	import { shapePicture } from '#lib/player/ui/picture.svelte.js';
+	import Screen from '#lib/player/ui/Screen.svelte';
+	import { createVideo } from '#lib/player/ui/video.js';
 	import PlayButton from '#lib/player/ui/PlayButton.svelte';
 	import SideDisc from '#lib/player/ui/SideDisc.svelte';
 	import Spinner from '#lib/player/ui/Spinner.svelte';
@@ -85,7 +87,7 @@
 	const iptv = feed instanceof IptvFeed ? feed : null;
 	const tuner = feed instanceof TunerFeed ? feed : null;
 
-	let video = $state<HTMLVideoElement>();
+	const video = createVideo();
 	let size = $state.raw({ width: 0, height: 0 });
 	let freeze = $state<FreezeFrame>();
 	let now = $state(Date.now());
@@ -251,7 +253,7 @@
 			shownOnce = true;
 			noteChannel(source, id);
 			previous = lastChannel(source, id);
-			if (video) size = { width: video.videoWidth, height: video.videoHeight };
+			size = { width: video.videoWidth, height: video.videoHeight };
 		});
 	});
 	$effect(() => {
@@ -331,14 +333,14 @@
 		}
 	}
 
+	shapePicture(video, layout, () => ({ ...size, brightness }));
 	onMount(() => {
-		const v = video!;
 		idle = createIdle(IDLE_MS, (visible) => (controls = visible));
 		feed.onleaving = () => freeze?.hold();
 		if (iptv) iptv.onopened = (id, s) => guide.opened(id, s);
-		const detach = feed.attach(v);
-		const stopScreen = screen.attach(v);
-		const stopTracks = tracks?.attach(v);
+		const detach = feed.attach(video);
+		const stopScreen = screen.attach(video);
+		const stopTracks = tracks?.attach(video);
 		previous = lastChannel(source, channel.id);
 		void feed.tune(channel.id);
 		void guide.loadHours(channel.id).catch(() => {});
@@ -436,7 +438,7 @@
 <svelte:window onkeydown={onKey} />
 
 {#snippet picture()}
-	<Picture bind:video width={size.width} height={size.height} {brightness} />
+	<Screen {video} />
 	<FreezeFrame bind:this={freeze} {video} showing={!feed.picture} />
 {/snippet}
 {#snippet tools()}<Tools {screen} cast={iptv !== null} />{/snippet}

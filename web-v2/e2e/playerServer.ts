@@ -226,6 +226,8 @@ export function fakeServer(page: Page, fake: Fake = {}): Promise<void> {
 			still_url: art('still-3'),
 			file_id: 'f3'
 		},
+		'/tv/episodes/e3': episode(3),
+		'/tv/episodes/e3/next': null,
 		'/tv/seasons/s1': season(1),
 		'/tv/shows/show': {
 			id: 'show',

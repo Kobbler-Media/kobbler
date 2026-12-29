@@ -2,12 +2,12 @@
 	import { prefs } from '#lib/player/prefs.svelte.js';
 
 	/** The last frame of the old channel, up until the new one has a picture. */
-	let { showing, video }: { showing: boolean; video: HTMLVideoElement | undefined } = $props();
+	let { showing, video }: { showing: boolean; video: HTMLVideoElement } = $props();
 	let canvas = $state<HTMLCanvasElement>();
 	let held = $state(false);
 
 	export function hold() {
-		if (!canvas || !video?.videoWidth) return;
+		if (!canvas || !video.videoWidth) return;
 		canvas.width = video.videoWidth;
 		canvas.height = video.videoHeight;
 		canvas.getContext('2d')?.drawImage(video, 0, 0);

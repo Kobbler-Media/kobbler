@@ -166,8 +166,8 @@ const clockOf = (page: Page) =>
 		return v && !v.paused ? v.currentTime : -1;
 	});
 async function playsOn(page: Page) {
+	await expect.poll(() => clockOf(page)).toBeGreaterThan(0);
 	const before = await clockOf(page);
-	expect(before).toBeGreaterThan(0);
 	await expect.poll(() => clockOf(page)).toBeGreaterThan(before);
 }
 
@@ -175,8 +175,18 @@ test.describe('the small window', () => {
 	test.use({ viewport: { width: 1440, height: 900 } });
 	const SAVE = 'PATCH /movies/m1/watch-state/position';
 
-	/** Plays a film from its page, opens the small window and goes back to that page. */
-	async function browse(page: Page) {
+	/** Follows a link to a player, as from any page. */
+	const follow = (page: Page, href: string) =>
+		page.evaluate((href) => {
+			history.pushState(history.state, '', location.href);
+			const a = Object.assign(document.createElement('a'), { href, textContent: 'Another' });
+			document.querySelector('main')!.prepend(a);
+			a.click();
+		}, href);
+
+	/** Plays the film from its page, or an episode from there, opens the small window and goes
+	 *  back to that page. */
+	async function browse(page: Page, episode?: string) {
 		// Lets a test speak for the server.
 		await page.addInitScript(() => {
 			class Events extends EventTarget {
@@ -195,7 +205,9 @@ test.describe('the small window', () => {
 		});
 		await fakeServer(page);
 		await page.goto('/movies/m1');
-		await page.getByRole('link', { name: 'Play', exact: true }).click();
+		const play = page.getByRole('link', { name: 'Play', exact: true });
+		await expect(play).toBeVisible();
+		await (episode ? follow(page, episode) : play.click());
 		await expect.poll(() => clockOf(page), { timeout: 20_000 }).toBeGreaterThan(0);
 		await page.evaluate(() => {
 			const v = document.querySelector('video')!;
@@ -205,9 +217,14 @@ test.describe('the small window', () => {
 		await page.mouse.move(400, 400);
 		await button(page, 'Picture in picture').click();
 		await expect.poll(() => small(page)).toBe(true);
-		await page.getByRole('link', { name: 'Back to the movie' }).click();
+		await page.getByRole('link', { name: /^Back to the/ }).click();
 		await expect(page).toHaveURL(/\/movies\/m1$/);
 	}
+	const finish = (page: Page) =>
+		page.evaluate(() => {
+			const v = document.querySelector('video')!;
+			v.currentTime = v.duration - 0.5;
+		});
 
 	test('plays on over other pages', async ({ page }) => {
 		await browse(page);
@@ -268,6 +285,57 @@ test.describe('the small window', () => {
 		await expect(page.locator('video')).toHaveAttribute('data-same', 'yes');
 	});
 
+	test('goes on to the next episode, and stops after the last', async ({ page }) => {
+		const asked = requests(page);
+		await browse(page, '/play/episode/e2');
+		await finish(page);
+		await expect.poll(() => asked.body('POST /playback/sessions').media_id).toBe('e3');
+		await playsOn(page);
+		expect(await small(page)).toBe(true);
+		await expect(page.locator('video')).toHaveAttribute('data-same', 'yes');
+		await expect(page).toHaveURL(/\/movies\/m1$/);
+		expect(asked.of('DELETE /playback/sessions/play')).toHaveLength(1);
+
+		await page.evaluate(() => document.exitPictureInPicture());
+		await expect(page).toHaveURL(/\/play\/episode\/e3$/);
+		await expect(page.locator('.player')).toBeVisible();
+		await playsOn(page);
+		await page.mouse.move(400, 400);
+		await button(page, 'Picture in picture').click();
+		await expect.poll(() => small(page)).toBe(true);
+		await page.getByRole('link', { name: 'Back to the episode' }).click();
+		await expect(page).toHaveURL(/\/movies\/m1$/);
+		await finish(page);
+		await expect(page.locator('video')).toHaveCount(0);
+		expect(await small(page)).toBe(false);
+	});
+
+	test('closes when the last one ends on the player page', async ({ page }) => {
+		await browse(page, '/play/episode/e3');
+		await page.evaluate(() => document.exitPictureInPicture());
+		await expect(page).toHaveURL(/\/play\/episode\/e3$/);
+		await page.mouse.move(500, 400);
+		await button(page, 'Picture in picture').click();
+		await expect.poll(() => small(page)).toBe(true);
+		await finish(page);
+		await expect(page).toHaveURL(/\/movies\/m1$/);
+		await expect(page.locator('video')).toHaveCount(0);
+		expect(await small(page)).toBe(false);
+	});
+
+	test('stays open from one episode to the next on the player page', async ({ page }) => {
+		await fakeServer(page);
+		await page.goto('/play/episode/e2?from=1200');
+		await expect.poll(() => clockOf(page), { timeout: 20_000 }).toBeGreaterThan(1200);
+		await page.mouse.move(400, 400);
+		await button(page, 'Picture in picture').click();
+		await expect.poll(() => small(page)).toBe(true);
+		await page.keyboard.press('Shift+N');
+		await expect(page).toHaveURL(/\/play\/episode\/e3/);
+		await playsOn(page);
+		expect(await small(page)).toBe(true);
+	});
+
 	test('saves and stops when it is closed', async ({ page }) => {
 		const asked = requests(page);
 		await browse(page);
@@ -284,15 +352,7 @@ test.describe('the small window', () => {
 	test('gives way to another title', async ({ page }) => {
 		const asked = requests(page);
 		await browse(page);
-		await page.evaluate(() => {
-			history.pushState(history.state, '', location.href);
-			const a = Object.assign(document.createElement('a'), {
-				href: '/play/episode/e2',
-				textContent: 'Another'
-			});
-			document.querySelector('main')!.prepend(a);
-			a.click();
-		});
+		await follow(page, '/play/episode/e2');
 		await expect(page).toHaveURL(/\/play\/episode\/e2/);
 		await expect(page.locator('video')).toHaveCount(1);
 		await expect(page.locator('video')).not.toHaveAttribute('data-same', 'yes');
@@ -365,7 +425,7 @@ test.describe('turning a phone', () => {
 		expect(await full(page)).toBe(true);
 		await button(page, 'Exit full screen').tap();
 		await expect.poll(() => full(page)).toBe(false);
-		expect((await calls(page)).at(-1)).toBe('unlock');
+		await expect.poll(async () => (await calls(page)).at(-1)).toBe('unlock');
 	});
 });
 

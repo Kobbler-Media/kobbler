@@ -9,7 +9,7 @@
 	import type { Snippet } from 'svelte';
 	import type { PlayerLayout } from './layout.svelte.js';
 
-	/** The whole player: always dark. */
+	/** The whole player, over its video: always dark. */
 	let {
 		layout,
 		label,
@@ -59,7 +59,6 @@
 		position: fixed;
 		inset: 0;
 		overflow: hidden;
-		background: black;
 		color: var(--text-hi);
 		user-select: none;
 	}

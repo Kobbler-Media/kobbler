@@ -1,6 +1,7 @@
 import type { Component, ComponentProps } from 'svelte';
 import type Player from '../Player.svelte';
 import type { PlayRequest } from '../request.js';
+import { createVideo } from '../ui/video.js';
 import { placeOf } from './place.js';
 
 type PlayerProps = ComponentProps<typeof Player>;
@@ -13,18 +14,24 @@ export interface Showing extends Pick<PlayerProps, 'req' | 'meta' | 'backHref' |
 	Player: Component<PlayerProps>;
 }
 
+interface Held extends Showing {
+	mount: number;
+	video: HTMLVideoElement;
+}
+
 interface SmallWindow {
 	active: () => boolean;
 	exit: () => void;
 }
 
 /**
- * Browsers close picture in picture when its video leaves the document, so the player is mounted
- * beside the pages and not in one. The play page says what to show; when it goes while the small
- * window is open, the player stays, hidden.
+ * Browsers close picture in picture when its video leaves the document, so the video and its player
+ * are mounted beside the pages and not in one. The play page says what to show; when it goes while
+ * the small window is open, the player stays, hidden. An episode that follows another there gets
+ * its video element, because only a click may open a new window.
  */
 export class PlayerHost {
-	held = $state.raw<(Showing & { mount: number }) | null>(null);
+	held = $state.raw<Held | null>(null);
 	/** Playing in the small window while another page is open. */
 	away = $state(false);
 	/** What it was first opened with; a Discover title goes by its library address later. */
@@ -32,7 +39,10 @@ export class PlayerHost {
 	private library: PlayRequest | null = null;
 	private mounts = 0;
 
-	constructor(private small: SmallWindow) {}
+	constructor(
+		private small: SmallWindow,
+		private newVideo: () => HTMLVideoElement
+	) {}
 
 	/** Where the player for what is held lives. */
 	get place(): string | null {
@@ -45,14 +55,26 @@ export class PlayerHost {
 		const rejoins =
 			this.away && !s.fresh && !!held && (at === this.place || at === placeOf(this.opened!));
 		if (held && (rejoins || (!this.away && held.key === s.key))) {
-			this.held = { ...s, mount: held.mount };
+			this.held = { ...held, ...s };
+		} else if (held && !this.away && this.small.active()) {
+			this.mount(s, held.video);
 		} else {
 			this.end();
-			this.opened = s.req;
-			this.held = { ...s, mount: ++this.mounts };
+			this.mount(s, this.newVideo());
 		}
 		this.away = false;
 		if (rejoins) this.small.exit();
+	}
+
+	/** Plays the next one in the small window, over whatever page is open. */
+	follow(s: Showing) {
+		if (this.held && this.away) this.mount(s, this.held.video);
+	}
+
+	private mount(s: Showing, video: HTMLVideoElement) {
+		this.opened = s.req;
+		this.library = null;
+		this.held = { ...s, video, mount: ++this.mounts };
 	}
 
 	/** The first stream of a Discover title put it in the library. */
@@ -81,7 +103,10 @@ export class PlayerHost {
 	}
 }
 
-export const playerHost = new PlayerHost({
-	active: () => !!document.pictureInPictureElement,
-	exit: () => void document.exitPictureInPicture().catch(() => {})
-});
+export const playerHost = new PlayerHost(
+	{
+		active: () => !!document.pictureInPictureElement,
+		exit: () => void document.exitPictureInPicture().catch(() => {})
+	},
+	createVideo
+);

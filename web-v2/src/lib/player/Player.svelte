@@ -62,7 +62,7 @@
 	import Controls from './ui/Controls.svelte';
 	import Frame, { type Scene } from './ui/Frame.svelte';
 	import { provideLayout } from './ui/layout.svelte.js';
-	import Picture from './ui/Picture.svelte';
+	import { shapePicture } from './ui/picture.svelte.js';
 	import PlayButton from './ui/PlayButton.svelte';
 	import SideDisc from './ui/SideDisc.svelte';
 	import Spinner from './ui/Spinner.svelte';
@@ -74,6 +74,7 @@
 	interface Props {
 		req: PlayRequest;
 		meta: PlayMeta;
+		video: HTMLVideoElement;
 		backHref: string;
 		backLabel: string;
 		/** Another page is open and this plays on in the small window. */
@@ -84,17 +85,21 @@
 		onclosed?: () => void;
 		/** The small window was sent back to the page. */
 		onreturn?: () => void;
+		/** The one after this is to play in the small window. */
+		onnext?: (href: string) => void;
 	}
 
 	let {
 		req,
 		meta,
+		video,
 		backHref,
 		backLabel,
 		away = false,
 		onadded,
 		onclosed,
-		onreturn
+		onreturn,
+		onnext
 	}: Props = $props();
 
 	// One engine per title: the page re-keys this component on navigation.
@@ -114,7 +119,6 @@
 	/** A browser that closes the small window pauses first; one that sends it back does not. */
 	const SETTLE_MS = 300;
 
-	let video = $state<HTMLVideoElement>();
 	let controls = $state(true);
 	let idle = $state.raw<Idle | null>(null);
 	let menu = $state<'sound' | 'picture' | 'more' | 'chapters' | null>(null);
@@ -163,6 +167,18 @@
 
 	const tracks = new Tracks(engine, () =>
 		cueLayout(cues, showing || panel === 'skips', scene === 'list')
+	);
+	shapePicture(
+		untrack(() => video),
+		layout,
+		() => ({
+			width: engine.videoWidth,
+			height: engine.videoHeight,
+			area: session?.picture,
+			subtitles: tracks.format,
+			brightness
+		}),
+		(at) => (cues = at)
 	);
 	const handoff = new HandoffOffer({
 		target,
@@ -234,9 +250,10 @@
 	});
 	$effect(() => {
 		if (!engine.ended) return;
+		const unseen = away;
 		untrack(() => {
-			if (away || !nextHref) leave();
-			else if (sawCredits) playNext();
+			if (!nextHref) leave();
+			else if (unseen || sawCredits) playNext();
 			else idle?.hide();
 		});
 	});
@@ -244,7 +261,8 @@
 	function playNext() {
 		if (!nextHref) return;
 		if (prompt.offer?.kind === 'next') void progress?.finish();
-		void goto(nextHref, { replace: true });
+		if (away) onnext?.(nextHref);
+		else void goto(nextHref, { replace: true });
 	}
 	function take() {
 		const o = prompt.offer;
@@ -369,7 +387,7 @@
 				seekbackward: () => seekBy(-10),
 				seekforward: () => seekBy(10),
 				seekto: (d) => d.seekTime != null && void engine.seek(d.seekTime),
-				nexttrack: nextHref && !away ? playNext : null,
+				nexttrack: nextHref ? playNext : null,
 				previoustrack: meta.showId && !away ? () => void playPrevious() : null
 			}
 		)
@@ -473,7 +491,7 @@
 	});
 	$effect(() => {
 		if (!away || screen.pip) return;
-		const settled = setTimeout(() => (video?.paused ? onclosed?.() : onreturn?.()), SETTLE_MS);
+		const settled = setTimeout(() => (video.paused ? onclosed?.() : onreturn?.()), SETTLE_MS);
 		return () => clearTimeout(settled);
 	});
 	$effect(() => {
@@ -482,10 +500,9 @@
 	});
 
 	onMount(() => {
-		const v = video!;
-		const detach = engine.attach(v);
-		const stopScreen = screen.attach(v);
-		const stopTracks = tracks.attach(v);
+		const detach = engine.attach(video);
+		const stopScreen = screen.attach(video);
+		const stopTracks = tracks.attach(video);
 		idle = createIdle(3000, (visible) => (controls = visible));
 		if (target) progress = reporter(target);
 		engine.onUserPause = () => void progress?.flush();
@@ -635,15 +652,6 @@
 <svelte:window onkeydown={onKey} />
 
 {#snippet picture()}
-	<Picture
-		bind:video
-		width={engine.videoWidth}
-		height={engine.videoHeight}
-		area={session?.picture}
-		subtitles={tracks.format}
-		{brightness}
-		oncues={(c) => (cues = c)}
-	/>
 	{#if meta.art && (starting || (engine.error && engine.mediaTime === 0))}
 		<img class="art" src={meta.art} alt="" />
 	{/if}

@@ -2,7 +2,7 @@ import { asset } from '$app/paths';
 import { toasts } from '@koblibs/ui';
 import { untrack } from 'svelte';
 import type { PlaybackSubtitleTrack } from '#lib/api/types.js';
-import { AudioLeveller } from './audioLevel.js';
+import { levelSound, resumeSound } from './audioLevel.js';
 import type { PlayerEngine } from './engine.svelte.js';
 import { activeTrackLoudness } from './loudness.js';
 import type { CuePlacement } from './pictureCrop.js';
@@ -39,7 +39,6 @@ export class Tracks {
 	private renderer = $state.raw<SubtitleRenderer | null>(null);
 	private last: string | null = null;
 	private chosen = false;
-	private leveller = new AudioLeveller();
 	private video = $state.raw<HTMLVideoElement | null>(null);
 
 	constructor(
@@ -61,7 +60,7 @@ export class Tracks {
 		$effect(() => {
 			const s = engine.session;
 			if (s && this.video)
-				this.leveller.apply(
+				levelSound(
 					this.video,
 					activeTrackLoudness(s.audio_tracks, engine.activeAudio),
 					prefs.level
@@ -90,12 +89,11 @@ export class Tracks {
 			createAss: assRenderer(video),
 			Cue: VTTCue
 		});
-		const resume = () => this.leveller.resume();
+		const resume = () => resumeSound(video);
 		video.addEventListener('play', resume);
 		return () => {
 			video.removeEventListener('play', resume);
 			this.renderer?.destroy();
-			this.leveller.dispose();
 		};
 	}
 
