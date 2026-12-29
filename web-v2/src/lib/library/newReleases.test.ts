@@ -53,5 +53,10 @@ it('a card says when it came out and how it is rated, and marks what you have', 
 		},
 		readState(new URLSearchParams(), section.spec)
 	);
-	expect([tile.meta, tile.status, section.badge]).toEqual(['8 Dec · 7.7', 'library', 'discover']);
+	expect([tile.meta, tile.score, tile.status, section.badge]).toEqual([
+		'8 Dec',
+		7.66,
+		'library',
+		'discover'
+	]);
 });

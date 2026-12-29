@@ -12,6 +12,8 @@ export interface Tile {
 	status?: 'library' | 'wanted';
 	/** Small corner tag, e.g. "Yesterday". */
 	tag?: string;
+	/** Community score out of 10, shown in the corner. */
+	score?: number;
 	/** Extra fields the spotlight hero shows for this tile. */
 	spot?: Spot;
 }

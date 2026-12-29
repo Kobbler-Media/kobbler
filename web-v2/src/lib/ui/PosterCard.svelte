@@ -1,6 +1,8 @@
 <script lang="ts">
 	import Check from '@lucide/svelte/icons/check';
 	import BookmarkIcon from '@lucide/svelte/icons/bookmark';
+	import Star from '@lucide/svelte/icons/star';
+	import { ratingTone } from '#lib/media/rating.js';
 	import Art from './Art.svelte';
 	import CoverArt from './CoverArt.svelte';
 	import type { Tile } from '#lib/media/tile.js';
@@ -34,6 +36,7 @@
 				? 'wanted'
 				: undefined
 	);
+	const rated = $derived(tile.score && `rated ${tile.score.toFixed(1)} out of 10`);
 </script>
 
 <a
@@ -41,14 +44,16 @@
 	href={tile.href}
 	onpointerenter={() => onfocusitem?.(tile)}
 	onfocus={() => onfocusitem?.(tile)}
-	aria-label={[tile.title, tile.meta, tile.tag].filter(Boolean).join(', ')}
+	aria-label={[tile.title, tile.meta, tile.tag, rated].filter(Boolean).join(', ')}
 >
 	{#if covers}
 		<CoverArt src={tile.poster} seed={tile.title} {eager} />
 	{:else}
 		<Art src={tile.poster} alt="" {ratio} seed={tile.title} {eager} />
 	{/if}
-	{#if tile.tag}<span class="tag">{tile.tag}</span>{/if}
+	{#if tile.tag}<span class="tag">{tile.tag}</span>{:else if tile.score}<span class="tag score">
+			<Star size={12} class={ratingTone(tile.score, 10) ?? ''} />{tile.score.toFixed(1)}
+		</span>{/if}
 	{#if marked}
 		<span class="status" title={marked === 'library' ? 'In your library' : 'Wanted'}>
 			{#if marked === 'library'}<Check size={14} strokeWidth={2.6} />{:else}<BookmarkIcon
@@ -95,6 +100,20 @@
 		color: var(--cover-text);
 		font-size: var(--fs-xs);
 		font-weight: 650;
+	}
+	.score {
+		display: inline-flex;
+		align-items: center;
+		gap: 4px;
+	}
+	.score :global(.high) {
+		color: var(--ok);
+	}
+	.score :global(.mid) {
+		color: var(--warn);
+	}
+	.score :global(.low) {
+		color: var(--danger);
 	}
 	.status {
 		position: absolute;

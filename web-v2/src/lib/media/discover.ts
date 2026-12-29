@@ -39,6 +39,8 @@ export function discoverTile(i: DiscoverItem, eyebrow?: string): Tile {
 		href,
 		title: i.title,
 		meta: i.release_date ? releaseDay(i.release_date) : undefined,
+		// TMDB gives 0 to a title nobody has rated.
+		score: (i.release_date && i.media_type !== 'book' && i.rating) || undefined,
 		poster: i.poster_url,
 		backdrop: i.backdrop_url,
 		status: libraryStatus(i),

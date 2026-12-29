@@ -5,7 +5,6 @@ import {
 	type NewReleaseParams
 } from '#lib/api/discover.js';
 import { discoverTile } from '#lib/media/discover.js';
-import { joinMeta } from '#lib/media/format.js';
 import type { PageRequest } from './list/endless.svelte.js';
 import type { ListSpec, ListState } from './list/query.js';
 import type { Section } from './list/section.js';
@@ -94,10 +93,7 @@ export function newReleases(
 				items: found.items.map((i) => ({ ...i, id: `${i.media_type}:${i.provider_id}` }))
 			};
 		},
-		tile: (i) => {
-			const tile = discoverTile(i);
-			return { ...tile, meta: joinMeta(tile.meta, i.rating ? i.rating.toFixed(1) : undefined) };
-		},
+		tile: (i) => discoverTile(i),
 		seeks: () => false,
 		genres: async () => filters.genres.map((name) => ({ name })),
 		badge: 'discover'
