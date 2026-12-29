@@ -844,8 +844,15 @@ pub async fn process_kobload_ingest(
                 retryable: true,
             })
     } else {
+        let body = axum::body::to_bytes(response.into_body(), 4096)
+            .await
+            .unwrap_or_default();
+        let reason = String::from_utf8_lossy(&body);
         Err(IngestError {
-            message: format!("Ingest returned status {status}"),
+            message: match reason.trim() {
+                "" => format!("Ingest returned status {status}"),
+                reason => format!("Ingest returned status {status}: {reason}"),
+            },
             retryable: status.is_server_error(),
         })
     }

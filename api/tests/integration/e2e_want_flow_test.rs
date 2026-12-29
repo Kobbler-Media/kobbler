@@ -895,27 +895,31 @@ async fn ingest_report(
     download_id: Uuid,
     request: Value,
     nats: bool,
-) -> String {
+) -> (String, String) {
+    let reason = |body: &Value| body["error"].as_str().unwrap_or_default().to_string();
     if !nats {
         TestClient::new(&server.api_url)
             .post_json(&format!("/api/v1/ingest/{}", server.ingest_token), &request)
             .await
             .assert_success();
         server.process_pending_ingest_jobs().await;
-        let reports: Vec<String> = mock_server
+        let reports: Vec<(String, String)> = mock_server
             .received_requests()
             .await
             .unwrap_or_default()
             .iter()
             .filter(|r| r.method.as_str() == "POST")
             .filter_map(|r| {
-                r.url
+                let outcome = r
+                    .url
                     .path()
-                    .strip_prefix(&format!("/api/v1/downloads/{download_id}/"))
-                    .map(String::from)
+                    .strip_prefix(&format!("/api/v1/downloads/{download_id}/"))?;
+                let body = serde_json::from_slice(&r.body).unwrap_or_default();
+                Some((outcome.to_string(), reason(&body)))
             })
             .collect();
-        return reports.join(",");
+        assert_eq!(reports.len(), 1, "{reports:?}");
+        return reports.into_iter().next().unwrap();
     }
 
     use futures::StreamExt;
@@ -941,13 +945,11 @@ async fn ingest_report(
     while let Ok(Some(msg)) = tokio::time::timeout_at(deadline, results.next()).await {
         let event: Value = serde_json::from_slice(&msg.payload).unwrap();
         if event["payload"]["download_id"] == json!(download_id) {
-            return event["payload"]["status"]
-                .as_str()
-                .unwrap_or_default()
-                .to_string();
+            let status = event["payload"]["status"].as_str().unwrap_or_default();
+            return (status.to_string(), reason(&event["payload"]));
         }
     }
-    String::new()
+    Default::default()
 }
 
 /// A release is only to blame when its content is wrong. When Kobbler cannot
@@ -961,6 +963,7 @@ async fn test_ingest_reports_retry_for_infrastructure_failures_and_failure_for_b
         files: Value,
         http: &'static str,
         nats: &'static str,
+        reason: &'static str,
     }
     let cases = [
         Case {
@@ -969,6 +972,7 @@ async fn test_ingest_reports_retry_for_infrastructure_failures_and_failure_for_b
             files: json!([{ "path": "Mistborn.epub", "size": 1_048_576, "extension": "epub" }]),
             http: "import-retry",
             nats: "Retry",
+            reason: "no files ingested (upstream)",
         },
         Case {
             name: "no ebook in the download",
@@ -976,6 +980,7 @@ async fn test_ingest_reports_retry_for_infrastructure_failures_and_failure_for_b
             files: json!([{ "path": "readme.txt", "size": 256, "extension": "txt", "mime_type": "text/plain" }]),
             http: "import-failed",
             nats: "Failed",
+            reason: "no ebook files in download",
         },
     ];
 
@@ -998,11 +1003,12 @@ async fn test_ingest_reports_retry_for_infrastructure_failures_and_failure_for_b
                 "files": case.files,
             });
 
-            let got = ingest_report(&server, &mock_server, download_id, request, nats).await;
+            let (got, reason) =
+                ingest_report(&server, &mock_server, download_id, request, nats).await;
             let want = if nats { case.nats } else { case.http };
-            if got != want {
+            if got != want || !reason.contains(case.reason) {
                 failures.push(format!(
-                    "{} ({}): reported {got:?}, expected {want:?}",
+                    "{} ({}): reported {got:?} because {reason:?}, expected {want:?}",
                     case.name,
                     if nats { "nats" } else { "http" }
                 ));
