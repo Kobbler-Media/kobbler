@@ -22,8 +22,11 @@
 		readableFormats,
 		seriesIndex
 	} from '#lib/books/tiles.js';
+	import { membershipsOf } from '#lib/books/memberships.js';
+	import ProviderLinks from '#lib/books/ProviderLinks.svelte';
 	import { readingLabel, readLabel } from '#lib/books/reading.js';
 	import { Tabs, Menu, Confirm, StatusPill, toasts } from '@koblibs/ui';
+	import { genreLinks } from '#lib/media/genres.js';
 	import FactGrid from '#lib/ui/FactGrid.svelte';
 	import { facts, longDate } from '#lib/ui/facts.js';
 	import Rail from '#lib/ui/Rail.svelte';
@@ -68,20 +71,7 @@
 	const readHref = $derived(route('/books/[id]/read', { id: b.id }));
 	const year = $derived(b.pubdate ? new Date(b.pubdate).getFullYear() : null);
 	const seriesBooks = $derived([...data.series].sort(bySeriesIndex));
-	const memberships = $derived(
-		b.series_memberships?.length
-			? b.series_memberships
-			: b.series_id && b.series_name
-				? [
-						{
-							series_id: b.series_id,
-							series_name: b.series_name,
-							series_index: b.series_index,
-							is_primary: true
-						}
-					]
-				: []
-	);
+	const memberships = $derived(membershipsOf(b));
 
 	const about = $derived(
 		facts(
@@ -105,7 +95,7 @@
 			['Published', longDate(b.pubdate)],
 			['Pages', b.page_count?.toLocaleString()],
 			['Language', b.language],
-			['Genres', b.genres?.join(', ')],
+			['Genres', genreLinks('/books', b.genres)],
 			[
 				'Formats',
 				b.formats.length > 0 && joinMeta(b.formats.join(', '), formatBytes(b.size_bytes))
@@ -147,12 +137,14 @@
 		title={b.title}
 		cover={bookCover(b)}
 		back={{ label: 'Books', href: link('/books') }}
-		facts={joinMeta(
-			year,
-			b.page_count ? `${b.page_count} pages` : null,
-			readableFormats(b.formats).join(', '),
-			(b.genres ?? []).slice(0, 3).join(', ')
-		)}
+		facts={[
+			joinMeta(
+				year,
+				b.page_count ? `${b.page_count} pages` : null,
+				readableFormats(b.formats).join(', ')
+			),
+			genreLinks('/books', b.genres?.slice(0, 3))
+		]}
 		overview={b.description}
 		{progress}
 	>
@@ -275,7 +267,10 @@
 					community={b.rating}
 					communityCount={b.rating_count}
 				/>
-				<FactGrid facts={about} />
+				<div class="about">
+					<FactGrid facts={about} />
+					<ProviderLinks identifiers={b.identifiers} kind="book" />
+				</div>
 			</div>
 			{#if b.series_id && seriesBooks.length > 1}
 				<div class="rail">
@@ -365,6 +360,11 @@
 		grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
 		gap: 32px 48px;
 		align-items: start;
+	}
+	.about {
+		display: grid;
+		gap: 16px;
+		min-width: 0;
 	}
 	.rail {
 		margin-top: 40px;

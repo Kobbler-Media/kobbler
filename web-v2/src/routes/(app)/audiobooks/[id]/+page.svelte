@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { genreLinks } from '#lib/media/genres.js';
 	import { goto, invalidateAll } from '$app/navigation';
 	import { page } from '$app/state';
 	import { onDestroy, untrack } from 'svelte';
@@ -130,13 +131,16 @@
 		title={book.title}
 		poster={book.cover_url}
 		back={{ label: 'Audiobooks', href: link('/audiobooks') }}
-		facts={joinMeta(
-			book.authors.map((a) => a.name).join(', '),
-			book.narrator && `Read by ${book.narrator}`,
-			total ? formatRuntime(Math.round(total / 60)) : null,
-			book.series_name &&
-				`${book.series_name}${book.series_index != null ? ` #${book.series_index}` : ''}`
-		)}
+		facts={[
+			joinMeta(
+				book.authors.map((a) => a.name).join(', '),
+				book.narrator && `Read by ${book.narrator}`,
+				total ? formatRuntime(Math.round(total / 60)) : null,
+				book.series_name &&
+					`${book.series_name}${book.series_index != null ? ` #${book.series_index}` : ''}`
+			),
+			genreLinks('/audiobooks', book.genres?.slice(0, 3))
+		]}
 		overview={book.description}
 		{progress}
 	>

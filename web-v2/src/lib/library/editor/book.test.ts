@@ -65,7 +65,7 @@ describe('bookLinks', () => {
 			identifiers: { goodreads: 'g' }
 		});
 		const c = res({ provider: 'hardcover', external_id: 'hc2' });
-		expect(bookLinks({ calibre: '9' }, [a, b, c])).toEqual({
+		expect(bookLinks({ calibre: '9' }, [a, b, c], true)).toEqual({
 			calibre: '9',
 			hardcover: 'hc1',
 			openlibrary: '/works/OL1',
@@ -76,9 +76,29 @@ describe('bookLinks', () => {
 		['978-0-441-00590-1', { isbn13: '9780441005901' }],
 		['0441005901', { isbn10: '0441005901' }],
 		['not-an-isbn', null]
-	])('isbn %s', (isbn, ids) => expect(bookLinks({}, [res({ isbn })])).toEqual(ids));
+	])('isbn %s', (isbn, ids) => expect(bookLinks({}, [res({ isbn })], true)).toEqual(ids));
 	it('is null when nothing is new', () => {
-		expect(bookLinks({ hardcover: 'hc1' }, [res({ external_id: 'hc1' })])).toBeNull();
+		expect(bookLinks({ hardcover: 'hc1' }, [res({ external_id: 'hc1' })], true)).toBeNull();
+	});
+	it('a match that was chosen corrects a wrong id, the first still winning a clash', () => {
+		const linked = [
+			res({ external_id: 'right', identifiers: { hardcover_slug: 'dune' } }),
+			res({ external_id: 'other', isbn: '9780441005901' })
+		];
+		const wrong = { hardcover: 'wrong', hardcover_slug: 'doom', isbn13: '1', calibre: '9' };
+		expect(bookLinks(wrong, linked, true)).toEqual({
+			hardcover: 'right',
+			hardcover_slug: 'dune',
+			isbn13: '9780441005901',
+			calibre: '9'
+		});
+	});
+	it('a match nobody looked at only fills gaps', () => {
+		const guess = res({ external_id: 'guess', isbn: '9780441005901' });
+		expect(bookLinks({ hardcover: 'hc1' }, [guess], false)).toEqual({
+			hardcover: 'hc1',
+			isbn13: '9780441005901'
+		});
 	});
 });
 

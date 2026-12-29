@@ -7,6 +7,7 @@
 	import type { Book } from '#lib/api/types.js';
 	import BookHero from './BookHero.svelte';
 	import BookGrid from './BookGrid.svelte';
+	import ProviderLinks from './ProviderLinks.svelte';
 	import CollectionManage from './CollectionManage.svelte';
 	import { Tabs, Menu, Confirm, StatusPill, toasts } from '@koblibs/ui';
 	import ReleaseDialog from '#lib/acquire/ReleaseDialog.svelte';
@@ -28,7 +29,7 @@
 		overview,
 		meta = 'author',
 		byline,
-		extra
+		list
 	}: {
 		kind: Kind;
 		entity: CollectionEntity & { auto_want_mode?: string; identifiers?: Record<string, string> };
@@ -38,7 +39,8 @@
 		overview?: string | null;
 		meta?: 'author' | 'series';
 		byline?: Snippet;
-		extra?: Snippet;
+		/** In place of the plain grids. */
+		list?: Snippet;
 	} = $props();
 
 	onDestroy(shell.runArtUnderBar());
@@ -94,6 +96,9 @@
 		{overview}
 		{byline}
 	>
+		{#snippet links()}
+			<ProviderLinks identifiers={entity.identifiers} {kind} />
+		{/snippet}
 		{#snippet pills()}
 			{#if auth.canManage && wanting}<StatusPill label="Wanting: {wanting}" tone="want" />{/if}
 		{/snippet}
@@ -169,20 +174,20 @@
 				onReleases={() => (dialog = 'releases')}
 			/>
 		{:else}
-			{@render extra?.()}
 			{#if books.length === 0}
 				<p class="empty">No books yet.</p>
-			{/if}
-			{#if owned.length}
+			{:else if list}
+				{@render list()}
+			{:else if owned.length}
 				<section>
 					<h2>In your library <span class="muted">{owned.length}</span></h2>
 					<BookGrid books={owned} {meta} badge="none" />
 				</section>
 			{/if}
-			{#if others.length}
+			{#if !list && others.length}
 				<section>
 					<h2>Not in your library <span class="muted">{others.length}</span></h2>
-					<BookGrid books={others} {meta} />
+					<BookGrid books={others} {meta} wanting />
 				</section>
 			{/if}
 		{/if}

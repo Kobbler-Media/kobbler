@@ -2,15 +2,21 @@
 	import ArrowLeft from '@lucide/svelte/icons/arrow-left';
 	import { auth } from '#lib/state/auth.svelte.js';
 	import { route } from '#lib/shell/link.js';
+	import { backClick } from '#lib/shell/trail.js';
 	import CastWizard from '#lib/audiobook/cast/CastWizard.svelte';
 
 	let { data } = $props();
+	const back = $derived(
+		data.book.has_audiobook
+			? route('/audiobooks/[id]', { id: data.book.id })
+			: route('/books/[id]', { id: data.book.id }, { tab: 'manage' })
+	);
 </script>
 
 <svelte:head><title>Full cast · {data.book.title} · kobbler</title></svelte:head>
 
 <div class="page cast-page">
-	<a class="back" href={route('/audiobooks/[id]', { id: data.book.id })}>
+	<a class="back" href={back} onclick={backClick}>
 		<ArrowLeft size={18} />
 		{data.book.title}
 	</a>

@@ -74,6 +74,8 @@ export interface SaveInput {
 	form: Values;
 	original: Values;
 	linked: Match[];
+	/** The matches were on screen, so a ticked one is a choice and not only the default. */
+	reviewed: boolean;
 }
 
 export interface TitleAdapter {

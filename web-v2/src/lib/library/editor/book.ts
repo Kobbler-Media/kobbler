@@ -1,8 +1,7 @@
 import type { AuthorInput, MetadataResult } from '#lib/api/index.js';
 import { day, list } from '#lib/media/fields.js';
+import { ISBN } from '#lib/books/identifiers.js';
 import type { Values } from './sources.js';
-
-const ISBN = /^(97[89])?\d{9}[\dX]$/i;
 
 /** A match in the shape the book and audiobook edit forms hold, the cover as a URL. */
 export function bookValues(r: MetadataResult): Values {
@@ -20,18 +19,22 @@ export function bookValues(r: MetadataResult): Values {
 	};
 }
 
-/** The book's identifiers plus each linked match's ids, the first match winning a clash; null when nothing is new. */
+/** The book's identifiers with each linked match's ids, the first match winning a clash; null when
+ *  nothing changes. Matches nobody has `chosen` are guesses, so they only fill gaps. */
 export function bookLinks(
 	current: Record<string, string>,
-	linked: MetadataResult[]
+	linked: MetadataResult[],
+	chosen: boolean
 ): Record<string, string> | null {
 	const next: Record<string, string> = { ...current };
-	let added = false;
+	const given = new Set<string>();
+	let changed = false;
 	const put = (k: string, v: string | null | undefined) => {
-		if (v && !next[k]) {
-			next[k] = v;
-			added = true;
-		}
+		if (!v || given.has(k)) return;
+		given.add(k);
+		if (next[k] === v || (next[k] && !chosen)) return;
+		next[k] = v;
+		changed = true;
 	};
 	for (const r of linked) {
 		put(r.provider, r.external_id);
@@ -39,7 +42,7 @@ export function bookLinks(
 		const isbn = r.isbn?.replace(/-/g, '');
 		if (isbn && ISBN.test(isbn)) put(isbn.length === 13 ? 'isbn13' : 'isbn10', isbn);
 	}
-	return added ? next : null;
+	return changed ? next : null;
 }
 
 export interface BookExtras {

@@ -2,6 +2,7 @@ import * as api from '#lib/api/index.js';
 import type { MetadataResult } from '#lib/api/index.js';
 import type { Book } from '#lib/api/types.js';
 import { joinMeta } from '#lib/media/format.js';
+import { membershipsOf } from '#lib/books/memberships.js';
 import { bookCover } from '#lib/books/tiles.js';
 import { editPayload, type EditForm } from '#lib/books/manage/edit.js';
 import { formFor, patchFrom, type DetailsForm } from '#lib/audiobook/details.js';
@@ -39,6 +40,8 @@ export function bookAdapter(book: Book, audio: boolean): TitleAdapter {
 	const cover = bookCover(book);
 	const ids = book.identifiers ?? {};
 	const author = book.authors[0]?.name;
+	const main = membershipsOf(book).length > 1 ? 'Main series' : 'Series';
+	const number = membershipsOf(book).length > 1 ? 'Number in main series' : 'Number in series';
 	let seen = new Map<string, MetadataResult>();
 
 	const form: Record<string, unknown> = audio
@@ -58,8 +61,8 @@ export function bookAdapter(book: Book, audio: boolean): TitleAdapter {
 
 	const fields: DetailField[] = [
 		{ key: 'title', label: 'Title', input: 'text', wide: true, required: true },
-		{ key: 'series', label: 'Series', input: 'text' },
-		{ key: 'seriesIndex', label: 'Number in series', input: 'number' },
+		{ key: 'series', label: main, input: 'text' },
+		{ key: 'seriesIndex', label: number, input: 'number' },
 		{ key: 'publisher', label: 'Publisher', input: 'text' },
 		{ key: 'pubdate', label: 'Published', input: 'date' },
 		...(audio
@@ -75,8 +78,8 @@ export function bookAdapter(book: Book, audio: boolean): TitleAdapter {
 	const compare: FieldSpec[] = [
 		{ key: 'title', label: 'Title', kind: 'text' },
 		{ key: 'authors', label: 'Authors', kind: 'list' },
-		{ key: 'series', label: 'Series', kind: 'text' },
-		{ key: 'seriesIndex', label: 'Number in series', kind: 'text' },
+		{ key: 'series', label: main, kind: 'text' },
+		{ key: 'seriesIndex', label: number, kind: 'text' },
 		{ key: 'publisher', label: 'Publisher', kind: 'text' },
 		{ key: 'pubdate', label: 'Published', kind: 'text' },
 		...(audio ? [] : [{ key: 'language', label: 'Language', kind: 'text' } as FieldSpec]),
@@ -157,10 +160,10 @@ export function bookAdapter(book: Book, audio: boolean): TitleAdapter {
 			if (!r) throw new Error('That match is gone. Search again.');
 			return toMatch(r, ids[provider] !== r.external_id);
 		},
-		save: async ({ form, original, linked }) => {
+		save: async ({ form, original, linked, reviewed }) => {
 			const raw = linked.map((m) => m.raw as MetadataResult);
 			const extras = bookExtras(form as unknown as { authors: string; series: string }, raw, book);
-			const identifiers = bookLinks(ids, raw);
+			const identifiers = bookLinks(ids, raw, reviewed);
 			if (audio) {
 				const patch = patchFrom(form as unknown as DetailsForm);
 				if (typeof patch === 'string') throw new Error(patch);

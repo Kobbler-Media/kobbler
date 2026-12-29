@@ -4,7 +4,11 @@
 	import type { Book } from '#lib/api/types.js';
 	import { ManageCard, StatusPill, toasts } from '@koblibs/ui';
 	import { isActivelyWanted, statusPill } from '#lib/media/status.js';
+	import { readableFormats } from '../tiles.js';
 	import FilesCard from './FilesCard.svelte';
+	import SeriesCard from './SeriesCard.svelte';
+	import IdentifiersCard from './IdentifiersCard.svelte';
+	import TextCard from './TextCard.svelte';
 	import CoverCard from './CoverCard.svelte';
 	import DevicesCard from './DevicesCard.svelte';
 	import KindleCard from './KindleCard.svelte';
@@ -40,8 +44,7 @@
 			busy = false;
 		}
 	}
-
-	const ids = $derived(Object.entries(book.identifiers ?? {}));
+	const hasEbook = $derived(readableFormats(book.formats).length > 0);
 </script>
 
 <div class="grid">
@@ -83,17 +86,14 @@
 			<button class="btn btn-quiet btn-sm" onclick={onEdit}>Edit details</button>
 			<button class="btn btn-quiet btn-sm" onclick={onMatch}>Fix match</button>
 		</div>
-		{#if ids.length}
-			<dl>
-				{#each ids as [k, v] (k)}<dt>{k}</dt>
-					<dd>{v}</dd>{/each}
-			</dl>
-		{/if}
 	</ManageCard>
 
+	<SeriesCard {book} />
+	<IdentifiersCard {book} />
 	<CoverCard {book} />
 	{#if inLibrary}
-		<FilesCard {book} />
+		<FilesCard {book} {canSearchReleases} {onReleases} />
+		{#if hasEbook}<TextCard {book} />{/if}
 		<DevicesCard {book} />
 		<KindleCard bookId={book.id} />
 	{/if}
@@ -120,20 +120,5 @@
 	.small {
 		font-size: var(--fs-sm);
 		margin-bottom: 12px;
-	}
-	dl {
-		display: grid;
-		grid-template-columns: max-content 1fr;
-		gap: 4px 16px;
-		margin: 16px 0 0;
-		font-size: var(--fs-sm);
-	}
-	dt {
-		color: var(--text-lo);
-		text-transform: capitalize;
-	}
-	dd {
-		margin: 0;
-		overflow-wrap: anywhere;
 	}
 </style>

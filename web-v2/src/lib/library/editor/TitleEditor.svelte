@@ -20,6 +20,10 @@
 	}: { adapter: TitleAdapter; start?: EditorTab; onClose: () => void } = $props();
 
 	let tab = $state<string>(untrack(() => start));
+	let reviewed = $state(false);
+	$effect(() => {
+		if (tab === 'sources' && !loading) reviewed = true;
+	});
 
 	const original: Values = untrack(() => ({ ...adapter.form }));
 	let form = $state<Values>(untrack(() => ({ ...adapter.form })));
@@ -109,7 +113,7 @@
 		busy = true;
 		error = '';
 		try {
-			await adapter.save({ form, original, linked: used });
+			await adapter.save({ form, original, linked: used, reviewed });
 			const c = adapter.credits;
 			if (c && credits !== CURRENT) {
 				const from =

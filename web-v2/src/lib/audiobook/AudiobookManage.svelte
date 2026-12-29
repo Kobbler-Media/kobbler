@@ -8,11 +8,13 @@
 	import ReleaseDialog from '#lib/acquire/ReleaseDialog.svelte';
 	import { auth } from '#lib/state/auth.svelte.js';
 	import { off, on } from '#lib/state/events.svelte.js';
-	import { route } from '#lib/shell/link.js';
 	import { formatBytes, joinMeta } from '#lib/media/format.js';
 	import { copyLine } from '#lib/media/copy.js';
 	import ChapterEditor from './ChapterEditor.svelte';
 	import FileOrder from './FileOrder.svelte';
+	import EbookTextRows from '#lib/books/manage/EbookTextRows.svelte';
+	import SeriesCard from '#lib/books/manage/SeriesCard.svelte';
+	import IdentifiersCard from '#lib/books/manage/IdentifiersCard.svelte';
 	import TitleEditor from '#lib/library/editor/TitleEditor.svelte';
 	import { bookAdapter } from '#lib/library/editor/bookAdapter.js';
 	import { bookJobOutcome, bookJobProgress, type BookJob } from './jobs.js';
@@ -264,39 +266,12 @@
 			</div>
 		{/if}
 		{#if hasEbook}
-			<div class="row">
-				<span>
-					<strong>Ebook text</strong><span class="muted small block">
-						{status.has_ebook_segments ? 'Extracted.' : 'Needed for a full-cast version.'}
-					</span>
-				</span>
-				{#if !status.has_ebook_segments}
-					<button
-						class="btn btn-quiet btn-sm"
-						disabled={running.extract}
-						onclick={() => job('extract', () => api.extractEbookText(book.id), 'Extraction queued')}
-					>
-						{running.extract ? 'Extracting' : 'Extract'}
-					</button>
-				{/if}
-			</div>
-		{/if}
-		{#if auth.isAdmin && hasEbook && status.full_cast_available}
-			<div class="row">
-				<span>
-					<strong>Full cast</strong><span class="muted small block">
-						{status.has_ebook_segments
-							? 'A voice for every character, made from the ebook.'
-							: 'Extract the ebook text first.'}
-					</span>
-				</span>
-				{#if status.has_ebook_segments}<a
-						class="btn btn-quiet btn-sm"
-						href={route('/audiobooks/[id]/cast', { id: book.id })}
-					>
-						Open
-					</a>{/if}
-			</div>
+			<EbookTextRows
+				{book}
+				{status}
+				extracting={!!running.extract}
+				onextract={() => job('extract', () => api.extractEbookText(book.id), 'Extraction queued')}
+			/>
 		{/if}
 		{#if status.transcript_mode === 'off' && !status.has_audio_transcript && !hasEbook}
 			<p class="muted small">Transcription is turned off in Settings.</p>
@@ -309,6 +284,9 @@
 			<button class="btn btn-quiet btn-sm" onclick={() => (details = true)}>Edit details</button>
 		</div>
 	</ManageCard>
+
+	<SeriesCard {book} />
+	<IdentifiersCard {book} />
 </div>
 
 {#if editing}

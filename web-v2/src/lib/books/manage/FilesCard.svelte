@@ -10,12 +10,19 @@
 	import MoveToTitle from '#lib/library/MoveToTitle.svelte';
 	import { authorNames } from '../tiles.js';
 
-	let { book }: { book: Book } = $props();
+	let {
+		book,
+		canSearchReleases,
+		onReleases
+	}: { book: Book; canSearchReleases: boolean; onReleases: () => void } = $props();
 
 	let files = $state<BookFileInfo[] | null>(null);
 	let loadError = $state('');
 	let deleting = $state<BookFileInfo | null>(null);
 	let moving = $state<BookFileInfo | null>(null);
+	let replacing = $state<BookFileInfo | null>(null);
+	let rejecting = $state(false);
+	const downloaded = $derived(files?.some((f) => f.source_type === 'kobload') ?? false);
 	let roots = $state<MediaRoot[]>([]);
 	let rootId = $state('');
 	let busy = $state(false);
@@ -96,16 +103,28 @@
 							</a>
 						{/if}
 						<button class="btn btn-quiet btn-sm" onclick={() => (moving = f)}>Move…</button>
-						{#if auth.isAdmin}<button
-								class="btn btn-quiet btn-sm danger-text"
-								onclick={() => (deleting = f)}
-							>
+						{#if auth.isAdmin}
+							{#if canSearchReleases}<button
+									class="btn btn-quiet btn-sm"
+									onclick={() => (replacing = f)}
+								>
+									Replace…
+								</button>{/if}
+							<button class="btn btn-quiet btn-sm danger-text" onclick={() => (deleting = f)}>
 								Delete
-							</button>{/if}
+							</button>
+						{/if}
 					</div>
 				</li>
 			{/each}
 		</ul>
+	{/if}
+	{#if downloaded && canSearchReleases}
+		<div class="btns">
+			<button class="btn btn-quiet btn-sm" onclick={() => (rejecting = true)}>
+				Reject this download…
+			</button>
+		</div>
 	{/if}
 	{#if roots.length}
 		<div class="root">
@@ -136,6 +155,40 @@
 			toasts.show('File deleted');
 			await invalidateAll();
 			await load();
+		}}
+	/>
+{/if}
+
+{#if replacing}
+	{const f = $derived(replacing)}
+	<Confirm
+		title="Replace this {f.format.toUpperCase()} file?"
+		message="The file is deleted, this release is remembered as bad, and kobbler searches for a different one."
+		confirmLabel="Replace file"
+		onCancel={() => (replacing = null)}
+		onConfirm={async () => {
+			await api.replaceFile('book', book.id, f.id);
+			replacing = null;
+			toasts.show('File removed. Searching for a replacement.');
+			await invalidateAll();
+			await load();
+		}}
+	/>
+{/if}
+
+{#if rejecting}
+	<Confirm
+		title="Reject this download?"
+		message="The release is remembered as bad so it isn't grabbed again. Then pick another release."
+		confirmLabel="Reject"
+		danger={false}
+		onCancel={() => (rejecting = false)}
+		onConfirm={async () => {
+			await api.rejectDownload('book', book.id);
+			rejecting = false;
+			toasts.show('Download rejected');
+			onReleases();
+			await invalidateAll();
 		}}
 	/>
 {/if}

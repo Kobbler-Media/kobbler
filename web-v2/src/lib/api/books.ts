@@ -74,7 +74,8 @@ export async function updateBook(
 		pubdate?: string | null;
 		description?: string | null;
 		genres?: string[];
-		identifiers?: Record<string, string>;
+		/** Merged into the stored ones; null removes one. */
+		identifiers?: Record<string, string | null>;
 		series_memberships?: { series_id: string; series_index: number | null; is_primary: boolean }[];
 		page_count?: number | null;
 		rating?: number | null;

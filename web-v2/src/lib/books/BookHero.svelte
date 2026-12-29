@@ -2,6 +2,8 @@
 	import type { Snippet } from 'svelte';
 	import ChevronLeft from '@lucide/svelte/icons/chevron-left';
 	import Art from '#lib/ui/Art.svelte';
+	import FactLine from '#lib/ui/FactLine.svelte';
+	import { factParts, type FactLine as Facts } from '#lib/ui/facts.js';
 	import { tintOf } from '#lib/media/tint.js';
 	import { backClick } from '#lib/shell/trail.js';
 	import { shell } from '#lib/state/shell.svelte.js';
@@ -16,6 +18,7 @@
 		facts,
 		pills,
 		overview,
+		links,
 		actions,
 		progress
 	}: {
@@ -26,9 +29,10 @@
 		back?: { label: string; href: string };
 		eyebrow?: string;
 		byline?: Snippet;
-		facts?: string;
+		facts?: Facts;
 		pills?: Snippet;
 		overview?: string | null;
+		links?: Snippet;
 		actions?: Snippet;
 		progress?: number | null;
 	} = $props();
@@ -63,7 +67,7 @@
 			{#if eyebrow}<p class="eyebrow">{eyebrow}</p>{/if}
 			<h1>{title}</h1>
 			{#if byline}<div class="byline">{@render byline()}</div>{/if}
-			{#if facts}<p class="facts">{facts}</p>{/if}
+			{#if facts && factParts(facts).length}<p class="facts"><FactLine {facts} /></p>{/if}
 			{#if pills}<div class="pills">{@render pills()}</div>{/if}
 			{#if overview}
 				<p class={['overview', { expanded }]}>{overview}</p>
@@ -73,6 +77,7 @@
 					</button>
 				{/if}
 			{/if}
+			{@render links?.()}
 			{#if actions}<div class="actions">{@render actions()}</div>{/if}
 		</div>
 	</div>
