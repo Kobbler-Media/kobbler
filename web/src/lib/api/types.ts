@@ -1,11 +1,5 @@
-// Backend response types — ported from the old web's src/lib/types.ts, which
-// mirrors the kobbler API's Rust structs. Per the porting rules the BACKEND
-// type wins wherever web-v2's mock shapes disagree (mocks get reconciled in
-// the wiring wave).
+// What the kobbler API answers with, mirroring its Rust structs.
 
-// Shared TypeScript types for Kobbler web UI
-
-// Inlined from the old web's lib/utils/storage-sort.ts (web-v2 has no such util).
 export interface StorageUsage {
 	/** Absent when the title has no files. */
 	size_bytes?: number;

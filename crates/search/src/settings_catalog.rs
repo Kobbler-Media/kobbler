@@ -1,4 +1,4 @@
-//! The settings catalogue, flattened into search documents. web-v2 renders the
+//! The settings catalogue, flattened into search documents. The web UI renders the
 //! same file (its settings pages import it), so a setting's label, help and
 //! place are written once.
 

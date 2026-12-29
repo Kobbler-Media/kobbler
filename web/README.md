@@ -1,4 +1,4 @@
-# kobbler web-v2
+# kobbler web
 
 The kobbler web UI rebuilt on the kobapp look: art first, one obvious action per
 screen, admin features one click away instead of on the page. SvelteKit 3

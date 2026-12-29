@@ -119,7 +119,7 @@ impl IntoResponse for RoleRejection {
 
 /// Extractor for the specific routes a playback token is allowed to authenticate:
 /// the ones kobapp's player (`KobblerApi.playerUrl`) or the bundled Cast receiver
-/// (`web-v2/static/cast-receiver/receiver.js`) actually call with no Authorization
+/// (`web/static/cast-receiver/receiver.js`) actually call with no Authorization
 /// header or session cookie available to them — session lifecycle, position/
 /// watch-state saves, debrid search/resolve/play, the direct-tuner fallback and
 /// IPTV direct play. Bearer and cookie auth work here too, so kobapp's own

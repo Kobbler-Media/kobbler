@@ -48,7 +48,7 @@ If `config/kobbler.toml` is missing, the API writes one from `FileConfig::defaul
 
 ## Nav sync (2 places)
 
-New pages need `web-v2/src/lib/shell/nav.ts` (or a link from the page they belong to) and
+New pages need `web/src/lib/shell/nav.ts` (or a link from the page they belong to) and
 `crates/search/src/static_pages.rs` → `get_static_pages()`. Bump `SEARCH_SCHEMA_VERSION` if search
 fields changed.
 
@@ -61,7 +61,7 @@ fields changed.
 - HTTP via `kobbler_core::http::new_client()`.
 - sqlx: prefer `query!`/`query_as!` macros. Runtime `sqlx::query()` only for dynamic SQL.
 - Backup: new tables → update `crates/acquire/src/backup.rs` `BACKUP_TABLES`.
-- Schema changes: update `web-v2/src/lib/api/types.ts` and the area's client beside it.
+- Schema changes: update `web/src/lib/api/types.ts` and the area's client beside it.
 - Frontend: `svelte-check` zero warnings.
 - Comments are for non-obvious *why*, not for restating what the code does.
 
@@ -71,7 +71,7 @@ fields changed.
 - `crates/` — the backend itself, in layers (below).
 - `kobo-proxy/` — Kobo sync protocol proxy.
 - `libs/stk-client/` — shared client crate.
-- `web-v2/` — SvelteKit frontend, its image and nginx config, and the Cast receiver (`static/cast-receiver/`).
+- `web/` — SvelteKit frontend, its image and nginx config, and the Cast receiver (`static/cast-receiver/`).
 - `plugins/calibre/send_to_kobbler/` — Calibre "Send to Kobbler" plugin (Python).
 - `docker/`, `docker-compose*.yml` — service definitions, including the optional GPU sidecars.
 - `scripts/` — dev/ops helpers.

@@ -143,7 +143,7 @@ services:
   web:
     image: kobbler-web:dev
     build:
-      context: ./web-v2
+      context: ./web
       additional_contexts:
         koblibs: ${KOBLIBS_DIR:-../koblibs}
         settings-catalog: ./api/settings
@@ -157,11 +157,11 @@ services:
     ports:
       - "${KOBBLER_WEB_PORT:-5173}:5196"
     volumes:
-      - ./web-v2:/src/mono/web-v2
+      - ./web:/src/mono/web
       - ./api/settings:/src/mono/api/settings:ro
       - ${KOBLIBS_DIR:-../koblibs}:/src/koblibs
-      - kobbler_web_node_modules:/src/mono/web-v2/node_modules
-      - kobbler_web_svelte_kit:/src/mono/web-v2/.svelte-kit
+      - kobbler_web_node_modules:/src/mono/web/node_modules
+      - kobbler_web_svelte_kit:/src/mono/web/.svelte-kit
     depends_on:
       - api
     networks:

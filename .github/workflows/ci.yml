@@ -11,7 +11,7 @@ env:
 
 # koblibs is consumed as a sibling checkout, not from crates.io or npm:
 # Cargo.toml resolves it via sibling `path = "../koblibs/<crate>"` deps,
-# and web-v2/package.json via `"@koblibs/ui": "file:../../koblibs"`. Both need it
+# and web/package.json via `"@koblibs/ui": "file:../../koblibs"`. Both need it
 # laid out beside this repo, so every job checks out two repositories.
 jobs:
   api:
@@ -100,7 +100,7 @@ jobs:
     runs-on: ubuntu-latest
     defaults:
       run:
-        working-directory: kobbler/web-v2
+        working-directory: kobbler/web
     steps:
       - uses: actions/checkout@v7
         with:

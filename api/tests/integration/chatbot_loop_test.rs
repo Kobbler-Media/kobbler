@@ -1,7 +1,7 @@
 //! The no-regression checkpoint for taking the chat loop off MeiliSearch.
 //!
 //! The assertions about SSE frames are the client contract:
-//! `web-v2/src/lib/state/chatStream.ts` parses exactly these and must not have
+//! `web/src/lib/state/chatStream.ts` parses exactly these and must not have
 //! to change. A failure here is a broken Command Palette, not a broken test.
 //!
 //! The LLM is mocked. Nothing in this file may depend on the GPU box.

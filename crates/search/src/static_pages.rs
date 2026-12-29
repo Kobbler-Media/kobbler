@@ -12,7 +12,7 @@ pub struct SearchReindexPayload {
 }
 
 /// Static pages registry for search indexing.
-/// Paths may be older addresses: web-v2/src/lib/shell/legacy.ts says where each opens.
+/// Paths may be older addresses: web/src/lib/shell/legacy.ts says where each opens.
 pub fn get_static_pages() -> Vec<PageDocument> {
     vec![
         PageDocument {

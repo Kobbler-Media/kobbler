@@ -129,6 +129,6 @@ they're harmless once nothing's reading them.
 - `crates/core/src/nas_health.rs` — the monitor itself.
 - `crates/routes/src/jobs_concurrency.rs::get_nas_health` — the
   `/api/v1/admin/system/nas-health` endpoint.
-- `web-v2/src/lib/manage/HealthStatus.svelte` — its place on the Health page.
+- `web/src/lib/manage/HealthStatus.svelte` — its place on the Health page.
 - Per-media-root `max_concurrent_io` in the media root edit UI — the knob
   you reach for when the banner lights up.

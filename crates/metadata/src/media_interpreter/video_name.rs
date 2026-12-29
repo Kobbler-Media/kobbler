@@ -2,7 +2,7 @@
 //!
 //! The name is read first and the nearest folder that could be a title second, so a file
 //! dropped in "Downloads" is never taken for a show called Downloads. The To sort page reads
-//! names by the same rules (web-v2 settings/roots/sort/guess.ts).
+//! names by the same rules (web settings/roots/sort/guess.ts).
 
 use regex::Regex;
 use std::sync::LazyLock;

@@ -21,7 +21,7 @@ your-workspace/
 ```
 
 The workspace `Cargo.toml` depends on each koblibs crate via a sibling `path = "../koblibs/<crate>"`
-entry, and `web-v2/package.json` resolves `@koblibs/ui` the same way (`file:../../koblibs`) — both
+entry, and `web/package.json` resolves `@koblibs/ui` the same way (`file:../../koblibs`) — both
 need the sibling checkout above to resolve at all. Docker builds instead take koblibs as an
 `additional_contexts` build context, pointed at `${KOBLIBS_DIR:-../koblibs}`; set `KOBLIBS_DIR` if
 you keep the checkout somewhere other than next to this repo.
@@ -87,9 +87,9 @@ Keep tests fast: share fixtures, use table-driven cases for variations, avoid re
 - Keep files small and single-purpose. Check for an existing helper before adding a new one.
 - Database writes go through `crates/db/src/repositories/`. Background work goes through
   `crates/jobs/src/handlers/`, not `tokio::spawn`. HTTP clients come from `kobbler_core::http::new_client()`.
-- Schema changes touch the frontend types in `web-v2/src/lib/api/types.ts` and the area's client beside it.
+- Schema changes touch the frontend types in `web/src/lib/api/types.ts` and the area's client beside it.
 - New tables need an entry in `BACKUP_TABLES` in `crates/acquire/src/backup.rs`.
-- New pages need registering in `web-v2/src/lib/shell/nav.ts` and `get_static_pages()` in
+- New pages need registering in `web/src/lib/shell/nav.ts` and `get_static_pages()` in
   `crates/search/src/static_pages.rs`.
 
 `AGENTS.md` holds the same conventions in condensed form for coding agents. Machine-specific notes

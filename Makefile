@@ -15,7 +15,7 @@ quick: fmt lint check build
 deps: deps-web deps-plugin
 
 deps-web:
-	npm --prefix web-v2 install
+	npm --prefix web install
 
 deps-plugin:
 	python3 -m venv .venv
@@ -62,16 +62,16 @@ build-api:
 	SQLX_OFFLINE=true cargo build --workspace
 
 fmt-web:
-	npm --prefix web-v2 run format
+	npm --prefix web run format
 
 lint-web:
-	npm --prefix web-v2 run lint
+	npm --prefix web run lint
 
 check-web:
-	npm --prefix web-v2 run check
+	npm --prefix web run check
 
 build-web:
-	npm --prefix web-v2 run build
+	npm --prefix web run build
 
 # Uses the local .venv created by `make deps-plugin`; falls back to a ruff on PATH.
 RUFF := $(shell test -x .venv/bin/ruff && echo .venv/bin/ruff || command -v ruff)
@@ -89,12 +89,12 @@ check-plugin: lint-plugin
 test: test-api test-web
 
 test-web:
-	npm --prefix web-v2 test
+	npm --prefix web test
 
-# Opens every page of the web UI in a browser, against a running server: see web-v2/e2e/README.md.
+# Opens every page of the web UI in a browser, against a running server: see web/e2e/README.md.
 KOBBLER_URL ?= http://localhost:5196
 smoke-web:
-	KOBBLER_URL=$(KOBBLER_URL) npm --prefix web-v2 run smoke
+	KOBBLER_URL=$(KOBBLER_URL) npm --prefix web run smoke
 
 test-db-up:
 	docker compose -f docker-compose.test.yml up -d --wait
@@ -126,8 +126,8 @@ endif
 KOBAPP_DIR ?= ../kobapp
 player:
 	cd $(KOBAPP_DIR) && ./gradlew :composeApp:wasmJsBrowserDistribution
-	rm -rf web-v2/static/player
-	cp -r $(KOBAPP_DIR)/composeApp/build/dist/wasmJs/productionExecutable web-v2/static/player
+	rm -rf web/static/player
+	cp -r $(KOBAPP_DIR)/composeApp/build/dist/wasmJs/productionExecutable web/static/player
 
 docker-push: player
 	@docker image inspect kobbler-tools:latest >/dev/null 2>&1 || $(MAKE) tools
