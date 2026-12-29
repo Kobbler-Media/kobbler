@@ -1,10 +1,10 @@
 import type { DiscoverResponse, ForYouItem, RecommendationTitle } from '#lib/api/discover.js';
 import type { WatchNextItem } from '#lib/api/types.js';
-import { discoverTile, watchNextTile } from '#lib/media/discover.js';
+import { discoverTile, stremioTile, watchNextTile } from '#lib/media/discover.js';
 
 export type HideTarget =
 	| { kind: 'for-you'; title: RecommendationTitle }
-	| { kind: 'up-next'; media_type: WatchNextItem['media_type']; media_id: string };
+	| { kind: 'up-next'; media_type: WatchNextItem['media_type'] | 'stremio'; media_id: string };
 
 // Recommendations are keyed by TMDB id, so only TMDB movies and shows can be hidden.
 export function forYouTarget(
@@ -23,6 +23,12 @@ export function watchNextTarget(w: Pick<WatchNextItem, 'media_type' | 'media_id'
 export function hideTargets(d: DiscoverResponse): Map<string, HideTarget> {
 	const out = new Map<string, HideTarget>();
 	for (const w of d.watch_next) out.set(watchNextTile(w).key, watchNextTarget(w));
+	for (const i of d.stremio_continue)
+		out.set(stremioTile(i).key, {
+			kind: 'up-next',
+			media_type: 'stremio',
+			media_id: i.identifiers.imdb_id
+		});
 	for (const i of d.for_you) {
 		const t = forYouTarget(i);
 		if (t) out.set(discoverTile(i).key, t);
@@ -30,12 +36,17 @@ export function hideTargets(d: DiscoverResponse): Map<string, HideTarget> {
 	return out;
 }
 
+export const listName = (t: Extract<HideTarget, { kind: 'up-next' }>) =>
+	t.media_type === 'stremio' ? 'Continue watching' : 'Up next';
+
 export function hideLabel(t: HideTarget, title: string): string {
-	return t.kind === 'for-you' ? `Not interested in ${title}` : `Remove ${title} from Up next`;
+	return t.kind === 'for-you'
+		? `Not interested in ${title}`
+		: `Remove ${title} from ${listName(t)}`;
 }
 
 export function hiddenMessage(t: HideTarget, title: string): string {
 	return t.kind === 'for-you'
 		? `${title} won't be suggested again`
-		: `${title} removed from Up next`;
+		: `${title} removed from ${listName(t)}`;
 }

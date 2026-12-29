@@ -1,6 +1,6 @@
 import { link, route } from '#lib/shell/link.js';
 import { recentList } from '#lib/library/recent.js';
-import type { DiscoverItem, DiscoverResponse } from '#lib/api/discover.js';
+import type { DiscoverItem, DiscoverResponse, StremioContinueItem } from '#lib/api/discover.js';
 import type { RecentItem, WatchNextItem } from '#lib/api/types.js';
 import { appLink } from './links.js';
 import { dayTag, episodeLabel, formatLeft, joinMeta } from './format.js';
@@ -82,6 +82,24 @@ export function watchNextTile(w: WatchNextItem): Tile {
 	};
 }
 
+const STREMIO_TITLE = 'Continue watching from Stremio';
+const NEW_EPISODE = 'New · ';
+
+export function stremioTile(i: StremioContinueItem): Tile {
+	const tile = discoverTile(i, STREMIO_TITLE);
+	const isNew = i.subtitle?.startsWith(NEW_EPISODE);
+	const episode = episodeLabel(isNew ? i.subtitle?.slice(NEW_EPISODE.length) : i.subtitle);
+	return {
+		...tile,
+		// For you can hold the same title, and hiding it there is a different request.
+		key: `stremio:${i.identifiers.imdb_id}`,
+		meta: episode ?? i.year?.toString(),
+		tag: isNew ? 'New' : undefined,
+		progress: i.progress_percent,
+		spot: { ...tile.spot, facts: episode ?? tile.spot?.facts }
+	};
+}
+
 /** Recently added, grouped by what it links to so a season drop is one card. */
 export function recentTiles(items: RecentItem[], now = new Date()): Tile[] {
 	const groups = new Map<string, RecentItem[]>();
@@ -158,6 +176,14 @@ export function homeRows(d: DiscoverResponse, now = new Date()): HomeRow[] {
 			tiles: recent,
 			badge: 'none',
 			ends: recentEnds(added)
+		});
+	if (d.stremio_continue.length)
+		rows.push({
+			key: 'stremio',
+			title: STREMIO_TITLE,
+			shape: 'poster',
+			tiles: d.stremio_continue.map(stremioTile),
+			badge: 'discover'
 		});
 	if (d.for_you.length)
 		rows.push({

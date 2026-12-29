@@ -6,7 +6,7 @@ vi.mock('$app/paths', () => ({
 		id.replace(/\[(\w+)\]/g, (_, k) => params[k])
 }));
 
-const { forYouTarget, hideTargets } = await import('./hide.js');
+const { forYouTarget, hiddenMessage, hideLabel, hideTargets } = await import('./hide.js');
 const { HiddenTiles, UNDO_MS } = await import('./hidden.svelte.js');
 
 describe('forYouTarget', () => {
@@ -47,6 +47,17 @@ describe('hideTargets', () => {
 				}
 			],
 			recently_added: [],
+			stremio_continue: [
+				{
+					provider: 'tmdb',
+					provider_id: '7',
+					media_type: 'movie',
+					title: 'F',
+					identifiers: { imdb_id: 'tt7' },
+					subtitle: null,
+					progress_percent: 40
+				}
+			],
 			for_you: [
 				{
 					provider: 'tmdb',
@@ -67,7 +78,22 @@ describe('hideTargets', () => {
 		const targets = hideTargets(d);
 		const keys = homeRows(d).flatMap((r) => r.tiles.map((t) => t.key));
 		expect(keys.every((k) => targets.has(k))).toBe(true);
-		expect([...targets.values()].map((t) => t.kind)).toEqual(['up-next', 'for-you']);
+		expect([...targets.values()]).toEqual([
+			{ kind: 'up-next', media_type: 'episode', media_id: 'e1' },
+			{ kind: 'up-next', media_type: 'stremio', media_id: 'tt7' },
+			{ kind: 'for-you', title: { media_type: 'movie', tmdb_id: 7 } }
+		]);
+	});
+});
+
+describe('what hiding is called', () => {
+	it.each([
+		['episode', 'Up next'],
+		['stremio', 'Continue watching']
+	] as const)('%s leaves %s', (media_type, list) => {
+		const target = { kind: 'up-next', media_type, media_id: 'x' } as const;
+		expect(hideLabel(target, 'Show')).toBe(`Remove Show from ${list}`);
+		expect(hiddenMessage(target, 'Show')).toBe(`Show removed from ${list}`);
 	});
 });
 

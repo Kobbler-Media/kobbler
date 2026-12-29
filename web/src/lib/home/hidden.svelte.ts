@@ -1,7 +1,7 @@
 import { SvelteSet } from 'svelte/reactivity';
 import { dismissForYou, dismissUpNext, undismissForYou } from '#lib/api/discover.js';
 import { toasts } from '@koblibs/ui';
-import { hiddenMessage, type HideTarget } from './hide.js';
+import { hiddenMessage, listName, type HideTarget } from './hide.js';
 
 /** How long Undo stays on screen. Up next has no undo endpoint, so its dismissal is held back this long. */
 export const UNDO_MS = 6000;
@@ -71,7 +71,7 @@ export class HiddenTiles {
 				await this.#deps.dismissUpNext(target.media_type, target.media_id);
 			} catch (e) {
 				this.keys.delete(key);
-				this.#deps.toasts.error(`Could not remove ${title} from Up next`, e);
+				this.#deps.toasts.error(`Could not remove ${title} from ${listName(target)}`, e);
 				return;
 			}
 			// Without fresh lists the old ones still hold the title, so it stays hidden.

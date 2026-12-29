@@ -7,6 +7,7 @@ vi.mock('$app/paths', () => ({
 
 const { discoverHref, homeRows, opening, recentTiles, watchNextTile } =
 	await import('./discover.js');
+import type { StremioContinueItem } from '#lib/api/discover.js';
 import type { RecentItem, WatchNextItem } from '#lib/api/types.js';
 
 const recent = (
@@ -67,6 +68,7 @@ describe('recentTiles', () => {
 const empty = {
 	watch_next: [],
 	recently_added: [],
+	stremio_continue: [],
 	for_you: [],
 	sections: [],
 	read_next: [],
@@ -163,6 +165,48 @@ describe('homeRows', () => {
 			]
 		});
 		expect(rows.map((r) => r.key)).toEqual(['recent', 'a', 'b']);
+	});
+});
+
+describe('Continue watching from Stremio', () => {
+	const item = {
+		provider: 'tmdb',
+		provider_id: '202',
+		media_type: 'tv' as const,
+		title: 'Resumed Show',
+		year: 2020,
+		identifiers: { imdb_id: 'tt202' },
+		subtitle: null,
+		progress_percent: null
+	};
+	const rowsOf = (over: Partial<StremioContinueItem> = {}) =>
+		homeRows({
+			...empty,
+			recently_added: [recent('/tv/s1', new Date().toISOString())],
+			stremio_continue: [{ ...item, ...over }],
+			for_you: [{ ...item, because: [], because_items: [] }]
+		});
+
+	it('sits between Recently added and For you', () => {
+		expect(rowsOf().map((r) => [r.key, r.title])).toEqual([
+			['recent', 'Recently added to your library'],
+			['stremio', 'Continue watching from Stremio'],
+			['for-you', 'For you']
+		]);
+	});
+
+	it.each([
+		[
+			'an episode part way through',
+			{ subtitle: 'S01E05 - Pilot', progress_percent: 40 },
+			{ meta: 'S1 E5 · Pilot', progress: 40, tag: undefined }
+		],
+		['a new episode', { subtitle: 'New · S01E06 - Next' }, { meta: 'S1 E6 · Next', tag: 'New' }],
+		['a title without an episode', {}, { meta: '2020', href: '/discover/tv/tmdb/202' }],
+		['a title in the library', { library_id: 't1' }, { href: '/tv/t1' }]
+	])('%s', (_, over, want) => {
+		const row = rowsOf(over).find((r) => r.key === 'stremio');
+		expect(row?.tiles[0]).toMatchObject(want);
 	});
 });
 

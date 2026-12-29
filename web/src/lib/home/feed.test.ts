@@ -6,6 +6,7 @@ const lists = (title: string) =>
 	({
 		watch_next: [],
 		recently_added: [],
+		stremio_continue: [],
 		for_you: [],
 		read_next: [],
 		next_in_series: [],

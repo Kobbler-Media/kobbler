@@ -29,6 +29,7 @@ const full: DiscoverResponse = {
 			watched: false
 		}
 	],
+	stremio_continue: [],
 	for_you: [],
 	sections: [],
 	read_next: [

@@ -53,9 +53,17 @@ export interface ForYouItem extends DiscoverItem {
 	because_items: ForYouSeed[];
 }
 
+export interface StremioContinueItem extends DiscoverItem {
+	identifiers: { imdb_id: string };
+	/** `S01E05 - Name`, with `New · ` before an episode that came out since. */
+	subtitle: string | null;
+	progress_percent: number | null;
+}
+
 export interface DiscoverResponse {
 	watch_next: WatchNextItem[];
 	recently_added: RecentItem[];
+	stremio_continue: StremioContinueItem[];
 	for_you: ForYouItem[];
 	sections: DiscoverSection[];
 	read_next: ReadNextItem[];
@@ -232,7 +240,7 @@ export async function getUpcoming(): Promise<UpcomingItem[]> {
 }
 
 export async function dismissUpNext(
-	mediaType: WatchNextItem['media_type'],
+	mediaType: WatchNextItem['media_type'] | 'stremio',
 	mediaId: string
 ): Promise<void> {
 	return request('/api/v1/admin/up-next/dismiss', {
