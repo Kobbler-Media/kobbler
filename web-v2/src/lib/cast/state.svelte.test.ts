@@ -50,6 +50,13 @@ describe('castState: where the receiver got to outlives the session', () => {
 		expect(castState.lastTime).toBe(900);
 	});
 
+	it('tells whoever else uses the device that a video takes it', () => {
+		castState.onVideo = vi.fn();
+		castState.load({} as never, 0);
+		expect(castState.onVideo).toHaveBeenCalledOnce();
+		castState.onVideo = null;
+	});
+
 	it('a new cast starts with no position from the last one', () => {
 		position(900);
 		castState.end();

@@ -51,6 +51,7 @@ let seekGeneration = 0;
 // Audiobook state
 let audiobookState = null; // null when not in audiobook mode
 let audiobookFileIndex = 0;
+let audiobookWantsPlay = true;
 
 let ttsState = null;
 
@@ -173,7 +174,8 @@ function sendStatus() {
       mediaType: sessionState.mediaType,
       metadata: sessionState.metadata,
       isAudiobook: !!audiobookState,
-      isTts: !!ttsState
+      isTts: !!ttsState,
+      ...placeInBook()
     }
   });
 }
@@ -506,7 +508,7 @@ function initAudiobook(payload) {
   }
 
   // Load the current audio file via CAF
-  loadAudiobookFile(audiobookFileIndex, payload.currentTime);
+  loadAudiobookFile(audiobookFileIndex, payload.currentTime, payload.autoplay !== false);
   flashHud();
 }
 
@@ -527,9 +529,22 @@ function seekAudiobook(fileIndex, time) {
   if (fileIndex === audiobookFileIndex) {
     playerManager.seek(time);
   } else {
-    loadAudiobookFile(fileIndex, time);
+    loadAudiobookFile(fileIndex, time, !audiobookPaused());
   }
   flashHud();
+}
+
+// While a file loads the player is neither playing nor paused, so what was asked for decides.
+function audiobookPaused() {
+  const state = playerManager.getPlayerState();
+  if (state === cast.framework.messages.PlayerState.PAUSED) return true;
+  if (state === cast.framework.messages.PlayerState.PLAYING) return false;
+  return !audiobookWantsPlay;
+}
+
+function placeInBook() {
+  if (!audiobookState) return {};
+  return { bookId: audiobookState.bookId, fileIndex: audiobookFileIndex };
 }
 
 // The book's clock across its files, where the sender says how long each one is.
@@ -545,10 +560,11 @@ function audiobookClock(fileTime) {
   };
 }
 
-function loadAudiobookFile(fileIndex, startTime) {
+function loadAudiobookFile(fileIndex, startTime, autoplay) {
   if (!audiobookState || fileIndex < 0 || fileIndex >= audiobookState.fileIds.length) return;
 
   audiobookFileIndex = fileIndex;
+  audiobookWantsPlay = autoplay;
   const fileId = audiobookState.fileIds[fileIndex];
   // MP3 rewrapped in MP4 by the server: a browser's MP3 demuxer guesses where a seek
   // lands, and the transcript runs on what it reports.
@@ -588,7 +604,7 @@ function loadAudiobookFile(fileIndex, startTime) {
   const loadRequest = new cast.framework.messages.LoadRequestData();
   loadRequest.media = mediaInfo;
   loadRequest.currentTime = startTime || 0;
-  loadRequest.autoplay = true;
+  loadRequest.autoplay = autoplay;
   if (audiobookState.playbackRate) loadRequest.playbackRate = audiobookState.playbackRate;
 
   playerManager.load(loadRequest).then(
@@ -604,7 +620,7 @@ function audiobookAdvanceFile() {
   if (!audiobookState) return;
   const nextIndex = audiobookFileIndex + 1;
   if (nextIndex < audiobookState.fileIds.length) {
-    loadAudiobookFile(nextIndex, 0);
+    loadAudiobookFile(nextIndex, 0, true);
     sendToBroadcast({
       type: 'AUDIOBOOK_FILE_CHANGED',
       payload: { fileIndex: nextIndex, fileId: audiobookState.fileIds[nextIndex] }
@@ -647,7 +663,8 @@ function announcePosition() {
   const update = {
     currentTime: media.currentTime,
     duration: knownDuration(media),
-    playing: media.playing
+    playing: media.playing,
+    ...placeInBook()
   };
   sendToBroadcast({ type: 'POSITION_UPDATE', payload: update });
   return update;
@@ -666,7 +683,10 @@ function broadcastPosition() {
 }
 
 playerManager.addEventListener(cast.framework.events.EventType.PAUSE, announcePosition);
-playerManager.addEventListener(cast.framework.events.EventType.PLAYING, announcePosition);
+playerManager.addEventListener(cast.framework.events.EventType.PLAYING, () => {
+  audiobookWantsPlay = true;
+  announcePosition();
+});
 
 // A playlist the server is still transcoding grows as it goes, so the element only
 // knows the part written so far.

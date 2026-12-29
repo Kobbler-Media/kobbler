@@ -93,6 +93,7 @@ const CUSTOM: Record<string, Topic> = {
 		() => import('./people/TokensSection.svelte'),
 		async () => ({ tokens: await must(getIngestTokens()) })
 	),
+	cast: topic(() => import('./topics/Casting.svelte')),
 	stremio: topic(
 		() => import('./playback/StremioSection.svelte'),
 		async () => {

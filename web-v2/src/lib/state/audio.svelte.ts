@@ -42,6 +42,15 @@ export interface AudioDeps {
 	savePosition(bookId: string, body: AudioPosition, keepalive: boolean): Promise<void>;
 }
 
+/** Another device playing the loaded book. While one is set the element here stays paused. */
+export interface AwayOutput {
+	play(): void;
+	pause(): void;
+	seek(index: number, seconds: number): void;
+	setRate(rate: number): void;
+	stop(): void;
+}
+
 export type SleepMode = 'off' | '15' | '30' | '45' | '60' | 'chapter' | 'idle';
 
 export const SPEEDS = [0.75, 1, 1.1, 1.25, 1.5, 1.75, 2, 2.5, 3];
@@ -80,6 +89,7 @@ export class AudioPlayer {
 	sleep = $state<SleepMode>('off');
 	sleepLeft = $state(0);
 	expanded = $state(false);
+	away = $state.raw<AwayOutput | null>(null);
 	/** Bumped after every saved position so pages showing progress can refetch. */
 	savedAt = $state(0);
 	prefs = new Prefs();
@@ -153,6 +163,7 @@ export class AudioPlayer {
 			return;
 		}
 		const token = ++this.#loadToken;
+		const away = this.away;
 		this.flush(false);
 		const el = this.#element();
 		el.pause();
@@ -179,12 +190,23 @@ export class AudioPlayer {
 		const i = start ? files.findIndex((f) => f.id === start.fileId) : -1;
 		this.#setSource(i < 0 ? 0 : i, i < 0 ? 0 : start!.seconds, false);
 		if (i >= 0) this.#lastSaved = { fileId: start!.fileId, seconds: Math.floor(start!.seconds) };
-		await this.play();
+		if (this.away === away) await this.play();
+	}
+
+	/** Playback returns here, paused, at the place the other device got to. */
+	takeBack() {
+		if (!this.away) return;
+		this.away = null;
+		this.playing = false;
+		this.#pausedAt = Date.now();
+		this.#setSource(this.index, this.time, false);
+		this.flush(false);
 	}
 
 	async play() {
 		const el = this.#el;
 		if (!el || !this.book) return;
+		if (this.away) return this.away.play();
 		if (this.#pausedAt) {
 			const back = resumeRewind(Date.now() - this.#pausedAt);
 			if (back) el.currentTime = Math.max(0, el.currentTime - back);
@@ -207,7 +229,8 @@ export class AudioPlayer {
 
 	pause() {
 		this.#pausedAt = Date.now();
-		this.#el?.pause();
+		if (this.away) this.away.pause();
+		else this.#el?.pause();
 		this.flush(false);
 	}
 
@@ -220,7 +243,8 @@ export class AudioPlayer {
 	seekGlobal(global: number) {
 		this.touch();
 		const { index, local } = locate(this.durations, global);
-		if (index !== this.index) this.#setSource(index, local, this.playing);
+		if (this.away) this.away.seek(index, local);
+		else if (index !== this.index) this.#setSource(index, local, this.playing);
 		else this.#seekLocal(local);
 	}
 
@@ -237,6 +261,7 @@ export class AudioPlayer {
 	setRate(rate: number) {
 		this.rate = Math.max(0.5, Math.min(3, rate));
 		if (this.#el) this.#el.playbackRate = this.rate;
+		this.away?.setRate(this.rate);
 		store('rate', String(this.rate));
 	}
 
@@ -300,6 +325,7 @@ export class AudioPlayer {
 
 	/** Ends the session; the audio element and its graph stay for the next book. */
 	stop() {
+		this.away?.stop();
 		this.flush(false);
 		this.#loadToken++;
 		this.#stopSilence();
@@ -354,7 +380,7 @@ export class AudioPlayer {
 		const el = this.#deps.createElement();
 		el.preload = 'auto';
 		const sync = () => {
-			if (el.src) this.time = el.currentTime;
+			if (el.src && !this.away) this.time = el.currentTime;
 		};
 		el.addEventListener('timeupdate', () => {
 			sync();
@@ -370,7 +396,7 @@ export class AudioPlayer {
 			if (this.prefs.skipSilence) this.#startSilence();
 		});
 		el.addEventListener('pause', () => {
-			this.playing = false;
+			if (!this.away) this.playing = false;
 			this.#stopSaving();
 			this.#stopSilence();
 		});
@@ -380,6 +406,7 @@ export class AudioPlayer {
 		});
 		el.addEventListener('error', () => {
 			if (!el.src || !this.book) return;
+			if (this.away) return void (this.loading = false);
 			this.error = "This file couldn't be played.";
 			this.playing = false;
 			this.loading = false;

@@ -6,12 +6,24 @@
 </script>
 
 <script lang="ts">
-	import { onDestroy } from 'svelte';
+	import { onDestroy, onMount } from 'svelte';
 	import { page } from '$app/state';
+	import { bookCast } from '#lib/cast/bookCast.js';
+	import { castState } from '#lib/cast/state.svelte.js';
+	import { auth } from '#lib/state/auth.svelte.js';
 	import { audio } from '#lib/state/audio.svelte.js';
 	import { routePath } from '#lib/shell/active.js';
 	import MiniPlayer from './MiniPlayer.svelte';
 	import { bindMediaSession, syncMediaSession } from './mediaSession.js';
+
+	const REJOIN_MS = 8000;
+
+	onMount(() => {
+		if (!bookCast.waiting) return;
+		void castState.init(auth.me?.cast_receiver_app_id);
+		const gone = setTimeout(() => bookCast.forget(), REJOIN_MS);
+		return () => clearTimeout(gone);
+	});
 
 	const me = Symbol();
 	$effect(() => {

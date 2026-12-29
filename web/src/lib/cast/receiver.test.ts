@@ -19,6 +19,7 @@ interface Media {
 interface LoadRequest {
   media: Media;
   currentTime?: number;
+  autoplay?: boolean;
 }
 interface MediaStatus {
   currentTime?: number;
@@ -71,12 +72,13 @@ function receiver(
     [];
   const contextListeners: Record<string, Handler[]> = {};
   let current: Media | null = null;
+  let forcedState: string | null = null;
   const video = { currentTime: 0, duration: Infinity, paused: false, volume: 1 };
 
   const playerManager = {
     setMessageInterceptor: (type: string, fn: Handler) => (interceptors[type] = fn),
     addEventListener: (type: string, fn: Handler) => (listeners[type] ??= []).push(fn),
-    getPlayerState: () => (video.paused ? 'PAUSED' : 'PLAYING'),
+    getPlayerState: () => forcedState ?? (video.paused ? 'PAUSED' : 'PLAYING'),
     getCurrentTimeSec: () => video.currentTime,
     getDurationSec: () => video.duration,
     getMediaInformation: () => current,
@@ -206,6 +208,7 @@ function receiver(
 
   return {
     video,
+    playerState: (state: string) => (forcedState = state),
     sent,
     posts,
     activeTextIds,
@@ -604,6 +607,55 @@ describe('cast receiver', () => {
     expect(r.el('hud-elapsed').textContent).toBe('10:30');
     expect(r.el('hud-total').textContent).toBe('25:00');
     expect(r.el('hud-subtitle').textContent).toBe('Andy · Two');
+  });
+
+  it.each([
+    [undefined, true],
+    [true, true],
+    [false, false]
+  ])('starts a book whose sender says autoplay %s with autoplay %s', (autoplay, starts) => {
+    const r = receiver();
+    r.ask('INIT_AUDIOBOOK', { ...book, autoplay });
+    expect(r.loads.at(-1)?.autoplay).toBe(starts);
+  });
+
+  it('keeps a paused book paused when it moves to another file', () => {
+    const r = receiver();
+    r.ask('INIT_AUDIOBOOK', book);
+    r.video.paused = true;
+    r.ask('AUDIOBOOK_SEEK', { fileIndex: 1, time: 30 });
+    expect(r.loads.at(-1)?.autoplay).toBe(false);
+
+    r.video.paused = false;
+    r.ask('AUDIOBOOK_SEEK', { fileIndex: 0, time: 30 });
+    expect(r.loads.at(-1)?.autoplay).toBe(true);
+  });
+
+  it('keeps a paused book paused when it is moved again before the file has loaded', () => {
+    const r = receiver();
+    r.ask('INIT_AUDIOBOOK', { ...book, autoplay: false });
+    r.playerState('LOADING');
+    r.ask('AUDIOBOOK_SEEK', { fileIndex: 1, time: 30 });
+    expect(r.loads.at(-1)?.autoplay).toBe(false);
+  });
+
+  it('plays the next file by itself when one ends', () => {
+    const r = receiver();
+    r.ask('INIT_AUDIOBOOK', { ...book, autoplay: false });
+    r.finish('END_OF_STREAM');
+    expect(r.loads.at(-1)?.media.contentUrl).toContain('/audio/f2');
+    expect(r.loads.at(-1)?.autoplay).toBe(true);
+  });
+
+  it('says which book and file a position is in, for a sender that joins later', () => {
+    const r = receiver();
+    r.ask('INIT_AUDIOBOOK', book);
+    r.ask('AUDIOBOOK_SEEK', { fileIndex: 1, time: 30 });
+    r.emit('PAUSE');
+    r.ask('STATUS_REQUEST');
+    const where = { bookId: 'book-1', fileIndex: 1 };
+    expect(r.last('POSITION_UPDATE')).toMatchObject(where);
+    expect(r.last('STATUS_RESPONSE')).toMatchObject(where);
   });
 
   it('leaves the transport to a TV that draws its own', async () => {

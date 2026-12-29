@@ -1,5 +1,11 @@
 import { describe, expect, it, vi } from 'vitest';
-import { AudioPlayer, type AudioDeps, type PlayerBook, type PlayerFile } from './audio.svelte.js';
+import {
+	AudioPlayer,
+	type AudioDeps,
+	type AwayOutput,
+	type PlayerBook,
+	type PlayerFile
+} from './audio.svelte.js';
 
 /** Mimics the browser rules behind fix-list #13: an element can be captured by
  *  createMediaElementSource once, ever, and a closed context plays nothing. */
@@ -197,5 +203,99 @@ describe('AudioPlayer: progress saving (#19)', () => {
 		expect(r.el.src).toBe('/audio/a/a-f2');
 		expect(r.el.currentTime).toBe(40);
 		expect(r.player.globalTime).toBe(140);
+	});
+});
+
+describe('AudioPlayer: a book playing on another device', () => {
+	const two: PlayerFile[] = [
+		{ id: 'a-f1', duration: 100 },
+		{ id: 'a-f2', duration: 100 }
+	];
+	async function away() {
+		const r = rig();
+		await r.player.load(book('a'), two);
+		r.player.pause();
+		const calls: string[] = [];
+		const output: AwayOutput = {
+			play: () => calls.push('play'),
+			pause: () => calls.push('pause'),
+			seek: (index, seconds) => calls.push(`seek ${index} ${seconds}`),
+			setRate: (rate) => calls.push(`rate ${rate}`),
+			stop: () => calls.push('stop')
+		};
+		r.player.away = output;
+		const local = vi.spyOn(r.el, 'play');
+		return { ...r, calls, local };
+	}
+
+	it.each<[string, (p: AudioPlayer) => unknown, string[]]>([
+		['play', (p) => p.play(), ['play']],
+		['the play button', (p) => p.toggle(), ['play']],
+		['pause', (p) => p.pause(), ['pause']],
+		['a place in another file', (p) => p.seekGlobal(130), ['seek 1 30']],
+		['a chapter', (p) => p.seekFile('a-f2', 5), ['seek 1 5']],
+		['skip', (p) => p.skip(30), ['seek 0 30']],
+		['speed', (p) => p.setRate(1.5), ['rate 1.5']],
+		['stop', (p) => p.stop(), ['stop']],
+		[
+			'listening again from the book page',
+			(p) => p.load(book('a'), two, { at: { fileId: 'a-f2', seconds: 7 } }),
+			['seek 1 7', 'play']
+		],
+		['another book', (p) => p.load(book('b'), files('b')), ['play']]
+	])('%s goes to the device and makes no sound here', async (_, act, expected) => {
+		const { player, calls, local } = await away();
+		await act(player);
+		expect(calls).toEqual(expected);
+		expect(local).not.toHaveBeenCalled();
+	});
+
+	it('is not moved or paused by what the element here does', async () => {
+		const { el, player } = await away();
+		player.playing = true;
+		player.time = 60;
+		el.currentTime = 3;
+		for (const type of ['timeupdate', 'seeked', 'loadedmetadata', 'pause'])
+			el.dispatchEvent(new Event(type));
+		expect(player.time).toBe(60);
+		expect(player.playing).toBe(true);
+	});
+
+	it('does not show a file failing here while the device plays it', async () => {
+		const { el, player } = await away();
+		player.playing = true;
+		player.loading = true;
+		el.dispatchEvent(new Event('error'));
+		expect(player.error).toBeNull();
+		expect(player.playing).toBe(true);
+		expect(player.loading).toBe(false);
+	});
+
+	it('comes back paused where the device got to, with that place saved', async () => {
+		const { el, player, saves, local } = await away();
+		player.playing = true;
+		player.index = 1;
+		player.time = 40;
+		player.takeBack();
+		expect(player.away).toBeNull();
+		expect(player.playing).toBe(false);
+		expect(el.src).toBe('/audio/a/a-f2');
+		expect(el.currentTime).toBe(40);
+		expect(local).not.toHaveBeenCalled();
+		expect(saves.at(-1)?.body).toEqual({
+			file_id: 'a-f2',
+			position_seconds: 40,
+			progress_percent: 70
+		});
+	});
+
+	it('stays quiet when the device goes away while a book is still loading for it', async () => {
+		const { player, local } = await away();
+		const loading = player.load(book('b'), files('b'));
+		player.takeBack();
+		await loading;
+		expect(player.book?.id).toBe('b');
+		expect(player.playing).toBe(false);
+		expect(local).not.toHaveBeenCalled();
 	});
 });

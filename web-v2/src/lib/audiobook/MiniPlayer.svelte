@@ -4,11 +4,22 @@
 	import ChevronUp from '@lucide/svelte/icons/chevron-up';
 	import X from '@lucide/svelte/icons/x';
 	import Art from '#lib/ui/Art.svelte';
+	import { bookCast } from '#lib/cast/bookCast.js';
+	import { castState } from '#lib/cast/state.svelte.js';
 	import { audio } from '#lib/state/audio.svelte.js';
+	import CastButton from './CastButton.svelte';
 	import SkipButton from './SkipButton.svelte';
 
 	let { left }: { left: string } = $props();
 	const book = $derived(audio.book!);
+	const line = $derived(
+		[
+			bookCast.active && `On ${castState.deviceName ?? 'another device'}`,
+			audio.chapter?.title ?? book.author
+		]
+			.filter(Boolean)
+			.join(' · ')
+	);
 	const pct = $derived(audio.total > 0 ? (audio.globalTime / audio.total) * 100 : 0);
 </script>
 
@@ -22,7 +33,7 @@
 		<span class="cover"><Art src={book.cover} alt="" ratio="1 / 1" seed={book.title} /></span>
 		<span class="text">
 			<span class="t">{book.title}</span>
-			<span class="c">{audio.error ?? audio.chapter?.title ?? book.author ?? ''}</span>
+			<span class="c">{audio.error ?? line}</span>
 		</span>
 	</button>
 	<div class="ctl">
@@ -39,6 +50,7 @@
 				/>{/if}
 		</button>
 		<span class="wide"><SkipButton seconds={30} size={22} onclick={() => audio.skip(30)} /></span>
+		<CastButton />
 		<button
 			class="icon-btn wide"
 			aria-label="Expand player"

@@ -24,6 +24,10 @@ describe('settings catalogue', () => {
 		).toBe(true);
 	});
 
+	it('gives casting a page of its own, for the receiver address and the steps', () => {
+		expect(hasOwnPage('cast')).toBe(true);
+	});
+
 	it('has unique section ids and config keys', () => {
 		const ids = sections.map((s) => s.id);
 		const keys = fields.map((f) => f.key);

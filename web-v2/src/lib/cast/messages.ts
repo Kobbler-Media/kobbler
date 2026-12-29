@@ -57,6 +57,8 @@ export type InitAudiobookPayload = {
 	duration: number;
 	fileDurations?: number[];
 	playbackRate?: number;
+	/** False hands over a paused book as it is; a receiver plays when it is left out. */
+	autoplay?: boolean;
 	metadata: {
 		title: string;
 		author?: string;
@@ -93,7 +95,7 @@ export type CastMessage =
 	| { type: 'ENRICHMENT_UPDATE'; payload: EnrichmentPayload }
 	| {
 			type: 'POSITION_UPDATE';
-			payload: { currentTime: number; duration: number; playing: boolean };
+			payload: { currentTime: number; duration: number; playing: boolean } & PlaceInBook;
 	  }
 	| {
 			type: 'EPISODE_CHANGED';
@@ -112,6 +114,9 @@ export type CastMessage =
 	| { type: 'MEDIA_FINISHED' }
 	| { type: 'SESSION_EXPIRED' }
 	| { type: 'UNSUPPORTED'; payload: { type: UnsupportedInit } };
+
+/** Sent with a position while the receiver plays an audiobook. */
+export type PlaceInBook = { bookId?: string; fileIndex?: number };
 
 export type UnsupportedInit = 'INIT_AUDIOBOOK' | 'INIT_TTS';
 
@@ -159,4 +164,4 @@ export type ReceiverStatus = {
 	metadata?: { title?: string; subtitle?: string } | null;
 	isAudiobook?: boolean;
 	isTts?: boolean;
-};
+} & PlaceInBook;

@@ -34,6 +34,8 @@ class CastState {
 	lastTime: number | null = null;
 	/** The receiver went on to another episode by itself. */
 	onEpisode: ((e: CastEpisode) => void) | null = null;
+	/** A video is about to take the receiver from whatever played there. */
+	onVideo: (() => void) | null = null;
 	private started = false;
 
 	/** Loads the sender SDK once; without a receiver app id there is nothing to cast to. */
@@ -76,6 +78,7 @@ class CastState {
 	}
 
 	load(payload: InitSessionPayload, position: number) {
+		this.onVideo?.();
 		this.lastTime = null;
 		this.tracks = null;
 		loadMedia(payload, position);

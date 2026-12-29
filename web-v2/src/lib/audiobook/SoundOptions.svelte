@@ -1,6 +1,7 @@
 <script lang="ts">
 	import Volume2 from '@lucide/svelte/icons/volume-2';
 	import VolumeX from '@lucide/svelte/icons/volume-x';
+	import { bookCast } from '#lib/cast/bookCast.js';
 	import { audio } from '#lib/state/audio.svelte.js';
 
 	const toggles = $derived([
@@ -29,6 +30,9 @@
 </script>
 
 <section class="sound" aria-label="Sound">
+	{#if bookCast.active}
+		<p class="muted">These only change the sound on this device, not while casting.</p>
+	{/if}
 	<div class="vol">
 		<button
 			class="icon-btn"

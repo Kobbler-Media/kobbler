@@ -7,6 +7,7 @@
 	import SkipForward from '@lucide/svelte/icons/skip-forward';
 	import { registerOverlay, unregisterOverlay, uid, Tabs } from '@koblibs/ui';
 	import Art from '#lib/ui/Art.svelte';
+	import { bookCast } from '#lib/cast/bookCast.js';
 	import { audio } from '#lib/state/audio.svelte.js';
 	import { hasTranscript } from '#lib/api/audiobooks.js';
 	import { route } from '#lib/shell/link.js';
@@ -15,6 +16,8 @@
 	import SpeedMenu from './SpeedMenu.svelte';
 	import SleepMenu from './SleepMenu.svelte';
 	import SoundOptions from './SoundOptions.svelte';
+	import CastButton from './CastButton.svelte';
+	import CastPanel from './CastPanel.svelte';
 	import ChapterList from './ChapterList.svelte';
 	import BookmarkList from './BookmarkList.svelte';
 	import ReadAlong from './ReadAlong.svelte';
@@ -110,6 +113,7 @@
 			<ChevronDown size={24} />
 		</button>
 		<span class="muted">Now playing</span>
+		<CastButton size={22} />
 		<a
 			class="btn btn-quiet btn-sm"
 			href={route('/audiobooks/[id]', { id: book.id })}
@@ -180,6 +184,7 @@
 				<SpeedMenu />
 				<SleepMenu />
 			</div>
+			{#if bookCast.active}<CastPanel />{/if}
 		</section>
 
 		<section class="side">
