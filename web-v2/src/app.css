@@ -32,6 +32,12 @@
 	--card-w: 100%;
 }
 
+/* The shared gold is a fill; here it is also the colour of links, which paper needs darker. */
+[data-theme='light'] {
+	--action: #855b08;
+	--on-action: #fffdf8;
+}
+
 @media (max-width: 699px) {
 	:root {
 		--topbar-h: calc(52px + env(safe-area-inset-top, 0px));

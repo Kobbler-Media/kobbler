@@ -79,7 +79,7 @@
 	{/if}
 	{#snippet pill()}<StatusPill label={sp.label} tone={sp.tone} />{/snippet}
 	{#snippet actions()}
-		{#if isActive(job.status)}
+		{#if auth.canManage && isActive(job.status)}
 			<button
 				class="btn btn-quiet btn-sm"
 				disabled={busy}
@@ -88,7 +88,7 @@
 			>
 				Cancel
 			</button>
-		{:else if job.status === 'failed'}
+		{:else if auth.canManage && job.status === 'failed'}
 			<RetryButton
 				label="Retry"
 				disabled={busy}

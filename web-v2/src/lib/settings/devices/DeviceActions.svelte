@@ -3,7 +3,6 @@
 	import { invalidateAll } from '$app/navigation';
 	import { deleteDevice, resyncDevice, rotateDeviceToken, updateDevice } from '#lib/api/kobo.js';
 	import type { DeviceSummary } from '#lib/api/types.js';
-	import { route } from '#lib/shell/link.js';
 	import { deviceTitle, usesSyncLink } from './devices.js';
 	import NameDialog from './NameDialog.svelte';
 	import RowMenu from '#lib/manage/MoreMenu.svelte';
@@ -11,9 +10,9 @@
 
 	let {
 		device,
-		showOpen = false,
+		openHref,
 		onRemoved
-	}: { device: DeviceSummary; showOpen?: boolean; onRemoved?: () => void } = $props();
+	}: { device: DeviceSummary; openHref?: string; onRemoved?: () => void } = $props();
 
 	let renaming = $state(false);
 	let asking = $state<'rotate' | 'remove' | null>(null);
@@ -53,9 +52,7 @@
 </script>
 
 <RowMenu label="Actions for {title}">
-	{#if showOpen}<a role="menuitem" href={route('/settings/devices/reader/[id]', { id: device.id })}>
-			Details and books
-		</a>{/if}
+	{#if openHref}<a role="menuitem" href={openHref}>Details and books</a>{/if}
 	<button role="menuitem" onclick={() => (renaming = true)}>Rename…</button>
 	{#if usesSyncLink(device.device_type)}
 		<button role="menuitem" onclick={resync}>Sync everything again</button>

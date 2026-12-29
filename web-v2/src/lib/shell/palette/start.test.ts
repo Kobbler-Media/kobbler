@@ -6,22 +6,28 @@ const KIDS = DEFAULT_MENU.filter((e) => !['sports', 'livetv', 'iptv'].includes(e
 
 describe('quickJumps', () => {
 	it.each([
-		['kids', { canManage: false, isAdmin: false }, KIDS, ['/movies'], ['/livetv', '/settings']],
+		[
+			'kids',
+			{ canManage: false, isAdmin: false, isKids: true },
+			KIDS,
+			['/movies'],
+			['/livetv', '/settings', '/manage/activity']
+		],
 		[
 			'member',
-			{ canManage: false, isAdmin: false },
+			{ canManage: false, isAdmin: false, isKids: false },
 			DEFAULT_MENU,
 			['/livetv'],
 			['/manage/downloads']
 		],
 		[
 			'manager',
-			{ canManage: true, isAdmin: false },
+			{ canManage: true, isAdmin: false, isKids: false },
 			DEFAULT_MENU,
 			['/manage/downloads'],
 			['/settings']
 		],
-		['admin', { canManage: true, isAdmin: true }, DEFAULT_MENU, ['/settings'], []]
+		['admin', { canManage: true, isAdmin: true, isKids: false }, DEFAULT_MENU, ['/settings'], []]
 	] as const)('%s', (_, access, menu, has, hasNot) => {
 		const got: string[] = quickJumps(access, menu).map((j) => j.href);
 		for (const h of has) expect(got).toContain(h);

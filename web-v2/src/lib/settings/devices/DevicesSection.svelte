@@ -28,12 +28,13 @@
 		</p>
 	{/if}
 	{#each devices as d (d.id)}
+		{const href = $derived(route('/settings/devices/reader/[id]', { id: d.id }))}
 		<div class="row">
-			<a class="text" href={route('/settings/devices/reader/[id]', { id: d.id })}>
+			<a class="text" {href}>
 				<span class="label">{deviceTitle(d)}</span>
 				<span class="help">{deviceMeta(d, users, counts[d.id])}</span>
 			</a>
-			<DeviceActions device={d} showOpen />
+			<DeviceActions device={d} openHref={href} />
 		</div>
 	{/each}
 </TopicPage>

@@ -173,7 +173,7 @@ export function toItem(h: SearchHit, access: Access = MEMBER, listen = false): R
 				href: route('/livetv/iptv/[id]', { id: h.channel_id })
 			};
 		case 'page': {
-			const href = pageHref(h.path, h.label, access);
+			const href = pageHref(h.path, access);
 			return href ? { key, kind: 'Page', title: h.label, href } : null;
 		}
 		default:

@@ -5,7 +5,7 @@ import { JOBS_PAGE } from '#lib/manage/jobs.js';
 import { auth } from '#lib/state/auth.svelte.js';
 
 export async function load({ url }) {
-	await gate('manage');
+	await gate('member');
 	const p = url.searchParams;
 	const tab =
 		p.get('tab') === 'log' ? 'log' : p.get('tab') === 'chat' && auth.isAdmin ? 'chat' : 'jobs';

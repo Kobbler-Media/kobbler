@@ -11,6 +11,7 @@
 		lastSyncLabel,
 		ownDevices
 	} from '#lib/settings/devices/devices.js';
+	import { route } from '#lib/shell/link.js';
 	import { joinMeta } from '#lib/media/format.js';
 
 	let { devices }: { devices: DeviceSummary[] } = $props();
@@ -40,12 +41,13 @@
 {:else}
 	<ul>
 		{#each mine as d (d.id)}
+			{const href = $derived(route('/profile/readers/[id]', { id: d.id }))}
 			<li>
-				<span class="text">
+				<a class="text" {href}>
 					<span class="label">{deviceTitle(d)}</span>
 					<span class="help">{joinMeta(deviceTypeLabel(d.device_type), lastSyncLabel(d))}</span>
-				</span>
-				<DeviceActions device={d} />
+				</a>
+				<DeviceActions device={d} openHref={href} />
 			</li>
 		{/each}
 	</ul>
@@ -78,6 +80,9 @@
 		min-width: 0;
 		display: flex;
 		flex-direction: column;
+	}
+	.text:hover .label {
+		text-decoration: underline;
 	}
 	.label {
 		font-weight: 600;

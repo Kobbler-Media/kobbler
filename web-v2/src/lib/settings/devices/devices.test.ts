@@ -80,10 +80,11 @@ describe('deviceMeta', () => {
 
 describe('syncLinkProblem', () => {
 	it.each([
-		['https://k.example/kobo/abc', ''],
-		['http://10.0.0.2:6767/abc', ''],
-		['/abc', 'Set the sync address under Kobo sync first, then make a new sync link.']
-	])('%s', (url, want) => expect(syncLinkProblem(url)).toBe(want));
+		['https://k.example/kobo/abc', true, ''],
+		['http://10.0.0.2:6767/abc', false, ''],
+		['/abc', true, 'Set the sync address under Kobo sync first, then make a new sync link.'],
+		['/abc', false, 'This server has no sync address yet. Ask an admin to set one.']
+	])('%s, admin %s', (url, admin, want) => expect(syncLinkProblem(url, admin)).toBe(want));
 });
 
 describe('activityGroups', () => {

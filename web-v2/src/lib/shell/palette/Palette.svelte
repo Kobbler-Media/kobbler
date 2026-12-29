@@ -34,7 +34,11 @@
 	const search = new PaletteSearch();
 
 	const user = $derived(auth.me?.user_id ?? '');
-	const access = $derived({ canManage: auth.canManage, isAdmin: auth.isAdmin });
+	const access = $derived({
+		canManage: auth.canManage,
+		isAdmin: auth.isAdmin,
+		isKids: auth.isKids
+	});
 	const canFind = $derived(!auth.isKids);
 	// An admin keeps the Ask chip without a chat model, because it says where to set one up.
 	const scopes = $derived(

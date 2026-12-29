@@ -8,6 +8,11 @@ const hrefs = (r: Parameters<typeof moreSections>[0]) =>
 	moreSections(r).flatMap((s) => s.items.map((i) => i.href));
 
 describe('moreSections', () => {
+	it('lists nothing twice', () => {
+		const got = hrefs({ canManage: true, isAdmin: true, isKids: false, on: all });
+		expect(new Set(got).size).toBe(got.length);
+	});
+
 	it.each([
 		[
 			'admin',
@@ -32,7 +37,7 @@ describe('moreSections', () => {
 		[
 			'member',
 			{ canManage: false, isAdmin: false, isKids: false, on: all },
-			['/profile', '/calendar'],
+			['/profile', '/calendar', '/manage/activity'],
 			['/manage/downloads', '/manage/sort', '/manage/health', '/settings']
 		],
 		[
@@ -44,7 +49,15 @@ describe('moreSections', () => {
 				on: new Set(['movies', 'watchlist', 'calendar'])
 			},
 			['/watchlist', '/calendar'],
-			['/settings', '/profile', '/manage/wanted', '/manage/sort', '/livetv', '/livetv/recordings']
+			[
+				'/settings',
+				'/profile',
+				'/manage/wanted',
+				'/manage/sort',
+				'/manage/activity',
+				'/livetv',
+				'/livetv/recordings'
+			]
 		],
 		[
 			'someone without live television or a watchlist',

@@ -1,18 +1,22 @@
 <script lang="ts">
 	import type { DeviceType } from '#lib/api/types.js';
+	import { auth } from '#lib/state/auth.svelte.js';
 	import { topicHref } from '#lib/settings/places.js';
 	import CopyField from './CopyField.svelte';
 	import { syncLinkProblem } from './devices.js';
 
 	let { url, type }: { url: string; type: DeviceType } = $props();
-	const problem = $derived(syncLinkProblem(url));
+	const problem = $derived(syncLinkProblem(url, auth.isAdmin));
 </script>
 
 <div class="sync">
 	<CopyField label="Sync link" value={url} id="sync-link" />
 	{#if problem}
 		<p class="warn" role="alert">
-			{problem} <a href={topicHref('devices', 'kobo', 'public_proxy_url')}>Open Kobo sync</a>
+			{problem}
+			{#if auth.isAdmin}
+				<a href={topicHref('devices', 'kobo', 'public_proxy_url')}>Open Kobo sync</a>
+			{/if}
 		</p>
 	{/if}
 	{#if type === 'kobo'}

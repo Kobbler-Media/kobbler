@@ -85,10 +85,11 @@ export function deviceMeta(
 
 /** The API builds sync links from the Kobo sync address; with none set it
  *  sends a bare path that no device can reach. */
-export function syncLinkProblem(url: string): string {
-	return /^https?:\/\//i.test(url)
-		? ''
-		: 'Set the sync address under Kobo sync first, then make a new sync link.';
+export function syncLinkProblem(url: string, isAdmin: boolean): string {
+	if (/^https?:\/\//i.test(url)) return '';
+	return isAdmin
+		? 'Set the sync address under Kobo sync first, then make a new sync link.'
+		: 'This server has no sync address yet. Ask an admin to set one.';
 }
 
 export interface ActivityGroup {

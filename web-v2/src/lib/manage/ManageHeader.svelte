@@ -16,11 +16,13 @@
 	const here = $derived(page.url.pathname);
 </script>
 
-<nav class="sub" aria-label="Manage">
-	{#each items as it (it.href)}
-		<a href={it.href} aria-current={here.startsWith(it.href) ? 'page' : undefined}>{it.label}</a>
-	{/each}
-</nav>
+{#if auth.canManage}
+	<nav class="sub" aria-label="Manage">
+		{#each items as it (it.href)}
+			<a href={it.href} aria-current={here.startsWith(it.href) ? 'page' : undefined}>{it.label}</a>
+		{/each}
+	</nav>
+{/if}
 <header class="page-head">
 	<h1>{title}</h1>
 	{#if actions}<div class="actions">{@render actions()}</div>{/if}

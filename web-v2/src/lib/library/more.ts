@@ -37,6 +37,12 @@ const LIVE_TV: MoreSection = {
 	items: [{ href: '/livetv/recordings', label: 'Recordings', icon: Disc }]
 };
 
+const ACTIVITY: MoreItem = {
+	href: '/manage/activity',
+	label: 'Jobs and activity',
+	icon: Activity
+};
+
 /** The phone More tab: the account menu plus the places the bottom tabs leave out,
  *  gated exactly like src/lib/shell/AccountMenu.svelte. */
 export function moreSections(r: Role): MoreSection[] {
@@ -60,7 +66,7 @@ export function moreSections(r: Role): MoreSection[] {
 				{ href: '/manage/downloads', label: 'Downloads', icon: Download },
 				{ href: '/manage/sort', label: 'To sort', icon: Inbox },
 				{ href: '/manage/wanted', label: 'Wanted', icon: Clock },
-				{ href: '/manage/activity', label: 'Jobs and activity', icon: Activity },
+				ACTIVITY,
 				...(r.isAdmin
 					? [{ href: '/manage/health' as const, label: 'Server health', icon: HeartPulse }]
 					: [])
@@ -74,6 +80,7 @@ export function moreSections(r: Role): MoreSection[] {
 				...(r.isAdmin
 					? [{ href: '/settings' as const, label: 'Settings', icon: SlidersHorizontal }]
 					: []),
+				...(r.canManage ? [] : [ACTIVITY]),
 				{ href: '/profile', label: 'Your profile', icon: UserRound }
 			]
 		});

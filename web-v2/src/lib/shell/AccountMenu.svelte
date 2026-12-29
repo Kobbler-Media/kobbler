@@ -71,6 +71,11 @@
 			<a role="menuitem" href={link('/settings')}><SlidersHorizontal size={18} /> Settings</a>
 		{/if}
 		{#if !auth.isKids}
+			{#if !auth.canManage}
+				<a role="menuitem" href={link('/manage/activity')}>
+					<Activity size={18} /> Jobs and activity
+				</a>
+			{/if}
 			<a role="menuitem" href={link('/profile')}><UserRound size={18} /> Your profile</a>
 		{/if}
 		<button role="menuitem" onclick={signOut}><LogOut size={18} /> Sign out</button>

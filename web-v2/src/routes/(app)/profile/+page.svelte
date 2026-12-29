@@ -1,6 +1,7 @@
 <script lang="ts">
 	import ProfileAccount from '#lib/manage/ProfileAccount.svelte';
 	import LookSwitch from '#lib/profile/LookSwitch.svelte';
+	import ThemeSwitch from '#lib/profile/ThemeSwitch.svelte';
 	import RowLink from '#lib/profile/RowLink.svelte';
 	import { profileInUse } from '#lib/settings/inUse.js';
 	import { ENTRIES } from '#lib/shell/nav.js';
@@ -17,6 +18,7 @@
 	<div class="cols">
 		<section class="card" aria-label="You">
 			<ProfileAccount />
+			<ThemeSwitch />
 			<LookSwitch />
 		</section>
 		<section class="card rows" aria-label="More about you">

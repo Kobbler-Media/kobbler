@@ -2,6 +2,7 @@
 	import { invalidateAll } from '$app/navigation';
 	import { updateDevice } from '#lib/api/kobo.js';
 	import type { DeviceActivity, DeviceSummary, UserSummary } from '#lib/api/types.js';
+	import { auth } from '#lib/state/auth.svelte.js';
 	import { toasts, SectionCard, SettingRow, Switch, errorText } from '@koblibs/ui';
 	import CopyField from './CopyField.svelte';
 	import {
@@ -17,7 +18,12 @@
 		device,
 		users,
 		activity
-	}: { device: DeviceSummary; users: UserSummary[]; activity: DeviceActivity } = $props();
+	}: {
+		device: DeviceSummary;
+		/** Left out on a person's own page, where whose it is goes without saying. */
+		users?: UserSummary[];
+		activity: DeviceActivity;
+	} = $props();
 
 	let saving = $state(false);
 	let storeUrl = $state<string | null>(null);
@@ -63,7 +69,7 @@
 
 <SectionCard id="device" title="This device">
 	<SettingRow label="Kind" help={deviceTypeLabel(device.device_type)} />
-	<SettingRow label="Belongs to" help={ownerName(device.user_id, users)} />
+	{#if users}<SettingRow label="Belongs to" help={ownerName(device.user_id, users)} />{/if}
 	<SettingRow
 		label={syncs ? 'Last sync' : 'Last sent'}
 		help={syncs ? lastSyncLabel(device) : lastDeliveryLabel(activity)}
@@ -84,7 +90,7 @@
 	{#if syncs}
 		<SettingRow
 			label="Sync link"
-			help={syncLinkProblem(device.sync_url) ||
+			help={syncLinkProblem(device.sync_url, auth.isAdmin) ||
 				'The address this device syncs with. Keep it private.'}
 			stack
 		>
