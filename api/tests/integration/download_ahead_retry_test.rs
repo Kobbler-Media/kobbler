@@ -87,7 +87,7 @@ const CASES: &[Case] = &[
         "back catalogue, 13h",
         Some(30),
         nothing_found(13),
-        false,
+        true,
         true,
     ),
     case("no air date, 4h", None, nothing_found(4), false, false),
@@ -172,6 +172,13 @@ async fn caught_up(server: &TestServer, aired_days_ago: Option<i32>) -> (Uuid, U
     .execute(&server.pool)
     .await
     .unwrap();
+    // Marking it watched queued the next one, before any case seeded a job of its own.
+    sqlx::query("DELETE FROM job_status WHERE job_type = $1 AND payload->>'episode_id' = $2")
+        .bind(JOB)
+        .bind(episodes[1].to_string())
+        .execute(&server.pool)
+        .await
+        .unwrap();
     (episodes[0], episodes[1])
 }
 

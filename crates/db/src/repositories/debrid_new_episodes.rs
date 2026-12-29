@@ -12,40 +12,73 @@ const RECENT_RETRY_HOURS: f64 = 2.0;
 const RETRY_HOURS: f64 = 12.0;
 // Real early releases land at most this far ahead of the listed date; earlier ones were fakes.
 pub(super) const EARLY_RELEASE_DAYS: i32 = 3;
+/// An episode found later than this after it aired is no longer news.
+const NEWS_DAYS: i32 = 7;
 
 pub struct Due {
     pub user_id: Uuid,
     pub episode_id: Uuid,
 }
 
-/// Debrid episodes Up Next is holding back for want of a download, each for the viewer who
-/// watched its show last. One whose last download ahead is still standing is left to it: see
+struct Awaited {
+    user_id: Uuid,
+    episode_id: Uuid,
+    on_disk: bool,
+    streams: bool,
+    news: bool,
+}
+
+impl Awaited {
+    fn due(&self) -> Due {
+        Due {
+            user_id: self.user_id,
+            episode_id: self.episode_id,
+        }
+    }
+}
+
+/// Episodes Up Next is holding back for want of a download, each for the viewer who watched
+/// its show last. One whose last download ahead is still standing is left to it: see
 /// [`retry_due`].
-pub async fn due(pool: &PgPool, job_type: &str, wait_days: i32) -> Result<Vec<Due>> {
-    let mut candidates = awaited(pool, wait_days, false).await?;
+pub async fn due(pool: &PgPool, job_type: &str) -> Result<Vec<Due>> {
+    let mut candidates = awaited(pool).await?;
+    candidates.retain(|c| c.streams && !c.on_disk);
     candidates.dedup_by_key(|c| c.episode_id);
     let ids: Vec<Uuid> = candidates.iter().map(|c| c.episode_id).collect();
     let ready = retry_due(pool, job_type, &ids).await?;
     Ok(candidates
-        .into_iter()
+        .iter()
         .filter(|c| ready.contains(&c.episode_id))
+        .map(Awaited::due)
         .collect())
+}
+
+/// Downloaded episodes someone is up to.
+pub async fn waiting_on_disk(pool: &PgPool) -> Result<Vec<Uuid>> {
+    let mut candidates = awaited(pool).await?;
+    candidates.retain(|c| c.on_disk);
+    candidates.dedup_by_key(|c| c.episode_id);
+    Ok(candidates.iter().map(|c| c.episode_id).collect())
 }
 
 /// New episodes on disk, for every viewer waiting on one who was not told. One that was there
 /// while they still watched the show is no news: it was what played next.
-pub async fn unannounced(pool: &PgPool, wait_days: i32) -> Result<Vec<Due>> {
-    awaited(pool, wait_days, true).await
+pub async fn unannounced(pool: &PgPool) -> Result<Vec<Due>> {
+    let candidates = awaited(pool).await?;
+    Ok(candidates
+        .iter()
+        .filter(|c| c.news)
+        .map(Awaited::due)
+        .collect())
 }
 
-/// Each viewer's next episode of a show they had caught up on, out or about to be, or the
-/// premiere of one they listed before it aired. A show leaves once Up Next would drop it anyway
-/// (14 days without a watch, unless it is a new season, or known only from Stremio history) or
-/// was dismissed, and an episode once it has been out `wait_days` with nothing usable. A
+/// Each viewer's next episode of a show they follow, out or about to be, or the premiere of one
+/// they listed before it aired. A show leaves once Up Next would drop it anyway (14 days without
+/// a watch, unless it is a new season, or known only from Stremio history) or was dismissed. A
 /// wanted episode is Kobload's to fetch on its release day; one still missing after it streams.
-async fn awaited(pool: &PgPool, wait_days: i32, on_disk: bool) -> Result<Vec<Due>> {
+async fn awaited(pool: &PgPool) -> Result<Vec<Awaited>> {
     Ok(sqlx::query_as!(
-        Due,
+        Awaited,
         r#"
         WITH last_watched AS (
             SELECT DISTINCT ON (ws.user_id, ts.show_id)
@@ -105,8 +138,19 @@ async fn awaited(pool: &PgPool, wait_days: i32, on_disk: bool) -> Result<Vec<Due
               )
             ORDER BY w.user_id, w.media_id, ts.season_sort_order, te.episode_sort_order
         )
-        SELECT n.user_id AS "user_id!", n.episode_id AS "episode_id!"
-        FROM (SELECT * FROM following UNION ALL SELECT * FROM listed) n
+        SELECT n.user_id AS "user_id!", n.episode_id AS "episode_id!",
+               disk.since IS NOT NULL AS "on_disk!",
+               n.want_status = 'none' OR n.air_date < CURRENT_DATE AS "streams!",
+               COALESCE(disk.since > n.last_watched_at, FALSE)
+                   AND n.air_date >= n.last_watched_at::date
+                   AND n.air_date >= CURRENT_DATE - $1::int
+                   AND NOT EXISTS (
+                       SELECT 1 FROM stream_ready_notices sn
+                       WHERE sn.user_id = n.user_id AND sn.entity_id = n.episode_id
+                   ) AS "news!"
+        FROM (SELECT *, FALSE AS listed FROM following
+              UNION ALL
+              SELECT *, TRUE FROM listed) n
         CROSS JOIN LATERAL (
             SELECT MIN(c.completed_at) AS since
             FROM debrid_stream_sessions s
@@ -114,15 +158,11 @@ async fn awaited(pool: &PgPool, wait_days: i32, on_disk: bool) -> Result<Vec<Due
             WHERE s.media_type = 'episode' AND s.media_id = n.episode_id
         ) disk
         WHERE n.air_date <= CURRENT_DATE + $2::int
-          AND n.air_date >= n.last_watched_at::date
-          AND n.air_date >= CURRENT_DATE - $1::int
-          AND (n.last_watched_at >= NOW() - INTERVAL '14 days' OR n.new_season)
-          AND CASE WHEN $3::bool
-              THEN disk.since > n.last_watched_at AND NOT EXISTS (
-                  SELECT 1 FROM stream_ready_notices sn
-                  WHERE sn.user_id = n.user_id AND sn.entity_id = n.episode_id
-              )
-              ELSE disk.since IS NULL AND (n.want_status = 'none' OR n.air_date < CURRENT_DATE)
+          AND CASE WHEN n.listed
+              THEN n.air_date >= n.last_watched_at::date
+                   AND n.air_date >= CURRENT_DATE - $1::int
+              ELSE n.last_watched_at >= NOW() - INTERVAL '14 days'
+                   OR (n.new_season AND n.air_date >= CURRENT_DATE - 30)
           END
           AND NOT EXISTS (
               SELECT 1 FROM up_next_dismissals d
@@ -141,9 +181,8 @@ async fn awaited(pool: &PgPool, wait_days: i32, on_disk: bool) -> Result<Vec<Due
           )
         ORDER BY n.episode_id, n.last_watched_at DESC
         "#,
-        wait_days,
+        NEWS_DAYS,
         EARLY_RELEASE_DAYS,
-        on_disk,
     )
     .fetch_all(pool)
     .await?)

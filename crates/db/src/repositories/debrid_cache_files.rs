@@ -136,6 +136,29 @@ where
     Ok(())
 }
 
+/// Keep the whole copies of these episodes from expiring before then.
+pub async fn hold_episodes_until<'e, E>(
+    exec: E,
+    episode_ids: &[Uuid],
+    until: OffsetDateTime,
+) -> Result<()>
+where
+    E: Executor<'e, Database = Postgres>,
+{
+    sqlx::query!(
+        "UPDATE debrid_cache_files c SET expires_at = GREATEST(c.expires_at, $2)
+         WHERE c.completed_at IS NOT NULL AND EXISTS (
+             SELECT 1 FROM debrid_stream_sessions s
+             WHERE s.cache_path = c.file_path AND s.media_type = 'episode'
+               AND s.media_id = ANY($1))",
+        episode_ids,
+        until,
+    )
+    .execute(exec)
+    .await?;
+    Ok(())
+}
+
 pub async fn touch_for_session<'e, E>(exec: E, session_id: Uuid) -> Result<()>
 where
     E: Executor<'e, Database = Postgres>,

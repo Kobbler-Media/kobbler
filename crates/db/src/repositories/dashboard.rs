@@ -163,15 +163,10 @@ where
 /// new-season exception.
 ///
 /// Availability rules for the `up_next` CTE branch:
-///   - An episode without a file is streamed, wanted or not: a want that never arrives must
-///     not hide it.
-///   - One that aired on or after the viewer's last watch of the show, within
-///     `NEW_EPISODE_WAIT_DAYS`, or is listed for later, waits until a release of it is
-///     downloaded (`debrid_new_episode_watch`
-///     fetches it): release day rarely has one yet, and listed dates can run late.
-///   - Others appear 24h after their stored DATE, so a binge
-///     doesn't hinge on a download ahead surviving eviction, and an episode the watch
-///     gave up on isn't hidden for good.
+///   - A library file.
+///   - Without one, a whole download of the very next episode, wanted or not
+///     (`debrid_new_episode_watch` fetches it): that one has aired does not mean a release of
+///     it streams.
 ///
 /// Imported Stremio history says how far into a show the viewer is, but never puts it
 /// here: `show_activity` needs something watched in Kobbler or Plex.
@@ -288,7 +283,7 @@ where
             FROM sport_ranked se
             WHERE se.available
               AND NOT se.watched
-              AND se.out_on >= CURRENT_DATE - $4::int
+              AND se.out_on >= CURRENT_DATE - $3::int
               AND NOT EXISTS (SELECT 1 FROM in_progress ip WHERE ip.show_id = se.show_id)
               AND se.recency > se.last_watched_recency
             ORDER BY se.show_id, se.recency DESC
@@ -317,13 +312,16 @@ where
                       JOIN tv_episode_files ef ON ef.id = efe.episode_file_id
                       WHERE efe.episode_id = te.id
                   )
-                  OR (te.air_date IS NOT NULL
-                      AND CASE
-                          WHEN te.air_date >= lw.last_watched_at::date
-                               AND te.air_date >= CURRENT_DATE - $3::int
-                              THEN debrid_episode_on_disk(te.id)
-                          ELSE (te.air_date::timestamp + INTERVAL '1 day') <= NOW()
-                      END)
+                  OR (debrid_episode_on_disk(te.id)
+                      AND NOT EXISTS (
+                          SELECT 1 FROM tv_seasons ts2
+                          JOIN tv_episodes te2 ON te2.season_id = ts2.id
+                          WHERE ts2.show_id = lw.show_id AND NOT ts2.is_special
+                            AND (ts2.season_sort_order, te2.episode_sort_order) >
+                                (lw.last_season_sort, lw.last_episode_sort)
+                            AND (ts2.season_sort_order, te2.episode_sort_order) <
+                                (ts.season_sort_order, te.episode_sort_order)
+                      ))
               )
               AND NOT EXISTS (
                   SELECT 1 FROM tv_watch_states ws2
@@ -375,7 +373,7 @@ where
         FROM combined c
         JOIN tv_shows tshow ON tshow.id = c.show_id
             AND tshow.content_category IN ('tv', 'sport')
-            AND ($5::text IS NULL OR tshow.content_category = $5)
+            AND ($4::text IS NULL OR tshow.content_category = $4)
         JOIN show_activity sa ON sa.show_id = c.show_id
         LEFT JOIN last_watched lw ON lw.show_id = c.show_id
         WHERE ($2 = FALSE OR kids_allowed(tshow.kids_override, tshow.content_rating))
@@ -388,7 +386,7 @@ where
             sa.last_activity >= NOW() - INTERVAL '14 days'
             OR (tshow.content_category = 'sport' AND EXISTS (
                 SELECT 1 FROM tv_episodes te5
-                WHERE te5.id = c.episode_id AND te5.air_date >= CURRENT_DATE - $4::int
+                WHERE te5.id = c.episode_id AND te5.air_date >= CURRENT_DATE - $3::int
             ))
             OR (
                   c.season_sort_order > lw.last_season_sort
@@ -425,7 +423,6 @@ where
         "#,
         user_id,
         kids_only,
-        NEW_EPISODE_WAIT_DAYS,
         RECENT_EVENT_DAYS,
         category,
     )
@@ -854,11 +851,6 @@ where
     .fetch_all(exec)
     .await
 }
-
-/// How long after a debrid episode airs Up Next holds it back for a download, and the
-/// new-episode watch keeps looking for one: releases trickle in over the first day or
-/// two, and past a week nothing usable is coming.
-pub const NEW_EPISODE_WAIT_DAYS: i32 = 7;
 
 /// How long a sport event stays worth offering by itself, in Up Next or as what plays next.
 /// Nobody works through a league's backlog.

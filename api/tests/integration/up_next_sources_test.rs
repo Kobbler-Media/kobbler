@@ -7,6 +7,7 @@ use crate::dashboard_test::{
     mark_watched, set_position,
 };
 use crate::kids_mode_test::kids_client;
+use crate::up_next_cached_test::cached_release;
 use serde_json::{Value, json};
 use std::collections::BTreeSet;
 use uuid::Uuid;
@@ -103,6 +104,14 @@ async fn stremio_imports_stay_off_up_next_until_the_show_is_watched_here() {
         movie,
     )
     .await;
+
+    for (episode, copy) in [
+        (shows[0][1], "imported"),
+        (shows[1][1], "plex"),
+        (shows[2][2], "continued"),
+    ] {
+        cached_release(&server, episode, copy, true).await;
+    }
 
     let next = watch_next(&server).await;
     assert_eq!(titles(&next), set(&["Synced From Plex", "Continued Here"]));

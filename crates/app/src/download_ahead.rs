@@ -11,11 +11,14 @@ use uuid::Uuid;
 
 use crate::state::AppState;
 use kobbler_acquire::kobload::build_kobload_client;
-use kobbler_db::repositories::debrid_new_episodes;
+use kobbler_db::repositories::{Result, debrid_new_episodes};
 use kobbler_media::streaming::download_lane::DownloadLane;
 use kobbler_media::streaming::download_meter::DownloadMeter;
 
 pub const DOWNLOAD_AHEAD_JOB: &str = "debrid_download_ahead";
+
+/// As long as Up Next keeps a show without a watch.
+pub const HOLD_DAYS: i64 = 14;
 
 #[derive(Clone)]
 struct InFlight {
@@ -167,6 +170,25 @@ pub async fn consider(state: &AppState, user_id: Uuid, episode_id: Uuid) {
     .unwrap_or(false);
     if missing {
         queue(state, user_id, next, None).await;
+    }
+}
+
+/// Queue the episodes viewers are up to that Up Next cannot offer until they are downloaded.
+pub async fn fetch_awaited(state: &AppState) -> Result<usize> {
+    if build_kobload_client(&state.runtime_config.get().await).is_err() {
+        return Ok(0);
+    }
+    let due = debrid_new_episodes::due(&state.pool, DOWNLOAD_AHEAD_JOB).await?;
+    for d in &due {
+        queue(state, d.user_id, d.episode_id, Some(HOLD_DAYS)).await;
+    }
+    Ok(due.len())
+}
+
+/// [`fetch_awaited`] for a viewer who just marked something watched.
+pub async fn after_marking_watched(state: &AppState) {
+    if let Err(e) = fetch_awaited(state).await {
+        warn!(error = %e, "could not look for the next episode to download");
     }
 }
 

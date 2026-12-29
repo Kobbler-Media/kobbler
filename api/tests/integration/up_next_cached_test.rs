@@ -1,5 +1,5 @@
-//! A debrid episode that came out after the viewer caught up waits off Up Next until a
-//! release of it is downloaded, and a scheduled watch downloads it once one turns up.
+//! An episode without a library file stays off Up Next until a release of it is downloaded,
+//! and a scheduled watch downloads the one each viewer is up to.
 
 use crate::common::debrid_rig::*;
 use crate::common::*;
@@ -156,37 +156,121 @@ async fn a_cached_new_episode_shows_on_its_release_day() {
     assert_eq!(up_next(&server).await, vec![episodes[1].to_string()]);
 }
 
-/// The watch gives up on an episode a week after it aired; Up Next must not keep hiding
-/// one it never found a release for.
 #[tokio::test]
-async fn a_new_episode_out_over_a_week_shows_without_a_cache() {
+async fn an_episode_of_any_age_is_fetched_and_shows_only_once_it_is_here() {
     let server = TestServer::start_api_only().await;
-    let episodes = caught_up(&server).await;
-    aired_days_ago(&server, episodes[1], 8).await;
-    exec(
-        &server,
-        "UPDATE tv_watch_states SET watched_at = NOW() - make_interval(days => $2),
-                                    updated_at = NOW() - make_interval(days => $2)
-         WHERE episode_id = $1",
-        episodes[0],
-        9,
-    )
-    .await;
+    with_kobload(&server).await;
+    for (aired, watched, want_status) in [
+        (20, 1, "none"),
+        (8, 9, "none"),
+        (4000, 1, "none"),
+        (30, 1, "watching"),
+    ] {
+        let label = format!("aired {aired}, watched {watched} days ago, want {want_status}");
+        sqlx::query(
+            "TRUNCATE tv_shows, job_status, debrid_stream_sessions, debrid_cache_files CASCADE",
+        )
+        .execute(&server.pool)
+        .await
+        .unwrap();
+        let episodes = season_of(&server, 2).await;
+        aired_days_ago(&server, episodes[0], aired + 7).await;
+        aired_days_ago(&server, episodes[1], aired).await;
+        sqlx::query("UPDATE tv_episodes SET want_status = $2 WHERE id = $1")
+            .bind(episodes[1])
+            .bind(want_status)
+            .execute(&server.pool)
+            .await
+            .unwrap();
+        watched_days_ago(&server, episodes[0], watched).await;
 
+        assert!(up_next(&server).await.is_empty(), "{label}: no copy");
+        watch(&server).await;
+        let queued = queued(&server).await;
+        assert_eq!(queued.len(), 1, "{label}");
+        assert_eq!(queued[0]["episode_id"], json!(episodes[1]), "{label}");
+
+        cached_release(&server, episodes[1], "whole", true).await;
+        let expected = vec![episodes[1].to_string()];
+        assert_eq!(up_next(&server).await, expected, "{label}: copy");
+    }
+}
+
+#[tokio::test]
+async fn a_copy_of_a_later_episode_is_not_offered_ahead_of_the_next_one() {
+    let server = TestServer::start_api_only().await;
+    let episodes = season_of(&server, 3).await;
+    for (episode, aired) in episodes.iter().zip([30, 23, 16]) {
+        aired_days_ago(&server, *episode, aired).await;
+    }
+    watched_days_ago(&server, episodes[0], 1).await;
+    cached_release(&server, episodes[2], "ahead", true).await;
+    assert!(up_next(&server).await.is_empty());
+
+    cached_release(&server, episodes[1], "next", true).await;
     assert_eq!(up_next(&server).await, vec![episodes[1].to_string()]);
 }
 
-/// Bingeing aired episodes keeps the air-date rule: a download ahead that failed or was
-/// evicted must not drop the show.
 #[tokio::test]
-async fn an_episode_that_aired_before_the_last_watch_needs_no_cache() {
+async fn marking_episodes_watched_fetches_the_next_one_at_once() {
     let server = TestServer::start_api_only().await;
-    let episodes = season_of(&server, 2).await;
-    aired_days_ago(&server, episodes[0], 30).await;
-    aired_days_ago(&server, episodes[1], 20).await;
-    watched_days_ago(&server, episodes[0], 1).await;
+    with_kobload(&server).await;
+    for (label, path, next) in [
+        ("episode", "episodes/{e0}/watch-state", 1),
+        ("earlier", "episodes/{e2}/watch-state/earlier", 2),
+        ("season", "seasons/{s1}/watch-state", 3),
+    ] {
+        sqlx::query("TRUNCATE tv_shows, job_status CASCADE")
+            .execute(&server.pool)
+            .await
+            .unwrap();
+        let mut episodes = season_of(&server, 3).await;
+        let (season, show): (Uuid, Uuid) = sqlx::query_as("SELECT id, show_id FROM tv_seasons")
+            .fetch_one(&server.pool)
+            .await
+            .unwrap();
+        let later = crate::dashboard_test::create_season(&server.pool, show, 2).await;
+        episodes.push(crate::dashboard_test::create_episode(&server.pool, later, 1).await);
+        for (episode, aired) in episodes.iter().zip([30, 23, 16, 9]) {
+            aired_days_ago(&server, *episode, aired).await;
+        }
+        let path = path
+            .replace("{e0}", &episodes[0].to_string())
+            .replace("{e2}", &episodes[2].to_string())
+            .replace("{s1}", &season.to_string());
+        server
+            .admin_client()
+            .put_json(
+                &format!("/api/v1/admin/tv/{path}"),
+                &json!({ "watched": true }),
+            )
+            .await
+            .assert_ok();
+        let queued = queued(&server).await;
+        assert_eq!(queued.len(), 1, "{label}");
+        assert_eq!(queued[0]["episode_id"], json!(episodes[next]), "{label}");
+    }
+}
 
-    assert_eq!(up_next(&server).await, vec![episodes[1].to_string()]);
+#[tokio::test]
+async fn the_copy_a_viewer_is_up_to_does_not_expire() {
+    let server = TestServer::start_api_only().await;
+    with_kobload(&server).await;
+    let episodes = season_of(&server, 3).await;
+    for (episode, aired) in episodes.iter().zip([30, 23, 16]) {
+        aired_days_ago(&server, *episode, aired).await;
+    }
+    watched_days_ago(&server, episodes[0], 1).await;
+    cached_release(&server, episodes[1], "next", true).await;
+    cached_release(&server, episodes[2], "after", true).await;
+    watch(&server).await;
+    let held: Vec<String> = sqlx::query_scalar(
+        "SELECT release_key FROM debrid_cache_files WHERE expires_at > NOW() + INTERVAL '13 days'",
+    )
+    .fetch_all(&server.pool)
+    .await
+    .unwrap();
+    assert_eq!(held, ["next"]);
 }
 
 #[tokio::test]
@@ -253,7 +337,6 @@ async fn the_watch_retries_only_after_a_pause() {
 #[derive(Debug, Clone, Copy)]
 enum Skip {
     Unaired,
-    AiredOverAWeekAgo,
     WantedOnReleaseDay,
     AlreadyCached,
     ShowDismissed,
@@ -266,11 +349,6 @@ async fn arrange(server: &TestServer, skip: Skip, e: &[Uuid]) {
                        WHERE episode_id = $1";
     match skip {
         Skip::Unaired => aired_days_ago(server, e[1], -5).await,
-        Skip::AiredOverAWeekAgo => {
-            aired_days_ago(server, e[0], 30).await;
-            aired_days_ago(server, e[1], 8).await;
-            exec(server, watched_ago, e[0], 9).await;
-        }
         Skip::WantedOnReleaseDay => {
             aired_days_ago(server, e[1], 0).await;
             exec(
@@ -304,7 +382,6 @@ async fn the_watch_leaves_episodes_it_should_not_fetch() {
     with_kobload(&server).await;
     for skip in [
         Skip::Unaired,
-        Skip::AiredOverAWeekAgo,
         Skip::WantedOnReleaseDay,
         Skip::AlreadyCached,
         Skip::ShowDismissed,
@@ -315,15 +392,19 @@ async fn the_watch_leaves_episodes_it_should_not_fetch() {
             .await
             .unwrap();
         let episodes = caught_up(&server).await;
+        sqlx::query("TRUNCATE job_status")
+            .execute(&server.pool)
+            .await
+            .unwrap();
         arrange(&server, skip, &episodes).await;
         watch(&server).await;
         assert!(queued(&server).await.is_empty(), "{skip:?}");
     }
 }
 
-/// Kobload gets the release day; after that a wanted episode without a file streams.
+/// Kobload gets the release day; after that a stream is fetched for it as for any other.
 #[tokio::test]
-async fn a_wanted_episode_that_never_arrived_is_streamed() {
+async fn a_wanted_episode_that_never_arrived_is_offered_once_a_copy_is_here() {
     let server = TestServer::start_api_only().await;
     with_kobload(&server).await;
     let want = "UPDATE tv_episodes SET want_status = 'watching' WHERE id = $1 AND $2 = $2";
@@ -333,24 +414,14 @@ async fn a_wanted_episode_that_never_arrived_is_streamed() {
     watch(&server).await;
     assert_eq!(queued(&server).await[0]["episode_id"], json!(episodes[1]));
     assert!(up_next(&server).await.is_empty(), "nothing to play yet");
+    assert!(continue_episode(&server, episodes[1]).await.is_null());
     cached_release(&server, episodes[1], "whole", true).await;
     assert_eq!(up_next(&server).await, vec![episodes[1].to_string()]);
-
-    sqlx::query("TRUNCATE tv_shows, debrid_stream_sessions, debrid_cache_files CASCADE")
-        .execute(&server.pool)
-        .await
-        .unwrap();
-    let episodes = season_of(&server, 2).await;
-    aired_days_ago(&server, episodes[0], 40).await;
-    aired_days_ago(&server, episodes[1], 30).await;
-    watched_days_ago(&server, episodes[0], 1).await;
-    exec(&server, want, episodes[1], 0).await;
-    let expected = episodes[1].to_string();
-    assert_eq!(up_next(&server).await, vec![expected.clone()]);
     assert_eq!(
         continue_episode(&server, episodes[1]).await,
-        json!(expected)
+        json!(episodes[1].to_string())
     );
+    assert!(copy_on_disk(&server, episodes[1]).await);
 }
 
 async fn copy_on_disk(server: &TestServer, episode: Uuid) -> bool {

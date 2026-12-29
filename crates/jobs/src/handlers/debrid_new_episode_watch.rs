@@ -1,6 +1,6 @@
-//! Up Next holds back a debrid episode that came out after the viewer caught up until it is
-//! downloaded, so this keeps looking for a cached release of it, downloads it ahead, and tells
-//! the viewer once it is there however it got there.
+//! Up Next offers an episode without a library file only once it is downloaded, so this keeps
+//! looking for a cached release of the one each viewer is up to, downloads it ahead, keeps it
+//! until they get to it, and tells them of a new one once it is there however it got there.
 
 use async_trait::async_trait;
 use serde_json::{Value, json};
@@ -9,18 +9,13 @@ use uuid::Uuid;
 
 use kobbler_acquire::kobload::build_kobload_client;
 use kobbler_app::download_ahead;
-use kobbler_app::download_ahead::DOWNLOAD_AHEAD_JOB;
 use kobbler_app::state::AppState;
 use kobbler_app::stream_ready;
 use kobbler_db::queue::JobResult;
 use kobbler_db::queue::worker::JobHandler;
-use kobbler_db::repositories::dashboard::NEW_EPISODE_WAIT_DAYS;
-use kobbler_db::repositories::debrid_new_episodes;
+use kobbler_db::repositories::{debrid_cache_files, debrid_new_episodes};
 
 pub const NEW_EPISODE_WATCH_JOB: &str = "debrid_new_episode_watch";
-
-/// As long as Up Next keeps a show without a watch.
-const HOLD_DAYS: i64 = 14;
 
 pub struct DebridNewEpisodeWatchHandler {
     state: AppState,
@@ -49,12 +44,12 @@ impl JobHandler for DebridNewEpisodeWatchHandler {
         if build_kobload_client(&runtime).is_err() {
             return Ok(json!({ "skipped": "kobload not configured" }));
         }
-        let due = debrid_new_episodes::due(&state.pool, DOWNLOAD_AHEAD_JOB, NEW_EPISODE_WAIT_DAYS)
-            .await?;
-        for d in &due {
-            download_ahead::queue(state, d.user_id, d.episode_id, Some(HOLD_DAYS)).await;
-        }
+        let queued = download_ahead::fetch_awaited(state).await?;
+        let waiting = debrid_new_episodes::waiting_on_disk(&state.pool).await?;
+        let until =
+            time::OffsetDateTime::now_utc() + time::Duration::days(download_ahead::HOLD_DAYS);
+        debrid_cache_files::hold_episodes_until(&state.pool, &waiting, until).await?;
         stream_ready::announce_new_episodes(state).await;
-        Ok(json!({ "queued": due.len() }))
+        Ok(json!({ "queued": queued }))
     }
 }

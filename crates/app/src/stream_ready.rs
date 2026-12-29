@@ -8,13 +8,12 @@ use kobbler_acquire::notifications::in_app::{InAppNotification, notify_users, wh
 use kobbler_acquire::notifications::{notify_agents, resolve_entity};
 use kobbler_core::events::LibraryEvent;
 use kobbler_core::notification_types::{NotificationPayload, NotificationTrigger};
-use kobbler_db::repositories::dashboard::NEW_EPISODE_WAIT_DAYS;
 use kobbler_db::repositories::{Result, debrid_new_episodes, stream_ready_notices};
 
 use crate::state::AppState;
 
 pub async fn announce_new_episodes(state: &AppState) {
-    let ready = match debrid_new_episodes::unannounced(&state.pool, NEW_EPISODE_WAIT_DAYS).await {
+    let ready = match debrid_new_episodes::unannounced(&state.pool).await {
         Ok(ready) => ready,
         Err(e) => {
             warn!(error = %e, "could not look for new episodes to announce");

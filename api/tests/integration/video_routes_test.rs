@@ -1220,9 +1220,9 @@ async fn mark_watched(server: &TestServer, episode_id: &str) {
         .assert_ok();
 }
 
-/// A wanted episode has its release day to arrive as a file; after that it streams.
+/// A wanted episode is a download in flight, offered only once there is a copy to play.
 #[tokio::test]
-async fn test_continue_episode_skips_wanted_on_its_release_day() {
+async fn test_continue_episode_skips_aired_but_wanted() {
     let server = TestServer::start_api_only().await;
     let show_id = create_show(&server, "Wanted Show").await;
     let s1 = create_season(&server, &show_id, 1).await;
@@ -1230,8 +1230,8 @@ async fn test_continue_episode_skips_wanted_on_its_release_day() {
     let ep2 = create_episode(&server, &s1, 2, "Ep 2").await;
     let ep3 = create_episode(&server, &s1, 3, "Ep 3").await;
     set_episode_aired(&server, &ep1, 21).await;
-    set_episode_aired(&server, &ep2, 0).await;
-    set_episode_aired(&server, &ep3, 0).await;
+    set_episode_aired(&server, &ep2, 14).await;
+    set_episode_aired(&server, &ep3, 7).await;
     mark_episode_in_library(&server, &ep1, "/media/tv/Wanted Show/S01E01.mkv").await;
     set_episode_want_status(&server, &ep2, "wanted").await;
     set_episode_want_status(&server, &ep3, "downloading").await;
@@ -1250,10 +1250,6 @@ async fn test_continue_episode_skips_wanted_on_its_release_day() {
     let ce = get_continue_episode(&server, &show_id).await;
     assert_eq!(ce["episode_id"], ep3);
     assert_eq!(ce["episode_idx"], 2);
-
-    set_episode_aired(&server, &ep2, 1).await;
-    let ce = get_continue_episode(&server, &show_id).await;
-    assert_eq!(ce["episode_id"], ep2, "the file never came: {ce}");
 }
 
 /// The other half of the rule: a show being streamed rather than collected. Aired and
@@ -1283,10 +1279,9 @@ async fn test_continue_episode_offers_aired_unwanted_episodes() {
     assert_eq!(ce["episode_id"], ep2);
     assert_eq!(ce["episode_idx"], 1);
 
-    // Wanting ep2 long after it aired does not take the stream away.
     set_episode_want_status(&server, &ep2, "wanted").await;
     let ce = get_continue_episode(&server, &show_id).await;
-    assert_eq!(ce["episode_id"], ep2);
+    assert_eq!(ce["episode_id"], ep3, "past the wanted one: {ce}");
 }
 
 /// An episode with no broadcast date is not a stream candidate — "unwanted" on its own

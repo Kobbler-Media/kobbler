@@ -530,14 +530,16 @@ pub async fn get_show(
 
     let is_sport = response.content_category == "sport";
     let today = time::OffsetDateTime::now_utc().date();
-    let listed_later: Vec<Uuid> = response
+    let not_yet_out_or_wanted: Vec<Uuid> = response
         .seasons
         .iter()
         .flat_map(|season| &season.episodes)
-        .filter(|ep| !is_sport && ep.air_date.is_some_and(|d| d >= today))
+        .filter(|ep| {
+            !is_sport && (ep.want_status != "none" || ep.air_date.is_some_and(|d| d > today))
+        })
         .map(|ep| ep.id)
         .collect();
-    let on_disk = debrid_new_episodes::on_disk(&state.pool, &listed_later)
+    let on_disk = debrid_new_episodes::on_disk(&state.pool, &not_yet_out_or_wanted)
         .await
         .map_err(|e| AppError::Internal(format!("Failed to check debrid downloads: {e}")))?;
     response.continue_episode =
@@ -1724,6 +1726,10 @@ pub async fn update_watch_state(
         .await
         .map_err(|e| AppError::Internal(format!("Failed to update watch state: {e}")))?;
 
+    if body.watched == Some(true) {
+        kobbler_app::download_ahead::after_marking_watched(&state).await;
+    }
+
     // Re-index the parent TV show in search (episodes_watched changed)
     if let Ok(Some(show_id)) = sqlx::query_scalar!(
         r#"SELECT tsn.show_id FROM tv_episodes te JOIN tv_seasons tsn ON te.season_id = tsn.id WHERE te.id = $1"#,
@@ -1810,6 +1816,8 @@ pub async fn mark_earlier_episodes_watched(
     .await
     .map_err(|e| AppError::Internal(format!("Failed to bulk update watch states: {e}")))?;
 
+    kobbler_app::download_ahead::after_marking_watched(&state).await;
+
     let count = affected_episode_ids.len();
     kobbler_db::queue::enqueue_tv_show_index(&state.pool, state.nats.publisher(), season.show_id)
         .await;
@@ -1845,6 +1853,10 @@ pub async fn bulk_update_season_watch_state(
         tv_watch_states::bulk_mark_season_unwatched(&state.pool, id, user_id).await
     }
     .map_err(|e| AppError::Internal(format!("Failed to bulk update watch states: {e}")))?;
+
+    if body.watched {
+        kobbler_app::download_ahead::after_marking_watched(&state).await;
+    }
 
     let count = affected_episode_ids.len();
 
@@ -3593,9 +3605,8 @@ impl ContinueCandidate {
 /// instead, and only when it is newer than every watched one. Step 1 likewise passes over
 /// an event left half way once a newer one has been watched.
 ///
-/// Available is a local file, or an episode that has aired or is already downloaded from
-/// debrid, which the client offers as "Stream" rather than "Resume". A wanted one has its
-/// release day to arrive first.
+/// Available is a local file, an episode already downloaded from debrid, or one nobody has
+/// wanted that has aired; the client offers the last two as "Stream" rather than "Resume".
 fn compute_continue_episode(
     seasons: &[SeasonResponse],
     watch_states: &[tv_watch_states::TvWatchStateRow],
@@ -3611,10 +3622,8 @@ fn compute_continue_episode(
         .filter(|(_, season)| !season.is_special)
         .flat_map(|(si, season)| {
             season.episodes.iter().enumerate().map(move |(ei, ep)| {
-                let aired = ep.air_date.is_some_and(|d| {
-                    d <= today && (ep.want_status == "none" || (!is_sport && d < today))
-                });
-                let streamable = aired || on_disk.contains(&ep.id);
+                let streamable = on_disk.contains(&ep.id)
+                    || (ep.want_status == "none" && ep.air_date.is_some_and(|d| d <= today));
                 ContinueCandidate {
                     season_idx: si,
                     episode_idx: ei,
