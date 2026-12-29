@@ -1,4 +1,6 @@
 import { getDashboard } from '#lib/api/home.js';
+import { getMovieGenres } from '#lib/api/movies.js';
+import { getTvShowGenres, type GenreCount } from '#lib/api/tv.js';
 import type {
 	DashboardResponse,
 	ReadNextItem,
@@ -13,17 +15,19 @@ import { dayTag, joinMeta } from '#lib/media/format.js';
 import type { Tile } from '#lib/media/tile.js';
 import { auth } from '#lib/state/auth.svelte.js';
 import { recentList } from '#lib/library/recent.js';
-import { route } from '#lib/shell/link.js';
+import { link, route } from '#lib/shell/link.js';
 
 export interface RailRow {
-	key: 'next' | 'recent';
+	key: 'next' | 'recent' | 'genres';
 	title: string;
-	shape: 'wide' | 'poster';
+	shape: 'wide' | 'poster' | 'genre';
 	tiles: Tile[];
 	seeAll?: string;
 }
 
 export type RailKind = 'movies' | 'tv' | 'books' | 'audiobooks' | 'sports';
+
+const GENRES = { key: 'genres', title: 'Genres', shape: 'genre' } as const;
 
 /** The rows a section can show, in order; the space for them is held while they load. */
 export const RAILS: Record<RailKind, Omit<RailRow, 'tiles'>[]> = {
@@ -34,7 +38,8 @@ export const RAILS: Record<RailKind, Omit<RailRow, 'tiles'>[]> = {
 			title: 'Recently added',
 			shape: 'poster',
 			seeAll: recentList.movies()
-		}
+		},
+		GENRES
 	],
 	tv: [
 		{ key: 'next', title: 'Up next', shape: 'wide' },
@@ -43,7 +48,8 @@ export const RAILS: Record<RailKind, Omit<RailRow, 'tiles'>[]> = {
 			title: 'Recently added',
 			shape: 'poster',
 			seeAll: recentList.tv()
-		}
+		},
+		GENRES
 	],
 	books: [
 		{ key: 'next', title: 'Continue reading', shape: 'poster' },
@@ -139,12 +145,27 @@ export async function readingProgress(
 	return new Map(rows.map((r) => [r.media_id, r.progress_percent ?? 0]));
 }
 
+/** The counts are of titles with files, so that is the list each one opens. */
+export function genreTiles(kind: 'movies' | 'tv', genres: GenreCount[]): Tile[] {
+	const [path, one, many] =
+		kind === 'movies'
+			? (['/movies', 'movie', 'movies'] as const)
+			: (['/tv', 'show', 'shows'] as const);
+	return genres.map((g) => ({
+		key: g.name,
+		href: link(path, { filter: 'library', genre: g.name }),
+		title: g.name,
+		meta: `${g.count.toLocaleString('en-GB')} ${g.count === 1 ? one : many}`,
+		backdrop: g.backdrop_url
+	}));
+}
+
 export function railTiles(
 	kind: RailKind,
 	dash: DashboardResponse,
 	watchNext: WatchNextItem[],
 	now = new Date()
-): Record<RailRow['key'], Tile[]> {
+): Record<'next' | 'recent', Tile[]> {
 	if (kind === 'books' || kind === 'audiobooks') {
 		const type = kind === 'books' ? 'book' : 'audiobook';
 		const recent = kind === 'books' ? dash.recent_ebooks : dash.recent_audiobooks;
@@ -162,23 +183,41 @@ export function railTiles(
 	};
 }
 
-const FRESH_MS = 30_000;
-let dash: { who?: string; at: number; data: Promise<DashboardResponse> } | null = null;
-
-function dashboard(): Promise<DashboardResponse> {
-	const who = auth.me?.email;
-	if (dash && dash.who === who && Date.now() - dash.at < FRESH_MS) return dash.data;
-	const data = getDashboard();
-	const mine = (dash = { who, at: Date.now(), data });
-	data.catch(() => dash === mine && (dash = null));
-	return data;
+/** Asks again only once the last answer is `ms` old, was for someone else, or failed. */
+function held<T>(ms: number, load: () => Promise<T>): () => Promise<T> {
+	let last: { who?: string; at: number; data: Promise<T> } | null = null;
+	return () => {
+		const who = auth.me?.email;
+		if (last && last.who === who && Date.now() - last.at < ms) return last.data;
+		const data = load();
+		const mine = (last = { who, at: Date.now(), data });
+		data.catch(() => last === mine && (last = null));
+		return data;
+	};
 }
+
+const dashboard = held(30_000, getDashboard);
+// The server picks each genre's art at random; held, it doesn't change with every library update.
+const GENRES_MS = 10 * 60_000;
+const genres = { movies: held(GENRES_MS, getMovieGenres), tv: held(GENRES_MS, getTvShowGenres) };
 
 /** A row that can't load is left out; the list under it doesn't depend on it. */
 export async function loadRails(kind: RailKind): Promise<RailRow[]> {
 	const watches = kind in WATCH_TYPE;
-	const [d] = await Promise.all([dashboard(), watches ? home.open().catch(() => {}) : null]);
-	const tiles = railTiles(kind, d, watches ? (home.discover?.watch_next ?? []) : []);
+	const [d, byGenre] = await Promise.all([
+		dashboard(),
+		kind === 'movies' || kind === 'tv'
+			? genres[kind]().then(
+					(g) => genreTiles(kind, g),
+					() => []
+				)
+			: [],
+		watches ? home.open().catch(() => {}) : null
+	]);
+	const tiles = {
+		...railTiles(kind, d, watches ? (home.discover?.watch_next ?? []) : []),
+		genres: byGenre
+	};
 	return RAILS[kind].map((r) => ({ ...r, tiles: tiles[r.key] })).filter((r) => r.tiles.length);
 }
 

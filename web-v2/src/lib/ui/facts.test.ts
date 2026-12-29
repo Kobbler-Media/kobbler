@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { facts, longDate } from './facts.js';
+import { factParts, facts, longDate, type FactLine } from './facts.js';
 
 describe('facts', () => {
 	it('leaves out what has no value', () => {
@@ -11,6 +11,22 @@ describe('facts', () => {
 			{ label: 'With', value: [link] }
 		]);
 	});
+});
+
+describe('factParts', () => {
+	const link = { text: 'Drama', href: '/movies?genre=Drama' };
+	it.each([
+		['2016 · PG', ['2016 · PG']],
+		['', []],
+		[undefined, []],
+		[
+			['2016', [link], '4K'],
+			['2016', [link], '4K']
+		],
+		[['', [], null, undefined, false], []]
+	] as [FactLine | undefined, unknown][])('%j', (line, want) =>
+		expect(factParts(line)).toEqual(want)
+	);
 });
 
 describe('longDate', () => {

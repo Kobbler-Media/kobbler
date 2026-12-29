@@ -12,10 +12,12 @@
 	import { ManageCard, Confirm, StatusPill, toasts } from '@koblibs/ui';
 	import ReleaseDialog from '#lib/acquire/ReleaseDialog.svelte';
 	import { route } from '#lib/shell/link.js';
+	import RejectDownload from '#lib/media/RejectDownload.svelte';
+	import ReplaceFile from '#lib/media/ReplaceFile.svelte';
+	import SubtitleDialog from '#lib/media/SubtitleDialog.svelte';
 	import SubtitleTracks from '#lib/media/SubtitleTracks.svelte';
 	import { isActivelyWanted, statusPill } from '#lib/media/status.js';
 	import MoveFileDialog from './MoveFileDialog.svelte';
-	import SubtitleDialog from './SubtitleDialog.svelte';
 	import type { ShowKind } from './kind.js';
 	import { releaseQuery } from './files.js';
 	import FileCopy from '#lib/media/FileCopy.svelte';
@@ -191,7 +193,9 @@
 		onClose={() => (releases = false)}
 	/>
 {/if}
-{#if subs}<SubtitleDialog episodeId={e.id} {files} onClose={() => (subs = false)} />{/if}
+{#if subs}
+	<SubtitleDialog kind="episode" id={e.id} {files} onClose={() => (subs = false)} />
+{/if}
 {#if moving}<MoveFileDialog
 		{kind}
 		episode={e}
@@ -214,34 +218,19 @@
 	/>
 {/if}
 {#if replacing}
-	{const f = $derived(replacing)}
-	<Confirm
-		title="Replace this file?"
-		message="The file is deleted, this release is remembered as bad, and kobbler searches for a different one."
-		confirmLabel="Replace file"
-		onCancel={() => (replacing = null)}
-		onConfirm={async () => {
-			await api.replaceFile('tv_episode', e.id, f.id);
-			replacing = null;
-			toasts.show('File removed. Searching for a replacement.');
-			await invalidateAll();
-		}}
+	<ReplaceFile
+		mediaType="tv_episode"
+		entityId={e.id}
+		fileId={replacing.id}
+		onClose={() => (replacing = null)}
 	/>
 {/if}
 {#if confirmReject}
-	<Confirm
-		title="Reject this download?"
-		message="The release is remembered as bad so it isn't grabbed again. Then pick another release."
-		confirmLabel="Reject"
-		danger={false}
-		onCancel={() => (confirmReject = false)}
-		onConfirm={async () => {
-			await api.rejectDownload('tv_episode', e.id);
-			confirmReject = false;
-			toasts.show('Download rejected');
-			releases = true;
-			await invalidateAll();
-		}}
+	<RejectDownload
+		mediaType="tv_episode"
+		entityId={e.id}
+		onClose={() => (confirmReject = false)}
+		onRejected={() => (releases = true)}
 	/>
 {/if}
 {#if confirmDelete}

@@ -5,7 +5,7 @@ import type {
 	RecentTvEntry,
 	WatchNextItem
 } from '#lib/api/types.js';
-import { continueTile, inProgress, railTiles } from './rails.js';
+import { continueTile, genreTiles, inProgress, railTiles } from './rails.js';
 
 const read = (id: string, type: 'book' | 'audiobook', progress_percent: number | null) =>
 	({
@@ -65,6 +65,18 @@ describe('continueTile', () => {
 
 	it.each(['books', 'audiobooks'] as const)('opens in %s', (kind) => {
 		expect(continueTile(read('a', 'book', 1), kind).href).toContain(`/${kind}/a`);
+	});
+});
+
+describe('genreTiles', () => {
+	it.each([
+		['movies', 1, '1 movie', '/movies?filter=library&genre=Drama'],
+		['movies', 1200, '1,200 movies', '/movies?filter=library&genre=Drama'],
+		['tv', 2, '2 shows', '/tv?filter=library&genre=Drama']
+	] as const)('%s with %i', (kind, count, meta, href) => {
+		const [tile] = genreTiles(kind, [{ name: 'Drama', count, backdrop_url: '/art' }]);
+		expect(tile).toMatchObject({ key: 'Drama', title: 'Drama', meta, backdrop: '/art' });
+		expect(tile.href).toContain(href);
 	});
 });
 

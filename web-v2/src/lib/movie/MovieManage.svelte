@@ -7,6 +7,10 @@
 	import { StatusPill, Confirm, toasts, ManageCard } from '@koblibs/ui';
 	import ReleaseDialog from '#lib/acquire/ReleaseDialog.svelte';
 	import { auth } from '#lib/state/auth.svelte.js';
+	import DownloadSettings from '#lib/media/DownloadSettings.svelte';
+	import RejectDownload from '#lib/media/RejectDownload.svelte';
+	import ReplaceFile from '#lib/media/ReplaceFile.svelte';
+	import SubtitleDialog from '#lib/media/SubtitleDialog.svelte';
 	import SubtitleTracks from '#lib/media/SubtitleTracks.svelte';
 	import MoveToTitle from '#lib/library/MoveToTitle.svelte';
 	import MovieMatchDialog from './MovieMatchDialog.svelte';
@@ -24,6 +28,9 @@
 	let moving = $state<MovieFile | null>(null);
 	const hasTmdb = $derived(typeof movie.identifiers?.tmdb_id === 'string');
 	let deleting = $state<MovieFile | null>(null);
+	let replacing = $state<MovieFile | null>(null);
+	let rejecting = $state(false);
+	let subs = $state(false);
 	let busy = $state('');
 	const pill = $derived(statusPill(movie.is_in_library, movie.want_status));
 	const wanted = $derived(isActivelyWanted(movie.want_status));
@@ -82,6 +89,11 @@
 			<button class="btn btn-quiet btn-sm" onclick={() => (releases = true)}>
 				Search releases
 			</button>
+			{#if files.length}
+				<button class="btn btn-quiet btn-sm" disabled={!!busy} onclick={() => (rejecting = true)}>
+					Reject this download…
+				</button>
+			{/if}
 		</div>
 	</ManageCard>
 
@@ -95,18 +107,22 @@
 						<FileCopy file={f} />
 						<span class="btns">
 							<button class="btn btn-quiet btn-sm" onclick={() => (moving = f)}>Move…</button>
-							{#if auth.isAdmin}<button
-									class="btn btn-quiet btn-sm danger-text"
-									onclick={() => (deleting = f)}
-								>
+							{#if auth.isAdmin}
+								<button class="btn btn-quiet btn-sm" onclick={() => (replacing = f)}>
+									Replace…
+								</button>
+								<button class="btn btn-quiet btn-sm danger-text" onclick={() => (deleting = f)}>
 									Delete…
-								</button>{/if}
+								</button>
+							{/if}
 						</span>
 					</li>
 				{/each}
 			</ul>
 		{/if}
 	</ManageCard>
+
+	<DownloadSettings kind="movie" title={movie} save={(c) => api.updateMovie(movie.id, c)} />
 
 	<ManageCard title="Analysis">
 		<p class="muted small">
@@ -154,6 +170,9 @@
 	{#if files.length}
 		<ManageCard title="Subtitles">
 			{#await tracks then t}<SubtitleTracks tracks={t} />{/await}
+			<div class="btns">
+				<button class="btn btn-quiet btn-sm" onclick={() => (subs = true)}>Find subtitles…</button>
+			</div>
 		</ManageCard>
 	{/if}
 
@@ -244,11 +263,34 @@
 	/>
 {/if}
 
+{#if replacing}
+	<ReplaceFile
+		mediaType="movie"
+		entityId={movie.id}
+		fileId={replacing.id}
+		onClose={() => (replacing = null)}
+	/>
+{/if}
+
+{#if rejecting}
+	<RejectDownload
+		mediaType="movie"
+		entityId={movie.id}
+		onClose={() => (rejecting = false)}
+		onRejected={() => (releases = true)}
+	/>
+{/if}
+
+{#if subs}
+	<SubtitleDialog kind="movie" id={movie.id} {files} onClose={() => (subs = false)} />
+{/if}
+
 <style>
 	.grid {
 		display: grid;
 		grid-template-columns: repeat(auto-fill, minmax(min(100%, 380px), 1fr));
 		gap: 16px;
+		align-items: start;
 	}
 	.row {
 		display: flex;

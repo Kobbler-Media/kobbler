@@ -2,6 +2,8 @@
 	import type { Snippet } from 'svelte';
 	import ChevronLeft from '@lucide/svelte/icons/chevron-left';
 	import Art from './Art.svelte';
+	import FactLine from './FactLine.svelte';
+	import { factParts, type FactLine as Facts } from './facts.js';
 	import { tintOf } from '#lib/media/tint.js';
 	import { shell } from '#lib/state/shell.svelte.js';
 	import { backClick } from '#lib/shell/trail.js';
@@ -29,7 +31,7 @@
 		/** What this page is about within the title: the episode, under the show's name. */
 		heading?: string;
 		back?: { label: string; href: string };
-		facts?: string;
+		facts?: Facts;
 		pills?: Snippet;
 		rating?: Snippet;
 		/** For a page with only your own rating, which shouldn't lead the facts. */
@@ -40,15 +42,18 @@
 		tint?: string;
 	} = $props();
 
+	const hasFacts = $derived(factParts(facts).length > 0);
 	let failedLogo = $state<string>();
 
 	$effect(() => shell.showBack(back ?? null));
 	let expanded = $state(false);
 </script>
 
+{#snippet line()}{#if facts}<FactLine {facts} />{/if}{/snippet}
 {#snippet sep()}<span class="sep" aria-hidden="true">·</span>{/snippet}
 
-<section class="hero" style:--tint={tint ?? 'var(--bg)'}>
+<!-- Always dark, as tints and most logos are made for it; in the light theme it ends at an edge. -->
+<section class="hero" data-theme="dark" style:--tint={tint ?? 'var(--bg)'}>
 	<div class="art wide">
 		<Art
 			src={backdrop ?? poster}
@@ -82,9 +87,9 @@
 			<h1 class="title">{title}</h1>
 		{/if}
 		{#if heading}<p class="heading">{heading}</p>{/if}
-		{#if facts || rating}<p class="facts">
-				{#if ratingLast}{facts}{#if facts && rating}{@render sep()}{/if}{@render rating?.()}{:else}
-					{@render rating?.()}{#if facts && rating}{@render sep()}{/if}{facts}{/if}
+		{#if hasFacts || rating}<p class="facts">
+				{#if ratingLast}{@render line()}{#if hasFacts && rating}{@render sep()}{/if}{@render rating?.()}{:else}
+					{@render rating?.()}{#if hasFacts && rating}{@render sep()}{/if}{@render line()}{/if}
 			</p>{/if}
 		{#if pills}<div class="pills">{@render pills()}</div>{/if}
 		{#if overview}
@@ -113,6 +118,7 @@
 		align-items: flex-end;
 		padding: calc(var(--topbar-h) + 56px) var(--gutter) 28px;
 		background: var(--tint);
+		color: var(--text-hi);
 		transition: background 0.6s var(--ease);
 		isolation: isolate;
 	}
@@ -163,6 +169,9 @@
 		z-index: -3;
 		pointer-events: none;
 		background: linear-gradient(to bottom, var(--hero-foot), var(--bg));
+	}
+	:global(html[data-theme='light']) .hero::after {
+		display: none;
 	}
 	.back {
 		position: absolute;

@@ -2,15 +2,21 @@
 	import { Modal, toasts, errorText } from '@koblibs/ui';
 	import { invalidateAll } from '$app/navigation';
 	import * as api from '#lib/api/index.js';
-	import type { SubtitleSearchResult, TvEpisodeFile } from '#lib/api/types.js';
-	import { joinMeta } from '#lib/media/format.js';
-	import { list } from '#lib/media/fields.js';
+	import type { SubtitleSearchResult } from '#lib/api/types.js';
+	import { list } from './fields.js';
+	import { languageName, rankSubtitles, subtitleMeta } from './subtitles.js';
 
 	let {
-		episodeId,
+		kind,
+		id,
 		files,
 		onClose
-	}: { episodeId: string; files: TvEpisodeFile[]; onClose: () => void } = $props();
+	}: {
+		kind: 'movie' | 'episode';
+		id: string;
+		files: { id: string }[];
+		onClose: () => void;
+	} = $props();
 
 	let langs = $state('en');
 	let forcedOnly = $state(false);
@@ -30,10 +36,9 @@
 		busy = true;
 		error = '';
 		try {
-			results = await api.searchEpisodeSubtitles(episodeId, {
-				languages: list(langs),
-				forced_only: forcedOnly
-			});
+			const languages = list(langs);
+			const find = kind === 'movie' ? api.searchMovieSubtitles : api.searchEpisodeSubtitles;
+			results = rankSubtitles(await find(id, { languages, forced_only: forcedOnly }), languages);
 		} catch (err) {
 			results = [];
 			error = errorText(err, 'Search failed');
@@ -49,12 +54,12 @@
 			await api.downloadSubtitle({
 				provider: r.provider,
 				subtitle_id: r.id,
-				episode_file_id: fileId,
+				[kind === 'movie' ? 'movie_file_id' : 'episode_file_id']: fileId,
 				language: r.language,
 				is_forced: r.is_forced,
 				is_hearing_impaired: r.is_hearing_impaired
 			});
-			toasts.show(`Added ${r.language} subtitles`);
+			toasts.show(`Added ${languageName(r.language)} subtitles`);
 			await invalidateAll();
 		} catch (err) {
 			toasts.error('Could not download those subtitles', err);
@@ -88,16 +93,8 @@
 		{#each results as r (r.provider + r.id)}
 			<li>
 				<div>
-					<strong>{r.language}</strong>
-					<span class="muted small">
-						{joinMeta(
-							r.format?.toUpperCase(),
-							r.provider,
-							r.is_forced && 'forced',
-							r.is_hearing_impaired && 'SDH',
-							r.download_count ? `${r.download_count} downloads` : null
-						)}
-					</span>
+					<strong>{languageName(r.language)}</strong>
+					<span class="muted small">{subtitleMeta(r)}</span>
 				</div>
 				<button class="btn btn-quiet btn-sm" disabled={!!getting} onclick={() => get(r)}>
 					{getting === r.provider + r.id ? 'Adding…' : 'Add'}

@@ -1,6 +1,6 @@
 <script lang="ts">
 	import * as api from '#lib/api/index.js';
-	import type { KobloadQualityProfile, MediaRoot, TvShow } from '#lib/api/index.js';
+	import type { TvShow } from '#lib/api/index.js';
 	import { ManageCard, Confirm, toasts } from '@koblibs/ui';
 	import { auth } from '#lib/state/auth.svelte.js';
 	import { invalidateAll } from '$app/navigation';
@@ -12,7 +12,7 @@
 	import ReleaseSearchCard from '#lib/sports/ReleaseSearchCard.svelte';
 	import { unwantMessage } from './episodes.js';
 	import { autoWant, seasonAutoWant, type ShowKind } from './kind.js';
-	import { list } from '#lib/media/fields.js';
+	import DownloadSettings from '#lib/media/DownloadSettings.svelte';
 	import { act } from './act.js';
 
 	let { show, kind }: { show: TvShow; kind: ShowKind } = $props();
@@ -25,26 +25,12 @@
 	let editing = $state<'' | 'details' | 'people' | 'sources'>('');
 	let matching = $state(false);
 	let confirmUnwant = $state(false);
-	let profiles = $state<KobloadQualityProfile[] | null>(null);
-	let roots = $state<MediaRoot[] | null>(null);
-	let langs = $derived(show.preferred_languages?.join(', ') ?? '');
 
 	const seasons = $derived(kind.seasons(show.seasons));
 	const missing = $derived(
 		seasons.flatMap((s) => s.episodes ?? []).filter((e) => !e.is_in_library).length
 	);
 	const matched = $derived(['string', 'number'].includes(typeof show.identifiers?.[kind.source]));
-
-	$effect(() => {
-		api
-			.getKobloadQualityProfiles()
-			.then((p) => (profiles = p.filter((x) => x.media_kind === 'tv')))
-			.catch(() => (profiles = null));
-		api
-			.listMediaRoots()
-			.then((r) => (roots = r.filter((x) => x.media_type === kind.id)))
-			.catch(() => (roots = null));
-	});
 
 	async function run<T>(
 		key: string,
@@ -122,71 +108,7 @@
 		</div>
 	</ManageCard>
 
-	<ManageCard title="Downloads">
-		{#if profiles}
-			<label class="row">
-				<span>Quality profile</span>
-				<select
-					class="select narrow"
-					value={show.quality_profile_id ?? ''}
-					disabled={!!busy}
-					onchange={(e) =>
-						run(
-							'qp',
-							() =>
-								api.updateTvShow(show.id, { quality_profile_id: e.currentTarget.value || null }),
-							'Quality profile saved',
-							'Could not save the quality profile'
-						)}
-				>
-					<option value="">Default</option>
-					{#each profiles as p (p.id)}<option value={p.id}>{p.name}</option>{/each}
-				</select>
-			</label>
-		{/if}
-		{#if roots && roots.length > 1}
-			<label class="row">
-				<span>Library folder</span>
-				<select
-					class="select narrow"
-					value={show.media_root_id ?? ''}
-					disabled={!!busy}
-					onchange={(e) =>
-						run(
-							'root',
-							() => api.updateTvShow(show.id, { media_root_id: e.currentTarget.value || null }),
-							'Library folder saved',
-							'Could not save the library folder'
-						)}
-				>
-					<option value="">Default</option>
-					{#each roots as r (r.id)}<option value={r.id}>{r.name}</option>{/each}
-				</select>
-			</label>
-		{/if}
-		<form
-			class="row"
-			onsubmit={(e) => {
-				e.preventDefault();
-				const l = list(langs);
-				void run(
-					'langs',
-					() => api.updateTvShow(show.id, { preferred_languages: l.length ? l : null }),
-					'Preferred languages saved',
-					'Could not save languages'
-				);
-			}}
-		>
-			<label class="grow">
-				<span class="muted small">Preferred audio languages</span><input
-					class="input"
-					bind:value={langs}
-					placeholder="en, ja"
-				/>
-			</label>
-			<button class="btn btn-quiet btn-sm" disabled={!!busy}>Save</button>
-		</form>
-	</ManageCard>
+	<DownloadSettings kind={kind.id} title={show} save={(c) => api.updateTvShow(show.id, c)} />
 
 	<ManageCard title="Seasons">
 		<ul class="seasons">
@@ -389,12 +311,6 @@
 		justify-content: space-between;
 		gap: 12px;
 		min-height: var(--hit);
-	}
-	.grow {
-		flex: 1;
-		display: flex;
-		flex-direction: column;
-		gap: 6px;
 	}
 	.narrow {
 		width: auto;

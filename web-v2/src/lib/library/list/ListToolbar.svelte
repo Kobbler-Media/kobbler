@@ -189,6 +189,17 @@
 		</div>
 	{/if}
 	{#if phone.current}
+		{#if view.genre}
+			<button
+				type="button"
+				class="chip genre"
+				aria-label="Stop showing only {view.genre}"
+				onclick={() => onchange({ ...view, genre: '' })}
+			>
+				<span>{view.genre}</span>
+				<X size={15} aria-hidden="true" />
+			</button>
+		{/if}
 		{#if filters.length < 2}<span class="count">{counted}</span>{/if}
 		<span class="grow"></span>
 		{#if adjustable}<button
@@ -272,6 +283,18 @@
 	.chip[aria-checked='true'] {
 		background: var(--text-hi);
 		color: var(--bg);
+	}
+	.genre {
+		display: inline-flex;
+		align-items: center;
+		gap: 4px;
+		max-width: 38vw;
+		padding-right: 10px;
+		color: var(--action);
+	}
+	.genre span {
+		overflow: hidden;
+		text-overflow: ellipsis;
 	}
 	.bar .field span {
 		position: absolute;

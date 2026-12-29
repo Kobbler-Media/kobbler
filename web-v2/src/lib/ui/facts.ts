@@ -8,6 +8,13 @@ export interface Fact {
 	value: string | FactLink[];
 }
 
+/** One line of facts, some of which may lead somewhere. */
+export type FactLine = string | (string | FactLink[] | null | undefined | false)[];
+
+export function factParts(line: FactLine | undefined): (string | FactLink[])[] {
+	return [line].flat(1).filter((p) => !!p && p.length > 0) as (string | FactLink[])[];
+}
+
 /** The facts worth a row: nothing without a value gets a label. */
 export function facts(
 	...rows: [label: string, value: string | FactLink[] | null | undefined | false][]

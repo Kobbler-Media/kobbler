@@ -3,9 +3,12 @@
 	import { prefersReducedMotion } from 'svelte/motion';
 	import Play from '@lucide/svelte/icons/play';
 	import type { Tile } from '#lib/media/tile.js';
+	import { theme } from '#lib/state/theme.svelte.js';
 
 	let { tile }: { tile: Tile } = $props();
 	let failedLogo = $state<string>();
+	// Logos are drawn for dark art, and most are white.
+	const logo = $derived(theme.shown === 'dark' && failedLogo !== tile.logo ? tile.logo : null);
 	const ms = (n: number) => (prefersReducedMotion.current ? 0 : n);
 </script>
 
@@ -18,10 +21,10 @@
 			out:fade={{ duration: ms(160) }}
 		>
 			{#if tile.spot?.eyebrow}<p class="eyebrow">{tile.spot.eyebrow}</p>{/if}
-			{#if tile.logo && failedLogo !== tile.logo}
+			{#if logo}
 				<img
 					class="logo"
-					src={tile.logo}
+					src={logo}
 					alt=""
 					fetchpriority="high"
 					onerror={() => (failedLogo = tile.logo ?? undefined)}

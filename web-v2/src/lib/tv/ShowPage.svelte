@@ -10,6 +10,7 @@
 	import { Confirm, toasts } from '@koblibs/ui';
 	import FactGrid from '#lib/ui/FactGrid.svelte';
 	import { facts, longDate } from '#lib/ui/facts.js';
+	import { genreLinks } from '#lib/media/genres.js';
 	import MoreMenu from '#lib/ui/MoreMenu.svelte';
 	import PeopleRail from '#lib/ui/PeopleRail.svelte';
 	import Stars from '#lib/ui/Stars.svelte';
@@ -129,6 +130,10 @@
 			toasts.error('Could not save your rating', e);
 		}
 	}
+
+	// A league keeps its country here, which the sports list can't be narrowed by.
+	const genres = (names: string[] | null | undefined) =>
+		kind.id === 'tv' ? genreLinks('/tv', names) : names?.join(', ');
 </script>
 
 <svelte:head><title>{s.title} · kobbler</title></svelte:head>
@@ -140,13 +145,15 @@
 		poster: s.poster_url,
 		logo: s.logo_url,
 		back: { label: kind.section, href: kind.listHref() },
-		facts: joinMeta(
-			yearSpan(s),
-			nextAiring ? `Next ${kind.episode} ${nextAiring}` : status,
-			s.content_rating,
-			s.network,
-			s.genres?.slice(0, 3).join(', ')
-		),
+		facts: [
+			joinMeta(
+				yearSpan(s),
+				nextAiring ? `Next ${kind.episode} ${nextAiring}` : status,
+				s.content_rating,
+				s.network
+			),
+			genres(s.genres?.slice(0, 3))
+		],
 		overview: s.description,
 		progress: next?.progress
 	}}
@@ -259,7 +266,7 @@
 						)
 					],
 					[kind.id === 'tv' ? 'Episode length' : 'Event length', formatRuntime(s.runtime)],
-					[kind.genres, s.genres?.join(', ')],
+					[kind.genres, genres(s.genres)],
 					['Original title', s.original_title !== s.title && s.original_title]
 				)}
 			/>

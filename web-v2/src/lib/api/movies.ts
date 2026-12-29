@@ -16,6 +16,7 @@ import type {
 	SkipSegmentEdit
 } from './types.js';
 import { playbackClient } from './playback-identity.js';
+import type { GenreCount } from './tv.js';
 
 export async function deleteMovieFile(movieId: string, fileId: string): Promise<void> {
 	await request(`/api/v1/admin/movies/${movieId}/files/${fileId}`, {
@@ -100,10 +101,8 @@ export async function createMovie(data: {
 	});
 }
 
-export async function getMovieGenres(): Promise<{ name: string; count: number }[]> {
-	return (
-		await request<{ genres: { name: string; count: number }[] }>('/api/v1/admin/movies/genres')
-	).genres;
+export async function getMovieGenres(): Promise<GenreCount[]> {
+	return (await request<{ genres: GenreCount[] }>('/api/v1/admin/movies/genres')).genres;
 }
 
 export async function updateMovie(id: string, data: Record<string, unknown>): Promise<void> {

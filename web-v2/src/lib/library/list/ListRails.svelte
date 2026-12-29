@@ -6,7 +6,7 @@
 	import WideCard from '#lib/ui/WideCard.svelte';
 	import { loadRails, noteRows, rowsToExpect, type RailKind, type RailRow } from './rails.js';
 
-	/** Up next and Recently added for one section. Their space is held while they load, so the grid
+	/** Up next, Recently added and the genres of one section. Their space is held while they load, so the grid
 	 *  below doesn't move when they arrive. */
 	let {
 		kind,
@@ -43,22 +43,26 @@
 	<div class={['rails', { beside }]}>
 		{#if rows}
 			{#each rows as row (row.key)}
-				<Rail title={row.title}>
-					{#each row.tiles as tile (tile.key)}
-						{#if row.shape === 'wide'}<WideCard {tile} />{:else}<PosterCard
-								{tile}
-								{covers}
-								badge="none"
-							/>{/if}
-					{/each}
-					{#if row.seeAll}<EndTile href={row.seeAll} />{/if}
-				</Rail>
+				<div class={row.shape}>
+					<Rail title={row.title}>
+						{#each row.tiles as tile (tile.key)}
+							{#if row.shape !== 'poster'}<WideCard {tile} />{:else}<PosterCard
+									{tile}
+									{covers}
+									badge="none"
+								/>{/if}
+						{/each}
+						{#if row.seeAll}<EndTile href={row.seeAll} />{/if}
+					</Rail>
+				</div>
 			{/each}
 		{:else}
 			{#each expected as row (row.key)}
-				<Rail title={row.title}>
-					{#each { length: 12 } as _, i (i)}<span class="ghost {row.shape}"></span>{/each}
-				</Rail>
+				<div class={row.shape}>
+					<Rail title={row.title}>
+						{#each { length: 12 } as _, i (i)}<span class="ghost"></span>{/each}
+					</Rail>
+				</div>
 			{/each}
 		{/if}
 	</div>
@@ -80,12 +84,20 @@
 		flex: none;
 		background: var(--elev1);
 	}
-	.ghost.poster {
+	.genre {
+		--wide-w: clamp(150px, 11vw, 230px);
+	}
+	/* A card this short has its name over the middle of the art, above where the usual fade darkens. */
+	.genre :global(.scrim) {
+		background: rgba(10, 8, 6, 0.55);
+	}
+	.poster .ghost {
 		width: var(--poster-min);
 		aspect-ratio: 2 / 3;
 		border-radius: var(--r2);
 	}
-	.ghost.wide {
+	.wide .ghost,
+	.genre .ghost {
 		width: var(--wide-w);
 		aspect-ratio: 16 / 9;
 		border-radius: 12px;

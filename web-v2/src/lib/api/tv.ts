@@ -456,14 +456,14 @@ export async function getTvShowAvailableLetters(filters: ShowListFilters = {}): 
 	return resp.letters;
 }
 
-export interface TvGenreCount {
+export interface GenreCount {
 	name: string;
 	count: number;
 	backdrop_url: string | null;
 }
 
-export async function getTvShowGenres(): Promise<TvGenreCount[]> {
-	const resp = await request<{ genres: TvGenreCount[] }>('/api/v1/admin/tv/shows/genres');
+export async function getTvShowGenres(): Promise<GenreCount[]> {
+	const resp = await request<{ genres: GenreCount[] }>('/api/v1/admin/tv/shows/genres');
 	return resp.genres;
 }
 

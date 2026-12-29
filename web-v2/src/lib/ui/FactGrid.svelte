@@ -1,4 +1,5 @@
 <script lang="ts">
+	import FactLinks from './FactLinks.svelte';
 	import type { Fact } from './facts.js';
 
 	/** A title's facts, with its full text beside them when the hero had to cut it short. */
@@ -14,8 +15,7 @@
 				<div>
 					<dt>{f.label}</dt>
 					<dd>
-						{#if typeof f.value === 'string'}{f.value}{:else}{#each f.value as l, i (l.href + i)}{#if i},
-								{/if}<a href={l.href}>{l.text}</a>{/each}{/if}
+						{#if typeof f.value === 'string'}{f.value}{:else}<FactLinks links={f.value} />{/if}
 					</dd>
 				</div>
 			{/each}
@@ -43,9 +43,6 @@
 	dd {
 		margin: 2px 0 0;
 		overflow-wrap: anywhere;
-	}
-	dd a:hover {
-		color: var(--action);
 	}
 	@media (min-width: 1000px) {
 		.long {
