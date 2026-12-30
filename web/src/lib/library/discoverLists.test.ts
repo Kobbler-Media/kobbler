@@ -5,15 +5,15 @@ vi.mock('$app/paths', () => ({
 		id.replace(/\[(\w+)\]/g, (_, k) => params[k])
 }));
 
-const { newReleases, releaseParams } = await import('./newReleases.js');
+const { discoverList, listParams } = await import('./discoverLists.js');
 const { readState } = await import('./list/query.js');
 
 const services = [{ id: 8, name: 'Netflix' }];
 const both = new Set(['movies', 'tv']);
 const set = (o: object) => Object.fromEntries(Object.entries(o).filter(([, v]) => v !== undefined));
 
-describe('releaseParams', () => {
-	const { spec } = newReleases({ genres: [], services }, both);
+describe('listParams', () => {
+	const { spec } = discoverList('new', { genres: [], services }, both);
 	const plain = { sort: 'newest', days: '90', min_votes: '10' };
 	it.each([
 		['', plain],
@@ -25,9 +25,28 @@ describe('releaseParams', () => {
 		['service=99&score=lots&sort=rating,popular', plain]
 	])('%s', (qs, want) =>
 		expect(
-			set(releaseParams(readState(new URLSearchParams(qs), spec), { limit: 100, cursor: '20.3' }))
+			set(listParams(readState(new URLSearchParams(qs), spec), { limit: 100, cursor: '20.3' }))
 		).toEqual({ ...want, limit: 100, cursor: '20.3' })
 	);
+});
+
+it.each([
+	['popular', '', { sort: 'popular' }],
+	['popular', 'filter=tv&service=8', { sort: 'popular', type: 'tv', service: '8' }],
+	['popular', 'sort=newest&days=90&votes=50', { sort: 'newest', days: '90', min_votes: '50' }],
+	['trending', '', {}],
+	[
+		'trending',
+		'filter=movie&genre=Horror&score=6',
+		{ type: 'movie', genre: 'Horror', min_score: '6' }
+	],
+	['trending', 'service=8&sort=rating', {}]
+] as const)('%s opened with "%s"', (name, qs, want) => {
+	const { spec } = discoverList(name, { genres: [], services }, both);
+	expect(set(listParams(readState(new URLSearchParams(qs), spec), { limit: 100 }))).toEqual({
+		...want,
+		limit: 100
+	});
 });
 
 it.each([
@@ -35,11 +54,13 @@ it.each([
 	['films alone', new Set(['movies']), ['all']],
 	['shows alone', new Set(['tv']), ['all']]
 ])('offers a choice of kind with %s in the menu', (_, shown, want) =>
-	expect(newReleases({ genres: [], services }, shown).spec.filters.map((f) => f.id)).toEqual(want)
+	expect(
+		discoverList('new', { genres: [], services }, shown).spec.filters.map((f) => f.id)
+	).toEqual(want)
 );
 
 it('a card says when it came out and how it is rated, and marks what you have', () => {
-	const section = newReleases({ genres: [], services }, both);
+	const section = discoverList('new', { genres: [], services }, both);
 	const tile = section.tile(
 		{
 			id: 'movie:9',

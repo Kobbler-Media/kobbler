@@ -1,6 +1,11 @@
 import { link, route } from '#lib/shell/link.js';
 import { recentList } from '#lib/library/recent.js';
-import type { DiscoverItem, DiscoverResponse, StremioContinueItem } from '#lib/api/discover.js';
+import type {
+	DiscoverItem,
+	DiscoverResponse,
+	DiscoverSection,
+	StremioContinueItem
+} from '#lib/api/discover.js';
 import type { RecentItem, WatchNextItem } from '#lib/api/types.js';
 import { appLink } from './links.js';
 import { dayTag, episodeLabel, formatLeft, joinMeta } from './format.js';
@@ -152,6 +157,15 @@ export interface HomeRow {
 /** What the page opens on: the thing most likely wanted, as in kobapp. */
 export const opening = (rows: HomeRow[]): Tile | undefined => rows[0]?.tiles[0];
 
+const LIST_PAGES = {
+	new: '/discover/new',
+	popular: '/discover/popular',
+	trending: '/discover/trending'
+} as const;
+
+const seeAllHref = ({ list, type, service }: NonNullable<DiscoverSection['see_all']>) =>
+	link(LIST_PAGES[list], { filter: type, service });
+
 export function homeRows(d: DiscoverResponse, now = new Date()): HomeRow[] {
 	const rows: HomeRow[] = [];
 	const upNext = d.watch_next.map(watchNextTile);
@@ -208,10 +222,7 @@ export function homeRows(d: DiscoverResponse, now = new Date()): HomeRow[] {
 				shape: 'poster',
 				tiles,
 				badge: 'discover',
-				ends:
-					s.section_key === 'new_releases'
-						? [{ label: 'See all', href: link('/discover/new') }]
-						: undefined
+				ends: s.see_all ? [{ label: 'See all', href: seeAllHref(s.see_all) }] : undefined
 			});
 	}
 	return rows;

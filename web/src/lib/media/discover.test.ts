@@ -228,7 +228,7 @@ describe('the end of Recently added', () => {
 	});
 });
 
-it('New Releases dates and rates its titles and ends in the whole list', () => {
+it('New Releases dates and rates its titles, and a row with a whole list behind it ends in it', () => {
 	const item = {
 		provider: 'tmdb',
 		provider_id: '1',
@@ -242,14 +242,31 @@ it('New Releases dates and rates its titles and ends in the whole list', () => {
 			title: 'New Releases',
 			section_key: 'new_releases',
 			sort_order: 0,
+			see_all: { list: 'new' as const },
 			items: [{ ...item, release_date: '2020-12-08' }, unrated]
 		},
-		{ title: 'Popular', section_key: 'popular_movies', sort_order: 1, items: [item] }
+		{ title: 'Kids', section_key: 'kids_movies', sort_order: 1, items: [item] },
+		{
+			title: 'Popular on Netflix',
+			section_key: 'service_8',
+			sort_order: 2,
+			see_all: { list: 'popular' as const, service: 8 },
+			items: [item]
+		},
+		{
+			title: 'Trending TV Shows',
+			section_key: 'trending_tv',
+			sort_order: 3,
+			see_all: { list: 'trending' as const, type: 'tv' as const },
+			items: [item]
+		}
 	];
-	const [fresh, popular] = homeRows({ ...empty, sections });
+	const [fresh, kids, netflix, trending] = homeRows({ ...empty, sections });
 	expect(fresh.ends).toEqual([{ label: 'See all', href: '/discover/new' }]);
 	expect(fresh.tiles[0].meta).toBe('8 Dec');
 	expect(fresh.tiles.map((t) => t.score)).toEqual([7.66, undefined]);
-	expect(popular.tiles[0].score).toBeUndefined();
-	expect([popular.ends, popular.tiles[0].meta]).toEqual([undefined, undefined]);
+	expect(kids.tiles[0].score).toBeUndefined();
+	expect([kids.ends, kids.tiles[0].meta]).toEqual([undefined, undefined]);
+	expect(netflix.ends).toEqual([{ label: 'See all', href: '/discover/popular?service=8' }]);
+	expect(trending.ends).toEqual([{ label: 'See all', href: '/discover/trending?filter=tv' }]);
 });

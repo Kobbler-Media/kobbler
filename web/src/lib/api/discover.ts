@@ -17,7 +17,7 @@ export interface DiscoverItem {
 	media_type: 'movie' | 'tv' | 'book';
 	title: string;
 	year?: number | null;
-	/** `YYYY-MM-DD`, on New Releases only. */
+	/** `YYYY-MM-DD`, on New Releases and the lists behind "See all" only. */
 	release_date?: string | null;
 	description?: string | null;
 	poster_url?: string | null;
@@ -33,10 +33,14 @@ export interface DiscoverItem {
 	is_in_library?: boolean | null;
 }
 
+export type DiscoverListName = 'new' | 'popular' | 'trending';
+
 export interface DiscoverSection {
 	title: string;
 	section_key: string;
 	sort_order: number;
+	/** The whole list this row is the start of, and what narrows it to the row. */
+	see_all?: { list: DiscoverListName; type?: 'movie' | 'tv'; service?: number } | null;
 	items: DiscoverItem[];
 }
 
@@ -173,7 +177,7 @@ export async function getDiscoverLists(): Promise<DiscoverResponse> {
 	return request('/api/v1/admin/discover');
 }
 
-export interface NewReleaseParams {
+export interface DiscoverListParams {
 	type?: string;
 	sort?: string;
 	days?: string;
@@ -186,17 +190,29 @@ export interface NewReleaseParams {
 }
 
 export async function getNewReleases(
-	params: NewReleaseParams
+	params: DiscoverListParams
 ): Promise<PaginatedResponse<DiscoverItem>> {
 	return request(`/api/v1/admin/discover/new${buildQueryString({ ...params })}`);
 }
 
-export interface NewReleaseFilters {
+export async function getPopular(
+	params: DiscoverListParams
+): Promise<PaginatedResponse<DiscoverItem>> {
+	return request(`/api/v1/admin/discover/popular${buildQueryString({ ...params })}`);
+}
+
+export async function getTrending(
+	params: DiscoverListParams
+): Promise<PaginatedResponse<DiscoverItem>> {
+	return request(`/api/v1/admin/discover/trending${buildQueryString({ ...params })}`);
+}
+
+export interface DiscoverListFilters {
 	genres: string[];
 	services: { id: number; name: string }[];
 }
 
-export async function getNewReleaseFilters(): Promise<NewReleaseFilters> {
+export async function getDiscoverListFilters(): Promise<DiscoverListFilters> {
 	return request('/api/v1/admin/discover/new/filters');
 }
 

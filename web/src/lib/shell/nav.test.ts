@@ -26,6 +26,8 @@ describe('pages without a link of their own', () => {
 		['/authors', sidebar, '/books'],
 		['/discover/[mediaType]/[provider]/[providerId]', sidebar, '/'],
 		['/discover/new', sidebar, '/'],
+		['/discover/popular', sidebar, '/'],
+		['/discover/trending', sidebar, '/'],
 		['/people/[id]', sidebar, undefined],
 		['/shelves', tabs, '/library'],
 		['/movies/[id]', tabs, '/library'],

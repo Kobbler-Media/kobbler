@@ -8,6 +8,8 @@ const TITLES: [prefix: string, title: string][] = [
 	['/series', 'Series'],
 	['/people', 'People'],
 	['/discover/new', 'New releases'],
+	['/discover/popular', 'Popular'],
+	['/discover/trending', 'Trending'],
 	['/shelves', 'Shelves'],
 	['/sports', 'Sports'],
 	['/livetv/iptv', 'IPTV'],
