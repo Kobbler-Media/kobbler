@@ -157,7 +157,7 @@ cache_dir = ""                                             # e.g. "/mnt/hdd/cach
 debrid_cache_dir = ""                                      # e.g. "/mnt/hdd/debrid"
 
 debrid_cache_max_bytes = 53687091200                       # 50 GB
-debrid_cache_ttl_secs = 604800                             # 7 days
+debrid_cache_ttl_secs = 604800                             # 7 days after the last play
 
 # =============================================================================
 # *arr integrations (optional)

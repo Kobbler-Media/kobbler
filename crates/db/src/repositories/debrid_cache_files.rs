@@ -194,9 +194,9 @@ where
     Ok(done.rows_affected())
 }
 
-/// Not touched within the hour: the session heartbeat touches a file every 30s while
-/// it plays.
-pub async fn expired<'e, E>(exec: E) -> Result<Vec<CachedFile>>
+/// Unused for the TTL and past any hold. Never one touched within the hour, however short
+/// the TTL: the session heartbeat touches a file every 30s while it plays.
+pub async fn expired<'e, E>(exec: E, ttl_secs: i64) -> Result<Vec<CachedFile>>
 where
     E: Executor<'e, Database = Postgres>,
 {
@@ -207,8 +207,9 @@ where
         FROM debrid_cache_files
         WHERE NOT pinned
           AND expires_at < NOW()
-          AND last_accessed_at < NOW() - INTERVAL '1 hour'
+          AND last_accessed_at < NOW() - GREATEST($1::float8, 3600) * INTERVAL '1 second'
         "#,
+        ttl_secs as f64,
     )
     .fetch_all(exec)
     .await?;

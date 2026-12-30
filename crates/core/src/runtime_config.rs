@@ -190,7 +190,7 @@ pub struct RuntimeConfig {
     pub livetv_transcode_height: i64,
     /// Debrid cache directory (overrides default {storage_root}/debrid_cache)
     pub debrid_cache_dir: Option<String>,
-    /// Debrid cache TTL in seconds (default 7 days)
+    /// Seconds a debrid cache file is kept after its last use (default 7 days)
     pub debrid_cache_ttl_secs: i64,
     /// Max debrid cache size in bytes (default 50GB)
     pub debrid_cache_max_bytes: i64,

@@ -145,6 +145,74 @@ async fn a_partial_download_is_served_locally_and_resumed() {
     assert!(std::fs::read(rig.cache_file("partialhash")).unwrap() == data);
 }
 
+async fn clean_up(rig: &Rig) {
+    kobbler_jobs::handlers::debrid_cache_cleanup::DebridCacheCleanupHandler::new(
+        rig.server.pool.clone(),
+        std::sync::Arc::new(rig.server.runtime_config.clone()),
+    )
+    .execute(Uuid::now_v7(), json!({}), CancellationToken::new())
+    .await
+    .unwrap();
+}
+
+async fn days_pass(rig: &Rig, release_key: &str, days: i32) {
+    sqlx::query(
+        "UPDATE debrid_cache_files
+         SET last_accessed_at = last_accessed_at - make_interval(days => $2),
+             expires_at = expires_at - make_interval(days => $2)
+         WHERE file_path LIKE '%/' || $1 || '/%'",
+    )
+    .bind(release_key)
+    .bind(days)
+    .execute(&rig.server.pool)
+    .await
+    .unwrap();
+}
+
+async fn used_just_now(rig: &Rig, release_key: &str) -> bool {
+    sqlx::query_scalar(
+        "SELECT last_accessed_at > NOW() - INTERVAL '1 hour' FROM debrid_cache_files
+         WHERE file_path LIKE '%/' || $1 || '/%'",
+    )
+    .bind(release_key)
+    .fetch_one(&rig.server.pool)
+    .await
+    .unwrap()
+}
+
+#[tokio::test]
+async fn a_cached_file_expires_a_ttl_after_it_was_last_played() {
+    let rig = Rig::start(UpstreamPlan::new(ITA_ENG_FIXTURE.to_vec()), "film.mkv").await;
+    rig.set_config(json!({ "debrid_cache_ttl_secs": 3 * 86400 }))
+        .await;
+    for (hash, replayed, days_since, kept) in [
+        ("neverreplayed", false, 2, false),
+        ("replayedrecently", true, 2, true),
+        ("replayedlongago", true, 4, false),
+    ] {
+        let body = orphaned_download(&rig, hash).await;
+        days_pass(&rig, hash, 2).await;
+        if replayed {
+            let session = session_id_of(&rig.resolve_with(&body).await);
+            for _ in 0..50 {
+                if used_just_now(&rig, hash).await {
+                    break;
+                }
+                tokio::time::sleep(Duration::from_millis(100)).await;
+            }
+            assert!(
+                used_just_now(&rig, hash).await,
+                "{hash}: replay not recorded"
+            );
+            delete_session(&rig, session).await;
+        }
+        days_pass(&rig, hash, days_since).await;
+        clean_up(&rig).await;
+        assert_eq!(cache_rows(&rig, hash).await == 1, kept, "{hash} row");
+        assert_eq!(rig.cache_file(hash).exists(), kept, "{hash} file");
+    }
+}
+
 #[tokio::test]
 async fn orphaned_cache_entries_are_still_evicted_by_ttl_lru_and_size() {
     let rig = Rig::start(UpstreamPlan::new(ITA_ENG_FIXTURE.to_vec()), "film.mkv").await;
@@ -172,15 +240,10 @@ async fn orphaned_cache_entries_are_still_evicted_by_ttl_lru_and_size() {
         .await
         .unwrap();
     }
-    rig.set_config(json!({ "debrid_cache_max_bytes": 1 })).await;
+    rig.set_config(json!({ "debrid_cache_max_bytes": 1, "debrid_cache_ttl_secs": 3600 }))
+        .await;
 
-    kobbler_jobs::handlers::debrid_cache_cleanup::DebridCacheCleanupHandler::new(
-        rig.server.pool.clone(),
-        std::sync::Arc::new(rig.server.runtime_config.clone()),
-    )
-    .execute(Uuid::now_v7(), json!({}), CancellationToken::new())
-    .await
-    .unwrap();
+    clean_up(&rig).await;
 
     for (hash, _, _, evicted) in cases {
         assert_eq!(cache_rows(&rig, hash).await == 0, evicted, "{hash} row");

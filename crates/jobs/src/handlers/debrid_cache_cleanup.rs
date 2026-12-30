@@ -1,7 +1,7 @@
 //! Debrid cache cleanup handler.
 //!
 //! Runs on a schedule to:
-//! 1. Delete expired cache files (past TTL, not pinned)
+//! 1. Delete expired cache files (unused for the TTL, not held or pinned)
 //! 2. Evict LRU files if total cache exceeds size limit
 //! 3. Forget evicted files on every session that pointed at them
 
@@ -52,7 +52,10 @@ impl JobHandler for DebridCacheCleanupHandler {
         let retryable = |e: kobbler_db::repositories::RepositoryError| {
             kobbler_db::queue::JobError::Retryable(e.to_string())
         };
-        let expired = cache_files::expired(&self.pool).await.map_err(retryable)?;
+        let runtime = self.runtime_config.get().await;
+        let expired = cache_files::expired(&self.pool, runtime.debrid_cache_ttl_secs)
+            .await
+            .map_err(retryable)?;
 
         let mut cleaned_bytes: i64 = 0;
         let mut cleaned_count = 0;
@@ -73,7 +76,7 @@ impl JobHandler for DebridCacheCleanupHandler {
             );
         }
 
-        let max_cache_bytes = self.runtime_config.get().await.debrid_cache_max_bytes;
+        let max_cache_bytes = runtime.debrid_cache_max_bytes;
         let total_size = cache_files::unpinned_bytes(&self.pool)
             .await
             .map_err(retryable)?;
