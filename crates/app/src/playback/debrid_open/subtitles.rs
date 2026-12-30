@@ -9,6 +9,7 @@ use std::time::Duration;
 use tracing::{info, warn};
 use uuid::Uuid;
 
+use super::{WarmGate, committed};
 use crate::state::AppState;
 use kobbler_db::repositories::debrid_stream_sessions;
 use kobbler_media::streaming::download_meter::DownloadMeter;
@@ -26,7 +27,12 @@ pub(super) async fn name_once_head_arrives(
     path: PathBuf,
     meter: Arc<DownloadMeter>,
     duration_secs: f64,
+    warm: Option<WarmGate>,
 ) {
+    // A warm download stops at its head and goes on once claimed.
+    if !meter.is_complete() && !committed(warm.as_ref()).await {
+        return;
+    }
     let total = meter.total();
     let head = if duration_secs > 0.0 && total > 0 {
         ((total as f64 * (WINDOW_SECS / duration_secs).min(1.0) * HEAD_MARGIN) as u64
@@ -56,17 +62,14 @@ pub(super) async fn name_once_head_arrives(
             return;
         }
     };
-    for _ in 0..10 {
-        match debrid_stream_sessions::set_subtitle_tracks(&state.pool, session_id, &tracks).await {
-            Ok(true) => {
-                info!(session_id = %session_id, "Named debrid subtitle tracks");
-                return;
-            }
-            Ok(false) => tokio::time::sleep(Duration::from_secs(3)).await,
-            Err(e) => {
-                warn!(session_id = %session_id, error = %e, "Failed to store debrid subtitle tracks");
-                return;
-            }
+    if !committed(warm.as_ref()).await {
+        return;
+    }
+    match debrid_stream_sessions::set_subtitle_tracks(&state.pool, session_id, &tracks).await {
+        Ok(true) => info!(session_id = %session_id, "Named debrid subtitle tracks"),
+        Ok(false) => {}
+        Err(e) => {
+            warn!(session_id = %session_id, error = %e, "Failed to store debrid subtitle tracks")
         }
     }
 }

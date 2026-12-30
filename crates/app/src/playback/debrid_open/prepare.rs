@@ -285,6 +285,7 @@ pub(super) async fn run(ctx: Prepare) {
             probe_url.clone()
         },
         duration,
+        warm.clone(),
     ));
 
     tokio::spawn(super::subtitles::name_once_head_arrives(
@@ -293,6 +294,7 @@ pub(super) async fn run(ctx: Prepare) {
         local_cache_path.clone(),
         download_meter.clone(),
         duration,
+        warm.clone(),
     ));
 
     // Stored so the SSE status endpoint can emit probe_complete. `method` is the refined
@@ -326,11 +328,8 @@ pub(super) async fn run(ctx: Prepare) {
         return;
     }
 
-    if let Some(gate) = warm {
-        tokio::select! {
-            _ = gate.claimed.cancelled() => {}
-            _ = gate.released.cancelled() => return,
-        }
+    if !super::committed(warm.as_ref()).await {
+        return;
     }
     let _start_gate = match start_gate {
         Some(held) => held,

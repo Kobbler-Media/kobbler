@@ -43,7 +43,7 @@ fn srt(lines: &[&str], every_secs: u32, count: u32) -> String {
 }
 
 /// Untagged English, French mis-tagged as Spanish, and a sparse untagged English track.
-fn source_mkv() -> &'static [u8] {
+pub(crate) fn source_mkv() -> &'static [u8] {
     static SOURCE: OnceLock<Vec<u8>> = OnceLock::new();
     SOURCE.get_or_init(|| {
         let dir = tempfile::tempdir().unwrap();

@@ -1,18 +1,15 @@
 //! A debrid release's black bars, measured as soon as its length is known rather than
 //! after the download and its analysis: by then the viewer has watched through them.
 
-use std::time::Duration;
-
 use tracing::{info, warn};
 use uuid::Uuid;
 
+use super::{WarmGate, committed};
 use crate::debrid_outcomes::StreamRelease;
 use crate::state::AppState;
 use kobbler_db::media_types::PictureArea;
 use kobbler_db::repositories::debrid_stream_sessions;
 use kobbler_media::media_cache::picture_area;
-
-const GIVE_UP_AFTER: Duration = Duration::from_secs(30 * 60);
 
 /// What a session response carries: nothing when the picture fills the frame.
 pub fn shown(stored: serde_json::Value) -> Option<PictureArea> {
@@ -44,25 +41,19 @@ pub(super) async fn measure_once_probed(
     release: StreamRelease,
     source: String,
     duration_secs: f64,
+    warm: Option<WarmGate>,
 ) {
     let Some(picture) = measured(&state.pool, &release, &source, duration_secs).await else {
         return;
     };
-    // A warm session has no row until it is claimed, which can be the length of an episode away.
-    let deadline = tokio::time::Instant::now() + GIVE_UP_AFTER;
-    while state.playback_sessions.contains_key(&session_id)
-        && tokio::time::Instant::now() < deadline
-    {
-        match debrid_stream_sessions::set_picture(&state.pool, session_id, &picture).await {
-            Ok(true) => {
-                info!(session_id = %session_id, %picture, "Measured debrid picture area");
-                return;
-            }
-            Ok(false) => tokio::time::sleep(Duration::from_secs(3)).await,
-            Err(e) => {
-                warn!(session_id = %session_id, error = %e, "Failed to store debrid picture area");
-                return;
-            }
+    if !committed(warm.as_ref()).await {
+        return;
+    }
+    match debrid_stream_sessions::set_picture(&state.pool, session_id, &picture).await {
+        Ok(true) => info!(session_id = %session_id, %picture, "Measured debrid picture area"),
+        Ok(false) => {}
+        Err(e) => {
+            warn!(session_id = %session_id, error = %e, "Failed to store debrid picture area")
         }
     }
 }

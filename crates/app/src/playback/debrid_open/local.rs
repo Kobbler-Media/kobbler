@@ -193,6 +193,7 @@ pub(super) async fn open(
         file_path.clone(),
         meter.clone(),
         duration,
+        mode.warm_gate(),
     ));
     // Ranges analysis or an earlier play found broken in this download, transcoded
     // ahead of the playhead as a library file's are.
@@ -267,6 +268,7 @@ pub(super) async fn open(
         },
         cached.file_path.clone(),
         duration,
+        mode.warm_gate(),
     ));
 
     let base_url = format!("/api/v1/admin/playback/sessions/{session_id}");

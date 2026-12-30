@@ -560,3 +560,52 @@ async fn a_claim_whose_viewer_resolve_fails_retries_the_upgrade() {
     rig.wait_for_local("retryhash", data.len() as u64).await;
     assert!(std::fs::read(rig.cache_file("retryhash")).unwrap() == data);
 }
+
+/// Warms `data`, claims it once the warm session has had time to read the file, and waits
+/// for `stored` to say the claimed session's row holds what was read.
+async fn assert_stored_on_claim(data: Vec<u8>, on_disk: bool, stored: &'static str) {
+    let rig = warm_rig(data, "readhash").await;
+    let movie = rig.movie().await;
+    if on_disk {
+        rig.put_on_disk("readhash", movie).await;
+    }
+    let body = movie_body(movie);
+    let id = prewarm_id(&wait_ready(&rig, &body).await);
+    tokio::time::sleep(Duration::from_secs(4)).await;
+
+    let session = session_id_of(&claim(&rig, id).await.json());
+
+    wait_until_async(
+        Duration::from_millis(1500),
+        &format!("never stored, on disk: {on_disk}: {stored}"),
+        || async {
+            sqlx::query_scalar::<_, bool>(stored)
+                .bind(session)
+                .fetch_one(&rig.server.pool)
+                .await
+                .unwrap()
+        },
+    )
+    .await;
+}
+
+#[tokio::test]
+async fn what_a_warm_session_read_of_its_subtitles_is_stored_when_it_is_claimed() {
+    const SUBTITLES_STORED: &str =
+        "SELECT subtitle_tracks IS NOT NULL FROM debrid_stream_sessions WHERE id = $1";
+    let subtitled = crate::subtitle_insight_test::source_mkv();
+    tokio::join!(
+        assert_stored_on_claim(subtitled.to_vec(), false, SUBTITLES_STORED),
+        assert_stored_on_claim(subtitled.to_vec(), true, SUBTITLES_STORED),
+    );
+}
+
+#[tokio::test]
+async fn the_picture_a_warm_session_measured_is_stored_when_it_is_claimed() {
+    assert_stored_on_claim(
+        LETTERBOXED_FIXTURE.to_vec(),
+        false,
+        "SELECT picture IS NOT NULL FROM debrid_stream_sessions WHERE id = $1",
+    )
+    .await;
+}

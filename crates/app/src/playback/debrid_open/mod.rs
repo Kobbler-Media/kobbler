@@ -59,6 +59,27 @@ pub enum OpenMode {
     Warm(WarmGate),
 }
 
+impl OpenMode {
+    fn warm_gate(&self) -> Option<WarmGate> {
+        match self {
+            Self::Play => None,
+            Self::Warm(gate) => Some(gate.clone()),
+        }
+    }
+}
+
+/// Waits until the session's row exists: at once when it opened to play, and on its claim,
+/// which can be hours away, when it is warm. False if it was let go unclaimed.
+async fn committed(warm: Option<&WarmGate>) -> bool {
+    let Some(gate) = warm else {
+        return true;
+    };
+    tokio::select! {
+        _ = gate.claimed.cancelled() => true,
+        _ = gate.released.cancelled() => false,
+    }
+}
+
 pub struct Opened {
     pub session_id: Uuid,
     pub response: SessionResponse,
