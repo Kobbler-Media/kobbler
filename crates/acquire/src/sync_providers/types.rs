@@ -1,5 +1,6 @@
 //! Types for sync providers
 
+use kobbler_core::http::SendError;
 use serde::{Deserialize, Serialize};
 
 // ============================================================================
@@ -278,6 +279,15 @@ pub enum SyncError {
 
     #[error("Provider error: {0}")]
     Other(String),
+}
+
+impl From<SendError> for SyncError {
+    fn from(error: SendError) -> Self {
+        match error {
+            SendError::Paused(_) => Self::RateLimited,
+            SendError::Http(error) => Self::Http(error),
+        }
+    }
 }
 
 impl SyncError {

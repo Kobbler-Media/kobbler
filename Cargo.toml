@@ -90,6 +90,7 @@ kob-audio-norm = { path = "../koblibs/kob-audio-norm" }
 kob-gpu-gate = { path = "../koblibs/kob-gpu-gate" }
 kob-ebook = { path = "../koblibs/kob-ebook" }
 kob-normalize = { path = "../koblibs/kob-normalize" }
+kob-pace = { path = "../koblibs/kob-pace" }
 koblem-client = { path = "../koblibs/koblem-client" }
 async-nats = "0.53.0"
 
@@ -115,7 +116,6 @@ libc = "0.2.192"
 
 # Async runtime introspection (opt-in, requires --cfg tokio_unstable)
 console-subscriber = { version = "0.5.0" }
-governor = "0.10.4"
 anyhow = "1.0.105"
 
 # Tests

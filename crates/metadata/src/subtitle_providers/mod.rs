@@ -3,6 +3,7 @@ mod opensubtitles;
 pub mod types;
 
 use async_trait::async_trait;
+use kobbler_core::http::SendError;
 use sqlx::PgPool;
 use std::collections::HashMap;
 
@@ -75,6 +76,15 @@ pub enum SubtitleProviderError {
 
     #[error("Provider error: {0}")]
     Other(String),
+}
+
+impl From<SendError> for SubtitleProviderError {
+    fn from(error: SendError) -> Self {
+        match error {
+            SendError::Paused(_) => Self::RateLimited,
+            SendError::Http(error) => Self::Http(error),
+        }
+    }
 }
 
 // ============================================================================

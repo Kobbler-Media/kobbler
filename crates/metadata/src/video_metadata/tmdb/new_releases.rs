@@ -1,5 +1,6 @@
 //! Titles new to watch at home: movies out on digital or disc, and shows that premiered.
 
+use kobbler_core::http::{Paced, services};
 use time::{Date, Duration};
 
 use super::{TmdbProvider, TmdbSearchResponse, TmdbTvSearchResponse};
@@ -144,12 +145,9 @@ impl TmdbProvider {
     ) -> Result<T, VideoProviderError> {
         let key = self.require_key()?;
         let url = format!("{}{path}&page={page}", self.base_url);
-        let client = kobbler_core::http::ProviderClient::new(
-            self.client.clone(),
-            kobbler_core::http::provider_ids::TMDB,
-        );
-        Ok(client
-            .execute(self.get(&url, key))
+        Ok(self
+            .get(&url, key)
+            .send_to(&services::TMDB)
             .await?
             .error_for_status()
             .map_err(VideoProviderError::Http)?

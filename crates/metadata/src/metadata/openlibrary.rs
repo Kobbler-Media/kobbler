@@ -1,4 +1,5 @@
 use async_trait::async_trait;
+use kobbler_core::http::{Paced, services};
 use serde::Deserialize;
 
 use super::types::{Capability, CapabilitySet, ConfigField, ConfigFieldType, ProviderInfo};
@@ -34,13 +35,12 @@ static CAPABILITIES: &[Capability] = &[
 
 /// Static provider information
 pub static INFO: ProviderInfo = ProviderInfo {
-    id: kobbler_core::http::provider_ids::OPENLIBRARY,
+    id: services::OPENLIBRARY.id,
     display_name: "Open Library",
     description: "Free, open-source book database from the Internet Archive. No API key required.",
     website: "https://openlibrary.org",
     capabilities: CapabilitySet::new(CAPABILITIES),
     config_fields: CONFIG_FIELDS,
-    requests_per_minute: 100, // OL asks for politeness; ~1.7 req/sec
 };
 
 // ============================================================================
@@ -206,7 +206,7 @@ impl MetadataProvider for OpenLibraryProvider {
         let response = self
             .client
             .get(&url)
-            .send()
+            .send_to(&services::OPENLIBRARY)
             .await?
             .json::<SearchResponse>()
             .await?;
@@ -236,7 +236,7 @@ impl MetadataProvider for OpenLibraryProvider {
             let fallback_response = self
                 .client
                 .get(&fallback_url)
-                .send()
+                .send_to(&services::OPENLIBRARY)
                 .await?
                 .json::<SearchResponse>()
                 .await?;
@@ -257,7 +257,7 @@ impl MetadataProvider for OpenLibraryProvider {
         let response = self
             .client
             .get(format!("{}{key}.json", self.base_url))
-            .send()
+            .send_to(&services::OPENLIBRARY)
             .await?;
         if response.status() == reqwest::StatusCode::NOT_FOUND {
             return Ok(None);
@@ -277,7 +277,7 @@ impl MetadataProvider for OpenLibraryProvider {
                 self.base_url,
                 urlencoding::encode(&format!("key:{key}"))
             ))
-            .send()
+            .send_to(&services::OPENLIBRARY)
             .await?
             .json::<SearchResponse>()
             .await?;

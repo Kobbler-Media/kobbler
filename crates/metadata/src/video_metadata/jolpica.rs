@@ -1,6 +1,7 @@
 //! Formula 1 calendars from Jolpica, the Ergast API's successor: circuit,
 //! its town and country, and the start of every session of a weekend.
 
+use kobbler_core::http::Paced;
 use serde::{Deserialize, Serialize};
 
 use super::VideoProviderError;
@@ -86,7 +87,7 @@ pub async fn fetch_races(
     let resp = client
         .get(&url)
         .timeout(crate::source_cache::LOOKUP_TIMEOUT)
-        .send()
+        .send_to_host()
         .await?;
     let status = resp.status();
     if status == reqwest::StatusCode::NOT_FOUND {

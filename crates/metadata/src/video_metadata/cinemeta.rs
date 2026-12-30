@@ -3,6 +3,7 @@
 //! Used as a fallback when TMDB/TVMaze resolution fails for IMDB IDs.
 //! No auth required, no rate limits.
 
+use kobbler_core::http::{Paced, SendError};
 use serde::Deserialize;
 
 const BASE_URL: &str = "https://v3-cinemeta.strem.io";
@@ -27,7 +28,7 @@ impl CinemetaClient {
         let resp: CinemetaResponse = self
             .http_client
             .get(&url)
-            .send()
+            .send_to_host()
             .await?
             .error_for_status()?
             .json()
@@ -45,7 +46,7 @@ impl CinemetaClient {
         let resp: CinemetaResponse = self
             .http_client
             .get(&url)
-            .send()
+            .send_to_host()
             .await?
             .error_for_status()?
             .json()
@@ -63,6 +64,8 @@ impl CinemetaClient {
 pub enum CinemetaError {
     #[error("HTTP request failed: {0}")]
     Http(#[from] reqwest::Error),
+    #[error(transparent)]
+    Send(#[from] SendError),
 }
 
 // Response types

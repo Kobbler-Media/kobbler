@@ -3,6 +3,7 @@
 use std::collections::HashMap;
 
 use async_trait::async_trait;
+use kobbler_core::http::{Paced, services};
 use serde::{Deserialize, Serialize};
 use time::Date;
 
@@ -195,7 +196,7 @@ fn build_book_provider_metadata(m: &HardcoverBookMeta) -> Option<serde_json::Val
 
 /// Hardcover GraphQL implementation of the author provider.
 pub struct HardcoverAuthorProvider {
-    client: kobbler_core::http::ProviderClient,
+    client: reqwest::Client,
     base_url: String,
     api_key: String,
 }
@@ -203,10 +204,7 @@ pub struct HardcoverAuthorProvider {
 impl HardcoverAuthorProvider {
     pub fn new(api_key: String) -> Self {
         Self {
-            client: kobbler_core::http::ProviderClient::new(
-                kobbler_core::http::new_client(),
-                kobbler_core::http::provider_ids::HARDCOVER,
-            ),
+            client: kobbler_core::http::new_client(),
             base_url: "https://api.hardcover.app".to_string(),
             api_key,
         }
@@ -215,10 +213,7 @@ impl HardcoverAuthorProvider {
     /// Create a provider with a custom base URL (for testing).
     pub fn with_base_url(api_key: String, base_url: String) -> Self {
         Self {
-            client: kobbler_core::http::ProviderClient::new(
-                kobbler_core::http::new_client(),
-                kobbler_core::http::provider_ids::HARDCOVER,
-            ),
+            client: kobbler_core::http::new_client(),
             base_url,
             api_key,
         }
@@ -228,7 +223,7 @@ impl HardcoverAuthorProvider {
 #[async_trait]
 impl TrackedAuthorProvider for HardcoverAuthorProvider {
     fn provider_id(&self) -> &str {
-        kobbler_core::http::provider_ids::HARDCOVER
+        services::HARDCOVER.id
     }
 
     async fn search_authors(&self, query: &str) -> Result<Vec<AuthorSearchResult>, String> {
@@ -242,12 +237,10 @@ impl TrackedAuthorProvider for HardcoverAuthorProvider {
 
         let response = self
             .client
-            .execute(
-                self.client
-                    .post(&format!("{}/v1/graphql", self.base_url))
-                    .header("Authorization", format!("Bearer {}", self.api_key))
-                    .json(&graphql_query),
-            )
+            .post(format!("{}/v1/graphql", self.base_url))
+            .header("Authorization", format!("Bearer {}", self.api_key))
+            .json(&graphql_query)
+            .send_to(&services::HARDCOVER)
             .await
             .map_err(|e| e.to_string())?;
 
@@ -374,12 +367,10 @@ impl TrackedAuthorProvider for HardcoverAuthorProvider {
 
             let response = self
                 .client
-                .execute(
-                    self.client
-                        .post(&format!("{}/v1/graphql", self.base_url))
-                        .header("Authorization", format!("Bearer {}", self.api_key))
-                        .json(&graphql_query),
-                )
+                .post(format!("{}/v1/graphql", self.base_url))
+                .header("Authorization", format!("Bearer {}", self.api_key))
+                .json(&graphql_query)
+                .send_to(&services::HARDCOVER)
                 .await
                 .map_err(|e| e.to_string())?;
 
@@ -729,12 +720,10 @@ impl HardcoverAuthorProvider {
 
             let response = self
                 .client
-                .execute(
-                    self.client
-                        .post(&format!("{}/v1/graphql", self.base_url))
-                        .header("Authorization", format!("Bearer {}", self.api_key))
-                        .json(&gql),
-                )
+                .post(format!("{}/v1/graphql", self.base_url))
+                .header("Authorization", format!("Bearer {}", self.api_key))
+                .json(&gql)
+                .send_to(&services::HARDCOVER)
                 .await
                 .map_err(|e| format!("HTTP error: {}", e))?;
 
@@ -806,12 +795,10 @@ impl HardcoverAuthorProvider {
 
         let response = self
             .client
-            .execute(
-                self.client
-                    .post(&format!("{}/v1/graphql", self.base_url))
-                    .header("Authorization", format!("Bearer {}", self.api_key))
-                    .json(&gql),
-            )
+            .post(format!("{}/v1/graphql", self.base_url))
+            .header("Authorization", format!("Bearer {}", self.api_key))
+            .json(&gql)
+            .send_to(&services::HARDCOVER)
             .await
             .map_err(|e| format!("HTTP error: {}", e))?;
 
@@ -878,12 +865,10 @@ impl HardcoverAuthorProvider {
 
             let response = self
                 .client
-                .execute(
-                    self.client
-                        .post(&format!("{}/v1/graphql", self.base_url))
-                        .header("Authorization", format!("Bearer {}", self.api_key))
-                        .json(&gql),
-                )
+                .post(format!("{}/v1/graphql", self.base_url))
+                .header("Authorization", format!("Bearer {}", self.api_key))
+                .json(&gql)
+                .send_to(&services::HARDCOVER)
                 .await
                 .map_err(|e| format!("HTTP error: {}", e))?;
 

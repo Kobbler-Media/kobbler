@@ -1,4 +1,5 @@
 use async_trait::async_trait;
+use kobbler_core::http::{Paced, services};
 use serde::Deserialize;
 
 use super::types::{
@@ -24,13 +25,12 @@ static CAPABILITIES: &[VideoCapability] = &[
 ];
 
 pub static INFO: VideoProviderInfo = VideoProviderInfo {
-    id: kobbler_core::http::provider_ids::TVMAZE,
+    id: services::TVMAZE.id,
     display_name: "TVMaze",
     description: "Free TV show metadata. No API key required. TV shows only.",
     website: "https://www.tvmaze.com",
     capabilities: VideoCapabilitySet::new(CAPABILITIES),
     config_fields: CONFIG_FIELDS,
-    requests_per_minute: 120, // TVMaze documents 20/10sec = 2/sec
 };
 
 const BASE_URL: &str = "https://api.tvmaze.com";
@@ -89,7 +89,7 @@ impl TvMazeClient {
         let resp: TvMazeShowDetail = self
             .client
             .get(&url)
-            .send()
+            .send_to(&services::TVMAZE)
             .await?
             .error_for_status()
             .map_err(super::VideoProviderError::Http)?
@@ -144,7 +144,7 @@ impl VideoMetadataProvider for TvMazeProvider {
         let resp: Vec<TvMazeSearchWrapper> = self
             .client
             .get(&url)
-            .send()
+            .send_to(&services::TVMAZE)
             .await?
             .error_for_status()
             .map_err(VideoProviderError::Http)?
@@ -193,7 +193,7 @@ impl VideoMetadataProvider for TvMazeProvider {
         let s: TvMazeShowDetail = self
             .client
             .get(&url)
-            .send()
+            .send_to(&services::TVMAZE)
             .await?
             .error_for_status()
             .map_err(VideoProviderError::Http)?
@@ -276,7 +276,7 @@ impl VideoMetadataProvider for TvMazeProvider {
         let all_eps: Vec<TvMazeEpisode> = self
             .client
             .get(&url)
-            .send()
+            .send_to(&services::TVMAZE)
             .await?
             .error_for_status()
             .map_err(VideoProviderError::Http)?

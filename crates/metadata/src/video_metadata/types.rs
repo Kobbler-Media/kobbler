@@ -94,9 +94,6 @@ pub struct VideoProviderInfo {
     pub website: &'static str,
     pub capabilities: VideoCapabilitySet,
     pub config_fields: &'static [VideoConfigField],
-    /// Default rate limit in requests per minute. Used for proactive
-    /// throttling to stay under provider limits without hitting 429s.
-    pub requests_per_minute: u32,
 }
 
 // ============================================================================

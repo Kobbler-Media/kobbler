@@ -1,4 +1,5 @@
 use async_trait::async_trait;
+use kobbler_core::http::{Paced, services};
 use kobbler_db::repositories::hardcover_titles::{MostReadBook, MostReadTitle};
 use serde::{Deserialize, Serialize};
 use serde_json::json;
@@ -44,13 +45,12 @@ static CAPABILITIES: &[Capability] = &[
 
 /// Static provider information
 pub static INFO: ProviderInfo = ProviderInfo {
-    id: kobbler_core::http::provider_ids::HARDCOVER,
+    id: services::HARDCOVER.id,
     display_name: "Hardcover",
     description: "Community-driven book data with series support. API key required.",
     website: "https://hardcover.app",
     capabilities: CapabilitySet::new(CAPABILITIES),
     config_fields: CONFIG_FIELDS,
-    requests_per_minute: 60, // Hardcover documents 60 req/min
 };
 
 // ============================================================================
@@ -234,7 +234,7 @@ impl HardcoverProvider {
             .post(format!("{}/v1/graphql", self.base_url))
             .header("Authorization", format!("Bearer {}", api_key))
             .json(&graphql_query)
-            .send()
+            .send_to(&services::HARDCOVER)
             .await?;
 
         if !response.status().is_success() {
@@ -277,7 +277,7 @@ impl HardcoverProvider {
             .post(format!("{}/v1/graphql", self.base_url))
             .header("Authorization", format!("Bearer {}", api_key))
             .json(&graphql_query)
-            .send()
+            .send_to(&services::HARDCOVER)
             .await?;
 
         if !response.status().is_success() {
@@ -322,7 +322,7 @@ impl HardcoverProvider {
             .post(format!("{}/v1/graphql", self.base_url))
             .header("Authorization", format!("Bearer {}", api_key))
             .json(&graphql_query)
-            .send()
+            .send_to(&services::HARDCOVER)
             .await?;
 
         if !response.status().is_success() {
@@ -398,7 +398,7 @@ impl HardcoverProvider {
             .post(format!("{}/v1/graphql", self.base_url))
             .header("Authorization", format!("Bearer {}", api_key))
             .json(&graphql_query)
-            .send()
+            .send_to(&services::HARDCOVER)
             .await?;
 
         if !response.status().is_success() {
@@ -437,9 +437,7 @@ impl HardcoverProvider {
                 "query": MOST_READ_TITLES_QUERY,
                 "variables": { "offset": offset, "limit": limit },
             }));
-        let response = kobbler_core::http::ProviderClient::new(self.client.clone(), INFO.id)
-            .execute(request)
-            .await?;
+        let response = request.send_to(&services::HARDCOVER).await?;
         if !response.status().is_success() {
             return Err(ProviderError::from_http_status(
                 response.status(),
@@ -697,7 +695,7 @@ impl MetadataProvider for HardcoverProvider {
             .post(format!("{}/v1/graphql", self.base_url))
             .header("Authorization", format!("Bearer {api_key}"))
             .json(&json!({ "query": BOOK_BY_ID_QUERY, "variables": { "id": id } }))
-            .send()
+            .send_to(&services::HARDCOVER)
             .await?;
         if !response.status().is_success() {
             return Err(ProviderError::from_http_status(
@@ -748,7 +746,7 @@ impl MetadataProvider for HardcoverProvider {
             .post(format!("{}/v1/graphql", self.base_url))
             .header("Authorization", format!("Bearer {}", api_key))
             .json(&graphql_query)
-            .send()
+            .send_to(&services::HARDCOVER)
             .await?;
 
         if !response.status().is_success() {
@@ -1451,7 +1449,7 @@ impl HardcoverProvider {
             .header("Authorization", format!("Bearer {api_key}"))
             .timeout(crate::source_cache::LOOKUP_TIMEOUT)
             .json(&serde_json::json!({ "query": query, "variables": { "id": id } }))
-            .send()
+            .send_to(&services::HARDCOVER)
             .await?;
         if !response.status().is_success() {
             return Err(ProviderError::from_http_status(response.status(), what));

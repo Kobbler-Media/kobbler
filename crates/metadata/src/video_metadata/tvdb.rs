@@ -1,4 +1,5 @@
 use async_trait::async_trait;
+use kobbler_core::http::{Paced, services};
 use serde::Deserialize;
 use std::sync::Arc;
 use tokio::sync::RwLock;
@@ -36,13 +37,12 @@ static CAPABILITIES: &[VideoCapability] = &[
 ];
 
 pub static INFO: VideoProviderInfo = VideoProviderInfo {
-    id: kobbler_core::http::provider_ids::TVDB,
+    id: services::TVDB.id,
     display_name: "TheTVDB",
     description: "Community-driven TV database. Used by Sonarr/Plex. Requires API key.",
     website: "https://thetvdb.com",
     capabilities: VideoCapabilitySet::new(CAPABILITIES),
     config_fields: CONFIG_FIELDS,
-    requests_per_minute: 120, // ~2 req/sec
 };
 
 const BASE_URL: &str = "https://api4.thetvdb.com/v4";
@@ -108,7 +108,7 @@ impl TvdbProvider {
             .client
             .post(format!("{BASE_URL}/login"))
             .json(&serde_json::json!({ "apikey": self.api_key }))
-            .send()
+            .send_to(&services::TVDB)
             .await?;
 
         if resp.status() == reqwest::StatusCode::UNAUTHORIZED {
@@ -137,31 +137,26 @@ impl TvdbProvider {
     async fn authed_get(&self, url: &str) -> Result<reqwest::Response, VideoProviderError> {
         let token = self.get_token().await?;
 
-        let resp = self.client.get(url).bearer_auth(&token).send().await?;
+        let resp = self
+            .client
+            .get(url)
+            .bearer_auth(&token)
+            .send_to(&services::TVDB)
+            .await?;
 
         if resp.status() == reqwest::StatusCode::UNAUTHORIZED {
             // Token expired — re-login and retry once
             let new_token = self.login().await?;
-            let resp = self.client.get(url).bearer_auth(&new_token).send().await?;
-            return resp.error_for_status().map_err(check_rate_limit);
-        }
-
-        if resp.status() == reqwest::StatusCode::TOO_MANY_REQUESTS {
-            return Err(VideoProviderError::RateLimited);
+            let resp = self
+                .client
+                .get(url)
+                .bearer_auth(&new_token)
+                .send_to(&services::TVDB)
+                .await?;
+            return resp.error_for_status().map_err(VideoProviderError::Http);
         }
 
         resp.error_for_status().map_err(VideoProviderError::Http)
-    }
-}
-
-fn check_rate_limit(err: reqwest::Error) -> VideoProviderError {
-    if err
-        .status()
-        .is_some_and(|s| s == reqwest::StatusCode::TOO_MANY_REQUESTS)
-    {
-        VideoProviderError::RateLimited
-    } else {
-        VideoProviderError::Http(err)
     }
 }
 

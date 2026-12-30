@@ -200,6 +200,7 @@ mod presumed_audio_test;
 mod process_test;
 mod profile_pin_test;
 mod provider_id_ambiguity_test;
+mod provider_pace_test;
 mod provider_secrets_test;
 mod proxy_logs_test;
 mod query_correctness_test;

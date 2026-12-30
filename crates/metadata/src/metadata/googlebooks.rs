@@ -1,4 +1,5 @@
 use async_trait::async_trait;
+use kobbler_core::http::{Paced, services};
 use serde::Deserialize;
 
 use super::types::{Capability, CapabilitySet, ConfigField, ConfigFieldType, ProviderInfo};
@@ -37,13 +38,12 @@ static CAPABILITIES: &[Capability] = &[
 
 /// Static provider information
 pub static INFO: ProviderInfo = ProviderInfo {
-    id: kobbler_core::http::provider_ids::GOOGLEBOOKS,
+    id: services::GOOGLEBOOKS.id,
     display_name: "Google Books",
     description: "Good descriptions and covers. Add an API key to avoid shared public quota limits.",
     website: "https://books.google.com",
     capabilities: CapabilitySet::new(CAPABILITIES),
     config_fields: CONFIG_FIELDS,
-    requests_per_minute: 60, // Conservative for shared public quota without API key
 };
 
 // ============================================================================
@@ -257,7 +257,7 @@ impl MetadataProvider for GoogleBooksProvider {
         let response = self
             .client
             .get(&url)
-            .send()
+            .send_to(&services::GOOGLEBOOKS)
             .await?
             .json::<SearchResponse>()
             .await?;
@@ -296,7 +296,7 @@ impl MetadataProvider for GoogleBooksProvider {
             let fallback_response = self
                 .client
                 .get(&fallback_url)
-                .send()
+                .send_to(&services::GOOGLEBOOKS)
                 .await?
                 .json::<SearchResponse>()
                 .await?;
@@ -319,7 +319,11 @@ impl MetadataProvider for GoogleBooksProvider {
         if let Some(ref key) = self.api_key {
             url.push_str(&format!("?key={}", urlencoding::encode(key)));
         }
-        let response = self.client.get(&url).send().await?;
+        let response = self
+            .client
+            .get(&url)
+            .send_to(&services::GOOGLEBOOKS)
+            .await?;
         if response.status() == reqwest::StatusCode::NOT_FOUND {
             return Ok(None);
         }

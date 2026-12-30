@@ -7,6 +7,7 @@
 
 use async_trait::async_trait;
 use chrono::Utc;
+use kobbler_core::http::{Paced, services};
 use serde::{Deserialize, Serialize};
 
 use super::types::{
@@ -31,7 +32,7 @@ pub static CONFIG_FIELDS: &[ConfigField] = &[ConfigField {
 
 /// Static provider information
 pub static INFO: SyncProviderInfo = SyncProviderInfo {
-    id: kobbler_core::http::provider_ids::HARDCOVER,
+    id: services::HARDCOVER.id,
     display_name: "Hardcover",
     description: "Sync reading activity to Hardcover, a modern book tracking platform.",
     website: "https://hardcover.app",
@@ -73,10 +74,7 @@ impl SyncProviderFactory for HardcoverSyncFactory {
             .unwrap_or_else(|| "https://api.hardcover.app".to_string());
 
         Box::new(HardcoverSyncProvider {
-            client: kobbler_core::http::ProviderClient::new(
-                client,
-                kobbler_core::http::provider_ids::HARDCOVER,
-            ),
+            client,
             base_url,
             api_key: api_key.to_string(),
         })
@@ -89,7 +87,7 @@ impl SyncProviderFactory for HardcoverSyncFactory {
 
 /// Hardcover GraphQL API sync provider
 pub struct HardcoverSyncProvider {
-    client: kobbler_core::http::ProviderClient,
+    client: reqwest::Client,
     base_url: String,
     api_key: String,
 }
@@ -115,10 +113,7 @@ impl HardcoverSyncProvider {
     ) -> Self {
         let base_url = base_url_override.unwrap_or_else(|| "https://api.hardcover.app".to_string());
         Self {
-            client: kobbler_core::http::ProviderClient::new(
-                client,
-                kobbler_core::http::provider_ids::HARDCOVER,
-            ),
+            client,
             base_url,
             api_key,
         }
@@ -140,12 +135,10 @@ impl HardcoverSyncProvider {
 
         let response = self
             .client
-            .execute(
-                self.client
-                    .post(&format!("{}/v1/graphql", self.base_url))
-                    .header("Authorization", format!("Bearer {}", self.api_key))
-                    .json(&request),
-            )
+            .post(format!("{}/v1/graphql", self.base_url))
+            .header("Authorization", format!("Bearer {}", self.api_key))
+            .json(&request)
+            .send_to(&services::HARDCOVER)
             .await?;
 
         if !response.status().is_success() {
@@ -255,7 +248,7 @@ impl SyncProvider for HardcoverSyncProvider {
     }
 
     fn identifier_key(&self) -> &'static str {
-        kobbler_core::http::provider_ids::HARDCOVER
+        services::HARDCOVER.id
     }
 
     async fn mark_reading(

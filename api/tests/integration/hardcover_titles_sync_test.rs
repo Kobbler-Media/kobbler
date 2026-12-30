@@ -330,5 +330,5 @@ async fn a_rate_limited_page_backs_off_every_hardcover_client() {
         .await;
 
     assert!(run(&server).await.is_err());
-    assert!(kobbler_core::http::provider_cooldown().is_cooling_down("hardcover"));
+    assert!(kob_pace::Pace::shared().paused("hardcover").is_some());
 }

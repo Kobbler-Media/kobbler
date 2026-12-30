@@ -8,6 +8,7 @@ pub mod similarity;
 pub mod types;
 
 use async_trait::async_trait;
+use kobbler_core::http::SendError;
 use sqlx::PgPool;
 use std::collections::HashMap;
 
@@ -100,11 +101,19 @@ pub enum ProviderError {
     Other(String),
 }
 
+impl From<SendError> for ProviderError {
+    fn from(error: SendError) -> Self {
+        match error {
+            SendError::Paused(_) => Self::RateLimited,
+            SendError::Http(error) => Self::Http(error),
+        }
+    }
+}
+
 impl ProviderError {
     /// Convert an HTTP error response into the appropriate `ProviderError`.
     ///
-    /// Returns `RateLimited` for 429 status codes so the cooldown system
-    /// can engage, and `Other` for everything else.
+    /// Returns `RateLimited` for 429 status codes and `Other` for everything else.
     pub fn from_http_status(status: reqwest::StatusCode, context: &str) -> Self {
         if status == reqwest::StatusCode::TOO_MANY_REQUESTS {
             Self::RateLimited
@@ -126,7 +135,6 @@ pub struct ProviderRegistry {
     http_client: reqwest::Client,
     cache: MetadataCache,
     pool: PgPool,
-    cooldown: kobbler_core::http::ProviderCooldown,
 }
 
 /// Configuration for provider base URLs (used for testing with mock servers)
@@ -168,19 +176,11 @@ impl ProviderRegistry {
             Box::new(audnexus::AudnexusFactory::new(urls.audnexus)),
         );
 
-        // Register rate limits for all providers with the shared cooldown
-        let cooldown = kobbler_core::http::provider_cooldown();
-        for factory in factories.values() {
-            let info = factory.info();
-            cooldown.register_rate_limit(info.id, info.requests_per_minute);
-        }
-
         Self {
             factories,
             http_client,
             cache,
             pool,
-            cooldown,
         }
     }
 
@@ -247,9 +247,6 @@ impl ProviderRegistry {
                 continue;
             }
 
-            // Wait for any active cooldown before calling provider.
-            self.cooldown.wait_if_needed(&stored.provider_type).await;
-
             // Create provider instance with config
             let provider = factory.create(self.http_client.clone(), &stored.config);
 
@@ -257,7 +254,6 @@ impl ProviderRegistry {
             any_api_called = true;
             match provider.search(query).await {
                 Ok(results) => {
-                    self.cooldown.reset(&stored.provider_type);
                     tracing::debug!(
                         "Provider {} returned {} results",
                         stored.provider_type,
@@ -274,9 +270,6 @@ impl ProviderRegistry {
                     }
 
                     all_results.extend(results);
-                }
-                Err(ProviderError::RateLimited) => {
-                    self.cooldown.set_cooldown(&stored.provider_type, 10);
                 }
                 Err(e) => {
                     tracing::warn!("Provider {} error: {}", stored.provider_type, e);
@@ -350,9 +343,6 @@ impl ProviderRegistry {
                 continue;
             }
 
-            // Wait for any active cooldown before calling provider.
-            self.cooldown.wait_if_needed(&stored.provider_type).await;
-
             // Create provider instance with config
             let provider = factory.create(self.http_client.clone(), &stored.config);
 
@@ -360,7 +350,6 @@ impl ProviderRegistry {
             any_api_called = true;
             match provider.search_series(query).await {
                 Ok(results) => {
-                    self.cooldown.reset(&stored.provider_type);
                     tracing::debug!(
                         "Provider {} returned {} series results",
                         stored.provider_type,
@@ -377,9 +366,6 @@ impl ProviderRegistry {
                     }
 
                     all_results.extend(results);
-                }
-                Err(ProviderError::RateLimited) => {
-                    self.cooldown.set_cooldown(&stored.provider_type, 10);
                 }
                 Err(e) => {
                     tracing::warn!(
@@ -436,7 +422,7 @@ impl ProviderRegistry {
 
             // Provider supports series search - check if it's configured
             // For hardcover specifically, check for API key
-            if stored.provider_type == kobbler_core::http::provider_ids::HARDCOVER {
+            if stored.provider_type == kobbler_core::http::services::HARDCOVER.id {
                 let has_api_key = stored
                     .config
                     .get("api_key")
@@ -514,11 +500,9 @@ impl ProviderRegistry {
             return Ok(Some(hit));
         }
 
-        self.cooldown.wait_if_needed(provider_type).await;
         let provider = factory.create(self.http_client.clone(), &stored.config);
         match provider.fetch_by_id(external_id).await {
             Ok(found) => {
-                self.cooldown.reset(provider_type);
                 if let Some(result) = &found
                     && let Err(e) = self
                         .cache
@@ -528,10 +512,6 @@ impl ProviderRegistry {
                     tracing::warn!("Failed to cache {provider_type} book {external_id}: {e}");
                 }
                 Ok(found)
-            }
-            Err(ProviderError::RateLimited) => {
-                self.cooldown.set_cooldown(provider_type, 10);
-                Err(ProviderError::RateLimited)
             }
             Err(e) => Err(e),
         }
@@ -560,10 +540,7 @@ impl ProviderRegistry {
             hardcover::INFO.id,
             &key,
             time::Duration::days(7),
-            || async {
-                self.cooldown.wait_if_needed(hardcover::INFO.id).await;
-                provider.book_titles(hardcover_id).await
-            },
+            || async { provider.book_titles(hardcover_id).await },
         )
         .await
         .flatten()
@@ -593,10 +570,7 @@ impl ProviderRegistry {
             hardcover::INFO.id,
             &key,
             time::Duration::days(7),
-            || async {
-                self.cooldown.wait_if_needed(hardcover::INFO.id).await;
-                provider.author_titles(author_id).await
-            },
+            || async { provider.author_titles(author_id).await },
         )
         .await
     }

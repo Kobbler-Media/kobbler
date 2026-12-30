@@ -1,5 +1,6 @@
 use async_trait::async_trait;
 use chrono::Datelike;
+use kobbler_core::http::{Paced, services};
 use serde::Deserialize;
 
 use super::types::{
@@ -25,13 +26,12 @@ static CAPABILITIES: &[VideoCapability] = &[
 ];
 
 pub static INFO: VideoProviderInfo = VideoProviderInfo {
-    id: kobbler_core::http::provider_ids::THESPORTSDB,
+    id: services::THESPORTSDB.id,
     display_name: "TheSportsDB",
     description: "Free sports metadata. No API key required. Leagues, seasons, events.",
     website: "https://www.thesportsdb.com",
     capabilities: VideoCapabilitySet::new(CAPABILITIES),
     config_fields: CONFIG_FIELDS,
-    requests_per_minute: 60, // Free tier, be respectful
 };
 
 const BASE_URL: &str = "https://www.thesportsdb.com/api/v1/json/3";
@@ -199,17 +199,12 @@ struct TheSportsDbProvider {
 
 impl TheSportsDbProvider {
     /// Send a GET request and check the HTTP status before deserializing.
-    /// Returns `RateLimited` on 429, propagates other error statuses.
     async fn checked_get<T: serde::de::DeserializeOwned>(
         &self,
         url: &str,
     ) -> Result<T, VideoProviderError> {
-        let resp = self.client.get(url).send().await?;
+        let resp = self.client.get(url).send_to(&services::THESPORTSDB).await?;
         let status = resp.status();
-        if status == reqwest::StatusCode::TOO_MANY_REQUESTS {
-            tracing::warn!("TheSportsDB rate limited (429) on {url}");
-            return Err(VideoProviderError::RateLimited);
-        }
         if !status.is_success() {
             return Err(VideoProviderError::Other(format!(
                 "TheSportsDB returned HTTP {status} for {url}"
@@ -225,12 +220,8 @@ impl TheSportsDbProvider {
         url: &str,
         default: T,
     ) -> Result<T, VideoProviderError> {
-        let resp = self.client.get(url).send().await?;
+        let resp = self.client.get(url).send_to(&services::THESPORTSDB).await?;
         let status = resp.status();
-        if status == reqwest::StatusCode::TOO_MANY_REQUESTS {
-            tracing::warn!("TheSportsDB rate limited (429) on {url}");
-            return Err(VideoProviderError::RateLimited);
-        }
         if !status.is_success() {
             return Err(VideoProviderError::Other(format!(
                 "TheSportsDB returned HTTP {status} for {url}"
@@ -678,7 +669,7 @@ async fn sportarr_get(
     let resp = client
         .get(url)
         .timeout(crate::source_cache::LOOKUP_TIMEOUT)
-        .send()
+        .send_to_host()
         .await?;
     let status = resp.status();
     if status == reqwest::StatusCode::NOT_FOUND {

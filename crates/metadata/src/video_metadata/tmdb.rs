@@ -1,4 +1,5 @@
 use async_trait::async_trait;
+use kobbler_core::http::{Paced, services};
 use kobbler_db::repositories::tmdb_titles::TmdbTitle;
 use serde::{Deserialize, Serialize};
 
@@ -56,13 +57,12 @@ static CAPABILITIES: &[VideoCapability] = &[
 ];
 
 pub static INFO: VideoProviderInfo = VideoProviderInfo {
-    id: kobbler_core::http::provider_ids::TMDB,
+    id: services::TMDB.id,
     display_name: "TMDB",
     description: "The Movie Database: comprehensive movie and TV metadata with images and credits.",
     website: "https://www.themoviedb.org",
     capabilities: VideoCapabilitySet::new(CAPABILITIES),
     config_fields: CONFIG_FIELDS,
-    requests_per_minute: 240, // TMDB allows ~50/sec; 4/sec is conservative and polite
 };
 
 const BASE_URL: &str = "https://api.themoviedb.org/3";
@@ -235,7 +235,7 @@ impl TmdbProvider {
         if let Some(etag) = etag {
             request = request.header(reqwest::header::IF_NONE_MATCH, etag);
         }
-        let resp = request.send().await?;
+        let resp = request.send_to(&services::TMDB).await?;
         if resp.status() == reqwest::StatusCode::NOT_MODIFIED {
             return Ok(None);
         }
@@ -261,7 +261,7 @@ impl TmdbProvider {
         let url = format!("{base_url}/find/{external_id}?external_source={source}&language=en-US");
         let resp: TmdbFindResponse = self
             .get(&url, key)
-            .send()
+            .send_to(&services::TMDB)
             .await?
             .error_for_status()
             .map_err(VideoProviderError::Http)?
@@ -334,7 +334,7 @@ impl TmdbProvider {
         let key = self.require_key()?;
         let resp: TmdbSearchResponse = self
             .get(url, key)
-            .send()
+            .send_to(&services::TMDB)
             .await?
             .error_for_status()
             .map_err(VideoProviderError::Http)?
@@ -347,7 +347,7 @@ impl TmdbProvider {
         let key = self.require_key()?;
         let resp: TmdbTvSearchResponse = self
             .get(url, key)
-            .send()
+            .send_to(&services::TMDB)
             .await?
             .error_for_status()
             .map_err(VideoProviderError::Http)?
@@ -402,12 +402,9 @@ impl TmdbProvider {
         if let Some(languages) = original_languages {
             url.push_str(&format!("&with_original_language={languages}"));
         }
-        let client = kobbler_core::http::ProviderClient::new(
-            self.client.clone(),
-            kobbler_core::http::provider_ids::TMDB,
-        );
-        Ok(client
-            .execute(self.get(&url, key))
+        Ok(self
+            .get(&url, key)
+            .send_to(&services::TMDB)
             .await?
             .error_for_status()
             .map_err(VideoProviderError::Http)?
@@ -485,7 +482,7 @@ impl TmdbProvider {
         );
         let resp: TmdbWatchProviderListResponse = self
             .get(&url, key)
-            .send()
+            .send_to(&services::TMDB)
             .await?
             .error_for_status()
             .map_err(VideoProviderError::Http)?
@@ -518,7 +515,7 @@ impl TmdbProvider {
         let resp = self
             .get(&url, key)
             .timeout(crate::source_cache::LOOKUP_TIMEOUT)
-            .send()
+            .send_to(&services::TMDB)
             .await?;
         if resp.status() == reqwest::StatusCode::NOT_FOUND {
             return Ok(Vec::new());
@@ -543,7 +540,7 @@ impl TmdbProvider {
         let resp = self
             .get(&url, key)
             .timeout(crate::source_cache::LOOKUP_TIMEOUT)
-            .send()
+            .send_to(&services::TMDB)
             .await?;
         if resp.status() == reqwest::StatusCode::NOT_FOUND {
             return Ok(Vec::new());
@@ -564,7 +561,7 @@ impl TmdbProvider {
     ) -> Result<Option<String>, VideoProviderError> {
         let key = self.require_key()?;
         let url = format!("{}/{kind}/{tmdb_id}", self.base_url);
-        let resp = self.get(&url, key).send().await?;
+        let resp = self.get(&url, key).send_to(&services::TMDB).await?;
         if resp.status() == reqwest::StatusCode::NOT_FOUND {
             return Ok(None);
         }
@@ -760,7 +757,7 @@ impl VideoMetadataProvider for TmdbProvider {
 
         let resp: TmdbSearchResponse = self
             .get(&url, key)
-            .send()
+            .send_to(&services::TMDB)
             .await?
             .error_for_status()
             .map_err(VideoProviderError::Http)?
@@ -772,7 +769,7 @@ impl VideoMetadataProvider for TmdbProvider {
         // results. Fall back to title-only search with the stripped title.
         let mut resp = if resp.results.is_empty() && effective_year.is_some() {
             self.get(&title_url, key)
-                .send()
+                .send_to(&services::TMDB)
                 .await?
                 .error_for_status()
                 .map_err(VideoProviderError::Http)?
@@ -791,7 +788,7 @@ impl VideoMetadataProvider for TmdbProvider {
             let full_url = format!("{base_url}/search/movie?query={encoded_full}&language=en-US");
             resp = self
                 .get(&full_url, key)
-                .send()
+                .send_to(&services::TMDB)
                 .await?
                 .error_for_status()
                 .map_err(VideoProviderError::Http)?
@@ -824,7 +821,7 @@ impl VideoMetadataProvider for TmdbProvider {
 
         let resp: TmdbTvSearchResponse = self
             .get(&url, key)
-            .send()
+            .send_to(&services::TMDB)
             .await?
             .error_for_status()
             .map_err(VideoProviderError::Http)?
@@ -834,7 +831,7 @@ impl VideoMetadataProvider for TmdbProvider {
         // Fallback 1: year-filtered came back empty → drop year filter.
         let mut resp = if resp.results.is_empty() && effective_year.is_some() {
             self.get(&title_url, key)
-                .send()
+                .send_to(&services::TMDB)
                 .await?
                 .error_for_status()
                 .map_err(VideoProviderError::Http)?
@@ -852,7 +849,7 @@ impl VideoMetadataProvider for TmdbProvider {
             let full_url = format!("{base_url}/search/tv?query={encoded_full}&language=en-US");
             resp = self
                 .get(&full_url, key)
-                .send()
+                .send_to(&services::TMDB)
                 .await?
                 .error_for_status()
                 .map_err(VideoProviderError::Http)?
@@ -873,7 +870,7 @@ impl VideoMetadataProvider for TmdbProvider {
 
         let m: TmdbMovieDetail = self
             .get(&url, key)
-            .send()
+            .send_to(&services::TMDB)
             .await?
             .error_for_status()
             .map_err(VideoProviderError::Http)?
@@ -1333,7 +1330,7 @@ impl VideoMetadataProvider for TmdbProvider {
 
         let c: TmdbEpisodeCredits = self
             .get(&url, key)
-            .send()
+            .send_to(&services::TMDB)
             .await?
             .error_for_status()
             .map_err(VideoProviderError::Http)?
@@ -1365,7 +1362,7 @@ impl VideoMetadataProvider for TmdbProvider {
 
         let p: TmdbPersonDetail = self
             .get(&url, key)
-            .send()
+            .send_to(&services::TMDB)
             .await?
             .error_for_status()
             .map_err(VideoProviderError::Http)?
@@ -1413,7 +1410,7 @@ impl VideoMetadataProvider for TmdbProvider {
 
         let resp: TmdbCombinedCredits = self
             .get(&url, key)
-            .send()
+            .send_to(&services::TMDB)
             .await?
             .error_for_status()
             .map_err(VideoProviderError::Http)?

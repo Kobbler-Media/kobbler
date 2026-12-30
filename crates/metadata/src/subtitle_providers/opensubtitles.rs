@@ -1,4 +1,5 @@
 use async_trait::async_trait;
+use kobbler_core::http::{Paced, services};
 use serde::Deserialize;
 
 use super::types::{
@@ -149,7 +150,7 @@ impl OpenSubtitlesProvider {
                 "username": username,
                 "password": password,
             }))
-            .send()
+            .send_to(&services::OPENSUBTITLES)
             .await?;
 
         if resp.status() == reqwest::StatusCode::UNAUTHORIZED {
@@ -175,11 +176,10 @@ impl OpenSubtitlesProvider {
         let url = reqwest::Url::parse_with_params(&format!("{BASE_URL}/subtitles"), params)
             .map_err(|e| SubtitleProviderError::Other(format!("URL parse error: {e}")))?;
 
-        let resp = self.get(url.as_str(), key).send().await?;
-
-        if resp.status() == reqwest::StatusCode::TOO_MANY_REQUESTS {
-            return Err(SubtitleProviderError::RateLimited);
-        }
+        let resp = self
+            .get(url.as_str(), key)
+            .send_to(&services::OPENSUBTITLES)
+            .await?;
 
         let body: OsSearchResponse = resp
             .error_for_status()
@@ -314,7 +314,7 @@ impl SubtitleProvider for OpenSubtitlesProvider {
             req = req.bearer_auth(token);
         }
 
-        let resp = req.send().await?;
+        let resp = req.send_to(&services::OPENSUBTITLES).await?;
 
         if resp.status() == reqwest::StatusCode::TOO_MANY_REQUESTS {
             return Err(SubtitleProviderError::DownloadLimitReached);
@@ -329,7 +329,7 @@ impl SubtitleProvider for OpenSubtitlesProvider {
         let content = self
             .client
             .get(&body.link)
-            .send()
+            .send_to(&services::OPENSUBTITLES)
             .await?
             .error_for_status()
             .map_err(SubtitleProviderError::Http)?

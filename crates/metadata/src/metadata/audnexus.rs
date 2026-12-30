@@ -1,4 +1,5 @@
 use async_trait::async_trait;
+use kobbler_core::http::{Paced, services};
 use serde::Deserialize;
 
 use super::types::{
@@ -9,19 +10,15 @@ use super::{MetadataProvider, MetadataQuery, MetadataResult, ProviderError, Prov
 /// Fetch chapters from Audnexus by ASIN using the default base URL.
 /// Returns (title, start_seconds, end_seconds) tuples.
 pub async fn fetch_chapters_by_asin(asin: &str) -> Result<Vec<(String, f64, f64)>, ProviderError> {
-    let client = kobbler_core::http::ProviderClient::new(
-        kobbler_core::http::new_client(),
-        kobbler_core::http::provider_ids::AUDNEXUS,
-    );
     let base_url = "https://api.audnex.us";
     let url = format!("{base_url}/books/{asin}/chapters");
     tracing::debug!("Audnexus direct chapter fetch: {url}");
 
-    let response = client.execute(client.get(&url)).await?;
+    let response = kobbler_core::http::new_client()
+        .get(&url)
+        .send_to(&services::AUDNEXUS)
+        .await?;
 
-    if response.status() == reqwest::StatusCode::TOO_MANY_REQUESTS {
-        return Err(ProviderError::RateLimited);
-    }
     if response.status() == reqwest::StatusCode::NOT_FOUND {
         return Err(ProviderError::Other(format!(
             "No chapters found for ASIN: {asin}"
@@ -90,13 +87,12 @@ static CAPABILITIES: &[Capability] = &[
 
 /// Static provider information
 pub static INFO: ProviderInfo = ProviderInfo {
-    id: kobbler_core::http::provider_ids::AUDNEXUS,
+    id: services::AUDNEXUS.id,
     display_name: "Audnexus",
     description: "Free audiobook metadata from Audible via Audnexus. Provides narrators, chapters, duration, and genres. No API key required.",
     website: "https://audnex.us",
     capabilities: CapabilitySet::new(CAPABILITIES),
     config_fields: CONFIG_FIELDS,
-    requests_per_minute: 30, // Small community project, be gentle
 };
 
 // ============================================================================
@@ -135,10 +131,7 @@ impl ProviderFactory for AudnexusFactory {
             })
             .unwrap_or_else(|| "https://api.audnex.us".to_string());
 
-        let provider_client = kobbler_core::http::ProviderClient::new(
-            client,
-            kobbler_core::http::provider_ids::AUDNEXUS,
-        );
+        let provider_client = client;
         Box::new(AudnexusProvider {
             client: provider_client,
             base_url,
@@ -153,7 +146,7 @@ impl ProviderFactory for AudnexusFactory {
 /// Audnexus API provider for audiobook metadata
 /// Docs: https://audnex.us
 pub struct AudnexusProvider {
-    client: kobbler_core::http::ProviderClient,
+    client: reqwest::Client,
     base_url: String,
 }
 
@@ -162,11 +155,7 @@ impl AudnexusProvider {
         let url = format!("{}/books/{}", self.base_url, asin);
         tracing::debug!("Audnexus book lookup: {}", url);
 
-        let response = self.client.execute(self.client.get(&url)).await?;
-
-        if response.status() == reqwest::StatusCode::TOO_MANY_REQUESTS {
-            return Err(ProviderError::RateLimited);
-        }
+        let response = self.client.get(&url).send_to(&services::AUDNEXUS).await?;
 
         if response.status() == reqwest::StatusCode::NOT_FOUND {
             return Ok(None);
@@ -191,11 +180,7 @@ impl AudnexusProvider {
         let url = format!("{}/books/{}/chapters", self.base_url, asin);
         tracing::debug!("Audnexus chapters lookup: {}", url);
 
-        let response = self.client.execute(self.client.get(&url)).await?;
-
-        if response.status() == reqwest::StatusCode::TOO_MANY_REQUESTS {
-            return Err(ProviderError::RateLimited);
-        }
+        let response = self.client.get(&url).send_to(&services::AUDNEXUS).await?;
 
         if !response.status().is_success() {
             return Err(ProviderError::Other(format!(
@@ -216,8 +201,7 @@ impl AudnexusProvider {
         book: BookResponse,
         chapters_resp: Option<ChaptersResponse>,
     ) -> MetadataResult {
-        let mut result =
-            MetadataResult::new(kobbler_core::http::provider_ids::AUDNEXUS, book.title);
+        let mut result = MetadataResult::new(services::AUDNEXUS.id, book.title);
 
         result.authors = book.authors.into_iter().map(|a| a.name).collect();
         result.description = book.description.or(book.summary);
@@ -336,7 +320,7 @@ impl MetadataProvider for AudnexusProvider {
     }
 
     async fn fetch_cover(&self, url: &str) -> Result<Vec<u8>, ProviderError> {
-        let response = self.client.execute(self.client.get(url)).await?;
+        let response = self.client.get(url).send_to(&services::AUDNEXUS).await?;
 
         if !response.status().is_success() {
             return Err(ProviderError::Other(format!(
@@ -412,7 +396,7 @@ mod tests {
     #[test]
     fn book_sample_maps_every_detail_field() {
         let provider = AudnexusProvider {
-            client: kobbler_core::http::ProviderClient::new(reqwest::Client::new(), INFO.id),
+            client: reqwest::Client::new(),
             base_url: String::new(),
         };
         let book: BookResponse = serde_json::from_value(serde_json::json!({

@@ -162,9 +162,6 @@ pub struct ProviderInfo {
     pub capabilities: CapabilitySet,
     /// Configuration fields this provider accepts
     pub config_fields: &'static [ConfigField],
-    /// Default rate limit in requests per minute. Used for proactive
-    /// throttling to stay under provider limits without hitting 429s.
-    pub requests_per_minute: u32,
 }
 
 /// A chapter in an audiobook (with timing information)

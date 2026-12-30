@@ -12,6 +12,7 @@ pub mod types;
 pub mod worldsbk;
 
 use async_trait::async_trait;
+use kobbler_core::http::SendError;
 use sqlx::PgPool;
 use std::collections::HashMap;
 
@@ -210,7 +211,7 @@ pub trait VideoProviderFactory: Send + Sync {
 #[derive(Debug, thiserror::Error)]
 pub enum VideoProviderError {
     #[error("HTTP request failed: {0}")]
-    Http(reqwest::Error),
+    Http(#[from] reqwest::Error),
 
     #[error("Failed to parse response: {0}")]
     Parse(String),
@@ -228,16 +229,12 @@ pub enum VideoProviderError {
     Other(String),
 }
 
-impl From<reqwest::Error> for VideoProviderError {
-    fn from(e: reqwest::Error) -> Self {
-        // reqwest errors from .error_for_status() carry the HTTP status code.
-        // Detect 429 so all providers (TMDB, TVMaze, etc.) surface rate limits
-        // as RateLimited without needing per-provider status checks.
-        if e.status() == Some(reqwest::StatusCode::TOO_MANY_REQUESTS) {
-            tracing::warn!("Provider rate limited (429): {e}");
-            return VideoProviderError::RateLimited;
+impl From<SendError> for VideoProviderError {
+    fn from(error: SendError) -> Self {
+        match error {
+            SendError::Paused(_) => Self::RateLimited,
+            SendError::Http(error) => Self::Http(error),
         }
-        VideoProviderError::Http(e)
     }
 }
 
@@ -250,7 +247,6 @@ pub struct VideoProviderRegistry {
     factories: HashMap<&'static str, Box<dyn VideoProviderFactory>>,
     http_client: reqwest::Client,
     pool: PgPool,
-    cooldown: kobbler_core::http::ProviderCooldown,
 }
 
 impl VideoProviderRegistry {
@@ -268,18 +264,10 @@ impl VideoProviderRegistry {
             Box::new(thesportsdb::TheSportsDbFactory),
         );
 
-        // Register rate limits for all providers with the shared cooldown
-        let cooldown = kobbler_core::http::provider_cooldown();
-        for factory in factories.values() {
-            let info = factory.info();
-            cooldown.register_rate_limit(info.id, info.requests_per_minute);
-        }
-
         Self {
             factories,
             http_client,
             pool,
-            cooldown,
         }
     }
 
@@ -337,12 +325,10 @@ impl VideoProviderRegistry {
                 continue;
             }
 
-            self.cooldown.wait_if_needed(&stored.provider_type).await;
             let provider = factory.create(self.http_client.clone(), &stored.config);
             any_api_called = true;
             match provider.search_movies(query).await {
                 Ok(results) => {
-                    self.cooldown.reset(&stored.provider_type);
                     tracing::debug!(
                         "Video provider {} returned {} movie results",
                         stored.provider_type,
@@ -357,9 +343,6 @@ impl VideoProviderRegistry {
                             .await;
                     }
                     all_results.extend(results);
-                }
-                Err(VideoProviderError::RateLimited) => {
-                    self.cooldown.set_cooldown(&stored.provider_type, 10);
                 }
                 Err(e) => {
                     tracing::warn!("Video provider {} error: {}", stored.provider_type, e);
@@ -417,12 +400,10 @@ impl VideoProviderRegistry {
                 continue;
             }
 
-            self.cooldown.wait_if_needed(&stored.provider_type).await;
             let provider = factory.create(self.http_client.clone(), &stored.config);
             any_api_called = true;
             match provider.search_tv(query).await {
                 Ok(results) => {
-                    self.cooldown.reset(&stored.provider_type);
                     tracing::debug!(
                         "Video provider {} returned {} TV results",
                         stored.provider_type,
@@ -437,9 +418,6 @@ impl VideoProviderRegistry {
                             .await;
                     }
                     all_results.extend(results);
-                }
-                Err(VideoProviderError::RateLimited) => {
-                    self.cooldown.set_cooldown(&stored.provider_type, 10);
                 }
                 Err(e) => {
                     tracing::warn!("Video provider {} error: {}", stored.provider_type, e);
@@ -471,19 +449,8 @@ impl VideoProviderRegistry {
             return Ok(details);
         }
 
-        self.cooldown.wait_if_needed(provider_type).await;
         let provider = factory.create(self.http_client.clone(), &stored.config);
-        let details = match provider.get_movie(provider_id).await {
-            Ok(d) => {
-                self.cooldown.reset(provider_type);
-                d
-            }
-            Err(VideoProviderError::RateLimited) => {
-                self.cooldown.set_cooldown(provider_type, 10);
-                return Err(VideoProviderError::RateLimited);
-            }
-            Err(e) => return Err(e),
-        };
+        let details = provider.get_movie(provider_id).await?;
 
         if let Ok(json) = serde_json::to_value(&details) {
             let _ = self.cache_set(provider_type, &cache_key, &json).await;
@@ -607,19 +574,10 @@ impl VideoProviderRegistry {
             return Ok(credits);
         }
 
-        self.cooldown.wait_if_needed(provider_type).await;
         let provider = factory.create(self.http_client.clone(), &stored.config);
-        let credits = match provider.get_episode_credits(show_id, season, episode).await {
-            Ok(c) => {
-                self.cooldown.reset(provider_type);
-                c
-            }
-            Err(VideoProviderError::RateLimited) => {
-                self.cooldown.set_cooldown(provider_type, 10);
-                return Err(VideoProviderError::RateLimited);
-            }
-            Err(e) => return Err(e),
-        };
+        let credits = provider
+            .get_episode_credits(show_id, season, episode)
+            .await?;
 
         if let Ok(json) = serde_json::to_value(&credits) {
             let _ = self
@@ -648,19 +606,8 @@ impl VideoProviderRegistry {
             return Ok(details);
         }
 
-        self.cooldown.wait_if_needed(provider_type).await;
         let provider = factory.create(self.http_client.clone(), &stored.config);
-        let details = match provider.get_person(provider_id).await {
-            Ok(d) => {
-                self.cooldown.reset(provider_type);
-                d
-            }
-            Err(VideoProviderError::RateLimited) => {
-                self.cooldown.set_cooldown(provider_type, 10);
-                return Err(VideoProviderError::RateLimited);
-            }
-            Err(e) => return Err(e),
-        };
+        let details = provider.get_person(provider_id).await?;
 
         if let Ok(json) = serde_json::to_value(&details) {
             let _ = self.cache_set(provider_type, &cache_key, &json).await;
@@ -687,19 +634,8 @@ impl VideoProviderRegistry {
             return Ok(credits);
         }
 
-        self.cooldown.wait_if_needed(provider_type).await;
         let provider = factory.create(self.http_client.clone(), &stored.config);
-        let credits = match provider.get_person_credits(provider_id).await {
-            Ok(c) => {
-                self.cooldown.reset(provider_type);
-                c
-            }
-            Err(VideoProviderError::RateLimited) => {
-                self.cooldown.set_cooldown(provider_type, 10);
-                return Err(VideoProviderError::RateLimited);
-            }
-            Err(e) => return Err(e),
-        };
+        let credits = provider.get_person_credits(provider_id).await?;
 
         if let Ok(json) = serde_json::to_value(&credits) {
             let _ = self.cache_set(provider_type, &cache_key, &json).await;
@@ -1105,18 +1041,7 @@ impl VideoProviderRegistry {
             .flatten()
             .and_then(|(json, etag)| serde_json::from_value::<T>(json).ok().map(|v| (v, etag)));
 
-        self.cooldown.wait_if_needed(provider_type).await;
-        let answer = match fetch(held.as_ref().map(|(_, etag)| etag.clone())).await {
-            Ok(answer) => {
-                self.cooldown.reset(provider_type);
-                answer
-            }
-            Err(VideoProviderError::RateLimited) => {
-                self.cooldown.set_cooldown(provider_type, 10);
-                return Err(VideoProviderError::RateLimited);
-            }
-            Err(e) => return Err(e),
-        };
+        let answer = fetch(held.as_ref().map(|(_, etag)| etag.clone())).await?;
 
         let now = time::OffsetDateTime::now_utc();
         match (answer, held) {

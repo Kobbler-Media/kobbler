@@ -1,4 +1,5 @@
 use async_trait::async_trait;
+use kobbler_core::http::{Paced, services};
 use serde::Deserialize;
 
 use super::types::{
@@ -31,13 +32,12 @@ static CAPABILITIES: &[VideoCapability] = &[
 ];
 
 pub static INFO: VideoProviderInfo = VideoProviderInfo {
-    id: kobbler_core::http::provider_ids::OMDB,
+    id: services::OMDB.id,
     display_name: "OMDb",
     description: "Open Movie Database: ratings enrichment from IMDB, Rotten Tomatoes, Metacritic.",
     website: "https://www.omdbapi.com",
     capabilities: VideoCapabilitySet::new(CAPABILITIES),
     config_fields: CONFIG_FIELDS,
-    requests_per_minute: 60, // Free tier: 1000/day; 1/sec keeps us well under
 };
 
 const BASE_URL: &str = "https://www.omdbapi.com";
@@ -109,7 +109,13 @@ impl VideoMetadataProvider for OmdbProvider {
             url.push_str(&format!("&y={year}"));
         }
 
-        let resp: OmdbResponse = self.client.get(&url).send().await?.json().await?;
+        let resp: OmdbResponse = self
+            .client
+            .get(&url)
+            .send_to(&services::OMDB)
+            .await?
+            .json()
+            .await?;
 
         if resp.response.as_deref() != Some("True") {
             return Ok(Vec::new());
@@ -161,7 +167,13 @@ impl VideoMetadataProvider for OmdbProvider {
 
         let url = format!("{BASE_URL}/?apikey={key}&i={provider_id}&plot=full");
 
-        let resp: OmdbResponse = self.client.get(&url).send().await?.json().await?;
+        let resp: OmdbResponse = self
+            .client
+            .get(&url)
+            .send_to(&services::OMDB)
+            .await?
+            .json()
+            .await?;
 
         if resp.response.as_deref() != Some("True") {
             return Err(VideoProviderError::NotFound);

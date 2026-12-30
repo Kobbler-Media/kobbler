@@ -6,6 +6,7 @@
 //! not cost every build a timeout and a warning: a failure is remembered per
 //! key for an hour and the source is not asked again until it lapses.
 
+use kobbler_core::http::Paced;
 use std::fmt::Display;
 use std::future::Future;
 
@@ -27,7 +28,11 @@ pub async fn get_text(
     source: &str,
     url: &str,
 ) -> Result<String, VideoProviderError> {
-    let resp = client.get(url).timeout(LOOKUP_TIMEOUT).send().await?;
+    let resp = client
+        .get(url)
+        .timeout(LOOKUP_TIMEOUT)
+        .send_to_host()
+        .await?;
     let status = resp.status();
     if !status.is_success() {
         return Err(VideoProviderError::Other(format!(
