@@ -191,7 +191,7 @@ async fn awaited(pool: &PgPool) -> Result<Vec<Awaited>> {
           AND NOT EXISTS (
               SELECT 1 FROM tv_watch_states ws
               WHERE ws.user_id = n.user_id AND ws.episode_id = n.episode_id
-                AND ws.position_seconds > 0
+                AND ws.position_seconds >= 60
           )
         ORDER BY n.episode_id, n.listed, n.last_watched_at DESC
         "#,

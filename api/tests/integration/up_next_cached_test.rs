@@ -208,6 +208,50 @@ async fn an_episode_of_any_age_is_fetched_and_shows_only_once_it_is_here() {
 }
 
 #[tokio::test]
+async fn an_episode_opened_for_under_a_minute_is_still_fetched_and_kept() {
+    let server = TestServer::start_api_only().await;
+    with_kobload(&server).await;
+    for (position, awaited) in [(5, true), (59, true), (60, false)] {
+        sqlx::query(
+            "TRUNCATE tv_shows, job_status, debrid_stream_sessions, debrid_cache_files CASCADE",
+        )
+        .execute(&server.pool)
+        .await
+        .unwrap();
+        let episodes = caught_up(&server).await;
+        exec(
+            &server,
+            "INSERT INTO tv_watch_states (id, episode_id, user_id, watched, position_seconds)
+             SELECT gen_random_uuid(), $1, id, FALSE, $2 FROM users WHERE role = 'admin' LIMIT 1",
+            episodes[1],
+            position,
+        )
+        .await;
+        sqlx::query("TRUNCATE job_status")
+            .execute(&server.pool)
+            .await
+            .unwrap();
+
+        watch(&server).await;
+        assert_eq!(
+            queued(&server).await.len(),
+            usize::from(awaited),
+            "{position}s: fetch"
+        );
+
+        cached_release(&server, episodes[1], "copy", true).await;
+        watch(&server).await;
+        let held: i64 = sqlx::query_scalar(
+            "SELECT COUNT(*) FROM debrid_cache_files WHERE expires_at > NOW() + INTERVAL '13 days'",
+        )
+        .fetch_one(&server.pool)
+        .await
+        .unwrap();
+        assert_eq!(held, i64::from(awaited), "{position}s: keep");
+    }
+}
+
+#[tokio::test]
 async fn a_copy_of_a_later_episode_is_not_offered_ahead_of_the_next_one() {
     let server = TestServer::start_api_only().await;
     let episodes = season_of(&server, 3).await;
