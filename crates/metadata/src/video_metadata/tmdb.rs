@@ -17,7 +17,7 @@ use kobbler_core::release_dates;
 use kobbler_db::images::MediaImage;
 use kobbler_db::repositories::video_metadata_providers;
 
-pub mod new_releases;
+pub mod title_lists;
 
 // ============================================================================
 // Provider Info
@@ -1494,6 +1494,8 @@ struct TmdbMovieSearchItem {
     title: Option<String>,
     overview: Option<String>,
     release_date: Option<String>,
+    #[serde(default)]
+    genre_ids: Vec<u32>,
     poster_path: Option<String>,
     backdrop_path: Option<String>,
     vote_average: Option<f64>,
@@ -1515,6 +1517,8 @@ struct TmdbTvSearchItem {
     name: Option<String>,
     overview: Option<String>,
     first_air_date: Option<String>,
+    #[serde(default)]
+    genre_ids: Vec<u32>,
     poster_path: Option<String>,
     backdrop_path: Option<String>,
     vote_average: Option<f64>,

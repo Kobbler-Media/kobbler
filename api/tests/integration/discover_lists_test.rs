@@ -1,4 +1,4 @@
-//! The New Releases row on Home, and the filterable list behind its "See all".
+//! The filterable lists behind "See all" on Home, and the New Releases row itself.
 
 use crate::common::*;
 use crate::kids_mode_test::kids_client;
@@ -13,6 +13,8 @@ use wiremock::matchers::{method, path, query_param};
 use wiremock::{Mock, MockServer, ResponseTemplate};
 
 const LIST: &str = "/api/v1/admin/discover/new";
+const POPULAR: &str = "/api/v1/admin/discover/popular";
+const TRENDING: &str = "/api/v1/admin/discover/trending";
 
 fn day(days_ago: i64) -> String {
     (OffsetDateTime::now_utc().date() - Duration::days(days_ago)).to_string()
@@ -65,7 +67,11 @@ fn titles(body: &Value) -> Vec<String> {
 }
 
 async fn list(client: &TestClient, query: &str) -> Value {
-    let resp = client.get(&format!("{LIST}?{query}")).await;
+    list_at(client, LIST, query).await
+}
+
+async fn list_at(client: &TestClient, path: &str, query: &str) -> Value {
+    let resp = client.get(&format!("{path}?{query}")).await;
     resp.assert_ok();
     resp.json()
 }
@@ -186,18 +192,7 @@ async fn filters_reach_tmdb() {
     )
     .await;
 
-    let asked: Vec<(String, std::collections::HashMap<String, String>)> = tmdb
-        .received_requests()
-        .await
-        .unwrap()
-        .iter()
-        .map(|r| {
-            (
-                r.url.path().to_string(),
-                r.url.query_pairs().into_owned().collect(),
-            )
-        })
-        .collect();
+    let asked = asked(&tmdb).await;
     assert_eq!(asked.len(), 2, "{asked:?}");
     for (path, q) in &asked {
         let movies = path == "/discover/movie";
@@ -303,13 +298,26 @@ async fn who_may_ask_and_what_is_refused() {
             .await
             .assert_status(StatusCode::BAD_REQUEST);
     }
-    TestClient::new(&server.api_url)
-        .get(LIST)
-        .await
-        .assert_status(StatusCode::UNAUTHORIZED);
+    for bad in ["sort=popular", "service=8", "genre=Nonsense"] {
+        admin
+            .get(&format!("{TRENDING}?{bad}"))
+            .await
+            .assert_status(StatusCode::BAD_REQUEST);
+    }
+    for path in [LIST, POPULAR, TRENDING] {
+        TestClient::new(&server.api_url)
+            .get(path)
+            .await
+            .assert_status(StatusCode::UNAUTHORIZED);
+    }
     let kids = kids_client(&server, "kid@test.com").await;
-    for path in [LIST.to_string(), format!("{LIST}/filters")] {
-        kids.get(&path).await.assert_status(StatusCode::NOT_FOUND);
+    for path in [
+        LIST,
+        POPULAR,
+        TRENDING,
+        "/api/v1/admin/discover/new/filters",
+    ] {
+        kids.get(path).await.assert_status(StatusCode::NOT_FOUND);
     }
 
     let filters: Value = admin.get(&format!("{LIST}/filters")).await.json();
@@ -388,4 +396,188 @@ async fn home_gets_a_row_that_alternates_the_newest_of_each() {
         titles(row),
         ["Movie 1", "Show 4", "Movie 2", "Show 5", "Movie 3"]
     );
+}
+
+type Asked = Vec<(String, std::collections::HashMap<String, String>)>;
+
+async fn asked(tmdb: &MockServer) -> Asked {
+    tmdb.received_requests()
+        .await
+        .unwrap()
+        .iter()
+        .map(|r| {
+            (
+                r.url.path().to_string(),
+                r.url.query_pairs().into_owned().collect(),
+            )
+        })
+        .collect()
+}
+
+#[tokio::test]
+async fn popular_opens_on_what_its_row_shows_and_narrows_from_there() {
+    let (server, tmdb) = server_with_tmdb().await;
+    let unrated = json!({ "id": 2, "title": "Movie 2", "release_date": day(-30) });
+    for (media, results) in [
+        ("movie", vec![movie(1, 9000, 6.0), unrated]),
+        ("tv", vec![show(3, 4000, 8.0)]),
+    ] {
+        Mock::given(path(format!("/discover/{media}")))
+            .respond_with(
+                ResponseTemplate::new(200)
+                    .set_body_json(json!({ "total_pages": 1, "results": results })),
+            )
+            .mount(&tmdb)
+            .await;
+    }
+    let client = server.admin_client();
+
+    let body = list_at(&client, POPULAR, "").await;
+    assert_eq!(titles(&body), ["Movie 1", "Show 3", "Movie 2"]);
+    for (_, q) in asked(&tmdb).await {
+        assert_eq!(q["sort_by"], "popularity.desc");
+        assert_eq!(q["vote_count.gte"], "0");
+        for unasked in [
+            "with_original_language",
+            "with_release_type",
+            "primary_release_date.gte",
+            "first_air_date.gte",
+            "with_watch_providers",
+        ] {
+            assert!(!q.contains_key(unasked), "{unasked}: {q:?}");
+        }
+    }
+
+    tmdb.reset().await;
+    Mock::given(method("GET"))
+        .respond_with(ResponseTemplate::new(200).set_body_json(json!({ "results": [] })))
+        .mount(&tmdb)
+        .await;
+    list_at(
+        &client,
+        POPULAR,
+        "sort=newest&days=365&service=8&genre=Comedy&min_score=6",
+    )
+    .await;
+    let asked = asked(&tmdb).await;
+    assert_eq!(asked.len(), 2, "{asked:?}");
+    for (path, q) in &asked {
+        let date = if path == "/discover/movie" {
+            "primary_release_date"
+        } else {
+            "first_air_date"
+        };
+        assert_eq!(q["sort_by"], format!("{date}.desc"));
+        assert_eq!(q[&format!("{date}.gte")], day(365));
+        assert_eq!(q[&format!("{date}.lte")], day(0));
+        assert_eq!(q["with_watch_providers"], "8");
+        assert_eq!(q["with_genres"], "35");
+        assert_eq!(q["vote_average.gte"], "6");
+        assert_eq!(q["vote_count.gte"], "10", "unrated titles would swamp it");
+    }
+}
+
+#[tokio::test]
+async fn trending_is_narrowed_here_because_tmdb_cannot() {
+    let (server, tmdb) = server_with_tmdb().await;
+    let with = |mut title: Value, genre: u32, votes: u32| {
+        title["genre_ids"] = json!([genre]);
+        title["vote_count"] = json!(votes);
+        title
+    };
+    for (media, page, results) in [
+        (
+            "movie",
+            1,
+            vec![
+                with(movie(1, 10, 6.0), 27, 100),
+                with(movie(2, 900, 8.0), 35, 5),
+            ],
+        ),
+        ("movie", 2, vec![with(movie(3, 2, 7.5), 35, 600)]),
+        ("tv", 1, vec![with(show(4, 20, 9.0), 35, 100)]),
+    ] {
+        Mock::given(path(format!("/trending/{media}/week")))
+            .and(query_param("page", page.to_string()))
+            .respond_with(ResponseTemplate::new(200).set_body_json(json!({
+                "total_pages": if media == "movie" { 2 } else { 1 }, "results": results
+            })))
+            .mount(&tmdb)
+            .await;
+    }
+    let client = server.admin_client();
+
+    for (query, expected) in [
+        ("", vec!["Movie 1", "Show 4", "Movie 2", "Movie 3"]),
+        ("type=movie", vec!["Movie 1", "Movie 2", "Movie 3"]),
+        ("genre=Comedy", vec!["Movie 2", "Show 4", "Movie 3"]),
+        ("genre=Horror", vec!["Movie 1"]),
+        ("min_score=7", vec!["Movie 2", "Show 4", "Movie 3"]),
+        ("min_votes=50", vec!["Movie 1", "Show 4", "Movie 3"]),
+        ("days=30", vec!["Movie 1", "Show 4", "Movie 3"]),
+    ] {
+        let body = list_at(&client, TRENDING, query).await;
+        assert_eq!(titles(&body), expected, "{query}");
+        assert_eq!(body["next_cursor"], Value::Null, "{query}");
+    }
+}
+
+#[tokio::test]
+async fn trending_stops_after_ten_pages() {
+    let (server, tmdb) = server_with_tmdb().await;
+    Mock::given(path("/trending/movie/week"))
+        .respond_with(ResponseTemplate::new(200).set_body_json(json!({
+            "total_pages": 500, "results": (0..20).map(|i| movie(i, 1, 7.0)).collect::<Vec<_>>()
+        })))
+        .mount(&tmdb)
+        .await;
+    let body = list_at(&server.admin_client(), TRENDING, "type=movie&min_score=9").await;
+    assert_eq!(body["items"], json!([]));
+    assert_eq!(body["next_cursor"], Value::Null);
+    assert_eq!(asked(&tmdb).await.len(), 10);
+}
+
+#[tokio::test]
+async fn each_home_row_says_which_list_it_is_the_start_of() {
+    let server = TestServer::start_api_only().await;
+    let rows = [
+        ("new_releases", json!({ "list": "new" })),
+        ("trending_tv", json!({ "list": "trending", "type": "tv" })),
+        ("popular_tv", json!({ "list": "popular", "type": "tv" })),
+        (
+            "trending_movies",
+            json!({ "list": "trending", "type": "movie" }),
+        ),
+        (
+            "popular_movies",
+            json!({ "list": "popular", "type": "movie" }),
+        ),
+        ("service_8", json!({ "list": "popular", "service": 8 })),
+        ("something_else", Value::Null),
+    ];
+    for (i, (key, _)) in rows.iter().enumerate() {
+        kobbler_db::repositories::metadata_cache::set(
+            &server.pool,
+            "discover",
+            key,
+            &json!({ "title": key, "section_key": key, "sort_order": i, "items": [{
+                "provider": "tmdb", "provider_id": "1", "media_type": "movie", "title": "Pick",
+                "identifiers": {}
+            }] }),
+            OffsetDateTime::now_utc() + Duration::hours(1),
+        )
+        .await
+        .unwrap();
+    }
+    let home: Value = server
+        .admin_client()
+        .get("/api/v1/admin/discover")
+        .await
+        .json();
+    let sections = home["sections"].as_array().unwrap();
+    assert_eq!(sections.len(), rows.len());
+    for (section, (key, want)) in sections.iter().zip(rows) {
+        assert_eq!(section["section_key"], key);
+        assert_eq!(section["see_all"], want, "{key}");
+    }
 }

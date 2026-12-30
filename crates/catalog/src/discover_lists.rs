@@ -1,4 +1,4 @@
-//! The list behind the New Releases row on Home.
+//! The lists behind "See all" on Home's discover rows.
 
 use axum::Json;
 use axum::extract::{Query, State};
@@ -7,19 +7,19 @@ use axum::response::{IntoResponse, Response};
 use kobbler_app::request_auth::AuthUser;
 use kobbler_app::state::AppState;
 use kobbler_metadata::video_metadata::tmdb::TmdbProvider;
-use kobbler_metadata::video_metadata::tmdb::new_releases::ReleaseOrder;
+use kobbler_metadata::video_metadata::tmdb::title_lists::{ReleaseOrder, TitleList};
 use kobbler_search::discover_items::attach_status;
-use kobbler_search::new_releases::{self, Cursor, Filter, GENRES, genre_named};
+use kobbler_search::title_lists::{self, Cursor, Filter, GENRES, genre_named};
 use serde::Deserialize;
 use serde_json::json;
 
 const DEFAULT_LIMIT: usize = 40;
 const MAX_LIMIT: usize = 60;
-const DEFAULT_DAYS: i64 = 90;
+const NEW_DAYS: i64 = 90;
 /// Further back than film goes, which is how a client asks for all time.
 const MAX_DAYS: i64 = 55_000;
 /// Under this a score means little, and most of what TMDB lists is nothing anyone has heard of.
-const DEFAULT_MIN_VOTES: u32 = 10;
+const MIN_VOTES: u32 = 10;
 
 #[derive(Deserialize, Clone, Copy, PartialEq)]
 #[serde(rename_all = "lowercase")]
@@ -28,10 +28,9 @@ enum TitleType {
     Tv,
 }
 
-#[derive(Deserialize, Clone, Copy, Default)]
+#[derive(Deserialize, Clone, Copy)]
 #[serde(rename_all = "lowercase")]
 enum Sort {
-    #[default]
     Newest,
     Popular,
     Rating,
@@ -41,8 +40,7 @@ enum Sort {
 pub struct ListQuery {
     #[serde(rename = "type")]
     title_type: Option<TitleType>,
-    #[serde(default)]
-    sort: Sort,
+    sort: Option<Sort>,
     days: Option<i64>,
     min_score: Option<f64>,
     min_votes: Option<u32>,
@@ -59,18 +57,39 @@ fn refuse(status: StatusCode, message: impl Into<String>) -> Response {
 fn not_for_kids() -> Response {
     refuse(
         StatusCode::NOT_FOUND,
-        "New Releases is not available on a Kids profile",
+        "This list is not available on a Kids profile",
     )
 }
 
 /// GET /api/v1/admin/discover/new
-pub async fn list(
+pub async fn new(state: State<AppState>, auth: AuthUser, q: Query<ListQuery>) -> Response {
+    list(TitleList::New, state, auth, q).await
+}
+
+/// GET /api/v1/admin/discover/popular
+pub async fn popular(state: State<AppState>, auth: AuthUser, q: Query<ListQuery>) -> Response {
+    list(TitleList::Popular, state, auth, q).await
+}
+
+/// GET /api/v1/admin/discover/trending
+pub async fn trending(state: State<AppState>, auth: AuthUser, q: Query<ListQuery>) -> Response {
+    list(TitleList::Trending, state, auth, q).await
+}
+
+async fn list(
+    list: TitleList,
     State(state): State<AppState>,
     auth: AuthUser,
     Query(q): Query<ListQuery>,
 ) -> Response {
     if auth.is_kids {
         return not_for_kids();
+    }
+    if list == TitleList::Trending && (q.sort.is_some() || q.service.is_some()) {
+        return refuse(
+            StatusCode::BAD_REQUEST,
+            "Trending can't be sorted or narrowed to a service",
+        );
     }
     let genre = match q.genre.as_deref().filter(|g| !g.is_empty()) {
         None => None,
@@ -98,23 +117,34 @@ pub async fn list(
     };
 
     let wants = |t: TitleType| q.title_type.is_none_or(|asked| asked == t);
+    let order = match (q.sort, list) {
+        (Some(Sort::Newest), _) | (None, TitleList::New) => ReleaseOrder::Newest,
+        (Some(Sort::Rating), _) => ReleaseOrder::Rating,
+        (Some(Sort::Popular), _) | (None, _) => ReleaseOrder::Popular,
+    };
+    // What is popular or trending stands on that, votes or not; any other order needs them.
+    let min_votes = match list {
+        TitleList::New => MIN_VOTES,
+        _ if order != ReleaseOrder::Popular => MIN_VOTES,
+        _ => 0,
+    };
     let filter = Filter {
+        list,
         movies: wants(TitleType::Movie) && auth.sections.has_title("movie"),
         shows: wants(TitleType::Tv) && auth.sections.has_title("tv"),
         region: state.runtime_config.discover_region().await,
-        days: q.days.unwrap_or(DEFAULT_DAYS).clamp(1, MAX_DAYS),
-        order: match q.sort {
-            Sort::Newest => ReleaseOrder::Newest,
-            Sort::Popular => ReleaseOrder::Popular,
-            Sort::Rating => ReleaseOrder::Rating,
-        },
-        min_votes: q.min_votes.unwrap_or(DEFAULT_MIN_VOTES),
+        days: q
+            .days
+            .or((list == TitleList::New).then_some(NEW_DAYS))
+            .map(|days| days.clamp(1, MAX_DAYS)),
+        order,
+        min_votes: q.min_votes.unwrap_or(min_votes),
         min_score: q.min_score,
         genre,
         service_id: q.service,
     };
     let limit = q.limit.unwrap_or(DEFAULT_LIMIT).clamp(1, MAX_LIMIT);
-    match new_releases::list(&state.pool, &tmdb, &filter, from, limit).await {
+    match title_lists::list(&state.pool, &tmdb, &filter, from, limit).await {
         Ok(page) => Json(json!({
             "items": attach_status(&state.pool, page.items).await,
             "next_cursor": page.next_cursor,

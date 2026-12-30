@@ -30,6 +30,7 @@ use kobbler_metadata::discover_art::art_url;
 use kobbler_metadata::video_metadata::MovieDetails;
 use kobbler_search::discover_items::{DISCOVER_PROVIDER, DiscoverSection};
 use kobbler_search::for_you::ForYouItem;
+use kobbler_search::title_lists::{self, SeeAll};
 
 /// Response for `GET /api/v1/admin/discover`.
 #[derive(Serialize)]
@@ -47,6 +48,8 @@ pub struct DiscoverSectionWithStatus {
     pub title: String,
     pub section_key: String,
     pub sort_order: i32,
+    /// The whole list this row is the start of, where there is one.
+    pub see_all: Option<SeeAll>,
     pub items: Vec<DiscoverItemWithStatus>,
 }
 
@@ -118,6 +121,7 @@ pub async fn list_discover(State(state): State<AppState>, auth: AuthUser) -> imp
         .into_iter()
         .map(|section| DiscoverSectionWithStatus {
             title: section.title,
+            see_all: title_lists::see_all(&section.section_key),
             section_key: section.section_key,
             sort_order: section.sort_order,
             items: section

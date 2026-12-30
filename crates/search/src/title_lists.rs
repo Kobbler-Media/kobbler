@@ -1,11 +1,11 @@
-//! Titles in English that are new to watch at home. TMDB lists films and shows apart, so the two
-//! lists are read side by side and dealt out as one.
+//! The lists behind Home's discover rows. TMDB lists films and shows apart, so the two are read
+//! side by side and dealt out as one.
 
 use kobbler_db::repositories::metadata_cache;
 use kobbler_metadata::video_metadata::VideoProviderError;
 use kobbler_metadata::video_metadata::tmdb::TmdbProvider;
-use kobbler_metadata::video_metadata::tmdb::new_releases::{
-    LAST_PAGE, PAGE_SIZE, ReleaseOrder, ReleaseQuery,
+use kobbler_metadata::video_metadata::tmdb::title_lists::{
+    LAST_PAGE, ListedTitle, PAGE_SIZE, ReleaseOrder, TitleList, TitleQuery,
 };
 use serde::{Deserialize, Serialize};
 use serde_json::json;
@@ -16,14 +16,18 @@ use tracing::warn;
 
 use crate::discover_items::{DiscoverItem, movie_to_discover_item, tv_to_discover_item};
 
-pub const SECTION_KEY: &str = "new_releases";
-const CACHE_PROVIDER: &str = "new_releases";
+pub const NEW_RELEASES: &str = "new_releases";
+const CACHE_PROVIDER: &str = "title_lists";
 const CACHE_TTL: Duration = Duration::hours(6);
 
 /// How many titles TMDB lets one list reach.
 const LIST_LEN: usize = LAST_PAGE as usize * PAGE_SIZE;
 /// The longest stretch over which a film's premiere still tells a reissue from a new release.
 const RECENT: Duration = Duration::days(365);
+
+/// How far Trending goes. A narrow choice reads all of it to find its titles, and what ranks lower
+/// is hardly trending.
+const TRENDING_PAGES: usize = 10;
 
 const ROW_LEN: usize = 20;
 const ROW_DAYS: i64 = 90;
@@ -67,11 +71,41 @@ pub fn genre_named(name: &str) -> Option<&'static Genre> {
     GENRES.iter().find(|g| g.name == name)
 }
 
+/// The list a row on Home is the start of, and what narrows it to that row.
+#[derive(Debug, Serialize, PartialEq, Eq)]
+pub struct SeeAll {
+    list: &'static str,
+    #[serde(rename = "type", skip_serializing_if = "Option::is_none")]
+    title_type: Option<&'static str>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    service: Option<i32>,
+}
+
+pub fn see_all(section_key: &str) -> Option<SeeAll> {
+    let (list, title_type, service) = match section_key {
+        NEW_RELEASES => ("new", None, None),
+        "trending_movies" => ("trending", Some("movie"), None),
+        "trending_tv" => ("trending", Some("tv"), None),
+        "popular_movies" => ("popular", Some("movie"), None),
+        "popular_tv" => ("popular", Some("tv"), None),
+        key => {
+            let service = key.strip_prefix("service_")?.parse().ok()?;
+            ("popular", None, Some(service))
+        }
+    };
+    Some(SeeAll {
+        list,
+        title_type,
+        service,
+    })
+}
+
 pub struct Filter {
+    pub list: TitleList,
     pub movies: bool,
     pub shows: bool,
     pub region: String,
-    pub days: i64,
+    pub days: Option<i64>,
     pub order: ReleaseOrder,
     pub min_votes: u32,
     pub min_score: Option<f64>,
@@ -126,9 +160,10 @@ pub async fn list(
     limit: usize,
 ) -> Result<Releases, VideoProviderError> {
     let until = OffsetDateTime::now_utc().date();
-    let query = ReleaseQuery {
+    let query = TitleQuery {
+        list: filter.list,
         region: filter.region.clone(),
-        since: until - Duration::days(filter.days),
+        since: filter.days.map(|days| until - Duration::days(days)),
         until,
         order: filter.order,
         min_votes: filter.min_votes,
@@ -139,7 +174,7 @@ pub async fn list(
     // A genre only one of the two has leaves the other list out.
     let in_genre = |id: fn(&Genre) -> Option<u32>| match filter.genre {
         None => Some(query.clone()),
-        Some(genre) => id(genre).map(|id| ReleaseQuery {
+        Some(genre) => id(genre).map(|id| TitleQuery {
             genre_id: Some(id),
             ..query.clone()
         }),
@@ -154,6 +189,7 @@ pub async fn list(
 
     let items = deal(&mut movies, &mut shows, limit, |dealt, movie, show| {
         match filter.order {
+            _ if filter.list == TitleList::Trending => dealt % 2 == 0,
             // Popularity isn't on one scale: a nightly show outranks most films.
             ReleaseOrder::Popular => dealt % 2 == 0,
             ReleaseOrder::Newest => movie.release_date >= show.release_date,
@@ -173,18 +209,21 @@ pub async fn list(
 
 /// Splits a long newest-first list so that its first year leaves out reissues as a short one does.
 /// Other orders can't be read in stretches.
-fn recent_first(query: ReleaseQuery) -> Vec<ReleaseQuery> {
+fn recent_first(query: TitleQuery) -> Vec<TitleQuery> {
     let recent = query.until - RECENT;
-    if query.order != ReleaseOrder::Newest || query.since >= recent {
+    if query.list != TitleList::New
+        || query.order != ReleaseOrder::Newest
+        || query.since.is_some_and(|since| since >= recent)
+    {
         return vec![query];
     }
-    let older = ReleaseQuery {
+    let older = TitleQuery {
         until: recent - Duration::days(1),
         ..query.clone()
     };
     vec![
-        ReleaseQuery {
-            since: recent,
+        TitleQuery {
+            since: Some(recent),
             ..query
         },
         older,
@@ -198,9 +237,10 @@ pub async fn row(
     region: &str,
 ) -> Result<Vec<DiscoverItem>, VideoProviderError> {
     let until = OffsetDateTime::now_utc().date();
-    let query = |min_votes| ReleaseQuery {
+    let query = |min_votes| TitleQuery {
+        list: TitleList::New,
         region: region.to_string(),
-        since: until - Duration::days(ROW_DAYS),
+        since: Some(until - Duration::days(ROW_DAYS)),
         until,
         order: ReleaseOrder::Newest,
         min_votes,
@@ -253,8 +293,39 @@ enum Kind {
 
 struct Stretch {
     path: String,
-    since: String,
-    until: String,
+    query: TitleQuery,
+}
+
+impl Stretch {
+    fn max_pages(&self) -> usize {
+        match self.query.list {
+            TitleList::Trending => TRENDING_PAGES,
+            _ => LAST_PAGE as usize,
+        }
+    }
+
+    /// Whether a title TMDB listed belongs. It matches a film on a later disc or reissue too, and
+    /// then gives the date it first came out; Trending it doesn't narrow at all.
+    fn holds(&self, title: &CachedTitle) -> bool {
+        let q = &self.query;
+        let in_window = || {
+            let date = title.item.release_date.as_deref().unwrap_or_default();
+            q.since.is_none_or(|since| {
+                since.to_string().as_str() <= date && date <= q.until.to_string().as_str()
+            })
+        };
+        match q.list {
+            TitleList::New => in_window(),
+            TitleList::Popular => true,
+            TitleList::Trending => {
+                in_window()
+                    && q.genre_id.is_none_or(|id| title.genre_ids.contains(&id))
+                    && q.min_score
+                        .is_none_or(|min| title.item.rating.unwrap_or_default() >= min)
+                    && title.item.rating_count.unwrap_or_default() as u32 >= q.min_votes
+            }
+        }
+    }
 }
 
 /// TMDB lists read one after another, a title at a time. Each takes up `LIST_LEN` offsets.
@@ -270,7 +341,7 @@ impl<'a> Feed<'a> {
     fn new(
         source: &'a Source<'a>,
         kind: Kind,
-        queries: &[ReleaseQuery],
+        queries: &[TitleQuery],
         offset: Option<usize>,
     ) -> Self {
         let stretches = queries
@@ -280,8 +351,7 @@ impl<'a> Feed<'a> {
                     Kind::Movie => q.movie_path(),
                     Kind::Show => q.tv_path(),
                 },
-                since: q.since.to_string(),
-                until: q.until.to_string(),
+                query: q.clone(),
             })
             .collect();
         Self {
@@ -293,8 +363,7 @@ impl<'a> Feed<'a> {
         }
     }
 
-    /// Moves to the next title that came out within the window. TMDB also matches a film on a later
-    /// disc or reissue, and then gives the date it first came out.
+    /// Moves to the next title that belongs in the list.
     async fn advance(&mut self) -> Result<(), VideoProviderError> {
         while let Some(offset) = self.offset {
             let list = offset / LIST_LEN;
@@ -304,12 +373,16 @@ impl<'a> Feed<'a> {
             };
             let number = offset / PAGE_SIZE;
             let in_list = number % LAST_PAGE as usize;
+            if in_list >= stretch.max_pages() {
+                self.offset = Some((list + 1) * LIST_LEN);
+                continue;
+            }
             if self.page.as_ref().is_none_or(|(held, _)| *held != number) {
                 let page = self.source.page(self.kind, &stretch.path, in_list).await?;
                 self.page = Some((number, page));
             }
             let Some((_, page)) = &self.page else { break };
-            let Some(item) = page.items.get(offset % PAGE_SIZE) else {
+            let Some(title) = page.titles.get(offset % PAGE_SIZE) else {
                 self.offset = Some(if in_list + 1 < page.total_pages as usize {
                     (number + 1) * PAGE_SIZE
                 } else {
@@ -317,8 +390,7 @@ impl<'a> Feed<'a> {
                 });
                 continue;
             };
-            let date = item.release_date.as_deref().unwrap_or_default();
-            if stretch.since.as_str() <= date && date <= stretch.until.as_str() {
+            if stretch.holds(title) {
                 break;
             }
             self.offset = Some(offset + 1);
@@ -327,7 +399,8 @@ impl<'a> Feed<'a> {
     }
 
     fn head(&self) -> Option<&DiscoverItem> {
-        self.page.as_ref()?.1.items.get(self.offset? % PAGE_SIZE)
+        let title = self.page.as_ref()?.1.titles.get(self.offset? % PAGE_SIZE)?;
+        Some(&title.item)
     }
 
     fn take(&mut self) -> Option<DiscoverItem> {
@@ -344,7 +417,13 @@ impl<'a> Feed<'a> {
 #[derive(Serialize, Deserialize)]
 struct CachedPage {
     total_pages: u32,
-    items: Vec<DiscoverItem>,
+    titles: Vec<CachedTitle>,
+}
+
+#[derive(Serialize, Deserialize)]
+struct CachedTitle {
+    item: DiscoverItem,
+    genre_ids: Vec<u32>,
 }
 
 struct Source<'a> {
@@ -369,11 +448,11 @@ impl Source<'_> {
         }
         let fetched = match kind {
             Kind::Movie => {
-                let page = self.tmdb.movie_releases(path, page).await?;
+                let page = self.tmdb.movie_titles(path, page).await?;
                 cached(page.total_pages, page.titles, movie_to_discover_item)
             }
             Kind::Show => {
-                let page = self.tmdb.tv_releases(path, page).await?;
+                let page = self.tmdb.tv_titles(path, page).await?;
                 cached(page.total_pages, page.titles, tv_to_discover_item)
             }
         };
@@ -381,7 +460,7 @@ impl Source<'_> {
         if let Err(e) =
             metadata_cache::set(self.pool, CACHE_PROVIDER, &key, &json!(fetched), expires).await
         {
-            warn!("Failed to cache new releases: {e}");
+            warn!("Failed to cache a title list: {e}");
         }
         Ok(fetched)
     }
@@ -389,16 +468,19 @@ impl Source<'_> {
 
 fn cached<T>(
     total_pages: u32,
-    titles: Vec<(T, Option<String>)>,
+    titles: Vec<ListedTitle<T>>,
     to_item: fn(T) -> DiscoverItem,
 ) -> CachedPage {
     CachedPage {
         total_pages,
-        items: titles
+        titles: titles
             .into_iter()
-            .map(|(title, release_date)| DiscoverItem {
-                release_date,
-                ..to_item(title)
+            .map(|listed| CachedTitle {
+                item: DiscoverItem {
+                    release_date: listed.date,
+                    ..to_item(listed.title)
+                },
+                genre_ids: listed.genre_ids,
             })
             .collect(),
     }

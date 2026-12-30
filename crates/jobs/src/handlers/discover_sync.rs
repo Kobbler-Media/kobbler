@@ -5,7 +5,7 @@ use async_trait::async_trait;
 use kobbler_search::discover_items::{
     DISCOVER_PROVIDER, DiscoverItem, DiscoverSection, movie_to_discover_item, tv_to_discover_item,
 };
-use kobbler_search::new_releases;
+use kobbler_search::title_lists;
 use serde_json::{Value, json};
 use sqlx::PgPool;
 use time::OffsetDateTime;
@@ -123,12 +123,12 @@ impl DiscoverSyncHandler {
         let expires = OffsetDateTime::now_utc() + time::Duration::seconds(CACHE_TTL_SECS);
 
         let region = self.config.discover_region().await;
-        match new_releases::row(&self.pool, &tmdb, &region).await {
+        match title_lists::row(&self.pool, &tmdb, &region).await {
             Ok(items) => {
                 total += items.len();
                 let section = DiscoverSection {
                     title: "New Releases".to_string(),
-                    section_key: new_releases::SECTION_KEY.to_string(),
+                    section_key: title_lists::NEW_RELEASES.to_string(),
                     sort_order: 0,
                     kids: false,
                     items,

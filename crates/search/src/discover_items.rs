@@ -17,7 +17,7 @@ pub struct DiscoverItem {
     pub title: String,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub year: Option<i32>,
-    /// `YYYY-MM-DD`; only New Releases knows it.
+    /// `YYYY-MM-DD`; New Releases and the lists behind "See all" know it.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub release_date: Option<String>,
     #[serde(skip_serializing_if = "Option::is_none")]
