@@ -1,6 +1,6 @@
 {
   "db_name": "PostgreSQL",
-  "query": "\n                SELECT s.probe_data, f.skip_segments, s.subtitle_tracks, f.chapters,\n                       s.audio_loudness, s.cache_path, s.filesize, s.picture\n                FROM debrid_stream_sessions s\n                LEFT JOIN debrid_files f ON f.cache_path = s.cache_path\n                WHERE s.id = $1\n                ",
+  "query": "\n                SELECT s.probe_data, f.skip_segments, c.subtitle_tracks, f.chapters,\n                       s.audio_loudness, s.cache_path, s.filesize, s.picture\n                FROM debrid_stream_sessions s\n                LEFT JOIN debrid_files f ON f.cache_path = s.cache_path\n                LEFT JOIN debrid_cache_files c ON c.file_path = s.cache_path\n                WHERE s.id = $1\n                ",
   "describe": {
     "columns": [
       {
@@ -31,7 +31,7 @@
         "type_info": "Jsonb",
         "origin": {
           "Table": {
-            "table": "debrid_stream_sessions",
+            "table": "debrid_cache_files",
             "name": "subtitle_tracks"
           }
         }
@@ -108,5 +108,5 @@
       true
     ]
   },
-  "hash": "ea25b459ae48fb15b9dcb2d0890e78f51279963232ff372125b361dcbcda239d"
+  "hash": "d1aba014a0118cfb6e302231b368567bf56581d10e2af261b05f1034aa266b7b"
 }

@@ -247,6 +247,39 @@ where
     Ok(rows)
 }
 
+/// The file's subtitle tracks as its text described them, once something has read it.
+pub async fn subtitle_tracks<'e, E>(exec: E, file_path: &str) -> Result<Option<serde_json::Value>>
+where
+    E: Executor<'e, Database = Postgres>,
+{
+    let tracks = sqlx::query_scalar!(
+        "SELECT subtitle_tracks FROM debrid_cache_files WHERE file_path = $1",
+        file_path,
+    )
+    .fetch_optional(exec)
+    .await?
+    .flatten();
+    Ok(tracks)
+}
+
+pub async fn set_subtitle_tracks<'e, E>(
+    exec: E,
+    file_path: &str,
+    tracks: &serde_json::Value,
+) -> Result<()>
+where
+    E: Executor<'e, Database = Postgres>,
+{
+    sqlx::query!(
+        "UPDATE debrid_cache_files SET subtitle_tracks = $2 WHERE file_path = $1",
+        file_path,
+        tracks,
+    )
+    .execute(exec)
+    .await?;
+    Ok(())
+}
+
 /// Forget a cache file. Sessions that pointed at it lose their local copy, so the next
 /// play of them proxies again instead of reading a missing path.
 pub async fn forget(pool: &PgPool, file_path: &str) -> Result<()> {

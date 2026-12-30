@@ -201,7 +201,7 @@ async fn a_file_extracted_before_its_text_was_read_gets_only_that_part() {
     );
 }
 
-async fn subtitles_event(rig: &Rig, session_id: Uuid) -> Value {
+pub(crate) async fn subtitles_event(rig: &Rig, session_id: Uuid) -> Value {
     let resp = reqwest::Client::new()
         .get(format!(
             "{}/api/v1/admin/stream/{session_id}/status",
@@ -233,7 +233,7 @@ async fn subtitles_event(rig: &Rig, session_id: Uuid) -> Value {
     panic!("no subtitles event: {collected}");
 }
 
-fn assert_named(event: &Value) {
+pub(crate) fn assert_named(event: &Value) {
     let subs = event["subtitles"].as_array().unwrap();
     let by_index = |i: i64| {
         subs.iter()

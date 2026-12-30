@@ -561,15 +561,64 @@ async fn a_claim_whose_viewer_resolve_fails_retries_the_upgrade() {
     assert!(std::fs::read(rig.cache_file("retryhash")).unwrap() == data);
 }
 
-/// Warms `data`, claims it once the warm session has had time to read the file, and waits
-/// for `stored` to say the claimed session's row holds what was read.
-async fn assert_stored_on_claim(data: Vec<u8>, on_disk: bool, stored: &'static str) {
-    let rig = warm_rig(data, "readhash").await;
+async fn stored_subtitles(rig: &Rig, release_key: &str) -> Option<Value> {
+    sqlx::query_scalar("SELECT subtitle_tracks FROM debrid_cache_files WHERE release_key = $1")
+        .bind(release_key)
+        .fetch_optional(&rig.server.pool)
+        .await
+        .unwrap()
+        .flatten()
+}
+
+async fn wait_for_subtitles(rig: &Rig, release_key: &str) {
+    wait_until_async(
+        Duration::from_secs(10),
+        "subtitle tracks never stored",
+        || async { stored_subtitles(rig, release_key).await.is_some() },
+    )
+    .await;
+}
+
+#[tokio::test]
+async fn a_warm_sessions_subtitles_are_kept_with_the_file_before_anyone_claims_it() {
+    let subtitled = crate::subtitle_insight_test::source_mkv();
+    let rig = warm_rig(subtitled.to_vec(), "readhash").await;
+    let body = movie_body(rig.movie().await);
+    let id = prewarm_id(&wait_ready(&rig, &body).await);
+    wait_for_subtitles(&rig, "readhash").await;
+
+    let session = session_id_of(&claim(&rig, id).await.json());
+
+    let event = crate::subtitle_insight_test::subtitles_event(&rig, session).await;
+    crate::subtitle_insight_test::assert_named(&event);
+}
+
+#[tokio::test]
+async fn a_file_whose_subtitles_are_known_is_not_read_again() {
+    let subtitled = crate::subtitle_insight_test::source_mkv();
+    let rig = warm_rig(subtitled.to_vec(), "knownhash").await;
     let movie = rig.movie().await;
-    if on_disk {
-        rig.put_on_disk("readhash", movie).await;
-    }
-    let body = movie_body(movie);
+    rig.put_on_disk("knownhash", movie).await;
+    wait_for_subtitles(&rig, "knownhash").await;
+    let known = json!([{ "stream_index": 9, "codec": "subrip", "title": "Kept" }]);
+    sqlx::query("UPDATE debrid_cache_files SET subtitle_tracks = $1")
+        .bind(&known)
+        .execute(&rig.server.pool)
+        .await
+        .unwrap();
+
+    let id = prewarm_id(&wait_ready(&rig, &movie_body(movie)).await);
+    let session = session_id_of(&claim(&rig, id).await.json());
+
+    let event = crate::subtitle_insight_test::subtitles_event(&rig, session).await;
+    assert_eq!(event["subtitles"][0]["title"], "Kept", "{event}");
+    assert_eq!(stored_subtitles(&rig, "knownhash").await, Some(known));
+}
+
+#[tokio::test]
+async fn the_picture_a_warm_session_measured_is_stored_when_it_is_claimed() {
+    let rig = warm_rig(LETTERBOXED_FIXTURE.to_vec(), "picturehash").await;
+    let body = movie_body(rig.movie().await);
     let id = prewarm_id(&wait_ready(&rig, &body).await);
     tokio::time::sleep(Duration::from_secs(4)).await;
 
@@ -577,35 +626,146 @@ async fn assert_stored_on_claim(data: Vec<u8>, on_disk: bool, stored: &'static s
 
     wait_until_async(
         Duration::from_millis(1500),
-        &format!("never stored, on disk: {on_disk}: {stored}"),
+        "picture never stored",
         || async {
-            sqlx::query_scalar::<_, bool>(stored)
-                .bind(session)
-                .fetch_one(&rig.server.pool)
-                .await
-                .unwrap()
+            sqlx::query_scalar::<_, bool>(
+                "SELECT picture IS NOT NULL FROM debrid_stream_sessions WHERE id = $1",
+            )
+            .bind(session)
+            .fetch_one(&rig.server.pool)
+            .await
+            .unwrap()
         },
     )
     .await;
 }
 
-#[tokio::test]
-async fn what_a_warm_session_read_of_its_subtitles_is_stored_when_it_is_claimed() {
-    const SUBTITLES_STORED: &str =
-        "SELECT subtitle_tracks IS NOT NULL FROM debrid_stream_sessions WHERE id = $1";
-    let subtitled = crate::subtitle_insight_test::source_mkv();
-    tokio::join!(
-        assert_stored_on_claim(subtitled.to_vec(), false, SUBTITLES_STORED),
-        assert_stored_on_claim(subtitled.to_vec(), true, SUBTITLES_STORED),
-    );
+/// What a restart leaves behind: the rows and the cache, nothing in memory.
+fn lose_memory(rig: &Rig) {
+    let state = &rig.server.app_state;
+    for session in state.playback_sessions.iter() {
+        if let Some(cancel) = &session.download_cancel {
+            cancel.cancel();
+        }
+    }
+    state.playback_sessions.clear();
+    state.stream_prewarms.entries.clear();
+    state.stream_prewarms.titles.clear();
+}
+
+async fn start_again(rig: &Rig) {
+    kobbler_app::playback::stream_prewarm::resume_interrupted(&rig.server.app_state).await;
+}
+
+async fn stored_prewarms(rig: &Rig) -> i64 {
+    sqlx::query_scalar("SELECT COUNT(*) FROM stream_prewarms")
+        .fetch_one(&rig.server.pool)
+        .await
+        .unwrap()
 }
 
 #[tokio::test]
-async fn the_picture_a_warm_session_measured_is_stored_when_it_is_claimed() {
-    assert_stored_on_claim(
-        LETTERBOXED_FIXTURE.to_vec(),
-        false,
-        "SELECT picture IS NOT NULL FROM debrid_stream_sessions WHERE id = $1",
-    )
+async fn a_prewarm_is_claimed_after_a_restart() {
+    for on_disk in [false, true] {
+        let data = padded_fixture();
+        let rig = warm_rig(data.clone(), "restarthash").await;
+        let movie = rig.movie().await;
+        if on_disk {
+            rig.put_on_disk("restarthash", movie).await;
+        }
+        let id = prewarm_id(&wait_ready(&rig, &movie_body(movie)).await);
+        let resolves = rig.kobload_requests("/stream/resolve").await.len();
+
+        lose_memory(&rig);
+        start_again(&rig).await;
+        let stranger = create_user_client(&rig.server, "stranger@test.com", "viewer").await;
+        stranger
+            .post_json(&format!("{PREWARM}/{id}/claim"), &json!({}))
+            .await
+            .assert_status(StatusCode::NOT_FOUND);
+        let resp = claim(&rig, id).await;
+
+        resp.assert_ok();
+        let session: Value = resp.json();
+        assert_eq!(session["media_id"], json!(movie), "{session}");
+        let head = play(&rig.server, session_id_of(&session), "bytes=0-65535").await;
+        assert_eq!(head.status, StatusCode::PARTIAL_CONTENT);
+        assert!(head.body == data[..65536]);
+        if on_disk {
+            assert_eq!(
+                rig.kobload_requests("/stream/resolve").await.len(),
+                resolves,
+                "asked kobload for a file on disk"
+            );
+        }
+        rig.wait_for_local("restarthash", data.len() as u64).await;
+        assert_eq!(stored_prewarms(&rig).await, 0, "on disk: {on_disk}");
+    }
+}
+
+#[tokio::test]
+async fn a_restarted_prewarm_is_found_by_its_title_and_its_release() {
+    let rig = warm_rig(padded_fixture(), "foundhash").await;
+    let movie = rig.movie().await;
+    let body = movie_body(movie);
+    let id = prewarm_id(&wait_ready(&rig, &body).await);
+
+    lose_memory(&rig);
+    start_again(&rig).await;
+    assert_eq!(prewarm_id(&prewarm_ok(&rig, &body).await), id);
+
+    lose_memory(&rig);
+    start_again(&rig).await;
+    let resolved = rig
+        .resolve_with(&rig.resolve_body("foundhash", movie, direct_play_caps()))
+        .await;
+    assert_eq!(session_of(&rig, id), Some(session_id_of(&resolved)));
+}
+
+#[tokio::test]
+async fn only_a_prewarm_still_wanted_outlives_a_restart() {
+    let rig = warm_rig(ITA_ENG_FIXTURE.to_vec(), "wantedhash").await;
+    let id = prewarm_id(&wait_ready(&rig, &movie_body(rig.movie().await)).await);
+    let age = async |minutes: i32| {
+        sqlx::query("UPDATE stream_prewarms SET touched_at = NOW() - make_interval(mins => $1)")
+            .bind(minutes)
+            .execute(&rig.server.pool)
+            .await
+            .unwrap();
+    };
+
+    age(6).await;
+    rig.server
+        .app_state
+        .stream_prewarms
+        .backdate(id, Duration::from_secs(2 * 60));
+    rig.server
+        .admin_client()
+        .post_json(&format!("{PREWARM}/{id}/touch"), &json!({}))
+        .await
+        .assert_status(StatusCode::NO_CONTENT);
+    wait_until_async(Duration::from_secs(5), "touch never saved", || async {
+        sqlx::query_scalar::<_, bool>(
+            "SELECT touched_at > NOW() - INTERVAL '1 minute' FROM stream_prewarms",
+        )
+        .fetch_one(&rig.server.pool)
+        .await
+        .unwrap()
+    })
     .await;
+
+    age(6).await;
+    lose_memory(&rig);
+    start_again(&rig).await;
+    claim(&rig, id).await.assert_status(StatusCode::NOT_FOUND);
+    assert_eq!(stored_prewarms(&rig).await, 0, "untouched");
+
+    let id = prewarm_id(&wait_ready(&rig, &movie_body(rig.movie().await)).await);
+    assert_eq!(stored_prewarms(&rig).await, 1);
+    rig.server
+        .admin_client()
+        .delete(&format!("{PREWARM}/{id}"))
+        .await
+        .assert_status(StatusCode::NO_CONTENT);
+    assert_eq!(stored_prewarms(&rig).await, 0, "released");
 }

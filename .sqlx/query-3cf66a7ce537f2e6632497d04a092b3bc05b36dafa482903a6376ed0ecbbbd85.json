@@ -1,0 +1,28 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT subtitle_tracks FROM debrid_cache_files WHERE file_path = $1",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "subtitle_tracks",
+        "type_info": "Jsonb",
+        "origin": {
+          "Table": {
+            "table": "debrid_cache_files",
+            "name": "subtitle_tracks"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Text"
+      ]
+    },
+    "nullable": [
+      true
+    ]
+  },
+  "hash": "3cf66a7ce537f2e6632497d04a092b3bc05b36dafa482903a6376ed0ecbbbd85"
+}

@@ -311,7 +311,7 @@ pub(crate) async fn kids_may_resolve(pool: &sqlx::PgPool, body: &StreamResolveBo
 }
 
 /// Metadata for auto-creating a movie/show when streaming from discover.
-#[derive(Debug, Clone, Default, Deserialize)]
+#[derive(Debug, Clone, Default, Serialize, Deserialize)]
 pub struct AutoCreateMedia {
     pub title: String,
     #[serde(default)]
@@ -348,7 +348,7 @@ pub struct AutoCreateMedia {
     pub episode_number: Option<u32>,
 }
 
-#[derive(Debug, Clone, Deserialize)]
+#[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct StreamResolveBody {
     pub debrid_provider_id: Uuid,
     #[serde(default, deserialize_with = "super::release_key_param::optional")]
@@ -543,10 +543,11 @@ pub async fn stream_status(
             let row = sqlx::query_as!(
                 DebridStatusRow,
                 r#"
-                SELECT s.probe_data, f.skip_segments, s.subtitle_tracks, f.chapters,
+                SELECT s.probe_data, f.skip_segments, c.subtitle_tracks, f.chapters,
                        s.audio_loudness, s.cache_path, s.filesize, s.picture
                 FROM debrid_stream_sessions s
                 LEFT JOIN debrid_files f ON f.cache_path = s.cache_path
+                LEFT JOIN debrid_cache_files c ON c.file_path = s.cache_path
                 WHERE s.id = $1
                 "#,
                 session_id,

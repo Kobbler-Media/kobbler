@@ -126,6 +126,7 @@ pub mod shelf_items;
 pub mod shelves;
 pub mod skip_detect_candidates;
 pub mod storage_usage;
+pub mod stream_prewarms;
 pub mod stream_ready_notices;
 pub mod stremio_accounts;
 pub mod stremio_continue;

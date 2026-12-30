@@ -1,0 +1,17 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "INSERT INTO stream_prewarms (id, user_id, title, request) VALUES ($1, $2, $3, $4)\n         ON CONFLICT (id) DO UPDATE SET request = EXCLUDED.request, touched_at = NOW()",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Uuid",
+        "Text",
+        "Jsonb"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "2809d224452dd2607f5e6a8faa57345ac2fd3a2da456f2191dba332e4122f378"
+}

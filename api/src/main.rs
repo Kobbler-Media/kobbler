@@ -903,6 +903,7 @@ async fn run(tracker: Arc<PollTracker>) {
         info!("Playback session reaper started");
     }
 
+    kobbler_app::playback::stream_prewarm::resume_interrupted(&state).await;
     tokio::spawn(kobbler_app::playback::persist::run_snapshots(state.clone()));
     {
         // A restart's sessions are rebuilt from their last snapshot; take one on the way out

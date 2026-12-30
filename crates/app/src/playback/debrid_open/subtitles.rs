@@ -11,7 +11,7 @@ use uuid::Uuid;
 
 use super::{WarmGate, committed};
 use crate::state::AppState;
-use kobbler_db::repositories::debrid_stream_sessions;
+use kobbler_db::repositories::debrid_cache_files as cache_files;
 use kobbler_media::streaming::download_meter::DownloadMeter;
 use kobbler_media::streaming::subtitle_insight::{WINDOW_SECS, describe_tracks};
 
@@ -29,6 +29,10 @@ pub(super) async fn name_once_head_arrives(
     duration_secs: f64,
     warm: Option<WarmGate>,
 ) {
+    let file_path = path.to_string_lossy().into_owned();
+    if let Ok(Some(_)) = cache_files::subtitle_tracks(&state.pool, &file_path).await {
+        return;
+    }
     // A warm download stops at its head and goes on once claimed.
     if !meter.is_complete() && !committed(warm.as_ref()).await {
         return;
@@ -62,12 +66,8 @@ pub(super) async fn name_once_head_arrives(
             return;
         }
     };
-    if !committed(warm.as_ref()).await {
-        return;
-    }
-    match debrid_stream_sessions::set_subtitle_tracks(&state.pool, session_id, &tracks).await {
-        Ok(true) => info!(session_id = %session_id, "Named debrid subtitle tracks"),
-        Ok(false) => {}
+    match cache_files::set_subtitle_tracks(&state.pool, &file_path, &tracks).await {
+        Ok(()) => info!(session_id = %session_id, "Named debrid subtitle tracks"),
         Err(e) => {
             warn!(session_id = %session_id, error = %e, "Failed to store debrid subtitle tracks")
         }

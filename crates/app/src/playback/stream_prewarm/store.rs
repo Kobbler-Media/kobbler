@@ -5,6 +5,7 @@ use dashmap::DashMap;
 use serde_json::Value;
 use uuid::Uuid;
 
+use super::restore::Interrupted;
 use crate::playback::debrid_open::{SessionRow, WarmGate};
 use crate::playback::debrid_stream::StreamResolveBody;
 use crate::playback::progressive::DownloadTarget;
@@ -15,6 +16,8 @@ pub(crate) const SAME_PREWARM_FOR: Duration = Duration::from_secs(10 * 60);
 /// How long an ended prewarm is remembered, so a late claim learns it expired (410)
 /// instead of never having existed (404).
 pub(crate) const REMEMBERED_FOR: Duration = Duration::from_secs(30 * 60);
+/// How stale a touch in the database may be; far less than any prewarm goes untouched.
+const SAVE_TOUCH_EVERY: Duration = Duration::from_secs(60);
 pub(crate) const PER_USER: usize = 2;
 
 #[derive(Clone)]
@@ -40,6 +43,7 @@ pub struct Prewarm {
     pub gate: WarmGate,
     pub created_at: Instant,
     pub touched_at: Instant,
+    pub touch_saved_at: Instant,
     pub untouched_for: Duration,
     pub ended_at: Option<Instant>,
     pub phase: Phase,
@@ -62,6 +66,8 @@ type TitleKey = (Uuid, String);
 pub struct PrewarmStore {
     pub entries: DashMap<Uuid, Prewarm>,
     pub titles: DashMap<TitleKey, Uuid>,
+    /// Prewarms a restart interrupted, not yet opened again.
+    pub(crate) interrupted: DashMap<Uuid, Interrupted>,
     locks: DashMap<TitleKey, Arc<tokio::sync::Mutex<()>>>,
 }
 
@@ -95,10 +101,18 @@ impl PrewarmStore {
         self.entries.insert(prewarm.id, prewarm);
     }
 
-    pub fn touch(&self, id: Uuid) {
-        if let Some(mut e) = self.entries.get_mut(&id) {
-            e.touched_at = Instant::now();
+    /// `true` when the touch is due to be saved.
+    pub(crate) fn touch(&self, id: Uuid) -> bool {
+        let Some(mut e) = self.entries.get_mut(&id) else {
+            return false;
+        };
+        let now = Instant::now();
+        e.touched_at = now;
+        let due = now.duration_since(e.touch_saved_at) >= SAVE_TOUCH_EVERY;
+        if due {
+            e.touch_saved_at = now;
         }
+        due
     }
 
     /// Move a warm prewarm on; `false` when it had already left `Warm`.
@@ -186,6 +200,7 @@ impl PrewarmStore {
         if let Some(mut e) = self.entries.get_mut(&id) {
             e.created_at -= by;
             e.touched_at -= by;
+            e.touch_saved_at -= by;
         }
     }
 }

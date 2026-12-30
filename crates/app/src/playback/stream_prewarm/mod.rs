@@ -2,9 +2,11 @@
 //! resolved at kobload's `warm` priority, probed and holding the first few MB — that the
 //! player claims instead of walking the options itself.
 
+mod restore;
 mod store;
 mod tried;
 
+pub use restore::resume_interrupted;
 pub use store::PrewarmStore;
 pub use tried::TriedReleases;
 
@@ -173,6 +175,7 @@ pub async fn prewarm(
     let lock = state.stream_prewarms.title_lock(auth.user_id, &title.key);
     let _guard = lock.lock().await;
 
+    restore::reopen_title(&state, auth.user_id, &title.key).await;
     if let Some(existing) = state.stream_prewarms.for_title(auth.user_id, &title.key) {
         if reusable(&state, &existing) {
             keep_warm(&state, existing.id);
@@ -191,11 +194,7 @@ pub async fn prewarm(
     }
     match open_warm(
         &state,
-        auth.user_id,
-        title.key,
-        option,
-        resolve_body,
-        UNTOUCHED_FOR,
+        Opening::new(auth.user_id, title.key, option, resolve_body, UNTOUCHED_FOR),
     )
     .await
     {
@@ -216,25 +215,61 @@ pub async fn warm_release(
 ) -> Option<Uuid> {
     let lock = state.stream_prewarms.title_lock(user_id, &title);
     let _guard = lock.lock().await;
+    restore::reopen_title(state, user_id, &title).await;
     if let Some(existing) = state.stream_prewarms.for_title(user_id, &title)
         && reusable(state, &existing)
     {
         keep_warm(state, existing.id);
         return Some(existing.id);
     }
-    open_warm(state, user_id, title, option, body, untouched_for)
-        .await
-        .map(|p| p.id)
+    open_warm(
+        state,
+        Opening::new(user_id, title, option, body, untouched_for),
+    )
+    .await
+    .map(|p| p.id)
 }
 
-async fn open_warm(
-    state: &AppState,
+struct Opening {
+    id: Uuid,
     user_id: Uuid,
     title: String,
     option: Value,
-    mut resolve_body: StreamResolveBody,
+    body: StreamResolveBody,
     untouched_for: Duration,
-) -> Option<Prewarm> {
+    created_at: Instant,
+}
+
+impl Opening {
+    fn new(
+        user_id: Uuid,
+        title: String,
+        option: Value,
+        body: StreamResolveBody,
+        untouched_for: Duration,
+    ) -> Self {
+        Self {
+            id: Uuid::now_v7(),
+            user_id,
+            title,
+            option,
+            body,
+            untouched_for,
+            created_at: Instant::now(),
+        }
+    }
+}
+
+async fn open_warm(state: &AppState, opening: Opening) -> Option<Prewarm> {
+    let Opening {
+        id,
+        user_id,
+        title,
+        option,
+        body: mut resolve_body,
+        untouched_for,
+        created_at,
+    } = opening;
     if let Err(resp) =
         debrid_open::pin_file(state, &mut resolve_body, nats_jobs::StreamPriority::Warm).await
     {
@@ -279,7 +314,7 @@ async fn open_warm(
         debrid_open::release_key(opened.row.release_key.as_deref(), opened.row.file_id)
             .or(release_key);
     let prewarm = Prewarm {
-        id: Uuid::now_v7(),
+        id,
         user_id,
         title,
         session_id: opened.session_id,
@@ -290,14 +325,16 @@ async fn open_warm(
         row: opened.row,
         remainder: opened.remainder,
         gate,
-        created_at: now,
+        created_at,
         touched_at: now,
+        touch_saved_at: now,
         untouched_for,
         ended_at: None,
         phase: Phase::Warm,
     };
     info!(prewarm_id = %prewarm.id, session_id = %prewarm.session_id, title = %prewarm.title, "prewarmed stream");
     state.stream_prewarms.insert(prewarm.clone());
+    restore::save(state, &prewarm).await;
     Some(prewarm)
 }
 
@@ -306,7 +343,7 @@ pub fn keep_warm(state: &AppState, id: Uuid) {
     let Some(prewarm) = state.stream_prewarms.get(id).filter(Prewarm::is_warm) else {
         return;
     };
-    state.stream_prewarms.touch(id);
+    touch_prewarm(state, id);
     touch_session(state, prewarm.session_id);
 }
 
@@ -318,6 +355,12 @@ fn reusable(state: &AppState, prewarm: &Prewarm) -> bool {
             .playback_sessions
             .get(&prewarm.session_id)
             .is_some_and(|s| s.error.is_none())
+}
+
+fn touch_prewarm(state: &AppState, id: Uuid) {
+    if state.stream_prewarms.touch(id) {
+        restore::save_touch(state, id);
+    }
 }
 
 fn touch_session(state: &AppState, session_id: Uuid) {
@@ -454,6 +497,7 @@ async fn end(state: &AppState, id: Uuid, phase: Phase) {
     if !state.stream_prewarms.finish(id, phase) {
         return;
     }
+    restore::forget(state, id).await;
     prewarm.gate.released.cancel();
     crate::playback::streaming::end_session(state, prewarm.session_id).await;
     info!(prewarm_id = %id, session_id = %prewarm.session_id, "prewarm ended");
@@ -467,7 +511,8 @@ pub async fn sweep(state: &AppState) {
     state.stream_prewarms.forget_old();
 }
 
-fn owned(state: &AppState, auth: &PlaybackAuth, id: Uuid) -> Option<Prewarm> {
+async fn owned(state: &AppState, auth: &PlaybackAuth, id: Uuid) -> Option<Prewarm> {
+    restore::reopen(state, id).await;
     state
         .stream_prewarms
         .get(id)
@@ -488,7 +533,7 @@ pub async fn claim(
     auth: PlaybackAuth,
     Path(id): Path<Uuid>,
 ) -> Response {
-    let Some(prewarm) = owned(&state, &auth, id) else {
+    let Some(prewarm) = owned(&state, &auth, id).await else {
         return (StatusCode::NOT_FOUND, "prewarm not found").into_response();
     };
     if prewarm.untouched_too_long() {
@@ -569,6 +614,7 @@ async fn claim_prewarm(state: &AppState, prewarm: Prewarm, delivery: Delivery) -
     state
         .stream_prewarms
         .finish(prewarm.id, Phase::Claimed(Box::new(response.clone())));
+    restore::forget(state, prewarm.id).await;
     touch_session(state, session_id);
     info!(prewarm_id = %prewarm.id, %session_id, "prewarm claimed");
     Json(response).into_response()
@@ -649,6 +695,7 @@ pub async fn claim_for_resolve(
     body: &StreamResolveBody,
 ) -> Option<Response> {
     let key = debrid_open::release_key(body.release_key.as_deref(), body.file_id)?;
+    restore::reopen_release(state, &key).await;
     let prewarm = state.stream_prewarms.warm_for_release(&key)?;
     if prewarm.user_id != user_id {
         end(state, prewarm.id, Phase::Released).await;
@@ -663,7 +710,7 @@ pub async fn touch(
     auth: PlaybackAuth,
     Path(id): Path<Uuid>,
 ) -> Response {
-    let Some(prewarm) = owned(&state, &auth, id) else {
+    let Some(prewarm) = owned(&state, &auth, id).await else {
         return (StatusCode::NOT_FOUND, "prewarm not found").into_response();
     };
     if prewarm.untouched_too_long() {
@@ -673,7 +720,7 @@ pub async fn touch(
     if let Some(resp) = gone(&prewarm.phase) {
         return resp;
     }
-    state.stream_prewarms.touch(id);
+    touch_prewarm(&state, id);
     touch_session(&state, prewarm.session_id);
     StatusCode::NO_CONTENT.into_response()
 }
@@ -684,7 +731,7 @@ pub async fn release(
     auth: PlaybackAuth,
     Path(id): Path<Uuid>,
 ) -> Response {
-    if owned(&state, &auth, id).is_none() {
+    if owned(&state, &auth, id).await.is_none() {
         return (StatusCode::NOT_FOUND, "prewarm not found").into_response();
     }
     end(&state, id, Phase::Released).await;
