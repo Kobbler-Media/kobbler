@@ -71,9 +71,7 @@
 	const waiting = $derived<ScreenAction[]>(
 		stream
 			? [
-					...(stream.options.length > 1
-						? [{ label: 'Choose another stream', onclick: onstreams }]
-						: []),
+					{ label: 'Choose another stream', onclick: onstreams },
 					{ label: 'Cancel', onclick: onleave }
 				]
 			: []

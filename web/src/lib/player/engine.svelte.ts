@@ -195,6 +195,7 @@ export class PlayerEngine {
 	async open(start: number): Promise<void> {
 		const turn = ++this.turn;
 		this.startAt = start;
+		if (!this.deps.live && start > 0) this.resumeAt = start;
 		this.phase = 'opening';
 		this.error = null;
 		this.waiting = true;

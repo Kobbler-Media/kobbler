@@ -15,6 +15,7 @@ import { PLAYER_FAILURE_REASON, summarizeFailures, summarizeNoStreams } from './
 import { watchPause } from './pauseWatch.js';
 import type { Prewarm } from './prewarm.js';
 import {
+	fallbackCandidates,
 	newWalkState,
 	optionKey,
 	rankOptions,
@@ -51,7 +52,12 @@ export interface StreamDeps {
 	api: StreamApi;
 	capabilities: () => ClientCapabilities;
 	warm: Prewarm;
+	/** Copies picked by hand that never showed a picture, by `optionKey`. They come last from then on. */
+	unplayed: Set<string>;
 }
+
+/** Whether a press of Stream would find something. */
+export type Outlook = 'ready' | 'none' | 'failed';
 
 interface Current {
 	option: StreamOption;
@@ -84,6 +90,8 @@ export class StreamSource {
 	private deps: StreamDeps;
 	private run: WalkState | null = null;
 	private search = $state.raw<StreamSearchResponse | null>(null);
+	private searching: Promise<StreamOption[]> | null = null;
+	private disk: Promise<StreamOption | null> | null = null;
 	private picked: StreamOption | null = null;
 	private current: Current | null = null;
 	private controller = new AbortController();
@@ -125,6 +133,7 @@ export class StreamSource {
 			if (signal.aborted) throw new StreamAbortedError();
 			if (warm) return this.deliver(warm.option, warm.session, false);
 			const local = await this.onDisk();
+			if (signal.aborted) throw new StreamAbortedError();
 			if (local) {
 				const again = await this.tryOne(local, start, caps, signal);
 				if (again) return this.deliver(local, again, false);
@@ -145,6 +154,7 @@ export class StreamSource {
 		const c = this.current;
 		if (!c || c.sessionId !== sessionId || c.started) return;
 		c.started = true;
+		this.deps.unplayed.delete(optionKey(c.option));
 		this.deps.api.reportStreamOutcome(sessionId, { ok: true }).catch(() => {});
 	}
 
@@ -166,10 +176,29 @@ export class StreamSource {
 		return true;
 	}
 
-	/** The releases to choose from, searched for once. */
+	/** The releases to choose from, searched for once however many ask. */
 	async list(): Promise<StreamOption[]> {
-		if (!this.search) this.found(await this.deps.api.streamSearch(this.target.search));
-		return this.options;
+		if (this.search) return this.options;
+		this.searching ??= this.deps.api
+			.streamSearch(this.target.search)
+			.then((search) => {
+				this.found(search);
+				return this.options;
+			})
+			.finally(() => (this.searching = null));
+		return this.searching;
+	}
+
+	/** Finds something to play before anyone asks; the next open starts from it. */
+	async prepare(): Promise<Outlook> {
+		if (await this.onDisk()) return 'ready';
+		try {
+			await this.list();
+		} catch {
+			return 'failed';
+		}
+		if (fallbackCandidates(this.options, newWalkState()).length) return 'ready';
+		return this.search?.errors.length ? 'failed' : 'none';
 	}
 
 	/** Why the search came back empty, once it has. */
@@ -225,9 +254,13 @@ export class StreamSource {
 	}
 
 	// Only a title already in the library can have a release on disk.
-	private async onDisk(): Promise<StreamOption | null> {
-		if (!this.target.mediaId) return null;
-		return this.deps.api.streamLocal(this.target.mediaType, this.target.mediaId).catch(() => null);
+	private onDisk(): Promise<StreamOption | null> {
+		const { mediaType, mediaId } = this.target;
+		if (!mediaId) return Promise.resolve(null);
+		return (this.disk ??= this.deps.api.streamLocal(mediaType, mediaId).then(
+			(o) => (o && this.deps.unplayed.has(optionKey(o)) ? null : o),
+			() => null
+		));
 	}
 
 	private dropFailed(prev: Current) {
@@ -277,18 +310,22 @@ export class StreamSource {
 		return p;
 	}
 
-	private resolve(
+	private async resolve(
 		option: StreamOption,
 		start: number,
 		caps: ClientCapabilities,
 		signal: AbortSignal
-	) {
-		return watchPause(
+	): Promise<StreamResolveResponse> {
+		const r = await watchPause(
 			this.deps.api.streamResolve(this.params(option, start, caps)),
 			() => this.deps.api.streamPause(option.debrid_provider_id),
 			(note) => (this.note = note),
 			signal
 		);
+		if (!signal.aborted) return r;
+		// Nobody is waiting for this one any more, so nobody else would close it.
+		if (r.session_id) void this.deps.api.deleteStreamSession(r.session_id).catch(() => {});
+		throw new StreamAbortedError();
 	}
 
 	private async tryOne(
@@ -299,7 +336,6 @@ export class StreamSource {
 	) {
 		try {
 			const r = await this.resolve(option, start, caps, signal);
-			if (signal.aborted) throw new StreamAbortedError();
 			return streamApi.isStreamCaching(r) ? null : r;
 		} catch (e) {
 			if (signal.aborted) throw new StreamAbortedError();
@@ -310,7 +346,9 @@ export class StreamSource {
 
 	private found(search: StreamSearchResponse) {
 		this.search = search;
-		this.options = rankOptions(search);
+		const ranked = rankOptions(search);
+		const dud = (o: StreamOption) => this.deps.unplayed.has(optionKey(o));
+		this.options = [...ranked.filter((o) => !dud(o)), ...ranked.filter(dud)];
 	}
 
 	private async openPicked(
@@ -321,6 +359,7 @@ export class StreamSource {
 	): Promise<PlaybackSessionResponse> {
 		const run = (this.run ??= newWalkState());
 		run.tried.add(optionKey(option));
+		this.deps.unplayed.add(optionKey(option));
 		let r: StreamResolveResponse;
 		try {
 			r = await this.resolve(option, start, caps, signal);
@@ -330,7 +369,6 @@ export class StreamSource {
 			run.failures.push(failure);
 			throw new OpenRefused(summarizeFailures([failure], 1));
 		}
-		if (signal.aborted) throw new StreamAbortedError();
 		return streamApi.isStreamCaching(r)
 			? this.waitFor(option, r, start, caps, signal)
 			: this.deliver(option, r, false);
@@ -369,14 +407,12 @@ export class StreamSource {
 	): Promise<PlaybackSessionResponse> {
 		const run = (this.run ??= newWalkState());
 		if (!this.search) {
-			let found: StreamSearchResponse;
 			try {
-				found = await this.deps.api.streamSearch(this.target.search);
+				await this.list();
 			} catch (e) {
 				if (signal.aborted) throw new StreamAbortedError();
 				throw new OpenRefused(summarizeNoStreams({ failed: e }));
 			}
-			this.found(found);
 		}
 		if (signal.aborted) throw new StreamAbortedError();
 		if (this.options.length === 0)

@@ -35,6 +35,7 @@ function harness(
 		local?: StreamOption | null;
 		target?: Partial<StreamTarget>;
 		warm?: Awaited<ReturnType<Prewarm['claim']>>;
+		unplayed?: Set<string>;
 	} = {}
 ) {
 	const answers = opts.answers ?? {};
@@ -76,8 +77,18 @@ function harness(
 		search: { movie_id: 'm1' },
 		...opts.target
 	};
-	const source = new StreamSource(target, { api, capabilities: () => ({}) as never, warm });
-	return { api, warm, source, resolves, tried: () => resolves.map((r) => r.release_key) };
+	const unplayed = opts.unplayed ?? new Set<string>();
+	const another = () =>
+		new StreamSource(target, { api, capabilities: () => ({}) as never, warm, unplayed });
+	const source = another();
+	return {
+		another,
+		api,
+		warm,
+		source,
+		resolves,
+		tried: () => resolves.map((r) => r.release_key)
+	};
 }
 
 const refused = (reason: string) => new ApiError(502, reason, reason);
@@ -197,6 +208,103 @@ describe('StreamSource fallback when the engine reopens', () => {
 		);
 		await expect(h.source.open({ start: 0 })).resolves.toMatchObject({ session_id: 's-a' });
 		expect(h.api.streamSearch).toHaveBeenCalledTimes(2);
+	});
+});
+
+describe('a picked stream that never plays', () => {
+	function hangs(h: ReturnType<typeof harness>) {
+		let answer = (_: ReturnType<typeof session>) => {};
+		h.api.streamResolve.mockImplementationOnce(
+			(p: StreamResolveParams) =>
+				new Promise((resolve) => {
+					h.resolves.push(p);
+					answer = resolve;
+				})
+		);
+		return (id: string) => answer(session({ session_id: id }));
+	}
+	const settled = () => new Promise((r) => setTimeout(r));
+
+	it('gives way to another at once, and its late session is closed', async () => {
+		const h = harness();
+		const [dead, other] = await h.source.list();
+		const answerLate = hangs(h);
+		h.source.pick(dead);
+		const first = h.source.open({ start: 0 });
+		void first.catch(() => {});
+		await settled();
+		h.source.pick(other);
+		await expect(h.source.open({ start: 0 })).resolves.toMatchObject({ session_id: 's-b' });
+		answerLate('s-late');
+		await expect(first).rejects.toThrow('Stream cancelled');
+		expect(h.api.deleteStreamSession).toHaveBeenCalledWith('s-late');
+	});
+
+	it('is searched past while an attempt is under way, without a second search', async () => {
+		const h = harness();
+		const opened = h.source.open({ start: 0 });
+		await Promise.all([opened, h.source.list()]);
+		expect(h.api.streamSearch).toHaveBeenCalledOnce();
+	});
+
+	it.each([
+		['the copy on disk', option('a')],
+		['the best ranked', null]
+	])('is not what the next Play starts, though it is %s', async (_, local) => {
+		const h = harness({ local });
+		h.source.pick((await h.source.list())[0]);
+		await h.source.open({ start: 0 });
+		h.source.dispose();
+		await expect(h.another().open({ start: 0 })).resolves.toMatchObject({ session_id: 's-b' });
+	});
+
+	it('counts as good again once it has played', async () => {
+		const h = harness();
+		h.source.pick((await h.source.list())[0]);
+		await h.source.open({ start: 0 });
+		h.source.started('s-a');
+		await expect(h.another().open({ start: 0 })).resolves.toMatchObject({ session_id: 's-a' });
+	});
+
+	it('is still played when it is all there is', async () => {
+		const h = harness({ options: [option('a')] });
+		h.source.pick((await h.source.list())[0]);
+		await h.source.open({ start: 0 });
+		await expect(h.another().open({ start: 0 })).resolves.toMatchObject({ session_id: 's-a' });
+	});
+});
+
+describe('looking ahead of a press', () => {
+	const bad = { reported_bad: true };
+	it.each([
+		['ready', {}],
+		['none', { options: [] }],
+		['none', { options: [option('a', bad)] }],
+		['failed', { options: [], errors: ['torrentio: timed out'] }]
+	])('says %s for %o', async (want, opts) =>
+		expect(await harness(opts).source.prepare()).toBe(want)
+	);
+
+	it('says failed when the search does, and the press searches again', async () => {
+		const h = harness();
+		h.api.streamSearch.mockRejectedValueOnce(new Error('offline'));
+		expect(await h.source.prepare()).toBe('failed');
+		await expect(h.source.open({ start: 0 })).resolves.toMatchObject({ session_id: 's-a' });
+	});
+
+	it('needs no search with a copy on disk', async () => {
+		const h = harness({ local: option('disk') });
+		expect(await h.source.prepare()).toBe('ready');
+		await expect(h.source.open({ start: 0 })).resolves.toMatchObject({ session_id: 's-disk' });
+		expect(h.api.streamSearch).not.toHaveBeenCalled();
+		expect(h.api.streamLocal).toHaveBeenCalledOnce();
+	});
+
+	it('plays from what it found', async () => {
+		const h = harness();
+		await h.source.prepare();
+		await h.source.open({ start: 0 });
+		expect(h.api.streamSearch).toHaveBeenCalledOnce();
 	});
 });
 

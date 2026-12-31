@@ -342,6 +342,14 @@ describe('opening something else in place', () => {
 		expect(e.session?.session_id).toBe('s2');
 	});
 
+	it('knows where it is to start while it is still opening', async () => {
+		const e = engine(deps({ open: () => new Promise(() => {}) }));
+		e.attach(new FakeVideo() as unknown as HTMLVideoElement);
+		void e.open(1200);
+		await flush();
+		expect(e.position).toBe(1200);
+	});
+
 	it('plays the last one asked for, however late an earlier answer is', async () => {
 		const answers: ((s: ReturnType<typeof hlsSession>) => void)[] = [];
 		const destroy = vi.fn(async () => {});
