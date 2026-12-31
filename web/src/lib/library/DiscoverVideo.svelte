@@ -8,15 +8,21 @@
 	import FactGrid from '#lib/ui/FactGrid.svelte';
 	import { facts, longDate } from '#lib/ui/facts.js';
 	import PeopleRail from '#lib/ui/PeopleRail.svelte';
+	import Scores from '#lib/ui/Scores.svelte';
 	import Stars from '#lib/ui/Stars.svelte';
 	import TitlePage from '#lib/ui/TitlePage.svelte';
 	import { formatRuntime, joinMeta } from '#lib/media/format.js';
 	import { discoverPlay } from '#lib/player/stream/links.js';
 	import StreamsButton from '#lib/player/stream/StreamsButton.svelte';
+	import type { TitleExtras } from '#lib/api/discover.js';
 	import { auth } from '#lib/state/auth.svelte.js';
+	import { kept } from '#lib/state/kept.svelte.js';
 	import { link } from '#lib/shell/link.js';
 	import DiscoverSeasons from './DiscoverSeasons.svelte';
+	import ExtraRails from './ExtraRails.svelte';
+	import TrailerButton from './TrailerButton.svelte';
 	import {
+		castHref,
 		listedSeasons,
 		wantTitle,
 		watchlistTitle,
@@ -29,13 +35,20 @@
 		kind,
 		provider,
 		providerId,
-		title: t
+		title: t,
+		online: found
 	}: {
 		kind: 'movie' | 'tv';
 		provider: string;
 		providerId: string;
 		title: DiscoverTitle;
+		online: Promise<TitleExtras | null>;
 	} = $props();
+
+	const online = kept(
+		() => `${kind}:${provider}:${providerId}`,
+		() => found
+	);
 
 	const tv = $derived(kind === 'tv');
 	// The first play adds the title to the library.
@@ -77,6 +90,7 @@
 
 {#snippet rating()}
 	<Stars inline community={t.rating} scale={10} count={t.ratingCount} />
+	<Scores scores={online.current?.scores} />
 {/snippet}
 
 <TitlePage
@@ -96,7 +110,7 @@
 		),
 		overview: t.description
 	}}
-	rating={t.rating != null ? rating : undefined}
+	rating={t.rating != null || online.current?.scores ? rating : undefined}
 	tabs={tv
 		? [
 				{ id: 'episodes', label: 'Episodes' },
@@ -114,6 +128,7 @@
 			</a>
 			<StreamsButton href={play.href} title={t} />
 		{/if}
+		{#if online.current?.trailer}<TrailerButton trailer={online.current.trailer} />{/if}
 		{#if auth.canManage}
 			<button
 				class="btn {play ? 'btn-ghost' : 'btn-primary'}"
@@ -160,7 +175,13 @@
 			/>
 		</div>
 		<PeopleRail
-			people={t.cast.map((c) => ({ name: c.name, role: c.character, image: c.profile_url }))}
+			people={t.cast.map((c) => ({
+				href: castHref(provider, c),
+				name: c.name,
+				role: c.character,
+				image: c.profile_url
+			}))}
 		/>
 	{/if}
+	<ExtraRails extras={online.current} />
 </TitlePage>

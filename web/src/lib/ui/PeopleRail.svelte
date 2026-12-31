@@ -1,5 +1,4 @@
 <script lang="ts">
-	import { route } from '#lib/shell/link.js';
 	import Rail from './Rail.svelte';
 	import Art from './Art.svelte';
 
@@ -8,19 +7,14 @@
 		people
 	}: {
 		title?: string;
-		/** Without an id the person isn't in the library, so there is no page to open. */
-		people: { id?: string; name: string; role?: string | null; image?: string | null }[];
+		people: { href?: string; name: string; role?: string | null; image?: string | null }[];
 	} = $props();
 </script>
 
 {#if people.length}
 	<Rail {title}>
-		{#each people as p, i (`${p.id ?? i}${p.name}${p.role ?? ''}`)}
-			<svelte:element
-				this={p.id ? 'a' : 'div'}
-				class="person"
-				href={p.id ? route('/people/[id]', { id: p.id }) : undefined}
-			>
+		{#each people as p, i (`${p.href ?? i}${p.name}${p.role ?? ''}`)}
+			<svelte:element this={p.href ? 'a' : 'div'} class="person" href={p.href}>
 				<span class="ph">
 					<Art src={p.image} alt="" ratio="3 / 4" seed={p.name} position="50% 20%" />
 				</span>

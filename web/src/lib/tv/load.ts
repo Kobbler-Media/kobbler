@@ -9,13 +9,15 @@ import {
 	type EpisodeCastResponse
 } from '#lib/api/index.js';
 import { must } from '#lib/api/load.js';
+import { loadTitleExtras } from '#lib/library/titleExtras.js';
 
 export async function loadShow(id: string) {
 	const [show, rating] = await Promise.all([
 		must(getTvShow(id)),
 		getTvShowRating(id).catch(() => ({ rating: null }))
 	]);
-	return { show, rating: rating.rating };
+	const online = loadTitleExtras('tv', show.identifiers.tmdb_id);
+	return { show, rating: rating.rating, online };
 }
 
 export async function loadSeason(id: string) {

@@ -70,6 +70,8 @@ export const PARAMS: Record<string, (l: Library) => Promise<Found> | Found> = {
 		const hit = found.results[0];
 		return { mediaType: 'movie', provider: hit?.provider, providerId: hit?.external_id };
 	},
+	// Someone with a long list of credits, so whoever runs this is unlikely to have opened them.
+	'/discover/person/tmdb/[id]': () => ({ id: '1461' }),
 	'/livetv/iptv/[id]': id('/admin/iptv/channels?limit=1'),
 	'/manage/sort/[id]': id('/admin/media-roots'),
 	'/movies/[id]': id('/admin/movies?limit=1'),

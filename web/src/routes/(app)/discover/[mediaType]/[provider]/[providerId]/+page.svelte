@@ -15,6 +15,7 @@
 		provider={data.provider}
 		providerId={data.providerId}
 		{title}
+		online={data.online}
 	/>
 {:else}
 	<DiscoverBook {title} />

@@ -21,6 +21,8 @@ export interface DiscoverSeason {
 
 export interface DiscoverCast {
 	name: string;
+	/** Who this is to the provider. */
+	external_id?: string | null;
 	character?: string;
 	profile_url?: string;
 }
@@ -89,6 +91,12 @@ export function parseDiscoverDetail(detail: DiscoverDetailResponse): DiscoverTit
 		isbn: str('isbn')
 	};
 }
+
+/** Everything someone has been in, for a person the library may not have. */
+export const castHref = (provider: string, c: DiscoverCast): string | undefined =>
+	provider === 'tmdb' && c.external_id
+		? route('/discover/person/tmdb/[id]', { id: c.external_id })
+		: undefined;
 
 const seasonOrder = (n: number) => (n === 0 ? Number.MAX_SAFE_INTEGER : n);
 

@@ -120,7 +120,7 @@ export function markDismissed(
 	return credits.map((c) => (creditKey(c) === key ? { ...c, dismissed } : c));
 }
 
-export function lifeDates(birth?: string, death?: string): string | null {
+export function lifeDates(birth?: string | null, death?: string | null): string | null {
 	const fmt = (d: string) =>
 		new Date(d).toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric' });
 	if (birth && death) return `${fmt(birth)} to ${fmt(death)}`;

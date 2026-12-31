@@ -6,6 +6,7 @@ import {
 	getMovieWatchState
 } from '#lib/api/index.js';
 import { must } from '#lib/api/load.js';
+import { loadTitleExtras } from '#lib/library/titleExtras.js';
 
 export async function load({ params }) {
 	const extras = getMovieExtras(params.id).catch(() => []);
@@ -15,5 +16,6 @@ export async function load({ params }) {
 		getMovieFiles(params.id).catch(() => []),
 		getMovieWatchState(params.id).catch(() => null)
 	]);
-	return { movie, files, watch, extras, tracks };
+	const online = loadTitleExtras('movie', movie.identifiers.tmdb_id);
+	return { movie, files, watch, extras, tracks, online };
 }

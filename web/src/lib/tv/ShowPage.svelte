@@ -13,6 +13,7 @@
 	import { genreLinks } from '#lib/media/genres.js';
 	import MoreMenu from '#lib/ui/MoreMenu.svelte';
 	import PeopleRail from '#lib/ui/PeopleRail.svelte';
+	import Scores from '#lib/ui/Scores.svelte';
 	import Stars from '#lib/ui/Stars.svelte';
 	import TitlePage from '#lib/ui/TitlePage.svelte';
 	import EpisodeList from './EpisodeList.svelte';
@@ -23,6 +24,9 @@
 	import { act } from './act.js';
 	import type { ShowKind } from './kind.js';
 	import type { ShowData } from './load.js';
+	import { kept } from '#lib/state/kept.svelte.js';
+	import ExtraRails from '#lib/library/ExtraRails.svelte';
+	import TrailerButton from '#lib/library/TrailerButton.svelte';
 	import { canStream } from '#lib/library/streaming.js';
 	import { auth } from '#lib/state/auth.svelte.js';
 	import { onDebounced, off } from '#lib/state/events.svelte.js';
@@ -32,6 +36,11 @@
 
 	let { data, kind }: { data: ShowData; kind: ShowKind } = $props();
 	const s = $derived(data.show);
+
+	const online = kept(
+		() => data.show.id,
+		() => data.online
+	);
 
 	let tab = $state('episodes');
 	let confirmDelete = $state(false);
@@ -170,6 +179,7 @@
 			mine={data.rating}
 			onrate={rate}
 		/>
+		<Scores scores={online.current?.scores} />
 	{/snippet}
 	{#snippet pills()}
 		{#if episodes.length && watchedCount === episodes.length}<span class="pill">
@@ -192,6 +202,7 @@
 				{kind.episode}s
 			</button>
 		{/if}
+		{#if online.current?.trailer}<TrailerButton trailer={online.current.trailer} />{/if}
 		<button class="btn btn-ghost" onclick={toggleWatchlist} aria-pressed={!!s.in_watchlist}>
 			{#if s.in_watchlist}<Check size={18} /> On your watchlist{:else}<Plus size={18} /> Watchlist{/if}
 		</button>
@@ -273,7 +284,7 @@
 		</div>
 		<PeopleRail
 			people={(s.cast ?? []).map((c) => ({
-				id: c.person_id,
+				href: route('/people/[id]', { id: c.person_id }),
 				name: c.person_name,
 				role: c.character_name,
 				image: c.person_image_url
@@ -282,6 +293,7 @@
 	{:else if tab === 'manage' && auth.canManage}
 		<div class="pad"><ShowManage show={s} {kind} /></div>
 	{/if}
+	{#if tab !== 'manage'}<ExtraRails extras={online.current} />{/if}
 </TitlePage>
 
 {#if confirmDelete}

@@ -12,11 +12,15 @@
 	import { facts, longDate } from '#lib/ui/facts.js';
 	import MoreMenu from '#lib/ui/MoreMenu.svelte';
 	import PeopleRail from '#lib/ui/PeopleRail.svelte';
+	import Scores from '#lib/ui/Scores.svelte';
 	import Stars from '#lib/ui/Stars.svelte';
 	import TitlePage from '#lib/ui/TitlePage.svelte';
 	import MovieManage from '#lib/movie/MovieManage.svelte';
 	import ReleaseDialog from '#lib/acquire/ReleaseDialog.svelte';
 	import { auth } from '#lib/state/auth.svelte.js';
+	import { kept } from '#lib/state/kept.svelte.js';
+	import ExtraRails from '#lib/library/ExtraRails.svelte';
+	import TrailerButton from '#lib/library/TrailerButton.svelte';
 	import { canStream } from '#lib/library/streaming.js';
 	import StreamsButton from '#lib/player/stream/StreamsButton.svelte';
 	import { link, route } from '#lib/shell/link.js';
@@ -27,6 +31,11 @@
 
 	let { data } = $props();
 	const m = $derived(data.movie);
+
+	const online = kept(
+		() => data.movie.id,
+		() => data.online
+	);
 
 	let tab = $state('overview');
 	let confirmDelete = $state(false);
@@ -164,6 +173,7 @@
 			mine={data.watch?.rating}
 			onrate={rate}
 		/>
+		<Scores scores={online.current?.scores} />
 	{/snippet}
 	{#snippet pills()}
 		{#if pill}<StatusPill {...pill} />{/if}
@@ -191,6 +201,8 @@
 			{const trailer = $derived(extras.find((x) => x.kind === 'trailer'))}
 			{#if trailer}
 				<a class="btn btn-ghost" href={extraHref(trailer)}><Clapperboard size={18} /> Trailer</a>
+			{:else if online.current?.trailer}
+				<TrailerButton trailer={online.current.trailer} />
 			{/if}
 		{/await}
 		<button class="btn btn-ghost" onclick={toggleWatchlist} aria-pressed={!!m.in_watchlist}>
@@ -233,12 +245,13 @@
 		</div>
 		<PeopleRail
 			people={(m.cast ?? []).map((c) => ({
-				id: c.person_id,
+				href: route('/people/[id]', { id: c.person_id }),
 				name: c.person_name,
 				role: c.character_name,
 				image: c.person_image_url
 			}))}
 		/>
+		<ExtraRails extras={online.current} />
 		{#await data.extras then extras}
 			{#if extras.length}
 				<section class="pad extras">

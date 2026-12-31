@@ -205,7 +205,7 @@
 			<PeopleRail
 				title={cast?.guest_stars.length ? 'Cast and guests' : 'Cast'}
 				people={[...(cast?.series_regulars ?? []), ...(cast?.guest_stars ?? [])].map((p) => ({
-					id: p.person_id,
+					href: p.person_id ? route('/people/[id]', { id: p.person_id }) : undefined,
 					name: p.name,
 					role: p.character,
 					image: p.image_url
