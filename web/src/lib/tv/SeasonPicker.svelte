@@ -1,17 +1,12 @@
 <script lang="ts" module>
-	import type { SeasonShelf } from './episodeView.js';
-
 	export interface SeasonOption {
 		id: string;
 		label: string;
-		/** How much of it is here. Left out where the question makes no sense. */
-		shelf?: SeasonShelf;
 	}
 </script>
 
 <script lang="ts">
 	import type { Snippet } from 'svelte';
-	import Check from '@lucide/svelte/icons/check';
 	import Ellipsis from '@lucide/svelte/icons/ellipsis';
 	import { Menu } from '@koblibs/ui';
 
@@ -30,8 +25,6 @@
 
 	let open = $state(false);
 	let scroller = $state<HTMLElement>();
-	// Every chip saying "none" says nothing.
-	const marked = $derived(seasons.some((s) => s.shelf?.have));
 
 	$effect(() => {
 		void value;
@@ -53,22 +46,12 @@
 			<button
 				class="pick"
 				aria-pressed={on}
-				title={s.shelf?.text}
 				onclick={() => {
 					open = false;
 					onpick(s.id);
 				}}
 			>
 				{s.label}
-				{#if marked && s.shelf && s.shelf.state !== 'upcoming'}
-					<span class="mark" aria-hidden="true">
-						{#if s.shelf.state === 'all'}<Check size={14} strokeWidth={3} />{:else}<span
-								class="ring"
-								style:--have="{(s.shelf.have / s.shelf.aired) * 100}%"
-							></span>{/if}
-					</span>
-					<span class="sr-only">, {s.shelf.text}</span>
-				{/if}
 			</button>
 			{#if on && menu}
 				<button
@@ -135,21 +118,5 @@
 	}
 	.dots:hover {
 		background: color-mix(in srgb, var(--bg) 14%, transparent);
-	}
-	.mark {
-		display: grid;
-		place-items: center;
-		color: var(--ok);
-	}
-	.on .mark {
-		color: inherit;
-		opacity: 0.65;
-	}
-	.ring {
-		width: 12px;
-		height: 12px;
-		border-radius: 50%;
-		background: conic-gradient(currentColor var(--have), transparent 0);
-		box-shadow: inset 0 0 0 1.5px color-mix(in srgb, var(--text-lo) 70%, transparent);
 	}
 </style>

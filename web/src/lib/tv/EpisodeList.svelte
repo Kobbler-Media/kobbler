@@ -1,5 +1,13 @@
 <script lang="ts">
 	import { untrack } from 'svelte';
+	import Bookmark from '@lucide/svelte/icons/bookmark';
+	import BookmarkX from '@lucide/svelte/icons/bookmark-x';
+	import Eye from '@lucide/svelte/icons/eye';
+	import EyeOff from '@lucide/svelte/icons/eye-off';
+	import FileX from '@lucide/svelte/icons/file-x';
+	import FolderCog from '@lucide/svelte/icons/folder-cog';
+	import ListChecks from '@lucide/svelte/icons/list-checks';
+	import Trash2 from '@lucide/svelte/icons/trash-2';
 	import { invalidateAll } from '$app/navigation';
 	import * as api from '#lib/api/index.js';
 	import type { BulkEpisodeAction, TvEpisode, TvSeason } from '#lib/api/types.js';
@@ -12,7 +20,7 @@
 	import EpisodeRow from './EpisodeRow.svelte';
 	import SeasonPicker from './SeasonPicker.svelte';
 	import { EpisodeEdits, type EpisodePatch } from './episodeEdits.svelte.js';
-	import { libraryEpisode, seasonShelf } from './episodeView.js';
+	import { libraryEpisode } from './episodeView.js';
 	import { unwantMessage } from './episodes.js';
 	import type { ShowKind } from './kind.js';
 	import {
@@ -57,13 +65,7 @@
 	const episodes = $derived(groups.flatMap((g) => g.episodes));
 	const where = $derived(season ? kind.seasonLabel(season) : '');
 	const all = $derived(tally(episodes));
-	const options = $derived(
-		ordered.map((s) => ({
-			id: s.id,
-			label: kind.seasonLabel(s),
-			shelf: seasonShelf(s.id === season?.id ? episodes : (s.episodes ?? []))
-		}))
-	);
+	const options = $derived(ordered.map((s) => ({ id: s.id, label: kind.seasonLabel(s) })));
 
 	let picked = $state<ReadonlySet<string>>(new Set<string>());
 	let anchor = $state<string | null>(null);
@@ -180,14 +182,18 @@
 		)}
 	</div>
 	{#if all.watched < all.count}
-		<button role="menuitem" onclick={() => seasonWatched(true)}>Mark season watched</button>
+		<button role="menuitem" onclick={() => seasonWatched(true)}>
+			<Eye size={18} /> Mark season watched
+		</button>
 	{/if}
 	{#if all.watched}
-		<button role="menuitem" onclick={() => seasonWatched(false)}>Mark season unwatched</button>
+		<button role="menuitem" onclick={() => seasonWatched(false)}>
+			<EyeOff size={18} /> Mark season unwatched
+		</button>
 	{/if}
 	{#if all.count}
 		<button role="menuitem" onclick={() => (picked = new Set(ids(episodes)))}>
-			Select all {kind.episode}s
+			<ListChecks size={18} /> Select all {kind.episode}s
 		</button>
 	{/if}
 	{#if auth.canManage}
@@ -202,7 +208,7 @@
 						'Could not want this season'
 					)}
 			>
-				Want missing {kind.episode}s<span class="hint">{all.missing}</span>
+				<Bookmark size={18} /> Want missing {kind.episode}s<span class="hint">{all.missing}</span>
 			</button>
 		{/if}
 		{#if all.wanted}
@@ -215,10 +221,14 @@
 						'Could not unwant this season'
 					)}
 			>
-				Stop looking for {kind.episode}s<span class="hint">{all.wanted}</span>
+				<BookmarkX size={18} /> Stop looking for {kind.episode}s<span class="hint">
+					{all.wanted}
+				</span>
 			</button>
 		{/if}
-		<a role="menuitem" href={kind.seasonHref(season.id, { tab: 'manage' })}> Manage season </a>
+		<a role="menuitem" href={kind.seasonHref(season.id, { tab: 'manage' })}>
+			<FolderCog size={18} /> Manage season
+		</a>
 		{#if auth.isAdmin && all.count}
 			<hr />
 			{#if all.onDisk}
@@ -231,7 +241,7 @@
 							ids: ids(episodes.filter((e) => e.is_in_library))
 						})}
 				>
-					Delete files…
+					<FileX size={18} /> Delete files…
 				</button>
 			{/if}
 			<button
@@ -239,7 +249,7 @@
 				class="danger"
 				onclick={() => (pending = { action: 'delete_episodes', ids: ids(episodes) })}
 			>
-				Delete {kind.episode}s…
+				<Trash2 size={18} /> Delete {kind.episode}s…
 			</button>
 		{/if}
 	{/if}

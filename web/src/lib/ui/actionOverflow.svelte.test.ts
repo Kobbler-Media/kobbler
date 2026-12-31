@@ -56,3 +56,16 @@ it('settles when nothing changed', async () => {
 	await new Promise((r) => setTimeout(r));
 	expect(overflow.hidden).toBe(before);
 });
+
+it('keeps the same two buttons out on a wide row, and leaves the progress bar alone', async () => {
+	vi.spyOn(HTMLElement.prototype, 'clientWidth', 'get').mockReturnValue(5000);
+	const el = document.createElement('div');
+	el.innerHTML =
+		'<a>Resume</a><button>Want</button><button>Watchlist</button><button>Trailer</button><div role="presentation"></div>';
+	const overflow = new ActionOverflow();
+	stop = overflow.watch(el);
+	el.append(document.createElement('i'));
+	await vi.waitFor(() => expect(overflow.hidden.map((h) => h.label)).toContain('Trailer'));
+	expect(overflow.hidden.map((h) => h.label)).not.toContain('Watchlist');
+	expect(el.querySelector<HTMLElement>('[role=presentation]')!.hidden).toBe(false);
+});

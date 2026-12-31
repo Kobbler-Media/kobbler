@@ -1,7 +1,6 @@
 import type { DiscoverEpisode } from '#lib/api/index.js';
 import type { TvEpisode, TvSeason } from '#lib/api/types.js';
-import { copyLine, fileQuality } from '#lib/media/copy.js';
-import { formatBytes, formatRuntime, joinMeta } from '#lib/media/format.js';
+import { formatRuntime, joinMeta } from '#lib/media/format.js';
 import { isActivelyWanted } from '#lib/media/status.js';
 import {
 	airLabel,
@@ -29,9 +28,6 @@ export interface EpisodeView {
 	meta: string;
 	state: EpisodeState;
 	label: string;
-	/** Quality and size of the file on disk. */
-	copy: string | null;
-	copyTitle: string | null;
 	progress: number | null;
 	watched: boolean;
 	wanted: boolean;
@@ -85,8 +81,6 @@ export function libraryEpisode(
 		description: e.description,
 		art: e.still_url ?? o.fallbackArt,
 		meta: joinMeta(kind.number(e), kind.airs(e, now), formatRuntime(e.runtime)),
-		copy: e.file ? joinMeta(fileQuality(e.file.quality), formatBytes(e.file.file_size)) : null,
-		copyTitle: e.file ? copyLine(e.file) : null,
 		progress: episodeProgress(e),
 		watched: !!e.watched,
 		wanted: !e.is_in_library && isActivelyWanted(e.want_status),
@@ -124,30 +118,10 @@ export function discoverEpisode(
 		description: e.description,
 		art: e.still_url ?? o.fallbackArt,
 		meta: joinMeta(`E${id}`, airLabel(e, now), formatRuntime(e.runtime)),
-		copy: null,
-		copyTitle: null,
 		progress: null,
 		watched: false,
 		wanted: o.wanted,
 		play: o.play,
 		details: null
 	};
-}
-
-export interface SeasonShelf {
-	state: 'all' | 'some' | 'none' | 'upcoming';
-	have: number;
-	aired: number;
-	text: string;
-}
-
-/** How much of a season is in the library, counting only what has aired. */
-export function seasonShelf(eps: Ep[], now = new Date()): SeasonShelf {
-	const have = eps.filter((e) => e.is_in_library).length;
-	const aired = eps.filter((e) => e.is_in_library || !isUnaired(e, now)).length;
-	const is = (state: SeasonShelf['state'], text: string) => ({ state, have, aired, text });
-	if (!aired && eps.length) return is('upcoming', 'Not aired yet');
-	if (!have) return is('none', 'None in your library');
-	if (have === aired) return is('all', 'All in your library');
-	return is('some', `${have} of ${aired} in your library`);
 }

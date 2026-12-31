@@ -9,7 +9,6 @@
 	import type { ShowKind } from './kind.js';
 	import type { SeasonData } from './load.js';
 	import { StreamOutlook } from '#lib/player/stream/outlook.svelte.js';
-	import StreamsButton from '#lib/player/stream/StreamsButton.svelte';
 	import WatchButton from '#lib/player/stream/WatchButton.svelte';
 	import { canStream } from '#lib/library/streaming.js';
 	import { auth } from '#lib/state/auth.svelte.js';
@@ -73,9 +72,6 @@
 	{#snippet actions()}
 		{#if next}
 			<WatchButton href={next.href} label={next.label} file={!streams} {outlook} />
-			{#if streams && outlook.listed}
-				<StreamsButton href={next.href} source={outlook.source} />
-			{/if}
 		{/if}
 		<a class="btn btn-ghost" href={showHref}><ListVideo size={18} /> All seasons</a>
 	{/snippet}
@@ -88,7 +84,7 @@
 				{kind}
 				seasons={[season]}
 				showTitle={show.title}
-				fallbackArt={show.backdrop_url}
+				fallbackArt={show.backdrop_url ?? show.poster_url}
 			/>
 		{/if}
 	</div>

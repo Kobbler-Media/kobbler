@@ -461,11 +461,8 @@ for (const width of [390, 1440]) {
 			const asked = requests(page);
 			await fakeServer(page);
 			await page.goto('/movies/m2');
-			await button(page, 'Streams').click();
-			await page
-				.getByRole('dialog')
-				.getByRole('button', { name: /^1080p/ })
-				.click();
+			await button(page, 'Choose a stream').click();
+			await page.getByRole('dialog').locator('[data-row]', { hasText: '1080p' }).click();
 			await expect(page).toHaveURL(/\/play\/movie\/m2/);
 			await expect.poll(() => asked.of('POST /stream/resolve').length).toBe(1);
 			expect(asked.body('POST /stream/resolve').release_key).toBe('key-1');
@@ -476,12 +473,9 @@ for (const width of [390, 1440]) {
 			const asked = requests(page);
 			await fakeServer(page);
 			await page.goto('/discover/movie/tmdb/438631');
-			await button(page, 'Streams').click();
+			await button(page, 'Choose a stream').click();
 			await page.screenshot({ path: test.info().outputPath('discover.png') });
-			await page
-				.getByRole('dialog')
-				.getByRole('button', { name: /^1080p/ })
-				.click();
+			await page.getByRole('dialog').locator('[data-row]', { hasText: '1080p' }).click();
 			await expect.poll(() => asked.of('POST /stream/resolve').length).toBe(1);
 			expect(asked.body('POST /stream/resolve')).toMatchObject({
 				release_key: 'key-1',
@@ -490,11 +484,11 @@ for (const width of [390, 1440]) {
 			await expect(page).toHaveURL(/\/play\/movie\/m2\?debrid=1/);
 		});
 
-		test('Play still picks for itself', async ({ page }) => {
+		test('Stream still picks for itself', async ({ page }) => {
 			const asked = requests(page);
 			await fakeServer(page);
 			await page.goto('/movies/m2');
-			await page.getByRole('link', { name: 'Play', exact: true }).click();
+			await page.getByRole('link', { name: 'Stream', exact: true }).click();
 			await expect.poll(() => asked.of('POST /stream/resolve').length).toBe(1);
 			expect(asked.body('POST /stream/resolve').release_key).toBe('key-0');
 		});
@@ -503,7 +497,7 @@ for (const width of [390, 1440]) {
 			await fakeServer(page);
 			await page.goto('/movies/m1');
 			await expect(page.getByRole('link', { name: 'Play', exact: true })).toBeVisible();
-			await expect(button(page, 'Streams')).toHaveCount(0);
+			await expect(button(page, 'Choose a stream')).toHaveCount(0);
 		});
 	});
 }

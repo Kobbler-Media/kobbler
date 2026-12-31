@@ -18,10 +18,9 @@
 		heading,
 		back,
 		facts,
+		about,
 		pills,
 		scores,
-		rating,
-		note,
 		overview,
 		actions,
 		progress,
@@ -35,13 +34,11 @@
 		heading?: string;
 		back?: { label: string; href: string };
 		facts?: Facts;
+		/** What kind of thing it is, on a line of its own under the facts. */
+		about?: Facts;
 		pills?: Snippet;
-		/** What others made of it, which leads the facts. */
+		/** What others made of it and what you did, which leads the facts. */
 		scores?: Snippet;
-		/** What you made of it, which ends them. */
-		rating?: Snippet;
-		/** One quiet line under the facts. */
-		note?: string | null;
 		overview?: string | null;
 		actions?: Snippet;
 		progress?: number | null;
@@ -49,6 +46,7 @@
 	} = $props();
 
 	const hasFacts = $derived(factGroups(facts).length > 0);
+	const hasAbout = $derived(factGroups(about).length > 0);
 	const overflow = provideOverflow();
 	let failedLogo = $state<string>();
 
@@ -91,14 +89,13 @@
 			<h1 class="title">{title}</h1>
 		{/if}
 		{#if heading}<p class="heading">{heading}</p>{/if}
-		{#if hasFacts || scores || rating}
+		{#if hasFacts || scores}
 			<div class="facts">
 				{@render scores?.()}
 				{#if facts}<FactLine {facts} />{/if}
-				{@render rating?.()}
 			</div>
 		{/if}
-		{#if note}<p class="note">{note}</p>{/if}
+		{#if about && hasAbout}<div class="facts about"><FactLine facts={about} /></div>{/if}
 		{#if pills}<div class="pills">{@render pills()}</div>{/if}
 		{#if overview}
 			<p class={['overview', { expanded }]}>
@@ -111,12 +108,16 @@
 			{/if}
 		{/if}
 		{#if actions}
-			<div class="actions" {@attach overflow.watch}>
-				{@render actions()}
-				{#if overflow.hidden.length && !overflow.hosted}<MoreMenu />{/if}
+			<div class="act">
+				<div class={['actions', { started: progress }]} {@attach overflow.watch}>
+					{@render actions()}
+					{#if overflow.hidden.length && !overflow.hosted}<MoreMenu />{/if}
+					{#if progress}<div class="progress" role="presentation">
+							<span style:width="{progress}%"></span>
+						</div>{/if}
+				</div>
 			</div>
 		{/if}
-		{#if progress}<div class="progress"><span style:width="{progress}%"></span></div>{/if}
 	</div>
 </section>
 
@@ -219,13 +220,13 @@
 	.content::before {
 		content: '';
 		position: absolute;
-		inset: -48px auto -28px calc(-1 * var(--gutter));
+		inset: -150px auto -28px calc(-1 * var(--gutter));
 		z-index: -1;
 		width: min(1040px, 100% + 2 * var(--gutter));
 		background: rgba(12, 10, 8, 0.62);
 		mask-image:
 			linear-gradient(to right, black 62%, transparent),
-			linear-gradient(to bottom, transparent, black 64px, black 55%, transparent);
+			linear-gradient(to bottom, transparent, black 190px, black 62%, transparent);
 		mask-composite: intersect;
 		pointer-events: none;
 	}
@@ -262,10 +263,9 @@
 		gap: 6px 14px;
 		color: var(--text-hi);
 	}
-	.note {
-		margin-top: -6px;
+	.about {
+		margin-top: -8px;
 		color: var(--text-md);
-		font-size: var(--fs-sm);
 	}
 	/* Above the padded touch target of the rating, which reaches into the next line. */
 	.facts :global(a) {
@@ -286,7 +286,7 @@
 	.actions :global(.lead) {
 		display: flex;
 	}
-	.actions :global(.lead .btn) {
+	.actions :global(.lead .main) {
 		flex: 1;
 		font-weight: 700;
 	}
@@ -319,15 +319,27 @@
 		font-size: var(--fs-sm);
 		margin-top: -8px;
 	}
+	.act {
+		margin-top: 4px;
+	}
 	.actions {
+		position: relative;
 		display: flex;
 		gap: 12px;
 		align-items: center;
-		margin-top: 4px;
+		width: fit-content;
+		max-width: 100%;
 		text-shadow: none;
 	}
-	.progress {
-		width: min(380px, 100%);
+	.actions.started {
+		margin-bottom: 16px;
+	}
+	.actions > .progress {
+		position: absolute;
+		top: calc(100% + 12px);
+		left: 50%;
+		width: 180px;
+		translate: -50%;
 		height: 4px;
 		border-radius: 2px;
 		background: var(--progress-track);
@@ -339,31 +351,34 @@
 		background: var(--action);
 	}
 	@media (max-width: 700px) {
-		/* A short wide crop, so the title and the primary action land above the fold. */
-		/* The art runs behind the whole hero, so the title sits on the picture instead of below it. */
+		/* The whole picture at the top, and the words where it has faded into the page. */
 		.hero {
 			min-height: 0;
-			padding-top: min(40vw, 190px);
+			padding-top: min(46vw, 300px);
 			padding-bottom: 20px;
+			background: var(--hero-foot);
 		}
 		.art.wide {
 			display: none;
 		}
 		.art.tall {
 			display: block;
-			inset: 0;
-			height: auto;
+			inset: 0 0 auto;
+			height: min(64vw, 420px);
+			mask-image: linear-gradient(to bottom, black 58%, transparent);
 		}
 		.scrim {
 			background:
-				linear-gradient(to bottom, rgba(12, 10, 8, 0.45) 0%, transparent 18%),
+				linear-gradient(to bottom, rgba(12, 10, 8, 0.45) 0, transparent 80px),
 				linear-gradient(
-					to top,
-					var(--hero-foot) 0%,
-					color-mix(in srgb, var(--bg) 88%, transparent) 40%,
-					color-mix(in srgb, var(--bg) 60%, transparent) 62%,
-					transparent 85%
+					to bottom,
+					transparent min(30vw, 200px),
+					color-mix(in srgb, var(--hero-foot) 55%, transparent) min(52vw, 340px),
+					var(--hero-foot) min(64vw, 420px)
 				);
+		}
+		.content::before {
+			display: none;
 		}
 		.content {
 			align-items: stretch;
@@ -381,11 +396,37 @@
 		/* Phone: the primary action takes the row; the rest become a quiet icon row under it. */
 		.actions {
 			flex-wrap: wrap;
+			width: auto;
 			gap: 10px 4px;
+		}
+		.actions.started {
+			margin-bottom: 0;
+		}
+		.actions > .progress {
+			position: static;
+			flex: 0 0 60%;
+			margin: 0 20%;
+			translate: none;
+			order: 1;
+		}
+		.actions > :global(*) {
+			order: 2;
+		}
+		.actions > :global(.lead) {
+			order: 0;
 		}
 		.actions > :global(.btn-primary),
 		.actions > :global(.lead) {
 			flex: 1 1 100%;
+		}
+		.actions > :global(.btn-primary),
+		.actions > :global(.lead) :global(.btn) {
+			min-height: var(--hit);
+			font-size: var(--fs-md);
+		}
+		.facts {
+			gap: 6px 11px;
+			font-size: var(--fs-sm);
 		}
 		/* A text-only secondary (no icon to stand on) stays a button and takes the row. */
 		.actions > :global(.btn:not(.btn-primary):not(:has(svg))) {

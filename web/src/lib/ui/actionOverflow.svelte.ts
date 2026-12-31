@@ -5,6 +5,10 @@ const KEY = Symbol('action overflow');
 const MORE = ':scope > .more';
 /** The round button, before there is one to measure. */
 const MORE_WIDTH = 48;
+/** Beside the lead; past these a row stops being something to read at a glance. */
+const MOST = 2;
+/** On a phone, as captioned icons under the lead. */
+const MOST_UNDER = 3;
 
 export interface HiddenAction {
 	label: string;
@@ -24,6 +28,7 @@ export class ActionOverflow {
 		const measure = () => this.#measure(row);
 		const resized = new ResizeObserver(measure);
 		const changed = new MutationObserver(measure);
+		resized.observe(row.parentElement ?? row);
 		resized.observe(row);
 		changed.observe(row, { childList: true, characterData: true, subtree: true });
 		void document.fonts?.ready.then(measure);
@@ -36,15 +41,17 @@ export class ActionOverflow {
 	#measure(row: HTMLElement) {
 		const more = row.querySelector<HTMLElement>(MORE);
 		const [lead, ...buttons] = [...row.children].filter(
-			(el): el is HTMLElement => el instanceof HTMLElement && el !== more
+			(el): el is HTMLElement =>
+				el instanceof HTMLElement && el !== more && el.role !== 'presentation'
 		);
 		if (!lead) return;
 		for (const b of buttons) b.hidden = false;
 		const style = getComputedStyle(row);
-		// A phone's row wraps under its lead and has room for all of them.
+		// The row is only as wide as what it shows, so what holds it says how much room there is.
+		const room = (row.parentElement ?? row).clientWidth;
 		const shown =
 			style.flexWrap === 'wrap'
-				? buttons.length
+				? Math.min(MOST_UNDER, buttons.length)
 				: howManyFit(
 						{
 							lead: lead.offsetWidth,
@@ -53,7 +60,8 @@ export class ActionOverflow {
 							hasMore: this.hosted,
 							gap: parseFloat(style.columnGap) || 0
 						},
-						row.clientWidth
+						room,
+						MOST
 					);
 		const over = buttons.slice(shown);
 		for (const b of over) b.hidden = true;

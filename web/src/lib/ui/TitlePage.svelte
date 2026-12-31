@@ -9,7 +9,6 @@
 	let {
 		hero,
 		scores,
-		rating,
 		pills,
 		actions,
 		tabs,
@@ -17,12 +16,8 @@
 		label,
 		children
 	}: {
-		hero: Omit<
-			ComponentProps<typeof DetailHero>,
-			'tint' | 'scores' | 'rating' | 'pills' | 'actions'
-		>;
+		hero: Omit<ComponentProps<typeof DetailHero>, 'tint' | 'scores' | 'pills' | 'actions'>;
 		scores?: Snippet;
-		rating?: Snippet;
 		pills?: Snippet;
 		actions?: Snippet;
 		tabs: { id: string; label: string }[];
@@ -43,7 +38,7 @@
 </script>
 
 <div class="detail">
-	<DetailHero {...hero} {scores} {rating} {pills} {actions} bind:tint />
+	<DetailHero {...hero} {scores} {pills} {actions} bind:tint />
 	{#if tabs.length > 1}
 		<Tabs {tabs} bind:value={tab} {label} />
 		<div class="panel" role="tabpanel" id="panel-{tab}" aria-labelledby="tab-{tab}">

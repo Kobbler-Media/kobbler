@@ -3,13 +3,12 @@
 	import { page } from '$app/state';
 	import { untrack } from 'svelte';
 	import Play from '@lucide/svelte/icons/play';
-	import Check from '@lucide/svelte/icons/check';
 	import Bookmark from '@lucide/svelte/icons/bookmark';
 	import Eye from '@lucide/svelte/icons/eye';
 	import FolderCog from '@lucide/svelte/icons/folder-cog';
-	import ListVideo from '@lucide/svelte/icons/list-video';
 	import Pencil from '@lucide/svelte/icons/pencil';
 	import RotateCcw from '@lucide/svelte/icons/rotate-ccw';
+	import Star from '@lucide/svelte/icons/star';
 	import * as api from '#lib/api/index.js';
 	import { StatusPill, toasts } from '@koblibs/ui';
 	import FactGrid from '#lib/ui/FactGrid.svelte';
@@ -17,7 +16,6 @@
 	import MoreMenu from '#lib/ui/MoreMenu.svelte';
 	import PeopleRail from '#lib/ui/PeopleRail.svelte';
 	import Scores from '#lib/ui/Scores.svelte';
-	import Stars from '#lib/ui/Stars.svelte';
 	import TitlePage from '#lib/ui/TitlePage.svelte';
 	import EpisodeManage from './EpisodeManage.svelte';
 	import EpisodeNeighbours from './EpisodeNeighbours.svelte';
@@ -28,8 +26,6 @@
 	import type { EpisodeData } from './load.js';
 	import { canStream, streamingKnown } from '#lib/library/streaming.js';
 	import { StreamOutlook } from '#lib/player/stream/outlook.svelte.js';
-	import ChooseStream from '#lib/player/stream/ChooseStream.svelte';
-	import StreamsButton from '#lib/player/stream/StreamsButton.svelte';
 	import WatchButton from '#lib/player/stream/WatchButton.svelte';
 	import TitleEditor from '#lib/library/editor/TitleEditor.svelte';
 	import { episodeAdapter } from '#lib/library/editor/episodeAdapter.js';
@@ -46,13 +42,13 @@
 
 	let tab = $state('overview');
 	let editing = $state(false);
-	let choosing = $state(false);
+	let rating = $state(false);
 	const episodeId = $derived(data.episode.id);
 	$effect.pre(() => {
 		void episodeId;
 		untrack(() => {
 			tab = page.url.searchParams.get('tab') ?? 'overview';
-			editing = choosing = false;
+			editing = rating = false;
 		});
 	});
 
@@ -61,9 +57,8 @@
 	const adapter = $derived(kind.id === 'tv' ? episodeAdapter : eventAdapter);
 	const onDisk = $derived(data.files.some((f) => f.available));
 	const watchable = $derived(onDisk || isStreamable(e, canStream()));
-	const playHref = (from?: number, file = onDisk) =>
-		episodePlayHref({ id: e.id, is_in_library: file }, from, kind.episode);
-	const canChoose = $derived(onDisk && canStream());
+	const playHref = (from?: number) =>
+		episodePlayHref({ id: e.id, is_in_library: onDisk }, from, kind.episode);
 	const watched = $derived(data.watch?.watched ?? false);
 	const position = $derived(data.watch?.position_seconds ?? 0);
 	const runtimeS = $derived((e.runtime ?? 0) * 60);
@@ -140,21 +135,17 @@
 	label="{kind.id === 'tv' ? 'Episode' : 'Event'} sections"
 >
 	{#snippet scores()}
-		{#if kind.id === 'tv'}<Scores tmdb={e.rating} votes={e.rating_count} />{/if}
-	{/snippet}
-	{#snippet rating()}
-		<Stars
-			inline
+		<Scores
+			tmdb={kind.id === 'tv' ? e.rating : null}
 			community={kind.id === 'tv' ? null : e.rating}
-			scale={10}
-			count={e.rating_count}
+			votes={e.rating_count}
 			mine={data.watch?.rating}
 			onrate={rate}
+			bind:rating
 		/>
 	{/snippet}
 	{#snippet pills()}
 		{#if pill}<StatusPill {...pill} />{/if}
-		{#if watched}<span class="pill"><Check size={13} /> Watched</span>{/if}
 	{/snippet}
 	{#snippet actions()}
 		{#if watchable}
@@ -164,9 +155,6 @@
 				file={onDisk}
 				{outlook}
 			/>
-			{#if !onDisk && outlook.listed}
-				<StreamsButton href={watchFrom} source={outlook.source} />
-			{/if}
 		{/if}
 		{#if canWant}
 			<button
@@ -182,26 +170,21 @@
 			<Eye size={18} />
 			{watched ? 'Watched' : 'Mark watched'}
 		</button>
-		{#if auth.canManage || canChoose || (watchable && resumeLeft)}
-			<MoreMenu>
-				{#if watchable && resumeLeft}
-					<a role="menuitem" href={playHref(0)}><RotateCcw size={18} /> Play from the beginning</a>
-				{/if}
-				{#if canChoose}
-					<button role="menuitem" onclick={() => (choosing = true)}>
-						<ListVideo size={18} /> Choose a stream
-					</button>
-				{/if}
-				{#if auth.canManage}
-					<button role="menuitem" onclick={() => (editing = true)}>
-						<Pencil size={18} /> Edit {kind.episode}…
-					</button>
-					<button role="menuitem" onclick={() => (tab = 'manage')}>
-						<FolderCog size={18} /> Manage files and subtitles
-					</button>
-				{/if}
-			</MoreMenu>
-		{/if}
+		<MoreMenu>
+			{#if watchable && resumeLeft}
+				<a role="menuitem" href={playHref(0)}><RotateCcw size={18} /> Play from the beginning</a>
+			{/if}
+			<button role="menuitem" onclick={() => (rating = true)}><Star size={18} /> Rate…</button>
+			{#if auth.canManage}
+				<hr />
+				<button role="menuitem" onclick={() => (editing = true)}>
+					<Pencil size={18} /> Edit {kind.episode}…
+				</button>
+				<button role="menuitem" onclick={() => (tab = 'manage')}>
+					<FolderCog size={18} /> Manage files and subtitles
+				</button>
+			{/if}
+		</MoreMenu>
 	{/snippet}
 
 	{#if tab === 'overview'}
@@ -229,7 +212,7 @@
 			{#await data.cast}{@render about(null)}{:then cast}{@render about(cast)}{/await}
 		</div>
 		<div class="pad">
-			<EpisodeNeighbours {kind} {...around} fallbackArt={show.backdrop_url} />
+			<EpisodeNeighbours {kind} {...around} fallbackArt={show.backdrop_url ?? show.poster_url} />
 		</div>
 		{#await data.cast then cast}
 			<PeopleRail
@@ -270,13 +253,6 @@
 		</div>
 	{/if}
 </TitlePage>
-
-{#if choosing}
-	<ChooseStream
-		href={playHref(resumeLeft ? undefined : 0, false)}
-		onclose={() => (choosing = false)}
-	/>
-{/if}
 
 {#if editing}
 	<TitleEditor adapter={adapter(e, season, show)} onClose={() => (editing = false)} />

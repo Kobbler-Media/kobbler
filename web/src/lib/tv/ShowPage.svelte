@@ -10,6 +10,7 @@
 	import FolderCog from '@lucide/svelte/icons/folder-cog';
 	import RefreshCw from '@lucide/svelte/icons/refresh-cw';
 	import RotateCcw from '@lucide/svelte/icons/rotate-ccw';
+	import Star from '@lucide/svelte/icons/star';
 	import Trash2 from '@lucide/svelte/icons/trash-2';
 	import * as api from '#lib/api/index.js';
 	import { Confirm, toasts } from '@koblibs/ui';
@@ -19,7 +20,6 @@
 	import MoreMenu from '#lib/ui/MoreMenu.svelte';
 	import PeopleRail from '#lib/ui/PeopleRail.svelte';
 	import Scores from '#lib/ui/Scores.svelte';
-	import Stars from '#lib/ui/Stars.svelte';
 	import TitlePage from '#lib/ui/TitlePage.svelte';
 	import EpisodeList from './EpisodeList.svelte';
 	import ShowManage from './ShowManage.svelte';
@@ -33,7 +33,6 @@
 	import ExtraRails from '#lib/library/ExtraRails.svelte';
 	import TrailerButton from '#lib/library/TrailerButton.svelte';
 	import { StreamOutlook } from '#lib/player/stream/outlook.svelte.js';
-	import StreamsButton from '#lib/player/stream/StreamsButton.svelte';
 	import WatchButton from '#lib/player/stream/WatchButton.svelte';
 	import { canStream, streamingKnown } from '#lib/library/streaming.js';
 	import { auth } from '#lib/state/auth.svelte.js';
@@ -52,6 +51,7 @@
 
 	let tab = $state('episodes');
 	let confirmDelete = $state(false);
+	let rating = $state(false);
 	/** Where the page opened: marking a finale watched must not swap the list under you. */
 	let opened = $state<string>();
 
@@ -64,7 +64,7 @@
 		untrack(() => {
 			tab = page.url.searchParams.get('tab') ?? 'episodes';
 			opened = kind.pickSeason(s);
-			confirmDelete = false;
+			confirmDelete = rating = false;
 		});
 	});
 	const seasonId = $derived(kind.pickSeason(s, page.url.searchParams.get('season') ?? opened));
@@ -103,6 +103,10 @@
 	});
 	// A league's back catalogue is rarely what anyone is after.
 	const offerNew = $derived(kind.id === 'sport' && !isWanting(s.auto_want_mode));
+	const canWant = $derived(
+		auth.canManage && !have && missing > 0 && (kind.id === 'tv' || offerNew)
+	);
+	const watched = $derived(episodes.length > 0 && watchedCount === episodes.length);
 
 	const tabs = $derived([
 		{ id: 'episodes', label: kind.id === 'tv' ? 'Episodes' : 'Events' },
@@ -158,6 +162,10 @@
 
 <svelte:head><title>{s.title} · kobbler</title></svelte:head>
 
+{#snippet trailer()}
+	{#if online.current?.trailer}<TrailerButton trailer={online.current.trailer} />{/if}
+{/snippet}
+
 <TitlePage
 	hero={{
 		title: s.title,
@@ -165,12 +173,8 @@
 		poster: s.poster_url,
 		logo: s.logo_url,
 		back: { label: kind.section, href: kind.listHref() },
-		facts: [
-			joinMeta(yearSpan(s), nextAiring ? `Next ${kind.episode} ${nextAiring}` : status, s.network),
-			{ chip: s.content_rating },
-			{ clock: formatRuntime(s.runtime) },
-			genres(s.genres)
-		],
+		facts: [yearSpan(s), { chip: s.content_rating }, { clock: formatRuntime(s.runtime) }],
+		about: [s.network, genres(s.genres), watched && 'Watched'],
 		overview: s.description,
 		progress: next?.progress
 	}}
@@ -179,33 +183,21 @@
 	label="{kind.show === 'show' ? 'Show' : 'League'} sections"
 >
 	{#snippet scores()}
-		{#if kind.id === 'tv'}
-			<Scores tmdb={s.rating} votes={s.rating_count} scores={online.current?.scores} />
-		{/if}
-	{/snippet}
-	{#snippet rating()}
-		<Stars
-			inline
+		<Scores
+			tmdb={kind.id === 'tv' ? s.rating : null}
 			community={kind.id === 'tv' ? null : s.rating}
-			scale={10}
-			count={s.rating_count}
+			votes={s.rating_count}
+			scores={online.current?.scores}
 			mine={data.rating}
 			onrate={rate}
+			bind:rating
 		/>
-	{/snippet}
-	{#snippet pills()}
-		{#if episodes.length && watchedCount === episodes.length}<span class="pill">
-				<Check size={13} /> Watched
-			</span>{/if}
 	{/snippet}
 	{#snippet actions()}
 		{#if next}
 			<WatchButton href={next.href} label={next.label} file={!streams} {outlook} />
-			{#if streams && outlook.listed}
-				<StreamsButton href={next.href} source={outlook.source} />
-			{/if}
 		{/if}
-		{#if auth.canManage && !have && missing && (kind.id === 'tv' || offerNew)}
+		{#if canWant}
 			<button
 				class="btn {nothingToWatch ? 'btn-primary' : 'btn-ghost'}"
 				onclick={offerNew ? wantNew : wantMissing}
@@ -213,10 +205,11 @@
 				<Bookmark size={18} /> Want {offerNew ? 'new' : 'all'}
 			</button>
 		{/if}
-		{#if online.current?.trailer}<TrailerButton trailer={online.current.trailer} />{/if}
+		{#if !canWant}{@render trailer()}{/if}
 		<button class="btn btn-ghost" onclick={toggleWatchlist} aria-pressed={!!s.in_watchlist}>
 			{#if s.in_watchlist}<Check size={18} />{:else}<Plus size={18} />{/if} Watchlist
 		</button>
+		{#if canWant}{@render trailer()}{/if}
 		<MoreMenu>
 			{#if next?.position}
 				<a role="menuitem" href={episodePlayHref(next.episode, 0, kind.episode)}>
@@ -234,8 +227,9 @@
 					{kind.unwatchAll}
 				</button>
 			{/if}
+			<button role="menuitem" onclick={() => (rating = true)}><Star size={18} /> Rate…</button>
 			{#if auth.canManage}
-				{#if episodes.length}<hr />{/if}
+				<hr />
 				{#if missing}
 					<button role="menuitem" onclick={wantMissing}>
 						<Bookmark size={18} /> Want all missing {kind.episode}s
@@ -267,7 +261,7 @@
 				{kind}
 				seasons={s.seasons ?? []}
 				showTitle={s.title}
-				fallbackArt={s.backdrop_url}
+				fallbackArt={s.backdrop_url ?? s.poster_url}
 				{seasonId}
 				onseason={(x) => showSeason(x.season_identifier)}
 			/>
@@ -285,7 +279,8 @@
 						}))
 					],
 					['First aired', longDate(s.first_aired)],
-					['Status', nextAiring && status],
+					['Status', status],
+					[`Next ${kind.episode}`, nextAiring],
 					[
 						kind.id === 'tv' ? 'Episodes' : 'Events',
 						joinMeta(

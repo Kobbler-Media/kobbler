@@ -16,3 +16,9 @@ describe('howManyFit', () => {
 		expect(howManyFit(r, room)).toBe(shown);
 	});
 });
+
+it('shows no more than it is told to, however much room there is', () => {
+	const roomy = { lead: 100, buttons: [80, 80, 80], more: 48, hasMore: true, gap: 10 };
+	expect(howManyFit(roomy, 5000, 2)).toBe(2);
+	expect(howManyFit(roomy, 200, 2)).toBe(0);
+});

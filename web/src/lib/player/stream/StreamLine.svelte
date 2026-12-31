@@ -50,11 +50,11 @@
 		aria-current={playing || undefined}
 		{onclick}
 	>
-		<b class="quality">{quality}</b>
 		<span class="name">
 			<b title={name}>{name}</b>
 			{#if file}<small>File: {file}</small>{/if}
 			<span class="specs">
+				{#if quality}<i class="quality">{quality}</i>{/if}
 				{#if waiting}
 					<span class="icon" role="img" aria-label={label} title={label}>
 						<CloudDownload size={17} />
@@ -109,12 +109,6 @@
 	}
 	.pick:hover {
 		background: color-mix(in srgb, currentColor 10%, transparent);
-	}
-	.quality {
-		flex: none;
-		width: 52px;
-		font-size: 15px;
-		font-weight: 700;
 	}
 	.name {
 		flex: 1;
@@ -176,6 +170,11 @@
 	i + i {
 		margin-left: -3px;
 	}
+	.quality {
+		background: var(--text-hi);
+		color: var(--bg);
+		font-weight: 700;
+	}
 	.hdr,
 	.state.playing {
 		color: var(--action);
@@ -199,7 +198,6 @@
 	.narrow {
 		display: none;
 	}
-	.bad .quality,
 	.bad .size,
 	.bad .name b,
 	.bad .name small,
@@ -224,9 +222,6 @@
 	}
 	:global(.phone) .narrow {
 		display: inline;
-	}
-	:global(.upright) .quality {
-		width: 44px;
 	}
 	@media (max-width: 900px) {
 		.size {

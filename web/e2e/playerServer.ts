@@ -275,6 +275,12 @@ export function fakeServer(page: Page, fake: Fake = {}): Promise<void> {
 				identifiers: { tmdb_id: '438631' }
 			}
 		},
+		'/discover/movie/tmdb/438631/extras': {
+			related: [],
+			collection: null,
+			trailer: null,
+			scores: null
+		},
 		'/stream/search': {
 			errors: [],
 			options: ['Clayface.2024.2160p.WEB', 'Clayface.2024.1080p.BluRay'].map((title, i) => ({
@@ -336,6 +342,7 @@ export function fakeServer(page: Page, fake: Fake = {}): Promise<void> {
 				json: { error: 'All tuners are in use', code: 'tuners_busy' }
 			});
 		if (own !== undefined) return route.fulfill({ json: own });
+		if (path === '/stream/local') return route.fulfill({ status: 404, json: {} });
 		if (path === '/livetv/sessions')
 			return route.fulfill({
 				json: tuned((request.postDataJSON() as { channel_id: string }).channel_id)

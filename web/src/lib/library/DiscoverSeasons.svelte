@@ -1,6 +1,7 @@
 <script lang="ts">
 	import { untrack } from 'svelte';
 	import { SvelteMap } from 'svelte/reactivity';
+	import Bookmark from '@lucide/svelte/icons/bookmark';
 	import { goto } from '$app/navigation';
 	import { toasts } from '@koblibs/ui';
 	import { getDiscoverSeason, unwantEpisode, type DiscoverEpisode } from '#lib/api/index.js';
@@ -97,7 +98,7 @@
 </script>
 
 {#snippet menu()}
-	<button role="menuitem" onclick={wantAll}>Want {label}</button>
+	<button role="menuitem" onclick={wantAll}><Bookmark size={18} /> Want {label}</button>
 {/snippet}
 
 {#if !seasons.length}
@@ -129,7 +130,7 @@
 								? discoverEpisodePlay(provider, providerId, season, e.episode_number)
 								: null,
 						wanted: wanted.has(`${season}:${e.episode_number}`),
-						fallbackArt: title.backdropUrl
+						fallbackArt: title.backdropUrl ?? title.posterUrl
 					})}
 					onwant={canWant ? (v) => toggle(e.episode_number, v) : undefined}
 				/>

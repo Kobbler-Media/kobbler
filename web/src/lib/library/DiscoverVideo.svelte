@@ -10,10 +10,9 @@
 	import Scores from '#lib/ui/Scores.svelte';
 	import TitlePage from '#lib/ui/TitlePage.svelte';
 	import { releaseLine, saysDate } from '#lib/media/release.js';
-	import { formatRuntime, joinMeta } from '#lib/media/format.js';
+	import { formatRuntime } from '#lib/media/format.js';
 	import { discoverPlay } from '#lib/player/stream/links.js';
 	import { StreamOutlook } from '#lib/player/stream/outlook.svelte.js';
-	import StreamsButton from '#lib/player/stream/StreamsButton.svelte';
 	import WatchButton from '#lib/player/stream/WatchButton.svelte';
 	import type { TitleExtras } from '#lib/api/discover.js';
 	import { auth } from '#lib/state/auth.svelte.js';
@@ -103,13 +102,8 @@
 		poster: t.posterUrl,
 		logo: t.logoUrl,
 		back: { label: 'Home', href: link('/') },
-		facts: [
-			joinMeta(t.year, t.status, t.network),
-			{ chip: t.contentRating },
-			{ clock: formatRuntime(t.runtime) },
-			t.genres.join(', ')
-		],
-		note: release,
+		facts: [t.year?.toString(), { chip: t.contentRating }, { clock: formatRuntime(t.runtime) }],
+		about: [t.network, t.genres.join(', '), release],
 		overview: t.description
 	}}
 	scores={t.rating || online.current?.scores ? scores : undefined}
@@ -124,10 +118,7 @@
 >
 	{#snippet actions()}
 		{#if play}
-			<WatchButton href={play.href} label={play.label} file={false} {outlook} />
-			{#if outlook.listed}
-				<StreamsButton href={play.href} title={t} source={outlook.source} />
-			{/if}
+			<WatchButton href={play.href} label={play.label} file={false} title={t} {outlook} />
 		{/if}
 		{#if auth.canManage}
 			<button
@@ -139,7 +130,6 @@
 				{busy === 'want' ? 'Adding…' : tv ? 'Want all' : 'Want'}
 			</button>
 		{/if}
-		{#if online.current?.trailer}<TrailerButton trailer={online.current.trailer} />{/if}
 		{#if auth.canManage}
 			<button
 				class="btn btn-ghost"
@@ -150,6 +140,7 @@
 				<Plus size={18} />{busy === 'list' ? 'Adding…' : 'Watchlist'}
 			</button>
 		{/if}
+		{#if online.current?.trailer}<TrailerButton trailer={online.current.trailer} />{/if}
 	{/snippet}
 
 	{#if tab === 'episodes'}
@@ -168,10 +159,13 @@
 		<div class="pad">
 			<FactGrid
 				text={t.description}
-				facts={facts([
-					tv ? 'First aired' : 'Released',
-					!saysDate(release, t.releaseDate) && longDate(t.releaseDate)
-				])}
+				facts={facts(
+					[
+						tv ? 'First aired' : 'Released',
+						!saysDate(release, t.releaseDate) && longDate(t.releaseDate)
+					],
+					['Status', tv && t.status]
+				)}
 			/>
 		</div>
 		<PeopleRail

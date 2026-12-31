@@ -5,8 +5,7 @@ vi.mock('$app/paths', () => ({
 	resolve: (id: string, p: Record<string, string> = {}) =>
 		id.replace(/\[(\w+)\]/g, (_m, k: string) => p[k])
 }));
-const { discoverEpisode, episodeState, libraryEpisode, seasonShelf } =
-	await import('./episodeView.js');
+const { discoverEpisode, episodeState, libraryEpisode } = await import('./episodeView.js');
 const { TV } = await import('./kind.js');
 const { SPORT } = await import('#lib/sports/kind.js');
 
@@ -59,21 +58,6 @@ describe('libraryEpisode', () => {
 		expect(v).toMatchObject({ ref: 'S2 E5', heading: 'S2 E5 · Pilot' });
 		expect(v.meta).toMatch(/^E5 · /);
 	});
-	it('names the file and only then', () => {
-		const file = {
-			file_size: 1024 ** 3,
-			quality: '1080p',
-			release_title: 'R.1080p',
-			file_name: 'f'
-		};
-		const v = libraryEpisode(TV, season, ep({ is_in_library: true, file }), {
-			streaming: false,
-			now
-		});
-		expect(v.copy).toBe('1080p · 1.0 GB');
-		expect(v.copyTitle).toContain('R.1080p');
-		expect(libraryEpisode(TV, season, ep(), { streaming: false, now }).copy).toBeNull();
-	});
 	it('uses the show art without a still', () => {
 		const v = libraryEpisode(TV, season, ep(), { streaming: false, fallbackArt: '/b', now });
 		expect(v.art).toBe('/b');
@@ -125,21 +109,5 @@ describe('discoverEpisode', () => {
 			ref: 'S1 E3',
 			name: 'Episode 3'
 		});
-	});
-});
-
-describe('seasonShelf', () => {
-	const have = ep({ is_in_library: true });
-	const gone = ep();
-	const soon = ep({ air_date: '2027-01-01' });
-	it.each([
-		[[have, have], 'all', 'All in your library'],
-		[[have, have, soon], 'all', 'All in your library'],
-		[[have, gone, soon], 'some', '1 of 2 in your library'],
-		[[gone, soon], 'none', 'None in your library'],
-		[[soon], 'upcoming', 'Not aired yet'],
-		[[], 'none', 'None in your library']
-	])('%#', (eps, state, text) => {
-		expect(seasonShelf(eps, now)).toMatchObject({ state, text });
 	});
 });

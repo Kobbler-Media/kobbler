@@ -1,12 +1,16 @@
 <script lang="ts">
 	import Play from '@lucide/svelte/icons/play';
 	import Check from '@lucide/svelte/icons/check';
+	import Ellipsis from '@lucide/svelte/icons/ellipsis';
 	import Eye from '@lucide/svelte/icons/eye';
+	import EyeOff from '@lucide/svelte/icons/eye-off';
 	import Bookmark from '@lucide/svelte/icons/bookmark';
-	import { longpress } from '@koblibs/ui';
+	import Info from '@lucide/svelte/icons/info';
+	import ListVideo from '@lucide/svelte/icons/list-video';
+	import { longpress, Menu } from '@koblibs/ui';
 	import Art from '#lib/ui/Art.svelte';
 	import type { DiscoverTitle } from '#lib/library/discoverDetail.js';
-	import StreamsButton from '#lib/player/stream/StreamsButton.svelte';
+	import ChooseStream from '#lib/player/stream/ChooseStream.svelte';
 	import SelectDot from '#lib/ui/SelectDot.svelte';
 	import type { EpisodeView } from './episodeView.js';
 
@@ -31,6 +35,8 @@
 	} = $props();
 
 	let open = $state(false);
+	let menu = $state(false);
+	let choosing = $state(false);
 	const here = $derived(e.state === 'library');
 	// A download under way has nothing left to want; a missing or coming one does.
 	const wantable = $derived(!!onwant && !here && e.state !== 'busy');
@@ -46,6 +52,9 @@
 	<Art src={e.art} ratio="16 / 9" seed={e.name} />
 	{#if e.play}<span class="play"><span><Play size={20} fill="currentColor" /></span></span>{/if}
 	{#if !here}<span class="tag {e.state}">{e.label}</span>{/if}
+	{#if e.watched}<span class="seen" title="Watched">
+			<Check size={13} strokeWidth={3} aria-hidden="true" /><span class="sr-only">Watched</span>
+		</span>{/if}
 	{#if e.progress}<span class="bar"><span style:width="{e.progress}%"></span></span>{/if}
 {/snippet}
 
@@ -54,10 +63,6 @@
 		{e.name}
 	</span>
 	{#if e.meta}<span class="meta">{e.meta}</span>{/if}
-	{#if here}<span class="copy" title={e.copyTitle ?? undefined}>
-			<Check size={14} strokeWidth={3} aria-hidden="true" /><span class="sr-only">{e.label}</span>
-			{e.copy || e.label}
-		</span>{/if}
 	{#if e.description}<span class={['desc', { open }]}>{e.description}</span>{/if}
 {/snippet}
 
@@ -86,42 +91,53 @@
 		<span class="still">{@render still()}</span>
 	{/if}
 
-	{#if e.details}
-		<a class="text" href={e.details}>{@render words()}</a>
-	{:else}
+	{#if e.description || !e.details}
 		<button class="text" aria-expanded={open} onclick={() => (open = !open)}>
 			{@render words()}
 		</button>
+	{:else}
+		<a class="text" href={e.details}>{@render words()}</a>
 	{/if}
 
-	{#if onwatched || wantable || streams}
+	{#if onwatched || wantable || streams || e.details}
 		<div class="end">
-			{#if streams && e.play}<StreamsButton href={e.play} {title} of={e.ref} />{/if}
-			{#if wantable}
-				<button
-					class="icon-btn want"
-					aria-pressed={e.wanted}
-					aria-label="{e.ref} wanted"
-					title={e.wanted ? 'Wanted. Tap to stop looking' : `Want this ${e.noun}`}
-					onclick={() => onwant?.(!e.wanted)}
-				>
-					<Bookmark size={20} fill={e.wanted ? 'currentColor' : 'none'} />
-				</button>
-			{/if}
-			{#if onwatched}
-				<button
-					class="icon-btn eye"
-					aria-pressed={e.watched}
-					aria-label="{e.ref} watched"
-					title={e.watched ? 'Watched' : 'Mark as watched'}
-					onclick={() => onwatched(!e.watched)}
-				>
-					<Eye size={20} />
-				</button>
-			{/if}
+			<button
+				class="icon-btn"
+				aria-label="{e.ref} actions"
+				aria-haspopup="menu"
+				aria-expanded={menu}
+				onclick={() => (menu = !menu)}
+			>
+				<Ellipsis size={20} />
+			</button>
+			<Menu open={menu} onClose={() => (menu = false)} label="{e.ref} actions">
+				{#if streams}
+					<button role="menuitem" onclick={() => (choosing = true)}>
+						<ListVideo size={18} /> Choose a stream
+					</button>
+				{/if}
+				{#if wantable}
+					<button role="menuitem" onclick={() => onwant?.(!e.wanted)}>
+						<Bookmark size={18} fill={e.wanted ? 'currentColor' : 'none'} />
+						{e.wanted ? 'Stop looking for it' : `Want this ${e.noun}`}
+					</button>
+				{/if}
+				{#if onwatched}
+					<button role="menuitem" onclick={() => onwatched(!e.watched)}>
+						{#if e.watched}<EyeOff size={18} />{:else}<Eye size={18} />{/if}
+						{e.watched ? 'Mark as unwatched' : 'Mark as watched'}
+					</button>
+				{/if}
+				{#if e.details}
+					<a role="menuitem" href={e.details}><Info size={18} /> About this {e.noun}</a>
+				{/if}
+			</Menu>
 		</div>
 	{/if}
 </li>
+{#if choosing && e.play}
+	<ChooseStream href={e.play} {title} onclose={() => (choosing = false)} />
+{/if}
 
 <style>
 	.row {
@@ -218,6 +234,18 @@
 		background: var(--err);
 		color: var(--bg);
 	}
+	.seen {
+		position: absolute;
+		top: 6px;
+		right: 6px;
+		display: grid;
+		place-items: center;
+		width: 22px;
+		height: 22px;
+		border-radius: 50%;
+		background: rgba(12, 10, 8, 0.78);
+		color: var(--ok);
+	}
 	.bar {
 		position: absolute;
 		inset: auto 0 0;
@@ -243,23 +271,14 @@
 		font-weight: 650;
 		font-size: var(--fs-md);
 	}
-	.text:hover .title {
-		color: var(--action);
+	@media (hover: hover) {
+		.text:hover .title {
+			color: var(--action);
+		}
 	}
 	.meta {
 		font-size: var(--fs-sm);
 		color: var(--text-lo);
-	}
-	.copy {
-		display: flex;
-		align-items: center;
-		gap: 5px;
-		font-size: var(--fs-sm);
-		color: var(--text-md);
-	}
-	.copy :global(svg) {
-		flex: none;
-		color: var(--ok);
 	}
 	.desc {
 		margin-top: 3px;
@@ -277,18 +296,11 @@
 		display: block;
 	}
 	.end {
+		position: relative;
 		flex: none;
-		display: flex;
 	}
-	.eye,
-	.want {
-		color: var(--text-xlo);
-	}
-	.eye[aria-pressed='true'] {
-		color: var(--ok);
-	}
-	.want[aria-pressed='true'] {
-		color: var(--acc-wanted);
+	.end > .icon-btn {
+		color: var(--text-lo);
 	}
 	@media (hover: none) {
 		.play {
@@ -303,14 +315,14 @@
 	@media (max-width: 699px) {
 		.row {
 			gap: 10px;
+			margin-right: -10px;
 			padding: 8px 0;
 		}
 		.row:hover {
 			background: none;
 		}
-		.end {
-			flex-direction: column;
-			margin-right: -10px;
+		.desc:not(.open) {
+			display: none;
 		}
 	}
 </style>

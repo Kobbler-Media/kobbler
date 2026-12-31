@@ -11,17 +11,17 @@
 	import FolderCog from '@lucide/svelte/icons/folder-cog';
 	import RefreshCw from '@lucide/svelte/icons/refresh-cw';
 	import RotateCcw from '@lucide/svelte/icons/rotate-ccw';
-	import ListVideo from '@lucide/svelte/icons/list-video';
+	import Star from '@lucide/svelte/icons/star';
 	import Search from '@lucide/svelte/icons/search';
 	import Trash2 from '@lucide/svelte/icons/trash-2';
 	import * as api from '#lib/api/index.js';
 	import { Confirm, StatusPill, toasts } from '@koblibs/ui';
 	import FactGrid from '#lib/ui/FactGrid.svelte';
 	import { facts, longDate } from '#lib/ui/facts.js';
+	import { fileSummary } from '#lib/tv/files.js';
 	import MoreMenu from '#lib/ui/MoreMenu.svelte';
 	import PeopleRail from '#lib/ui/PeopleRail.svelte';
 	import Scores from '#lib/ui/Scores.svelte';
-	import Stars from '#lib/ui/Stars.svelte';
 	import TitlePage from '#lib/ui/TitlePage.svelte';
 	import MovieManage from '#lib/movie/MovieManage.svelte';
 	import ReleaseDialog from '#lib/acquire/ReleaseDialog.svelte';
@@ -31,8 +31,6 @@
 	import TrailerButton from '#lib/library/TrailerButton.svelte';
 	import { canStream, streamingKnown } from '#lib/library/streaming.js';
 	import { StreamOutlook } from '#lib/player/stream/outlook.svelte.js';
-	import ChooseStream from '#lib/player/stream/ChooseStream.svelte';
-	import StreamsButton from '#lib/player/stream/StreamsButton.svelte';
 	import WatchButton from '#lib/player/stream/WatchButton.svelte';
 	import { link, route } from '#lib/shell/link.js';
 	import { formatBytes, formatLeft, formatRuntime, joinMeta } from '#lib/media/format.js';
@@ -52,7 +50,7 @@
 	let tab = $state('overview');
 	let confirmDelete = $state(false);
 	let releases = $state(false);
-	let choosing = $state(false);
+	let rating = $state(false);
 
 	// A new movie id is a new page: reset per-movie UI state. Track the id
 	// string, not the movie object, which is replaced after every write.
@@ -61,7 +59,7 @@
 		void movieId;
 		untrack(() => {
 			tab = page.url.searchParams.get('tab') ?? 'overview';
-			confirmDelete = releases = choosing = false;
+			confirmDelete = releases = rating = false;
 		});
 	});
 
@@ -70,11 +68,11 @@
 	const watchable = $derived(
 		playable || (canStream() && !(m.release_date && Date.parse(m.release_date) > Date.now()))
 	);
-	const watchHref = (from?: number, stream = !playable) =>
+	const watchHref = (from?: number) =>
 		route(
 			'/play/[kind]/[id]',
 			{ kind: 'movie', id: m.id },
-			{ debrid: stream ? 1 : undefined, from }
+			{ debrid: playable ? undefined : 1, from }
 		);
 	const extraHref = (x: { file_id: string; disc_playlist: number }) =>
 		route(
@@ -101,7 +99,6 @@
 	const director = $derived(m.crew?.filter((c) => c.job === 'Director') ?? []);
 	const writers = $derived(m.crew?.filter((c) => c.department === 'Writing').slice(0, 3) ?? []);
 	const release = $derived(playable ? null : releaseLine(m.release_dates, m.release_date));
-	const quality = $derived(data.files.find((f) => f.available)?.quality);
 
 	const tabs = $derived([
 		{ id: 'overview', label: 'Overview' },
@@ -165,6 +162,17 @@
 
 <svelte:head><title>{m.title} · kobbler</title></svelte:head>
 
+{#snippet trailer()}
+	{#await data.extras then extras}
+		{const found = $derived(extras.find((x) => x.kind === 'trailer'))}
+		{#if found}
+			<a class="btn btn-ghost" href={extraHref(found)}><Clapperboard size={18} /> Trailer</a>
+		{:else if online.current?.trailer}
+			<TrailerButton trailer={online.current.trailer} />
+		{/if}
+	{/await}
+{/snippet}
+
 <TitlePage
 	hero={{
 		title: m.title,
@@ -172,14 +180,8 @@
 		poster: m.poster_url,
 		logo: m.logo_url,
 		back: { label: 'Movies', href: link('/movies') },
-		facts: [
-			m.year?.toString(),
-			{ chip: m.content_rating },
-			{ clock: formatRuntime(m.runtime) },
-			genreLinks('/movies', m.genres),
-			{ chip: quality?.split(' ')[0] }
-		],
-		note: release,
+		facts: [m.year?.toString(), { chip: m.content_rating }, { clock: formatRuntime(m.runtime) }],
+		about: [genreLinks('/movies', m.genres), release, watched && 'Watched'],
 		overview: m.description,
 		progress
 	}}
@@ -188,12 +190,17 @@
 	label="Movie sections"
 >
 	{#snippet scores()}
-		<Scores tmdb={m.rating} votes={m.rating_count} scores={online.current?.scores} />
+		<Scores
+			tmdb={m.rating}
+			votes={m.rating_count}
+			scores={online.current?.scores}
+			mine={data.watch?.rating}
+			onrate={rate}
+			bind:rating
+		/>
 	{/snippet}
-	{#snippet rating()}<Stars inline scale={10} mine={data.watch?.rating} onrate={rate} />{/snippet}
 	{#snippet pills()}
 		{#if pill}<StatusPill {...pill} />{/if}
-		{#if watched}<span class="pill"><Check size={13} /> Watched</span>{/if}
 	{/snippet}
 	{#snippet actions()}
 		{#if watchable}
@@ -203,9 +210,6 @@
 				file={playable}
 				{outlook}
 			/>
-			{#if !playable && outlook.listed}
-				<StreamsButton href={watchFrom} source={outlook.source} />
-			{/if}
 		{/if}
 		{#if canWant}
 			<button
@@ -217,30 +221,20 @@
 				{wanted ? 'Wanted' : 'Want'}
 			</button>
 		{/if}
-		{#await data.extras then extras}
-			{const trailer = $derived(extras.find((x) => x.kind === 'trailer'))}
-			{#if trailer}
-				<a class="btn btn-ghost" href={extraHref(trailer)}><Clapperboard size={18} /> Trailer</a>
-			{:else if online.current?.trailer}
-				<TrailerButton trailer={online.current.trailer} />
-			{/if}
-		{/await}
+		{#if !canWant}{@render trailer()}{/if}
 		<button class="btn btn-ghost" onclick={toggleWatchlist} aria-pressed={!!m.in_watchlist}>
 			{#if m.in_watchlist}<Check size={18} />{:else}<Plus size={18} />{/if} Watchlist
 		</button>
+		{#if canWant}{@render trailer()}{/if}
 		<MoreMenu>
 			{#if watchable && resumeLeft}
 				<a role="menuitem" href={watchHref(0)}><RotateCcw size={18} /> Play from the beginning</a>
-			{/if}
-			{#if playable && canStream()}
-				<button role="menuitem" onclick={() => (choosing = true)}>
-					<ListVideo size={18} /> Choose a stream
-				</button>
 			{/if}
 			<button role="menuitem" onclick={() => setWatched(!watched)}>
 				{#if watched}<EyeOff size={18} />{:else}<Eye size={18} />{/if}
 				{watched ? 'Mark as unwatched' : 'Mark as watched'}
 			</button>
+			<button role="menuitem" onclick={() => (rating = true)}><Star size={18} /> Rate…</button>
 			{#if auth.canManage}
 				<hr />
 				<button role="menuitem" onclick={() => (releases = true)}>
@@ -268,7 +262,8 @@
 					['Directed by', people(director)],
 					['Written by', people(writers)],
 					['Released', !saysDate(release, m.release_date) && longDate(m.release_date)],
-					['Original title', m.original_title !== m.title && m.original_title]
+					['Original title', m.original_title !== m.title && m.original_title],
+					['In your library', data.files.map((f) => fileSummary(f)).join(', ')]
 				)}
 			/>
 		</div>
@@ -335,13 +330,6 @@
 		<div class="pad"><MovieManage movie={m} files={data.files} tracks={data.tracks} /></div>
 	{/if}
 </TitlePage>
-
-{#if choosing}
-	<ChooseStream
-		href={watchHref(resumeLeft ? undefined : 0, true)}
-		onclose={() => (choosing = false)}
-	/>
-{/if}
 
 {#if releases}
 	<ReleaseDialog
