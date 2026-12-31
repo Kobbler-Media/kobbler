@@ -241,6 +241,14 @@ export type UnifiedSearchAuthor = SearchAuthorDocument;
 
 export type UnifiedSearchSeries = SearchSeriesDocument;
 
+/** Holds a search to the films and shows it is true of. */
+export interface TitleNarrowing {
+	genre?: string;
+	min_score?: string;
+	year_from?: string;
+	year_to?: string;
+}
+
 /**
  * Unified search across all entity types using MeiliSearch federated search.
  * Returns results ranked by relevance, with top_hits containing the best
@@ -251,10 +259,11 @@ export async function unifiedSearch(
 	query: string,
 	limit = 5,
 	types: SearchHit['type'][] = [],
-	offset = 0
+	offset = 0,
+	narrow: TitleNarrowing = {}
 ): Promise<UnifiedSearchResponse> {
 	return request(
-		`/api/v1/admin/search${buildQueryString({ q: query, limit, types: types.join(','), offset: offset || undefined })}`
+		`/api/v1/admin/search${buildQueryString({ q: query, limit, types: types.join(','), offset: offset || undefined, ...narrow })}`
 	);
 }
 

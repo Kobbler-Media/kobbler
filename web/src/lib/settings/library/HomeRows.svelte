@@ -95,7 +95,8 @@
 	</ReorderList>
 	<p class="muted add">
 		To add a row, open <a href={link('/discover/popular')}>Popular</a>,
-		<a href={link('/discover/trending')}>Trending</a>
+		<a href={link('/discover/trending')}>Trending</a>,
+		<a href={link('/discover/upcoming')}>Upcoming</a>
 		or <a href={link('/discover/new')}>New releases</a>, filter it the way you like and choose Add
 		to Home.
 	</p>

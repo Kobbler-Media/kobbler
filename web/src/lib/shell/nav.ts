@@ -2,6 +2,7 @@ import type { Component } from 'svelte';
 import BookOpen from '@lucide/svelte/icons/book-open';
 import Bookmark from '@lucide/svelte/icons/bookmark';
 import Calendar from '@lucide/svelte/icons/calendar';
+import Compass from '@lucide/svelte/icons/compass';
 import Clapperboard from '@lucide/svelte/icons/clapperboard';
 import Headphones from '@lucide/svelte/icons/headphones';
 import House from '@lucide/svelte/icons/house';
@@ -27,6 +28,7 @@ const HOME: NavItem = { href: '/', label: 'Home', icon: House };
 
 /** What each menu entry opens. The server knows entries only kobapp has; those are not here. */
 export const ENTRIES: Record<string, NavItem> = {
+	discover: { href: '/discover', label: 'Discover', icon: Compass },
 	movies: { href: '/movies', label: SECTIONS.movies, icon: Clapperboard },
 	tv: { href: '/tv', label: SECTIONS.tv, icon: Tv },
 	sports: { href: '/sports', label: SECTIONS.sports, icon: Trophy },
@@ -51,6 +53,7 @@ export function menuNav(menu: MenuEntry[]): NavItem[] {
 }
 
 const isExtra = (i: NavItem) => i.href === '/watchlist' || i.href === '/calendar';
+const isSection = (i: NavItem) => i !== HOME && i !== ENTRIES.discover && !isExtra(i);
 
 /** The links that are not sections, when they close the menu, as they do until someone moves them. */
 export function splitTail(items: NavItem[]): [main: NavItem[], tail: NavItem[]] {
@@ -68,7 +71,7 @@ export interface SearchTab {
 /** Without live television, its place goes to the first section this person has. A kids profile
  *  never had one there. */
 export function phoneTabs(menu: MenuEntry[], isKids: boolean): (NavItem | SearchTab)[] {
-	const sections = menuNav(menu).filter((i) => i !== HOME && !isExtra(i));
+	const sections = menuNav(menu).filter(isSection);
 	const live = sections.find((i) => i.href === '/livetv');
 	const first = isKids ? undefined : sections[0];
 	const fourth = live ? { ...live, label: 'Live' } : first;

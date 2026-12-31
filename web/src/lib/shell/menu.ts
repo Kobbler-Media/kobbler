@@ -25,10 +25,12 @@ export interface MenuState {
 }
 
 /** The usual menu here. kobapp's differs, so each keeps its own until a person sets an order. */
-export const DEFAULT_MENU: MenuEntry[] = [...SECTION_IDS, 'watchlist', 'calendar'].map((id) => ({
-	id,
-	hidden: false
-}));
+export const DEFAULT_MENU: MenuEntry[] = ['discover', ...SECTION_IDS, 'watchlist', 'calendar'].map(
+	(id) => ({
+		id,
+		hidden: false
+	})
+);
 
 export type Shown = ReadonlySet<string>;
 
@@ -53,8 +55,10 @@ const PAGES: [prefix: string, needs: string[]][] = [
 	['/series', READING],
 	['/shelves', READING],
 	['/people', ['movies', 'tv']],
+	['/discover', ['discover']],
 	['/discover/new', ['movies', 'tv']],
 	['/discover/popular', ['movies', 'tv']],
+	['/discover/upcoming', ['movies', 'tv']],
 	['/discover/trending', ['movies', 'tv']],
 	['/livetv/iptv', ['iptv']],
 	['/livetv', ['livetv', 'iptv']],
@@ -62,9 +66,12 @@ const PAGES: [prefix: string, needs: string[]][] = [
 	['/calendar', ['calendar']]
 ];
 
+// Title pages sit under this address, and anyone can open those.
+const ALONE = '/discover';
+
 /** The menu entries a page belongs to; it is of use while any of them is on. */
 export function pageNeeds(path: string): string[] | undefined {
-	return PAGES.find(([p]) => path === p || path.startsWith(p + '/'))?.[1];
+	return PAGES.find(([p]) => path === p || (p !== ALONE && path.startsWith(p + '/')))?.[1];
 }
 
 export function inMenu(path: string, on: Shown): boolean {

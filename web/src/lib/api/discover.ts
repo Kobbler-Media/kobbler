@@ -34,7 +34,7 @@ export interface DiscoverItem {
 	is_in_library?: boolean | null;
 }
 
-export type DiscoverListName = 'new' | 'popular' | 'trending';
+export type DiscoverListName = 'new' | 'popular' | 'upcoming' | 'trending';
 
 /** What narrows a list, all text as it is in a URL. Several ids go in one value with commas. */
 export interface ListNarrowing {
@@ -225,10 +225,26 @@ export async function getPopular(
 	return request(`/api/v1/admin/discover/popular${buildQueryString({ ...params })}`);
 }
 
+export async function getUpcomingTitles(
+	params: DiscoverListParams
+): Promise<PaginatedResponse<DiscoverItem>> {
+	return request(`/api/v1/admin/discover/upcoming${buildQueryString({ ...params })}`);
+}
+
 export async function getTrending(
 	params: DiscoverListParams
 ): Promise<PaginatedResponse<DiscoverItem>> {
 	return request(`/api/v1/admin/discover/trending${buildQueryString({ ...params })}`);
+}
+
+export interface DiscoverBrowse {
+	/** Every row of Home that has something under the filters, and what is still to come. */
+	rows: DiscoverSection[];
+	for_you: ForYouItem[];
+}
+
+export async function getDiscoverBrowse(params: DiscoverListParams): Promise<DiscoverBrowse> {
+	return request(`/api/v1/admin/discover/browse${buildQueryString({ ...params })}`);
 }
 
 interface Named<Id = number> {

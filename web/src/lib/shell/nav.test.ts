@@ -28,6 +28,7 @@ describe('pages without a link of their own', () => {
 		['/discover/new', sidebar, '/'],
 		['/discover/popular', sidebar, '/'],
 		['/discover/trending', sidebar, '/'],
+		['/discover/trending', [...sidebar, '/discover'], '/discover'],
 		['/people/[id]', sidebar, undefined],
 		['/shelves', tabs, '/library'],
 		['/movies/[id]', tabs, '/library'],

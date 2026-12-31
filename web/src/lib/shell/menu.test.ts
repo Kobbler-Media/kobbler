@@ -21,6 +21,7 @@ describe('menuNav', () => {
 			DEFAULT_MENU,
 			[
 				'/',
+				'/discover',
 				'/movies',
 				'/tv',
 				'/books',
@@ -51,7 +52,11 @@ describe('phoneTabs', () => {
 	it.each([
 		['live television', DEFAULT_MENU, '/livetv'],
 		['IPTV only', menu('iptv', 'tv'), '/livetv'],
-		['the first section without it', menu('watchlist', '-tv', 'books', 'movies'), '/books'],
+		[
+			'the first section without it',
+			menu('discover', 'watchlist', '-tv', 'books', 'movies'),
+			'/books'
+		],
 		['no section at all', menu('calendar'), undefined]
 	])('%s', (_, m, fourth) => {
 		expect(hrefs(phoneTabs(m, false))).toEqual(
@@ -69,6 +74,10 @@ describe('pages', () => {
 		['/movies/[id]', ['tv'], false],
 		['/authors', ['audiobooks'], true],
 		['/authors', ['movies'], false],
+		['/discover', ['discover'], true],
+		['/discover', ['movies'], false],
+		['/discover/[mediaType]/[provider]/[providerId]', [], true],
+		['/discover/upcoming', ['books'], false],
 		['/discover/new', ['tv'], true],
 		['/discover/new', ['books'], false],
 		['/discover/popular', ['tv'], true],

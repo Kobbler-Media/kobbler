@@ -5,7 +5,7 @@ vi.mock('$app/paths', () => ({
 		id.replace(/\[(\w+)\]/g, (_, k) => params[k])
 }));
 
-const { discoverList, listParams, rowParams } = await import('./discoverLists.js');
+const { browseSpec, discoverList, listParams, rowParams } = await import('./discoverLists.js');
 const { readState } = await import('./list/query.js');
 
 const services = [{ id: 8, name: 'Netflix' }];
@@ -68,6 +68,7 @@ it.each([
 	['popular', '', { sort: 'popular' }],
 	['popular', 'filter=tv&service=8', { sort: 'popular', type: 'tv', service: '8' }],
 	['popular', 'sort=newest&days=90&votes=50', { sort: 'newest', days: '90', min_votes: '50' }],
+	['upcoming', 'days=30&genre=Horror&sort=rating&score=7', { days: '30', genre: 'Horror' }],
 	['trending', '', {}],
 	[
 		'trending',
@@ -120,6 +121,19 @@ it('a Home row keeps what the list is narrowed by, not whether titles you have a
 	const { spec } = discoverList('popular', filters, both);
 	const s = readState(new URLSearchParams('filter=movie&studio=41077&owned=show'), spec);
 	expect(rowParams(s)).toEqual({ type: 'movie', sort: 'popular', studio: '41077' });
+});
+
+it('the Discover page takes one set of filters and leaves each row its own order', () => {
+	const s = readState(
+		new URLSearchParams('filter=movie&genre=Horror&score=7&service=8&sort=rating&days=30'),
+		browseSpec(filters, both)
+	);
+	expect(rowParams(s)).toEqual({
+		type: 'movie',
+		genre: 'Horror',
+		min_score: '7',
+		service: '8'
+	});
 });
 
 it('a menu with films alone offers nothing only shows have', () => {

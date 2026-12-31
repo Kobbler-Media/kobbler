@@ -4,16 +4,21 @@
 	import Sparkles from '@lucide/svelte/icons/sparkles';
 	import ArrowUp from '@lucide/svelte/icons/arrow-up';
 	import ChevronLeft from '@lucide/svelte/icons/chevron-left';
+	import Compass from '@lucide/svelte/icons/compass';
 	import Telescope from '@lucide/svelte/icons/telescope';
 	import X from '@lucide/svelte/icons/x';
 	import { goto } from '$app/navigation';
 	import { registerOverlay, unregisterOverlay } from '@koblibs/ui';
 	import { ui } from '#lib/state/ui.svelte.js';
 	import { auth } from '#lib/state/auth.svelte.js';
+	import { getDiscoverListFilters, type DiscoverListFilters } from '#lib/api/discover.js';
 	import { chat } from '#lib/state/chat.svelte.js';
 	import { link } from '#lib/shell/link.js';
 	import { FIND_KINDS, findKinds, notInLibrary, type FindKind } from './find.js';
 	import { forgetRecents, loadRecents, remember } from './recents.js';
+	import { browseMatches } from './browse.js';
+	import { canNarrow, discoverNarrowed, isNarrowed, narrowParams, NO_NARROW } from './narrow.js';
+	import NarrowBar from './NarrowBar.svelte';
 	import { hasMore, scoped, sections, topOfEach, type ResultItem } from './results.js';
 	import { isLink, namesKinds, type Row, type RowSection } from './rows.js';
 	import { scopeDef, scopesFor, stepScope, takePrefix, type Scope } from './scopes.js';
@@ -31,6 +36,8 @@
 	let kind = $state<FindKind | null>(null);
 	let provider = $state('');
 	let recents = $state.raw<ResultItem[]>([]);
+	let narrow = $state.raw(NO_NARROW);
+	let choices = $state.raw<DiscoverListFilters | null>(null);
 	const search = new PaletteSearch();
 
 	const user = $derived(auth.me?.user_id ?? '');
@@ -51,6 +58,8 @@
 	const scope = $derived(ui.paletteScope);
 	const q = $derived(ui.paletteQuery.trim());
 	const asking = $derived(scope === 'ask');
+	const narrows = $derived(canNarrow(scope, auth.isKids) && !!choices);
+	const held = $derived(narrows ? narrow : NO_NARROW);
 
 	$effect(() => {
 		if (!auth.isKids) void chat.checkAvailable();
@@ -61,7 +70,16 @@
 		const el = dialog;
 		const close = () => ui.closePalette();
 		registerOverlay('palette', close);
-		untrack(() => (recents = loadRecents(user)));
+		untrack(() => {
+			recents = loadRecents(user);
+			narrow = NO_NARROW;
+			// Search works without them, so a failure only leaves the filters out.
+			if (!choices && !auth.isKids)
+				getDiscoverListFilters().then(
+					(f) => (choices = f),
+					() => {}
+				);
+		});
 		el.showModal();
 		input?.focus();
 		return () => {
@@ -71,7 +89,7 @@
 	});
 
 	$effect(() => {
-		void [q, scope, kind, provider, ui.paletteOpen];
+		void [q, scope, kind, provider, held, ui.paletteOpen];
 		untrack(() => {
 			sel = q ? 0 : -1;
 			list?.scrollTo({ top: 0 });
@@ -80,8 +98,16 @@
 
 	$effect(() => {
 		if (!ui.paletteOpen) return;
-		const kinds = kind ? [kind] : findKinds(auth.shown).map((k) => k.id);
-		const request = { q, scope, canFind, kinds, provider: provider || undefined };
+		const offered = kind ? [kind] : findKinds(auth.shown).map((k) => k.id);
+		const kinds = offered.filter((k) => k !== 'book' || !isNarrowed(held));
+		const request = {
+			q,
+			scope,
+			canFind,
+			kinds,
+			provider: provider || undefined,
+			narrow: narrowParams(held)
+		};
 		return untrack(() => search.schedule(request));
 	});
 
@@ -103,6 +129,22 @@
 	}
 
 	const start = $derived.by<RowSection[]>(() => {
+		if (isNarrowed(held)) {
+			const href = discoverNarrowed(held);
+			return [
+				{
+					key: 'browse',
+					rows: [
+						{
+							key: 'browse',
+							title: 'Browse these on Discover',
+							icon: Compass,
+							run: () => go(href)
+						}
+					]
+				}
+			];
+		}
 		const recent = recentsIn(recents, scope);
 		const out: RowSection[] = [];
 		if (recent.length)
@@ -232,6 +274,18 @@
 			: []
 	);
 
+	const browse = $derived.by<RowSection[]>(() => {
+		if (scope !== 'all' && scope !== 'find') return [];
+		const rows = browseMatches(q, choices, auth.shown).map((t) => ({
+			key: 'browse:' + t.href,
+			title: t.name,
+			hint: t.kind,
+			icon: Compass,
+			run: () => go(t.href)
+		}));
+		return rows.length ? [{ key: 'browse', label: 'Browse', rows }] : [];
+	});
+
 	const elsewhere = $derived.by<RowSection[]>(() => {
 		if (scope !== 'all') return [];
 		const rows: Row[] = [];
@@ -252,7 +306,9 @@
 		return rows.length ? [{ key: 'elsewhere', rows }] : [];
 	});
 
-	const view = $derived(q ? [...inLibrary, ...completions, ...fromProviders, ...elsewhere] : start);
+	const view = $derived(
+		q ? [...inLibrary, ...browse, ...completions, ...fromProviders, ...elsewhere] : start
+	);
 	const flat = $derived(view.flatMap((s) => s.rows));
 	const none = $derived(
 		!!q &&
@@ -364,6 +420,10 @@
 						provider = p;
 					}}
 				/>
+			{/if}
+
+			{#if narrows && choices}
+				<NarrowBar genres={choices.genres} value={narrow} onchange={(n) => (narrow = n)} />
 			{/if}
 
 			{#if asking}

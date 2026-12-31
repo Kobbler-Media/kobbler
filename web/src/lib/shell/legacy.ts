@@ -72,7 +72,7 @@ const PLACES: Record<string, Place> = {
 		in: q.has('q') ? 'find' : undefined
 	})),
 	'/dashboard': at('/'),
-	'/discover': at('/'),
+	'/discover': at('/discover', 'member'),
 	'/library': { gate: 'all', href: booksHref },
 	'/movies': at('/movies'),
 	'/tv': at('/tv', 'all', (q) => ({

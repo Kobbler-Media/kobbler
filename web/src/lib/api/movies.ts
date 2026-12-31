@@ -1,6 +1,7 @@
 // Library Search and Download · Video Metadata Providers · Movies
 // Ported from the old web's src/lib/api/client.ts.
 
+import type { TitleNarrowing } from './search.js';
 import { ApiError, apiFetch, buildQueryString, dedup, request } from './client.js';
 import type {
 	BulkDeleteResult,
@@ -53,7 +54,7 @@ export async function moveMovieFile(
 
 export async function searchMovies(
 	query: string,
-	options?: { year?: number; provider?: string }
+	options?: { year?: number; provider?: string } & TitleNarrowing
 ): Promise<MovieSearchResult[]> {
 	const params: Record<string, string | number | undefined> = { q: query, ...options };
 	const resp = await request<{ results: MovieSearchResult[] }>(

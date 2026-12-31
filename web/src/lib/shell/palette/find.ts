@@ -1,5 +1,6 @@
 import type { SectionId, Shown } from '#lib/shell/menu.js';
 import { searchBooks, searchMovies, searchTvShows, type MetadataResult } from '#lib/api/index.js';
+import type { TitleNarrowing } from '#lib/api/search.js';
 import type { MovieSearchResult, TvSearchResult } from '#lib/api/types.js';
 import { discoverHref } from '#lib/media/discover.js';
 import { joinMeta } from '#lib/media/format.js';
@@ -79,16 +80,20 @@ export interface Found {
 	errors: { kind: FindKind; message: string }[];
 }
 
-export async function findTitles(q: string, kinds: FindKind[], provider?: string): Promise<Found> {
+export async function findTitles(
+	q: string,
+	kinds: FindKind[],
+	provider?: string,
+	narrow: TitleNarrowing = {}
+): Promise<Found> {
+	const options = { provider, ...narrow };
 	const run: Record<FindKind, () => Promise<(Row | null)[]>> = {
 		movie: async () =>
-			(await searchMovies(q, { provider })).map((r) =>
+			(await searchMovies(q, options)).map((r) =>
 				row('movie', r, r.genres.slice(0, 2).join(', '), r.year, r.poster_url)
 			),
 		tv: async () =>
-			(await searchTvShows(q, { provider })).map((r) =>
-				row('tv', r, r.network, r.year, r.poster_url)
-			),
+			(await searchTvShows(q, options)).map((r) => row('tv', r, r.network, r.year, r.poster_url)),
 		book: async () =>
 			(await searchBooks(q, { provider })).map((r) =>
 				row(

@@ -4,6 +4,7 @@ import {
 	getNewReleases,
 	getPopular,
 	getTrending,
+	getUpcomingTitles,
 	type DiscoverItem,
 	type DiscoverListFilters,
 	type DiscoverListName,
@@ -23,6 +24,8 @@ const KINDS = [
 	{ id: 'tv', label: 'TV shows' }
 ];
 
+/** For lists that come in one order. */
+const OWN_ORDER = { id: 'own', label: 'As listed' };
 const NEWEST = { id: 'newest', label: 'Newest' };
 const POPULAR = { id: 'popular', label: 'Most popular' };
 const RATING = { id: 'rating', label: 'Highest rated' };
@@ -63,9 +66,21 @@ const LISTS: Record<
 	trending: {
 		path: '/discover/trending',
 		get: getTrending,
-		sorts: [{ id: 'trending', label: 'Trending' }],
+		sorts: [OWN_ORDER],
 		days: DATES,
 		votes: VOTES
+	},
+	upcoming: {
+		path: '/discover/upcoming',
+		get: getUpcomingTitles,
+		sorts: [OWN_ORDER],
+		days: [
+			ANY_TIME,
+			{ id: '30', label: 'Next month' },
+			{ id: '90', label: 'Next 3 months' },
+			{ id: '365', label: 'Next year' }
+		],
+		votes: []
 	}
 };
 
@@ -132,6 +147,14 @@ const OWNED = [
 	{ id: 'show', label: 'Show them' }
 ];
 
+const SCORE: Extra = {
+	label: 'Score',
+	options: orAny(
+		'Any score',
+		['5', '6', '7', '8'].map((n) => ({ id: n, label: `Rated ${n}+` }))
+	)
+};
+
 const behindMore = (extras: Record<string, Extra>): Record<string, Extra> =>
 	Object.fromEntries(Object.entries(extras).map(([k, x]) => [k, { ...x, more: true }]));
 
@@ -141,29 +164,41 @@ function spec(
 	shown: ReadonlySet<string>
 ): ListSpec {
 	const { path, sorts, days, votes } = LISTS[name];
-	const kinds = KINDS.filter((k) => k.id === 'all' || shown.has(k.id === 'tv' ? 'tv' : 'movies'));
-	const extras: Record<string, Extra> = {
+	return videoSpec(path, sorts, shown, {
 		...(name === 'trending' && { window: WINDOW }),
 		days: { label: 'Released', options: days },
-		score: {
-			label: 'Score',
-			options: orAny(
-				'Any score',
-				['5', '6', '7', '8'].map((n) => ({ id: n, label: `Rated ${n}+` }))
-			)
-		},
+		// Nobody has rated what isn't out.
+		...(name !== 'upcoming' && { score: SCORE }),
 		...behindMore({
 			...(name !== 'trending' && narrowing(filters)),
-			language: { label: 'Language', options: orAny('Any language', options(filters.languages)) },
-			from: { label: 'Released from', kind: 'date' },
-			to: { label: 'Released until', kind: 'date' },
-			votes: { label: 'Votes', options: votes },
-			owned: {
-				label: 'Titles you have',
-				options: filters.hides_owned ? OWNED : OWNED.toReversed()
-			}
+			...anyList(filters),
+			...(votes.length && { votes: { label: 'Votes', options: votes } })
 		})
-	};
+	});
+}
+
+/** What every list can be narrowed by. */
+const anyList = (f: DiscoverListFilters): Record<string, Extra> => ({
+	language: { label: 'Language', options: orAny('Any language', options(f.languages)) },
+	from: { label: 'Released from', kind: 'date' },
+	to: { label: 'Released until', kind: 'date' },
+	owned: { label: 'Titles you have', options: f.hides_owned ? OWNED : OWNED.toReversed() }
+});
+
+/** The Discover page: one set of filters over all of its rows. */
+export const browseSpec = (f: DiscoverListFilters, shown: ReadonlySet<string>): ListSpec =>
+	videoSpec('/discover', [OWN_ORDER], shown, {
+		score: SCORE,
+		...behindMore({ ...narrowing(f), ...anyList(f) })
+	});
+
+function videoSpec(
+	path: ListSpec['path'],
+	sorts: ListSpec['sorts'],
+	shown: ReadonlySet<string>,
+	extras: Record<string, Extra>
+): ListSpec {
+	const kinds = KINDS.filter((k) => k.id === 'all' || shown.has(k.id === 'tv' ? 'tv' : 'movies'));
 	return {
 		path,
 		noun: ['title', 'titles'],
@@ -181,7 +216,7 @@ function spec(
 const API_NAMES = Object.fromEntries(Object.entries(URL_NAMES).map(([api, url]) => [url, api]));
 
 /** Left out where the choice is what the server does anyway. */
-const UNSAID = new Set(['', 'any', 'week']);
+const UNSAID = new Set(['', 'any', 'week', OWN_ORDER.id]);
 
 /** What a Home row keeps of a list. Whether titles you have are hidden is one setting for all. */
 export function rowParams(s: ListState): ListNarrowing {
@@ -189,7 +224,7 @@ export function rowParams(s: ListState): ListNarrowing {
 	const dated = extras.from || extras.to;
 	const said = Object.entries({
 		filter: s.filter === 'all' ? '' : s.filter,
-		sort: s.sort === 'trending' ? '' : s.sort,
+		sort: s.sort,
 		genre: s.genre,
 		...extras,
 		days: dated ? '' : (extras.days ?? '')

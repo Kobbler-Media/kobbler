@@ -1,8 +1,11 @@
 import { link, route } from '#lib/shell/link.js';
 import { recentList } from '#lib/library/recent.js';
 import type {
+	DiscoverBrowse,
 	DiscoverItem,
 	DiscoverResponse,
+	DiscoverSection,
+	ForYouItem,
 	ListNarrowing,
 	SeeAll,
 	StremioContinueItem
@@ -165,6 +168,7 @@ export const opening = (rows: HomeRow[]): Tile | undefined => rows[0]?.tiles[0];
 const LIST_PAGES = {
 	new: '/discover/new',
 	popular: '/discover/popular',
+	upcoming: '/discover/upcoming',
 	trending: '/discover/trending'
 } as const;
 
@@ -216,19 +220,27 @@ export function homeRows(d: DiscoverResponse, now = new Date()): HomeRow[] {
 			tiles: d.stremio_continue.map(stremioTile),
 			badge: 'discover'
 		});
-	if (d.for_you.length)
-		rows.push({
-			key: 'for-you',
-			title: 'For you',
-			shape: 'poster',
-			tiles: d.for_you.map((i) => {
-				const t = discoverTile(i, 'For you');
-				if (t.spot && i.because.length) t.spot.eyebrow = `Because you watched ${i.because[0]}`;
-				return t;
-			}),
-			badge: 'discover'
-		});
-	for (const s of [...d.sections].sort((a, b) => a.sort_order - b.sort_order)) {
+	return [...rows, ...forYouRow(d.for_you), ...listRows(d.sections)];
+}
+
+function forYouRow(picks: ForYouItem[]): HomeRow[] {
+	if (!picks.length) return [];
+	const tiles = picks.map((i) => {
+		const t = discoverTile(i, 'For you');
+		if (t.spot && i.because.length) t.spot.eyebrow = `Because you watched ${i.because[0]}`;
+		return t;
+	});
+	return [{ key: 'for-you', title: 'For you', shape: 'poster', tiles, badge: 'discover' }];
+}
+
+export const browseRows = (d: DiscoverBrowse): HomeRow[] => [
+	...forYouRow(d.for_you),
+	...listRows(d.rows)
+];
+
+function listRows(sections: DiscoverSection[]): HomeRow[] {
+	const rows: HomeRow[] = [];
+	for (const s of [...sections].sort((a, b) => a.sort_order - b.sort_order)) {
 		const tiles = s.items
 			.filter((i) => i.media_type !== 'book')
 			.map((i) => discoverTile(i, s.title));

@@ -16,7 +16,7 @@ const V1: [url: string, admin: string | null, member?: string | null][] = [
 	['/', null],
 	['/?q=dune&type=movies', '/?search=dune&in=find'],
 	['/dashboard', '/'],
-	['/discover', '/'],
+	['/discover', null],
 	['/discover/movie/tmdb/1', null],
 	['/discover/tv/tmdb/1?season=2', null],
 

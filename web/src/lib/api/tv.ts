@@ -1,6 +1,7 @@
 // Library Search and Download · Video Metadata Providers · TV Shows · TV Show Ratings · Season CRUD · Episode Create/Delete · Episode Still Image
 // Ported from the old web's src/lib/api/client.ts.
 
+import type { TitleNarrowing } from './search.js';
 import { ApiError, apiFetch, buildQueryString, dedup, request } from './client.js';
 import type {
 	BulkEpisodeAction,
@@ -69,7 +70,7 @@ export async function getNextEpisode(episodeId: string): Promise<NextEpisodeInfo
 
 export async function searchTvShows(
 	query: string,
-	options?: { provider?: string }
+	options?: { provider?: string } & TitleNarrowing
 ): Promise<TvSearchResult[]> {
 	const params: Record<string, string | undefined> = { q: query, ...options };
 	const resp = await request<{ results: TvSearchResult[] }>(

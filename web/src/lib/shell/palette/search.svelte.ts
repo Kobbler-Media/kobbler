@@ -7,6 +7,7 @@ import {
 	type UnifiedSearchResponse
 } from '#lib/api/index.js';
 import { findTitles, wantsMore, type FindKind, type Found } from './find.js';
+import type { TitleNarrowing } from '#lib/api/search.js';
 import { appendPage, hasMore, scoped, sections, toItem, type ResultItem } from './results.js';
 import { scopeDef, type LibraryScope, type Scope } from './scopes.js';
 import { suggestTitles, type Suggestion } from './suggest.js';
@@ -31,6 +32,7 @@ export interface Request {
 	canFind: boolean;
 	kinds: FindKind[];
 	provider?: string;
+	narrow: TitleNarrowing;
 }
 
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
@@ -50,6 +52,7 @@ export class PaletteSearch {
 	adding = $state.raw<string[]>([]);
 	addError = $state('');
 	#pages = 1;
+	#narrow: TitleNarrowing = {};
 	#turn = 0;
 	#asked = '';
 
@@ -57,7 +60,7 @@ export class PaletteSearch {
 	schedule(r: Request): () => void {
 		const turn = ++this.#turn;
 		const live = () => turn === this.#turn;
-		const asked = [r.q, r.scope, r.kinds, r.provider].join('|');
+		const asked = [r.q, r.scope, r.kinds, r.provider, ...Object.entries(r.narrow)].join('|');
 		if (asked !== this.#asked) {
 			this.#asked = asked;
 			this.found = null;
@@ -87,12 +90,20 @@ export class PaletteSearch {
 
 	async #search(r: Request, live: () => boolean) {
 		const { q, scope } = r;
+		const narrowed = Object.keys(r.narrow).length > 0;
+		this.#narrow = r.narrow;
 		if (scope === 'books' || scope === 'audiobooks') void this.#readInside(q, live);
 		try {
 			const [library, settings] = await Promise.all([
-				unifiedSearch(q, scope === 'all' ? ALL_LIMIT : pageSize(scope), scopeDef(scope).types),
+				unifiedSearch(
+					q,
+					scope === 'all' ? ALL_LIMIT : pageSize(scope),
+					scopeDef(scope).types,
+					0,
+					r.narrow
+				),
 				// Settings have their own index; a failure there leaves the rest.
-				scope === 'all' || scope === 'settings'
+				(scope === 'all' && !narrowed) || scope === 'settings'
 					? searchSettings(q, scope === 'all' ? ALL_LIMIT : SETTINGS_LIMIT).catch(
 							(): SettingHit[] => []
 						)
@@ -109,7 +120,7 @@ export class PaletteSearch {
 		}
 		if (!live()) return;
 		if (scope === 'audiobooks' && !scoped(this.library, scope).length) await this.more(q, scope);
-		const kinds = KINDS_OF[scope];
+		const kinds = KINDS_OF[scope]?.filter((k) => !narrowed || k !== 'book');
 		if (!live() || !r.canFind || !kinds || q.length < 3 || this.found) return;
 		if (!wantsMore(sections(this.library, { q }), q)) return;
 		await sleep(350);
@@ -133,7 +144,7 @@ export class PaletteSearch {
 	async #find(r: Request, live: () => boolean) {
 		this.finding = true;
 		void this.#suggest(r, live);
-		const found = await findTitles(r.q, r.kinds, r.provider);
+		const found = await findTitles(r.q, r.kinds, r.provider, r.narrow);
 		if (!live()) return;
 		this.found = found;
 		this.finding = false;
@@ -147,7 +158,13 @@ export class PaletteSearch {
 		this.loadingMore = true;
 		try {
 			while (this.library && hasMore(this.library, scope)) {
-				const page = await unifiedSearch(q, size, scopeDef(scope).types, this.#pages * size);
+				const page = await unifiedSearch(
+					q,
+					size,
+					scopeDef(scope).types,
+					this.#pages * size,
+					this.#narrow
+				);
 				if (turn !== this.#turn) return;
 				this.#pages++;
 				this.library = appendPage(this.library, page);
