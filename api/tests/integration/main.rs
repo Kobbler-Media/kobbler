@@ -258,6 +258,7 @@ mod subtitle_autoselect_test;
 mod subtitle_insight_test;
 mod test_db_sweep_test;
 mod title_alternates_test;
+mod title_extras_test;
 mod title_ratings_test;
 mod title_sources_test;
 mod tmdb_titles_sync_test;

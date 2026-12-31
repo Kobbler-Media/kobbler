@@ -2,10 +2,12 @@
 //! rather than all in `api`.
 
 use crate::{
-    calendar, credits_import, dashboard, discover, discover_lists, discover_watchlist, downloads,
-    identify, library, media_root_disk, media_root_sorting, media_roots, metadata, movies, people,
+    calendar, credits_import, dashboard, discover, discover_lists, discover_person,
+    discover_watchlist, downloads, identify, library, media_root_disk, media_root_sorting,
+    media_roots, metadata, movies, people,
     show_list::{self, Sport, Tv},
-    sports, stream_keep, tv, up_next, up_next_upcoming, video_metadata, wanted, watchlist,
+    sports, stream_keep, title_extras, tv, up_next, up_next_upcoming, video_metadata, wanted,
+    watchlist,
 };
 use axum::Router;
 use axum::routing::{delete, get, patch, post, put};
@@ -82,6 +84,14 @@ pub fn router() -> Router<AppState> {
         .route(
             "/api/v1/admin/discover/refresh",
             post(discover::refresh_discover),
+        )
+        .route(
+            "/api/v1/admin/discover/person/tmdb/{id}",
+            get(discover_person::get),
+        )
+        .route(
+            "/api/v1/admin/discover/{media_type}/{provider}/{provider_id}/extras",
+            get(title_extras::get),
         )
         .route(
             "/api/v1/admin/discover/{media_type}/{provider}/{provider_id}",

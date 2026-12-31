@@ -19,6 +19,7 @@ use kobbler_db::images;
 use kobbler_db::images::{ImageEntry, endpoint_url, source_url};
 use kobbler_db::repositories::{PaginationDirection, people};
 use kobbler_metadata::video_metadata::VideoProviderRegistry;
+use kobbler_metadata::video_metadata::types::PersonCombinedCredits;
 use kobbler_search::search;
 
 // =============================================================================
@@ -586,9 +587,9 @@ pub async fn get_person_image(
 // =============================================================================
 
 #[derive(Serialize)]
-struct FilmographyCreditResponse {
+pub(crate) struct FilmographyCreditResponse {
     provider_id: String,
-    media_type: String,
+    pub media_type: String,
     title: String,
     year: Option<i32>,
     poster_url: Option<String>,
@@ -920,35 +921,53 @@ async fn build_filmography(state: &AppState, id: Uuid) -> Result<FilmographyResp
         }
     };
 
-    // Collect all unique tmdb_ids for movies and tv
-    let movie_tmdb_ids: HashSet<String> = combined
-        .cast
-        .iter()
-        .filter(|c| c.media_type == "movie")
-        .map(|c| c.provider_id.clone())
-        .chain(
-            combined
-                .crew
-                .iter()
-                .filter(|c| c.media_type == "movie")
-                .map(|c| c.provider_id.clone()),
-        )
+    // Load dismissed credits
+    let dismissed_list = people::list_dismissed_credits(&state.pool, id)
+        .await
+        .unwrap_or_default();
+    let dismissed_set: HashSet<(i32, String)> = dismissed_list
+        .into_iter()
+        .map(|d| (d.tmdb_id, d.media_type))
         .collect();
 
-    let tv_tmdb_ids: HashSet<String> = combined
+    let mut credits = provider_credits(&state.pool, &combined, &dismissed_set).await;
+
+    // Append library-only credits (movies/shows not covered by TMDB results)
+    let library_only = get_library_credits(
+        &state.pool,
+        id,
+        &credited_ids(&combined, "movie"),
+        &credited_ids(&combined, "tv"),
+    )
+    .await?;
+    credits.extend(library_only);
+
+    Ok(FilmographyResponse { credits })
+}
+
+fn credited_ids(combined: &PersonCombinedCredits, media_type: &str) -> HashSet<String> {
+    let cast = combined
         .cast
         .iter()
-        .filter(|c| c.media_type == "tv")
-        .map(|c| c.provider_id.clone())
-        .chain(
-            combined
-                .crew
-                .iter()
-                .filter(|c| c.media_type == "tv")
-                .map(|c| c.provider_id.clone()),
-        )
-        .collect();
+        .map(|c| (&c.media_type, &c.provider_id));
+    let crew = combined
+        .crew
+        .iter()
+        .map(|c| (&c.media_type, &c.provider_id));
+    cast.chain(crew)
+        .filter(|(kind, _)| *kind == media_type)
+        .map(|(_, id)| id.clone())
+        .collect()
+}
 
+/// A person's credits as the provider lists them, each with what the library has of it.
+pub(crate) async fn provider_credits(
+    pool: &sqlx::PgPool,
+    combined: &PersonCombinedCredits,
+    dismissed_set: &HashSet<(i32, String)>,
+) -> Vec<FilmographyCreditResponse> {
+    let movie_tmdb_ids = credited_ids(combined, "movie");
+    let tv_tmdb_ids = credited_ids(combined, "tv");
     // Batch-query movies by tmdb_ids
     // Key: tmdb_id -> (library_id, want_status, in_library)
     let mut movie_library: std::collections::HashMap<String, (Uuid, String, bool)> =
@@ -968,7 +987,7 @@ async fn build_filmography(state: &AppState, id: Uuid) -> Result<FilmographyResp
         for tid in &movie_tmdb_ids {
             q = q.bind(tid);
         }
-        if let Ok(rows) = q.fetch_all(&state.pool).await {
+        if let Ok(rows) = q.fetch_all(pool).await {
             use sqlx::Row as _;
             for row in rows {
                 let tid: Option<String> = row.get("tmdb_id");
@@ -1002,7 +1021,7 @@ async fn build_filmography(state: &AppState, id: Uuid) -> Result<FilmographyResp
         for tid in &tv_tmdb_ids {
             q = q.bind(tid);
         }
-        if let Ok(rows) = q.fetch_all(&state.pool).await {
+        if let Ok(rows) = q.fetch_all(pool).await {
             use sqlx::Row as _;
             for row in rows {
                 let tid: Option<String> = row.get("tmdb_id");
@@ -1013,15 +1032,6 @@ async fn build_filmography(state: &AppState, id: Uuid) -> Result<FilmographyResp
             }
         }
     }
-
-    // Load dismissed credits
-    let dismissed_list = people::list_dismissed_credits(&state.pool, id)
-        .await
-        .unwrap_or_default();
-    let dismissed_set: HashSet<(i32, String)> = dismissed_list
-        .into_iter()
-        .map(|d| (d.tmdb_id, d.media_type))
-        .collect();
 
     let mut credits: Vec<FilmographyCreditResponse> = Vec::new();
 
@@ -1115,11 +1125,7 @@ async fn build_filmography(state: &AppState, id: Uuid) -> Result<FilmographyResp
         });
     }
 
-    // Append library-only credits (movies/shows not covered by TMDB results)
-    let library_only = get_library_credits(&state.pool, id, &movie_tmdb_ids, &tv_tmdb_ids).await?;
-    credits.extend(library_only);
-
-    Ok(FilmographyResponse { credits })
+    credits
 }
 
 // =============================================================================

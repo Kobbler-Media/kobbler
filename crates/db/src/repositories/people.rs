@@ -744,6 +744,15 @@ pub async fn count(pool: &sqlx::PgPool, search: Option<&str>) -> Result<i64> {
 }
 
 /// Get a person's sort key (for cursor-based pagination).
+pub async fn id_by_tmdb(pool: &sqlx::PgPool, tmdb_id: &str) -> Result<Option<Uuid>> {
+    Ok(sqlx::query_scalar!(
+        "SELECT id FROM people WHERE identifiers->>'tmdb_id' = $1",
+        tmdb_id
+    )
+    .fetch_optional(pool)
+    .await?)
+}
+
 pub async fn get_sort_name(pool: &sqlx::PgPool, id: Uuid) -> Result<Option<String>> {
     let row = sqlx::query_scalar!(
         r#"SELECT COALESCE(sort_name, name) as "sort_key!" FROM people WHERE id = $1"#,

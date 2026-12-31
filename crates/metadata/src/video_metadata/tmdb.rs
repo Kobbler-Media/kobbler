@@ -17,6 +17,7 @@ use kobbler_core::release_dates;
 use kobbler_db::images::MediaImage;
 use kobbler_db::repositories::video_metadata_providers;
 
+pub mod title_extras;
 pub mod title_lists;
 
 // ============================================================================
@@ -630,29 +631,33 @@ impl TmdbProvider {
         resp.results
             .into_iter()
             .take(20)
-            .map(|m| MovieResult {
-                runtime: None,
-                provider: "tmdb".into(),
-                provider_id: m.id.to_string(),
-                title: m.title.unwrap_or_default(),
-                year: m
-                    .release_date
-                    .as_deref()
-                    .and_then(|d| d.get(..4))
-                    .and_then(|y| y.parse().ok()),
-                description: m.overview,
-                poster_url: Self::poster_url(m.poster_path.as_deref()),
-                backdrop_url: Self::backdrop_url(m.backdrop_path.as_deref()),
-                rating: m.vote_average,
-                rating_count: m.vote_count,
-                identifiers: VideoIdentifiers {
-                    tmdb_id: Some(m.id.to_string()),
-                    ..Default::default()
-                },
-                genres: vec![],
-                network: None,
-            })
+            .map(Self::movie_from_search)
             .collect()
+    }
+
+    fn movie_from_search(m: TmdbMovieSearchItem) -> MovieResult {
+        MovieResult {
+            runtime: None,
+            provider: "tmdb".into(),
+            provider_id: m.id.to_string(),
+            title: m.title.unwrap_or_default(),
+            year: m
+                .release_date
+                .as_deref()
+                .and_then(|d| d.get(..4))
+                .and_then(|y| y.parse().ok()),
+            description: m.overview,
+            poster_url: Self::poster_url(m.poster_path.as_deref()),
+            backdrop_url: Self::backdrop_url(m.backdrop_path.as_deref()),
+            rating: m.vote_average,
+            rating_count: m.vote_count,
+            identifiers: VideoIdentifiers {
+                tmdb_id: Some(m.id.to_string()),
+                ..Default::default()
+            },
+            genres: vec![],
+            network: None,
+        }
     }
 
     /// Convert a TMDB movie search response, applying relevance ranking

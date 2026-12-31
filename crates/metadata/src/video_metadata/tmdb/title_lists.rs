@@ -1,6 +1,5 @@
 //! The lists of films and shows that Home shows the start of, a page at a time.
 
-use kobbler_core::http::{Paced, services};
 use time::{Date, Duration};
 
 use super::{TmdbProvider, TmdbSearchResponse, TmdbTvSearchResponse};
@@ -181,15 +180,6 @@ impl TmdbProvider {
         path: &str,
         page: u32,
     ) -> Result<T, VideoProviderError> {
-        let key = self.require_key()?;
-        let url = format!("{}{path}&page={page}", self.base_url);
-        Ok(self
-            .get(&url, key)
-            .send_to(&services::TMDB)
-            .await?
-            .error_for_status()
-            .map_err(VideoProviderError::Http)?
-            .json()
-            .await?)
+        self.fetch(&format!("{path}&page={page}")).await
     }
 }

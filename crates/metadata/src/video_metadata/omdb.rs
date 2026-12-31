@@ -1,6 +1,7 @@
 use async_trait::async_trait;
 use kobbler_core::http::{Paced, services};
-use serde::Deserialize;
+use kobbler_db::repositories::video_metadata_providers;
+use serde::{Deserialize, Serialize};
 
 use super::types::{
     MovieResult, TvShowResult, VideoCapability, VideoCapabilitySet, VideoConfigField,
@@ -64,7 +65,18 @@ impl VideoProviderFactory for OmdbFactory {
             .map(String::from)
             .unwrap_or_default();
 
-        Box::new(OmdbProvider { client, api_key })
+        let base_url = config
+            .get("base_url")
+            .and_then(|v| v.as_str())
+            .unwrap_or(BASE_URL)
+            .trim_end_matches('/')
+            .to_string();
+
+        Box::new(OmdbProvider {
+            client,
+            api_key,
+            base_url,
+        })
     }
 }
 
@@ -75,6 +87,45 @@ impl VideoProviderFactory for OmdbFactory {
 struct OmdbProvider {
     client: reqwest::Client,
     api_key: String,
+    base_url: String,
+}
+
+/// What critics and viewers elsewhere made of a title.
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
+pub struct Scores {
+    /// Out of ten.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub imdb: Option<f64>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub imdb_votes: Option<i32>,
+    /// The share of critics who liked it, in percent.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub rotten_tomatoes: Option<u8>,
+}
+
+/// `None` when OMDb is off or has no API key.
+pub async fn scores(pool: &sqlx::PgPool, imdb_id: &str) -> anyhow::Result<Option<Scores>> {
+    let Some(stored) = video_metadata_providers::list_enabled(pool)
+        .await?
+        .into_iter()
+        .find(|p| p.provider_type == INFO.id)
+    else {
+        return Ok(None);
+    };
+    let text = |key: &str| stored.config.get(key).and_then(|v| v.as_str());
+    let Some(key) = text("api_key").filter(|k| !k.is_empty()) else {
+        return Ok(None);
+    };
+    let base_url = text("base_url").unwrap_or(BASE_URL).trim_end_matches('/');
+    let resp: OmdbResponse = kobbler_core::http::new_client()
+        .get(format!("{base_url}/?apikey={key}&i={imdb_id}"))
+        .timeout(crate::source_cache::LOOKUP_TIMEOUT)
+        .send_to(&services::OMDB)
+        .await?
+        .error_for_status()?
+        .json()
+        .await?;
+    Ok(Some(resp.scores()))
 }
 
 impl OmdbProvider {
@@ -102,7 +153,8 @@ impl VideoMetadataProvider for OmdbProvider {
         let key = self.require_key()?;
 
         let mut url = format!(
-            "{BASE_URL}/?apikey={key}&t={}&type=movie",
+            "{}/?apikey={key}&t={}&type=movie",
+            self.base_url,
             urlencoding::encode(&query.title)
         );
         if let Some(year) = query.year {
@@ -123,11 +175,7 @@ impl VideoMetadataProvider for OmdbProvider {
 
         let rating = resp.rating();
 
-        let rating_count = resp
-            .imdb_votes
-            .as_deref()
-            .map(|v| v.replace(',', ""))
-            .and_then(|v| v.parse::<i32>().ok());
+        let rating_count = resp.votes();
 
         Ok(vec![MovieResult {
             runtime: None,
@@ -165,7 +213,7 @@ impl VideoMetadataProvider for OmdbProvider {
     async fn get_movie(&self, provider_id: &str) -> Result<MovieDetails, VideoProviderError> {
         let key = self.require_key()?;
 
-        let url = format!("{BASE_URL}/?apikey={key}&i={provider_id}&plot=full");
+        let url = format!("{}/?apikey={key}&i={provider_id}&plot=full", self.base_url);
 
         let resp: OmdbResponse = self
             .client
@@ -181,11 +229,7 @@ impl VideoMetadataProvider for OmdbProvider {
 
         let rating = resp.rating();
 
-        let rating_count = resp
-            .imdb_votes
-            .as_deref()
-            .map(|v| v.replace(',', ""))
-            .and_then(|v| v.parse::<i32>().ok());
+        let rating_count = resp.votes();
 
         let runtime = resp
             .runtime
@@ -285,9 +329,35 @@ struct OmdbResponse {
     imdb_votes: Option<String>,
     #[serde(rename = "imdbID")]
     imdb_id: Option<String>,
+    #[serde(rename = "Ratings", default)]
+    ratings: Vec<OmdbRating>,
+}
+
+#[derive(Deserialize)]
+struct OmdbRating {
+    #[serde(rename = "Source")]
+    source: String,
+    #[serde(rename = "Value")]
+    value: String,
 }
 
 impl OmdbResponse {
+    fn scores(&self) -> Scores {
+        Scores {
+            imdb: self.rating(),
+            imdb_votes: self.votes(),
+            rotten_tomatoes: self
+                .ratings
+                .iter()
+                .find(|r| r.source == "Rotten Tomatoes")
+                .and_then(|r| r.value.trim_end_matches('%').parse().ok()),
+        }
+    }
+
+    fn votes(&self) -> Option<i32> {
+        self.imdb_votes.as_deref()?.replace(',', "").parse().ok()
+    }
+
     fn rating(&self) -> Option<f64> {
         self.imdb_rating.as_deref()?.parse().ok()
     }

@@ -1,7 +1,7 @@
 pub mod cinemeta;
 pub mod jolpica;
 pub mod merge;
-mod omdb;
+pub mod omdb;
 pub mod original_language;
 pub mod pulselive;
 pub mod thesportsdb;
