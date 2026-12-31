@@ -6,6 +6,9 @@
 	import Check from '@lucide/svelte/icons/check';
 	import Bookmark from '@lucide/svelte/icons/bookmark';
 	import Eye from '@lucide/svelte/icons/eye';
+	import FolderCog from '@lucide/svelte/icons/folder-cog';
+	import Pencil from '@lucide/svelte/icons/pencil';
+	import RotateCcw from '@lucide/svelte/icons/rotate-ccw';
 	import * as api from '#lib/api/index.js';
 	import { StatusPill, toasts } from '@koblibs/ui';
 	import FactGrid from '#lib/ui/FactGrid.svelte';
@@ -176,12 +179,14 @@
 		{#if auth.canManage || (watchable && resumeLeft)}
 			<MoreMenu>
 				{#if watchable && resumeLeft}
-					<a role="menuitem" href={playHref(0)}>Play from the beginning</a>
+					<a role="menuitem" href={playHref(0)}><RotateCcw size={18} /> Play from the beginning</a>
 				{/if}
 				{#if auth.canManage}
-					<button role="menuitem" onclick={() => (editing = true)}>Edit {kind.episode}…</button>
+					<button role="menuitem" onclick={() => (editing = true)}>
+						<Pencil size={18} /> Edit {kind.episode}…
+					</button>
 					<button role="menuitem" onclick={() => (tab = 'manage')}>
-						Manage files and subtitles
+						<FolderCog size={18} /> Manage files and subtitles
 					</button>
 				{/if}
 			</MoreMenu>

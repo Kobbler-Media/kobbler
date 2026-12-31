@@ -412,6 +412,10 @@
 			width: 22px;
 			height: 22px;
 		}
+		.actions :global([role='menuitem'] svg) {
+			width: 18px;
+			height: 18px;
+		}
 		.actions :global(.icon-btn.ringed)::after {
 			content: 'More';
 			font-size: var(--fs-xs);

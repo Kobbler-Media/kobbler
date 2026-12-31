@@ -8,6 +8,7 @@ const MORE_WIDTH = 48;
 
 export interface HiddenAction {
 	label: string;
+	icon: SVGElement | null;
 	run: () => void;
 }
 
@@ -54,7 +55,11 @@ export class ActionOverflow {
 					);
 		const over = buttons.slice(shown);
 		for (const b of over) b.hidden = true;
-		const next = over.map((b) => ({ label: b.textContent.trim(), run: () => b.click() }));
+		const next = over.map((b) => ({
+			label: b.textContent.trim(),
+			icon: b.querySelector('svg'),
+			run: () => b.click()
+		}));
 		if (next.map((a) => a.label).join() !== this.hidden.map((a) => a.label).join())
 			this.hidden = next;
 	}

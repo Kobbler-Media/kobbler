@@ -6,6 +6,13 @@
 	import Check from '@lucide/svelte/icons/check';
 	import Clapperboard from '@lucide/svelte/icons/clapperboard';
 	import Bookmark from '@lucide/svelte/icons/bookmark';
+	import Eye from '@lucide/svelte/icons/eye';
+	import EyeOff from '@lucide/svelte/icons/eye-off';
+	import FolderCog from '@lucide/svelte/icons/folder-cog';
+	import RefreshCw from '@lucide/svelte/icons/refresh-cw';
+	import RotateCcw from '@lucide/svelte/icons/rotate-ccw';
+	import Search from '@lucide/svelte/icons/search';
+	import Trash2 from '@lucide/svelte/icons/trash-2';
 	import * as api from '#lib/api/index.js';
 	import { Confirm, StatusPill, toasts } from '@koblibs/ui';
 	import FactGrid from '#lib/ui/FactGrid.svelte';
@@ -217,20 +224,25 @@
 		</button>
 		<MoreMenu>
 			{#if watchable && resumeLeft}
-				<a role="menuitem" href={watchHref(0)}>Play from the beginning</a>
+				<a role="menuitem" href={watchHref(0)}><RotateCcw size={18} /> Play from the beginning</a>
 			{/if}
 			<button role="menuitem" onclick={() => setWatched(!watched)}>
+				{#if watched}<EyeOff size={18} />{:else}<Eye size={18} />{/if}
 				{watched ? 'Mark as unwatched' : 'Mark as watched'}
 			</button>
 			{#if auth.canManage}
 				<hr />
-				<button role="menuitem" onclick={() => (releases = true)}>Search releases…</button>
-				<button role="menuitem" onclick={refresh}>Refresh metadata</button>
-				<button role="menuitem" onclick={() => (tab = 'manage')}>Manage files and access</button>
+				<button role="menuitem" onclick={() => (releases = true)}>
+					<Search size={18} /> Search releases…
+				</button>
+				<button role="menuitem" onclick={refresh}><RefreshCw size={18} /> Refresh metadata</button>
+				<button role="menuitem" onclick={() => (tab = 'manage')}>
+					<FolderCog size={18} /> Manage files and access
+				</button>
 				{#if auth.isAdmin}
 					<hr />
 					<button role="menuitem" class="danger" onclick={() => (confirmDelete = true)}>
-						Delete from library…
+						<Trash2 size={18} /> Delete from library…
 					</button>
 				{/if}
 			{/if}

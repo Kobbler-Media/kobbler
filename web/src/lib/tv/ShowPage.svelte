@@ -5,6 +5,12 @@
 	import Plus from '@lucide/svelte/icons/plus';
 	import Bookmark from '@lucide/svelte/icons/bookmark';
 	import Check from '@lucide/svelte/icons/check';
+	import Eye from '@lucide/svelte/icons/eye';
+	import EyeOff from '@lucide/svelte/icons/eye-off';
+	import FolderCog from '@lucide/svelte/icons/folder-cog';
+	import RefreshCw from '@lucide/svelte/icons/refresh-cw';
+	import RotateCcw from '@lucide/svelte/icons/rotate-ccw';
+	import Trash2 from '@lucide/svelte/icons/trash-2';
 	import * as api from '#lib/api/index.js';
 	import { Confirm, toasts } from '@koblibs/ui';
 	import FactGrid from '#lib/ui/FactGrid.svelte';
@@ -214,34 +220,41 @@
 		<MoreMenu>
 			{#if next?.position}
 				<a role="menuitem" href={episodePlayHref(next.episode, 0, kind.episode)}>
-					Play {kind.ref(next.season, next.episode)} from the beginning
+					<RotateCcw size={18} /> Play {kind.ref(next.season, next.episode)} from the beginning
 				</a>
 			{/if}
 			{#if watchedCount < episodes.length}
-				<button role="menuitem" onclick={() => setAllWatched(true)}>Mark all as watched</button>
+				<button role="menuitem" onclick={() => setAllWatched(true)}>
+					<Eye size={18} /> Mark all as watched
+				</button>
 			{/if}
 			{#if watchedCount > 0}
-				<button role="menuitem" onclick={() => setAllWatched(false)}>{kind.unwatchAll}</button>
+				<button role="menuitem" onclick={() => setAllWatched(false)}>
+					<EyeOff size={18} />
+					{kind.unwatchAll}
+				</button>
 			{/if}
 			{#if auth.canManage}
 				{#if episodes.length}<hr />{/if}
 				{#if missing}
-					<button role="menuitem" onclick={wantMissing}>Want all missing {kind.episode}s</button>
+					<button role="menuitem" onclick={wantMissing}>
+						<Bookmark size={18} /> Want all missing {kind.episode}s
+					</button>
 				{/if}
 				<button
 					role="menuitem"
 					onclick={() =>
 						act(() => kind.refresh(s.id), 'Refreshing details', 'Could not refresh details')}
 				>
-					Refresh details
+					<RefreshCw size={18} /> Refresh details
 				</button>
 				<button role="menuitem" onclick={() => (tab = 'manage')}>
-					Manage wanting, seasons and art
+					<FolderCog size={18} /> Manage wanting, seasons and art
 				</button>
 				{#if auth.isAdmin}
 					<hr />
 					<button role="menuitem" class="danger" onclick={() => (confirmDelete = true)}>
-						Delete {kind.show}…
+						<Trash2 size={18} /> Delete {kind.show}…
 					</button>
 				{/if}
 			{/if}

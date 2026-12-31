@@ -10,6 +10,8 @@
 	let open = $state(false);
 
 	const overflow = rowOverflow();
+	const copyOf = (icon: SVGElement | null) => (at: HTMLElement) =>
+		at.replaceChildren(...(icon ? [icon.cloneNode(true)] : []));
 	$effect(() => {
 		if (!overflow || !children) return;
 		overflow.hosted = true;
@@ -30,7 +32,10 @@
 	<Menu {open} onClose={() => (open = false)} label="More actions" align="start">
 		{#if overflow?.hidden.length}
 			{#each overflow.hidden as action (action.label)}
-				<button role="menuitem" onclick={action.run}>{action.label}</button>
+				<button role="menuitem" onclick={action.run}>
+					<span class="icon" {@attach copyOf(action.icon)}></span>
+					{action.label}
+				</button>
 			{/each}
 			{#if children}<hr />{/if}
 		{/if}
@@ -41,6 +46,9 @@
 <style>
 	.more {
 		position: relative;
+	}
+	.icon {
+		display: grid;
 	}
 	@media (min-width: 701px) {
 		.icon-btn {
