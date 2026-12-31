@@ -2,10 +2,19 @@
 	import type { Snippet } from 'svelte';
 	import Ellipsis from '@lucide/svelte/icons/ellipsis';
 	import { Menu } from '@koblibs/ui';
+	import { rowOverflow } from './actionOverflow.svelte.js';
 
-	/** The round "…" beside a hero's actions. Children are `menuitem`s; picking one closes it. */
-	let { children }: { children: Snippet } = $props();
+	/** The round "…" beside a hero's actions, starting with the ones the row has no room for.
+	 *  Children are `menuitem`s; picking one closes it. */
+	let { children }: { children?: Snippet } = $props();
 	let open = $state(false);
+
+	const overflow = rowOverflow();
+	$effect(() => {
+		if (!overflow || !children) return;
+		overflow.hosted = true;
+		return () => (overflow.hosted = false);
+	});
 </script>
 
 <div class="more">
@@ -19,7 +28,13 @@
 		<Ellipsis size={22} />
 	</button>
 	<Menu {open} onClose={() => (open = false)} label="More actions" align="start">
-		{@render children()}
+		{#if overflow?.hidden.length}
+			{#each overflow.hidden as action (action.label)}
+				<button role="menuitem" onclick={action.run}>{action.label}</button>
+			{/each}
+			{#if children}<hr />{/if}
+		{/if}
+		{@render children?.()}
 	</Menu>
 </div>
 

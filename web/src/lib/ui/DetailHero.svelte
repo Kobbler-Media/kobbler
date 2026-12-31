@@ -3,6 +3,8 @@
 	import ChevronLeft from '@lucide/svelte/icons/chevron-left';
 	import Art from './Art.svelte';
 	import FactLine from './FactLine.svelte';
+	import MoreMenu from './MoreMenu.svelte';
+	import { provideOverflow } from './actionOverflow.svelte.js';
 	import { factGroups, type FactLine as Facts } from './facts.js';
 	import { tintOf } from '#lib/media/tint.js';
 	import { shell } from '#lib/state/shell.svelte.js';
@@ -47,6 +49,7 @@
 	} = $props();
 
 	const hasFacts = $derived(factGroups(facts).length > 0);
+	const overflow = provideOverflow();
 	let failedLogo = $state<string>();
 
 	$effect(() => shell.showBack(back ?? null));
@@ -107,7 +110,12 @@
 				</button>
 			{/if}
 		{/if}
-		{#if actions}<div class="actions">{@render actions()}</div>{/if}
+		{#if actions}
+			<div class="actions" {@attach overflow.watch}>
+				{@render actions()}
+				{#if overflow.hidden.length && !overflow.hosted}<MoreMenu />{/if}
+			</div>
+		{/if}
 		{#if progress}<div class="progress"><span style:width="{progress}%"></span></div>{/if}
 	</div>
 </section>
@@ -199,7 +207,7 @@
 		inset: -5px 0;
 	}
 	.content {
-		max-width: 100%;
+		width: 100%;
 		display: flex;
 		flex-direction: column;
 		gap: 14px;
@@ -247,7 +255,14 @@
 	.facts :global(a) {
 		position: relative;
 	}
+	.actions > :global(*) {
+		flex: none;
+	}
+	.actions > :global([hidden]) {
+		display: none;
+	}
 	.actions :global(.btn) {
+		white-space: nowrap;
 		min-height: 48px;
 		padding: 0 24px;
 		font-size: var(--fs-lg);
@@ -291,7 +306,6 @@
 		display: flex;
 		gap: 12px;
 		align-items: center;
-		flex-wrap: wrap;
 		margin-top: 4px;
 		text-shadow: none;
 	}
@@ -335,7 +349,6 @@
 				);
 		}
 		.content {
-			width: 100%;
 			align-items: stretch;
 		}
 		.overview {
@@ -350,6 +363,7 @@
 		}
 		/* Phone: the primary action takes the row; the rest become a quiet icon row under it. */
 		.actions {
+			flex-wrap: wrap;
 			gap: 10px 4px;
 		}
 		.actions > :global(.btn-primary),
