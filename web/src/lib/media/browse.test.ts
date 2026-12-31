@@ -1,4 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
+import type { DiscoverListFilters } from '#lib/api/discover.js';
 
 vi.mock('$app/paths', () => ({ resolve: (id: string) => id }));
 const { browseTiles } = await import('./browse.js');
@@ -25,6 +26,20 @@ describe('browseTiles', () => {
 		const tiles = browseTiles(filters, on, kind);
 		expect(tiles.genres[0].href).toBe(genre);
 		expect([tiles.networks.length, tiles.studios.length]).toEqual([networks, studios]);
+	});
+
+	it.each([
+		['all', both, ['Comedy', 'History', 'Reality', 'War']],
+		['movie', both, ['Comedy', 'History', 'War']],
+		['tv', both, ['Comedy', 'Reality', 'War']],
+		['all', new Set(['tv']), ['Comedy', 'Reality', 'War']]
+	] as const)('offers the genres %s with %o has', (kind, on, want) => {
+		const f = {
+			...filters,
+			genres: ['Comedy', 'History', 'Reality', 'War'],
+			genre_kinds: { Comedy: ['movie', 'tv'], History: ['movie'], Reality: ['tv'] }
+		} satisfies DiscoverListFilters;
+		expect(browseTiles(f, on, kind).genres.map((g) => g.name)).toEqual(want);
 	});
 
 	it('has a picture for the genres the server sent one for', () =>

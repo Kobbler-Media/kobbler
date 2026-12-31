@@ -1,6 +1,7 @@
 <script lang="ts" generics="T extends { id: string }">
 	import { afterNavigate, beforeNavigate, goto } from '$app/navigation';
 	import { untrack, type Snippet } from 'svelte';
+	import { MediaQuery } from 'svelte/reactivity';
 	import { AlphaBar, BulkBar, toasts } from '@koblibs/ui';
 	import { link } from '#lib/shell/link.js';
 	import { auth } from '#lib/state/auth.svelte.js';
@@ -20,6 +21,7 @@
 
 	let {
 		title,
+		headed = false,
 		section,
 		data,
 		rails,
@@ -34,6 +36,8 @@
 		updates
 	}: {
 		title: string;
+		/** Shows the title, for a list the menu has no name for. A phone has it in its top bar. */
+		headed?: boolean;
 		section: Section<T>;
 		data: ListData<T>;
 		/** Shown above the plain, unfiltered list only. */
@@ -58,6 +62,7 @@
 	/** A shorter list is quicker to scroll than to jump around in. */
 	const LETTERS_FROM = 40;
 
+	const phone = new MediaQuery('(max-width: 699px)');
 	const spec = $derived(section.spec);
 	const view = $derived(data.state);
 	const selection = new Selection();
@@ -238,7 +243,7 @@
 />
 
 <div class={['page', { lettered }]}>
-	<h1 class="sr-only">{title}</h1>
+	<h1 class={headed && !phone.current ? 'title' : 'sr-only'}>{title}</h1>
 	{#if subnav}{@render subnav()}{/if}
 
 	<ListToolbar
@@ -326,6 +331,10 @@
 	.page {
 		--alpha-top: var(--topbar-h);
 		padding-top: 4px;
+	}
+	.title {
+		margin: 4px 0 14px;
+		font-size: var(--fs-2xl);
 	}
 	h2 {
 		margin-bottom: 12px;

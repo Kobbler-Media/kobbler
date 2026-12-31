@@ -16,6 +16,18 @@ export interface BrowseTiles {
 	studios: BrowseTile[];
 }
 
+/** Whether films, shows or whichever of them the menu has come in this genre. */
+export function hasGenre(
+	f: Pick<DiscoverListFilters, 'genre_kinds'>,
+	genre: string,
+	on: Shown,
+	kind: string
+): boolean {
+	const kinds = f.genre_kinds?.[genre];
+	if (!kinds) return true;
+	return kinds.some((k) => (kind === 'all' ? on.has(k === 'tv' ? 'tv' : 'movies') : k === kind));
+}
+
 /** Networks only have shows and studios only films, so each needs its section on, and is left out
  *  when `kind` is the other one. */
 export function browseTiles(
@@ -25,12 +37,14 @@ export function browseTiles(
 ): BrowseTiles {
 	const type = kind === 'all' ? {} : { type: kind };
 	return {
-		genres: f.genres.map((name) => ({
-			kind: 'Genre',
-			name,
-			href: listHref({ list: 'popular', params: { ...type, genre: name } }),
-			image: f.genre_art?.[name]
-		})),
+		genres: f.genres
+			.filter((name) => hasGenre(f, name, on, kind))
+			.map((name) => ({
+				kind: 'Genre',
+				name,
+				href: listHref({ list: 'popular', params: { ...type, genre: name } }),
+				image: f.genre_art?.[name]
+			})),
 		networks: (on.has('tv') && kind !== 'movie' ? f.networks : []).map(({ id, name }) => ({
 			kind: 'Network',
 			name,

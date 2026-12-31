@@ -37,7 +37,7 @@
 	.bar {
 		display: flex;
 		align-items: center;
-		gap: 4px;
+		gap: 24px;
 		flex: none;
 		min-height: var(--hit);
 		padding: 2px 14px;

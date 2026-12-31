@@ -312,14 +312,13 @@
 		display: flex;
 		flex-wrap: wrap;
 		align-items: center;
-		gap: 8px;
+		gap: 8px 26px;
 		margin-bottom: 18px;
 		--control-h: 36px;
 	}
 	.chips {
 		display: flex;
 		gap: 6px;
-		margin-right: 8px;
 	}
 	.chip {
 		flex: none;
@@ -370,26 +369,20 @@
 		align-items: center;
 		gap: 8px;
 		min-height: var(--control-h);
-		padding: 0 12px;
-		border-radius: var(--pill);
 		color: var(--text-md);
 		font-size: var(--fs-sm);
 	}
 	.more:hover {
-		background: var(--elev1);
+		color: var(--text-hi);
 	}
 	.more.on {
 		color: var(--action);
 		font-weight: 600;
 	}
 	.count {
-		margin-left: 8px;
 		font-size: var(--fs-sm);
 		color: var(--text-lo);
 		white-space: nowrap;
-	}
-	.count:first-child {
-		margin-left: 0;
 	}
 	.grow {
 		flex: 1;
@@ -457,9 +450,6 @@
 	}
 	.phone .icon-btn {
 		flex: none;
-	}
-	.phone .count {
-		margin-left: 0;
 	}
 	.tune {
 		position: relative;

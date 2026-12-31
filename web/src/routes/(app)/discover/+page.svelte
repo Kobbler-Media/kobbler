@@ -70,7 +70,7 @@
 	<ListToolbar
 		spec={data.spec}
 		view={data.state}
-		genres={data.filters.genres.map((name) => ({ name }))}
+		genres={tiles.genres}
 		manage={auth.canManage}
 		onchange={(next) => void goto(link('/discover', urlQuery(next, data.spec)), { reset: false })}
 	/>

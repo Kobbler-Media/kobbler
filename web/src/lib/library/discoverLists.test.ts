@@ -1,13 +1,14 @@
 import { describe, expect, it, vi } from 'vitest';
+import type { DiscoverListFilters } from '#lib/api/discover.js';
 
 vi.mock('$app/paths', () => ({
 	resolve: (id: string, params: Record<string, string> = {}) =>
 		id.replace(/\[(\w+)\]/g, (_, k) => params[k])
 }));
 
-const { browseSpec, discoverList, listParams, listTitle, rowParams } =
+const { browseSpec, discoverList, listParams, listTitle, narrowed, rowParams } =
 	await import('./discoverLists.js');
-const { readState } = await import('./list/query.js');
+const { readState, urlQuery } = await import('./list/query.js');
 
 const services = [{ id: 8, name: 'Netflix' }];
 const filters = {
@@ -24,7 +25,7 @@ const set = (o: object) => Object.fromEntries(Object.entries(o).filter(([, v]) =
 
 describe('listParams', () => {
 	const { spec } = discoverList('new', filters, both);
-	const plain = { sort: 'newest', days: '90', min_votes: '10', owned: 'hide' };
+	const plain = { sort: 'newest', days: '90', min_votes: '10' };
 	it.each([
 		['', plain],
 		['filter=movie&sort=rating', { ...plain, type: 'movie', sort: 'rating' }],
@@ -56,11 +57,16 @@ describe('listParams', () => {
 		],
 		[
 			'from=2020-01-01&to=2020-12-31',
-			{ sort: 'newest', min_votes: '10', owned: 'hide', from: '2020-01-01', to: '2020-12-31' }
+			{ sort: 'newest', min_votes: '10', from: '2020-01-01', to: '2020-12-31' }
 		]
 	])('%s', (qs, want) =>
 		expect(
-			set(listParams(readState(new URLSearchParams(qs), spec), { limit: 100, cursor: '20.3' }))
+			set(
+				listParams(readState(new URLSearchParams(qs), spec), filters, {
+					limit: 100,
+					cursor: '20.3'
+				})
+			)
 		).toEqual({ ...want, limit: 100, cursor: '20.3' })
 	);
 });
@@ -80,10 +86,54 @@ it.each([
 	['trending', 'window=day&language=ko', { window: 'day', language: 'ko' }]
 ] as const)('%s opened with "%s"', (name, qs, want) => {
 	const { spec } = discoverList(name, filters, both);
-	expect(set(listParams(readState(new URLSearchParams(qs), spec), { limit: 100 }))).toEqual({
+	expect(
+		set(listParams(readState(new URLSearchParams(qs), spec), filters, { limit: 100 }))
+	).toEqual({
 		...want,
-		owned: 'hide',
 		limit: 100
+	});
+});
+
+it.each([
+	[true, '', undefined],
+	[true, 'owned=show', 'show'],
+	[true, 'owned=hide', undefined],
+	[false, '', undefined],
+	[false, 'owned=hide', 'hide'],
+	[false, 'owned=show', undefined]
+])('with hiding set to %s, "%s" asks the server for owned %s', (hides_owned, qs, want) => {
+	const f = { ...filters, hides_owned };
+	for (const spec of [browseSpec(f, both), discoverList('new', f, both).spec])
+		expect(narrowed(readState(new URLSearchParams(qs), spec), f).owned).toBe(want);
+});
+
+describe('genres that only films or only shows have', () => {
+	const f = {
+		...filters,
+		genres: ['Action', 'History', 'Reality'],
+		genre_kinds: { Action: ['movie', 'tv'], History: ['movie'], Reality: ['tv'] }
+	} satisfies DiscoverListFilters;
+	it.each([
+		['', ['Action', 'History', 'Reality']],
+		['filter=movie', ['Action', 'History']],
+		['filter=tv', ['Action', 'Reality']]
+	])('"%s" offers %o', async (qs, want) => {
+		const section = discoverList('popular', f, both);
+		const genres = await section.genres!(readState(new URLSearchParams(qs), section.spec));
+		expect(genres.map((g) => g.name)).toEqual(want);
+	});
+	it.each([
+		['genre=History', 'History'],
+		['genre=History&filter=movie', 'History'],
+		['genre=History&filter=tv', ''],
+		['genre=Unheard&filter=tv', 'Unheard']
+	])('"%s" narrows to "%s"', (qs, want) => {
+		const spec = browseSpec(f, both);
+		const s = readState(new URLSearchParams(qs), spec);
+		expect(s.genre).toBe(want);
+		expect(urlQuery({ ...s, genre: 'History' }, spec).genre).toBe(
+			s.filter === 'tv' ? undefined : 'History'
+		);
 	});
 });
 

@@ -254,6 +254,8 @@ interface Named<Id = number> {
 
 export interface DiscoverListFilters {
 	genres: string[];
+	/** Which of films and shows a genre is for; both when it isn't listed. */
+	genre_kinds?: Record<string, ('movie' | 'tv')[]>;
 	/** A picture for each genre that has one. */
 	genre_art?: Record<string, string>;
 	services: Named[];

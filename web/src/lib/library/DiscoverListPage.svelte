@@ -24,6 +24,7 @@
 
 <LibraryPage
 	title={data.title}
+	headed
 	section={data.section}
 	data={data.list}
 	add={auth.isAdmin ? { label: 'Add to Home', run: () => (adding = true) } : undefined}

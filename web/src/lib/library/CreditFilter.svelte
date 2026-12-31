@@ -36,7 +36,7 @@
 <style>
 	.filters {
 		display: flex;
-		gap: 8px;
+		gap: 8px 26px;
 		flex-wrap: wrap;
 		padding: 16px var(--gutter) 0;
 	}

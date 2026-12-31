@@ -173,8 +173,8 @@
 		flex: none;
 		max-width: 230px;
 		min-height: var(--control-h, 36px);
-		padding: 0 10px 0 14px;
-		border-radius: var(--pill);
+		position: relative;
+		isolation: isolate;
 		color: var(--text-md);
 		font-size: var(--fs-sm);
 		text-align: left;
@@ -189,8 +189,16 @@
 		flex: none;
 		opacity: 0.7;
 	}
-	.choice:hover,
-	.choice[aria-expanded='true'] {
+	/* Drawn past the text, so the text itself lines up with what is above it. */
+	.choice:not(.field)::before {
+		content: '';
+		position: absolute;
+		inset: 0 -10px 0 -12px;
+		z-index: -1;
+		border-radius: var(--pill);
+	}
+	.choice:hover::before,
+	.choice[aria-expanded='true']::before {
 		background: var(--elev1);
 	}
 	.choice.on {

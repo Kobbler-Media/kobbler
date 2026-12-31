@@ -11,6 +11,7 @@ import {
 	type DiscoverListParams,
 	type ListNarrowing
 } from '#lib/api/discover.js';
+import { hasGenre } from '#lib/media/browse.js';
 import { discoverTile, URL_NAMES } from '#lib/media/discover.js';
 import type { PageRequest } from './list/endless.svelte.js';
 import type { Extra, ListSpec, ListState, Option } from './list/query.js';
@@ -164,7 +165,7 @@ function spec(
 	shown: ReadonlySet<string>
 ): ListSpec {
 	const { path, sorts, days, votes } = LISTS[name];
-	return videoSpec(path, sorts, shown, {
+	return videoSpec(path, sorts, filters, shown, {
 		...(name === 'trending' && { window: WINDOW }),
 		days: { label: 'Released', options: days },
 		// Nobody has rated what isn't out.
@@ -187,7 +188,7 @@ const anyList = (f: DiscoverListFilters): Record<string, Extra> => ({
 
 /** The Discover page: one set of filters over all of its rows. */
 export const browseSpec = (f: DiscoverListFilters, shown: ReadonlySet<string>): ListSpec =>
-	videoSpec('/discover', [OWN_ORDER], shown, {
+	videoSpec('/discover', [OWN_ORDER], f, shown, {
 		score: SCORE,
 		...behindMore({ ...narrowing(f), ...anyList(f) })
 	});
@@ -195,6 +196,7 @@ export const browseSpec = (f: DiscoverListFilters, shown: ReadonlySet<string>): 
 function videoSpec(
 	path: ListSpec['path'],
 	sorts: ListSpec['sorts'],
+	filters: DiscoverListFilters,
 	shown: ReadonlySet<string>,
 	extras: Record<string, Extra>
 ): ListSpec {
@@ -207,6 +209,7 @@ function videoSpec(
 		sorts,
 		oneSort: true,
 		genres: true,
+		genreFits: (genre, filter) => hasGenre(filters, genre, shown, filter),
 		searchable: false,
 		extras: Object.fromEntries(
 			Object.entries(extras).filter(([, x]) => !x.only || kinds.some((k) => k.id === x.only))
@@ -259,8 +262,22 @@ export function listTitle(
 	return [...(name === 'popular' ? [] : [LIST_TITLES[name]]), ...what].join(' · ');
 }
 
-export function listParams(s: ListState, page: PageRequest): DiscoverListParams {
-	return { ...rowParams(s), owned: s.extras.owned, cursor: page.cursor, limit: page.limit };
+/** What to ask the server for. Titles you have are its own business until someone says otherwise:
+ *  "show" would also bring back the wanted ones it leaves out. */
+export function narrowed(
+	s: ListState,
+	f: Pick<DiscoverListFilters, 'hides_owned'>
+): DiscoverListParams {
+	const usual = f.hides_owned ? 'hide' : 'show';
+	return { ...rowParams(s), owned: s.extras.owned === usual ? undefined : s.extras.owned };
+}
+
+export function listParams(
+	s: ListState,
+	f: Pick<DiscoverListFilters, 'hides_owned'>,
+	page: PageRequest
+): DiscoverListParams {
+	return { ...narrowed(s, f), cursor: page.cursor, limit: page.limit };
 }
 
 export function discoverList(
@@ -271,7 +288,7 @@ export function discoverList(
 	return {
 		spec: spec(name, filters, shown),
 		fetch: async (s, page) => {
-			const found = await LISTS[name].get(listParams(s, page));
+			const found = await LISTS[name].get(listParams(s, filters, page));
 			return {
 				...found,
 				items: found.items.map((i) => ({ ...i, id: `${i.media_type}:${i.provider_id}` }))
@@ -279,7 +296,10 @@ export function discoverList(
 		},
 		tile: (i) => discoverTile(i),
 		seeks: () => false,
-		genres: async () => filters.genres.map((name) => ({ name })),
+		genres: async (s) =>
+			filters.genres
+				.filter((name) => hasGenre(filters, name, shown, s.filter))
+				.map((name) => ({ name })),
 		badge: 'discover'
 	};
 }

@@ -41,6 +41,8 @@ export interface ListSpec {
 	/** The server can't break ties with a second order. */
 	oneSort?: boolean;
 	genres?: boolean;
+	/** Left out when every genre goes with every filter chip. */
+	genreFits?: (genre: string, filter: string) => boolean;
 	/** False when the server can't look for a name in this list. */
 	searchable?: boolean;
 	/** More choices by URL name; the first option is the default. */
@@ -76,6 +78,10 @@ export const setExtras = (s: ListState, spec: ListSpec): [string, Extra][] =>
 		([k, x]) => usable(x, s.filter, spec) && s.extras[k] !== unset(x)
 	);
 
+/** The genre asked for, unless nothing under this chip has it. */
+const fitting = (genre: string, filter: string, spec: ListSpec) =>
+	spec.genres && (spec.genreFits?.(genre, filter) ?? true) ? genre : '';
+
 export function readState(p: URLSearchParams, spec: ListSpec): ListState {
 	const sort = p.get('sort') ?? '';
 	const filter = oneOf(p.get('filter'), spec.filters);
@@ -83,7 +89,7 @@ export function readState(p: URLSearchParams, spec: ListSpec): ListState {
 		filter,
 		sort:
 			isSort(sort, spec.sorts) && !(spec.oneSort && sort.includes(',')) ? sort : spec.sorts[0].id,
-		genre: spec.genres ? (p.get('genre') ?? '') : '',
+		genre: fitting(p.get('genre') ?? '', filter, spec),
 		q: spec.searchable === false ? '' : (p.get('q')?.trim() ?? ''),
 		extras: Object.fromEntries(
 			Object.entries(spec.extras ?? {}).map(([k, x]) => [
@@ -100,7 +106,7 @@ export function urlQuery(s: ListState, spec: ListSpec): Record<string, string | 
 	return {
 		filter: unless(s.filter, spec.filters[0].id),
 		sort: unless(s.sort, spec.sorts[0].id),
-		genre: s.genre || undefined,
+		genre: fitting(s.genre, s.filter, spec) || undefined,
 		q: s.q || undefined,
 		...Object.fromEntries(setExtras(s, spec).map(([k]) => [k, s.extras[k]]))
 	};
