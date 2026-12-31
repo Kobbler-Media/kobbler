@@ -28,9 +28,11 @@ use kobbler_db::repositories::{
 };
 use kobbler_metadata::discover_art::art_url;
 use kobbler_metadata::video_metadata::MovieDetails;
-use kobbler_search::discover_items::{DISCOVER_PROVIDER, DiscoverSection};
+use kobbler_search::discover_items::{DISCOVER_PROVIDER, DiscoverSection, leave_out_owned};
 use kobbler_search::for_you::ForYouItem;
-use kobbler_search::title_lists::{self, SeeAll};
+use kobbler_search::home_rows::{self, SeeAll};
+
+const SHOWN_PER_ROW: usize = 20;
 
 /// Response for `GET /api/v1/admin/discover`.
 #[derive(Serialize)]
@@ -86,17 +88,46 @@ pub async fn list_discover(State(state): State<AppState>, auth: AuthUser) -> imp
         continue_watching(pool, auth.user_id, auth.is_kids, &movie_ids, &episode_ids).await;
     stremio_continue.retain(|c| auth.sections.has_title(&c.item.item.media_type));
 
-    // Deserialize all sections
+    let config = state.runtime_config.get().await;
+    let mut see_all = HashMap::new();
     let mut sections: Vec<DiscoverSection> = cached
         .into_iter()
         .filter_map(|(_key, value)| serde_json::from_value(value).ok())
+        .filter(|s: &DiscoverSection| s.kids == auth.is_kids)
         .collect();
-    sections.retain_mut(|s| {
-        s.items
-            .retain(|item| auth.sections.has_title(&item.media_type));
-        s.kids == auth.is_kids && !s.items.is_empty()
-    });
+    if !auth.is_kids {
+        let rows = home_rows::layout(pool, &config.discover_streaming_services)
+            .await
+            .unwrap_or_else(|e| {
+                warn!("Failed to read the arrangement of Home: {e}");
+                vec![]
+            });
+        // What is cached may be older than the arrangement, which decides.
+        sections = rows
+            .into_iter()
+            .filter(|row| !row.hidden)
+            .enumerate()
+            .filter_map(|(i, row)| {
+                let at = sections.iter().position(|s| s.section_key == row.id)?;
+                let mut section = sections.swap_remove(at);
+                section.sort_order = i as i32;
+                section.title = row.title;
+                see_all.insert(row.id, row.see_all);
+                Some(section)
+            })
+            .collect();
+    }
     sections.sort_by_key(|s| s.sort_order);
+    for section in &mut sections {
+        section
+            .items
+            .retain(|item| auth.sections.has_title(&item.media_type));
+        if config.discover_hide_owned && !auth.is_kids {
+            leave_out_owned(pool, &mut section.items).await;
+        }
+        section.items.truncate(SHOWN_PER_ROW);
+    }
+    sections.retain(|s| !s.items.is_empty());
 
     // Collect all TMDB IDs across all sections for batch library lookup
     let mut movie_tmdb_ids = Vec::new();
@@ -121,7 +152,7 @@ pub async fn list_discover(State(state): State<AppState>, auth: AuthUser) -> imp
         .into_iter()
         .map(|section| DiscoverSectionWithStatus {
             title: section.title,
-            see_all: title_lists::see_all(&section.section_key),
+            see_all: see_all.remove(&section.section_key),
             section_key: section.section_key,
             sort_order: section.sort_order,
             items: section

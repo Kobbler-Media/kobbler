@@ -1,0 +1,207 @@
+//! How a list is asked for: in a URL, and as kept for a row people made.
+
+use kobbler_core::sections::SectionSet;
+use kobbler_metadata::video_metadata::tmdb::title_lists::{
+    Narrow, ReleaseOrder, ShowStatus, TitleList,
+};
+use serde::{Deserialize, Serialize};
+use time::Date;
+use time::macros::format_description;
+
+use crate::title_lists::{Filter, genre_named};
+
+/// How far back New Releases goes unless asked.
+const NEW_DAYS: i64 = 90;
+/// Further back than film goes, which is how a client asks for all time.
+const MAX_DAYS: i64 = 55_000;
+/// Under this a score means little, and most of what TMDB lists is nothing anyone has heard of.
+const MIN_VOTES: u32 = 10;
+
+/// US film ratings, the ones the library's own ratings are in.
+pub const CERTIFICATES: &[&str] = &["G", "PG", "PG-13", "R", "NC-17"];
+
+/// All text, as a query string has it. Several ids go in one value with commas between.
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
+#[serde(default)]
+pub struct ListParams {
+    #[serde(rename = "type", skip_serializing_if = "Option::is_none")]
+    pub title_type: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub sort: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub days: Option<String>,
+    /// `YYYY-MM-DD`, instead of `days`.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub from: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub to: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub min_score: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub min_votes: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub genre: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub service: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub keywords: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub without_keywords: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub studio: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub network: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub language: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub runtime_min: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub runtime_max: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub certificate: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub status: Option<String>,
+    /// `day` or `week`, for Trending.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub window: Option<String>,
+}
+
+pub fn list_named(name: &str) -> Option<TitleList> {
+    match name {
+        "new" => Some(TitleList::New),
+        "popular" => Some(TitleList::Popular),
+        "trending" => Some(TitleList::Trending),
+        _ => None,
+    }
+}
+
+fn text(value: &Option<String>) -> Option<&str> {
+    value.as_deref().filter(|v| !v.is_empty())
+}
+
+fn number<T: std::str::FromStr>(name: &str, value: &Option<String>) -> Result<Option<T>, String> {
+    text(value)
+        .map(|v| v.parse().map_err(|_| format!("Invalid {name}: {v}")))
+        .transpose()
+}
+
+pub fn ids(name: &str, value: &Option<String>) -> Result<Vec<u32>, String> {
+    text(value)
+        .into_iter()
+        .flat_map(|v| v.split(','))
+        .map(|id| id.parse().map_err(|_| format!("Invalid {name}: {id}")))
+        .collect()
+}
+
+fn date(name: &str, value: &Option<String>) -> Result<Option<Date>, String> {
+    text(value)
+        .map(|v| {
+            Date::parse(v, format_description!("[year]-[month]-[day]"))
+                .map_err(|_| format!("Invalid {name}: {v}"))
+        })
+        .transpose()
+}
+
+impl ListParams {
+    pub fn filter(
+        &self,
+        list: TitleList,
+        region: String,
+        sections: SectionSet,
+    ) -> Result<Filter, String> {
+        let (movies, shows) = match text(&self.title_type) {
+            None => (true, true),
+            Some("movie") => (true, false),
+            Some("tv") => (false, true),
+            Some(other) => return Err(format!("Invalid type: {other}")),
+        };
+        let order = match (text(&self.sort), list) {
+            (Some(_), TitleList::Trending) => return Err("Trending can't be sorted".into()),
+            (Some("newest"), _) | (None, TitleList::New) => ReleaseOrder::Newest,
+            (Some("rating"), _) => ReleaseOrder::Rating,
+            (Some("popular") | None, _) => ReleaseOrder::Popular,
+            (Some(other), _) => return Err(format!("Invalid sort: {other}")),
+        };
+        // What is popular or trending stands on that, votes or not; any other order needs them.
+        let min_votes = match list {
+            TitleList::New => MIN_VOTES,
+            _ if order != ReleaseOrder::Popular => MIN_VOTES,
+            _ => 0,
+        };
+        let genre = text(&self.genre)
+            .map(|name| genre_named(name).ok_or(format!("Unknown genre: {name}")))
+            .transpose()?;
+        let narrow = Narrow {
+            services: ids("service", &self.service)?,
+            keywords: ids("keywords", &self.keywords)?,
+            without_keywords: ids("without_keywords", &self.without_keywords)?,
+            language: text(&self.language)
+                .map(|code| {
+                    let known = code.len() == 2 && code.bytes().all(|b| b.is_ascii_lowercase());
+                    known
+                        .then(|| code.to_string())
+                        .ok_or(format!("Invalid language: {code}"))
+                })
+                .transpose()?,
+            runtime_min: number("runtime_min", &self.runtime_min)?,
+            runtime_max: number("runtime_max", &self.runtime_max)?,
+            studio: number("studio", &self.studio)?,
+            certificate: text(&self.certificate)
+                .map(|c| {
+                    CERTIFICATES
+                        .contains(&c)
+                        .then(|| c.to_string())
+                        .ok_or(format!("Invalid certificate: {c}"))
+                })
+                .transpose()?,
+            network: number("network", &self.network)?,
+            status: match text(&self.status) {
+                None => None,
+                Some("returning") => Some(ShowStatus::Returning),
+                Some("ended") => Some(ShowStatus::Ended),
+                Some("cancelled") => Some(ShowStatus::Cancelled),
+                Some(other) => return Err(format!("Invalid status: {other}")),
+            },
+            today: match (text(&self.window), list) {
+                (None | Some("week"), _) => false,
+                (Some("day"), TitleList::Trending) => true,
+                (Some(other), _) => return Err(format!("Invalid window: {other}")),
+            },
+        };
+        if list == TitleList::Trending
+            && (!narrow.services.is_empty()
+                || !narrow.keywords.is_empty()
+                || !narrow.without_keywords.is_empty()
+                || narrow.runtime_min.is_some()
+                || narrow.runtime_max.is_some()
+                || narrow.studio.is_some()
+                || narrow.certificate.is_some()
+                || narrow.network.is_some()
+                || narrow.status.is_some())
+        {
+            return Err(
+                "Trending can only be narrowed by genre, date, score, votes and language".into(),
+            );
+        }
+        // What only films or only shows have leaves the other out.
+        let films_only = narrow.studio.is_some() || narrow.certificate.is_some();
+        let shows_only = narrow.network.is_some() || narrow.status.is_some();
+        let days = number::<i64>("days", &self.days)?
+            .or((list == TitleList::New).then_some(NEW_DAYS))
+            .map(|days| days.clamp(1, MAX_DAYS));
+        Ok(Filter {
+            list,
+            movies: movies && !shows_only && sections.has_title("movie"),
+            shows: shows && !films_only && sections.has_title("tv"),
+            region,
+            days,
+            from: date("from", &self.from)?,
+            to: date("to", &self.to)?,
+            order,
+            min_votes: number("min_votes", &self.min_votes)?.unwrap_or(min_votes),
+            min_score: number("min_score", &self.min_score)?,
+            genre,
+            narrow,
+        })
+    }
+}

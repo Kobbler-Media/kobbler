@@ -206,6 +206,8 @@ pub struct RuntimeConfig {
     pub discover_region: String,
     /// Streaming services to include in discover recommendations
     pub discover_streaming_services: Vec<DiscoverStreamingService>,
+    /// Leave titles there is a file of out of the discover rows and lists
+    pub discover_hide_owned: bool,
     /// Google Cast receiver application ID (from Cast Developer Console)
     pub cast_receiver_app_id: Option<String>,
 }
@@ -288,6 +290,7 @@ impl Default for RuntimeConfig {
             mkv_cue_trim_enabled: true,
             discover_region: "US".to_string(),
             discover_streaming_services: vec![],
+            discover_hide_owned: true,
             cast_receiver_app_id: None,
         }
     }
@@ -374,6 +377,7 @@ pub struct RuntimeConfigUpdate {
     pub mkv_cue_trim_enabled: Option<bool>,
     pub discover_region: Option<String>,
     pub discover_streaming_services: Option<Vec<DiscoverStreamingService>>,
+    pub discover_hide_owned: Option<bool>,
     pub cast_receiver_app_id: Option<String>,
 }
 
@@ -939,6 +943,9 @@ impl RuntimeConfigManager {
         }
         if let Some(v) = updates.discover_streaming_services {
             config.discover_streaming_services = v;
+        }
+        if let Some(v) = updates.discover_hide_owned {
+            config.discover_hide_owned = v;
         }
         if let Some(v) = updates.cast_receiver_app_id {
             config.cast_receiver_app_id = if v.is_empty() { None } else { Some(v) };

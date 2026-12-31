@@ -241,6 +241,17 @@
 								"country",
 								"where you live"
 							]
+						},
+						{
+							"key": "discover_hide_owned",
+							"label": "Hide titles you have",
+							"help": "Leaves films and shows with a file on disk out of the discover rows. Lists can still show them.",
+							"kind": "toggle",
+							"aliases": [
+								"hide available",
+								"already in library",
+								"owned"
+							]
 						}
 					]
 				},

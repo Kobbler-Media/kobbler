@@ -12,6 +12,7 @@ doctest = false
 [dependencies]
 axum.workspace = true
 base64.workspace = true
+futures.workspace = true
 infer.workspace = true
 kobbler-acquire.workspace = true
 kobbler-app.workspace = true

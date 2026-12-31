@@ -5,13 +5,13 @@ use kobbler_db::repositories::metadata_cache;
 use kobbler_metadata::video_metadata::VideoProviderError;
 use kobbler_metadata::video_metadata::tmdb::TmdbProvider;
 use kobbler_metadata::video_metadata::tmdb::title_lists::{
-    LAST_PAGE, ListedTitle, PAGE_SIZE, ReleaseOrder, TitleList, TitleQuery,
+    LAST_PAGE, ListedTitle, Narrow, PAGE_SIZE, ReleaseOrder, TitleList, TitleQuery,
 };
 use serde::{Deserialize, Serialize};
 use serde_json::json;
 use sqlx::PgPool;
 use std::cmp::Ordering;
-use time::{Duration, OffsetDateTime};
+use time::{Date, Duration, OffsetDateTime};
 use tracing::warn;
 
 use crate::discover_items::{DiscoverItem, movie_to_discover_item, tv_to_discover_item};
@@ -29,7 +29,8 @@ const RECENT: Duration = Duration::days(365);
 /// is hardly trending.
 const TRENDING_PAGES: usize = 10;
 
-const ROW_LEN: usize = 20;
+/// Kept for a row: more than it shows, so that leaving out what someone has still fills it.
+pub const ROW_LEN: usize = 60;
 const ROW_DAYS: i64 = 90;
 /// Far more people rate films than shows on TMDB, so one bar for both leaves hardly any shows.
 const ROW_MOVIE_VOTES: u32 = 50;
@@ -71,46 +72,20 @@ pub fn genre_named(name: &str) -> Option<&'static Genre> {
     GENRES.iter().find(|g| g.name == name)
 }
 
-/// The list a row on Home is the start of, and what narrows it to that row.
-#[derive(Debug, Serialize, PartialEq, Eq)]
-pub struct SeeAll {
-    list: &'static str,
-    #[serde(rename = "type", skip_serializing_if = "Option::is_none")]
-    title_type: Option<&'static str>,
-    #[serde(skip_serializing_if = "Option::is_none")]
-    service: Option<i32>,
-}
-
-pub fn see_all(section_key: &str) -> Option<SeeAll> {
-    let (list, title_type, service) = match section_key {
-        NEW_RELEASES => ("new", None, None),
-        "trending_movies" => ("trending", Some("movie"), None),
-        "trending_tv" => ("trending", Some("tv"), None),
-        "popular_movies" => ("popular", Some("movie"), None),
-        "popular_tv" => ("popular", Some("tv"), None),
-        key => {
-            let service = key.strip_prefix("service_")?.parse().ok()?;
-            ("popular", None, Some(service))
-        }
-    };
-    Some(SeeAll {
-        list,
-        title_type,
-        service,
-    })
-}
-
 pub struct Filter {
     pub list: TitleList,
     pub movies: bool,
     pub shows: bool,
     pub region: String,
     pub days: Option<i64>,
+    /// Set, these stand in for `days`.
+    pub from: Option<Date>,
+    pub to: Option<Date>,
     pub order: ReleaseOrder,
     pub min_votes: u32,
     pub min_score: Option<f64>,
     pub genre: Option<&'static Genre>,
-    pub service_id: Option<i32>,
+    pub narrow: Narrow,
 }
 
 /// How far each list has been read; `None` once it has run out.
@@ -138,18 +113,19 @@ impl Cursor {
         })
     }
 
-    fn encode(self) -> Option<String> {
-        if self.movies.is_none() && self.shows.is_none() {
-            return None;
-        }
+    fn unless_over(self) -> Option<Self> {
+        (self.movies.is_some() || self.shows.is_some()).then_some(self)
+    }
+
+    pub fn encode(self) -> String {
         let part = |offset: Option<usize>| offset.map_or("-".to_string(), |n| n.to_string());
-        Some(format!("{}.{}", part(self.movies), part(self.shows)))
+        format!("{}.{}", part(self.movies), part(self.shows))
     }
 }
 
 pub struct Releases {
     pub items: Vec<DiscoverItem>,
-    pub next_cursor: Option<String>,
+    pub next: Option<Cursor>,
 }
 
 pub async fn list(
@@ -159,17 +135,23 @@ pub async fn list(
     from: Cursor,
     limit: usize,
 ) -> Result<Releases, VideoProviderError> {
-    let until = OffsetDateTime::now_utc().date();
+    let today = OffsetDateTime::now_utc().date();
+    let since = match (filter.from, filter.to) {
+        (None, None) => filter.days.map(|days| today - Duration::days(days)),
+        (from, _) => from,
+    };
+    // Newest first would otherwise open on titles announced for years from now.
+    let dated = since.is_some() || filter.order == ReleaseOrder::Newest;
     let query = TitleQuery {
         list: filter.list,
         region: filter.region.clone(),
-        since: filter.days.map(|days| until - Duration::days(days)),
-        until,
+        since,
+        until: filter.to.or(dated.then_some(today)),
         order: filter.order,
         min_votes: filter.min_votes,
         min_score: filter.min_score,
         genre_id: None,
-        service_id: filter.service_id,
+        narrow: filter.narrow.clone(),
     };
     // A genre only one of the two has leaves the other list out.
     let in_genre = |id: fn(&Genre) -> Option<u32>| match filter.genre {
@@ -203,14 +185,17 @@ pub async fn list(
     };
     Ok(Releases {
         items,
-        next_cursor: cursor.encode(),
+        next: cursor.unless_over(),
     })
 }
 
 /// Splits a long newest-first list so that its first year leaves out reissues as a short one does.
 /// Other orders can't be read in stretches.
 fn recent_first(query: TitleQuery) -> Vec<TitleQuery> {
-    let recent = query.until - RECENT;
+    let Some(until) = query.until else {
+        return vec![query];
+    };
+    let recent = until - RECENT;
     if query.list != TitleList::New
         || query.order != ReleaseOrder::Newest
         || query.since.is_some_and(|since| since >= recent)
@@ -218,7 +203,7 @@ fn recent_first(query: TitleQuery) -> Vec<TitleQuery> {
         return vec![query];
     }
     let older = TitleQuery {
-        until: recent - Duration::days(1),
+        until: Some(recent - Duration::days(1)),
         ..query.clone()
     };
     vec![
@@ -241,12 +226,12 @@ pub async fn row(
         list: TitleList::New,
         region: region.to_string(),
         since: Some(until - Duration::days(ROW_DAYS)),
-        until,
+        until: Some(until),
         order: ReleaseOrder::Newest,
         min_votes,
         min_score: None,
         genre_id: None,
-        service_id: None,
+        narrow: Narrow::default(),
     };
     let source = Source { pool, tmdb };
     let (movies, shows) = ([query(ROW_MOVIE_VOTES)], [query(ROW_TV_VOTES)]);
@@ -310,9 +295,9 @@ impl Stretch {
         let q = &self.query;
         let in_window = || {
             let date = title.item.release_date.as_deref().unwrap_or_default();
-            q.since.is_none_or(|since| {
-                since.to_string().as_str() <= date && date <= q.until.to_string().as_str()
-            })
+            q.since.is_none_or(|since| *since.to_string() <= *date)
+                && q.until
+                    .is_none_or(|until| !date.is_empty() && *date <= *until.to_string())
         };
         match q.list {
             TitleList::New => in_window(),
@@ -320,6 +305,7 @@ impl Stretch {
             TitleList::Trending => {
                 in_window()
                     && q.genre_id.is_none_or(|id| title.genre_ids.contains(&id))
+                    && (q.narrow.language.is_none() || q.narrow.language == title.language)
                     && q.min_score
                         .is_none_or(|min| title.item.rating.unwrap_or_default() >= min)
                     && title.item.rating_count.unwrap_or_default() as u32 >= q.min_votes
@@ -424,6 +410,7 @@ struct CachedPage {
 struct CachedTitle {
     item: DiscoverItem,
     genre_ids: Vec<u32>,
+    language: Option<String>,
 }
 
 struct Source<'a> {
@@ -481,6 +468,7 @@ fn cached<T>(
                     ..to_item(listed.title)
                 },
                 genre_ids: listed.genre_ids,
+                language: listed.language,
             })
             .collect(),
     }

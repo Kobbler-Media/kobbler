@@ -540,20 +540,36 @@ async fn trending_stops_after_ten_pages() {
 #[tokio::test]
 async fn each_home_row_says_which_list_it_is_the_start_of() {
     let server = TestServer::start_api_only().await;
+    server
+        .admin_client()
+        .patch_json(
+            "/api/v1/admin/config",
+            &json!({ "discover_streaming_services": [{ "id": 8, "name": "Netflix" }] }),
+        )
+        .await
+        .assert_ok();
     let rows = [
-        ("new_releases", json!({ "list": "new" })),
-        ("trending_tv", json!({ "list": "trending", "type": "tv" })),
-        ("popular_tv", json!({ "list": "popular", "type": "tv" })),
+        ("new_releases", json!({ "list": "new", "params": {} })),
+        (
+            "trending_tv",
+            json!({ "list": "trending", "params": { "type": "tv" } }),
+        ),
+        (
+            "popular_tv",
+            json!({ "list": "popular", "params": { "type": "tv" } }),
+        ),
         (
             "trending_movies",
-            json!({ "list": "trending", "type": "movie" }),
+            json!({ "list": "trending", "params": { "type": "movie" } }),
         ),
         (
             "popular_movies",
-            json!({ "list": "popular", "type": "movie" }),
+            json!({ "list": "popular", "params": { "type": "movie" } }),
         ),
-        ("service_8", json!({ "list": "popular", "service": 8 })),
-        ("something_else", Value::Null),
+        (
+            "service_8",
+            json!({ "list": "popular", "params": { "service": "8" } }),
+        ),
     ];
     for (i, (key, _)) in rows.iter().enumerate() {
         kobbler_db::repositories::metadata_cache::set(
@@ -579,5 +595,236 @@ async fn each_home_row_says_which_list_it_is_the_start_of() {
     for (section, (key, want)) in sections.iter().zip(rows) {
         assert_eq!(section["section_key"], key);
         assert_eq!(section["see_all"], want, "{key}");
+    }
+}
+
+#[tokio::test]
+async fn every_filter_reaches_the_lists_that_have_it() {
+    let (server, tmdb) = server_with_tmdb().await;
+    Mock::given(method("GET"))
+        .respond_with(ResponseTemplate::new(200).set_body_json(json!({ "results": [] })))
+        .mount(&tmdb)
+        .await;
+    let client = server.admin_client();
+    let both = &["/discover/movie", "/discover/tv"][..];
+    let (films, shows) = (&["/discover/movie"][..], &["/discover/tv"][..]);
+    for (query, lists, key, want) in [
+        ("keywords=9715,4565", both, "with_keywords", "9715|4565"),
+        (
+            "without_keywords=210024",
+            both,
+            "without_keywords",
+            "210024",
+        ),
+        ("service=8,9", both, "with_watch_providers", "8|9"),
+        ("language=ko", both, "with_original_language", "ko"),
+        ("runtime_min=80", both, "with_runtime.gte", "80"),
+        ("runtime_max=120", both, "with_runtime.lte", "120"),
+        ("studio=41077", films, "with_companies", "41077"),
+        ("certificate=PG-13", films, "certification", "PG-13"),
+        ("network=49", shows, "with_networks", "49"),
+        ("status=ended", shows, "with_status", "3"),
+        (
+            "type=movie&from=1990-01-01&to=1999-12-31",
+            films,
+            "primary_release_date.lte",
+            "1999-12-31",
+        ),
+        (
+            "type=tv&from=1990-01-01",
+            shows,
+            "first_air_date.gte",
+            "1990-01-01",
+        ),
+    ] {
+        tmdb.reset().await;
+        Mock::given(method("GET"))
+            .respond_with(ResponseTemplate::new(200).set_body_json(json!({ "results": [] })))
+            .mount(&tmdb)
+            .await;
+        list_at(&client, POPULAR, query).await;
+        let mut asked = asked(&tmdb).await;
+        asked.sort_by(|a, b| a.0.cmp(&b.0));
+        assert_eq!(
+            asked.iter().map(|(p, _)| p.as_str()).collect::<Vec<_>>(),
+            lists,
+            "{query}"
+        );
+        for (_, q) in &asked {
+            assert_eq!(q[key], want, "{query}");
+        }
+    }
+    for bad in [
+        "keywords=heist",
+        "status=paused",
+        "from=yesterday",
+        "language=korean",
+        "certificate=PG%2613",
+        "service=x",
+        "owned=maybe",
+    ] {
+        client
+            .get(&format!("{POPULAR}?{bad}"))
+            .await
+            .assert_status(StatusCode::BAD_REQUEST);
+    }
+    for bad in ["keywords=1", "studio=1", "runtime_max=90"] {
+        client
+            .get(&format!("{TRENDING}?{bad}"))
+            .await
+            .assert_status(StatusCode::BAD_REQUEST);
+    }
+}
+
+#[tokio::test]
+async fn trending_can_be_todays_and_in_one_language() {
+    let (server, tmdb) = server_with_tmdb().await;
+    let spoken = |mut title: Value, language: &str| {
+        title["original_language"] = json!(language);
+        title
+    };
+    Mock::given(path("/trending/movie/day"))
+        .respond_with(ResponseTemplate::new(200).set_body_json(json!({
+            "total_pages": 1,
+            "results": [spoken(movie(1, 1, 7.0), "en"), spoken(movie(2, 1, 7.0), "fr")]
+        })))
+        .mount(&tmdb)
+        .await;
+    let body = list_at(
+        &server.admin_client(),
+        TRENDING,
+        "type=movie&window=day&language=fr",
+    )
+    .await;
+    assert_eq!(titles(&body), ["Movie 2"]);
+}
+
+async fn own(server: &TestServer, kind: &str, tmdb_id: &str, with_file: bool) {
+    let id = Uuid::now_v7();
+    let ids = json!({ "tmdb_id": tmdb_id });
+    if kind == "movie" {
+        sqlx::query("INSERT INTO movies (id, title, identifiers) VALUES ($1, 'Owned', $2)")
+            .bind(id)
+            .bind(&ids)
+            .execute(&server.pool)
+            .await
+            .unwrap();
+        if with_file {
+            sqlx::query("INSERT INTO movie_files (id, movie_id, file_path, format) VALUES (gen_random_uuid(), $1, $2, 'mkv')")
+                .bind(id)
+                .bind(format!("/m/{id}.mkv"))
+                .execute(&server.pool)
+                .await
+                .unwrap();
+        }
+        return;
+    }
+    sqlx::query("INSERT INTO tv_shows (id, title, identifiers) VALUES ($1, 'Owned', $2)")
+        .bind(id)
+        .bind(&ids)
+        .execute(&server.pool)
+        .await
+        .unwrap();
+}
+
+#[tokio::test]
+async fn titles_on_disk_are_left_out_unless_asked_for() {
+    let (server, tmdb) = server_with_tmdb().await;
+    for (media, results) in [
+        (
+            "movie",
+            (1..=6).map(|i| movie(i, i, 7.0)).collect::<Vec<_>>(),
+        ),
+        ("tv", vec![show(9, 1, 7.0)]),
+    ] {
+        Mock::given(path(format!("/discover/{media}")))
+            .respond_with(ResponseTemplate::new(200).set_body_json(json!({
+                "total_pages": 1, "results": results
+            })))
+            .mount(&tmdb)
+            .await;
+    }
+    own(&server, "movie", "1", true).await;
+    own(&server, "movie", "2", true).await;
+    own(&server, "movie", "3", false).await;
+    own(&server, "tv", "9", false).await;
+    let client = server.admin_client();
+
+    let body = list_at(&client, POPULAR, "limit=3").await;
+    assert_eq!(
+        titles(&body),
+        ["Show 9", "Movie 3", "Movie 4"],
+        "a page is full all the same"
+    );
+    let rest = list_at(
+        &client,
+        POPULAR,
+        &format!("limit=3&cursor={}", body["next_cursor"].as_str().unwrap()),
+    )
+    .await;
+    assert_eq!(titles(&rest), ["Movie 5", "Movie 6"]);
+
+    let all = list_at(&client, POPULAR, "owned=show").await;
+    assert_eq!(all["items"].as_array().unwrap().len(), 7);
+
+    client
+        .patch_json(
+            "/api/v1/admin/config",
+            &json!({ "discover_hide_owned": false }),
+        )
+        .await
+        .assert_ok();
+    assert_eq!(
+        list_at(&client, POPULAR, "").await["items"]
+            .as_array()
+            .unwrap()
+            .len(),
+        7
+    );
+    assert_eq!(
+        list_at(&client, POPULAR, "owned=hide").await["items"]
+            .as_array()
+            .unwrap()
+            .len(),
+        5
+    );
+}
+
+#[tokio::test]
+async fn keywords_and_studios_are_found_by_name_and_named_by_id() {
+    let (server, tmdb) = server_with_tmdb().await;
+    for (at, body) in [
+        (
+            "/search/keyword",
+            json!({ "results": [{ "id": 10051, "name": "heist" }] }),
+        ),
+        (
+            "/search/company",
+            json!({ "results": [{ "id": 41077, "name": "A24" }] }),
+        ),
+        ("/keyword/10051", json!({ "id": 10051, "name": "heist" })),
+        ("/company/41077", json!({ "id": 41077, "name": "A24" })),
+    ] {
+        Mock::given(path(at))
+            .respond_with(ResponseTemplate::new(200).set_body_json(body))
+            .mount(&tmdb)
+            .await;
+    }
+    let client = server.admin_client();
+    for (at, want) in [
+        ("keywords?q=hei", json!([{ "id": 10051, "name": "heist" }])),
+        ("studios?q=a2", json!([{ "id": 41077, "name": "A24" }])),
+        (
+            "keywords?ids=10051",
+            json!([{ "id": 10051, "name": "heist" }]),
+        ),
+        ("studios?ids=41077", json!([{ "id": 41077, "name": "A24" }])),
+        ("keywords", json!([])),
+    ] {
+        let body: Value = client
+            .get(&format!("/api/v1/admin/discover/{at}"))
+            .await
+            .json();
+        assert_eq!(body, want, "{at}");
     }
 }

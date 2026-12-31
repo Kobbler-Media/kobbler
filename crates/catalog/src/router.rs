@@ -3,8 +3,8 @@
 
 use crate::{
     calendar, credits_import, dashboard, discover, discover_lists, discover_person,
-    discover_watchlist, downloads, identify, library, media_root_disk, media_root_sorting,
-    media_roots, metadata, movies, people,
+    discover_watchlist, downloads, home_rows, identify, library, media_root_disk,
+    media_root_sorting, media_roots, metadata, movies, people,
     show_list::{self, Sport, Tv},
     sports, stream_keep, title_extras, tv, up_next, up_next_upcoming, video_metadata, wanted,
     watchlist,
@@ -76,6 +76,18 @@ pub fn router() -> Router<AppState> {
         .route(
             "/api/v1/admin/discover/trending",
             get(discover_lists::trending),
+        )
+        .route(
+            "/api/v1/admin/discover/keywords",
+            get(discover_lists::keywords),
+        )
+        .route(
+            "/api/v1/admin/discover/studios",
+            get(discover_lists::studios),
+        )
+        .route(
+            "/api/v1/admin/discover/rows",
+            get(home_rows::get).put(home_rows::put),
         )
         .route(
             "/api/v1/admin/discover/new/filters",

@@ -361,32 +361,6 @@ impl TmdbProvider {
     // Discover: trending / popular (not on the trait — TMDB-specific)
     // ========================================================================
 
-    pub async fn trending_movies(&self) -> Result<Vec<MovieResult>, VideoProviderError> {
-        self.movie_list(&format!(
-            "{}/trending/movie/week?language=en-US",
-            self.base_url
-        ))
-        .await
-    }
-
-    pub async fn trending_tv(&self) -> Result<Vec<TvShowResult>, VideoProviderError> {
-        self.tv_list(&format!(
-            "{}/trending/tv/week?language=en-US",
-            self.base_url
-        ))
-        .await
-    }
-
-    pub async fn popular_movies(&self) -> Result<Vec<MovieResult>, VideoProviderError> {
-        self.movie_list(&format!("{}/movie/popular?language=en-US", self.base_url))
-            .await
-    }
-
-    pub async fn popular_tv(&self) -> Result<Vec<TvShowResult>, VideoProviderError> {
-        self.tv_list(&format!("{}/tv/popular?language=en-US", self.base_url))
-            .await
-    }
-
     /// One page of `/discover/{media}` in English, most popular first, optionally narrowed to
     /// titles whose original language is one of `original_languages` (`|`-separated).
     pub async fn discover_titles(
@@ -1501,6 +1475,7 @@ struct TmdbMovieSearchItem {
     release_date: Option<String>,
     #[serde(default)]
     genre_ids: Vec<u32>,
+    original_language: Option<String>,
     poster_path: Option<String>,
     backdrop_path: Option<String>,
     vote_average: Option<f64>,
@@ -1524,6 +1499,7 @@ struct TmdbTvSearchItem {
     first_air_date: Option<String>,
     #[serde(default)]
     genre_ids: Vec<u32>,
+    original_language: Option<String>,
     poster_path: Option<String>,
     backdrop_path: Option<String>,
     vote_average: Option<f64>,

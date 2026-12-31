@@ -117,6 +117,7 @@ mod hardcover_reconcile_test;
 mod hardcover_sync_test;
 mod hardcover_titles_sync_test;
 mod hdr_playback_test;
+mod home_rows_test;
 mod identify_search_test;
 mod image_cache_test;
 mod images_test;

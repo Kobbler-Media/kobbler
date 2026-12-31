@@ -7,47 +7,33 @@ use axum::response::{IntoResponse, Response};
 use kobbler_app::request_auth::AuthUser;
 use kobbler_app::state::AppState;
 use kobbler_metadata::video_metadata::tmdb::TmdbProvider;
-use kobbler_metadata::video_metadata::tmdb::title_lists::{ReleaseOrder, TitleList};
-use kobbler_search::discover_items::attach_status;
-use kobbler_search::title_lists::{self, Cursor, Filter, GENRES, genre_named};
+use kobbler_metadata::video_metadata::tmdb::title_lists::{NamedKind, TitleList};
+use kobbler_search::browse_choices::{LANGUAGES, NETWORKS, STUDIOS};
+use kobbler_search::discover_items::{attach_status, leave_out_owned};
+use kobbler_search::list_params::{self, CERTIFICATES, ListParams};
+use kobbler_search::title_lists::{self, Cursor, GENRES};
 use serde::Deserialize;
 use serde_json::json;
 
 const DEFAULT_LIMIT: usize = 40;
 const MAX_LIMIT: usize = 60;
-const NEW_DAYS: i64 = 90;
-/// Further back than film goes, which is how a client asks for all time.
-const MAX_DAYS: i64 = 55_000;
-/// Under this a score means little, and most of what TMDB lists is nothing anyone has heard of.
-const MIN_VOTES: u32 = 10;
+/// Rounds of reading on to fill a page that lost titles someone has. A list they have nearly all
+/// of comes back short instead, with a cursor.
+const FILL_ROUNDS: usize = 5;
+
+#[derive(Deserialize)]
+pub struct PageQuery {
+    cursor: Option<String>,
+    limit: Option<usize>,
+    /// What to do with titles there is a file of; the server's setting unless given.
+    owned: Option<Owned>,
+}
 
 #[derive(Deserialize, Clone, Copy, PartialEq)]
 #[serde(rename_all = "lowercase")]
-enum TitleType {
-    Movie,
-    Tv,
-}
-
-#[derive(Deserialize, Clone, Copy)]
-#[serde(rename_all = "lowercase")]
-enum Sort {
-    Newest,
-    Popular,
-    Rating,
-}
-
-#[derive(Deserialize)]
-pub struct ListQuery {
-    #[serde(rename = "type")]
-    title_type: Option<TitleType>,
-    sort: Option<Sort>,
-    days: Option<i64>,
-    min_score: Option<f64>,
-    min_votes: Option<u32>,
-    genre: Option<String>,
-    service: Option<i32>,
-    cursor: Option<String>,
-    limit: Option<usize>,
+enum Owned {
+    Show,
+    Hide,
 }
 
 fn refuse(status: StatusCode, message: impl Into<String>) -> Response {
@@ -62,94 +48,146 @@ fn not_for_kids() -> Response {
 }
 
 /// GET /api/v1/admin/discover/new
-pub async fn new(state: State<AppState>, auth: AuthUser, q: Query<ListQuery>) -> Response {
-    list(TitleList::New, state, auth, q).await
+pub async fn new(
+    state: State<AppState>,
+    auth: AuthUser,
+    params: Query<ListParams>,
+    page: Query<PageQuery>,
+) -> Response {
+    list(TitleList::New, state, auth, params, page).await
 }
 
 /// GET /api/v1/admin/discover/popular
-pub async fn popular(state: State<AppState>, auth: AuthUser, q: Query<ListQuery>) -> Response {
-    list(TitleList::Popular, state, auth, q).await
+pub async fn popular(
+    state: State<AppState>,
+    auth: AuthUser,
+    params: Query<ListParams>,
+    page: Query<PageQuery>,
+) -> Response {
+    list(TitleList::Popular, state, auth, params, page).await
 }
 
 /// GET /api/v1/admin/discover/trending
-pub async fn trending(state: State<AppState>, auth: AuthUser, q: Query<ListQuery>) -> Response {
-    list(TitleList::Trending, state, auth, q).await
+pub async fn trending(
+    state: State<AppState>,
+    auth: AuthUser,
+    params: Query<ListParams>,
+    page: Query<PageQuery>,
+) -> Response {
+    list(TitleList::Trending, state, auth, params, page).await
 }
 
 async fn list(
     list: TitleList,
     State(state): State<AppState>,
     auth: AuthUser,
-    Query(q): Query<ListQuery>,
+    Query(params): Query<ListParams>,
+    Query(page): Query<PageQuery>,
 ) -> Response {
     if auth.is_kids {
         return not_for_kids();
     }
-    if list == TitleList::Trending && (q.sort.is_some() || q.service.is_some()) {
-        return refuse(
-            StatusCode::BAD_REQUEST,
-            "Trending can't be sorted or narrowed to a service",
-        );
-    }
-    let genre = match q.genre.as_deref().filter(|g| !g.is_empty()) {
-        None => None,
-        Some(name) => match genre_named(name) {
-            Some(genre) => Some(genre),
-            None => return refuse(StatusCode::BAD_REQUEST, format!("Unknown genre: {name}")),
-        },
+    let config = state.runtime_config.get().await;
+    let filter = match params.filter(list, config.discover_region, auth.sections) {
+        Ok(filter) => filter,
+        Err(message) => return refuse(StatusCode::BAD_REQUEST, message),
     };
-    let from = match q.cursor.as_deref().filter(|c| !c.is_empty()) {
+    let mut from = match page.cursor.as_deref().filter(|c| !c.is_empty()) {
         None => Cursor::START,
         Some(cursor) => match Cursor::parse(cursor) {
             Some(cursor) => cursor,
             None => return refuse(StatusCode::BAD_REQUEST, "Invalid cursor"),
         },
     };
-    let tmdb = match TmdbProvider::configured(&state.pool).await {
-        Ok(Some(tmdb)) => tmdb,
-        Ok(None) => return refuse(StatusCode::SERVICE_UNAVAILABLE, "TMDB is not set up"),
-        Err(e) => {
-            return refuse(
-                StatusCode::INTERNAL_SERVER_ERROR,
-                format!("Failed to read the TMDB settings: {e}"),
-            );
-        }
+    let tmdb = match tmdb(&state).await {
+        Ok(tmdb) => tmdb,
+        Err(refused) => return refused,
     };
+    let hide_owned = page
+        .owned
+        .map_or(config.discover_hide_owned, |owned| owned == Owned::Hide);
+    let limit = page.limit.unwrap_or(DEFAULT_LIMIT).clamp(1, MAX_LIMIT);
 
-    let wants = |t: TitleType| q.title_type.is_none_or(|asked| asked == t);
-    let order = match (q.sort, list) {
-        (Some(Sort::Newest), _) | (None, TitleList::New) => ReleaseOrder::Newest,
-        (Some(Sort::Rating), _) => ReleaseOrder::Rating,
-        (Some(Sort::Popular), _) | (None, _) => ReleaseOrder::Popular,
+    let mut items = Vec::with_capacity(limit);
+    let mut next = None;
+    for _ in 0..FILL_ROUNDS {
+        let room = limit - items.len();
+        let mut found = match title_lists::list(&state.pool, &tmdb, &filter, from, room).await {
+            Ok(found) => found,
+            Err(e) => return refuse(StatusCode::BAD_GATEWAY, format!("TMDB error: {e}")),
+        };
+        if hide_owned {
+            leave_out_owned(&state.pool, &mut found.items).await;
+        }
+        items.extend(found.items);
+        next = found.next;
+        match next {
+            Some(cursor) if items.len() < limit => from = cursor,
+            _ => break,
+        }
+    }
+    Json(json!({
+        "items": attach_status(&state.pool, items).await,
+        "next_cursor": next.map(Cursor::encode),
+    }))
+    .into_response()
+}
+
+async fn tmdb(state: &AppState) -> Result<TmdbProvider, Response> {
+    match TmdbProvider::configured(&state.pool).await {
+        Ok(Some(tmdb)) => Ok(tmdb),
+        Ok(None) => Err(refuse(
+            StatusCode::SERVICE_UNAVAILABLE,
+            "TMDB is not set up",
+        )),
+        Err(e) => Err(refuse(
+            StatusCode::INTERNAL_SERVER_ERROR,
+            format!("Failed to read the TMDB settings: {e}"),
+        )),
+    }
+}
+
+#[derive(Deserialize)]
+pub struct NamedQuery {
+    q: Option<String>,
+    /// Comma separated, to name what a link was narrowed by.
+    ids: Option<String>,
+}
+
+/// GET /api/v1/admin/discover/keywords
+pub async fn keywords(state: State<AppState>, _auth: AuthUser, q: Query<NamedQuery>) -> Response {
+    named(NamedKind::Keyword, state, q).await
+}
+
+/// GET /api/v1/admin/discover/studios
+pub async fn studios(state: State<AppState>, _auth: AuthUser, q: Query<NamedQuery>) -> Response {
+    named(NamedKind::Studio, state, q).await
+}
+
+async fn named(
+    kind: NamedKind,
+    State(state): State<AppState>,
+    Query(q): Query<NamedQuery>,
+) -> Response {
+    let ids = match list_params::ids("ids", &q.ids) {
+        Ok(ids) => ids,
+        Err(message) => return refuse(StatusCode::BAD_REQUEST, message),
     };
-    // What is popular or trending stands on that, votes or not; any other order needs them.
-    let min_votes = match list {
-        TitleList::New => MIN_VOTES,
-        _ if order != ReleaseOrder::Popular => MIN_VOTES,
-        _ => 0,
+    let text = q.q.unwrap_or_default();
+    if ids.is_empty() && text.trim().is_empty() {
+        return Json(json!([])).into_response();
+    }
+    let tmdb = match tmdb(&state).await {
+        Ok(tmdb) => tmdb,
+        Err(refused) => return refused,
     };
-    let filter = Filter {
-        list,
-        movies: wants(TitleType::Movie) && auth.sections.has_title("movie"),
-        shows: wants(TitleType::Tv) && auth.sections.has_title("tv"),
-        region: state.runtime_config.discover_region().await,
-        days: q
-            .days
-            .or((list == TitleList::New).then_some(NEW_DAYS))
-            .map(|days| days.clamp(1, MAX_DAYS)),
-        order,
-        min_votes: q.min_votes.unwrap_or(min_votes),
-        min_score: q.min_score,
-        genre,
-        service_id: q.service,
+    let found = if ids.is_empty() {
+        tmdb.find_named(kind, text.trim()).await
+    } else {
+        futures::future::try_join_all(ids.into_iter().take(20).map(|id| tmdb.named(kind, id))).await
     };
-    let limit = q.limit.unwrap_or(DEFAULT_LIMIT).clamp(1, MAX_LIMIT);
-    match title_lists::list(&state.pool, &tmdb, &filter, from, limit).await {
-        Ok(page) => Json(json!({
-            "items": attach_status(&state.pool, page.items).await,
-            "next_cursor": page.next_cursor,
-        }))
-        .into_response(),
+    match found {
+        Ok(found) => Json(found).into_response(),
         Err(e) => refuse(StatusCode::BAD_GATEWAY, format!("TMDB error: {e}")),
     }
 }
@@ -159,10 +197,16 @@ pub async fn filters(State(state): State<AppState>, auth: AuthUser) -> Response 
     if auth.is_kids {
         return not_for_kids();
     }
-    let services = state.runtime_config.get().await.discover_streaming_services;
+    let config = state.runtime_config.get().await;
+    let services = config.discover_streaming_services;
     Json(json!({
         "genres": GENRES.iter().map(|g| g.name).collect::<Vec<_>>(),
         "services": services,
+        "networks": NETWORKS.iter().map(|&(id, name)| json!({ "id": id, "name": name })).collect::<Vec<_>>(),
+        "studios": STUDIOS.iter().map(|&(id, name)| json!({ "id": id, "name": name })).collect::<Vec<_>>(),
+        "languages": LANGUAGES.iter().map(|&(id, name)| json!({ "id": id, "name": name })).collect::<Vec<_>>(),
+        "certificates": CERTIFICATES,
+        "hides_owned": config.discover_hide_owned,
     }))
     .into_response()
 }

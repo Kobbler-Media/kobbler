@@ -60,6 +60,7 @@ pub mod film_releases;
 pub mod for_you_dismissals;
 pub mod genres;
 pub mod hardcover_titles;
+pub mod home_rows;
 pub mod ingest_events;
 pub mod ingest_queue;
 pub mod ingest_tokens;

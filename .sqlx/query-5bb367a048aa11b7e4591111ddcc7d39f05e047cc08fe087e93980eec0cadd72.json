@@ -1,0 +1,12 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "DELETE FROM home_rows",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": []
+    },
+    "nullable": []
+  },
+  "hash": "5bb367a048aa11b7e4591111ddcc7d39f05e047cc08fe087e93980eec0cadd72"
+}

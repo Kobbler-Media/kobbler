@@ -1,5 +1,8 @@
+pub mod browse_choices;
 pub mod discover_items;
 pub mod for_you;
+pub mod home_rows;
+pub mod list_params;
 pub mod search;
 pub mod settings_catalog;
 pub mod static_pages;

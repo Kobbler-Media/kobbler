@@ -303,4 +303,6 @@ preferred_audio_language = "english"
 preferred_subtitle_language = "english"
 discover_region = "US"
 discover_streaming_services = []
+# Leave titles there is a file of out of the discover rows and lists.
+discover_hide_owned = true
 cast_receiver_app_id = ""

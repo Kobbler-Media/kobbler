@@ -1,6 +1,8 @@
 //! Titles offered on Discover, and what the library already has of them.
 
-use kobbler_db::library_status::{LibraryStatus, batch_movie_status, batch_tv_status};
+use kobbler_db::library_status::{
+    LibraryStatus, batch_movie_status, batch_tv_status, titles_on_disk,
+};
 use kobbler_metadata::discover_art::art_url;
 use kobbler_metadata::video_metadata::types::{MovieResult, TvShowResult};
 use serde::{Deserialize, Serialize};
@@ -105,6 +107,23 @@ pub struct DiscoverItemWithStatus {
     /// Whether the item is in the user's library.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub is_in_library: Option<bool>,
+}
+
+/// Takes out what there is a file of already. Titles stay when the library can't be asked.
+pub async fn leave_out_owned(pool: &sqlx::PgPool, items: &mut Vec<DiscoverItem>) {
+    let ids = |media_type: &str| -> Vec<String> {
+        items
+            .iter()
+            .filter(|i| i.media_type == media_type)
+            .map(|i| i.provider_id.clone())
+            .collect()
+    };
+    match titles_on_disk(pool, &ids("movie"), &ids("tv")).await {
+        Ok(owned) => {
+            items.retain(|i| !owned.contains(&(i.media_type.clone(), i.provider_id.clone())));
+        }
+        Err(e) => tracing::warn!("Failed to look up which titles are on disk: {e}"),
+    }
 }
 
 pub async fn attach_status(

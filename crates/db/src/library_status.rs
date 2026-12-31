@@ -3,7 +3,7 @@
 //! Discover rows and provider search results both need to route an owned title
 //! straight to its library page instead of the provider preview page.
 
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 
 use serde::Serialize;
 use uuid::Uuid;
@@ -60,6 +60,40 @@ pub async fn batch_movie_status(
             HashMap::new()
         }
     }
+}
+
+/// Which of these TMDB titles there is a file of, as `(media_type, tmdb_id)`. A show counts from
+/// its first episode.
+pub async fn titles_on_disk(
+    pool: &sqlx::PgPool,
+    movie_ids: &[String],
+    show_ids: &[String],
+) -> sqlx::Result<HashSet<(String, String)>> {
+    let rows = sqlx::query!(
+        r#"SELECT 'movie' AS "media_type!", m.identifiers->>'tmdb_id' AS "tmdb_id!"
+           FROM movies m
+           WHERE m.identifiers->>'tmdb_id' = ANY($1)
+             AND EXISTS (SELECT 1 FROM movie_files f WHERE f.movie_id = m.id AND f.available)
+           UNION
+           SELECT 'tv', s.identifiers->>'tmdb_id'
+           FROM tv_shows s
+           WHERE s.identifiers->>'tmdb_id' = ANY($2)
+             AND EXISTS (
+                 SELECT 1 FROM tv_seasons se
+                 JOIN tv_episodes e ON e.season_id = se.id
+                 JOIN tv_episode_file_episodes fe ON fe.episode_id = e.id
+                 JOIN tv_episode_files f ON f.id = fe.episode_file_id AND f.available
+                 WHERE se.show_id = s.id
+             )"#,
+        movie_ids,
+        show_ids,
+    )
+    .fetch_all(pool)
+    .await?;
+    Ok(rows
+        .into_iter()
+        .map(|r| (r.media_type, r.tmdb_id))
+        .collect())
 }
 
 pub async fn batch_tv_status(

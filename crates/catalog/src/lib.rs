@@ -10,6 +10,7 @@ pub mod discover_person;
 pub mod discover_watchlist;
 pub mod downloads;
 pub mod file_copy;
+pub mod home_rows;
 pub mod identify;
 pub mod library;
 pub mod media_root_disk;

@@ -245,6 +245,7 @@ pub const TABLES_IN_ORDER: &[&str] = &[
     "debrid_cache_files",
     "debrid_keeps",
     "stremio_plays",
+    "home_rows",
     // Logs and caches (can be large, optional for restore)
     "client_playback_reports",
     "proxy_logs",

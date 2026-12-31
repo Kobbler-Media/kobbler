@@ -213,6 +213,8 @@ pub struct FileConfig {
     pub discover_region: String,
     #[serde(default)]
     pub discover_streaming_services: Vec<DiscoverStreamingService>,
+    #[serde(default = "default_true")]
+    pub discover_hide_owned: bool,
 
     // Google Cast
     #[serde(default)]
@@ -397,6 +399,7 @@ impl Default for FileConfig {
             livetv_transcode_height: default_livetv_transcode_height(),
             discover_region: default_discover_region(),
             discover_streaming_services: vec![],
+            discover_hide_owned: true,
             cast_receiver_app_id: None,
             // Legacy
             whisper_model_path: None,
@@ -641,6 +644,8 @@ impl FileConfig {
                     }
                     doc["discover_streaming_services"] =
                         toml_edit::Item::Value(toml_edit::Value::Array(services_arr));
+
+                    doc["discover_hide_owned"] = toml_edit::value(self.discover_hide_owned);
 
                     // Google Cast
                     if let Some(ref app_id) = self.cast_receiver_app_id {
@@ -1151,6 +1156,11 @@ impl FileConfig {
         );
         output.push_str("# Region code for streaming service discover (e.g. US, GB, AU)\n");
         output.push_str(&format!("discover_region = {:?}\n", self.discover_region));
+        output.push_str("# Leave titles there is a file of out of the discover rows and lists\n");
+        output.push_str(&format!(
+            "discover_hide_owned = {}\n",
+            self.discover_hide_owned
+        ));
         output.push_str("# Streaming services are managed through the UI\n");
 
         output
@@ -1414,6 +1424,7 @@ impl FileConfig {
             mkv_cue_trim_enabled: self.mkv_cue_trim_enabled,
             discover_region: self.discover_region.clone(),
             discover_streaming_services: self.discover_streaming_services.clone(),
+            discover_hide_owned: self.discover_hide_owned,
             cast_receiver_app_id: self.cast_receiver_app_id.clone(),
             public_url: self.public_url.clone(),
             disabled_sections: self
@@ -1480,6 +1491,7 @@ impl FileConfig {
             mkv_cue_trim_enabled: config.mkv_cue_trim_enabled,
             discover_region: config.discover_region.clone(),
             discover_streaming_services: config.discover_streaming_services.clone(),
+            discover_hide_owned: config.discover_hide_owned,
             cast_receiver_app_id: config.cast_receiver_app_id.clone(),
             transcript_mode: config.transcript_mode.clone(),
             transcribe_parallelism: None,

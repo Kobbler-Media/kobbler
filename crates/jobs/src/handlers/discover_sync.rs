@@ -5,7 +5,8 @@ use async_trait::async_trait;
 use kobbler_search::discover_items::{
     DISCOVER_PROVIDER, DiscoverItem, DiscoverSection, movie_to_discover_item, tv_to_discover_item,
 };
-use kobbler_search::title_lists;
+use kobbler_search::home_rows::{self, CUSTOM_PREFIX, SERVICE_PREFIX};
+use kobbler_search::title_lists::{self, Cursor};
 use serde_json::{Value, json};
 use sqlx::PgPool;
 use time::OffsetDateTime;
@@ -14,10 +15,11 @@ use tracing::{info, warn};
 use uuid::Uuid;
 
 use kobbler_core::runtime_config::RuntimeConfigManager;
+use kobbler_core::sections::SectionSet;
 use kobbler_db::queue::JobResult;
 use kobbler_db::queue::worker::JobHandler;
 use kobbler_db::repositories::{metadata_cache, video_metadata_providers};
-use kobbler_metadata::video_metadata::tmdb::DiscoverQuery;
+use kobbler_metadata::video_metadata::tmdb::{DiscoverQuery, TmdbProvider};
 
 /// How long discover lists stay valid in the cache (6 hours).
 const CACHE_TTL_SECS: i64 = 6 * 3600;
@@ -81,6 +83,34 @@ impl DiscoverSyncHandler {
         .map_err(|e| format!("Failed to cache section '{}': {e}", section.section_key))
     }
 
+    async fn row_items(
+        &self,
+        tmdb: &TmdbProvider,
+        row: &home_rows::Row,
+        region: &str,
+    ) -> Result<Vec<DiscoverItem>, String> {
+        if row.id == title_lists::NEW_RELEASES {
+            return title_lists::row(&self.pool, tmdb, region)
+                .await
+                .map_err(|e| e.to_string());
+        }
+        let filter = row.see_all.params.filter(
+            row.see_all.title_list(),
+            region.to_string(),
+            SectionSet::ALL,
+        )?;
+        title_lists::list(
+            &self.pool,
+            tmdb,
+            &filter,
+            Cursor::START,
+            title_lists::ROW_LEN,
+        )
+        .await
+        .map(|page| page.items)
+        .map_err(|e| e.to_string())
+    }
+
     async fn sync_tmdb(&self) -> (usize, Vec<String>) {
         let mut total = 0;
         let mut errors = Vec::new();
@@ -118,93 +148,47 @@ impl DiscoverSyncHandler {
         }
 
         let client = kobbler_core::http::new_client();
-        let tmdb =
-            kobbler_metadata::video_metadata::tmdb::TmdbProvider::from_config(client, &config);
+        let tmdb = TmdbProvider::from_config(client, &config);
         let expires = OffsetDateTime::now_utc() + time::Duration::seconds(CACHE_TTL_SECS);
 
-        let region = self.config.discover_region().await;
-        match title_lists::row(&self.pool, &tmdb, &region).await {
-            Ok(items) => {
-                total += items.len();
-                let section = DiscoverSection {
-                    title: "New Releases".to_string(),
-                    section_key: title_lists::NEW_RELEASES.to_string(),
-                    sort_order: 0,
-                    kids: false,
-                    items,
-                };
-                if let Err(e) = self.cache_section(&section, expires).await {
-                    errors.push(e);
-                }
+        let rt_config = self.config.get().await;
+        let region = &rt_config.discover_region;
+        let services = &rt_config.discover_streaming_services;
+
+        // Rows that are no longer wanted go before new ones are written.
+        for prefix in [SERVICE_PREFIX, CUSTOM_PREFIX, "kids_service_"] {
+            if let Err(e) =
+                metadata_cache::delete_by_prefix(&self.pool, DISCOVER_PROVIDER, prefix).await
+            {
+                errors.push(format!("Failed to clean old {prefix} rows: {e}"));
             }
-            Err(e) => errors.push(format!("TMDB new releases: {e}")),
         }
 
-        // Standard rows — TV first
-        let standard_sections: Vec<(&str, &str, i32)> = vec![
-            ("trending_tv", "Trending TV Shows", 1),
-            ("popular_tv", "Popular TV Shows", 2),
-            ("trending_movies", "Trending Movies", 3),
-            ("popular_movies", "Popular Movies", 4),
-        ];
-
-        for (key, title, order) in &standard_sections {
-            let items: Vec<DiscoverItem> = match *key {
-                "trending_tv" => match tmdb.trending_tv().await {
-                    Ok(shows) => shows.into_iter().map(tv_to_discover_item).collect(),
-                    Err(e) => {
-                        errors.push(format!("TMDB {key}: {e}"));
-                        continue;
-                    }
-                },
-                "popular_tv" => match tmdb.popular_tv().await {
-                    Ok(shows) => shows.into_iter().map(tv_to_discover_item).collect(),
-                    Err(e) => {
-                        errors.push(format!("TMDB {key}: {e}"));
-                        continue;
-                    }
-                },
-                "trending_movies" => match tmdb.trending_movies().await {
-                    Ok(movies) => movies.into_iter().map(movie_to_discover_item).collect(),
-                    Err(e) => {
-                        errors.push(format!("TMDB {key}: {e}"));
-                        continue;
-                    }
-                },
-                "popular_movies" => match tmdb.popular_movies().await {
-                    Ok(movies) => movies.into_iter().map(movie_to_discover_item).collect(),
-                    Err(e) => {
-                        errors.push(format!("TMDB {key}: {e}"));
-                        continue;
-                    }
-                },
-                _ => continue,
+        let rows = match home_rows::layout(&self.pool, services).await {
+            Ok(rows) => rows,
+            Err(e) => {
+                errors.push(format!("Failed to read the arrangement of Home: {e}"));
+                vec![]
+            }
+        };
+        for (i, row) in rows.into_iter().filter(|r| !r.hidden).enumerate() {
+            let items = match self.row_items(&tmdb, &row, region).await {
+                Ok(items) => items,
+                Err(e) => {
+                    errors.push(format!("TMDB {}: {e}", row.id));
+                    continue;
+                }
             };
-
             total += items.len();
             let section = DiscoverSection {
-                title: title.to_string(),
-                section_key: key.to_string(),
-                sort_order: *order,
+                title: row.title,
+                section_key: row.id,
+                sort_order: i as i32,
                 kids: false,
                 items,
             };
             if let Err(e) = self.cache_section(&section, expires).await {
                 errors.push(e);
-            }
-        }
-
-        // Streaming service rows from config
-        let rt_config = self.config.get().await;
-        let region = &rt_config.discover_region;
-        let services = &rt_config.discover_streaming_services;
-
-        // Clean up old service rows before writing new ones
-        for prefix in ["service_", "kids_service_"] {
-            if let Err(e) =
-                metadata_cache::delete_by_prefix(&self.pool, DISCOVER_PROVIDER, prefix).await
-            {
-                errors.push(format!("Failed to clean old {prefix} rows: {e}"));
             }
         }
 
@@ -232,29 +216,16 @@ impl DiscoverSyncHandler {
         ];
         for (i, service) in services.iter().enumerate() {
             let sort_order = 10 + i as i32;
-            for kids in [false, true] {
-                let (key, title) = if kids {
-                    (
-                        format!("kids_service_{}", service.id),
-                        format!("Kids on {}", service.name),
-                    )
-                } else {
-                    (
-                        format!("service_{}", service.id),
-                        format!("Popular on {}", service.name),
-                    )
-                };
-                shelves.push((
-                    key,
-                    title,
-                    sort_order,
-                    DiscoverQuery {
-                        provider_id: Some(service.id),
-                        region,
-                        kids,
-                    },
-                ));
-            }
+            shelves.push((
+                format!("kids_service_{}", service.id),
+                format!("Kids on {}", service.name),
+                sort_order,
+                DiscoverQuery {
+                    provider_id: Some(service.id),
+                    region,
+                    kids: true,
+                },
+            ));
         }
 
         for (section_key, title, sort_order, query) in shelves {
@@ -288,7 +259,7 @@ impl DiscoverSyncHandler {
                 title,
                 section_key,
                 sort_order,
-                kids: query.kids,
+                kids: true,
                 items,
             };
             if let Err(e) = self.cache_section(&section, expires).await {
