@@ -1,6 +1,6 @@
 import type { StreamGroup, StreamOption } from '#lib/api/stream.js';
 import { formatBytes } from '#lib/media/format.js';
-import { optionKey } from './walk.js';
+import { optionKey, releaseOf } from './walk.js';
 
 export interface StreamRow {
 	key: string;
@@ -29,6 +29,9 @@ function fileOf(o: StreamOption): string | null {
 	return bare(name) === bare(o.release_title) ? null : name;
 }
 
+const seeders = (n: number | undefined) =>
+	n === undefined ? '' : `${n} seeder${n === 1 ? '' : 's'}`;
+
 function stateOf(o: StreamOption, playing: boolean): StreamRow['state'] {
 	if (playing) return 'playing';
 	if (o.playback === 'failed' || o.reported_bad) return 'failed';
@@ -47,7 +50,8 @@ export function describeStream(o: StreamOption, playing: string | null): StreamR
 		file: files,
 		facts: [
 			[text(q.hdr), text(q.codec), text(q.audio)].filter(Boolean).join(', '),
-			languages(o.audio_languages)
+			languages(o.audio_languages),
+			seeders(o.seeders)
 		]
 			.filter(Boolean)
 			.join(' · '),
@@ -64,15 +68,26 @@ const GROUPS: { id: StreamGroup; label: string }[] = [
 	{ id: 'failed', label: 'Previously failed' }
 ];
 
+/** One row per release: the copy playing if there is one, else the best, in the best one's place. */
+function foldCopies(options: StreamOption[], playing: string | null): StreamRow[] {
+	const releases = Map.groupBy(options, releaseOf);
+	return [...releases.values()].map((copies) => {
+		const shown = copies.find((o) => optionKey(o) === playing) ?? copies[0];
+		const row = describeStream(shown, playing);
+		return copies.length > 1 ? { ...row, source: `${row.source} +${copies.length - 1}` } : row;
+	});
+}
+
 /** The server's groups, in its order; a release it left out of them goes with the available ones. */
 export function groupStreams(
 	options: StreamOption[],
 	playing: string | null
 ): { label: string; rows: StreamRow[] }[] {
 	return GROUPS.flatMap(({ id, label }) => {
-		const rows = options
-			.filter((o) => (o.group ?? 'available') === id)
-			.map((o) => describeStream(o, playing));
+		const rows = foldCopies(
+			options.filter((o) => (o.group ?? 'available') === id),
+			playing
+		);
 		return rows.length ? [{ label, rows }] : [];
 	});
 }

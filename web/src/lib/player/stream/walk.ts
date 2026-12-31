@@ -48,6 +48,9 @@ export function optionKey(
 	return `${o.debrid_provider_id}|${release}|${o.files[0]?.id ?? ''}`;
 }
 
+/** Shared by the options that are one release, listed more than once. */
+export const releaseOf = (o: Pick<StreamOption, 'id' | 'copy_of'>) => o.copy_of ?? o.id;
+
 export function newWalkState(tried: Iterable<string> = []): WalkState {
 	return { tried: new Set(tried), failures: [], attempts: 0, resolves: 0 };
 }

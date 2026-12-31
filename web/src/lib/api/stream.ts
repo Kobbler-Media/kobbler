@@ -28,6 +28,10 @@ export interface StreamOption {
 	group?: StreamGroup;
 	audio_languages?: string[];
 	reported_bad?: boolean;
+	/** As a tracker or the site itself just said; absent when neither was asked. */
+	seeders?: number;
+	/** The `id` of the better-ranked option that is the same release from another listing. */
+	copy_of?: string;
 }
 
 /** An NZB as its indexer lists it; only kobload can fetch it. */

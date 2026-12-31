@@ -19,6 +19,7 @@ import {
 	optionKey,
 	rankOptions,
 	refillBudget,
+	releaseOf,
 	toFailure,
 	untriedOptions,
 	walkStreams,
@@ -186,14 +187,15 @@ export class StreamSource {
 		const playing = this.option && optionKey(this.option);
 		let current = false;
 		for (const o of options) {
-			this.run?.tried.add(optionKey(o));
 			if (optionKey(o) === playing) current = await this.reportBad();
 			else await this.deps.api.reportBadRelease(o, true);
 		}
-		const bad = new Set(options.map(optionKey));
-		this.options = this.options.map((o) =>
-			bad.has(optionKey(o)) ? { ...o, reported_bad: true, group: 'failed' } : o
-		);
+		const bad = new Set(options.map(releaseOf));
+		this.options = this.options.map((o) => {
+			if (!bad.has(releaseOf(o))) return o;
+			this.run?.tried.add(optionKey(o));
+			return { ...o, reported_bad: true, group: 'failed' };
+		});
 		return current;
 	}
 

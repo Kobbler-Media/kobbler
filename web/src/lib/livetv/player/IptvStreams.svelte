@@ -4,6 +4,7 @@
 	import type { IptvSource } from '#lib/api/types.js';
 	import SidePanel from '#lib/player/ui/SidePanel.svelte';
 	import StreamLine from '#lib/player/stream/StreamLine.svelte';
+	import StreamsLoading from '#lib/player/stream/StreamsLoading.svelte';
 	import type { IptvFeed } from './iptvFeed.svelte.js';
 	import { streamQuality } from './streamQuality.js';
 
@@ -22,7 +23,7 @@
 
 <SidePanel label="Switch stream" size="wide" low short {foot} {onclose}>
 	{#await listed}
-		<p role="status">Looking for streams</p>
+		<StreamsLoading />
 	{:then}
 		{#each feed.streams as s (s.id)}
 			<StreamLine

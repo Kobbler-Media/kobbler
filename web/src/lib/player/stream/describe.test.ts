@@ -62,6 +62,47 @@ describe('describeStream', () => {
 	});
 });
 
+it.each([
+	[{ seeders: 42 }, 'HEVC · 42 seeders'],
+	[{ seeders: 1 }, 'HEVC · 1 seeder'],
+	[{ seeders: 0 }, 'HEVC · 0 seeders'],
+	[{}, 'HEVC']
+])('says how many seed it when that is known: %o', (extra, facts) => {
+	const o = option('a', { quality: { codec: 'HEVC' }, ...extra });
+	expect(describeStream(o, null).facts).toBe(facts);
+});
+
+describe('copies of one release', () => {
+	const [a, b, c] = [
+		option('a', { indexer: 'NZBgeek' }),
+		option('b', { indexer: 'altHUB', copy_of: 'a' }),
+		option('c', { indexer: 'DrunkenSlug' })
+	];
+	const rows = (options: StreamOption[], playing: string | null = null) =>
+		groupStreams(options, playing).flatMap((g) => g.rows.map((r) => [r.option.id, r.source]));
+
+	it('share the row of the best one', () => {
+		expect(rows([a, c, b])).toEqual([
+			['a', 'NZBgeek +1'],
+			['c', 'DrunkenSlug']
+		]);
+	});
+
+	it('are shown by the one that is playing', () => {
+		expect(rows([a, c, b], optionKey(b))).toEqual([
+			['b', 'altHUB +1'],
+			['c', 'DrunkenSlug']
+		]);
+	});
+
+	it('get a row when the one they copy is not listed', () => {
+		expect(rows([b, c])).toEqual([
+			['b', 'altHUB'],
+			['c', 'DrunkenSlug']
+		]);
+	});
+});
+
 it('keeps the server groups and leaves empty ones out', () => {
 	const groups = groupStreams(
 		[option('a', { group: 'failed' }), option('b', { group: 'played' }), option('c')],

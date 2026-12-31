@@ -7,6 +7,7 @@
 	import type { Marks } from './marks.svelte.js';
 	import type { StreamSource } from './source.svelte.js';
 	import StreamLine from './StreamLine.svelte';
+	import StreamsLoading from './StreamsLoading.svelte';
 	import { optionKey } from './walk.js';
 
 	/** Every copy of a title there is, in groups. */
@@ -26,9 +27,8 @@
 	const listed = untrack(() => stream.list());
 	const playing = $derived(stream.option && optionKey(stream.option));
 	const groups = $derived(groupStreams(stream.options, playing));
-	const ready = $derived(
-		groups.flatMap((g) => g.rows).filter((r) => r.state === 'ready' || r.state === 'playing').length
-	);
+	const rows = $derived(groups.flatMap((g) => g.rows));
+	const ready = $derived(rows.filter((r) => r.state === 'ready' || r.state === 'playing').length);
 	const provider = $derived(stream.option?.debrid_provider);
 	const STATE = { playing: 'Playing', ready: 'Ready', waiting: 'Not ready', failed: 'Failed' };
 </script>
@@ -45,11 +45,11 @@
 {/snippet}
 
 {#await listed}
-	<p class="note" role="status">Looking for streams</p>
+	<StreamsLoading />
 {:then}
-	{#if summary && stream.options.length}
+	{#if summary && rows.length}
 		<p class="note">
-			{[`${stream.options.length} streams`, `${ready} ready`, provider].filter(Boolean).join(', ')}
+			{[`${rows.length} streams`, `${ready} ready`, provider].filter(Boolean).join(', ')}
 		</p>
 	{/if}
 	{#each groups as g (g.label)}

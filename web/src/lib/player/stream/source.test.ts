@@ -267,6 +267,17 @@ describe('choosing a stream', () => {
 		expect(h.api.reportBadRelease).toHaveBeenCalledTimes(2);
 		await expect(h.source.open({ start: 60 })).resolves.toMatchObject({ session_id: 's-c' });
 	});
+
+	it('takes the other copies of a marked stream for bad as well, but reports only that one', async () => {
+		const h = harness({
+			options: [option('a'), option('b', { copy_of: 'a' }), option('c')]
+		});
+		await h.source.open({ start: 0 });
+		const [a] = await h.source.list();
+		await h.source.mark([a]);
+		expect(h.api.reportBadRelease).toHaveBeenCalledExactlyOnceWith(a, true);
+		await expect(h.source.open({ start: 60 })).resolves.toMatchObject({ session_id: 's-c' });
+	});
 });
 
 describe('a Discover title', () => {
