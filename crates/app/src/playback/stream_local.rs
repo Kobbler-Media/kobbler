@@ -35,43 +35,49 @@ pub async fn local_release(
     }
 }
 
-/// The release of the title last watched (or, never watched, last opened) when its file is
-/// complete on disk or being downloaded ahead, in the shape of a search result. An older
-/// release on disk is not offered in its place: the viewer moved off it.
+/// The release of the title last watched, or else one opened since, when its file is complete on
+/// disk or being downloaded ahead, in the shape of a search result. A release watched before
+/// that one is not offered: the viewer moved off it. One that never played says nothing.
 pub async fn local_option(
     state: &AppState,
     media_type: &str,
     media_id: Uuid,
 ) -> Result<Option<Value>, sqlx::Error> {
-    let Some(r) = sqlx::query_as!(
+    let releases = sqlx::query_as!(
         Release,
         r#"
         SELECT release_key AS "release_key!", file_id, release_title, filename, filesize, quality,
                debrid_provider, debrid_provider_id AS "debrid_provider_id!", nzb_ref
-        FROM debrid_stream_sessions
-        WHERE media_type = $1 AND media_id = $2
-          AND release_key IS NOT NULL AND debrid_provider_id IS NOT NULL
-        ORDER BY COALESCE(played_at, created_at) DESC
-        LIMIT 1
+        FROM debrid_stream_sessions s
+        CROSS JOIN (
+            SELECT MAX(played_at) AS at FROM debrid_stream_sessions
+            WHERE media_type = $1 AND media_id = $2
+              AND release_key IS NOT NULL AND debrid_provider_id IS NOT NULL
+        ) watched
+        WHERE s.media_type = $1 AND s.media_id = $2
+          AND s.release_key IS NOT NULL AND s.debrid_provider_id IS NOT NULL
+          AND (s.played_at = watched.at
+               OR s.played_at IS NULL AND s.created_at > COALESCE(watched.at, '-infinity'))
+        ORDER BY s.played_at DESC NULLS LAST, s.created_at DESC
+        LIMIT 10
         "#,
         media_type,
         media_id,
     )
-    .fetch_optional(&state.pool)
-    .await?
-    else {
-        return Ok(None);
-    };
-    let downloading = release_key(Some(&r.release_key), r.file_id)
-        .is_some_and(|key| state.downloads_ahead.contains(&key));
-    if !downloading
-        && complete_cache_entry(state, r.debrid_provider_id, Some(&r.release_key), r.file_id)
-            .await
-            .is_none()
-    {
-        return Ok(None);
+    .fetch_all(&state.pool)
+    .await?;
+    for r in releases {
+        let downloading = release_key(Some(&r.release_key), r.file_id)
+            .is_some_and(|key| state.downloads_ahead.contains(&key));
+        if downloading
+            || complete_cache_entry(state, r.debrid_provider_id, Some(&r.release_key), r.file_id)
+                .await
+                .is_some()
+        {
+            return Ok(Some(option_of(r)));
+        }
     }
-    Ok(Some(option_of(r)))
+    Ok(None)
 }
 
 /// The release a session played, in the shape of a search result.

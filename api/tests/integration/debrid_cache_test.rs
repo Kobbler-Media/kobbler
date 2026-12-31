@@ -417,6 +417,50 @@ async fn a_title_with_its_release_on_disk_offers_it_without_a_search() {
         .assert_status(StatusCode::NOT_FOUND);
 }
 
+/// Opens another release after `session`, which may play or turn out dead.
+async fn open_another(rig: &Rig, session: Uuid, played: bool) {
+    sqlx::query(
+        "INSERT INTO debrid_stream_sessions
+            (id, user_id, media_type, media_id, release_title, release_key, debrid_provider,
+             debrid_provider_id, filename, filesize, file_id, played_at)
+         SELECT $1, user_id, media_type, media_id, 'Streamed.Release', 'streamedhash',
+                debrid_provider, debrid_provider_id, filename, filesize, file_id,
+                CASE WHEN $3 THEN NOW() END
+         FROM debrid_stream_sessions WHERE id = $2",
+    )
+    .bind(Uuid::now_v7())
+    .bind(session)
+    .bind(played)
+    .execute(&rig.server.pool)
+    .await
+    .unwrap();
+}
+
+#[tokio::test]
+async fn a_pick_that_never_played_does_not_take_the_place_of_the_release_on_disk() {
+    let rig = Rig::start(UpstreamPlan::new(ITA_ENG_FIXTURE.to_vec()), "film.mkv").await;
+    let movie = rig.movie().await;
+    let body = rig.resolve_body("localhash", movie, direct_play_caps());
+    let on_disk = session_id_of(&rig.resolve_with(&body).await);
+    rig.wait_for_complete("localhash").await;
+    wait_for_probe(&rig, on_disk).await;
+    open_another(&rig, on_disk, false).await;
+
+    for watched in [false, true] {
+        if watched {
+            sqlx::query("UPDATE debrid_stream_sessions SET played_at = created_at WHERE id = $1")
+                .bind(on_disk)
+                .execute(&rig.server.pool)
+                .await
+                .unwrap();
+        }
+        let resp = local_option(&rig, movie).await;
+        resp.assert_ok();
+        let option: Value = resp.json();
+        assert_eq!(option["release_key"], "localhash", "watched: {watched}");
+    }
+}
+
 #[tokio::test]
 async fn a_release_on_disk_is_not_offered_once_another_was_played_after_it() {
     let rig = Rig::start(UpstreamPlan::new(ITA_ENG_FIXTURE.to_vec()), "film.mkv").await;
@@ -427,19 +471,7 @@ async fn a_release_on_disk_is_not_offered_once_another_was_played_after_it() {
     wait_for_probe(&rig, on_disk).await;
     local_option(&rig, movie).await.assert_ok();
 
-    sqlx::query(
-        "INSERT INTO debrid_stream_sessions
-            (id, user_id, media_type, media_id, release_title, release_key, debrid_provider,
-             debrid_provider_id, filename, filesize, file_id, played_at)
-         SELECT $1, user_id, media_type, media_id, 'Streamed.Release', 'streamedhash',
-                debrid_provider, debrid_provider_id, filename, filesize, file_id, NOW()
-         FROM debrid_stream_sessions WHERE id = $2",
-    )
-    .bind(Uuid::now_v7())
-    .bind(on_disk)
-    .execute(&rig.server.pool)
-    .await
-    .unwrap();
+    open_another(&rig, on_disk, true).await;
     local_option(&rig, movie)
         .await
         .assert_status(StatusCode::NOT_FOUND);

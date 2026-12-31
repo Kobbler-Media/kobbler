@@ -1,6 +1,6 @@
 {
   "db_name": "PostgreSQL",
-  "query": "\n        SELECT release_key AS \"release_key!\", file_id, release_title, filename, filesize, quality,\n               debrid_provider, debrid_provider_id AS \"debrid_provider_id!\", nzb_ref\n        FROM debrid_stream_sessions\n        WHERE media_type = $1 AND media_id = $2\n          AND release_key IS NOT NULL AND debrid_provider_id IS NOT NULL\n        ORDER BY COALESCE(played_at, created_at) DESC\n        LIMIT 1\n        ",
+  "query": "\n        SELECT release_key AS \"release_key!\", file_id, release_title, filename, filesize, quality,\n               debrid_provider, debrid_provider_id AS \"debrid_provider_id!\", nzb_ref\n        FROM debrid_stream_sessions s\n        CROSS JOIN (\n            SELECT MAX(played_at) AS at FROM debrid_stream_sessions\n            WHERE media_type = $1 AND media_id = $2\n              AND release_key IS NOT NULL AND debrid_provider_id IS NOT NULL\n        ) watched\n        WHERE s.media_type = $1 AND s.media_id = $2\n          AND s.release_key IS NOT NULL AND s.debrid_provider_id IS NOT NULL\n          AND (s.played_at = watched.at\n               OR s.played_at IS NULL AND s.created_at > COALESCE(watched.at, '-infinity'))\n        ORDER BY s.played_at DESC NULLS LAST, s.created_at DESC\n        LIMIT 10\n        ",
   "describe": {
     "columns": [
       {
@@ -121,5 +121,5 @@
       true
     ]
   },
-  "hash": "23b558d922b6673776149afbe5a6a20c509b36d88c74a586f8051ea57038ca42"
+  "hash": "2caed4e71aa7ca2d11bed137e85ae11bc5b8c6f02b8004f2462f7b56959317cd"
 }
