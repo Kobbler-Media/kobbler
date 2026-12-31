@@ -400,6 +400,9 @@ export class PlayerEngine {
 		if (!v || !s || this.phase !== 'ready') return;
 		const t = Math.max(0, this.duration > 0 ? Math.min(abs, this.duration) : abs);
 		this.ended = false;
+		// Until something plays, the place it was opened at would win over this one.
+		this.resumeAt = null;
+		this.pendingResume = 0;
 		if (s.method === 'direct_play' || !s.playlist_url || !this.managed) {
 			this.setMediaTime(t - (this.isDirect ? 0 : this.seekOffset));
 			return;

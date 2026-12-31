@@ -320,6 +320,49 @@ describe('seeking (#20)', () => {
 	});
 });
 
+describe('a seek made while the browser waits for a press', () => {
+	async function held(open: Parameters<typeof deps>[0]) {
+		const video = new FakeVideo();
+		video.play = async () => {
+			throw new DOMException('press first', 'NotAllowedError');
+		};
+		const { Hls, instances } = fakeHlsClass();
+		const seek = vi.fn(async (_: string, t: number) => ({
+			start_time: t,
+			seek_generation: 1,
+			sub_segment_offset: 0
+		}));
+		const e = engine(deps({ hls: Hls, seek: seek as never, ...open }));
+		e.attach(video as unknown as HTMLVideoElement);
+		await e.open(1300);
+		return { e, video, seek, Hls, instances };
+	}
+
+	it.each([
+		['before', false],
+		['after', true]
+	])('stays where it was put in a file, %s its length is known', async (_, loaded) => {
+		const { e, video } = await held({ open: async () => session() });
+		if (loaded) video.fire('loadedmetadata');
+		await flush();
+		await e.seek(400);
+		if (!loaded) video.fire('loadedmetadata');
+		expect([e.position, video.currentTime]).toEqual([400, 400]);
+	});
+
+	it('stays where it was put in a transcode', async () => {
+		const { e, instances, Hls } = await held({
+			open: async () => hlsSession({ start_time: 1300 })
+		});
+		instances[0].emit(Hls.Events.MANIFEST_PARSED);
+		await flush();
+		expect(e.startHeld).toBe(true);
+		await e.seek(400);
+		instances.at(-1)!.emit(Hls.Events.FRAG_BUFFERED);
+		expect(e.position).toBe(400);
+	});
+});
+
 describe('opening something else in place', () => {
 	it('gives up the old session before asking for the new one, and keeps the place', async () => {
 		const calls: string[] = [];
