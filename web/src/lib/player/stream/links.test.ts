@@ -17,14 +17,14 @@ describe('discoverPlay', () => {
 			'a released movie',
 			'movie',
 			t({ releaseDate: '2021-10-22' }),
-			{ href: '/play/movie/438631?discover=tmdb', label: 'Play' }
+			{ href: '/play/movie/438631?discover=tmdb', label: 'Stream' }
 		],
 		['an unreleased movie', 'movie', t({ releaseDate: '2027-03-01' }), null],
 		[
 			"a show's first real season, specials skipped",
 			'tv',
 			t({ seasons: [{ season_number: 0 }, { season_number: 1, episode_count: 9 }] }),
-			{ href: '/play/episode/438631?discover=tmdb&season=1&episode=1', label: 'Play S1 E1' }
+			{ href: '/play/episode/438631?discover=tmdb&season=1&episode=1', label: 'Stream S1 E1' }
 		],
 		[
 			'a show with only an upcoming season',

@@ -85,7 +85,7 @@ export function watchNextTile(w: WatchNextItem): Tile {
 			eyebrow: 'Up next',
 			facts: episodeLabel(w.subtitle),
 			action: {
-				label: left ? `Resume · ${left.replace(' left', '')}` : 'Play',
+				label: left ? `Resume · ${left.replace(' left', '')}` : w.is_in_library ? 'Play' : 'Stream',
 				href: route('/play/[kind]/[id]', { kind: w.media_type, id: w.media_id }),
 				icon: 'play'
 			},

@@ -2,7 +2,6 @@
 	import { goto, invalidateAll } from '$app/navigation';
 	import { page } from '$app/state';
 	import { untrack } from 'svelte';
-	import Play from '@lucide/svelte/icons/play';
 	import Plus from '@lucide/svelte/icons/plus';
 	import Bookmark from '@lucide/svelte/icons/bookmark';
 	import Check from '@lucide/svelte/icons/check';
@@ -27,6 +26,9 @@
 	import { kept } from '#lib/state/kept.svelte.js';
 	import ExtraRails from '#lib/library/ExtraRails.svelte';
 	import TrailerButton from '#lib/library/TrailerButton.svelte';
+	import { StreamOutlook } from '#lib/player/stream/outlook.svelte.js';
+	import StreamsButton from '#lib/player/stream/StreamsButton.svelte';
+	import WatchButton from '#lib/player/stream/WatchButton.svelte';
 	import { canStream } from '#lib/library/streaming.js';
 	import { auth } from '#lib/state/auth.svelte.js';
 	import { onDebounced, off } from '#lib/state/events.svelte.js';
@@ -76,6 +78,9 @@
 	});
 
 	const next = $derived(kind.nextUp(s, canStream()));
+	const streams = $derived(!!next && !next.episode.is_in_library);
+	const outlook = new StreamOutlook(() => (next && streams ? { href: next.href } : null));
+	const nothingToWatch = $derived(!next || (streams && outlook.state === 'none'));
 	const episodes = $derived((s.seasons ?? []).flatMap((x) => x.episodes ?? []));
 	const have = $derived(episodes.filter((e) => e.is_in_library).length);
 	const missing = $derived(episodes.length - have);
@@ -155,13 +160,10 @@
 		logo: s.logo_url,
 		back: { label: kind.section, href: kind.listHref() },
 		facts: [
-			joinMeta(
-				yearSpan(s),
-				nextAiring ? `Next ${kind.episode} ${nextAiring}` : status,
-				s.content_rating,
-				s.network
-			),
-			genres(s.genres?.slice(0, 3))
+			joinMeta(yearSpan(s), nextAiring ? `Next ${kind.episode} ${nextAiring}` : status, s.network),
+			{ chip: s.content_rating },
+			{ clock: formatRuntime(s.runtime) },
+			genres(s.genres)
 		],
 		overview: s.description,
 		progress: next?.progress
@@ -170,16 +172,20 @@
 	bind:tab
 	label="{kind.show === 'show' ? 'Show' : 'League'} sections"
 >
+	{#snippet scores()}
+		{#if kind.id === 'tv'}
+			<Scores tmdb={s.rating} votes={s.rating_count} scores={online.current?.scores} />
+		{/if}
+	{/snippet}
 	{#snippet rating()}
 		<Stars
 			inline
-			community={s.rating}
+			community={kind.id === 'tv' ? null : s.rating}
 			scale={10}
 			count={s.rating_count}
 			mine={data.rating}
 			onrate={rate}
 		/>
-		<Scores scores={online.current?.scores} />
 	{/snippet}
 	{#snippet pills()}
 		{#if episodes.length && watchedCount === episodes.length}<span class="pill">
@@ -188,23 +194,22 @@
 	{/snippet}
 	{#snippet actions()}
 		{#if next}
-			<a class="btn btn-primary" href={next.href}>
-				<Play size={18} fill="currentColor" />
-				{next.label}
-			</a>
+			<WatchButton href={next.href} label={next.label} file={!streams} {outlook} />
+			{#if streams && !nothingToWatch}
+				<StreamsButton href={next.href} source={outlook.source} />
+			{/if}
 		{/if}
 		{#if auth.canManage && !have && missing && (kind.id === 'tv' || offerNew)}
 			<button
-				class="btn {next ? 'btn-ghost' : 'btn-primary'}"
+				class="btn {nothingToWatch ? 'btn-primary' : 'btn-ghost'}"
 				onclick={offerNew ? wantNew : wantMissing}
 			>
 				<Bookmark size={18} /> Want {offerNew ? 'new' : 'all'}
-				{kind.episode}s
 			</button>
 		{/if}
 		{#if online.current?.trailer}<TrailerButton trailer={online.current.trailer} />{/if}
 		<button class="btn btn-ghost" onclick={toggleWatchlist} aria-pressed={!!s.in_watchlist}>
-			{#if s.in_watchlist}<Check size={18} /> On your watchlist{:else}<Plus size={18} /> Watchlist{/if}
+			{#if s.in_watchlist}<Check size={18} />{:else}<Plus size={18} />{/if} Watchlist
 		</button>
 		<MoreMenu>
 			{#if next?.position}
@@ -266,9 +271,8 @@
 							href: route('/people/[id]', { id: c.person_id })
 						}))
 					],
-					[kind.network, s.network],
 					['First aired', longDate(s.first_aired)],
-					['Status', status],
+					['Status', nextAiring && status],
 					[
 						kind.id === 'tv' ? 'Episodes' : 'Events',
 						joinMeta(
@@ -276,8 +280,6 @@
 							missing ? `${have} in your library` : null
 						)
 					],
-					[kind.id === 'tv' ? 'Episode length' : 'Event length', formatRuntime(s.runtime)],
-					[kind.genres, genres(s.genres)],
 					['Original title', s.original_title !== s.title && s.original_title]
 				)}
 			/>

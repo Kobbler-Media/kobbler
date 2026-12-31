@@ -56,7 +56,8 @@ describe('libraryEpisode', () => {
 		const v = libraryEpisode(TV, season, ep(o), { streaming, now });
 		expect(v.play).toBe(play);
 		expect(v.details).toBe('/tv/episodes/e1');
-		expect(v).toMatchObject({ ref: 'S2 E5', number: 'E5', heading: 'S2 E5 · Pilot' });
+		expect(v).toMatchObject({ ref: 'S2 E5', heading: 'S2 E5 · Pilot' });
+		expect(v.meta).toMatch(/^E5 · /);
 	});
 	it('names the file and only then', () => {
 		const file = {
@@ -88,7 +89,6 @@ describe('libraryEpisode of a league', () => {
 		});
 		expect(v).toMatchObject({
 			ref: 'Monaco GP',
-			number: '',
 			heading: 'Monaco GP',
 			noun: 'event',
 			meta: 'Sun, 13 Dec 2026 · 30m',

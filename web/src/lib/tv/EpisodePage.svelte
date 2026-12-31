@@ -12,6 +12,7 @@
 	import { facts } from '#lib/ui/facts.js';
 	import MoreMenu from '#lib/ui/MoreMenu.svelte';
 	import PeopleRail from '#lib/ui/PeopleRail.svelte';
+	import Scores from '#lib/ui/Scores.svelte';
 	import Stars from '#lib/ui/Stars.svelte';
 	import TitlePage from '#lib/ui/TitlePage.svelte';
 	import EpisodeManage from './EpisodeManage.svelte';
@@ -22,13 +23,15 @@
 	import type { ShowKind } from './kind.js';
 	import type { EpisodeData } from './load.js';
 	import { canStream } from '#lib/library/streaming.js';
+	import { StreamOutlook } from '#lib/player/stream/outlook.svelte.js';
 	import StreamsButton from '#lib/player/stream/StreamsButton.svelte';
+	import WatchButton from '#lib/player/stream/WatchButton.svelte';
 	import TitleEditor from '#lib/library/editor/TitleEditor.svelte';
 	import { episodeAdapter } from '#lib/library/editor/episodeAdapter.js';
 	import { eventAdapter } from '#lib/library/editor/leagueAdapter.js';
 	import { auth } from '#lib/state/auth.svelte.js';
 	import { route } from '#lib/shell/link.js';
-	import { formatLeft, formatRuntime, joinMeta } from '#lib/media/format.js';
+	import { formatLeft, formatRuntime } from '#lib/media/format.js';
 	import { isActivelyWanted, statusPill } from '#lib/media/status.js';
 
 	let { data, kind }: { data: EpisodeData; kind: ShowKind } = $props();
@@ -60,6 +63,9 @@
 	const resumeLeft = $derived(
 		!watched && position > 60 && runtimeS > position ? formatLeft(runtimeS - position) : null
 	);
+	const watchFrom = $derived(playHref(resumeLeft ? undefined : 0));
+	const outlook = new StreamOutlook(() => (watchable && !onDisk ? { href: watchFrom } : null));
+	const nothingToWatch = $derived(!watchable || (!onDisk && outlook.state === 'none'));
 	const wanted = $derived(isActivelyWanted(e.want_status));
 	const pill = $derived(e.is_in_library ? null : statusPill(false, e.want_status));
 	const canWant = $derived(auth.canManage && !e.is_in_library && e.want_status !== 'ingesting');
@@ -116,8 +122,7 @@
 			href: seasonHref
 		},
 		heading,
-		facts: joinMeta(kind.airs(e), formatRuntime(e.runtime)),
-		ratingLast: e.rating == null,
+		facts: [kind.airs(e), { clock: formatRuntime(e.runtime) }],
 		overview: e.description,
 		progress: resumeLeft ? (position / runtimeS) * 100 : null
 	}}
@@ -125,10 +130,13 @@
 	bind:tab
 	label="{kind.id === 'tv' ? 'Episode' : 'Event'} sections"
 >
+	{#snippet scores()}
+		{#if kind.id === 'tv'}<Scores tmdb={e.rating} votes={e.rating_count} />{/if}
+	{/snippet}
 	{#snippet rating()}
 		<Stars
 			inline
-			community={e.rating}
+			community={kind.id === 'tv' ? null : e.rating}
 			scale={10}
 			count={e.rating_count}
 			mine={data.watch?.rating}
@@ -141,15 +149,19 @@
 	{/snippet}
 	{#snippet actions()}
 		{#if watchable}
-			<a class="btn btn-primary" href={playHref(resumeLeft ? undefined : 0)}>
-				<Play size={18} fill="currentColor" />
-				{resumeLeft ? `Resume · ${resumeLeft}` : 'Play'}
-			</a>
-			{#if !onDisk}<StreamsButton href={playHref(resumeLeft ? undefined : 0)} />{/if}
+			<WatchButton
+				href={watchFrom}
+				label={resumeLeft ? `Resume · ${resumeLeft}` : onDisk ? 'Play' : 'Stream'}
+				file={onDisk}
+				{outlook}
+			/>
+			{#if !onDisk && !nothingToWatch}
+				<StreamsButton href={watchFrom} source={outlook.source} />
+			{/if}
 		{/if}
 		{#if canWant}
 			<button
-				class="btn {watchable || wanted ? 'btn-ghost' : 'btn-primary'}"
+				class="btn {nothingToWatch && !wanted ? 'btn-primary' : 'btn-ghost'}"
 				aria-pressed={wanted}
 				onclick={toggleWant}
 			>
@@ -199,6 +211,8 @@
 		{/snippet}
 		<div class="pad">
 			{#await data.cast}{@render about(null)}{:then cast}{@render about(cast)}{/await}
+		</div>
+		<div class="pad">
 			<EpisodeNeighbours {kind} {...around} fallbackArt={show.backdrop_url} />
 		</div>
 		{#await data.cast then cast}

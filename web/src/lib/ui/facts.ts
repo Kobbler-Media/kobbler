@@ -8,11 +8,32 @@ export interface Fact {
 	value: string | FactLink[];
 }
 
-/** One line of facts, some of which may lead somewhere. */
-export type FactLine = string | (string | FactLink[] | null | undefined | false)[];
+type Plain = string | FactLink[];
+/** A fact in an outline, such as a certificate, or a length beside a clock. */
+type Marked = { chip: string | null | undefined } | { clock: string | null | undefined };
 
-export function factParts(line: FactLine | undefined): (string | FactLink[])[] {
-	return [line].flat(1).filter((p) => !!p && p.length > 0) as (string | FactLink[])[];
+/** One line of facts, some of which may lead somewhere. */
+export type FactLine = string | (Plain | Marked | null | undefined | false)[];
+
+export type FactGroup = { plain: Plain[] } | { chip: string } | { clock: string };
+
+/** The facts that say something. Plain ones side by side are one group, with dots between them;
+ *  a chip or an icon already sets a fact apart. */
+export function factGroups(line: FactLine | undefined): FactGroup[] {
+	const groups: FactGroup[] = [];
+	for (const part of [line].flat(1)) {
+		if (!part) continue;
+		if (typeof part === 'object' && 'chip' in part) {
+			if (part.chip) groups.push({ chip: part.chip });
+		} else if (typeof part === 'object' && 'clock' in part) {
+			if (part.clock) groups.push({ clock: part.clock });
+		} else if (part.length) {
+			const last = groups.at(-1);
+			if (last && 'plain' in last) last.plain.push(part);
+			else groups.push({ plain: [part] });
+		}
+	}
+	return groups;
 }
 
 /** The facts worth a row: nothing without a value gets a label. */

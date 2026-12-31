@@ -21,8 +21,6 @@ export type EpisodeState =
 export interface EpisodeView {
 	/** How a button names it. */
 	ref: string;
-	/** In front of the name. */
-	number: string;
 	name: string;
 	heading: string;
 	noun: 'episode' | 'event';
@@ -81,13 +79,12 @@ export function libraryEpisode(
 	return {
 		...episodeState(e, streaming, now),
 		ref: kind.ref(season, e),
-		number: kind.number(e),
 		name: kind.episodeName(e),
 		heading: kind.heading(season, e),
 		noun: kind.episode,
 		description: e.description,
 		art: e.still_url ?? o.fallbackArt,
-		meta: joinMeta(kind.airs(e, now), formatRuntime(e.runtime)),
+		meta: joinMeta(kind.number(e), kind.airs(e, now), formatRuntime(e.runtime)),
 		copy: e.file ? joinMeta(fileQuality(e.file.quality), formatBytes(e.file.file_size)) : null,
 		copyTitle: e.file ? copyLine(e.file) : null,
 		progress: episodeProgress(e),
@@ -121,13 +118,12 @@ export function discoverEpisode(
 			now
 		),
 		ref,
-		number: `E${id}`,
 		name,
 		heading: `${ref} · ${name}`,
 		noun: 'episode',
 		description: e.description,
 		art: e.still_url ?? o.fallbackArt,
-		meta: joinMeta(airLabel(e, now), formatRuntime(e.runtime)),
+		meta: joinMeta(`E${id}`, airLabel(e, now), formatRuntime(e.runtime)),
 		copy: null,
 		copyTitle: null,
 		progress: null,

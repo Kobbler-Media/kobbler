@@ -22,9 +22,12 @@
 	import ExtraRails from '#lib/library/ExtraRails.svelte';
 	import TrailerButton from '#lib/library/TrailerButton.svelte';
 	import { canStream } from '#lib/library/streaming.js';
+	import { StreamOutlook } from '#lib/player/stream/outlook.svelte.js';
 	import StreamsButton from '#lib/player/stream/StreamsButton.svelte';
+	import WatchButton from '#lib/player/stream/WatchButton.svelte';
 	import { link, route } from '#lib/shell/link.js';
 	import { formatBytes, formatLeft, formatRuntime, joinMeta } from '#lib/media/format.js';
+	import { releaseLine } from '#lib/media/release.js';
 	import { genreLinks } from '#lib/media/genres.js';
 	import { isActivelyWanted, statusPill } from '#lib/media/status.js';
 	import { untrack } from 'svelte';
@@ -75,6 +78,10 @@
 		position > 60 && runtimeS > position ? formatLeft(runtimeS - position) : null
 	);
 	const progress = $derived(resumeLeft && runtimeS ? (position / runtimeS) * 100 : null);
+	const watchFrom = $derived(watchHref(resumeLeft ? undefined : 0));
+	const outlook = new StreamOutlook(() => (watchable && !playable ? { href: watchFrom } : null));
+	/** Wanting it is then the best there is to do. */
+	const nothingToWatch = $derived(!watchable || (!playable && outlook.state === 'none'));
 	const watched = $derived(data.watch?.watched ?? m.watched ?? false);
 	const pill = $derived(m.is_in_library ? null : statusPill(false, m.want_status));
 	const wanted = $derived(isActivelyWanted(m.want_status));
@@ -153,10 +160,13 @@
 		logo: m.logo_url,
 		back: { label: 'Movies', href: link('/movies') },
 		facts: [
-			joinMeta(m.year, m.content_rating, formatRuntime(m.runtime)),
-			genreLinks('/movies', m.genres?.slice(0, 3)),
-			quality?.split(' ')[0]
+			m.year?.toString(),
+			{ chip: m.content_rating },
+			{ clock: formatRuntime(m.runtime) },
+			genreLinks('/movies', m.genres),
+			{ chip: quality?.split(' ')[0] }
 		],
+		note: playable ? null : releaseLine(m.release_dates, m.release_date),
 		overview: m.description,
 		progress
 	}}
@@ -164,32 +174,29 @@
 	bind:tab
 	label="Movie sections"
 >
-	{#snippet rating()}
-		<Stars
-			inline
-			community={m.rating}
-			scale={10}
-			count={m.rating_count}
-			mine={data.watch?.rating}
-			onrate={rate}
-		/>
-		<Scores scores={online.current?.scores} />
+	{#snippet scores()}
+		<Scores tmdb={m.rating} votes={m.rating_count} scores={online.current?.scores} />
 	{/snippet}
+	{#snippet rating()}<Stars inline scale={10} mine={data.watch?.rating} onrate={rate} />{/snippet}
 	{#snippet pills()}
 		{#if pill}<StatusPill {...pill} />{/if}
 		{#if watched}<span class="pill"><Check size={13} /> Watched</span>{/if}
 	{/snippet}
 	{#snippet actions()}
 		{#if watchable}
-			<a class="btn btn-primary" href={watchHref(resumeLeft ? undefined : 0)}>
-				<Play size={18} fill="currentColor" />
-				{resumeLeft ? `Resume · ${resumeLeft}` : 'Play'}
-			</a>
-			{#if !playable}<StreamsButton href={watchHref(resumeLeft ? undefined : 0)} />{/if}
+			<WatchButton
+				href={watchFrom}
+				label={resumeLeft ? `Resume · ${resumeLeft}` : playable ? 'Play' : 'Stream'}
+				file={playable}
+				{outlook}
+			/>
+			{#if !playable && !nothingToWatch}
+				<StreamsButton href={watchFrom} source={outlook.source} />
+			{/if}
 		{/if}
 		{#if canWant}
 			<button
-				class="btn {watchable || wanted ? 'btn-ghost' : 'btn-primary'}"
+				class="btn {nothingToWatch && !wanted ? 'btn-primary' : 'btn-ghost'}"
 				aria-pressed={wanted}
 				onclick={toggleWant}
 			>
@@ -206,7 +213,7 @@
 			{/if}
 		{/await}
 		<button class="btn btn-ghost" onclick={toggleWatchlist} aria-pressed={!!m.in_watchlist}>
-			{#if m.in_watchlist}<Check size={18} /> On your watchlist{:else}<Plus size={18} /> Watchlist{/if}
+			{#if m.in_watchlist}<Check size={18} />{:else}<Plus size={18} />{/if} Watchlist
 		</button>
 		<MoreMenu>
 			{#if watchable && resumeLeft}
@@ -238,7 +245,6 @@
 					['Directed by', people(director)],
 					['Written by', people(writers)],
 					['Released', longDate(m.release_date)],
-					['Genres', genreLinks('/movies', m.genres)],
 					['Original title', m.original_title !== m.title && m.original_title]
 				)}
 			/>
@@ -342,9 +348,6 @@
 {/if}
 
 <style>
-	.extras {
-		margin-top: 32px;
-	}
 	h2 {
 		font-size: var(--fs-xl);
 		margin-bottom: 12px;

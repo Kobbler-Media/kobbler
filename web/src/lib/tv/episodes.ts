@@ -126,7 +126,7 @@ export function resumeOrPlay(
 		episode,
 		position,
 		label: !position
-			? `Play ${name}`
+			? `${episode.is_in_library ? 'Play' : 'Stream'} ${name}`
 			: `Resume ${name}${total > position ? ` · ${formatLeft(total - position)}` : ''}`,
 		progress: position && total > position ? (position / total) * 100 : null,
 		href: episodePlayHref(episode, position ? undefined : 0, kind)

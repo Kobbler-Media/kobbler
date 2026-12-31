@@ -220,7 +220,7 @@
 		</div>
 	{/if}
 	{#if phone.current}
-		{#if view.genre}
+		{#if view.genre && !spec.segmented}
 			<button
 				type="button"
 				class="chip genre"
@@ -450,6 +450,7 @@
 		mask-image: linear-gradient(to right, #000 calc(100% - 20px), transparent);
 	}
 	.phone .chips.segmented {
+		flex: none;
 		margin-left: 0;
 		padding: 3px;
 		mask-image: none;

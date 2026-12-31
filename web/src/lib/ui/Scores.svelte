@@ -1,35 +1,51 @@
 <script lang="ts">
 	import type { TitleScores } from '#lib/api/discover.js';
+	import SourceMark, { type Source } from './SourceMark.svelte';
 
-	/** Scores from elsewhere, beside TMDB's own. */
-	let { scores }: { scores: TitleScores | null | undefined } = $props();
+	/** What others made of a title, each beside the mark of whoever says so. */
+	let {
+		tmdb,
+		votes,
+		scores
+	}: {
+		tmdb?: number | null;
+		votes?: number | null;
+		scores?: TitleScores | null;
+	} = $props();
+
+	const from = (n: number | null | undefined) =>
+		n ? `${n.toLocaleString('en-GB')} votes` : undefined;
+
+	const shown = $derived(
+		(
+			[
+				// TMDB gives 0 to a title nobody has rated.
+				{ source: 'tmdb', score: tmdb ? tmdb.toFixed(1) : null, votes: from(votes) },
+				{
+					source: 'imdb',
+					score: scores?.imdb?.toFixed(1),
+					votes: from(scores?.imdb_votes)
+				},
+				{
+					source: 'rotten_tomatoes',
+					score: scores?.rotten_tomatoes == null ? null : `${scores.rotten_tomatoes}%`,
+					votes: undefined
+				}
+			] satisfies { source: Source; score?: string | null; votes?: string }[]
+		).filter((s) => s.score)
+	);
 </script>
 
-{#if scores?.imdb != null}
-	<span aria-hidden="true">·</span>
-	<span
-		class="score"
-		title={scores.imdb_votes ? `${scores.imdb_votes.toLocaleString('en-GB')} votes` : undefined}
-	>
-		<span class="from">IMDb</span>
-		{scores.imdb.toFixed(1)}
-	</span>
-{/if}
-{#if scores?.rotten_tomatoes != null}
-	<span aria-hidden="true">·</span>
-	<span class="score">
-		<span class="from">Rotten Tomatoes</span>
-		{scores.rotten_tomatoes}%
-	</span>
-{/if}
+{#each shown as s (s.source)}
+	<span class="score" title={s.votes}><SourceMark source={s.source} />{s.score}</span>
+{/each}
 
 <style>
 	.score {
+		display: inline-flex;
+		align-items: center;
+		gap: 6px;
 		white-space: nowrap;
 		font-weight: 650;
-	}
-	.from {
-		font-weight: 400;
-		color: var(--text-md);
 	}
 </style>

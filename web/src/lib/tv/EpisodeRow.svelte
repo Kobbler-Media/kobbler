@@ -5,11 +5,14 @@
 	import Bookmark from '@lucide/svelte/icons/bookmark';
 	import { longpress } from '@koblibs/ui';
 	import Art from '#lib/ui/Art.svelte';
+	import type { DiscoverTitle } from '#lib/library/discoverDetail.js';
+	import StreamsButton from '#lib/player/stream/StreamsButton.svelte';
 	import SelectDot from '#lib/ui/SelectDot.svelte';
 	import type { EpisodeView } from './episodeView.js';
 
 	let {
 		episode: e,
+		title,
 		selecting = false,
 		selected = false,
 		onselect,
@@ -17,6 +20,8 @@
 		onwant
 	}: {
 		episode: EpisodeView;
+		/** The show, when it is not in the library yet. */
+		title?: DiscoverTitle;
 		selecting?: boolean;
 		selected?: boolean;
 		/** Absent where there is nothing to do with a selection. */
@@ -29,6 +34,8 @@
 	const here = $derived(e.state === 'library');
 	// A download under way has nothing left to want; a missing or coming one does.
 	const wantable = $derived(!!onwant && !here && e.state !== 'busy');
+
+	const streams = $derived(!here && !!e.play);
 
 	function hold() {
 		if (!selecting) onselect?.(false);
@@ -44,7 +51,6 @@
 
 {#snippet words()}
 	<span class="title">
-		{#if e.number}<span class="num">{e.number}</span>{/if}
 		{e.name}
 	</span>
 	{#if e.meta}<span class="meta">{e.meta}</span>{/if}
@@ -88,8 +94,9 @@
 		</button>
 	{/if}
 
-	{#if onwatched || wantable}
+	{#if onwatched || wantable || streams}
 		<div class="end">
+			{#if streams && e.play}<StreamsButton href={e.play} {title} of={e.ref} />{/if}
 			{#if wantable}
 				<button
 					class="icon-btn want"
@@ -239,10 +246,6 @@
 	.text:hover .title {
 		color: var(--action);
 	}
-	.num {
-		color: var(--text-lo);
-		margin-right: 4px;
-	}
 	.meta {
 		font-size: var(--fs-sm);
 		color: var(--text-lo);
@@ -306,11 +309,8 @@
 			background: none;
 		}
 		.end {
-			flex-direction: column-reverse;
+			flex-direction: column;
 			margin-right: -10px;
-		}
-		.desc:not(.open) {
-			display: none;
 		}
 	}
 </style>

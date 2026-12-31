@@ -3,7 +3,7 @@
 	import ChevronLeft from '@lucide/svelte/icons/chevron-left';
 	import Art from './Art.svelte';
 	import FactLine from './FactLine.svelte';
-	import { factParts, type FactLine as Facts } from './facts.js';
+	import { factGroups, type FactLine as Facts } from './facts.js';
 	import { tintOf } from '#lib/media/tint.js';
 	import { shell } from '#lib/state/shell.svelte.js';
 	import { backClick } from '#lib/shell/trail.js';
@@ -17,8 +17,9 @@
 		back,
 		facts,
 		pills,
+		scores,
 		rating,
-		ratingLast = false,
+		note,
 		overview,
 		actions,
 		progress,
@@ -33,24 +34,24 @@
 		back?: { label: string; href: string };
 		facts?: Facts;
 		pills?: Snippet;
+		/** What others made of it, which leads the facts. */
+		scores?: Snippet;
+		/** What you made of it, which ends them. */
 		rating?: Snippet;
-		/** For a page with only your own rating, which shouldn't lead the facts. */
-		ratingLast?: boolean;
+		/** One quiet line under the facts. */
+		note?: string | null;
 		overview?: string | null;
 		actions?: Snippet;
 		progress?: number | null;
 		tint?: string;
 	} = $props();
 
-	const hasFacts = $derived(factParts(facts).length > 0);
+	const hasFacts = $derived(factGroups(facts).length > 0);
 	let failedLogo = $state<string>();
 
 	$effect(() => shell.showBack(back ?? null));
 	let expanded = $state(false);
 </script>
-
-{#snippet line()}{#if facts}<FactLine {facts} />{/if}{/snippet}
-{#snippet sep()}<span class="sep" aria-hidden="true">·</span>{/snippet}
 
 <!-- Always dark, as tints and most logos are made for it; in the light theme it ends at an edge. -->
 <section class="hero" data-theme="dark" style:--tint={tint ?? 'var(--bg)'}>
@@ -87,10 +88,14 @@
 			<h1 class="title">{title}</h1>
 		{/if}
 		{#if heading}<p class="heading">{heading}</p>{/if}
-		{#if hasFacts || rating}<p class="facts">
-				{#if ratingLast}{@render line()}{#if hasFacts && rating}{@render sep()}{/if}{@render rating?.()}{:else}
-					{@render rating?.()}{#if hasFacts && rating}{@render sep()}{/if}{@render line()}{/if}
-			</p>{/if}
+		{#if hasFacts || scores || rating}
+			<div class="facts">
+				{@render scores?.()}
+				{#if facts}<FactLine {facts} />{/if}
+				{@render rating?.()}
+			</div>
+		{/if}
+		{#if note}<p class="note">{note}</p>{/if}
 		{#if pills}<div class="pills">{@render pills()}</div>{/if}
 		{#if overview}
 			<p class={['overview', { expanded }]}>
@@ -194,11 +199,17 @@
 		inset: -5px 0;
 	}
 	.content {
-		max-width: min(680px, 100%);
+		max-width: 100%;
 		display: flex;
 		flex-direction: column;
 		gap: 14px;
 		text-shadow: var(--hero-shadow);
+	}
+	.title,
+	.heading,
+	.facts,
+	.overview {
+		max-width: 680px;
 	}
 	.logo {
 		width: auto;
@@ -221,19 +232,32 @@
 		line-height: 1.2;
 	}
 	.facts {
+		display: flex;
+		flex-wrap: wrap;
+		align-items: center;
+		gap: 6px 14px;
 		color: var(--text-hi);
+	}
+	.note {
+		margin-top: -6px;
+		color: var(--text-md);
+		font-size: var(--fs-sm);
 	}
 	/* Above the padded touch target of the rating, which reaches into the next line. */
 	.facts :global(a) {
 		position: relative;
 	}
-	.sep {
-		margin: 0 0.3em;
-	}
 	.actions :global(.btn) {
 		min-height: 48px;
 		padding: 0 24px;
 		font-size: var(--fs-lg);
+	}
+	.actions :global(.lead) {
+		display: flex;
+	}
+	.actions :global(.lead .btn) {
+		flex: 1;
+		font-weight: 700;
 	}
 	.pills:not(:has(:global(*))) {
 		display: none;
@@ -326,9 +350,10 @@
 		}
 		/* Phone: the primary action takes the row; the rest become a quiet icon row under it. */
 		.actions {
-			gap: 6px 4px;
+			gap: 10px 4px;
 		}
-		.actions > :global(.btn-primary) {
+		.actions > :global(.btn-primary),
+		.actions > :global(.lead) {
 			flex: 1 1 100%;
 		}
 		/* A text-only secondary (no icon to stand on) stays a button and takes the row. */

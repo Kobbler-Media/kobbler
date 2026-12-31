@@ -13,7 +13,7 @@ export function discoverPlay(
 	if (kind === 'movie')
 		return {
 			href: route('/play/[kind]/[id]', { kind: 'movie', id: providerId }, { discover: provider }),
-			label: 'Play'
+			label: 'Stream'
 		};
 	if (kind !== 'tv') return null;
 	const first = listedSeasons(t.seasons).find(
@@ -25,7 +25,7 @@ export function discoverPlay(
 	if (!first) return null;
 	return {
 		href: discoverEpisodePlay(provider, providerId, first.season_number, 1),
-		label: `Play S${first.season_number} E1`
+		label: `Stream S${first.season_number} E1`
 	};
 }
 

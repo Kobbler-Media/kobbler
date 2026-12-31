@@ -9,6 +9,7 @@ import {
 	wantMovie,
 	type DiscoverDetailResponse
 } from '#lib/api/index.js';
+import type { ReleaseDates } from '#lib/api/types.js';
 import { route } from '#lib/shell/link.js';
 import { showStatusLabel } from '#lib/tv/list.js';
 
@@ -40,6 +41,7 @@ export interface DiscoverTitle {
 	ratingCount: number | null;
 	runtime: number | null;
 	releaseDate: string | null;
+	releaseDates: Partial<ReleaseDates> | null;
 	status: string | null;
 	network: string | null;
 	contentRating: string | null;
@@ -76,6 +78,10 @@ export function parseDiscoverDetail(detail: DiscoverDetailResponse): DiscoverTit
 		ratingCount: num('rating_count'),
 		runtime: num('runtime'),
 		releaseDate: str('release_date'),
+		releaseDates:
+			d.release_dates && typeof d.release_dates === 'object'
+				? (d.release_dates as Partial<ReleaseDates>)
+				: null,
 		// A film's status only says whether it is out, which its date says better.
 		status: showStatusLabel(str('status')?.toLowerCase()) ?? null,
 		network: str('network'),

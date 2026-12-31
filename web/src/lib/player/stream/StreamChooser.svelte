@@ -9,6 +9,7 @@
 	import { streamSource } from './create.js';
 	import type { StreamRow } from './describe.js';
 	import { Marks } from './marks.svelte.js';
+	import type { StreamSource } from './source.svelte.js';
 	import StreamList from './StreamList.svelte';
 	import { targetFor } from './target.js';
 
@@ -17,16 +18,18 @@
 		req,
 		href,
 		title,
+		source,
 		onclose
 	}: {
 		req: PlayRequest;
 		href: string;
 		title: DiscoverTitle | null;
+		source: StreamSource | null;
 		onclose: () => void;
 	} = $props();
 
 	const phone = new MediaQuery('(max-width: 700px)');
-	const stream = untrack(() => streamSource(targetFor(req, title)));
+	const stream = untrack(() => source ?? streamSource(targetFor(req, title)));
 	const marks = new Marks((options) => {
 		stream
 			.mark(options)

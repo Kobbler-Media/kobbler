@@ -8,6 +8,7 @@
 	 *  hero, tabs, then the open tab's content. Content that isn't a rail wraps in `.pad`. */
 	let {
 		hero,
+		scores,
 		rating,
 		pills,
 		actions,
@@ -16,7 +17,11 @@
 		label,
 		children
 	}: {
-		hero: Omit<ComponentProps<typeof DetailHero>, 'tint' | 'rating' | 'pills' | 'actions'>;
+		hero: Omit<
+			ComponentProps<typeof DetailHero>,
+			'tint' | 'scores' | 'rating' | 'pills' | 'actions'
+		>;
+		scores?: Snippet;
 		rating?: Snippet;
 		pills?: Snippet;
 		actions?: Snippet;
@@ -38,7 +43,7 @@
 </script>
 
 <div class="detail">
-	<DetailHero {...hero} {rating} {pills} {actions} bind:tint />
+	<DetailHero {...hero} {scores} {rating} {pills} {actions} bind:tint />
 	{#if tabs.length > 1}
 		<Tabs {tabs} bind:value={tab} {label} />
 		<div class="panel" role="tabpanel" id="panel-{tab}" aria-labelledby="tab-{tab}">
@@ -52,17 +57,35 @@
 <style>
 	.detail {
 		--gutter: clamp(16px, 3vw, 48px);
+		--section-gap: 32px;
 		padding-bottom: 64px;
 	}
+	/* The one place that spaces a title's sections apart; none of them brings a margin of its own. */
 	.panel {
-		padding-top: 24px;
+		display: grid;
+		grid-template-columns: minmax(0, 1fr);
+		gap: var(--section-gap);
+		padding-top: var(--section-gap);
+	}
+	.panel > :global(.rail) {
+		margin-block: 0 -10px;
+	}
+	.panel > :global(.rail > header) {
+		margin-bottom: 6px;
+	}
+	/* The arrows are taller than the title beside them, and would push it down. */
+	.panel > :global(.rail > header .nav) {
+		margin-block: -9px;
+	}
+	.panel > :global(.pad:not(:has(*))) {
+		display: none;
 	}
 	.panel > :global(.pad) {
 		padding-inline: var(--gutter);
 	}
 	@media (max-width: 700px) {
-		.panel {
-			padding-top: 16px;
+		.detail {
+			--section-gap: 24px;
 		}
 	}
 </style>

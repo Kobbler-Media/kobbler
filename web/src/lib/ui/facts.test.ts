@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { factParts, facts, longDate, type FactLine } from './facts.js';
+import { factGroups, facts, longDate, type FactLine } from './facts.js';
 
 describe('facts', () => {
 	it('leaves out what has no value', () => {
@@ -13,19 +13,21 @@ describe('facts', () => {
 	});
 });
 
-describe('factParts', () => {
+describe('factGroups', () => {
 	const link = { text: 'Drama', href: '/movies?genre=Drama' };
 	it.each([
-		['2016 · PG', ['2016 · PG']],
+		['2016 · PG', [{ plain: ['2016 · PG'] }]],
 		['', []],
 		[undefined, []],
+		[['2016', [link], '4K'], [{ plain: ['2016', [link], '4K'] }]],
 		[
-			['2016', [link], '4K'],
-			['2016', [link], '4K']
+			['2016', { chip: 'PG' }, { clock: '1h 40m' }, [link], 'HBO'],
+			[{ plain: ['2016'] }, { chip: 'PG' }, { clock: '1h 40m' }, { plain: [[link], 'HBO'] }]
 		],
+		[['2016', { chip: null }, { clock: '' }, 'HBO'], [{ plain: ['2016', 'HBO'] }]],
 		[['', [], null, undefined, false], []]
 	] as [FactLine | undefined, unknown][])('%j', (line, want) =>
-		expect(factParts(line)).toEqual(want)
+		expect(factGroups(line)).toEqual(want)
 	);
 });
 

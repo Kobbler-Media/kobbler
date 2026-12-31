@@ -51,7 +51,6 @@
 		display: flex;
 		flex-wrap: wrap;
 		gap: 12px;
-		margin-top: 28px;
 	}
 	a {
 		display: flex;
@@ -90,7 +89,6 @@
 		nav {
 			flex-wrap: nowrap;
 			gap: 8px;
-			margin-top: 20px;
 		}
 		a {
 			flex: 1 1 0;

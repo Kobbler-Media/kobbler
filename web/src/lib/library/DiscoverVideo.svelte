@@ -3,17 +3,18 @@
 	import { page } from '$app/state';
 	import Bookmark from '@lucide/svelte/icons/bookmark';
 	import Plus from '@lucide/svelte/icons/plus';
-	import Play from '@lucide/svelte/icons/play';
 	import { toasts } from '@koblibs/ui';
 	import FactGrid from '#lib/ui/FactGrid.svelte';
 	import { facts, longDate } from '#lib/ui/facts.js';
 	import PeopleRail from '#lib/ui/PeopleRail.svelte';
 	import Scores from '#lib/ui/Scores.svelte';
-	import Stars from '#lib/ui/Stars.svelte';
 	import TitlePage from '#lib/ui/TitlePage.svelte';
+	import { releaseLine } from '#lib/media/release.js';
 	import { formatRuntime, joinMeta } from '#lib/media/format.js';
 	import { discoverPlay } from '#lib/player/stream/links.js';
+	import { StreamOutlook } from '#lib/player/stream/outlook.svelte.js';
 	import StreamsButton from '#lib/player/stream/StreamsButton.svelte';
+	import WatchButton from '#lib/player/stream/WatchButton.svelte';
 	import type { TitleExtras } from '#lib/api/discover.js';
 	import { auth } from '#lib/state/auth.svelte.js';
 	import { kept } from '#lib/state/kept.svelte.js';
@@ -53,6 +54,8 @@
 	const tv = $derived(kind === 'tv');
 	// The first play adds the title to the library.
 	const play = $derived(canStream() ? discoverPlay(kind, provider, providerId, t) : null);
+	const outlook = new StreamOutlook(() => (play ? { href: play.href, title: t } : null));
+	const nothingToWatch = $derived(!play || outlook.state === 'none');
 	let tab = $derived(kind === 'tv' ? 'episodes' : 'overview');
 	const season = $derived.by(() => {
 		const asked = page.url.searchParams.get('season');
@@ -88,9 +91,8 @@
 	}
 </script>
 
-{#snippet rating()}
-	<Stars inline community={t.rating} scale={10} count={t.ratingCount} />
-	<Scores scores={online.current?.scores} />
+{#snippet scores()}
+	<Scores tmdb={t.rating} votes={t.ratingCount} scores={online.current?.scores} />
 {/snippet}
 
 <TitlePage
@@ -100,17 +102,16 @@
 		poster: t.posterUrl,
 		logo: t.logoUrl,
 		back: { label: 'Home', href: link('/') },
-		facts: joinMeta(
-			t.year,
-			t.status,
-			t.contentRating,
-			t.network,
-			tv ? null : formatRuntime(t.runtime),
-			t.genres.slice(0, 3).join(', ')
-		),
+		facts: [
+			joinMeta(t.year, t.status, t.network),
+			{ chip: t.contentRating },
+			{ clock: formatRuntime(t.runtime) },
+			t.genres.join(', ')
+		],
+		note: tv ? null : releaseLine(t.releaseDates, t.releaseDate),
 		overview: t.description
 	}}
-	rating={t.rating != null || online.current?.scores ? rating : undefined}
+	scores={t.rating || online.current?.scores ? scores : undefined}
 	tabs={tv
 		? [
 				{ id: 'episodes', label: 'Episodes' },
@@ -122,22 +123,23 @@
 >
 	{#snippet actions()}
 		{#if play}
-			<a class="btn btn-primary" href={play.href}>
-				<Play size={18} fill="currentColor" />
-				{play.label}
-			</a>
-			<StreamsButton href={play.href} title={t} />
+			<WatchButton href={play.href} label={play.label} file={false} {outlook} />
+			{#if !nothingToWatch}
+				<StreamsButton href={play.href} title={t} source={outlook.source} />
+			{/if}
 		{/if}
-		{#if online.current?.trailer}<TrailerButton trailer={online.current.trailer} />{/if}
 		{#if auth.canManage}
 			<button
-				class="btn {play ? 'btn-ghost' : 'btn-primary'}"
+				class="btn {nothingToWatch ? 'btn-primary' : 'btn-ghost'}"
 				disabled={busy !== null}
 				onclick={() => add('want')}
 			>
 				<Bookmark size={18} />
-				{busy === 'want' ? 'Adding…' : tv ? 'Want all episodes' : 'Want'}
+				{busy === 'want' ? 'Adding…' : tv ? 'Want all' : 'Want'}
 			</button>
+		{/if}
+		{#if online.current?.trailer}<TrailerButton trailer={online.current.trailer} />{/if}
+		{#if auth.canManage}
 			<button
 				class="btn btn-ghost"
 				disabled={busy !== null}
@@ -165,13 +167,7 @@
 		<div class="pad">
 			<FactGrid
 				text={t.description}
-				facts={facts(
-					['Network', t.network],
-					[tv ? 'First aired' : 'Released', longDate(t.releaseDate)],
-					['Status', t.status],
-					[tv ? 'Episode length' : 'Length', formatRuntime(t.runtime)],
-					['Genres', t.genres.join(', ')]
-				)}
+				facts={facts([tv ? 'First aired' : 'Released', longDate(t.releaseDate)])}
 			/>
 		</div>
 		<PeopleRail

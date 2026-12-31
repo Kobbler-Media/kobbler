@@ -122,6 +122,7 @@
 		<EpisodeGrid>
 			{#each episodes as e (e.episode_number)}
 				<EpisodeRow
+					{title}
 					episode={discoverEpisode(season, e, {
 						play:
 							streaming && !isUnaired(e)

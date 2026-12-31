@@ -186,14 +186,15 @@ describe('nextUp', () => {
 	});
 
 	it.each([
-		['2020-01-01', true, 'a', '/play/episode/a?debrid=1&from=0'],
-		['2020-01-01', false, undefined, undefined],
-		['2099-01-01', true, undefined, undefined]
-	])('with no file, aired %s, streaming %s', (air_date, streaming, id, href) => {
+		['2020-01-01', true, 'a', '/play/episode/a?debrid=1&from=0', 'Stream S1 E1'],
+		['2020-01-01', false, undefined, undefined, undefined],
+		['2099-01-01', true, undefined, undefined, undefined]
+	])('with no file, aired %s, streaming %s', (air_date, streaming, id, href, label) => {
 		const s = season('s1', 1, [ep('a', 1, { is_in_library: false, air_date })]);
 		const n = nextUp({ seasons: [s], continue_episode: null }, streaming);
 		expect(n?.episode.id).toBe(id);
 		expect(n?.href).toBe(href);
+		expect(n?.label).toBe(label);
 	});
 
 	it('is null with nothing on disk', () => {

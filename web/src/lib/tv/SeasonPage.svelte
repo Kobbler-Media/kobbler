@@ -2,13 +2,15 @@
 	import { invalidateAll } from '$app/navigation';
 	import { page } from '$app/state';
 	import { untrack } from 'svelte';
-	import Play from '@lucide/svelte/icons/play';
 	import ListVideo from '@lucide/svelte/icons/list-video';
 	import TitlePage from '#lib/ui/TitlePage.svelte';
 	import EpisodeList from './EpisodeList.svelte';
 	import SeasonManage from './SeasonManage.svelte';
 	import type { ShowKind } from './kind.js';
 	import type { SeasonData } from './load.js';
+	import { StreamOutlook } from '#lib/player/stream/outlook.svelte.js';
+	import StreamsButton from '#lib/player/stream/StreamsButton.svelte';
+	import WatchButton from '#lib/player/stream/WatchButton.svelte';
 	import { canStream } from '#lib/library/streaming.js';
 	import { auth } from '#lib/state/auth.svelte.js';
 	import { onDebounced, off } from '#lib/state/events.svelte.js';
@@ -39,6 +41,8 @@
 	const next = $derived(
 		kind.nextUp({ seasons: [season], continue_episode: show.continue_episode }, canStream())
 	);
+	const streams = $derived(!!next && !next.episode.is_in_library);
+	const outlook = new StreamOutlook(() => (next && streams ? { href: next.href } : null));
 	const tabs = $derived([
 		{ id: 'episodes', label: kind.id === 'tv' ? 'Episodes' : 'Events' },
 		...(auth.canManage ? [{ id: 'manage', label: 'Manage' }] : [])
@@ -68,10 +72,10 @@
 >
 	{#snippet actions()}
 		{#if next}
-			<a class="btn btn-primary" href={next.href}>
-				<Play size={18} fill="currentColor" />
-				{next.label}
-			</a>
+			<WatchButton href={next.href} label={next.label} file={!streams} {outlook} />
+			{#if streams && outlook.state !== 'none'}
+				<StreamsButton href={next.href} source={outlook.source} />
+			{/if}
 		{/if}
 		<a class="btn btn-ghost" href={showHref}><ListVideo size={18} /> All seasons</a>
 	{/snippet}

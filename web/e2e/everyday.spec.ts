@@ -24,7 +24,8 @@ for (const path of LISTS) {
 		await openList(page, path);
 		const sheet = page.getByRole('button', { name: /^Filter and sort/ });
 		if (isMobile) await sheet.click();
-		await page.getByRole('combobox', { name: /^Sort/ }).selectOption({ label: 'Recently added' });
+		await page.getByRole('button', { name: /^Sort/ }).click();
+		await page.getByRole('option', { name: 'Recently added' }).click();
 		await expect(page).toHaveURL(/sort=/);
 		const url = page.url();
 		if (isMobile) await page.getByRole('button', { name: /^Show / }).click();
