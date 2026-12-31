@@ -17,6 +17,7 @@ use kobbler_metadata::video_metadata::types::{
 use kobbler_metadata::video_metadata::{
     MovieQuery, MovieResult, TvQuery, TvShowResult, VideoProviderRegistry, merge,
 };
+use kobbler_search::title_filter::TitleFilterParams;
 
 // ============================================================================
 // Provider Response Types
@@ -196,6 +197,7 @@ pub async fn search_movies(
     State(state): State<AppState>,
     _auth: AuthUser,
     Query(params): Query<MovieSearchQuery>,
+    Query(titles): Query<TitleFilterParams>,
 ) -> impl IntoResponse {
     if params.q.is_empty() {
         return (
@@ -204,6 +206,16 @@ pub async fn search_movies(
         )
             .into_response();
     }
+    let titles = match titles.filter() {
+        Ok(titles) => titles,
+        Err(message) => {
+            return (
+                StatusCode::BAD_REQUEST,
+                Json(serde_json::json!({ "error": message })),
+            )
+                .into_response();
+        }
+    };
 
     let query = MovieQuery {
         title: params.q,
@@ -211,9 +223,14 @@ pub async fn search_movies(
     };
 
     let registry = VideoProviderRegistry::new(state.pool.clone());
-    let outcome = registry
+    let mut outcome = registry
         .search_movies(&query, params.provider.as_deref())
         .await;
+    if let Some(titles) = &titles {
+        outcome
+            .results
+            .retain(|r| titles.holds(&r.genres, r.rating, r.year.map(i32::from)));
+    }
 
     let tmdb_ids = tmdb_ids_of(outcome.results.iter().map(|r| &r.identifiers));
     let status = batch_movie_status(&state.pool, &tmdb_ids).await;
@@ -249,6 +266,7 @@ pub async fn search_tv(
     State(state): State<AppState>,
     _auth: AuthUser,
     Query(params): Query<TvSearchQuery>,
+    Query(titles): Query<TitleFilterParams>,
 ) -> impl IntoResponse {
     if params.q.is_empty() {
         return (
@@ -257,6 +275,16 @@ pub async fn search_tv(
         )
             .into_response();
     }
+    let titles = match titles.filter() {
+        Ok(titles) => titles,
+        Err(message) => {
+            return (
+                StatusCode::BAD_REQUEST,
+                Json(serde_json::json!({ "error": message })),
+            )
+                .into_response();
+        }
+    };
 
     let query = TvQuery {
         title: params.q,
@@ -264,7 +292,12 @@ pub async fn search_tv(
     };
 
     let registry = VideoProviderRegistry::new(state.pool.clone());
-    let outcome = registry.search_tv(&query, params.provider.as_deref()).await;
+    let mut outcome = registry.search_tv(&query, params.provider.as_deref()).await;
+    if let Some(titles) = &titles {
+        outcome
+            .results
+            .retain(|r| titles.holds(&r.genres, r.rating, r.year.map(i32::from)));
+    }
 
     let tmdb_ids = tmdb_ids_of(outcome.results.iter().map(|r| &r.identifiers));
     let status = batch_tv_status(&state.pool, &tmdb_ids).await;

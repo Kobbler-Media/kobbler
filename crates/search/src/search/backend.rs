@@ -13,6 +13,7 @@ use super::{
     TranscriptSegmentDocument, TvEpisodeDocument, TvSeasonDocument, TvShowDocument,
     UnifiedSearchResponse, UnifiedSearchResult,
 };
+use crate::title_filter::TitleFilter;
 
 /// Error type for search operations.
 #[derive(Debug, thiserror::Error)]
@@ -183,6 +184,8 @@ pub struct UnifiedSearchRequest<'a> {
     pub semantic: Option<&'a SemanticQuery>,
     /// The sections to look in.
     pub sections: SectionSet,
+    /// Holds films and shows to this, and leaves every other kind out.
+    pub titles: Option<&'a TitleFilter>,
 }
 
 /// Trait for search backend implementations.

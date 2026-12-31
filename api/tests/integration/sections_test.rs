@@ -465,7 +465,7 @@ async fn a_kids_menu_has_no_sections_the_server_refuses_it() {
     let ids: Vec<_> = my_menu(&kid).await.into_iter().map(|e| e.0).collect();
     let expected: Vec<_> = DEFAULT_MENU
         .into_iter()
-        .filter(|id| !["sports", "livetv", "iptv"].contains(id))
+        .filter(|id| !["discover", "sports", "livetv", "iptv"].contains(id))
         .collect();
     assert_eq!(ids, expected);
 }

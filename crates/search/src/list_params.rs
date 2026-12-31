@@ -5,6 +5,7 @@ use kobbler_metadata::video_metadata::tmdb::title_lists::{
     Narrow, ReleaseOrder, ShowStatus, TitleList,
 };
 use serde::{Deserialize, Serialize};
+use serde_json::{Map, Value};
 use time::Date;
 use time::macros::format_description;
 
@@ -70,6 +71,7 @@ pub fn list_named(name: &str) -> Option<TitleList> {
     match name {
         "new" => Some(TitleList::New),
         "popular" => Some(TitleList::Popular),
+        "upcoming" => Some(TitleList::Upcoming),
         "trending" => Some(TitleList::Trending),
         _ => None,
     }
@@ -102,7 +104,45 @@ fn date(name: &str, value: &Option<String>) -> Result<Option<Date>, String> {
         .transpose()
 }
 
+/// The stricter of two limits; `None` when either is no number.
+fn stricter(a: &str, b: &str, keep: fn(f64, f64) -> f64) -> Option<String> {
+    let (x, y) = (a.parse().ok()?, b.parse().ok()?);
+    Some(if keep(x, y) == x { a } else { b }.to_string())
+}
+
 impl ListParams {
+    /// These held to `page` as well, or `None` when nothing can be in both.
+    pub fn within(&self, page: &ListParams) -> Option<ListParams> {
+        let fields = |params: &ListParams| match serde_json::to_value(params) {
+            Ok(Value::Object(fields)) => fields,
+            _ => Map::new(),
+        };
+        let mut both = fields(self);
+        for (name, wanted) in fields(page) {
+            let wanted = wanted.as_str().unwrap_or_default().to_string();
+            let own = both.get(&name).and_then(Value::as_str).unwrap_or_default();
+            let held = match name.as_str() {
+                _ if own.is_empty() || own == wanted => wanted,
+                "days" | "from" | "to" => wanted,
+                "min_score" | "min_votes" | "runtime_min" => stricter(own, &wanted, f64::max)?,
+                "runtime_max" => stricter(own, &wanted, f64::min)?,
+                "service" => {
+                    let shared: Vec<&str> = own
+                        .split(',')
+                        .filter(|id| wanted.split(',').any(|w| w == *id))
+                        .collect();
+                    if shared.is_empty() {
+                        return None;
+                    }
+                    shared.join(",")
+                }
+                _ => return None,
+            };
+            both.insert(name, Value::String(held));
+        }
+        serde_json::from_value(Value::Object(both)).ok()
+    }
+
     pub fn filter(
         &self,
         list: TitleList,
@@ -117,6 +157,7 @@ impl ListParams {
         };
         let order = match (text(&self.sort), list) {
             (Some(_), TitleList::Trending) => return Err("Trending can't be sorted".into()),
+            (Some(_), TitleList::Upcoming) => return Err("Upcoming can't be sorted".into()),
             (Some("newest"), _) | (None, TitleList::New) => ReleaseOrder::Newest,
             (Some("rating"), _) => ReleaseOrder::Rating,
             (Some("popular") | None, _) => ReleaseOrder::Popular,

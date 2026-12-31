@@ -14,6 +14,7 @@ use tracing::warn;
 use super::backend::{SearchError, UnifiedSearchRequest};
 use super::semantic::SemanticQuery;
 use super::{SearchHit, UnifiedSearchResponse, indexes, sections, semantic};
+use crate::title_filter::TitleFilter;
 
 /// How many times its own quota a kind may fill when the search is not narrowed to kinds, if
 /// the others leave room.
@@ -48,10 +49,13 @@ impl Kind {
         let format = (self.index == indexes::BOOKS)
             .then(|| sections::book_filter(request.sections))
             .flatten();
-        match (self.filter, format) {
-            (Some(own), Some(format)) => Some(format!("{own} AND {format}")),
-            (one, other) => one.or(other).map(str::to_string),
-        }
+        let parts: Vec<String> = [self.filter, format]
+            .into_iter()
+            .flatten()
+            .map(str::to_string)
+            .chain(request.titles.map(TitleFilter::meili))
+            .collect();
+        (!parts.is_empty()).then(|| parts.join(" AND "))
     }
 }
 
@@ -328,6 +332,10 @@ pub async fn search(
         KINDS
             .iter()
             .filter(|kind| !narrowed || request.kinds.iter().any(|k| k == kind.name))
+            .filter(|kind| {
+                request.titles.is_none()
+                    || matches!(kind.index, indexes::MOVIES | indexes::TV_SHOWS)
+            })
             .filter(|kind| sections::sees_index(request.sections, kind.index))
             .map(|kind| find(client, kind, request, each)),
     )

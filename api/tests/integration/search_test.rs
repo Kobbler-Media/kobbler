@@ -869,6 +869,76 @@ fn hits(json: &Value) -> Vec<(String, String)> {
 }
 
 #[tokio::test]
+async fn films_and_shows_can_be_narrowed_by_genre_score_and_year() {
+    let meili = test_meili().await;
+    let server = TestServer::start_api_only_with_search(meili.clone()).await;
+    let token = letters_only_token();
+    let pool = &server.pool;
+    let mut ids = Vec::new();
+    for (table, genre, score, year) in [
+        ("movies", "Science Fiction", 8.4, 1979),
+        ("movies", "Comedy", 8.0, 1999),
+        ("tv_shows", "Sci-Fi & Fantasy", 6.1, 2015),
+    ] {
+        let id = uuid::Uuid::now_v7();
+        sqlx::query(sqlx::AssertSqlSafe(format!(
+            "INSERT INTO {table} (id, title, rating, year, genres) VALUES ($1, $2, $3, $4, $5)"
+        )))
+        .bind(id)
+        .bind(&token)
+        .bind(score)
+        .bind(year)
+        .bind(vec![genre])
+        .execute(pool)
+        .await
+        .unwrap();
+        if table == "movies" {
+            index_movie(meili.as_ref(), pool, id).await.unwrap();
+        } else {
+            index_tv_show(meili.as_ref(), pool, id).await.unwrap();
+        }
+        ids.push(id.to_string());
+    }
+    let book = create_book_with_author(&server, &token, "Someone").await;
+    index_book(meili.as_ref(), pool, book).await.unwrap();
+
+    let client = server.admin_client();
+    let search = async |query: &str| -> Vec<String> {
+        let resp = client
+            .get(&format!("/api/v1/admin/search?q={token}{query}"))
+            .await;
+        resp.assert_ok();
+        let mut found: Vec<String> = hits(&resp.json()).into_iter().map(|h| h.1).collect();
+        found.sort();
+        found
+    };
+    for _ in 0..150 {
+        if search("&types=movie,tv_show,book").await.len() == 4 {
+            break;
+        }
+        tokio::time::sleep(std::time::Duration::from_millis(100)).await;
+    }
+    for (query, expected) in [
+        ("&genre=Science%20Fiction", vec![0, 2]),
+        ("&genre=Science%20Fiction&min_score=7", vec![0]),
+        ("&min_score=7", vec![0, 1]),
+        ("&year_from=1990&year_to=1999", vec![1]),
+        ("&year_from=2010&types=movie", vec![]),
+    ] {
+        let mut expected: Vec<String> = expected
+            .into_iter()
+            .map(|i: usize| ids[i].clone())
+            .collect();
+        expected.sort();
+        assert_eq!(search(query).await, expected, "{query}");
+    }
+    client
+        .get(&format!("/api/v1/admin/search?q={token}&genre=Nope"))
+        .await
+        .assert_status(StatusCode::BAD_REQUEST);
+}
+
+#[tokio::test]
 async fn three_films_are_found_among_many_books_of_the_same_name() {
     use kobbler_search::search::{index_book, index_movie};
     const BOOKS: usize = 80;

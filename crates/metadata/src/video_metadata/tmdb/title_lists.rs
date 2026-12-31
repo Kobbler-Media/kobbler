@@ -19,6 +19,8 @@ pub enum TitleList {
     /// New to watch at home: films out on digital or disc, and shows that premiered.
     New,
     Popular,
+    /// Not out yet, the most looked forward to first.
+    Upcoming,
     /// TMDB can't narrow or order this one.
     Trending,
 }
@@ -108,7 +110,7 @@ impl TitleQuery {
                 }
                 path
             }
-            TitleList::Popular => self.path("movie", "primary_release_date"),
+            TitleList::Popular | TitleList::Upcoming => self.path("movie", "primary_release_date"),
             TitleList::Trending => return self.trending_path("movie"),
         };
         if let Some(studio) = self.narrow.studio {
@@ -128,7 +130,7 @@ impl TitleQuery {
                 "{}&without_genres={TV_NEWS_AND_TALK}",
                 self.path("tv", "first_air_date")
             ),
-            TitleList::Popular => self.path("tv", "first_air_date"),
+            TitleList::Popular | TitleList::Upcoming => self.path("tv", "first_air_date"),
             TitleList::Trending => return self.trending_path("tv"),
         };
         if let Some(network) = self.narrow.network {

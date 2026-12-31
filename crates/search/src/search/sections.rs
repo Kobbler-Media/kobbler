@@ -34,7 +34,7 @@ fn sees_page(sections: SectionSet, on: SectionSet, page_id: &str) -> bool {
         "movies" => SectionSet::of(&[Section::Movies]),
         "tv" => SectionSet::of(&[Section::Tv]),
         "sports" => SectionSet::of(&[Section::Sports]),
-        "people" => SectionSet::of(&[Section::Movies, Section::Tv]),
+        "people" | "discover" => SectionSet::of(&[Section::Movies, Section::Tv]),
         id if id.starts_with("iptv") => SectionSet::of(&[Section::Iptv]),
         id if id.starts_with("livetv") => SectionSet::of(&[Section::Livetv]),
         _ => return true,

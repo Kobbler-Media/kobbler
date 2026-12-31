@@ -15,6 +15,8 @@ use crate::title_lists::NEW_RELEASES;
 
 pub const CUSTOM_PREFIX: &str = "custom_";
 pub const SERVICE_PREFIX: &str = "service_";
+/// The id of the row, and the name of its list.
+const UPCOMING: &str = "upcoming";
 const MAX_CUSTOM: usize = 30;
 
 #[derive(Debug, Clone, Serialize)]
@@ -139,6 +141,32 @@ pub async fn layout(
         }
     }
     rows.extend(usual);
+    Ok(rows)
+}
+
+/// Every row for the Discover page: Home's, hidden ones too, and what is still to come.
+pub async fn browse_layout(
+    pool: &PgPool,
+    services: &[DiscoverStreamingService],
+) -> kobbler_db::repositories::Result<Vec<Row>> {
+    let mut rows = layout(pool, services).await?;
+    let after_new = rows
+        .iter()
+        .position(|row| row.id == NEW_RELEASES)
+        .map_or(0, |at| at + 1);
+    rows.insert(
+        after_new,
+        Row {
+            id: UPCOMING.into(),
+            title: "Upcoming".into(),
+            hidden: false,
+            custom: false,
+            see_all: SeeAll {
+                list: UPCOMING.into(),
+                params: ListParams::default(),
+            },
+        },
+    );
     Ok(rows)
 }
 

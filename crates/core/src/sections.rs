@@ -104,7 +104,8 @@ impl FromIterator<Section> for SectionSet {
 
 /// Everything in the menu that can be moved or hidden, in the order nobody has changed.
 /// Clients skip the ones they have no page for.
-pub const DEFAULT_MENU: [&str; 12] = [
+pub const DEFAULT_MENU: [&str; 13] = [
+    "discover",
     "movies",
     "tv",
     "sports",
@@ -195,8 +196,12 @@ pub fn menu(disabled: SectionSet, is_kids: bool, prefs: Option<&MenuPrefs>) -> V
         order.insert(at, id);
     }
     let offered = offered(disabled, is_kids);
+    // Discover lists films and shows, and its lists are closed to Kids profiles.
+    let discovers =
+        !is_kids && visible(disabled, is_kids, prefs).any(&[Section::Movies, Section::Tv]);
     order
         .into_iter()
+        .filter(|id| *id != "discover" || discovers)
         .filter(|id| Section::parse(id).is_none_or(|s| offered.has(s)))
         .map(|id| MenuEntry {
             id,
@@ -232,6 +237,7 @@ mod tests {
     fn menu_merges_server_kids_and_personal_choices() {
         let rest = ["watchlist", "offline", "downloads", "calendar", "activity"];
         let full: Vec<&str> = [
+            "discover",
             "books",
             "movies",
             "tv",
@@ -268,7 +274,7 @@ mod tests {
                 prefs(&[], &[]),
                 DEFAULT_MENU
                     .into_iter()
-                    .filter(|i| !["sports", "livetv", "iptv"].contains(i))
+                    .filter(|i| !["discover", "sports", "livetv", "iptv"].contains(i))
                     .collect(),
             ),
             (
@@ -288,6 +294,7 @@ mod tests {
                     &[],
                 ),
                 [
+                    "discover",
                     "books",
                     "watchlist",
                     "offline",

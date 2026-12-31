@@ -99,7 +99,8 @@ use sqlx::PgPool;
 /// - 45: `is_monitored` replaced by `wanting` on authors, series and shows; dropped from seasons.
 /// - 46: Settings documents come from the web app's settings catalogue, carry
 ///   `admin_only` (filterable) and left unified search for their own endpoint.
-pub const SEARCH_SCHEMA_VERSION: i32 = 46;
+/// - 47: Added the Discover static page.
+pub const SEARCH_SCHEMA_VERSION: i32 = 47;
 
 /// Result of checking if search reindex is needed on startup.
 #[derive(Debug)]

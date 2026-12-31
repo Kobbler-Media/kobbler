@@ -2,8 +2,8 @@
 //! rather than all in `api`.
 
 use crate::{
-    calendar, credits_import, dashboard, discover, discover_lists, discover_person,
-    discover_watchlist, downloads, home_rows, identify, library, media_root_disk,
+    calendar, credits_import, dashboard, discover, discover_browse, discover_lists,
+    discover_person, discover_watchlist, downloads, home_rows, identify, library, media_root_disk,
     media_root_sorting, media_roots, metadata, movies, people,
     show_list::{self, Sport, Tv},
     sports, stream_keep, title_extras, tv, up_next, up_next_upcoming, video_metadata, wanted,
@@ -69,6 +69,14 @@ pub fn router() -> Router<AppState> {
         // Discover (trending/popular)
         .route("/api/v1/admin/discover", get(discover::list_discover))
         .route("/api/v1/admin/discover/new", get(discover_lists::new))
+        .route(
+            "/api/v1/admin/discover/browse",
+            get(discover_browse::browse),
+        )
+        .route(
+            "/api/v1/admin/discover/upcoming",
+            get(discover_lists::upcoming),
+        )
         .route(
             "/api/v1/admin/discover/popular",
             get(discover_lists::popular),

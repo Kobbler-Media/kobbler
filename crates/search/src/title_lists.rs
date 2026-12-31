@@ -68,6 +68,19 @@ pub static GENRES: &[Genre] = &[
     genre("Western", Some(37), Some(37)),
 ];
 
+impl Genre {
+    /// What titles of it are filed under: TMDB lumps some genres together for shows.
+    pub fn names(&self) -> Vec<&'static str> {
+        let for_shows = match self.name {
+            "Action" => Some("Action & Adventure"),
+            "Fantasy" | "Science Fiction" => Some("Sci-Fi & Fantasy"),
+            "War" => Some("War & Politics"),
+            _ => None,
+        };
+        std::iter::once(self.name).chain(for_shows).collect()
+    }
+}
+
 pub fn genre_named(name: &str) -> Option<&'static Genre> {
     GENRES.iter().find(|g| g.name == name)
 }
@@ -86,6 +99,24 @@ pub struct Filter {
     pub min_score: Option<f64>,
     pub genre: Option<&'static Genre>,
     pub narrow: Narrow,
+}
+
+impl Filter {
+    fn window(&self, today: Date) -> (Option<Date>, Option<Date>) {
+        let (days, given) = match (self.from, self.to) {
+            (None, None) => (self.days.map(Duration::days), None),
+            (from, _) => (None, from),
+        };
+        if self.list == TitleList::Upcoming {
+            let tomorrow = today + Duration::days(1);
+            let since = given.map_or(tomorrow, |from| from.max(tomorrow));
+            return (Some(since), self.to.or(days.map(|days| today + days)));
+        }
+        let since = given.or(days.map(|days| today - days));
+        // Newest first would otherwise open on titles announced for years from now.
+        let dated = since.is_some() || self.order == ReleaseOrder::Newest;
+        (since, self.to.or(dated.then_some(today)))
+    }
 }
 
 /// How far each list has been read; `None` once it has run out.
@@ -136,17 +167,12 @@ pub async fn list(
     limit: usize,
 ) -> Result<Releases, VideoProviderError> {
     let today = OffsetDateTime::now_utc().date();
-    let since = match (filter.from, filter.to) {
-        (None, None) => filter.days.map(|days| today - Duration::days(days)),
-        (from, _) => from,
-    };
-    // Newest first would otherwise open on titles announced for years from now.
-    let dated = since.is_some() || filter.order == ReleaseOrder::Newest;
+    let (since, until) = filter.window(today);
     let query = TitleQuery {
         list: filter.list,
         region: filter.region.clone(),
         since,
-        until: filter.to.or(dated.then_some(today)),
+        until,
         order: filter.order,
         min_votes: filter.min_votes,
         min_score: filter.min_score,
@@ -301,7 +327,7 @@ impl Stretch {
         };
         match q.list {
             TitleList::New => in_window(),
-            TitleList::Popular => true,
+            TitleList::Popular | TitleList::Upcoming => true,
             TitleList::Trending => {
                 in_window()
                     && q.genre_id.is_none_or(|id| title.genre_ids.contains(&id))

@@ -90,6 +90,7 @@ mod deterministic_selection_test;
 mod diagnostics_test;
 mod discover_art_test;
 mod discover_book_test;
+mod discover_browse_test;
 mod discover_lists_test;
 mod discover_sync_test;
 mod discover_watchlist_test;

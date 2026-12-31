@@ -14,6 +14,7 @@ use kobbler_db::repositories::search_suggestions;
 use kobbler_search::search::{UnifiedSearchRequest, sections};
 use kobbler_search::settings_catalog;
 use kobbler_search::static_pages::{SearchReindexPayload, get_static_commands, get_static_pages};
+use kobbler_search::title_filter::TitleFilterParams;
 
 #[derive(Debug, Deserialize)]
 pub struct SearchQuery {
@@ -39,11 +40,13 @@ fn default_limit() -> usize {
 ///
 /// `top_hits` contains the best hit of each type (ordered by relevance).
 /// `remaining` contains all other results in relevance order. Every type is sure of `limit`
-/// places; without `types`, places the others leave are filled by relevance.
+/// places; without `types`, places the others leave are filled by relevance. `genre`,
+/// `min_score`, `year_from` and `year_to` narrow it to films and shows they hold for.
 pub async fn search(
     State(state): State<AppState>,
     auth: AuthUser,
     Query(query): Query<SearchQuery>,
+    Query(titles): Query<TitleFilterParams>,
 ) -> impl IntoResponse {
     if query.q.trim().is_empty() {
         return (
@@ -68,6 +71,17 @@ pub async fn search(
             .into_response();
     }
 
+    let titles = match titles.filter() {
+        Ok(titles) => titles,
+        Err(message) => {
+            return (
+                StatusCode::BAD_REQUEST,
+                Json(serde_json::json!({ "error": message })),
+            )
+                .into_response();
+        }
+    };
+
     let config = state.runtime_config.get().await;
     let semantic = kobbler_search::search::semantic::query_vector(&config, &query.q).await;
     let request = UnifiedSearchRequest {
@@ -77,6 +91,7 @@ pub async fn search(
         kinds: &kinds,
         semantic: semantic.as_ref(),
         sections: auth.sections,
+        titles: titles.as_ref(),
     };
     match state.search.unified_search(request).await {
         Ok(mut result) => {

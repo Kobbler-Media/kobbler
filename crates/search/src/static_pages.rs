@@ -19,13 +19,21 @@ pub fn get_static_pages() -> Vec<PageDocument> {
             id: "home".to_string(),
             label: "Home".to_string(),
             path: "/".to_string(),
-            aliases: vec![
-                "home".to_string(),
-                "discover".to_string(),
-                "find".to_string(),
-                "search".to_string(),
-            ],
+            aliases: vec!["home".to_string(), "find".to_string(), "search".to_string()],
             icon: "home".to_string(),
+        },
+        PageDocument {
+            id: "discover".to_string(),
+            label: "Discover".to_string(),
+            path: "/discover".to_string(),
+            aliases: vec![
+                "browse".to_string(),
+                "trending".to_string(),
+                "popular".to_string(),
+                "upcoming".to_string(),
+                "genres".to_string(),
+            ],
+            icon: "discover".to_string(),
         },
         PageDocument {
             id: "dashboard".to_string(),

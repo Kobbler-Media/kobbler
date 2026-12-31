@@ -17,6 +17,7 @@ use kobbler_core::release_dates;
 use kobbler_db::images::MediaImage;
 use kobbler_db::repositories::video_metadata_providers;
 
+mod genres;
 pub mod title_extras;
 pub mod title_lists;
 
@@ -629,7 +630,7 @@ impl TmdbProvider {
                 tmdb_id: Some(m.id.to_string()),
                 ..Default::default()
             },
-            genres: vec![],
+            genres: genres::names(&m.genre_ids),
             network: None,
         }
     }
@@ -699,7 +700,7 @@ impl TmdbProvider {
                     tmdb_id: Some(s.id.to_string()),
                     ..Default::default()
                 },
-                genres: vec![],
+                genres: genres::names(&s.genre_ids),
             })
             .collect()
     }

@@ -6,14 +6,16 @@ use axum::http::StatusCode;
 use axum::response::{IntoResponse, Response};
 use kobbler_app::request_auth::AuthUser;
 use kobbler_app::state::AppState;
+use kobbler_metadata::video_metadata::VideoProviderError;
 use kobbler_metadata::video_metadata::tmdb::TmdbProvider;
 use kobbler_metadata::video_metadata::tmdb::title_lists::{NamedKind, TitleList};
 use kobbler_search::browse_choices::{LANGUAGES, NETWORKS, STUDIOS};
 use kobbler_search::discover_items::{attach_status, leave_out_owned};
 use kobbler_search::list_params::{self, CERTIFICATES, ListParams};
-use kobbler_search::title_lists::{self, Cursor, GENRES};
+use kobbler_search::title_lists::{self, Cursor, Filter, GENRES, Releases};
 use serde::Deserialize;
 use serde_json::json;
+use sqlx::PgPool;
 
 const DEFAULT_LIMIT: usize = 40;
 const MAX_LIMIT: usize = 60;
@@ -29,6 +31,12 @@ pub struct PageQuery {
     owned: Option<Owned>,
 }
 
+impl PageQuery {
+    pub(crate) fn hides_owned(&self, usually: bool) -> bool {
+        self.owned.map_or(usually, |owned| owned == Owned::Hide)
+    }
+}
+
 #[derive(Deserialize, Clone, Copy, PartialEq)]
 #[serde(rename_all = "lowercase")]
 enum Owned {
@@ -36,11 +44,11 @@ enum Owned {
     Hide,
 }
 
-fn refuse(status: StatusCode, message: impl Into<String>) -> Response {
+pub(crate) fn refuse(status: StatusCode, message: impl Into<String>) -> Response {
     (status, Json(json!({ "error": message.into() }))).into_response()
 }
 
-fn not_for_kids() -> Response {
+pub(crate) fn not_for_kids() -> Response {
     refuse(
         StatusCode::NOT_FOUND,
         "This list is not available on a Kids profile",
@@ -65,6 +73,16 @@ pub async fn popular(
     page: Query<PageQuery>,
 ) -> Response {
     list(TitleList::Popular, state, auth, params, page).await
+}
+
+/// GET /api/v1/admin/discover/upcoming
+pub async fn upcoming(
+    state: State<AppState>,
+    auth: AuthUser,
+    params: Query<ListParams>,
+    page: Query<PageQuery>,
+) -> Response {
+    list(TitleList::Upcoming, state, auth, params, page).await
 }
 
 /// GET /api/v1/admin/discover/trending
@@ -92,7 +110,7 @@ async fn list(
         Ok(filter) => filter,
         Err(message) => return refuse(StatusCode::BAD_REQUEST, message),
     };
-    let mut from = match page.cursor.as_deref().filter(|c| !c.is_empty()) {
+    let from = match page.cursor.as_deref().filter(|c| !c.is_empty()) {
         None => Cursor::START,
         Some(cursor) => match Cursor::parse(cursor) {
             Some(cursor) => cursor,
@@ -103,21 +121,34 @@ async fn list(
         Ok(tmdb) => tmdb,
         Err(refused) => return refused,
     };
-    let hide_owned = page
-        .owned
-        .map_or(config.discover_hide_owned, |owned| owned == Owned::Hide);
+    let hide_owned = page.hides_owned(config.discover_hide_owned);
     let limit = page.limit.unwrap_or(DEFAULT_LIMIT).clamp(1, MAX_LIMIT);
+    match read(&state.pool, &tmdb, &filter, from, limit, hide_owned).await {
+        Ok(found) => Json(json!({
+            "items": attach_status(&state.pool, found.items).await,
+            "next_cursor": found.next.map(Cursor::encode),
+        }))
+        .into_response(),
+        Err(e) => refuse(StatusCode::BAD_GATEWAY, format!("TMDB error: {e}")),
+    }
+}
 
+/// Reads on until `limit` titles are left after taking out the ones there is a file of.
+pub(crate) async fn read(
+    pool: &PgPool,
+    tmdb: &TmdbProvider,
+    filter: &Filter,
+    mut from: Cursor,
+    limit: usize,
+    hide_owned: bool,
+) -> Result<Releases, VideoProviderError> {
     let mut items = Vec::with_capacity(limit);
     let mut next = None;
     for _ in 0..FILL_ROUNDS {
         let room = limit - items.len();
-        let mut found = match title_lists::list(&state.pool, &tmdb, &filter, from, room).await {
-            Ok(found) => found,
-            Err(e) => return refuse(StatusCode::BAD_GATEWAY, format!("TMDB error: {e}")),
-        };
+        let mut found = title_lists::list(pool, tmdb, filter, from, room).await?;
         if hide_owned {
-            leave_out_owned(&state.pool, &mut found.items).await;
+            leave_out_owned(pool, &mut found.items).await;
         }
         items.extend(found.items);
         next = found.next;
@@ -126,14 +157,10 @@ async fn list(
             _ => break,
         }
     }
-    Json(json!({
-        "items": attach_status(&state.pool, items).await,
-        "next_cursor": next.map(Cursor::encode),
-    }))
-    .into_response()
+    Ok(Releases { items, next })
 }
 
-async fn tmdb(state: &AppState) -> Result<TmdbProvider, Response> {
+pub(crate) async fn tmdb(state: &AppState) -> Result<TmdbProvider, Response> {
     match TmdbProvider::configured(&state.pool).await {
         Ok(Some(tmdb)) => Ok(tmdb),
         Ok(None) => Err(refuse(
