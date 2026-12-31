@@ -138,6 +138,7 @@
 		padding: 18px 0 10px;
 	}
 	.head b {
+		padding-left: 12px;
 		font: 650 20px var(--font-display);
 	}
 	.gap {

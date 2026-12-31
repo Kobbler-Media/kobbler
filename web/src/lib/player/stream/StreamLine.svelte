@@ -211,7 +211,7 @@
 	}
 	:global(.phone) .pick {
 		gap: 10px;
-		padding: 5px 8px;
+		padding: 5px 8px 5px 12px;
 	}
 	:global(.phone) .name b {
 		font-size: 13.5px;
