@@ -91,32 +91,25 @@ async fn seed_show(server: &TestServer, title: &str, tmdb_id: i64, rating: Optio
 }
 
 async fn watch_episode(server: &TestServer, show_id: Uuid, user_id: Uuid) {
-    let season_id = Uuid::new_v4();
-    let episode_id = Uuid::new_v4();
+    watch_episodes(server, show_id, user_id, 1).await;
+}
+
+async fn watch_episodes(server: &TestServer, show_id: Uuid, user_id: Uuid, count: i32) {
     sqlx::query(
-        "INSERT INTO tv_seasons (id, show_id, season_identifier, season_sort_order, is_special)
-         VALUES ($1, $2, '1', 1, false)",
+        "WITH season AS (
+             INSERT INTO tv_seasons (id, show_id, season_identifier, season_sort_order, is_special)
+             VALUES (gen_random_uuid(), $1, '1', 1, false) RETURNING id
+         ), episodes AS (
+             INSERT INTO tv_episodes (id, season_id, episode_identifier, episode_sort_order)
+             SELECT gen_random_uuid(), season.id, n::text, n
+             FROM season, generate_series(1, $3) n RETURNING id
+         )
+         INSERT INTO tv_watch_states (episode_id, user_id, watched, watched_at)
+         SELECT id, $2, true, NOW() FROM episodes",
     )
-    .bind(season_id)
     .bind(show_id)
-    .execute(&server.pool)
-    .await
-    .unwrap();
-    sqlx::query(
-        "INSERT INTO tv_episodes (id, season_id, episode_identifier, episode_sort_order)
-         VALUES ($1, $2, '1', 1)",
-    )
-    .bind(episode_id)
-    .bind(season_id)
-    .execute(&server.pool)
-    .await
-    .unwrap();
-    sqlx::query(
-        "INSERT INTO tv_watch_states (episode_id, user_id, watched, watched_at)
-         VALUES ($1, $2, true, NOW())",
-    )
-    .bind(episode_id)
     .bind(user_id)
+    .bind(count)
     .execute(&server.pool)
     .await
     .unwrap();
@@ -271,6 +264,44 @@ async fn kids_shelf_keeps_only_titles_the_kids_rule_allows() {
         ids(&for_you(&kid).await),
         BTreeSet::from(["201", "202", "210", "211", "212", "213"].map(String::from))
     );
+}
+
+#[tokio::test]
+async fn one_evening_with_something_else_does_not_take_over_the_shelf() {
+    let server = TestServer::start_api_only().await;
+    let mock = tmdb_mock(&server).await;
+    let viewer = create_user_client(&server, "viewer@test.com", "viewer").await;
+    let viewer_id = user_id(&server, "viewer@test.com").await;
+    for show in [100, 200] {
+        let id = seed_show(&server, &format!("Drama {show}"), show, None).await;
+        watch_episodes(&server, id, viewer_id, 6).await;
+        let recs: Vec<i64> = (show + 1..show + 11).collect();
+        mock_related(&mock, "tv", &show.to_string(), "recommendations", &recs).await;
+    }
+    sqlx::query("UPDATE tv_watch_states SET watched_at = NOW() - INTERVAL '40 days'")
+        .execute(&server.pool)
+        .await
+        .unwrap();
+    let boxing = seed_show(&server, "Boxing", 300, None).await;
+    watch_episode(&server, boxing, viewer_id).await;
+    let bouts: Vec<i64> = (301..321).collect();
+    mock_related(&mock, "tv", "300", "recommendations", &bouts).await;
+    let wanted = seed_show(&server, "Wanted", 101, None).await;
+    sqlx::query("UPDATE tv_shows SET auto_want_mode = 'all' WHERE id = $1")
+        .bind(wanted)
+        .execute(&server.pool)
+        .await
+        .unwrap();
+    finish_mock(&mock).await;
+    run_sync(&server).await;
+
+    let shelf = for_you(&viewer).await;
+    let leads: Vec<&str> = shelf
+        .iter()
+        .map(|i| i["because"][0].as_str().unwrap())
+        .collect();
+    assert!(!leads[..6].contains(&"Boxing"), "{leads:?}");
+    assert!(!ids(&shelf).contains("101"), "wanted already");
 }
 
 #[tokio::test]

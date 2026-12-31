@@ -1,0 +1,58 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "\n        WITH acct AS (\n            SELECT a.id FROM stremio_accounts a\n            JOIN users u ON u.id = $1\n            WHERE a.user_id = $1 OR (a.user_id IS NULL AND u.stremio_household_is_mine)\n            ORDER BY a.user_id NULLS LAST\n            LIMIT 1\n        ),\n        started AS (\n            SELECT 'movie' AS media_type, m.identifiers->>'tmdb_id' AS tmdb_id, m.title,\n                   CASE WHEN ws.source = 'local' THEN COALESCE(ws.watched_at, ws.updated_at)\n                        ELSE ws.watched_at END AS at,\n                   CASE WHEN ws.watched THEN 0.7 ELSE 0.2 END::float8 AS depth,\n                   ws.rating\n            FROM movie_watch_states ws\n            JOIN movies m ON m.id = ws.movie_id\n            WHERE ws.user_id = $1 AND (ws.watched OR ws.position_seconds > 0)\n            UNION ALL\n            SELECT 'tv', s.identifiers->>'tmdb_id', s.title, w.at,\n                   LEAST(w.episodes / 6.0, 1)::float8, r.rating\n            FROM (\n                SELECT se.show_id,\n                       MAX(CASE WHEN ws.source = 'local'\n                                THEN COALESCE(ws.watched_at, ws.updated_at)\n                                ELSE ws.watched_at END) AS at,\n                       COUNT(*) AS episodes\n                FROM tv_watch_states ws\n                JOIN tv_episodes e ON e.id = ws.episode_id\n                JOIN tv_seasons se ON se.id = e.season_id\n                WHERE ws.user_id = $1 AND (ws.watched OR ws.position_seconds > 0)\n                GROUP BY se.show_id\n            ) w\n            JOIN tv_shows s ON s.id = w.show_id\n            LEFT JOIN tv_show_ratings r ON r.show_id = s.id AND r.user_id = $1\n            UNION ALL\n            SELECT h.media_type, h.tmdb_id, COALESCE(h.title, h.name), h.last_watched,\n                   CASE WHEN h.media_type = 'movie' AND h.watched THEN 0.7\n                        WHEN h.media_type = 'movie' THEN 0.2\n                        WHEN h.season > 1 THEN 1\n                        ELSE LEAST(GREATEST(COALESCE(h.episode, 1), 1) / 6.0, 1)\n                   END::float8,\n                   NULL::float8\n            FROM stremio_history_items h\n            JOIN acct ON acct.id = h.account_id\n        )\n        SELECT media_type AS \"media_type!\",\n               tmdb_id AS \"tmdb_id!\",\n               (array_agg(title ORDER BY at DESC NULLS LAST))[1] AS \"title!\",\n               MAX(at) AS at,\n               MAX(depth) AS \"depth!\",\n               MAX(rating) AS rating\n        FROM started\n        WHERE tmdb_id IS NOT NULL AND tmdb_id <> ''\n          AND NOT EXISTS (\n              SELECT 1 FROM watch_history_exclusions x\n              WHERE x.user_id = $1 AND x.media_type = started.media_type\n                AND x.tmdb_id = started.tmdb_id\n          )\n        GROUP BY media_type, tmdb_id\n        ORDER BY MAX(at) DESC NULLS LAST, media_type, tmdb_id\n        ",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "media_type!",
+        "type_info": "Text",
+        "origin": "Expression"
+      },
+      {
+        "ordinal": 1,
+        "name": "tmdb_id!",
+        "type_info": "Text",
+        "origin": "Expression"
+      },
+      {
+        "ordinal": 2,
+        "name": "title!",
+        "type_info": "Text",
+        "origin": "Expression"
+      },
+      {
+        "ordinal": 3,
+        "name": "at",
+        "type_info": "Timestamptz",
+        "origin": "Expression"
+      },
+      {
+        "ordinal": 4,
+        "name": "depth!",
+        "type_info": "Float8",
+        "origin": "Expression"
+      },
+      {
+        "ordinal": 5,
+        "name": "rating",
+        "type_info": "Float8",
+        "origin": "Expression"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Uuid"
+      ]
+    },
+    "nullable": [
+      null,
+      null,
+      null,
+      null,
+      null,
+      null
+    ]
+  },
+  "hash": "ad2840acb7f071951019b7725f5c01569f4416749d5c202fec1071c352bbb4e5"
+}
