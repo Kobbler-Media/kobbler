@@ -20,7 +20,7 @@ describe('activeHref', () => {
 
 describe('pages without a link of their own', () => {
 	const sidebar = ['/', '/movies', '/books', '/watchlist'];
-	const tabs = ['/', '/library', '/livetv', '/more'];
+	const tabs = ['/', '/discover', '/library', '/more'];
 	it.each([
 		['/shelves/[id]', sidebar, '/books'],
 		['/authors', sidebar, '/books'],
@@ -32,7 +32,8 @@ describe('pages without a link of their own', () => {
 		['/people/[id]', sidebar, undefined],
 		['/shelves', tabs, '/library'],
 		['/movies/[id]', tabs, '/library'],
-		['/livetv/recordings', tabs, '/livetv'],
+		['/livetv/recordings', tabs, '/library'],
+		['/discover/popular', tabs, '/discover'],
 		['/watchlist', tabs, '/more'],
 		['/manage/sort', tabs, '/more']
 	])('%s in %o -> %s', (path, hrefs, want) => expect(activeHref(path, hrefs)).toBe(want));

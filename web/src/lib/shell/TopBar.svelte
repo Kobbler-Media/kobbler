@@ -6,7 +6,7 @@
 	import { ui } from '#lib/state/ui.svelte.js';
 	import AccountMenu from './AccountMenu.svelte';
 	import JobsButton from './JobsButton.svelte';
-	import NotificationsButton from './NotificationsButton.svelte';
+	import Notifications from './Notifications.svelte';
 	import { routePath } from './active.js';
 	import { pageTitle } from './titles.js';
 	import { backClick } from './trail.js';
@@ -36,8 +36,8 @@
 	<div class="title">{title}</div>
 
 	<JobsButton />
-	<NotificationsButton />
 	<AccountMenu />
+	<Notifications />
 </header>
 
 <style>
@@ -128,7 +128,6 @@
 			background: rgba(12, 10, 8, 0.55);
 			color: var(--cover-text);
 		}
-		.detail > :global(.bell),
 		.detail > :global(.jobs) {
 			display: none;
 		}

@@ -2,7 +2,6 @@ import type { Component } from 'svelte';
 import Activity from '@lucide/svelte/icons/activity';
 import Bookmark from '@lucide/svelte/icons/bookmark';
 import Calendar from '@lucide/svelte/icons/calendar';
-import Compass from '@lucide/svelte/icons/compass';
 import Clock from '@lucide/svelte/icons/clock';
 import Disc from '@lucide/svelte/icons/disc';
 import Download from '@lucide/svelte/icons/download';
@@ -51,7 +50,6 @@ export function moreSections(r: Role): MoreSection[] {
 		{
 			title: 'Yours',
 			items: [
-				{ href: '/discover', label: 'Discover', icon: Compass },
 				{ href: '/watchlist', label: 'Watchlist', icon: Bookmark },
 				{ href: '/calendar', label: 'Calendar', icon: Calendar }
 			]

@@ -50,23 +50,25 @@ describe('splitTail', () => {
 
 describe('phoneTabs', () => {
 	it.each([
-		['live television', DEFAULT_MENU, '/livetv'],
+		['Discover', DEFAULT_MENU, '/discover'],
+		['live television without Discover', menu('-discover', 'tv', 'livetv'), '/livetv'],
 		['IPTV only', menu('iptv', 'tv'), '/livetv'],
-		[
-			'the first section without it',
-			menu('discover', 'watchlist', '-tv', 'books', 'movies'),
-			'/books'
-		],
+		['the first section without either', menu('watchlist', '-tv', 'books', 'movies'), '/books'],
 		['no section at all', menu('calendar'), undefined]
-	])('%s', (_, m, fourth) => {
+	])('%s', (_, m, second) => {
 		expect(hrefs(phoneTabs(m, false))).toEqual(
-			['/', null, '/library', fourth, '/more'].filter((h) => h !== undefined)
+			['/', second, null, '/library', '/more'].filter((h) => h !== undefined)
 		);
 	});
 });
 
-it('a kids profile has no fourth tab', () =>
-	expect(hrefs(phoneTabs(menu('movies', 'tv'), true))).toEqual(['/', null, '/library', '/more']));
+it('a kids profile has neither Discover nor a section', () =>
+	expect(hrefs(phoneTabs(menu('discover', 'movies', 'tv'), true))).toEqual([
+		'/',
+		null,
+		'/library',
+		'/more'
+	]));
 
 describe('pages', () => {
 	it.each([

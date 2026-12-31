@@ -1,9 +1,11 @@
 <script lang="ts">
 	import { goto } from '$app/navigation';
+	import Bell from '@lucide/svelte/icons/bell';
 	import LogOut from '@lucide/svelte/icons/log-out';
 	import { Avatar } from '@koblibs/ui';
 	import { auth } from '#lib/state/auth.svelte.js';
 	import { status } from '#lib/state/status.svelte.js';
+	import { ui } from '#lib/state/ui.svelte.js';
 	import { link } from '#lib/shell/link.js';
 	import { moreSections } from '#lib/library/more.js';
 	import NavList from '#lib/library/NavList.svelte';
@@ -47,6 +49,18 @@
 		</div>
 	</div>
 
+	<section>
+		<NavList
+			rows={[
+				{
+					label: 'Notifications',
+					icon: Bell,
+					onclick: () => ui.togglePanel('notifications'),
+					...(status.unread && { note: `${status.unread} unread`, tone: 'busy' as const })
+				}
+			]}
+		/>
+	</section>
 	{#each sections as sec (sec.title)}
 		<section>
 			<h2>{sec.title}</h2>

@@ -16,6 +16,7 @@ const UNDER: [prefix: string, parents: string[]][] = [
 	['/audiobooks', ['/library']],
 	['/sports', ['/library']],
 	['/people', ['/library']],
+	['/livetv', ['/library']],
 	['/watchlist', ['/more']],
 	['/calendar', ['/more']],
 	['/manage', ['/more']],

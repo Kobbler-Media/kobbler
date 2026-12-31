@@ -1,4 +1,5 @@
 <script lang="ts">
+	import Bell from '@lucide/svelte/icons/bell';
 	import Download from '@lucide/svelte/icons/download';
 	import Inbox from '@lucide/svelte/icons/inbox';
 	import Clock from '@lucide/svelte/icons/clock';
@@ -10,13 +11,32 @@
 	import { Menu, Avatar } from '@koblibs/ui';
 	import { auth } from '#lib/state/auth.svelte.js';
 	import { status } from '#lib/state/status.svelte.js';
+	import { ui } from '#lib/state/ui.svelte.js';
 	import { goto } from '$app/navigation';
 	import { toSortTotal } from '#lib/settings/roots/sort/folders.js';
 	import { link } from './link.js';
 
 	let open = $state(false);
+	let button = $state<HTMLButtonElement>();
 	const s = $derived(status.stats);
 	const toSort = $derived(toSortTotal(s));
+
+	const attention = $derived(status.needsAttention && auth.canManage);
+	const label = $derived(
+		[
+			auth.canManage ? 'Account and manage' : 'Account',
+			status.unread && `${status.unread} unread`,
+			attention && 'needs attention'
+		]
+			.filter(Boolean)
+			.join(', ')
+	);
+
+	function openNotifications() {
+		// The menu item goes away with the menu, so closing the panel comes back here.
+		button?.focus();
+		ui.togglePanel('notifications');
+	}
 
 	async function signOut() {
 		await auth.logout();
@@ -26,16 +46,16 @@
 
 <div class="account">
 	<button
+		bind:this={button}
 		class="avatar-btn"
 		aria-haspopup="menu"
 		aria-expanded={open}
-		aria-label="Account and manage{status.needsAttention && auth.canManage
-			? ' (needs attention)'
-			: ''}"
+		aria-label={label}
 		onclick={() => (open = !open)}
 	>
 		<Avatar name={auth.name} src={auth.me?.avatar_url} size={40} />
-		{#if status.needsAttention && auth.canManage}<span class="dot" aria-hidden="true"></span>{/if}
+		{#if attention}<span class="dot" aria-hidden="true"></span>{/if}
+		{#if status.unread}<span class="dot unread" aria-hidden="true"></span>{/if}
 	</button>
 
 	<Menu {open} onClose={() => (open = false)} label="Account" width="320px">
@@ -46,6 +66,11 @@
 				<div class="role">{auth.roleLabel}</div>
 			</div>
 		</div>
+		<hr />
+		<button role="menuitem" onclick={openNotifications}>
+			<Bell size={18} /> Notifications
+			{#if status.unread}<span class="badge new">{status.unread}</span>{/if}
+		</button>
 		<hr />
 		{#if auth.canManage}
 			<div class="menu-label">Manage</div>
@@ -104,6 +129,11 @@
 		background: var(--err);
 		border: 2px solid var(--bg);
 	}
+	.dot.unread {
+		top: auto;
+		bottom: 1px;
+		background: var(--action);
+	}
 	.who {
 		display: flex;
 		align-items: center;
@@ -125,6 +155,10 @@
 		font-weight: 600;
 		background: color-mix(in srgb, var(--acc-down) 18%, transparent);
 		color: var(--acc-down);
+	}
+	.badge.new {
+		background: color-mix(in srgb, var(--action) 18%, transparent);
+		color: var(--action);
 	}
 	.badge.warn {
 		background: color-mix(in srgb, var(--err) 18%, transparent);

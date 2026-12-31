@@ -2,7 +2,9 @@
 	import type { Component } from 'svelte';
 
 	export interface NavRow {
-		href: string;
+		/** Left out for a row that opens something over the page. */
+		href?: string;
+		onclick?: () => void;
 		label: string;
 		icon: Component;
 		/** A plain count, or something happening there. */
@@ -18,14 +20,21 @@
 </script>
 
 <ul>
-	{#each rows as r (r.href)}
+	{#each rows as r (r.label)}
 		<li>
-			<a href={r.href}>
+			<svelte:element
+				this={r.href ? 'a' : 'button'}
+				class="row"
+				href={r.href}
+				role={r.href ? undefined : 'button'}
+				aria-haspopup={r.href ? undefined : 'dialog'}
+				onclick={r.onclick}
+			>
 				<r.icon size={20} strokeWidth={1.8} aria-hidden="true" />
 				<span class="label">{r.label}</span>
 				{#if r.note}<span class="note {r.tone ?? ''}">{r.note}</span>{/if}
 				<ChevronRight size={18} aria-hidden="true" />
-			</a>
+			</svelte:element>
 		</li>
 	{/each}
 </ul>
@@ -38,7 +47,9 @@
 		border-radius: var(--r3);
 		background: var(--elev1);
 	}
-	a {
+	.row {
+		width: 100%;
+		text-align: left;
 		display: flex;
 		align-items: center;
 		gap: 14px;
@@ -46,14 +57,14 @@
 		padding: 0 12px;
 		border-radius: var(--r2);
 	}
-	a:hover {
+	.row:hover {
 		background: var(--elev2);
 	}
-	a :global(svg) {
+	.row :global(svg) {
 		flex: none;
 		color: var(--text-md);
 	}
-	a :global(svg:last-child) {
+	.row :global(svg:last-child) {
 		color: var(--text-lo);
 	}
 	.label {

@@ -25,6 +25,28 @@ describe('librarySections', () => {
 	});
 
 	it.each([
+		['after TV shows, as the menu comes', DEFAULT_MENU, false, ['/movies', '/tv', '/livetv']],
+		[
+			'where this person put it',
+			['livetv', 'movies', 'tv'].map((id) => ({ id, hidden: false })),
+			true,
+			['/livetv', '/movies', '/tv']
+		],
+		[
+			'for IPTV alone',
+			['movies', 'iptv', 'tv'].map((id) => ({ id, hidden: false })),
+			true,
+			['/movies', '/livetv', '/tv']
+		]
+	])('has live television %s', (_, menu, ordered, want) =>
+		expect(
+			librarySections(null, menu, ordered)
+				.map((r) => r.href)
+				.slice(0, 3)
+		).toEqual(want)
+	);
+
+	it.each([
 		['own order', ['books', 'tv', 'movies'], ['/books', '/tv', '/movies', '/people', '/authors']],
 		['no reading', ['sports'], ['/sports']],
 		[

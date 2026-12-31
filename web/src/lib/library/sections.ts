@@ -4,6 +4,7 @@ import Headphones from '@lucide/svelte/icons/headphones';
 import Layers from '@lucide/svelte/icons/layers';
 import LibraryBig from '@lucide/svelte/icons/library-big';
 import PenLine from '@lucide/svelte/icons/pen-line';
+import Radio from '@lucide/svelte/icons/radio';
 import Trophy from '@lucide/svelte/icons/trophy';
 import Tv from '@lucide/svelte/icons/tv';
 import Users from '@lucide/svelte/icons/users';
@@ -16,9 +17,10 @@ type Count = {
 	[K in keyof LibraryStats]: LibraryStats[K] extends number ? K : never;
 }[keyof LibraryStats];
 
-const SECTIONS: { href: StaticRoute; label: string; icon: Component; count: Count }[] = [
+const SECTIONS: { href: StaticRoute; label: string; icon: Component; count?: Count }[] = [
 	{ href: '/movies', label: 'Movies', icon: Clapperboard, count: 'movies_count' },
 	{ href: '/tv', label: 'TV shows', icon: Tv, count: 'tv_shows_count' },
+	{ href: '/livetv', label: 'Live TV', icon: Radio },
 	{ href: '/books', label: 'Books', icon: BookOpen, count: 'books_count' },
 	{ href: '/audiobooks', label: 'Audiobooks', icon: Headphones, count: 'audiobooks_count' },
 	{ href: '/sports', label: 'Sports', icon: Trophy, count: 'sports_count' },
@@ -28,13 +30,18 @@ const SECTIONS: { href: StaticRoute; label: string; icon: Component; count: Coun
 	{ href: '/shelves', label: 'Shelves', icon: LibraryBig, count: 'shelves_count' }
 ];
 
+const LIVE = ['livetv', 'iptv'];
+
 /** Everything in the library, as rows: the sections in this person's order, then the lists several
- *  share. Counts join when they have loaded. */
-export function librarySections(stats: LibraryStats | null, menu: MenuEntry[]) {
+ *  share. Live television follows TV shows until someone sets an order. Counts join when they have
+ *  loaded. */
+export function librarySections(stats: LibraryStats | null, menu: MenuEntry[], ordered = false) {
 	const on = shownIds(menu);
+	const at = (ids: string[]) => menu.findIndex((e) => !e.hidden && ids.includes(e.id));
 	const place = (href: string) => {
+		if (href === '/livetv') return ordered ? at(LIVE) : at(['tv']) + 0.5;
 		const [only, shared] = pageNeeds(href) ?? [];
-		return shared ? menu.length : menu.findIndex((e) => e.id === only);
+		return shared ? menu.length : at([only]);
 	};
 	const rows = SECTIONS.filter((s) => inMenu(s.href, on));
 	return rows
@@ -43,6 +50,6 @@ export function librarySections(stats: LibraryStats | null, menu: MenuEntry[]) {
 			href: link(s.href),
 			label: s.label,
 			icon: s.icon,
-			note: stats ? stats[s.count].toLocaleString('en-GB') : null
+			note: stats && s.count ? stats[s.count].toLocaleString('en-GB') : null
 		}));
 }

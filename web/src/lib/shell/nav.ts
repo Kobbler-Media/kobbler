@@ -68,18 +68,19 @@ export interface SearchTab {
 	icon: Component;
 }
 
-/** Without live television, its place goes to the first section this person has. A kids profile
- *  never had one there. */
+/** Without Discover, its place goes to live television, else to the first section this person has.
+ *  A kids profile gets neither Discover nor a section there. */
 export function phoneTabs(menu: MenuEntry[], isKids: boolean): (NavItem | SearchTab)[] {
-	const sections = menuNav(menu).filter(isSection);
+	const items = menuNav(menu);
+	const sections = items.filter(isSection);
 	const live = sections.find((i) => i.href === '/livetv');
-	const first = isKids ? undefined : sections[0];
-	const fourth = live ? { ...live, label: 'Live' } : first;
+	const section = live ? { ...live, label: 'Live' } : isKids ? undefined : sections[0];
+	const second = (!isKids && items.find((i) => i === ENTRIES.discover)) || section;
 	return [
 		HOME,
+		...(second ? [second] : []),
 		{ href: null, label: 'Search', icon: Search },
 		{ href: '/library', label: 'Library', icon: Library },
-		...(fourth ? [fourth] : []),
 		{ href: '/more', label: 'More', icon: Ellipsis }
 	];
 }
