@@ -291,6 +291,7 @@ pub fn detect_skip_segments_from_chapter_titles(
     let intro_abbrevs = ["op"];
     let credits_abbrevs = ["ed"];
 
+    let length = chapters.iter().map(|c| c.end_seconds).fold(0.0, f64::max);
     let mut segments = Vec::new();
 
     for ch in chapters {
@@ -323,7 +324,9 @@ pub fn detect_skip_segments_from_chapter_titles(
                 end_seconds: ch.end_seconds,
             });
         }
-        if is_credits && (ch.end_seconds - ch.start_seconds) >= 15.0 {
+        // "Opening Credits" and "Main Title/Credits" name the ones at the start.
+        let closes = !is_intro && ch.start_seconds >= length / 2.0;
+        if is_credits && closes && (ch.end_seconds - ch.start_seconds) >= 15.0 {
             segments.push(ChapterSkipSegment {
                 segment_type: "credits".to_string(),
                 start_seconds: ch.start_seconds,
@@ -368,48 +371,23 @@ async fn detect_skip_segments_from_chapters(
     }
 }
 
-/// Detect credits skip segments from chapter titles for movies.
-///
-/// Same pattern matching as the episode version, but writes to movie_skip_segments.
 async fn detect_skip_segments_from_chapters_movie(
     pool: &PgPool,
     movie_file_id: Uuid,
     chapters: &[probe::ChapterInfo],
 ) {
-    if chapters.is_empty() || is_junk_chapter_set(chapters) {
-        return;
-    }
-
-    let credits_patterns = ["credits", "ending"];
-    let credits_abbrevs = ["ed"];
-
-    for ch in chapters {
-        let title = match &ch.title {
-            Some(t) => t.to_lowercase(),
-            None => continue,
-        };
-        let title_trimmed = title.trim();
-
-        let is_credits = credits_patterns.iter().any(|p| title_trimmed.contains(p))
-            || credits_abbrevs.iter().any(|p| {
-                title_trimmed == *p
-                    || title_trimmed.starts_with(&format!("{p} "))
-                    || title_trimmed.starts_with(&format!("{p}."))
-            });
-
-        if is_credits
-            && (ch.end_seconds - ch.start_seconds) >= 15.0
-            && let Err(e) = movie_skip_segments::upsert(
-                pool,
-                movie_file_id,
-                "credits",
-                ch.start_seconds,
-                ch.end_seconds,
-                "chapter",
-                None,
-                None,
-            )
-            .await
+    for seg in chapter_fallback_segments(chapters, "movie") {
+        if let Err(e) = movie_skip_segments::upsert(
+            pool,
+            movie_file_id,
+            &seg.segment_type,
+            seg.start_seconds,
+            seg.end_seconds,
+            "chapter",
+            None,
+            None,
+        )
+        .await
         {
             warn!(error = %e, "Failed to insert movie credits skip segment from chapter");
         }
@@ -541,6 +519,30 @@ mod tests {
         let segs = detect_skip_segments_from_chapter_titles(&chapters);
         assert_eq!(segs.len(), 1);
         assert_eq!(segs[0].segment_type, "credits");
+    }
+
+    #[test]
+    fn credits_that_open_the_title_are_not_the_ones_that_end_it() {
+        for (title, start, end, as_episode) in [
+            ("Opening Credits/Fight", 0.0, 444.0, vec!["intro"]),
+            ("Main Title/Credits", 0.0, 200.0, vec![]),
+            ("End Credits", 7000.0, 7180.0, vec!["credits"]),
+        ] {
+            let chapters = vec![
+                ch_timed(title, start, end),
+                ch_timed("The Italian Stallion", 1981.0, 2043.0),
+                ch_timed("Finale", 7180.0, 7200.0),
+            ];
+            let types = |media_type| -> Vec<String> {
+                chapter_fallback_segments(&chapters, media_type)
+                    .into_iter()
+                    .map(|s| s.segment_type)
+                    .collect()
+            };
+            assert_eq!(types("episode"), as_episode, "{title}");
+            let ends = as_episode.iter().filter(|t| **t == "credits").count();
+            assert_eq!(types("movie").len(), ends, "{title}");
+        }
     }
 
     #[test]
