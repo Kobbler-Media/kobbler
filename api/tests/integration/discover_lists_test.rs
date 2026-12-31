@@ -328,6 +328,9 @@ async fn who_may_ask_and_what_is_refused() {
             .unwrap()
             .contains(&json!("Horror"))
     );
+    assert_eq!(filters["genre_kinds"]["Horror"], json!(["movie"]));
+    assert_eq!(filters["genre_kinds"]["Reality"], json!(["tv"]));
+    assert_eq!(filters["genre_kinds"]["Comedy"], json!(["movie", "tv"]));
     assert_eq!(filters["services"], json!([]));
 
     admin

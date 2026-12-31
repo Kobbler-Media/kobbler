@@ -69,6 +69,14 @@ pub static GENRES: &[Genre] = &[
 ];
 
 impl Genre {
+    /// Which of films and shows TMDB files under it, as `type` names them.
+    pub fn kinds(&self) -> Vec<&'static str> {
+        [("movie", self.movie), ("tv", self.tv)]
+            .into_iter()
+            .filter_map(|(kind, id)| id.map(|_| kind))
+            .collect()
+    }
+
     /// What titles of it are filed under: TMDB lumps some genres together for shows.
     pub fn names(&self) -> Vec<&'static str> {
         let for_shows = match self.name {

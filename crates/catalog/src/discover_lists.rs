@@ -241,6 +241,7 @@ pub async fn filters(State(state): State<AppState>, auth: AuthUser) -> Response 
     Json(json!({
         "genres": GENRES.iter().map(|g| g.name).collect::<Vec<_>>(),
         "genre_art": genre_art,
+        "genre_kinds": GENRES.iter().map(|g| (g.name, g.kinds())).collect::<BTreeMap<_, _>>(),
         "services": services,
         "networks": NETWORKS.iter().map(|&(id, name)| json!({ "id": id, "name": name })).collect::<Vec<_>>(),
         "studios": STUDIOS.iter().map(|&(id, name)| json!({ "id": id, "name": name })).collect::<Vec<_>>(),
