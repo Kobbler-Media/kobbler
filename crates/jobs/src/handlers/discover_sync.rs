@@ -5,6 +5,7 @@ use async_trait::async_trait;
 use kobbler_search::discover_items::{
     DISCOVER_PROVIDER, DiscoverItem, DiscoverSection, movie_to_discover_item, tv_to_discover_item,
 };
+use kobbler_search::genre_art;
 use kobbler_search::home_rows::{self, CUSTOM_PREFIX, SERVICE_PREFIX};
 use kobbler_search::title_lists::{self, Cursor};
 use serde_json::{Value, json};
@@ -60,6 +61,7 @@ impl DiscoverSyncHandler {
             .flatten()
             .collect();
         srcs.extend(kobbler_search::for_you::art_sources(&self.pool).await);
+        srcs.extend(genre_art::sources(&self.pool).await.into_values());
         kobbler_metadata::discover_art::warm_and_prune(
             &self.storage_root,
             srcs.iter().map(String::as_str),
@@ -266,6 +268,8 @@ impl DiscoverSyncHandler {
                 errors.push(e);
             }
         }
+
+        errors.extend(genre_art::refresh(&self.pool, &tmdb, region).await);
 
         let (related, related_errors) =
             kobbler_search::for_you::refresh_related(&self.pool, &tmdb).await;

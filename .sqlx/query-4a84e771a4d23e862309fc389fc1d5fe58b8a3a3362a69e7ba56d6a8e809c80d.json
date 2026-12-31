@@ -1,0 +1,32 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT 'movie' AS \"media_type!\", m.identifiers->>'tmdb_id' AS \"tmdb_id!\"\n           FROM movies m\n           WHERE m.identifiers->>'tmdb_id' = ANY($1) AND m.want_status = ANY($3)\n           UNION\n           SELECT 'tv', s.identifiers->>'tmdb_id'\n           FROM tv_shows s\n           WHERE s.identifiers->>'tmdb_id' = ANY($2)\n             AND (s.auto_want_mode <> 'none' OR EXISTS (\n                 SELECT 1 FROM tv_seasons se\n                 JOIN tv_episodes e ON e.season_id = se.id\n                 WHERE se.show_id = s.id AND e.want_status = ANY($3)\n             ))",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "media_type!",
+        "type_info": "Text",
+        "origin": "Expression"
+      },
+      {
+        "ordinal": 1,
+        "name": "tmdb_id!",
+        "type_info": "Text",
+        "origin": "Expression"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "TextArray",
+        "TextArray",
+        "TextArray"
+      ]
+    },
+    "nullable": [
+      null,
+      null
+    ]
+  },
+  "hash": "4a84e771a4d23e862309fc389fc1d5fe58b8a3a3362a69e7ba56d6a8e809c80d"
+}

@@ -263,7 +263,7 @@
 						{
 							"key": "discover_hide_owned",
 							"label": "Hide titles you have",
-							"help": "Leaves films and shows with a file on disk out of the discover rows. Lists can still show them.",
+							"help": "Leaves films and shows with a file on disk out of the discover rows. Wanted titles are always left out. Lists can still show both.",
 							"kind": "toggle",
 							"aliases": [
 								"hide available",

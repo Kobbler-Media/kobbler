@@ -6,10 +6,11 @@ use kobbler_db::queue::worker::JobHandler;
 use kobbler_jobs::handlers::discover_sync::DiscoverSyncHandler;
 use reqwest::StatusCode;
 use serde_json::{Value, json};
+use std::collections::BTreeSet;
 use time::{Duration, OffsetDateTime};
 use tokio_util::sync::CancellationToken;
 use uuid::Uuid;
-use wiremock::matchers::{method, path, query_param};
+use wiremock::matchers::{method, path, path_regex, query_param};
 use wiremock::{Mock, MockServer, ResponseTemplate};
 
 const LIST: &str = "/api/v1/admin/discover/new";
@@ -725,6 +726,135 @@ async fn own(server: &TestServer, kind: &str, tmdb_id: &str, with_file: bool) {
         .execute(&server.pool)
         .await
         .unwrap();
+}
+
+#[tokio::test]
+async fn wanted_titles_are_left_out_everywhere_unless_asked_for() {
+    let (server, tmdb) = server_with_tmdb().await;
+    for (media, results) in [
+        (
+            "movie",
+            (1..=3).map(|i| movie(i, i, 7.0)).collect::<Vec<_>>(),
+        ),
+        ("tv", (7..=9).map(|i| show(i, 1, 7.0)).collect()),
+    ] {
+        Mock::given(path_regex(format!(
+            "^/(discover/{media}|trending/{media}/.*)$"
+        )))
+        .respond_with(ResponseTemplate::new(200).set_body_json(json!({
+            "total_pages": 1, "results": results
+        })))
+        .mount(&tmdb)
+        .await;
+    }
+    own(&server, "movie", "1", false).await;
+    own(&server, "tv", "7", false).await;
+    own(&server, "tv", "8", false).await;
+    for wanting in [
+        "UPDATE movies SET want_status = 'searching' WHERE identifiers->>'tmdb_id' = '1'",
+        "UPDATE tv_shows SET auto_want_mode = 'all' WHERE identifiers->>'tmdb_id' = '7'",
+        "WITH se AS (INSERT INTO tv_seasons (id, show_id, season_identifier, season_sort_order, is_special)
+             SELECT gen_random_uuid(), id, '1', 1, false FROM tv_shows WHERE identifiers->>'tmdb_id' = '8'
+             RETURNING id)
+         INSERT INTO tv_episodes (id, season_id, episode_identifier, episode_sort_order, want_status)
+         SELECT gen_random_uuid(), id, '1', 1, 'wanted' FROM se",
+    ] {
+        sqlx::query(wanting).execute(&server.pool).await.unwrap();
+    }
+    let client = server.admin_client();
+    client
+        .patch_json(
+            "/api/v1/admin/config",
+            &json!({ "discover_hide_owned": false }),
+        )
+        .await
+        .assert_ok();
+
+    let sorted = |body: &Value| {
+        let mut names = titles(body);
+        names.sort();
+        names
+    };
+    let left = ["Movie 2", "Movie 3", "Show 9"];
+    assert_eq!(sorted(&list_at(&client, POPULAR, "").await), left);
+    assert_eq!(sorted(&list_at(&client, POPULAR, "owned=hide").await), left);
+    assert_eq!(
+        sorted(&list_at(&client, POPULAR, "owned=show").await).len(),
+        6
+    );
+
+    sync(&server).await;
+    for (page, rows) in [
+        ("/api/v1/admin/discover", "sections"),
+        ("/api/v1/admin/discover/browse", "rows"),
+    ] {
+        let body: Value = client.get(page).await.json();
+        let shown: BTreeSet<&str> = body[rows]
+            .as_array()
+            .unwrap()
+            .iter()
+            .flat_map(|row| row["items"].as_array().unwrap())
+            .map(|item| item["title"].as_str().unwrap())
+            .collect();
+        assert_eq!(shown, BTreeSet::from(left), "{page}");
+    }
+}
+
+#[tokio::test]
+async fn a_genre_has_the_picture_of_a_title_that_is_mostly_that() {
+    let (server, tmdb) = server_with_tmdb().await;
+    let listed = |id: i64, genres: &[u32]| {
+        json!({ "id": id, "title": format!("Movie {id}"), "genre_ids": genres,
+                "backdrop_path": format!("/{id}.jpg"), "vote_count": 100 })
+    };
+    for (genre, results) in [
+        ("27", vec![listed(1, &[53, 27]), listed(2, &[27, 53])]),
+        ("53", vec![listed(2, &[27, 53]), listed(1, &[53, 27])]),
+        ("37", vec![listed(2, &[37])]),
+    ] {
+        Mock::given(path("/discover/movie"))
+            .and(query_param("with_genres", genre))
+            .respond_with(ResponseTemplate::new(200).set_body_json(json!({
+                "total_pages": 1, "results": results
+            })))
+            .mount(&tmdb)
+            .await;
+    }
+    Mock::given(method("GET"))
+        .respond_with(ResponseTemplate::new(200).set_body_json(json!({ "results": [] })))
+        .with_priority(9)
+        .mount(&tmdb)
+        .await;
+    let client = server.admin_client();
+    let filters = format!("{LIST}/filters");
+    assert_eq!(
+        client.get(&filters).await.json::<Value>()["genre_art"],
+        json!({})
+    );
+
+    sync(&server).await;
+
+    let art = |id: i64| {
+        json!(kobbler_metadata::discover_art::art_url(&format!(
+            "https://image.tmdb.org/t/p/w780/{id}.jpg"
+        )))
+    };
+    assert_eq!(
+        client.get(&filters).await.json::<Value>()["genre_art"],
+        json!({ "Horror": art(2), "Thriller": art(1) }),
+        "no title stands for two genres"
+    );
+}
+
+async fn sync(server: &TestServer) {
+    DiscoverSyncHandler::new(
+        server.pool.clone(),
+        server.runtime_config.clone(),
+        server.storage_root(),
+    )
+    .execute(Uuid::now_v7(), json!({}), CancellationToken::new())
+    .await
+    .unwrap();
 }
 
 #[tokio::test]

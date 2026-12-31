@@ -8,6 +8,8 @@ use std::collections::{HashMap, HashSet};
 use serde::Serialize;
 use uuid::Uuid;
 
+use crate::repositories::ACTIVE_WANT_STATUSES;
+
 /// Library presence for one provider result.
 ///
 /// `is_in_library` means "we hold a file" for movies but only "the show exists"
@@ -87,6 +89,39 @@ pub async fn titles_on_disk(
              )"#,
         movie_ids,
         show_ids,
+    )
+    .fetch_all(pool)
+    .await?;
+    Ok(rows
+        .into_iter()
+        .map(|r| (r.media_type, r.tmdb_id))
+        .collect())
+}
+
+/// Which of these TMDB titles are wanted, as `(media_type, tmdb_id)`. A show counts from its
+/// first wanted episode, or once new ones are to be wanted as they come.
+pub async fn titles_wanted(
+    pool: &sqlx::PgPool,
+    movie_ids: &[String],
+    show_ids: &[String],
+) -> sqlx::Result<HashSet<(String, String)>> {
+    let active: Vec<String> = ACTIVE_WANT_STATUSES.iter().map(|s| s.to_string()).collect();
+    let rows = sqlx::query!(
+        r#"SELECT 'movie' AS "media_type!", m.identifiers->>'tmdb_id' AS "tmdb_id!"
+           FROM movies m
+           WHERE m.identifiers->>'tmdb_id' = ANY($1) AND m.want_status = ANY($3)
+           UNION
+           SELECT 'tv', s.identifiers->>'tmdb_id'
+           FROM tv_shows s
+           WHERE s.identifiers->>'tmdb_id' = ANY($2)
+             AND (s.auto_want_mode <> 'none' OR EXISTS (
+                 SELECT 1 FROM tv_seasons se
+                 JOIN tv_episodes e ON e.season_id = se.id
+                 WHERE se.show_id = s.id AND e.want_status = ANY($3)
+             ))"#,
+        movie_ids,
+        show_ids,
+        &active,
     )
     .fetch_all(pool)
     .await?;

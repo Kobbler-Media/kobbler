@@ -28,7 +28,7 @@ use kobbler_db::repositories::{
 };
 use kobbler_metadata::discover_art::art_url;
 use kobbler_metadata::video_metadata::MovieDetails;
-use kobbler_search::discover_items::{DISCOVER_PROVIDER, DiscoverSection, leave_out_owned};
+use kobbler_search::discover_items::{DISCOVER_PROVIDER, DiscoverSection, LeaveOut};
 use kobbler_search::for_you::ForYouItem;
 use kobbler_search::home_rows::{self, SeeAll};
 
@@ -122,8 +122,12 @@ pub async fn list_discover(State(state): State<AppState>, auth: AuthUser) -> imp
         section
             .items
             .retain(|item| auth.sections.has_title(&item.media_type));
-        if config.discover_hide_owned && !auth.is_kids {
-            leave_out_owned(pool, &mut section.items).await;
+        if !auth.is_kids {
+            let leave_out = LeaveOut {
+                owned: config.discover_hide_owned,
+                wanted: true,
+            };
+            leave_out.apply(pool, &mut section.items).await;
         }
         section.items.truncate(SHOWN_PER_ROW);
     }

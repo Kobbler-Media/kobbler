@@ -1,13 +1,13 @@
 //! Titles offered on Discover, and what the library already has of them.
 
 use kobbler_db::library_status::{
-    LibraryStatus, batch_movie_status, batch_tv_status, titles_on_disk,
+    LibraryStatus, batch_movie_status, batch_tv_status, titles_on_disk, titles_wanted,
 };
 use kobbler_metadata::discover_art::art_url;
 use kobbler_metadata::video_metadata::types::{MovieResult, TvShowResult};
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 use uuid::Uuid;
 
 /// Normalized item stored in the discover cache.
@@ -109,21 +109,61 @@ pub struct DiscoverItemWithStatus {
     pub is_in_library: Option<bool>,
 }
 
-/// Takes out what there is a file of already. Titles stay when the library can't be asked.
-pub async fn leave_out_owned(pool: &sqlx::PgPool, items: &mut Vec<DiscoverItem>) {
-    let ids = |media_type: &str| -> Vec<String> {
-        items
-            .iter()
-            .filter(|i| i.media_type == media_type)
-            .map(|i| i.provider_id.clone())
-            .collect()
-    };
-    match titles_on_disk(pool, &ids("movie"), &ids("tv")).await {
-        Ok(owned) => {
-            items.retain(|i| !owned.contains(&(i.media_type.clone(), i.provider_id.clone())));
+pub fn title_key(item: &DiscoverItem) -> (String, String) {
+    (item.media_type.clone(), item.provider_id.clone())
+}
+
+/// What a person already dealt with, to leave out of what is offered to them.
+#[derive(Debug, Clone, Copy)]
+pub struct LeaveOut {
+    /// Titles there is a file of.
+    pub owned: bool,
+    /// Titles on their way.
+    pub wanted: bool,
+}
+
+impl LeaveOut {
+    /// Titles stay when the library can't be asked.
+    pub async fn apply(self, pool: &sqlx::PgPool, items: &mut Vec<DiscoverItem>) {
+        let mut gone = HashSet::new();
+        if self.owned {
+            let (movies, shows) = ids_by_kind(items.iter());
+            match titles_on_disk(pool, &movies, &shows).await {
+                Ok(owned) => gone.extend(owned),
+                Err(e) => tracing::warn!("Failed to look up which titles are on disk: {e}"),
+            }
         }
-        Err(e) => tracing::warn!("Failed to look up which titles are on disk: {e}"),
+        if self.wanted {
+            gone.extend(wanted_among(pool, items.iter()).await);
+        }
+        items.retain(|item| !gone.contains(&title_key(item)));
     }
+}
+
+/// Empty when the library can't be asked.
+pub async fn wanted_among<'a>(
+    pool: &sqlx::PgPool,
+    items: impl Iterator<Item = &'a DiscoverItem>,
+) -> HashSet<(String, String)> {
+    let (movies, shows) = ids_by_kind(items);
+    titles_wanted(pool, &movies, &shows)
+        .await
+        .unwrap_or_else(|e| {
+            tracing::warn!("Failed to look up which titles are wanted: {e}");
+            HashSet::new()
+        })
+}
+
+fn ids_by_kind<'a>(items: impl Iterator<Item = &'a DiscoverItem>) -> (Vec<String>, Vec<String>) {
+    let (mut movies, mut shows) = (vec![], vec![]);
+    for item in items {
+        match item.media_type.as_str() {
+            "movie" => movies.push(item.provider_id.clone()),
+            "tv" => shows.push(item.provider_id.clone()),
+            _ => {}
+        }
+    }
+    (movies, shows)
 }
 
 pub async fn attach_status(

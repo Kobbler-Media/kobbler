@@ -8,7 +8,7 @@ use futures::StreamExt;
 use kobbler_app::request_auth::AuthUser;
 use kobbler_app::state::AppState;
 use kobbler_metadata::video_metadata::tmdb::title_lists::TitleList;
-use kobbler_search::discover_items::{attach_status, leave_out_owned};
+use kobbler_search::discover_items::{LeaveOut, attach_status, title_key};
 use kobbler_search::for_you::{ForYouItem, for_you};
 use kobbler_search::home_rows::{self, SeeAll};
 use kobbler_search::list_params::ListParams;
@@ -55,7 +55,7 @@ pub async fn browse(
             );
         }
     };
-    let hide_owned = page.hides_owned(config.discover_hide_owned);
+    let leave_out = page.leaves_out(config.discover_hide_owned);
 
     let narrowed = rows.into_iter().filter_map(|row| {
         let list = row.see_all.title_list();
@@ -72,23 +72,13 @@ pub async fn browse(
     let tmdb = &tmdb;
     let read_rows = futures::stream::iter(narrowed)
         .map(async |(id, title, see_all, filter)| {
-            let found = read(
-                pool,
-                tmdb,
-                &filter,
-                Cursor::START,
-                SHOWN_PER_ROW,
-                hide_owned,
-            )
-            .await;
+            let found = read(pool, tmdb, &filter, Cursor::START, SHOWN_PER_ROW, leave_out).await;
             (id, title, see_all, found)
         })
         .buffered(ROWS_AT_ONCE)
         .collect::<Vec<_>>();
-    let (read_rows, for_you) = tokio::join!(
-        read_rows,
-        narrowed_for_you(pool, &auth, &params, hide_owned)
-    );
+    let (read_rows, for_you) =
+        tokio::join!(read_rows, narrowed_for_you(pool, &auth, &params, leave_out));
 
     let mut sections = Vec::new();
     let mut failed = None;
@@ -120,7 +110,7 @@ async fn narrowed_for_you(
     pool: &PgPool,
     auth: &AuthUser,
     params: &ListParams,
-    hide_owned: bool,
+    leave_out: LeaveOut,
 ) -> Vec<ForYouItem> {
     let known = ListParams {
         title_type: params.title_type.clone(),
@@ -150,14 +140,8 @@ async fn narrowed_for_you(
                 .as_ref()
                 .is_none_or(|t| t.holds(&item.genres, item.rating, item.year))
     });
-    if hide_owned {
-        let mut left: Vec<_> = picks.iter().map(|p| p.item.item.clone()).collect();
-        leave_out_owned(pool, &mut left).await;
-        picks.retain(|p| {
-            let item = &p.item.item;
-            left.iter()
-                .any(|l| l.media_type == item.media_type && l.provider_id == item.provider_id)
-        });
-    }
+    let mut left: Vec<_> = picks.iter().map(|p| p.item.item.clone()).collect();
+    leave_out.apply(pool, &mut left).await;
+    picks.retain(|p| left.iter().any(|l| title_key(l) == title_key(&p.item.item)));
     picks
 }

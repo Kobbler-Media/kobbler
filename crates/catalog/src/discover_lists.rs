@@ -6,16 +6,19 @@ use axum::http::StatusCode;
 use axum::response::{IntoResponse, Response};
 use kobbler_app::request_auth::AuthUser;
 use kobbler_app::state::AppState;
+use kobbler_metadata::discover_art::art_url;
 use kobbler_metadata::video_metadata::VideoProviderError;
 use kobbler_metadata::video_metadata::tmdb::TmdbProvider;
 use kobbler_metadata::video_metadata::tmdb::title_lists::{NamedKind, TitleList};
 use kobbler_search::browse_choices::{LANGUAGES, NETWORKS, STUDIOS};
-use kobbler_search::discover_items::{attach_status, leave_out_owned};
+use kobbler_search::discover_items::{LeaveOut, attach_status};
+use kobbler_search::genre_art;
 use kobbler_search::list_params::{self, CERTIFICATES, ListParams};
 use kobbler_search::title_lists::{self, Cursor, Filter, GENRES, Releases};
 use serde::Deserialize;
 use serde_json::json;
 use sqlx::PgPool;
+use std::collections::BTreeMap;
 
 const DEFAULT_LIMIT: usize = 40;
 const MAX_LIMIT: usize = 60;
@@ -32,8 +35,14 @@ pub struct PageQuery {
 }
 
 impl PageQuery {
-    pub(crate) fn hides_owned(&self, usually: bool) -> bool {
-        self.owned.map_or(usually, |owned| owned == Owned::Hide)
+    /// Asking to see everything brings back wanted titles too.
+    pub(crate) fn leaves_out(&self, usually_owned: bool) -> LeaveOut {
+        LeaveOut {
+            owned: self
+                .owned
+                .map_or(usually_owned, |owned| owned == Owned::Hide),
+            wanted: self.owned != Some(Owned::Show),
+        }
     }
 }
 
@@ -121,9 +130,9 @@ async fn list(
         Ok(tmdb) => tmdb,
         Err(refused) => return refused,
     };
-    let hide_owned = page.hides_owned(config.discover_hide_owned);
+    let leave_out = page.leaves_out(config.discover_hide_owned);
     let limit = page.limit.unwrap_or(DEFAULT_LIMIT).clamp(1, MAX_LIMIT);
-    match read(&state.pool, &tmdb, &filter, from, limit, hide_owned).await {
+    match read(&state.pool, &tmdb, &filter, from, limit, leave_out).await {
         Ok(found) => Json(json!({
             "items": attach_status(&state.pool, found.items).await,
             "next_cursor": found.next.map(Cursor::encode),
@@ -133,23 +142,21 @@ async fn list(
     }
 }
 
-/// Reads on until `limit` titles are left after taking out the ones there is a file of.
+/// Reads on until `limit` titles are left after taking out the ones to leave out.
 pub(crate) async fn read(
     pool: &PgPool,
     tmdb: &TmdbProvider,
     filter: &Filter,
     mut from: Cursor,
     limit: usize,
-    hide_owned: bool,
+    leave_out: LeaveOut,
 ) -> Result<Releases, VideoProviderError> {
     let mut items = Vec::with_capacity(limit);
     let mut next = None;
     for _ in 0..FILL_ROUNDS {
         let room = limit - items.len();
         let mut found = title_lists::list(pool, tmdb, filter, from, room).await?;
-        if hide_owned {
-            leave_out_owned(pool, &mut found.items).await;
-        }
+        leave_out.apply(pool, &mut found.items).await;
         items.extend(found.items);
         next = found.next;
         match next {
@@ -226,8 +233,14 @@ pub async fn filters(State(state): State<AppState>, auth: AuthUser) -> Response 
     }
     let config = state.runtime_config.get().await;
     let services = config.discover_streaming_services;
+    let genre_art: BTreeMap<String, String> = genre_art::sources(&state.pool)
+        .await
+        .into_iter()
+        .map(|(genre, src)| (genre, art_url(&src)))
+        .collect();
     Json(json!({
         "genres": GENRES.iter().map(|g| g.name).collect::<Vec<_>>(),
+        "genre_art": genre_art,
         "services": services,
         "networks": NETWORKS.iter().map(|&(id, name)| json!({ "id": id, "name": name })).collect::<Vec<_>>(),
         "studios": STUDIOS.iter().map(|&(id, name)| json!({ "id": id, "name": name })).collect::<Vec<_>>(),
