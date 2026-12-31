@@ -24,12 +24,18 @@ describe('describeStream', () => {
 	it('says what the release is, in the order people compare them', () => {
 		const row = describeStream(
 			option('a', {
-				quality: { resolution: '2160p', hdr: 'DV', codec: 'HEVC', audio: 'TrueHD' },
+				quality: { resolution: '2160p', is_dolby_vision: true, codec: 'hevc', audio: 'truehd' },
 				audio_languages: ['en', 'spa']
 			}),
 			null
 		);
-		expect(row).toMatchObject({ quality: '2160p', facts: 'DV, HEVC, TrueHD · EN SPA', file: null });
+		expect(row).toMatchObject({
+			quality: '2160p',
+			hdr: 'DV',
+			specs: ['HEVC', 'TrueHD'],
+			languages: 'EN SPA',
+			file: null
+		});
 	});
 
 	it('names the file played out of a pack, and its size', () => {
@@ -60,16 +66,6 @@ describe('describeStream', () => {
 		const o = option('a', extra as Partial<StreamOption>);
 		expect(describeStream(o, playing ? optionKey(o) : null).state).toBe(want);
 	});
-});
-
-it.each([
-	[{ seeders: 42 }, 'HEVC · 42 seeders'],
-	[{ seeders: 1 }, 'HEVC · 1 seeder'],
-	[{ seeders: 0 }, 'HEVC · 0 seeders'],
-	[{}, 'HEVC']
-])('says how many seed it when that is known: %o', (extra, facts) => {
-	const o = option('a', { quality: { codec: 'HEVC' }, ...extra });
-	expect(describeStream(o, null).facts).toBe(facts);
 });
 
 describe('copies of one release', () => {

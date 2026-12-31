@@ -30,7 +30,7 @@
 	const rows = $derived(groups.flatMap((g) => g.rows));
 	const ready = $derived(rows.filter((r) => r.state === 'ready' || r.state === 'playing').length);
 	const provider = $derived(stream.option?.debrid_provider);
-	const STATE = { playing: 'Playing', ready: 'Ready', waiting: 'Not ready', failed: 'Failed' };
+	const STATE = { playing: 'Playing', ready: '', waiting: 'Needs downloading', failed: 'Failed' };
 </script>
 
 {#snippet mark(r: StreamRow, bad: boolean)}
@@ -60,7 +60,10 @@
 				quality={r.quality}
 				name={r.name}
 				file={r.file}
-				facts={r.facts}
+				hdr={r.hdr}
+				specs={r.specs}
+				facts={r.languages}
+				seeders={r.seeders}
 				size={r.size}
 				source={r.source}
 				state={r.state}

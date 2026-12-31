@@ -1,5 +1,6 @@
 import type { StreamGroup, StreamOption } from '#lib/api/stream.js';
 import { formatBytes } from '#lib/media/format.js';
+import { hdrLabel, sourceLabel, specLabel } from './specs.js';
 import { optionKey, releaseOf } from './walk.js';
 
 export interface StreamRow {
@@ -9,7 +10,10 @@ export interface StreamRow {
 	name: string;
 	/** The file played from a pack, when the release's own name does not say. */
 	file: string | null;
-	facts: string;
+	hdr: string;
+	specs: string[];
+	languages: string;
+	seeders?: number;
 	size: string;
 	source: string;
 	state: 'playing' | 'ready' | 'waiting' | 'failed';
@@ -29,9 +33,6 @@ function fileOf(o: StreamOption): string | null {
 	return bare(name) === bare(o.release_title) ? null : name;
 }
 
-const seeders = (n: number | undefined) =>
-	n === undefined ? '' : `${n} seeder${n === 1 ? '' : 's'}`;
-
 function stateOf(o: StreamOption, playing: boolean): StreamRow['state'] {
 	if (playing) return 'playing';
 	if (o.playback === 'failed' || o.reported_bad) return 'failed';
@@ -48,15 +49,12 @@ export function describeStream(o: StreamOption, playing: string | null): StreamR
 		quality: text(q.resolution) || 'SD',
 		name: o.release_title,
 		file: files,
-		facts: [
-			[text(q.hdr), text(q.codec), text(q.audio)].filter(Boolean).join(', '),
-			languages(o.audio_languages),
-			seeders(o.seeders)
-		]
-			.filter(Boolean)
-			.join(' · '),
+		hdr: hdrLabel(q),
+		specs: [text(q.codec), text(q.audio)].filter(Boolean).map(specLabel),
+		languages: languages(o.audio_languages),
+		seeders: o.seeders,
 		size: formatBytes(o.files[0]?.size || o.size),
-		source: o.indexer,
+		source: sourceLabel(o.indexer),
 		state: stateOf(o, key === playing)
 	};
 }

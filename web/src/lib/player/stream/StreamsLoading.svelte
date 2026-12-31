@@ -11,7 +11,6 @@
 		<div class="row" style:--i={i}>
 			<i class="quality"></i>
 			<span class="name"><i style:width="{width}%"></i><i class="facts"></i></span>
-			<i class="state"></i>
 		</div>
 	{/each}
 </div>
@@ -54,12 +53,8 @@
 	}
 	.facts {
 		width: 30%;
-		height: 9px;
-		margin-top: 9px;
-	}
-	.state {
-		flex: none;
-		width: 52px;
+		height: 16px;
+		margin-top: 7px;
 	}
 	@keyframes spin {
 		to {

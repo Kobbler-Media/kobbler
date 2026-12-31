@@ -1,4 +1,6 @@
 <script lang="ts">
+	import ArrowUp from '@lucide/svelte/icons/arrow-up';
+	import CloudDownload from '@lucide/svelte/icons/cloud-download';
 	import type { Snippet } from 'svelte';
 
 	/** One stream to choose, for a title or for an IPTV channel. */
@@ -6,7 +8,10 @@
 		quality,
 		name,
 		file = null,
+		hdr = '',
+		specs = [],
 		facts,
+		seeders,
 		size = '',
 		source,
 		state,
@@ -18,10 +23,14 @@
 		quality: string;
 		name: string;
 		file?: string | null;
+		hdr?: string;
+		specs?: string[];
 		facts: string;
+		seeders?: number;
 		size?: string;
 		source: string;
 		state: 'playing' | 'ready' | 'waiting' | 'failed';
+		/** What to say about its state; nothing for one that simply plays. */
 		label: string;
 		bad?: boolean;
 		/** The button at the end of the line. */
@@ -29,6 +38,8 @@
 		onclick: () => void;
 	} = $props();
 	const playing = $derived(state === 'playing');
+	const waiting = $derived(state === 'waiting' && !bad);
+	const seeded = $derived(`${seeders} seeder${seeders === 1 ? '' : 's'}`);
 </script>
 
 <div class={['stream', { now: playing, bad }]}>
@@ -43,16 +54,33 @@
 		<span class="name">
 			<b title={name}>{name}</b>
 			{#if file}<small>File: {file}</small>{/if}
-			<small>
-				{facts}<span class="narrow">
-					{[facts && ' ', size, source].filter(Boolean).join(' · ')}
-				</span>
-			</small>
+			<span class="specs">
+				{#if waiting}
+					<span class="icon" role="img" aria-label={label} title={label}>
+						<CloudDownload size={17} />
+					</span>
+				{:else if label}
+					<i class={['state', state]}>{label}</i>
+				{/if}
+				{#if hdr}<i class="hdr">{hdr}</i>{/if}
+				{#each specs as spec (spec)}<i>{spec}</i>{/each}
+				{#if facts}<span>{facts}</span>{/if}
+				{#if seeders !== undefined}
+					<span
+						class={['icon', 'seeders', { none: !seeders }]}
+						role="img"
+						aria-label={seeded}
+						title={seeded}
+					>
+						<ArrowUp size={14} strokeWidth={2.5} />{seeders}
+					</span>
+				{/if}
+				<span class="narrow">{[size, source].filter(Boolean).join(' · ')}</span>
+			</span>
 		</span>
 		<span class="size">
 			<b>{size || source}</b>{#if size}<small>{source}</small>{/if}
 		</span>
-		<span class={['state', state]}>{label}</span>
 	</button>
 	{@render flag?.()}
 </div>
@@ -127,29 +155,56 @@
 		text-overflow: ellipsis;
 		white-space: nowrap;
 	}
-	.narrow {
-		display: none;
+	.specs {
+		display: flex;
+		flex-wrap: wrap;
+		align-items: center;
+		gap: 4px 8px;
+		margin-top: 4px;
+		color: var(--text-md);
+		font-size: 13px;
 	}
-	.state {
-		flex: none;
-		width: 84px;
-		color: var(--text-lo);
-		font-size: 14px;
+	i {
+		padding: 1px 6px;
+		border-radius: 5px;
+		background: color-mix(in srgb, currentColor 13%, transparent);
+		font-size: 11.5px;
+		font-style: normal;
 		font-weight: 600;
-		text-align: right;
+		line-height: 1.5;
 	}
-	.state.ready {
-		color: var(--ready, #8fcf9b);
+	i + i {
+		margin-left: -3px;
 	}
+	.hdr,
 	.state.playing {
 		color: var(--action);
 	}
-	.bad .pick > * {
-		opacity: 0.5;
-	}
-	.bad .pick .state {
+	.state.failed {
 		color: var(--err);
-		opacity: 1;
+	}
+	.icon {
+		display: inline-flex;
+		align-items: center;
+		gap: 2px;
+	}
+	.seeders {
+		color: var(--ok);
+		font-weight: 600;
+		font-variant-numeric: tabular-nums;
+	}
+	.seeders.none {
+		color: var(--err);
+	}
+	.narrow {
+		display: none;
+	}
+	.bad .quality,
+	.bad .size,
+	.bad .name b,
+	.bad .name small,
+	.bad .specs > :not(.state) {
+		opacity: 0.5;
 	}
 	.bad .name b {
 		text-decoration: line-through;
@@ -169,9 +224,6 @@
 	}
 	:global(.phone) .narrow {
 		display: inline;
-	}
-	:global(.phone) .state {
-		width: auto;
 	}
 	:global(.upright) .quality {
 		width: 44px;
