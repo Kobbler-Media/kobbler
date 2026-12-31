@@ -254,6 +254,8 @@ interface Named<Id = number> {
 
 export interface DiscoverListFilters {
 	genres: string[];
+	/** A picture for each genre that has one. */
+	genre_art?: Record<string, string>;
 	services: Named[];
 	networks: Named[];
 	studios: Named[];

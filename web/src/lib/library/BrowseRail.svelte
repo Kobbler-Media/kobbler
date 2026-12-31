@@ -1,41 +1,24 @@
 <script lang="ts">
+	import { SvelteSet } from 'svelte/reactivity';
 	import type { BrowseTile } from '#lib/media/browse.js';
 	import Rail from '#lib/ui/Rail.svelte';
 
+	const failed = new SvelteSet<string>();
 	let { title, tiles }: { title: string; tiles: BrowseTile[] } = $props();
-
-	const COLOURS: Record<string, string> = {
-		Action: '12 60% 36%',
-		Animation: '172 45% 30%',
-		Comedy: '38 65% 34%',
-		Crime: '215 30% 30%',
-		Documentary: '95 28% 28%',
-		Drama: '345 40% 36%',
-		Family: '205 50% 38%',
-		Fantasy: '280 38% 38%',
-		History: '28 38% 28%',
-		Horror: '0 55% 22%',
-		Music: '312 42% 36%',
-		Mystery: '240 30% 32%',
-		Reality: '188 45% 30%',
-		Romance: '335 45% 42%',
-		'Science Fiction': '198 55% 30%',
-		Thriller: '260 30% 32%',
-		War: '75 22% 25%',
-		Western: '22 50% 32%'
-	};
 </script>
 
 {#if tiles.length}
 	<Rail {title}>
 		{#each tiles as t (t.href)}
-			{const colour = $derived(COLOURS[t.name])}
-			<a
-				class={['tile', { genre: !!colour }]}
-				href={t.href}
-				style:background={colour && `hsl(${colour})`}
-			>
-				{t.name}
+			<a class={['tile', { art: t.kind === 'Genre' }]} href={t.href}>
+				{#if t.image}<img
+						src={t.image}
+						alt=""
+						loading="lazy"
+						onerror={() => failed.add(t.name)}
+						hidden={failed.has(t.name)}
+					/>{/if}
+				<span>{t.name}</span>
 			</a>
 		{/each}
 	</Rail>
@@ -60,25 +43,34 @@
 	.tile:hover {
 		filter: brightness(1.18);
 	}
-	.genre {
+	.art {
 		position: relative;
-		place-items: start;
-		width: 164px;
-		height: 84px;
-		padding: 12px 14px;
+		place-items: end start;
+		width: clamp(164px, 14vw, 224px);
+		height: auto;
+		aspect-ratio: 16 / 9;
+		padding: 10px 12px;
 		overflow: hidden;
-		color: #fff;
 		text-align: left;
 	}
-	.genre::after {
+	.art img {
+		position: absolute;
+		inset: 0;
+		width: 100%;
+		height: 100%;
+		object-fit: cover;
+	}
+	.art:has(img:not([hidden]))::after {
 		content: '';
 		position: absolute;
-		right: -8px;
-		bottom: -24px;
-		width: 52px;
-		height: 78px;
-		border-radius: 5px;
-		background: rgb(255 255 255 / 0.15);
-		transform: rotate(16deg);
+		inset: 0;
+		background: linear-gradient(to top, rgb(0 0 0 / 0.82), rgb(0 0 0 / 0.2) 70%);
+	}
+	.art:has(img:not([hidden])) {
+		color: #fff;
+	}
+	.art span {
+		position: relative;
+		z-index: 1;
 	}
 </style>

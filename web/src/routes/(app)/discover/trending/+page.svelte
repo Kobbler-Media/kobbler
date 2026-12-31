@@ -4,9 +4,4 @@
 	let { data } = $props();
 </script>
 
-<DiscoverListPage
-	name="trending"
-	title="Trending"
-	nothing="Nothing is trending right now."
-	{data}
-/>
+<DiscoverListPage name="trending" nothing="Nothing is trending right now." {data} />

@@ -7,6 +7,7 @@ export interface BrowseTile {
 	kind: 'Genre' | 'Network' | 'Studio';
 	name: string;
 	href: string;
+	image?: string;
 }
 
 export interface BrowseTiles {
@@ -15,20 +16,27 @@ export interface BrowseTiles {
 	studios: BrowseTile[];
 }
 
-/** Networks only have shows and studios only films, so each needs its section on. */
-export function browseTiles(f: DiscoverListFilters, on: Shown): BrowseTiles {
+/** Networks only have shows and studios only films, so each needs its section on, and is left out
+ *  when `kind` is the other one. */
+export function browseTiles(
+	f: DiscoverListFilters,
+	on: Shown,
+	kind: 'all' | 'movie' | 'tv' = 'all'
+): BrowseTiles {
+	const type = kind === 'all' ? {} : { type: kind };
 	return {
 		genres: f.genres.map((name) => ({
 			kind: 'Genre',
 			name,
-			href: listHref({ list: 'popular', params: { genre: name } })
+			href: listHref({ list: 'popular', params: { ...type, genre: name } }),
+			image: f.genre_art?.[name]
 		})),
-		networks: (on.has('tv') ? f.networks : []).map(({ id, name }) => ({
+		networks: (on.has('tv') && kind !== 'movie' ? f.networks : []).map(({ id, name }) => ({
 			kind: 'Network',
 			name,
 			href: listHref({ list: 'popular', params: { type: 'tv', network: String(id) } })
 		})),
-		studios: (on.has('movies') ? f.studios : []).map(({ id, name }) => ({
+		studios: (on.has('movies') && kind !== 'tv' ? f.studios : []).map(({ id, name }) => ({
 			kind: 'Studio',
 			name,
 			href: listHref({ list: 'popular', params: { type: 'movie', studio: String(id) } })

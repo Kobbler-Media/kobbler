@@ -4,7 +4,7 @@
 	import type { DiscoverBrowse } from '#lib/api/discover.js';
 	import BrowseRail from '#lib/library/BrowseRail.svelte';
 	import ListToolbar from '#lib/library/list/ListToolbar.svelte';
-	import { isFiltered, urlQuery } from '#lib/library/list/query.js';
+	import { isFiltered, narrowedBy, urlQuery } from '#lib/library/list/query.js';
 	import { browseTiles } from '#lib/media/browse.js';
 	import { browseRows, type HomeRow } from '#lib/media/discover.js';
 	import { link } from '#lib/shell/link.js';
@@ -43,7 +43,11 @@
 
 	const rows = $derived(shown ? browseRows(shown) : []);
 	const filtered = $derived(isFiltered(data.state, data.spec));
-	const tiles = $derived(browseTiles(data.filters, auth.shown));
+	/** Films or shows alone is still browsing. */
+	const browsing = $derived(narrowedBy(data.state, data.spec) === 0);
+	const tiles = $derived(
+		browseTiles(data.filters, auth.shown, data.state.filter as 'all' | 'movie' | 'tv')
+	);
 </script>
 
 {#snippet rails(some: HomeRow[])}
@@ -72,7 +76,7 @@
 	/>
 
 	<div class="rails">
-		{#if !filtered}<BrowseRail title="Genres" tiles={tiles.genres} />{/if}
+		{#if browsing}<BrowseRail title="Genres" tiles={tiles.genres} />{/if}
 
 		{#if failed}
 			<div class="empty" role="alert">
@@ -83,12 +87,13 @@
 			<div class="empty" role="status"><p>Loading titles…</p></div>
 		{:else}
 			<div class={['rows', { waiting }]} aria-busy={waiting}>
-				{@render rails(filtered ? rows : rows.slice(0, BEFORE_TILES))}
-				{#if !filtered}
+				{@render rails(browsing ? rows.slice(0, BEFORE_TILES) : rows)}
+				{#if browsing}
 					<BrowseRail title="Networks" tiles={tiles.networks} />
 					<BrowseRail title="Studios" tiles={tiles.studios} />
 					{@render rails(rows.slice(BEFORE_TILES))}
-				{:else if !rows.length && !waiting}
+				{/if}
+				{#if filtered && !rows.length && !waiting}
 					<div class="empty">
 						<p>No titles match.</p>
 						<a class="btn btn-quiet" href={link('/discover')}>Clear filters</a>

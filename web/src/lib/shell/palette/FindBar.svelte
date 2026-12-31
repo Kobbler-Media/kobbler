@@ -1,5 +1,6 @@
 <script lang="ts">
 	import { getMetadataProviders, getVideoMetadataProviders } from '#lib/api/index.js';
+	import Choice from '#lib/ui/Choice.svelte';
 	import { FIND_KINDS, type FindKind } from './find.js';
 
 	let {
@@ -46,14 +47,13 @@
 		{/each}
 	</div>
 	{#if usable.length > 1}
-		<select
-			aria-label="Where to look"
+		<Choice
+			label="Where to look"
+			options={[{ id: '', label: 'All sources' }, ...usable]}
 			value={provider}
-			onchange={(e) => onchange(kind, e.currentTarget.value)}
-		>
-			<option value="">All sources</option>
-			{#each usable as p (p.id)}<option value={p.id}>{p.label}</option>{/each}
-		</select>
+			on={!!provider}
+			onchange={(v) => onchange(kind, v)}
+		/>
 	{/if}
 </div>
 
@@ -73,7 +73,7 @@
 		overflow-x: auto;
 		scrollbar-width: none;
 	}
-	button {
+	.kinds button {
 		flex: none;
 		height: var(--hit);
 		padding: 0 10px;
@@ -81,18 +81,7 @@
 		font-size: var(--fs-sm);
 		font-weight: 600;
 	}
-	button[aria-pressed='true'] {
+	.kinds button[aria-pressed='true'] {
 		color: var(--action);
-	}
-	select {
-		flex: none;
-		max-width: 150px;
-		height: 34px;
-		padding: 0 8px;
-		border: 1px solid var(--line);
-		border-radius: var(--r2);
-		background: var(--elev1);
-		color: var(--text-md);
-		font-size: var(--fs-sm);
 	}
 </style>

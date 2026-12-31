@@ -1,20 +1,36 @@
 <script lang="ts">
+	import Choice from '#lib/ui/Choice.svelte';
 	import type { FilmFilter } from './filmography.js';
 
 	let { filter = $bindable() }: { filter: FilmFilter } = $props();
+
+	const TYPES = [
+		{ id: 'all', label: 'Acting and crew' },
+		{ id: 'cast', label: 'Acting' },
+		{ id: 'crew', label: 'Crew' }
+	];
+	const MEDIA = [
+		{ id: 'all', label: 'Movies and TV' },
+		{ id: 'movie', label: 'Movies' },
+		{ id: 'tv', label: 'TV' }
+	];
 </script>
 
 <div class="filters">
-	<select class="select" aria-label="Credit type" bind:value={filter.type}>
-		<option value="all">Acting and crew</option>
-		<option value="cast">Acting</option>
-		<option value="crew">Crew</option>
-	</select>
-	<select class="select" aria-label="Media" bind:value={filter.media}>
-		<option value="all">Movies and TV</option>
-		<option value="movie">Movies</option>
-		<option value="tv">TV</option>
-	</select>
+	<Choice
+		label="Credit type"
+		options={TYPES}
+		value={filter.type}
+		on={filter.type !== 'all'}
+		onchange={(type) => (filter = { ...filter, type: type as FilmFilter['type'] })}
+	/>
+	<Choice
+		label="Media"
+		options={MEDIA}
+		value={filter.media}
+		on={filter.media !== 'all'}
+		onchange={(media) => (filter = { ...filter, media: media as FilmFilter['media'] })}
+	/>
 </div>
 
 <style>
@@ -23,8 +39,5 @@
 		gap: 8px;
 		flex-wrap: wrap;
 		padding: 16px var(--gutter) 0;
-	}
-	.filters .select {
-		width: auto;
 	}
 </style>

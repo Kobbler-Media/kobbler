@@ -6,6 +6,7 @@
 	import SlidersHorizontal from '@lucide/svelte/icons/sliders-horizontal';
 	import X from '@lucide/svelte/icons/x';
 	import { Modal } from '@koblibs/ui';
+	import Choice from '#lib/ui/Choice.svelte';
 	import ExtraField from './ExtraField.svelte';
 	import {
 		isFiltered,
@@ -60,6 +61,20 @@
 	const setExtra = (key: string, value: string) =>
 		onchange({ ...view, extras: { ...view.extras, [key]: value } });
 	const second = $derived(spec.oneSort ? [] : thenBy(keys[0], sorts));
+	const genreOptions = $derived([
+		{ id: '', label: 'All genres' },
+		...(view.genre && !genres.some((g) => g.name === view.genre)
+			? [{ id: view.genre, label: view.genre }]
+			: []),
+		...genres.map((g) => ({
+			id: g.name,
+			label: g.name + (g.count === undefined ? '' : ` (${g.count})`)
+		}))
+	]);
+	const thenOptions = $derived([
+		{ id: '', label: 'Then by…' },
+		...second.map((o) => ({ id: o.id, label: thenLabel(o) }))
+	]);
 	const narrowed = $derived(narrowedBy(view, spec) + (view.sort === spec.sorts[0].id ? 0 : 1));
 	const adjustable = $derived(
 		spec.searchable !== false || spec.genres || sorts.length > 1 || extras.length > 0
@@ -112,65 +127,53 @@
 	}
 </script>
 
+{#snippet choice(
+	label: string,
+	options: readonly { id: string; label: string }[],
+	value: string,
+	pick: (id: string) => void,
+	on = false
+)}
+	{#if phone.current}
+		<div class="field">
+			<span aria-hidden="true">{label}</span>
+			<Choice {label} {options} {value} onchange={pick} field />
+		</div>
+	{:else}
+		<Choice {label} {options} {value} onchange={pick} {on} />
+	{/if}
+{/snippet}
+
 {#snippet controls()}
 	{#if spec.genres && (genres.length || view.genre)}
-		<label class="field">
-			<span>Genre</span>
-			<select
-				class={['select', { on: !!view.genre }]}
-				value={view.genre}
-				onchange={(e) => onchange({ ...view, genre: e.currentTarget.value })}
-			>
-				<option value="">All genres</option>
-				{#if view.genre && !genres.some((g) => g.name === view.genre)}
-					<option value={view.genre}>{view.genre}</option>
-				{/if}
-				{#each genres as g (g.name)}<option value={g.name}>
-						{g.name}{g.count === undefined ? '' : ` (${g.count})`}
-					</option>{/each}
-			</select>
-		</label>
+		{@render choice(
+			'Genre',
+			genreOptions,
+			view.genre,
+			(genre) => onchange({ ...view, genre }),
+			!!view.genre
+		)}
 	{/if}
 	{#each extras as [key, extra] (key)}
 		{#if 'options' in extra && !extra.more}
-			<label class="field">
-				<span>{extra.label}</span>
-				<select
-					class={['select', { on: view.extras[key] !== extra.options[0].id }]}
-					value={view.extras[key]}
-					onchange={(e) => setExtra(key, e.currentTarget.value)}
-				>
-					{#each extra.options as o (o.id)}<option value={o.id}>{o.label}</option>{/each}
-				</select>
-			</label>
+			{@render choice(
+				extra.label,
+				extra.options,
+				view.extras[key],
+				(v) => setExtra(key, v),
+				view.extras[key] !== extra.options[0].id
+			)}
 		{/if}
 	{/each}
 	{#if sorts.length > 1 && !view.q}
-		<label class="field">
-			<span>Sort</span>
-			<select
-				class="select"
-				value={keys[0]}
-				onchange={(e) =>
-					onchange({ ...view, sort: withSortAt(view.sort, 0, e.currentTarget.value) })}
-			>
-				{#each sorts as o (o.id)}<option value={o.id}>{o.label}</option>{/each}
-			</select>
-		</label>
+		{@render choice('Sort', sorts, keys[0], (v) =>
+			onchange({ ...view, sort: withSortAt(view.sort, 0, v) })
+		)}
 	{/if}
 	{#if second.length && !view.q}
-		<label class="field">
-			<span>Then by</span>
-			<select
-				class="select"
-				value={keys[1] ?? ''}
-				onchange={(e) =>
-					onchange({ ...view, sort: withSortAt(view.sort, 1, e.currentTarget.value) })}
-			>
-				<option value="">Then by…</option>
-				{#each second as o (o.id)}<option value={o.id}>{thenLabel(o)}</option>{/each}
-			</select>
-		</label>
+		{@render choice('Then by', thenOptions, keys[1] ?? '', (v) =>
+			onchange({ ...view, sort: withSortAt(view.sort, 1, v) })
+		)}
 	{/if}
 {/snippet}
 
@@ -202,7 +205,7 @@
 
 <div class={['bar', { phone: phone.current }]}>
 	{#if filters.length > 1}
-		<div class="chips" role="radiogroup" aria-label="Show">
+		<div class={['chips', { segmented: spec.segmented }]} role="radiogroup" aria-label="Show">
 			{#each filters as f (f.id)}
 				<button
 					type="button"
@@ -336,6 +339,20 @@
 		background: var(--text-hi);
 		color: var(--bg);
 	}
+	/* One choice of a few, so one control. */
+	.segmented {
+		gap: 0;
+		padding: 3px;
+		border-radius: var(--pill);
+		background: var(--elev1);
+	}
+	.segmented .chip {
+		min-height: calc(var(--control-h) - 6px);
+		background: none;
+	}
+	.segmented .chip[aria-checked='true'] {
+		background: var(--text-hi);
+	}
 	.genre {
 		display: inline-flex;
 		align-items: center;
@@ -347,29 +364,6 @@
 	.genre span {
 		overflow: hidden;
 		text-overflow: ellipsis;
-	}
-	.bar .field span {
-		position: absolute;
-		width: 1px;
-		height: 1px;
-		overflow: hidden;
-		clip-path: inset(50%);
-	}
-	.bar .select {
-		width: auto;
-		max-width: 230px;
-		/* Sized to the choice, not the longest one; browsers without it just use more room. */
-		field-sizing: content;
-		min-height: var(--control-h);
-		padding: 0 10px;
-		border-color: transparent;
-		border-radius: var(--pill);
-		background: transparent;
-		color: var(--text-md);
-		font-size: var(--fs-sm);
-	}
-	.bar .select:hover {
-		background: var(--elev1);
 	}
 	.more {
 		display: inline-flex;
@@ -387,14 +381,6 @@
 	.more.on {
 		color: var(--action);
 		font-weight: 600;
-	}
-	.select.on {
-		color: var(--action);
-		font-weight: 600;
-	}
-	.select option {
-		background: var(--elev2);
-		color: var(--text-hi);
 	}
 	.count {
 		margin-left: 8px;
@@ -462,6 +448,11 @@
 		overflow-x: auto;
 		scrollbar-width: none;
 		mask-image: linear-gradient(to right, #000 calc(100% - 20px), transparent);
+	}
+	.phone .chips.segmented {
+		margin-left: 0;
+		padding: 3px;
+		mask-image: none;
 	}
 	.phone .icon-btn {
 		flex: none;

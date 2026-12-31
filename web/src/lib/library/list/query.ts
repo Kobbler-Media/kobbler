@@ -34,6 +34,8 @@ export interface ListSpec {
 	/** "movie", "movies" */
 	noun: readonly [one: string, many: string];
 	filters: readonly Option[];
+	/** The filters are kinds of the same thing, drawn as one control. */
+	segmented?: boolean;
 	/** The first one is the default. */
 	sorts: readonly SortOption[];
 	/** The server can't break ties with a second order. */

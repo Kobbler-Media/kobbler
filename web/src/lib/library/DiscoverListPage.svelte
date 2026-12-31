@@ -2,21 +2,19 @@
 	import type { DiscoverListName } from '#lib/api/discover.js';
 	import { auth } from '#lib/state/auth.svelte.js';
 	import AddHomeRow from './AddHomeRow.svelte';
-	import { rowParams, type ListedTitle } from './discoverLists.js';
+	import { LIST_TITLES, rowParams, type ListedTitle } from './discoverLists.js';
 	import LibraryPage from './list/LibraryPage.svelte';
 	import type { ListData, Section } from './list/section.js';
 
 	let {
 		name,
-		title,
 		nothing,
 		data
 	}: {
 		name: DiscoverListName;
-		title: string;
 		/** What to say when the whole list is empty. */
 		nothing: string;
-		data: { section: Section<ListedTitle>; list: ListData<ListedTitle> };
+		data: { section: Section<ListedTitle>; list: ListData<ListedTitle>; title: string };
 	} = $props();
 
 	let adding = $state(false);
@@ -25,7 +23,7 @@
 </script>
 
 <LibraryPage
-	{title}
+	title={data.title}
 	section={data.section}
 	data={data.list}
 	add={auth.isAdmin ? { label: 'Add to Home', run: () => (adding = true) } : undefined}
@@ -38,7 +36,9 @@
 {#if adding}
 	<AddHomeRow
 		row={{ list: name, params: rowParams(view) }}
-		suggested={[title, view.genre, view.filter === 'all' ? '' : kind].filter(Boolean).join(' ')}
+		suggested={[LIST_TITLES[name], view.genre, view.filter === 'all' ? '' : kind]
+			.filter(Boolean)
+			.join(' ')}
 		onclose={() => (adding = false)}
 	/>
 {/if}

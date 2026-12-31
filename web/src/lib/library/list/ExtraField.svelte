@@ -1,5 +1,6 @@
 <script lang="ts">
 	import { ChipSelect, MultiSearchSelect } from '@koblibs/ui';
+	import Choice from '#lib/ui/Choice.svelte';
 	import type { Extra, Option } from './query.js';
 
 	/** One way to narrow a list, as the dialog and the phone's sheet show it. */
@@ -42,12 +43,10 @@
 </script>
 
 {#if 'options' in extra}
-	<label class="field">
-		<span>{extra.label}</span>
-		<select class="select" {value} onchange={(e) => onchange(e.currentTarget.value)}>
-			{#each extra.options as o (o.id)}<option value={o.id}>{o.label}</option>{/each}
-		</select>
-	</label>
+	<div class="field">
+		<span aria-hidden="true">{extra.label}</span>
+		<Choice label={extra.label} options={extra.options} {value} {onchange} field />
+	</div>
 {:else if extra.kind !== 'ids'}
 	<label class="field">
 		<span>{extra.label}</span>

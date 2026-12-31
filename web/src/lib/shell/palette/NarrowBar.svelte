@@ -1,5 +1,6 @@
 <script lang="ts">
 	import X from '@lucide/svelte/icons/x';
+	import Choice from '#lib/ui/Choice.svelte';
 	import { isNarrowed, NO_NARROW, SCORES, YEARS, type Narrow } from './narrow.js';
 
 	let {
@@ -17,15 +18,13 @@
 
 <div class="bar" role="group" aria-label="Only films and shows">
 	{#each choices as c (c.key)}
-		<select
-			class={{ on: !!value[c.key] }}
-			aria-label={c.label}
+		<Choice
+			label={c.label}
+			options={[{ id: '', label: c.label }, ...c.options]}
 			value={value[c.key]}
-			onchange={(e) => onchange({ ...value, [c.key]: e.currentTarget.value })}
-		>
-			<option value="">{c.label}</option>
-			{#each c.options as o (o.id)}<option value={o.id}>{o.label}</option>{/each}
-		</select>
+			on={!!value[c.key]}
+			onchange={(v) => onchange({ ...value, [c.key]: v })}
+		/>
 	{/each}
 	{#if isNarrowed(value)}
 		<button class="icon-btn" aria-label="Clear the filters" onclick={() => onchange(NO_NARROW)}>
@@ -45,28 +44,5 @@
 		overflow-x: auto;
 		scrollbar-width: none;
 		border-bottom: 1px solid var(--line-soft);
-	}
-	select {
-		flex: none;
-		max-width: 180px;
-		field-sizing: content;
-		height: 34px;
-		padding: 0 8px;
-		border: 0;
-		border-radius: var(--pill);
-		background: transparent;
-		color: var(--text-md);
-		font-size: var(--fs-sm);
-		font-weight: 600;
-	}
-	select:hover {
-		background: var(--elev2);
-	}
-	.on {
-		color: var(--action);
-	}
-	option {
-		background: var(--elev2);
-		color: var(--text-hi);
 	}
 </style>

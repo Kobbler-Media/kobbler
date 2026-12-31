@@ -203,6 +203,7 @@ function videoSpec(
 		path,
 		noun: ['title', 'titles'],
 		filters: kinds.length > 2 ? kinds : KINDS.slice(0, 1),
+		segmented: true,
 		sorts,
 		oneSort: true,
 		genres: true,
@@ -230,6 +231,32 @@ export function rowParams(s: ListState): ListNarrowing {
 		days: dated ? '' : (extras.days ?? '')
 	}).filter(([, v]) => !UNSAID.has(v));
 	return Object.fromEntries(said.map(([k, v]) => [API_NAMES[k] ?? k, v]));
+}
+
+export const LIST_TITLES: Record<DiscoverListName, string> = {
+	new: 'New releases',
+	popular: 'Popular',
+	trending: 'Trending',
+	upcoming: 'Upcoming'
+};
+
+const OF_KIND: Record<string, string> = { movie: ' films', tv: ' shows' };
+
+/** What a list is called: by the genre, network or studio it was opened from, when there is one.
+ *  Popular is only the order such a list comes in, so its name goes; the others keep theirs. */
+export function listTitle(
+	name: DiscoverListName,
+	s: ListState,
+	f: Pick<DiscoverListFilters, 'networks' | 'studios'>
+): string {
+	const named = (from: { id: number; name: string }[], id = '') =>
+		from.find((x) => String(x.id) === id)?.name;
+	const what = [
+		named(f.networks, s.extras.network) ?? named(f.studios, s.extras.studio),
+		s.genre && s.genre + (OF_KIND[s.filter] ?? '')
+	].filter(Boolean);
+	if (!what.length) return LIST_TITLES[name];
+	return [...(name === 'popular' ? [] : [LIST_TITLES[name]]), ...what].join(' · ');
 }
 
 export function listParams(s: ListState, page: PageRequest): DiscoverListParams {

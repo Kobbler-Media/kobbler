@@ -5,7 +5,8 @@ vi.mock('$app/paths', () => ({
 		id.replace(/\[(\w+)\]/g, (_, k) => params[k])
 }));
 
-const { browseSpec, discoverList, listParams, rowParams } = await import('./discoverLists.js');
+const { browseSpec, discoverList, listParams, listTitle, rowParams } =
+	await import('./discoverLists.js');
 const { readState } = await import('./list/query.js');
 
 const services = [{ id: 8, name: 'Netflix' }];
@@ -84,6 +85,23 @@ it.each([
 		owned: 'hide',
 		limit: 100
 	});
+});
+
+it.each([
+	['popular', '', 'Popular'],
+	['popular', 'genre=Comedy', 'Comedy'],
+	['popular', 'genre=Comedy&filter=movie', 'Comedy films'],
+	['popular', 'genre=Comedy&filter=tv', 'Comedy shows'],
+	['popular', 'filter=tv&network=49', 'HBO'],
+	['popular', 'filter=movie&studio=41077', 'A24'],
+	['popular', 'filter=tv&network=49&genre=Drama', 'HBO · Drama shows'],
+	['popular', 'filter=tv', 'Popular'],
+	['popular', 'filter=tv&network=1', 'Popular'],
+	['trending', '', 'Trending'],
+	['new', 'genre=Horror', 'New releases · Horror']
+] as const)('%s with "%s" is called %s', (name, qs, want) => {
+	const { spec } = discoverList(name, filters, both);
+	expect(listTitle(name, readState(new URLSearchParams(qs), spec), filters)).toBe(want);
 });
 
 it.each([
