@@ -31,6 +31,7 @@
 	// Settings has its own menu, so the main one steps back for the whole section.
 	const rail = $derived(width < 1100 || detail || /^\/settings(\/|$)/.test(path));
 	const phone = $derived(width < 700);
+	const tabs = $derived(phone && !detail);
 
 	let lastY = 0;
 	let barHidden = $state(false);
@@ -95,7 +96,7 @@
 	<Sidebar {rail} />
 {/if}
 
-<div class={['frame', { rail, phone }]} style:--topbar-now={barHidden ? '0px' : null}>
+<div class={['frame', { rail, phone, bare: !tabs }]} style:--topbar-now={barHidden ? '0px' : null}>
 	<TopBar hidden={barHidden} />
 	{#if stream.gaveUp}
 		<div class="banner" role="status">
@@ -117,7 +118,7 @@
 	</main>
 </div>
 
-{#if phone}
+{#if tabs}
 	<BottomTabs />
 {/if}
 
@@ -136,6 +137,9 @@
 	.frame.phone {
 		margin-left: 0;
 		padding-bottom: var(--tabs-h);
+	}
+	.frame.phone.bare {
+		--tabs-h: env(safe-area-inset-bottom, 0px);
 	}
 	main {
 		margin-top: calc(-1 * var(--topbar-h));

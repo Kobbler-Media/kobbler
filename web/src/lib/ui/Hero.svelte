@@ -35,20 +35,22 @@
 			{/if}
 			{#if tile.spot?.facts}<p class="facts">{tile.spot.facts}</p>{/if}
 			{#if tile.spot?.overview}<p class="overview">{tile.spot.overview}</p>{/if}
-			<div class="actions">
-				{#if tile.spot?.action}
-					<a class="btn btn-primary big" href={tile.spot.action.href}>
-						{#if tile.spot.action.icon === 'play'}<Play size={18} fill="currentColor" />{/if}
-						{tile.spot.action.label}
-					</a>
-				{/if}
-				{#if tile.spot?.details}
-					<a class="btn btn-ghost big" href={tile.spot.details.href}>{tile.spot.details.label}</a>
-				{/if}
+			<div class="act">
+				<div class="actions">
+					{#if tile.spot?.action}
+						<a class="btn btn-primary big" href={tile.spot.action.href}>
+							{#if tile.spot.action.icon === 'play'}<Play size={18} fill="currentColor" />{/if}
+							{tile.spot.action.label}
+						</a>
+					{/if}
+					{#if tile.spot?.details}
+						<a class="btn btn-ghost big" href={tile.spot.details.href}>{tile.spot.details.label}</a>
+					{/if}
+				</div>
+				{#if tile.progress}<div class="progress">
+						<span style:width="{tile.progress}%"></span>
+					</div>{/if}
 			</div>
-			{#if tile.progress}<div class="progress">
-					<span style:width="{tile.progress}%"></span>
-				</div>{/if}
 		</div>
 	{/key}
 </div>
@@ -110,10 +112,13 @@
 		-webkit-box-orient: vertical;
 		overflow: hidden;
 	}
+	.act {
+		align-self: flex-start;
+		margin-top: 4px;
+	}
 	.actions {
 		display: flex;
 		gap: 12px;
-		margin-top: 4px;
 	}
 	.big {
 		min-height: 48px;
@@ -123,8 +128,9 @@
 		white-space: nowrap;
 	}
 	.progress {
-		width: min(360px, 100%);
+		width: 180px;
 		height: 4px;
+		margin: 12px auto 0;
 		border-radius: 2px;
 		background: var(--progress-track);
 		overflow: hidden;
@@ -172,8 +178,8 @@
 			padding: 0 20px;
 			font-size: var(--fs-md);
 		}
-		.progress {
-			width: 180px;
+		.act {
+			align-self: center;
 		}
 	}
 </style>

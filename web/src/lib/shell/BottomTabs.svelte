@@ -1,5 +1,4 @@
 <script lang="ts">
-	import { Avatar } from '@koblibs/ui';
 	import { page } from '$app/state';
 	import { link } from './link.js';
 	import { phoneTabs } from './nav.js';
@@ -27,8 +26,8 @@
 				aria-current={active === t.href ? 'page' : undefined}
 			>
 				<span class="icon">
+					<t.icon size={22} strokeWidth={1.8} aria-hidden="true" />
 					{#if t.href === '/more'}
-						<Avatar name={auth.name} src={auth.me?.avatar_url} size={24} />
 						{#if status.needsAttention}
 							<span class="dot attention"></span>
 							<span class="sr-only">Something needs sorting.</span>
@@ -36,8 +35,6 @@
 							<span class="dot"></span>
 						{/if}
 						{#if status.unread}<span class="sr-only">{status.unread} unread.</span>{/if}
-					{:else}
-						<t.icon size={22} strokeWidth={1.8} aria-hidden="true" />
 					{/if}
 				</span>
 				{t.label}
@@ -79,9 +76,6 @@
 		display: grid;
 		place-items: center;
 		height: 24px;
-	}
-	a.active .icon :global(.avatar) {
-		box-shadow: 0 0 0 2px var(--action);
 	}
 	.dot {
 		position: absolute;
