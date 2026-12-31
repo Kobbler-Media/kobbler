@@ -63,7 +63,7 @@
 	const failing = $derived<ScreenAction[]>([
 		{ label: 'Try again', onclick: () => void engine.retry() },
 		...(other ? [{ label: 'Try another stream', onclick: () => onswitch(other) }] : []),
-		...(stream ? [{ label: 'Switch stream', onclick: onstreams }] : []),
+		...(stream ? [{ label: 'Choose another stream', onclick: onstreams }] : []),
 		...(wanted && auth.canManage ? [{ label: 'Want it', onclick: () => void want() }] : []),
 		{ label: 'Back', onclick: onleave },
 		{ label: details ? 'Hide details' : 'Details', onclick: () => (details = !details) }

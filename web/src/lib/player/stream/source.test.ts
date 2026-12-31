@@ -292,6 +292,15 @@ describe('looking ahead of a press', () => {
 		await expect(h.source.open({ start: 0 })).resolves.toMatchObject({ session_id: 's-a' });
 	});
 
+	it('searches again when nothing was found because sources did not answer', async () => {
+		const h = harness({ options: [], errors: ['torrentio: timeout'] });
+		await expect(h.source.prepare()).resolves.toBe('failed');
+		h.api.streamSearch.mockResolvedValueOnce({ options: [option('a')], errors: [] });
+		await expect(h.source.list()).resolves.toHaveLength(1);
+		await h.source.list();
+		expect(h.api.streamSearch).toHaveBeenCalledTimes(2);
+	});
+
 	it('needs no search with a copy on disk', async () => {
 		const h = harness({ local: option('disk') });
 		expect(await h.source.prepare()).toBe('ready');

@@ -14,6 +14,7 @@ import { StreamAbortedError, waitForCache, type CachingState } from './cacheWait
 import { PLAYER_FAILURE_REASON, summarizeFailures, summarizeNoStreams } from './failure.js';
 import { watchPause } from './pauseWatch.js';
 import type { Prewarm } from './prewarm.js';
+import type { UnplayedPicks } from './unplayed.js';
 import {
 	fallbackCandidates,
 	newWalkState,
@@ -53,7 +54,7 @@ export interface StreamDeps {
 	capabilities: () => ClientCapabilities;
 	warm: Prewarm;
 	/** Copies picked by hand that never showed a picture, by `optionKey`. They come last from then on. */
-	unplayed: Set<string>;
+	unplayed: UnplayedPicks;
 }
 
 /** Whether a press of Stream would find something. */
@@ -176,9 +177,14 @@ export class StreamSource {
 		return true;
 	}
 
+	/** Nothing found while some sources didn't answer is not an answer to keep. */
+	private get searched(): boolean {
+		return !!this.search && (this.options.length > 0 || !this.search.errors.length);
+	}
+
 	/** The releases to choose from, searched for once however many ask. */
 	async list(): Promise<StreamOption[]> {
-		if (this.search) return this.options;
+		if (this.searched) return this.options;
 		this.searching ??= this.deps.api
 			.streamSearch(this.target.search)
 			.then((search) => {
@@ -406,7 +412,7 @@ export class StreamSource {
 		signal: AbortSignal
 	): Promise<PlaybackSessionResponse> {
 		const run = (this.run ??= newWalkState());
-		if (!this.search) {
+		if (!this.searched) {
 			try {
 				await this.list();
 			} catch (e) {

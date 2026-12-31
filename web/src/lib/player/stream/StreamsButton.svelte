@@ -1,8 +1,7 @@
 <script lang="ts">
 	import ListVideo from '@lucide/svelte/icons/list-video';
 	import type { DiscoverTitle } from '#lib/library/discoverDetail.js';
-	import { portal } from '#lib/ui/portal.js';
-	import { requestAt } from '../request.js';
+	import ChooseStream from './ChooseStream.svelte';
 	import type { StreamSource } from './source.svelte.js';
 
 	/** Beside Play on a title that streams: pick the copy first. */
@@ -22,7 +21,6 @@
 		of?: string;
 	} = $props();
 
-	const req = $derived(requestAt(href));
 	let open = $state(false);
 </script>
 
@@ -35,13 +33,7 @@
 	<ListVideo size={of ? 20 : 18} />{#if !of}
 		Streams{/if}
 </button>
-{#if open && req}
-	<div {@attach portal}>
-		{#await import('./StreamChooser.svelte') then { default: StreamChooser }}
-			<StreamChooser {req} {href} {title} {source} onclose={() => (open = false)} />
-		{/await}
-	</div>
-{/if}
+{#if open}<ChooseStream {href} {title} {source} onclose={() => (open = false)} />{/if}
 
 <style>
 	.icon-btn {

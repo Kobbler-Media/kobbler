@@ -19,22 +19,21 @@ export class StreamOutlook {
 
 	constructor(ask: () => StreamAsk | null) {
 		this.#ask = ask;
-		const req = $derived.by(() => {
-			const href = ask()?.href;
-			return href ? requestAt(href) : null;
+		// Compared as text: a page's data is replaced after every write, mostly with the same in it.
+		const place = $derived.by(() => {
+			const req = this.#request();
+			return req && placeOf(req);
 		});
-		const place = $derived(req && placeOf(req));
 		$effect(() => {
-			if (!place || !req) return;
+			if (!place) return;
 			let on = true;
 			this.state = 'finding';
 			this.source = null;
-			const wanted = req;
-			const title = ask()?.title ?? null;
 			void Promise.all([import('./create.js'), import('./target.js')])
 				.then(([{ streamSource }, { targetFor }]) => {
-					if (!on) return;
-					this.source = streamSource(targetFor(wanted, title));
+					const req = this.#request();
+					if (!on || !req) return;
+					this.source = streamSource(targetFor(req, this.#ask()?.title ?? null));
 					return this.source.prepare();
 				})
 				.catch(() => 'failed' as const)
@@ -43,10 +42,19 @@ export class StreamOutlook {
 		});
 	}
 
+	/** Whether there is a list worth opening: also one of nothing but streams reported as bad. */
+	get listed(): boolean {
+		return this.state !== 'none' || !!this.source?.options.length;
+	}
+
+	#request() {
+		const href = this.#ask()?.href;
+		return href ? requestAt(href) : null;
+	}
+
 	/** Hands what was found to the player that opens next. A search that failed is left for it to repeat. */
 	take() {
-		const href = this.#ask()?.href;
-		const req = href && requestAt(href);
+		const req = this.#request();
 		if (req && this.source && this.state === 'ready') chosenStream.set(req, this.source);
 	}
 }

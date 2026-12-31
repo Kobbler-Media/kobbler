@@ -14,7 +14,7 @@
 	import * as api from '#lib/api/index.js';
 	import { Confirm, toasts } from '@koblibs/ui';
 	import FactGrid from '#lib/ui/FactGrid.svelte';
-	import { facts, longDate } from '#lib/ui/facts.js';
+	import { facts, longDate, shortDate } from '#lib/ui/facts.js';
 	import { genreLinks } from '#lib/media/genres.js';
 	import MoreMenu from '#lib/ui/MoreMenu.svelte';
 	import PeopleRail from '#lib/ui/PeopleRail.svelte';
@@ -35,7 +35,7 @@
 	import { StreamOutlook } from '#lib/player/stream/outlook.svelte.js';
 	import StreamsButton from '#lib/player/stream/StreamsButton.svelte';
 	import WatchButton from '#lib/player/stream/WatchButton.svelte';
-	import { canStream } from '#lib/library/streaming.js';
+	import { canStream, streamingKnown } from '#lib/library/streaming.js';
 	import { auth } from '#lib/state/auth.svelte.js';
 	import { onDebounced, off } from '#lib/state/events.svelte.js';
 	import { route } from '#lib/shell/link.js';
@@ -86,7 +86,9 @@
 	const next = $derived(kind.nextUp(s, canStream()));
 	const streams = $derived(!!next && !next.episode.is_in_library);
 	const outlook = new StreamOutlook(() => (next && streams ? { href: next.href } : null));
-	const nothingToWatch = $derived(!next || (streams && outlook.state === 'none'));
+	const nothingToWatch = $derived(
+		streamingKnown() && (!next || (streams && outlook.state === 'none'))
+	);
 	const episodes = $derived((s.seasons ?? []).flatMap((x) => x.episodes ?? []));
 	const have = $derived(episodes.filter((e) => e.is_in_library).length);
 	const missing = $derived(episodes.length - have);
@@ -97,9 +99,7 @@
 	);
 	const nextAiring = $derived.by(() => {
 		const date = kind.nextDate(s);
-		return date
-			? new Date(date).toLocaleDateString('en-GB', { day: 'numeric', month: 'short' })
-			: null;
+		return date ? shortDate(date) : null;
 	});
 	// A league's back catalogue is rarely what anyone is after.
 	const offerNew = $derived(kind.id === 'sport' && !isWanting(s.auto_want_mode));
@@ -201,7 +201,7 @@
 	{#snippet actions()}
 		{#if next}
 			<WatchButton href={next.href} label={next.label} file={!streams} {outlook} />
-			{#if streams && !nothingToWatch}
+			{#if streams && outlook.listed}
 				<StreamsButton href={next.href} source={outlook.source} />
 			{/if}
 		{/if}

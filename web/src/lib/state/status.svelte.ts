@@ -8,9 +8,11 @@ import type { MenuState } from '#lib/shell/menu.js';
 import { auth } from './auth.svelte.js';
 import { on, onDebounced, setOnReconnect } from './events.svelte.js';
 
-/** Counts behind the account menu, the avatar attention dot and the bell. */
+/** Counts behind the account menu and the dot on the avatar. */
 class Status {
 	stats = $state<LibraryStats | null>(null);
+	/** The server has been asked once, whether or not it answered. */
+	statsAsked = $state(false);
 	runningJobs = $state(0);
 	unread = $state(0);
 
@@ -25,6 +27,7 @@ class Status {
 	// A count that fails to load keeps its last value; the next event asks again.
 	async #refreshStats() {
 		this.stats = await getLibraryStats().catch(() => this.stats);
+		this.statsAsked = true;
 	}
 
 	async refreshJobs() {

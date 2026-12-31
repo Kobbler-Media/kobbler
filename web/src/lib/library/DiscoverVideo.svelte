@@ -9,7 +9,7 @@
 	import PeopleRail from '#lib/ui/PeopleRail.svelte';
 	import Scores from '#lib/ui/Scores.svelte';
 	import TitlePage from '#lib/ui/TitlePage.svelte';
-	import { releaseLine } from '#lib/media/release.js';
+	import { releaseLine, saysDate } from '#lib/media/release.js';
 	import { formatRuntime, joinMeta } from '#lib/media/format.js';
 	import { discoverPlay } from '#lib/player/stream/links.js';
 	import { StreamOutlook } from '#lib/player/stream/outlook.svelte.js';
@@ -29,7 +29,7 @@
 		watchlistTitle,
 		type DiscoverTitle
 	} from './discoverDetail.js';
-	import { canStream } from './streaming.js';
+	import { canStream, streamingKnown } from './streaming.js';
 
 	/** A movie or show that isn't in the library yet, on the same page as one that is. */
 	let {
@@ -55,7 +55,8 @@
 	// The first play adds the title to the library.
 	const play = $derived(canStream() ? discoverPlay(kind, provider, providerId, t) : null);
 	const outlook = new StreamOutlook(() => (play ? { href: play.href, title: t } : null));
-	const nothingToWatch = $derived(!play || outlook.state === 'none');
+	const nothingToWatch = $derived(streamingKnown() && (!play || outlook.state === 'none'));
+	const release = $derived(tv ? null : releaseLine(t.releaseDates, t.releaseDate));
 	let tab = $derived(kind === 'tv' ? 'episodes' : 'overview');
 	const season = $derived.by(() => {
 		const asked = page.url.searchParams.get('season');
@@ -108,7 +109,7 @@
 			{ clock: formatRuntime(t.runtime) },
 			t.genres.join(', ')
 		],
-		note: tv ? null : releaseLine(t.releaseDates, t.releaseDate),
+		note: release,
 		overview: t.description
 	}}
 	scores={t.rating || online.current?.scores ? scores : undefined}
@@ -124,7 +125,7 @@
 	{#snippet actions()}
 		{#if play}
 			<WatchButton href={play.href} label={play.label} file={false} {outlook} />
-			{#if !nothingToWatch}
+			{#if outlook.listed}
 				<StreamsButton href={play.href} title={t} source={outlook.source} />
 			{/if}
 		{/if}
@@ -167,7 +168,10 @@
 		<div class="pad">
 			<FactGrid
 				text={t.description}
-				facts={facts([tv ? 'First aired' : 'Released', longDate(t.releaseDate)])}
+				facts={facts([
+					tv ? 'First aired' : 'Released',
+					!saysDate(release, t.releaseDate) && longDate(t.releaseDate)
+				])}
 			/>
 		</div>
 		<PeopleRail

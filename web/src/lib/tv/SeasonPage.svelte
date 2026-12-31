@@ -73,7 +73,7 @@
 	{#snippet actions()}
 		{#if next}
 			<WatchButton href={next.href} label={next.label} file={!streams} {outlook} />
-			{#if streams && outlook.state !== 'none'}
+			{#if streams && outlook.listed}
 				<StreamsButton href={next.href} source={outlook.source} />
 			{/if}
 		{/if}

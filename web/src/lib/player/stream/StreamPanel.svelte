@@ -43,7 +43,7 @@
 	{/if}
 {/snippet}
 
-<SidePanel label="Switch stream" size="wide" low {onclose} foot={note}>
+<SidePanel label="Choose another stream" size="wide" low {onclose} foot={note}>
 	<StreamList {stream} {marks} summary={!layout.phone} onchoose={choose} />
 </SidePanel>
 

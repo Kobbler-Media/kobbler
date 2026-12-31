@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { releaseLine } from './release.js';
+import { releaseLine, saysDate } from './release.js';
 
 const now = new Date(2026, 11, 31, 9);
 
@@ -26,3 +26,13 @@ describe('releaseLine', () => {
 		['nothing known', null, null, null]
 	])('%s', (_, dates, released, want) => expect(releaseLine(dates, released, now)).toBe(want));
 });
+
+it.each([
+	['Out 9 Jan 2027', '2027-01-09', true],
+	['In cinemas 5 Mar 2027', '2027-03-05T00:00:00Z', true],
+	['Out 19 Jan 2027', '2027-01-09', false],
+	['In cinemas · Digital 14 Feb 2027', '2026-12-12', false],
+	['Released', '2024-05-01', false],
+	[null, '2024-05-01', false],
+	['Out 9 Jan 2027', null, false]
+])('"%s" says %s: %s', (line, released, want) => expect(saysDate(line, released, now)).toBe(want));

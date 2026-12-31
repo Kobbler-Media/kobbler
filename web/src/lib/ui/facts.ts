@@ -53,3 +53,13 @@ export function longDate(iso: string | null | undefined): string | null {
 		year: 'numeric'
 	});
 }
+
+/** "14 Feb", with the year when it isn't this one. */
+export function shortDate(iso: string, now = new Date()): string {
+	const [y, m, d] = iso.slice(0, 10).split('-').map(Number);
+	return new Date(y, m - 1, d).toLocaleDateString('en-GB', {
+		day: 'numeric',
+		month: 'short',
+		...(y !== now.getFullYear() && { year: 'numeric' })
+	});
+}

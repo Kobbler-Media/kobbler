@@ -7,6 +7,7 @@
 	import Bookmark from '@lucide/svelte/icons/bookmark';
 	import Eye from '@lucide/svelte/icons/eye';
 	import FolderCog from '@lucide/svelte/icons/folder-cog';
+	import ListVideo from '@lucide/svelte/icons/list-video';
 	import Pencil from '@lucide/svelte/icons/pencil';
 	import RotateCcw from '@lucide/svelte/icons/rotate-ccw';
 	import * as api from '#lib/api/index.js';
@@ -25,8 +26,9 @@
 	import { act } from './act.js';
 	import type { ShowKind } from './kind.js';
 	import type { EpisodeData } from './load.js';
-	import { canStream } from '#lib/library/streaming.js';
+	import { canStream, streamingKnown } from '#lib/library/streaming.js';
 	import { StreamOutlook } from '#lib/player/stream/outlook.svelte.js';
+	import ChooseStream from '#lib/player/stream/ChooseStream.svelte';
 	import StreamsButton from '#lib/player/stream/StreamsButton.svelte';
 	import WatchButton from '#lib/player/stream/WatchButton.svelte';
 	import TitleEditor from '#lib/library/editor/TitleEditor.svelte';
@@ -44,12 +46,13 @@
 
 	let tab = $state('overview');
 	let editing = $state(false);
+	let choosing = $state(false);
 	const episodeId = $derived(data.episode.id);
 	$effect.pre(() => {
 		void episodeId;
 		untrack(() => {
 			tab = page.url.searchParams.get('tab') ?? 'overview';
-			editing = false;
+			editing = choosing = false;
 		});
 	});
 
@@ -58,8 +61,9 @@
 	const adapter = $derived(kind.id === 'tv' ? episodeAdapter : eventAdapter);
 	const onDisk = $derived(data.files.some((f) => f.available));
 	const watchable = $derived(onDisk || isStreamable(e, canStream()));
-	const playHref = (from?: number) =>
-		episodePlayHref({ id: e.id, is_in_library: onDisk }, from, kind.episode);
+	const playHref = (from?: number, file = onDisk) =>
+		episodePlayHref({ id: e.id, is_in_library: file }, from, kind.episode);
+	const canChoose = $derived(onDisk && canStream());
 	const watched = $derived(data.watch?.watched ?? false);
 	const position = $derived(data.watch?.position_seconds ?? 0);
 	const runtimeS = $derived((e.runtime ?? 0) * 60);
@@ -68,7 +72,9 @@
 	);
 	const watchFrom = $derived(playHref(resumeLeft ? undefined : 0));
 	const outlook = new StreamOutlook(() => (watchable && !onDisk ? { href: watchFrom } : null));
-	const nothingToWatch = $derived(!watchable || (!onDisk && outlook.state === 'none'));
+	const nothingToWatch = $derived(
+		streamingKnown() && (!watchable || (!onDisk && outlook.state === 'none'))
+	);
 	const wanted = $derived(isActivelyWanted(e.want_status));
 	const pill = $derived(e.is_in_library ? null : statusPill(false, e.want_status));
 	const canWant = $derived(auth.canManage && !e.is_in_library && e.want_status !== 'ingesting');
@@ -158,7 +164,7 @@
 				file={onDisk}
 				{outlook}
 			/>
-			{#if !onDisk && !nothingToWatch}
+			{#if !onDisk && outlook.listed}
 				<StreamsButton href={watchFrom} source={outlook.source} />
 			{/if}
 		{/if}
@@ -176,10 +182,15 @@
 			<Eye size={18} />
 			{watched ? 'Watched' : 'Mark watched'}
 		</button>
-		{#if auth.canManage || (watchable && resumeLeft)}
+		{#if auth.canManage || canChoose || (watchable && resumeLeft)}
 			<MoreMenu>
 				{#if watchable && resumeLeft}
 					<a role="menuitem" href={playHref(0)}><RotateCcw size={18} /> Play from the beginning</a>
+				{/if}
+				{#if canChoose}
+					<button role="menuitem" onclick={() => (choosing = true)}>
+						<ListVideo size={18} /> Choose a stream
+					</button>
 				{/if}
 				{#if auth.canManage}
 					<button role="menuitem" onclick={() => (editing = true)}>
@@ -259,6 +270,13 @@
 		</div>
 	{/if}
 </TitlePage>
+
+{#if choosing}
+	<ChooseStream
+		href={playHref(resumeLeft ? undefined : 0, false)}
+		onclose={() => (choosing = false)}
+	/>
+{/if}
 
 {#if editing}
 	<TitleEditor adapter={adapter(e, season, show)} onClose={() => (editing = false)} />

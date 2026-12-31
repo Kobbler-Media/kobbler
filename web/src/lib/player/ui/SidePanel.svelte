@@ -262,6 +262,11 @@
 		border-radius: 18px 18px 0 0;
 		background: var(--bg);
 	}
+	/* A list with nothing at its head to stay under the thumb is only as tall as its rows. */
+	.upright.low {
+		top: auto;
+		max-height: 74%;
+	}
 	.upright .corner {
 		position: static;
 		margin: 4px 0 10px;
