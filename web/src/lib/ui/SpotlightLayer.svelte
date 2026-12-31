@@ -3,7 +3,14 @@
 	import { spotlight } from '#lib/state/spotlight.svelte.js';
 	import type { Art } from '#lib/home/art.js';
 
-	let { scrim = false }: { scrim?: boolean } = $props();
+	let {
+		scrim = false,
+		quiet = false
+	}: {
+		scrim?: boolean;
+		/** Words lie all over the picture, not only beside it. */
+		quiet?: boolean;
+	} = $props();
 
 	interface Layer {
 		key: number;
@@ -40,7 +47,7 @@
 	const picture = (img: HTMLImageElement) => (node: HTMLElement) => node.replaceChildren(img);
 </script>
 
-<div class="spot" aria-hidden="true">
+<div class={['spot', { quiet }]} aria-hidden="true">
 	{#each layers as l (l.key)}
 		<div
 			class={['layer', { still: l.still, tall: l.tall }]}
@@ -99,6 +106,12 @@
 	}
 	.pic.faint {
 		opacity: calc(var(--art-op) * 0.35);
+	}
+	.quiet .pic {
+		opacity: calc(var(--art-op) * 0.42);
+	}
+	.quiet .layer {
+		--page: color-mix(in srgb, var(--tint) 55%, var(--bg));
 	}
 	.pic :global(img) {
 		width: 100%;

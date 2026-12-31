@@ -85,6 +85,13 @@ const LISTS: Record<
 	}
 };
 
+/** The headings filters are gathered under. */
+const WHEN = 'Released';
+const FROM = 'Where it is from';
+const ABOUT = 'About';
+const RATINGS = 'Ratings';
+const DETAILS = 'Details';
+
 const options = (list: readonly { id: string | number; name: string }[]): Option[] =>
 	list.map((x) => ({ id: String(x.id), label: x.name }));
 
@@ -92,21 +99,24 @@ const orAny = (label: string, list: Option[]): Option[] => [{ id: 'any', label }
 
 /** What TMDB can narrow New Releases and Popular by. Trending comes as it is. */
 const narrowing = (f: DiscoverListFilters): Record<string, Extra> => ({
-	service: { label: 'Streaming on', kind: 'ids', from: options(f.services) },
+	service: { label: 'Streaming on', section: FROM, kind: 'ids', from: options(f.services) },
 	keywords: {
 		label: 'About',
+		section: ABOUT,
 		kind: 'ids',
 		hint: 'Heist, time travel…',
 		find: async (by) => options(await findKeywords(by))
 	},
 	without_keywords: {
 		label: 'Not about',
+		section: ABOUT,
 		kind: 'ids',
 		hint: 'Anything to leave out',
 		find: async (by) => options(await findKeywords(by))
 	},
 	studio: {
 		label: 'Studio',
+		section: FROM,
 		only: 'movie',
 		kind: 'ids',
 		hint: 'A24, Pixar…',
@@ -115,15 +125,22 @@ const narrowing = (f: DiscoverListFilters): Record<string, Extra> => ({
 	},
 	certificate: {
 		label: 'Age rating',
+		section: DETAILS,
 		only: 'movie',
 		options: orAny(
 			'Any rating',
 			f.certificates.map((c) => ({ id: c, label: c }))
 		)
 	},
-	network: { label: 'Network', only: 'tv', options: orAny('Any network', options(f.networks)) },
+	network: {
+		label: 'Network',
+		section: FROM,
+		only: 'tv',
+		options: orAny('Any network', options(f.networks))
+	},
 	status: {
 		label: 'Status',
+		section: DETAILS,
 		only: 'tv',
 		options: orAny('Any status', [
 			{ id: 'returning', label: 'Still running' },
@@ -131,8 +148,8 @@ const narrowing = (f: DiscoverListFilters): Record<string, Extra> => ({
 			{ id: 'cancelled', label: 'Cancelled' }
 		])
 	},
-	runtime_min: { label: 'Runs at least', kind: 'number', hint: 'minutes' },
-	runtime_max: { label: 'Runs at most', kind: 'number', hint: 'minutes' }
+	runtime_min: { label: 'Runs at least', section: DETAILS, kind: 'number', hint: 'minutes' },
+	runtime_max: { label: 'Runs at most', section: DETAILS, kind: 'number', hint: 'minutes' }
 });
 
 const WINDOW: Extra = {
@@ -150,6 +167,7 @@ const OWNED = [
 
 const SCORE: Extra = {
 	label: 'Score',
+	section: RATINGS,
 	options: orAny(
 		'Any score',
 		['5', '6', '7', '8'].map((n) => ({ id: n, label: `Rated ${n}+` }))
@@ -167,22 +185,26 @@ function spec(
 	const { path, sorts, days, votes } = LISTS[name];
 	return videoSpec(path, sorts, filters, shown, {
 		...(name === 'trending' && { window: WINDOW }),
-		days: { label: 'Released', options: days },
+		days: { label: 'Released', section: WHEN, options: days },
 		// Nobody has rated what isn't out.
 		...(name !== 'upcoming' && { score: SCORE }),
 		...behindMore({
 			...(name !== 'trending' && narrowing(filters)),
 			...anyList(filters),
-			...(votes.length && { votes: { label: 'Votes', options: votes } })
+			...(votes.length && { votes: { label: 'Votes', section: RATINGS, options: votes } })
 		})
 	});
 }
 
 /** What every list can be narrowed by. */
 const anyList = (f: DiscoverListFilters): Record<string, Extra> => ({
-	language: { label: 'Language', options: orAny('Any language', options(f.languages)) },
-	from: { label: 'Released from', kind: 'date' },
-	to: { label: 'Released until', kind: 'date' },
+	language: {
+		label: 'Language',
+		section: DETAILS,
+		options: orAny('Any language', options(f.languages))
+	},
+	from: { label: 'From', section: WHEN, kind: 'date' },
+	to: { label: 'Until', section: WHEN, kind: 'date' },
 	owned: { label: 'Titles you have', options: f.hides_owned ? OWNED : OWNED.toReversed() }
 });
 

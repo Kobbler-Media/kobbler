@@ -1,14 +1,25 @@
 <script lang="ts">
 	import { ChipSelect, MultiSearchSelect } from '@koblibs/ui';
 	import Choice from '#lib/ui/Choice.svelte';
+	import PillChoice from './PillChoice.svelte';
 	import type { Extra, Option } from './query.js';
+
+	/** More than this many and they fold into a list. */
+	const PILLS = 7;
 
 	/** One way to narrow a list, as the dialog and the phone's sheet show it. */
 	let {
 		extra,
 		value,
+		named = true,
 		onchange
-	}: { extra: Extra; value: string; onchange: (value: string) => void } = $props();
+	}: {
+		extra: Extra;
+		value: string;
+		/** False under a heading that already says it. */
+		named?: boolean;
+		onchange: (value: string) => void;
+	} = $props();
 
 	type Picked = { value: string; label: string };
 	const toPicked = (o: Option): Picked => ({ value: o.id, label: o.label });
@@ -42,14 +53,22 @@
 	}
 </script>
 
+{#snippet name()}
+	{#if named}<span class="name" aria-hidden="true">{extra.label}</span>{/if}
+{/snippet}
+
 {#if 'options' in extra}
-	<div class="field">
-		<span aria-hidden="true">{extra.label}</span>
-		<Choice label={extra.label} options={extra.options} {value} {onchange} field />
+	<div>
+		{@render name()}
+		{#if extra.options.length > PILLS}
+			<Choice label={extra.label} options={extra.options} {value} {onchange} field />
+		{:else}
+			<PillChoice label={extra.label} options={extra.options} {value} {onchange} />
+		{/if}
 	</div>
 {:else if extra.kind !== 'ids'}
-	<label class="field">
-		<span>{extra.label}</span>
+	<label class="half">
+		<span class="name">{extra.label}</span>
 		<span class="typed">
 			<input
 				class="input"
@@ -62,13 +81,13 @@
 		</span>
 	</label>
 {:else if 'find' in extra}
-	<div class="field" role="group" aria-label={extra.label}>
-		<span>{extra.label}</span>
+	<div role="group" aria-label={extra.label}>
+		{@render name()}
 		<MultiSearchSelect values={picked} placeholder={extra.hint} searchFn={search} onchange={pick} />
 	</div>
 {:else}
-	<div class="field">
-		<span>{extra.label}</span>
+	<div>
+		{@render name()}
 		<ChipSelect
 			label={extra.label}
 			options={extra.from.map(toPicked)}
@@ -79,22 +98,20 @@
 {/if}
 
 <style>
-	.field {
-		display: grid;
-		grid-template-columns: 116px minmax(0, 1fr);
-		align-items: center;
-		gap: 12px;
-	}
-	.field > span:first-child {
+	.name {
+		display: block;
+		margin-bottom: 6px;
 		color: var(--text-md);
+		font-size: var(--fs-sm);
 	}
 	.typed {
 		display: flex;
 		align-items: center;
-		gap: 10px;
+		gap: 8px;
 	}
-	.typed .input[type='number'] {
-		width: 96px;
+	.typed .input {
+		flex: 1;
+		min-width: 0;
 	}
 	.hint {
 		color: var(--text-lo);

@@ -13,6 +13,8 @@ export type Extra = {
 	label: string;
 	/** Behind "More filters" rather than in the bar. */
 	more?: boolean;
+	/** The heading it stands under among the other filters; its own label when left out. */
+	section?: string;
 	/** The one filter chip this is any use with; "all" has a use for everything. */
 	only?: string;
 } & (

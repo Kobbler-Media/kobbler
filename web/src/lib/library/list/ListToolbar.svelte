@@ -8,6 +8,9 @@
 	import { Modal } from '@koblibs/ui';
 	import Choice from '#lib/ui/Choice.svelte';
 	import ExtraField from './ExtraField.svelte';
+	import FilterSection from './FilterSection.svelte';
+	import PillChoice from './PillChoice.svelte';
+	import { filterSections } from './sections.js';
 	import {
 		isFiltered,
 		narrowedBy,
@@ -20,7 +23,8 @@
 	import type { Genre } from './section.js';
 	import { thenBy, thenLabel, withSortAt } from './sorts.js';
 
-	/** The one row above every library list. On a phone everything but the chips moves into a sheet. */
+	/** The one row above every library list. Where it doesn't fit on one line everything but the chips
+	 *  moves behind one button. */
 	let {
 		spec,
 		view,
@@ -40,6 +44,25 @@
 	} = $props();
 
 	const phone = new MediaQuery('(max-width: 699px)');
+	/** How wide the row was when it last had too little room. */
+	let tooWide = $state(0);
+	let room = $state(0);
+	const compact = $derived(phone.current || (tooWide > 0 && room < tooWide));
+
+	function fit(row: HTMLElement) {
+		const measure = () => {
+			room = row.clientWidth;
+			if (!compact && row.scrollWidth > row.clientWidth) tooWide = row.scrollWidth;
+		};
+		const resized = new ResizeObserver(measure);
+		const changed = new MutationObserver(measure);
+		resized.observe(row);
+		changed.observe(row, { childList: true, characterData: true, subtree: true });
+		return () => {
+			resized.disconnect();
+			changed.disconnect();
+		};
+	}
 	const can = <O extends { manage?: boolean }>(list: readonly O[]) =>
 		list.filter((o) => manage || !o.manage);
 
@@ -84,6 +107,9 @@
 			? ''
 			: `${total.toLocaleString('en-GB')} ${total === 1 ? spec.noun[0] : spec.noun[1]}`
 	);
+
+	/** More genres than this and they fold into a list. */
+	const MANY = 30;
 
 	let sheet = $state(false);
 	let moreOpen = $state(false);
@@ -134,14 +160,7 @@
 	pick: (id: string) => void,
 	on = false
 )}
-	{#if phone.current}
-		<div class="field">
-			<span aria-hidden="true">{label}</span>
-			<Choice {label} {options} {value} onchange={pick} field />
-		</div>
-	{:else}
-		<Choice {label} {options} {value} onchange={pick} {on} />
-	{/if}
+	<Choice {label} {options} {value} onchange={pick} {on} />
 {/snippet}
 
 {#snippet controls()}
@@ -177,10 +196,62 @@
 	{/if}
 {/snippet}
 
-{#snippet moreFields()}
-	{#each behind as [key, extra] (key)}
-		<ExtraField {extra} value={view.extras[key]} onchange={(v) => setExtra(key, v)} />
+{#snippet fields(some: typeof extras)}
+	{#each filterSections(some) as section (section.title)}
+		<FilterSection title={section.title}>
+			{#each section.fields as [key, extra] (key)}
+				<ExtraField
+					{extra}
+					value={view.extras[key]}
+					named={extra.label !== section.title}
+					onchange={(v) => setExtra(key, v)}
+				/>
+			{/each}
+		</FilterSection>
 	{/each}
+{/snippet}
+
+{#snippet everything()}
+	{#if spec.genres && (genres.length || view.genre)}
+		<FilterSection title="Genre">
+			{#if genreOptions.length > MANY}
+				<Choice
+					label="Genre"
+					options={genreOptions}
+					value={view.genre}
+					onchange={(genre) => onchange({ ...view, genre })}
+					field
+				/>
+			{:else}
+				<PillChoice
+					label="Genre"
+					options={genreOptions}
+					value={view.genre}
+					onchange={(genre) => onchange({ ...view, genre })}
+				/>
+			{/if}
+		</FilterSection>
+	{/if}
+	{#if sorts.length > 1 && !view.q}
+		<FilterSection title="Sort by">
+			<PillChoice
+				label="Sort"
+				options={sorts}
+				value={keys[0]}
+				onchange={(v) => onchange({ ...view, sort: withSortAt(view.sort, 0, v) })}
+			/>
+			{#if second.length}
+				<Choice
+					label="Then by"
+					options={thenOptions}
+					value={keys[1] ?? ''}
+					onchange={(v) => onchange({ ...view, sort: withSortAt(view.sort, 1, v) })}
+					field
+				/>
+			{/if}
+		</FilterSection>
+	{/if}
+	{@render fields(extras)}
 {/snippet}
 
 {#snippet filterBox()}
@@ -203,7 +274,7 @@
 	</div>
 {/snippet}
 
-<div class={['bar', { phone: phone.current }]}>
+<div class={['bar', { compact, phone: phone.current }]} {@attach fit}>
 	{#if filters.length > 1}
 		<div class={['chips', { segmented: spec.segmented }]} role="radiogroup" aria-label="Show">
 			{#each filters as f (f.id)}
@@ -219,7 +290,7 @@
 			{/each}
 		</div>
 	{/if}
-	{#if phone.current}
+	{#if compact}
 		{#if view.genre && !spec.segmented}
 			<button
 				type="button"
@@ -233,6 +304,7 @@
 		{/if}
 		{#if filters.length < 2}<span class="count">{counted}</span>{/if}
 		<span class="grow"></span>
+		{#if !phone.current && spec.searchable !== false}{@render filterBox()}{/if}
 		{#if adjustable}<button
 				type="button"
 				class={['icon-btn tune', { on: narrowed > 0 }]}
@@ -273,9 +345,15 @@
 	{/if}
 </div>
 
-{#if moreOpen && !phone.current}
-	<Modal title="More filters" subtitle={counted} width="560px" onClose={() => (moreOpen = false)}>
-		<div class="sheet">{@render moreFields()}</div>
+{#if moreOpen && !compact}
+	<Modal
+		title="More filters"
+		subtitle={counted}
+		width="640px"
+		sheet
+		onClose={() => (moreOpen = false)}
+	>
+		{@render fields(behind)}
 		{#snippet footer()}
 			<button class="btn btn-quiet" disabled={!behindSet} onclick={clearMore}>Clear</button>
 			<button class="btn btn-primary" onclick={() => (moreOpen = false)}>
@@ -285,13 +363,19 @@
 	</Modal>
 {/if}
 
-{#if sheet && phone.current}
-	<Modal title="Filter and sort" subtitle={counted} bottomSheet onClose={() => (sheet = false)}>
-		<div class="sheet">
-			{#if spec.searchable !== false}{@render filterBox()}{/if}
-			{@render controls()}
-			{@render moreFields()}
-		</div>
+{#if sheet && compact}
+	<Modal
+		title={sorts.length > 1 ? 'Filter and sort' : 'Filters'}
+		subtitle={counted}
+		width="640px"
+		sheet
+		bottomSheet={phone.current}
+		onClose={() => (sheet = false)}
+	>
+		{#if phone.current && spec.searchable !== false}
+			<div class="name">{@render filterBox()}</div>
+		{/if}
+		{@render everything()}
 		{#snippet footer()}
 			<button
 				class="btn btn-quiet"
@@ -310,11 +394,13 @@
 <style>
 	.bar {
 		display: flex;
-		flex-wrap: wrap;
 		align-items: center;
 		gap: 8px 26px;
 		margin-bottom: 18px;
 		--control-h: 36px;
+	}
+	.bar > :global(*) {
+		flex: none;
 	}
 	.chips {
 		display: flex;
@@ -384,8 +470,11 @@
 		color: var(--text-lo);
 		white-space: nowrap;
 	}
-	.grow {
+	.bar > .grow {
 		flex: 1;
+	}
+	.name {
+		margin-bottom: 20px;
 	}
 	.text {
 		position: relative;
@@ -427,13 +516,15 @@
 			--control-h: var(--hit);
 		}
 	}
+	.compact {
+		gap: 10px;
+	}
 	.phone {
 		--control-h: 38px;
-		flex-wrap: nowrap;
 		gap: 2px;
 		margin: 0 -8px 12px 0;
 	}
-	.phone .chips {
+	.phone > .chips {
 		flex: 0 1 auto;
 		min-width: 0;
 		margin: 0 4px 0 -16px;
@@ -470,19 +561,5 @@
 		font-weight: 700;
 		line-height: 16px;
 		text-align: center;
-	}
-	.sheet {
-		display: flex;
-		flex-direction: column;
-		gap: 14px;
-	}
-	.sheet .field {
-		display: grid;
-		grid-template-columns: 116px minmax(0, 1fr);
-		gap: 12px;
-		align-items: center;
-	}
-	.sheet .field span {
-		color: var(--text-md);
 	}
 </style>

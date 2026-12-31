@@ -1,17 +1,23 @@
 <script lang="ts">
+	import { onDestroy } from 'svelte';
 	import { errorText } from '@koblibs/ui';
 	import { goto, invalidateAll } from '$app/navigation';
 	import type { DiscoverBrowse } from '#lib/api/discover.js';
+	import { followScroll } from '#lib/home/settle.js';
 	import BrowseRail from '#lib/library/BrowseRail.svelte';
 	import ListToolbar from '#lib/library/list/ListToolbar.svelte';
 	import { isFiltered, narrowedBy, urlQuery } from '#lib/library/list/query.js';
 	import { browseTiles } from '#lib/media/browse.js';
 	import { browseRows, type HomeRow } from '#lib/media/discover.js';
 	import { link } from '#lib/shell/link.js';
+	import type { Tile } from '#lib/media/tile.js';
 	import { auth } from '#lib/state/auth.svelte.js';
+	import { shell } from '#lib/state/shell.svelte.js';
+	import { spotlight } from '#lib/state/spotlight.svelte.js';
 	import EndTile from '#lib/ui/EndTile.svelte';
 	import PosterCard from '#lib/ui/PosterCard.svelte';
 	import Rail from '#lib/ui/Rail.svelte';
+	import SpotlightLayer from '#lib/ui/SpotlightLayer.svelte';
 
 	let { data } = $props();
 
@@ -42,6 +48,24 @@
 	});
 
 	const rows = $derived(shown ? browseRows(shown) : []);
+	const first = $derived(rows[0]?.tiles[0]);
+	let scrollY = $state(0);
+
+	onDestroy(shell.runArtUnderBar());
+	$effect(() => {
+		if (first && !rows.some((r) => r.tiles.some((t) => t.key === spotlight.tile?.key)))
+			spotlight.show(first);
+	});
+
+	// Touch fires the same pointer events while a row is being swiped.
+	const canHover = matchMedia('(hover: hover)').matches;
+	const focus = (t: Tile) => canHover && spotlight.request(t);
+	const follow = followScroll({
+		tiles: (key) => rows.find((r) => r.key === key)?.tiles ?? [],
+		current: () => spotlight.tile?.key,
+		point: (t) => spotlight.request(t),
+		home: () => first && spotlight.request(first)
+	});
 	const filtered = $derived(isFiltered(data.state, data.spec));
 	/** Films or shows alone is still browsing. */
 	const browsing = $derived(narrowedBy(data.state, data.spec) === 0);
@@ -52,20 +76,25 @@
 
 {#snippet rails(some: HomeRow[])}
 	{#each some as row (row.key)}
-		<Rail title={row.title}>
-			{#each row.tiles as tile (tile.key)}
-				<div class="card"><PosterCard {tile} badge={row.badge} /></div>
-			{/each}
-			{#each row.ends ?? [] as end (end.href)}
-				<EndTile href={end.href} label={end.label} />
-			{/each}
-		</Rail>
+		<div data-row={row.key}>
+			<Rail title={row.title}>
+				{#each row.tiles as tile (tile.key)}
+					<div class="card"><PosterCard {tile} badge={row.badge} onfocusitem={focus} /></div>
+				{/each}
+				{#each row.ends ?? [] as end (end.href)}
+					<EndTile href={end.href} label={end.label} />
+				{/each}
+			</Rail>
+		</div>
 	{/each}
 {/snippet}
 
 <svelte:head><title>Discover · kobbler</title></svelte:head>
 
-<div class="page">
+<svelte:window bind:scrollY />
+<SpotlightLayer scrim={scrollY > 160} quiet />
+
+<div class="page" {@attach canHover ? undefined : follow}>
 	<h1 class="sr-only">Discover</h1>
 	<ListToolbar
 		spec={data.spec}
@@ -106,11 +135,13 @@
 
 <style>
 	.page {
+		--text-md: color-mix(in srgb, var(--text-hi) 86%, transparent);
+		position: relative;
 		padding-top: 4px;
 	}
 	.rails {
 		--gutter: clamp(16px, 3vw, 40px);
-		margin: -8px calc(-1 * var(--gutter)) 24px;
+		margin: 0 calc(-1 * var(--gutter)) 24px;
 	}
 	.card {
 		flex: none;
