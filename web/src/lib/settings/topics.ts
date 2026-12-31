@@ -3,7 +3,12 @@ import { errorText } from '@koblibs/ui';
 import { getTranscriptBacklog, getTtsStatus } from '#lib/api/audiobooks.js';
 import { getSessions } from '#lib/api/auth.js';
 import { getChatIdentities, listChatMemoryUsers } from '#lib/api/chat.js';
-import { getDiscoverWatchProviders, getStremioAccount, getStremioKeys } from '#lib/api/discover.js';
+import {
+	getDiscoverWatchProviders,
+	getHomeRows,
+	getStremioAccount,
+	getStremioKeys
+} from '#lib/api/discover.js';
 import { getIptvProviders, getIptvSettings } from '#lib/api/iptv.js';
 import { getAdminDevices } from '#lib/api/kobo.js';
 import { getLivetvTuners } from '#lib/api/livetv.js';
@@ -79,6 +84,10 @@ const CUSTOM: Record<string, Topic> = {
 				})
 			)
 		})
+	),
+	homeRows: topic(
+		() => import('./library/HomeRows.svelte'),
+		async () => ({ rows: await must(getHomeRows()) })
 	),
 	maintenance: topic(() => import('./library/MaintenanceSection.svelte')),
 	users: topic(

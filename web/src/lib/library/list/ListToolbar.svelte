@@ -6,7 +6,16 @@
 	import SlidersHorizontal from '@lucide/svelte/icons/sliders-horizontal';
 	import X from '@lucide/svelte/icons/x';
 	import { Modal } from '@koblibs/ui';
-	import { isFiltered, narrowedBy, type ListSpec, type ListState } from './query.js';
+	import ExtraField from './ExtraField.svelte';
+	import {
+		isFiltered,
+		narrowedBy,
+		setExtras,
+		unset,
+		usable,
+		type ListSpec,
+		type ListState
+	} from './query.js';
 	import type { Genre } from './section.js';
 	import { thenBy, thenLabel, withSortAt } from './sorts.js';
 
@@ -39,9 +48,17 @@
 	const sorts = $derived(spec.sorts.filter((o) => manage || !o.manage || keys.includes(o.id)));
 	const extras = $derived(
 		Object.entries(spec.extras ?? {})
-			.map(([key, x]) => [key, { ...x, options: can(x.options) }] as const)
-			.filter(([, x]) => x.options.length > 1)
+			.filter(([, x]) => usable(x, view.filter, spec))
+			.map(([key, x]) => [key, 'options' in x ? { ...x, options: can(x.options) } : x] as const)
+			.filter(([, x]) => {
+				if ('options' in x) return x.options.length > 1;
+				return !('from' in x) || x.from.length > 0;
+			})
 	);
+	const behind = $derived(extras.filter(([, x]) => x.more));
+	const behindSet = $derived(setExtras(view, spec).filter(([, x]) => x.more).length);
+	const setExtra = (key: string, value: string) =>
+		onchange({ ...view, extras: { ...view.extras, [key]: value } });
 	const second = $derived(spec.oneSort ? [] : thenBy(keys[0], sorts));
 	const narrowed = $derived(narrowedBy(view, spec) + (view.sort === spec.sorts[0].id ? 0 : 1));
 	const adjustable = $derived(
@@ -54,6 +71,7 @@
 	);
 
 	let sheet = $state(false);
+	let moreOpen = $state(false);
 	let box = $state<HTMLInputElement>();
 	let text = $state(untrack(() => view.q));
 	let timer: ReturnType<typeof setTimeout> | undefined;
@@ -76,6 +94,11 @@
 		onchange({ ...view, q: '' });
 	}
 
+	function clearMore() {
+		const cleared = Object.fromEntries(behind.map(([k, x]) => [k, unset(x)]));
+		onchange({ ...view, extras: { ...view.extras, ...cleared } });
+	}
+
 	function clearAll() {
 		clearTimeout(timer);
 		text = '';
@@ -84,9 +107,7 @@
 			sort: spec.sorts[0].id,
 			genre: '',
 			q: '',
-			extras: Object.fromEntries(
-				Object.entries(spec.extras ?? {}).map(([k, x]) => [k, x.options[0].id])
-			)
+			extras: Object.fromEntries(Object.entries(spec.extras ?? {}).map(([k, x]) => [k, unset(x)]))
 		});
 	}
 </script>
@@ -111,17 +132,18 @@
 		</label>
 	{/if}
 	{#each extras as [key, extra] (key)}
-		<label class="field">
-			<span>{extra.label}</span>
-			<select
-				class={['select', { on: view.extras[key] !== extra.options[0].id }]}
-				value={view.extras[key]}
-				onchange={(e) =>
-					onchange({ ...view, extras: { ...view.extras, [key]: e.currentTarget.value } })}
-			>
-				{#each extra.options as o (o.id)}<option value={o.id}>{o.label}</option>{/each}
-			</select>
-		</label>
+		{#if 'options' in extra && !extra.more}
+			<label class="field">
+				<span>{extra.label}</span>
+				<select
+					class={['select', { on: view.extras[key] !== extra.options[0].id }]}
+					value={view.extras[key]}
+					onchange={(e) => setExtra(key, e.currentTarget.value)}
+				>
+					{#each extra.options as o (o.id)}<option value={o.id}>{o.label}</option>{/each}
+				</select>
+			</label>
+		{/if}
 	{/each}
 	{#if sorts.length > 1 && !view.q}
 		<label class="field">
@@ -150,6 +172,12 @@
 			</select>
 		</label>
 	{/if}
+{/snippet}
+
+{#snippet moreFields()}
+	{#each behind as [key, extra] (key)}
+		<ExtraField {extra} value={view.extras[key]} onchange={(v) => setExtra(key, v)} />
+	{/each}
 {/snippet}
 
 {#snippet filterBox()}
@@ -219,6 +247,17 @@
 		{/if}
 	{:else}
 		{@render controls()}
+		{#if behind.length}
+			<button
+				type="button"
+				class={['more', { on: behindSet > 0 }]}
+				aria-haspopup="dialog"
+				onclick={() => (moreOpen = true)}
+			>
+				<SlidersHorizontal size={16} />
+				More filters{behindSet ? ` (${behindSet})` : ''}
+			</button>
+		{/if}
 		<span class="count" aria-live="polite">{counted}</span>
 		<span class="grow"></span>
 		{#if spec.searchable !== false}{@render filterBox()}{/if}
@@ -231,11 +270,24 @@
 	{/if}
 </div>
 
+{#if moreOpen && !phone.current}
+	<Modal title="More filters" subtitle={counted} width="560px" onClose={() => (moreOpen = false)}>
+		<div class="sheet">{@render moreFields()}</div>
+		{#snippet footer()}
+			<button class="btn btn-quiet" disabled={!behindSet} onclick={clearMore}>Clear</button>
+			<button class="btn btn-primary" onclick={() => (moreOpen = false)}>
+				Show {counted || spec.noun[1]}
+			</button>
+		{/snippet}
+	</Modal>
+{/if}
+
 {#if sheet && phone.current}
 	<Modal title="Filter and sort" subtitle={counted} bottomSheet onClose={() => (sheet = false)}>
 		<div class="sheet">
 			{#if spec.searchable !== false}{@render filterBox()}{/if}
 			{@render controls()}
+			{@render moreFields()}
 		</div>
 		{#snippet footer()}
 			<button
@@ -318,6 +370,23 @@
 	}
 	.bar .select:hover {
 		background: var(--elev1);
+	}
+	.more {
+		display: inline-flex;
+		align-items: center;
+		gap: 8px;
+		min-height: var(--control-h);
+		padding: 0 12px;
+		border-radius: var(--pill);
+		color: var(--text-md);
+		font-size: var(--fs-sm);
+	}
+	.more:hover {
+		background: var(--elev1);
+	}
+	.more.on {
+		color: var(--action);
+		font-weight: 600;
 	}
 	.select.on {
 		color: var(--action);
@@ -427,7 +496,8 @@
 	}
 	.sheet .field {
 		display: grid;
-		grid-template-columns: 84px 1fr;
+		grid-template-columns: 116px minmax(0, 1fr);
+		gap: 12px;
 		align-items: center;
 	}
 	.sheet .field span {

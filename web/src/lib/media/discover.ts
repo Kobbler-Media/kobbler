@@ -3,7 +3,8 @@ import { recentList } from '#lib/library/recent.js';
 import type {
 	DiscoverItem,
 	DiscoverResponse,
-	DiscoverSection,
+	ListNarrowing,
+	SeeAll,
 	StremioContinueItem
 } from '#lib/api/discover.js';
 import type { RecentItem, WatchNextItem } from '#lib/api/types.js';
@@ -33,7 +34,11 @@ function libraryStatus(i: DiscoverItem): Tile['status'] {
 }
 
 /** The day alone, so it isn't read as midnight UTC, which is the day before in the Americas. */
-export const releaseDay = (date: string) => dayTag(`${date}T00:00`);
+export function releaseDay(date: string, now = new Date()): string {
+	const day = dayTag(`${date}T00:00`, now);
+	const year = date.slice(0, 4);
+	return year === String(now.getFullYear()) || !/^\d/.test(day) ? day : `${day} ${year}`;
+}
 
 const KIND = { movie: 'Movie', tv: 'TV series', book: 'Book' } as const;
 
@@ -163,8 +168,20 @@ const LIST_PAGES = {
 	trending: '/discover/trending'
 } as const;
 
-const seeAllHref = ({ list, type, service }: NonNullable<DiscoverSection['see_all']>) =>
-	link(LIST_PAGES[list], { filter: type, service });
+/** What a list page calls the few things the API has a longer name for. */
+export const URL_NAMES: Partial<Record<keyof ListNarrowing, string>> = {
+	type: 'filter',
+	min_score: 'score',
+	min_votes: 'votes'
+};
+
+export const listHref = ({ list, params }: SeeAll) =>
+	link(
+		LIST_PAGES[list],
+		Object.fromEntries(
+			Object.entries(params).map(([k, v]) => [URL_NAMES[k as keyof ListNarrowing] ?? k, v])
+		)
+	);
 
 export function homeRows(d: DiscoverResponse, now = new Date()): HomeRow[] {
 	const rows: HomeRow[] = [];
@@ -222,7 +239,7 @@ export function homeRows(d: DiscoverResponse, now = new Date()): HomeRow[] {
 				shape: 'poster',
 				tiles,
 				badge: 'discover',
-				ends: s.see_all ? [{ label: 'See all', href: seeAllHref(s.see_all) }] : undefined
+				ends: s.see_all ? [{ label: 'See all', href: listHref(s.see_all) }] : undefined
 			});
 	}
 	return rows;

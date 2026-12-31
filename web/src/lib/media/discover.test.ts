@@ -5,7 +5,7 @@ vi.mock('$app/paths', () => ({
 		id.replace(/\[(\w+)\]/g, (_, k) => params[k])
 }));
 
-const { discoverHref, homeRows, opening, recentTiles, watchNextTile } =
+const { discoverHref, homeRows, opening, recentTiles, releaseDay, watchNextTile } =
 	await import('./discover.js');
 import type { StremioContinueItem } from '#lib/api/discover.js';
 import type { RecentItem, WatchNextItem } from '#lib/api/types.js';
@@ -24,6 +24,16 @@ const recent = (
 	link,
 	added_at,
 	watched: false
+});
+
+describe('releaseDay', () => {
+	const now = new Date(2026, 11, 31, 12);
+	it.each([
+		['2026-12-30', 'Yesterday'],
+		['2026-02-08', '8 Feb'],
+		['2025-12-08', '8 Dec 2025'],
+		['1999-05-02', '2 May 1999']
+	])('%s', (day, want) => expect(releaseDay(day, now)).toBe(want));
 });
 
 describe('discoverHref', () => {
@@ -242,7 +252,7 @@ it('New Releases dates and rates its titles, and a row with a whole list behind 
 			title: 'New Releases',
 			section_key: 'new_releases',
 			sort_order: 0,
-			see_all: { list: 'new' as const },
+			see_all: { list: 'new' as const, params: {} },
 			items: [{ ...item, release_date: '2020-12-08' }, unrated]
 		},
 		{ title: 'Kids', section_key: 'kids_movies', sort_order: 1, items: [item] },
@@ -250,23 +260,23 @@ it('New Releases dates and rates its titles, and a row with a whole list behind 
 			title: 'Popular on Netflix',
 			section_key: 'service_8',
 			sort_order: 2,
-			see_all: { list: 'popular' as const, service: 8 },
+			see_all: { list: 'popular' as const, params: { service: '8', min_score: '7' } },
 			items: [item]
 		},
 		{
 			title: 'Trending TV Shows',
 			section_key: 'trending_tv',
 			sort_order: 3,
-			see_all: { list: 'trending' as const, type: 'tv' as const },
+			see_all: { list: 'trending' as const, params: { type: 'tv' } },
 			items: [item]
 		}
 	];
 	const [fresh, kids, netflix, trending] = homeRows({ ...empty, sections });
 	expect(fresh.ends).toEqual([{ label: 'See all', href: '/discover/new' }]);
-	expect(fresh.tiles[0].meta).toBe('8 Dec');
+	expect(fresh.tiles[0].meta).toBe('8 Dec 2020');
 	expect(fresh.tiles.map((t) => t.score)).toEqual([7.66, undefined]);
 	expect(kids.tiles[0].score).toBeUndefined();
 	expect([kids.ends, kids.tiles[0].meta]).toEqual([undefined, undefined]);
-	expect(netflix.ends).toEqual([{ label: 'See all', href: '/discover/popular?service=8' }]);
+	expect(netflix.ends).toEqual([{ label: 'See all', href: '/discover/popular?service=8&score=7' }]);
 	expect(trending.ends).toEqual([{ label: 'See all', href: '/discover/trending?filter=tv' }]);
 });

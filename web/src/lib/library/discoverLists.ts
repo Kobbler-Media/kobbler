@@ -1,15 +1,18 @@
 import {
+	findKeywords,
+	findStudios,
 	getNewReleases,
 	getPopular,
 	getTrending,
 	type DiscoverItem,
 	type DiscoverListFilters,
 	type DiscoverListName,
-	type DiscoverListParams
+	type DiscoverListParams,
+	type ListNarrowing
 } from '#lib/api/discover.js';
-import { discoverTile } from '#lib/media/discover.js';
+import { discoverTile, URL_NAMES } from '#lib/media/discover.js';
 import type { PageRequest } from './list/endless.svelte.js';
-import type { ListSpec, ListState, Option } from './list/query.js';
+import type { Extra, ListSpec, ListState, Option } from './list/query.js';
 import type { Section } from './list/section.js';
 
 export type ListedTitle = DiscoverItem & { id: string };
@@ -31,6 +34,8 @@ const YEAR = { id: '365', label: 'Past year' };
 
 const ANY_VOTES = { id: '0', label: 'Any votes' };
 const SOME_VOTES = ['10', '50', '500'].map((n) => ({ id: n, label: `${n}+ votes` }));
+const DATES = [ANY_TIME, MONTH, QUARTER, YEAR];
+const VOTES = [{ id: 'any', label: 'Any votes' }, ...SOME_VOTES];
 
 /** The first of each is what the list opens on. */
 const LISTS: Record<
@@ -39,7 +44,6 @@ const LISTS: Record<
 		get: typeof getNewReleases;
 		days: Option[];
 		votes: Option[];
-		byService: boolean;
 	}
 > = {
 	new: {
@@ -47,78 +51,154 @@ const LISTS: Record<
 		get: getNewReleases,
 		sorts: [NEWEST, POPULAR, RATING],
 		days: [QUARTER, MONTH, YEAR],
-		votes: [...SOME_VOTES, ANY_VOTES],
-		byService: true
+		votes: [...SOME_VOTES, ANY_VOTES]
 	},
 	popular: {
 		path: '/discover/popular',
 		get: getPopular,
 		sorts: [POPULAR, NEWEST, RATING],
-		days: [ANY_TIME, MONTH, QUARTER, YEAR],
-		votes: [{ id: 'any', label: 'Any votes' }, ...SOME_VOTES],
-		byService: true
+		days: DATES,
+		votes: VOTES
 	},
 	trending: {
 		path: '/discover/trending',
 		get: getTrending,
 		sorts: [{ id: 'trending', label: 'Trending' }],
-		days: [ANY_TIME, MONTH, QUARTER, YEAR],
-		votes: [{ id: 'any', label: 'Any votes' }, ...SOME_VOTES],
-		byService: false
+		days: DATES,
+		votes: VOTES
 	}
 };
 
+const options = (list: readonly { id: string | number; name: string }[]): Option[] =>
+	list.map((x) => ({ id: String(x.id), label: x.name }));
+
+const orAny = (label: string, list: Option[]): Option[] => [{ id: 'any', label }, ...list];
+
+/** What TMDB can narrow New Releases and Popular by. Trending comes as it is. */
+const narrowing = (f: DiscoverListFilters): Record<string, Extra> => ({
+	service: { label: 'Streaming on', kind: 'ids', from: options(f.services) },
+	keywords: {
+		label: 'About',
+		kind: 'ids',
+		hint: 'Heist, time travel…',
+		find: async (by) => options(await findKeywords(by))
+	},
+	without_keywords: {
+		label: 'Not about',
+		kind: 'ids',
+		hint: 'Anything to leave out',
+		find: async (by) => options(await findKeywords(by))
+	},
+	studio: {
+		label: 'Studio',
+		only: 'movie',
+		kind: 'ids',
+		hint: 'A24, Pixar…',
+		single: true,
+		find: async (by) => options(await findStudios(by))
+	},
+	certificate: {
+		label: 'Age rating',
+		only: 'movie',
+		options: orAny(
+			'Any rating',
+			f.certificates.map((c) => ({ id: c, label: c }))
+		)
+	},
+	network: { label: 'Network', only: 'tv', options: orAny('Any network', options(f.networks)) },
+	status: {
+		label: 'Status',
+		only: 'tv',
+		options: orAny('Any status', [
+			{ id: 'returning', label: 'Still running' },
+			{ id: 'ended', label: 'Ended' },
+			{ id: 'cancelled', label: 'Cancelled' }
+		])
+	},
+	runtime_min: { label: 'Runs at least', kind: 'number', hint: 'minutes' },
+	runtime_max: { label: 'Runs at most', kind: 'number', hint: 'minutes' }
+});
+
+const WINDOW: Extra = {
+	label: 'Trending',
+	options: [
+		{ id: 'week', label: 'This week' },
+		{ id: 'day', label: 'Today' }
+	]
+};
+
+const OWNED = [
+	{ id: 'hide', label: 'Hide them' },
+	{ id: 'show', label: 'Show them' }
+];
+
+const behindMore = (extras: Record<string, Extra>): Record<string, Extra> =>
+	Object.fromEntries(Object.entries(extras).map(([k, x]) => [k, { ...x, more: true }]));
+
 function spec(
 	name: DiscoverListName,
-	{ services }: DiscoverListFilters,
+	filters: DiscoverListFilters,
 	shown: ReadonlySet<string>
 ): ListSpec {
-	const { path, sorts, days, votes, byService } = LISTS[name];
+	const { path, sorts, days, votes } = LISTS[name];
+	const kinds = KINDS.filter((k) => k.id === 'all' || shown.has(k.id === 'tv' ? 'tv' : 'movies'));
+	const extras: Record<string, Extra> = {
+		...(name === 'trending' && { window: WINDOW }),
+		days: { label: 'Released', options: days },
+		score: {
+			label: 'Score',
+			options: orAny(
+				'Any score',
+				['5', '6', '7', '8'].map((n) => ({ id: n, label: `Rated ${n}+` }))
+			)
+		},
+		...behindMore({
+			...(name !== 'trending' && narrowing(filters)),
+			language: { label: 'Language', options: orAny('Any language', options(filters.languages)) },
+			from: { label: 'Released from', kind: 'date' },
+			to: { label: 'Released until', kind: 'date' },
+			votes: { label: 'Votes', options: votes },
+			owned: {
+				label: 'Titles you have',
+				options: filters.hides_owned ? OWNED : OWNED.toReversed()
+			}
+		})
+	};
 	return {
 		path,
 		noun: ['title', 'titles'],
-		filters: shown.has('movies') && shown.has('tv') ? KINDS : KINDS.slice(0, 1),
+		filters: kinds.length > 2 ? kinds : KINDS.slice(0, 1),
 		sorts,
 		oneSort: true,
 		genres: true,
 		searchable: false,
-		extras: {
-			days: { label: 'Released', options: days },
-			score: {
-				label: 'Score',
-				options: [
-					{ id: 'any', label: 'Any score' },
-					...['5', '6', '7', '8'].map((n) => ({ id: n, label: `Rated ${n}+` }))
-				]
-			},
-			votes: { label: 'Votes', options: votes },
-			...(byService && {
-				service: {
-					label: 'Service',
-					options: [
-						{ id: 'any', label: 'Any service' },
-						...services.map((s) => ({ id: String(s.id), label: s.name }))
-					]
-				}
-			})
-		}
+		extras: Object.fromEntries(
+			Object.entries(extras).filter(([, x]) => !x.only || kinds.some((k) => k.id === x.only))
+		)
 	};
 }
 
-const unlessAny = (v: string | undefined) => (v === 'any' ? undefined : v);
+const API_NAMES = Object.fromEntries(Object.entries(URL_NAMES).map(([api, url]) => [url, api]));
+
+/** Left out where the choice is what the server does anyway. */
+const UNSAID = new Set(['', 'any', 'week']);
+
+/** What a Home row keeps of a list. Whether titles you have are hidden is one setting for all. */
+export function rowParams(s: ListState): ListNarrowing {
+	const { owned: _, ...extras } = s.extras;
+	const dated = extras.from || extras.to;
+	const said = Object.entries({
+		filter: s.filter === 'all' ? '' : s.filter,
+		sort: s.sort === 'trending' ? '' : s.sort,
+		genre: s.genre,
+		...extras,
+		days: dated ? '' : (extras.days ?? '')
+	}).filter(([, v]) => !UNSAID.has(v));
+	return Object.fromEntries(said.map(([k, v]) => [API_NAMES[k] ?? k, v]));
+}
 
 export function listParams(s: ListState, page: PageRequest): DiscoverListParams {
-	return {
-		type: s.filter === 'all' ? undefined : s.filter,
-		sort: s.sort === 'trending' ? undefined : s.sort,
-		days: unlessAny(s.extras.days),
-		min_score: unlessAny(s.extras.score),
-		min_votes: unlessAny(s.extras.votes),
-		service: unlessAny(s.extras.service),
-		genre: s.genre || undefined,
-		cursor: page.cursor,
-		limit: page.limit
-	};
+	return { ...rowParams(s), owned: s.extras.owned, cursor: page.cursor, limit: page.limit };
 }
 
 export function discoverList(

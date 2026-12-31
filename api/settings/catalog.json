@@ -241,7 +241,25 @@
 								"country",
 								"where you live"
 							]
-						},
+						}
+					]
+				},
+				{
+					"id": "homeRows",
+					"title": "Home rows",
+					"help": "The rows of films and shows on Home that aren't from your library, in this order for everyone.",
+					"needs": [
+						"movies",
+						"tv"
+					],
+					"aliases": [
+						"Arrange Home",
+						"Custom rows",
+						"Popular",
+						"New releases",
+						"Sliders"
+					],
+					"fields": [
 						{
 							"key": "discover_hide_owned",
 							"label": "Hide titles you have",

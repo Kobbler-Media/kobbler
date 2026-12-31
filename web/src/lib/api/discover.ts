@@ -4,6 +4,7 @@
 import { buildQueryString, request } from './client.js';
 import type {
 	PaginatedResponse,
+	PersonFilmographyCredit,
 	ReadNextItem,
 	RecentBook,
 	RecentItem,
@@ -35,12 +36,40 @@ export interface DiscoverItem {
 
 export type DiscoverListName = 'new' | 'popular' | 'trending';
 
+/** What narrows a list, all text as it is in a URL. Several ids go in one value with commas. */
+export interface ListNarrowing {
+	type?: string;
+	sort?: string;
+	days?: string;
+	from?: string;
+	to?: string;
+	min_score?: string;
+	min_votes?: string;
+	genre?: string;
+	service?: string;
+	keywords?: string;
+	without_keywords?: string;
+	studio?: string;
+	network?: string;
+	language?: string;
+	runtime_min?: string;
+	runtime_max?: string;
+	certificate?: string;
+	status?: string;
+	window?: string;
+}
+
+export interface SeeAll {
+	list: DiscoverListName;
+	params: ListNarrowing;
+}
+
 export interface DiscoverSection {
 	title: string;
 	section_key: string;
 	sort_order: number;
 	/** The whole list this row is the start of, and what narrows it to the row. */
-	see_all?: { list: DiscoverListName; type?: 'movie' | 'tv'; service?: number } | null;
+	see_all?: SeeAll | null;
 	items: DiscoverItem[];
 }
 
@@ -177,14 +206,9 @@ export async function getDiscoverLists(): Promise<DiscoverResponse> {
 	return request('/api/v1/admin/discover');
 }
 
-export interface DiscoverListParams {
-	type?: string;
-	sort?: string;
-	days?: string;
-	min_score?: string;
-	min_votes?: string;
-	genre?: string;
-	service?: string;
+export interface DiscoverListParams extends ListNarrowing {
+	/** Titles there is a file of: `show` or `hide`. */
+	owned?: string;
 	cursor?: string;
 	limit?: number;
 }
@@ -207,13 +231,100 @@ export async function getTrending(
 	return request(`/api/v1/admin/discover/trending${buildQueryString({ ...params })}`);
 }
 
+interface Named<Id = number> {
+	id: Id;
+	name: string;
+}
+
 export interface DiscoverListFilters {
 	genres: string[];
-	services: { id: number; name: string }[];
+	services: Named[];
+	networks: Named[];
+	studios: Named[];
+	languages: Named<string>[];
+	certificates: string[];
+	/** Whether titles there is a file of are left out unless asked for. */
+	hides_owned: boolean;
 }
 
 export async function getDiscoverListFilters(): Promise<DiscoverListFilters> {
 	return request('/api/v1/admin/discover/new/filters');
+}
+
+/** By part of a name, or the names of ids with commas between. */
+type Lookup = { q: string } | { ids: string };
+
+export async function findKeywords(by: Lookup): Promise<Named[]> {
+	return request(`/api/v1/admin/discover/keywords${buildQueryString({ ...by })}`);
+}
+
+export async function findStudios(by: Lookup): Promise<Named[]> {
+	return request(`/api/v1/admin/discover/studios${buildQueryString({ ...by })}`);
+}
+
+export interface HomeRowSetting extends SeeAll {
+	id: string;
+	title: string;
+	hidden: boolean;
+	/** Made here rather than one of the usual rows. */
+	custom: boolean;
+}
+
+/** A usual row needs its id alone; a new one of your own has no id yet. */
+export interface HomeRowInput {
+	id?: string;
+	hidden?: boolean;
+	title?: string;
+	list?: DiscoverListName;
+	params?: ListNarrowing;
+}
+
+export async function getHomeRows(): Promise<HomeRowSetting[]> {
+	return (await request<{ rows: HomeRowSetting[] }>('/api/v1/admin/discover/rows')).rows;
+}
+
+export async function setHomeRows(rows: HomeRowInput[]): Promise<HomeRowSetting[]> {
+	return (
+		await request<{ rows: HomeRowSetting[] }>('/api/v1/admin/discover/rows', {
+			method: 'PUT',
+			body: JSON.stringify({ rows })
+		})
+	).rows;
+}
+
+export interface TitleScores {
+	imdb?: number | null;
+	imdb_votes?: number | null;
+	rotten_tomatoes?: number | null;
+}
+
+export interface TitleExtras {
+	related: DiscoverItem[];
+	collection: { name: string; items: DiscoverItem[] } | null;
+	trailer: { youtube_id: string; name: string } | null;
+	scores: TitleScores | null;
+}
+
+export async function getTitleExtras(mediaType: string, tmdbId: string): Promise<TitleExtras> {
+	return request(
+		`/api/v1/admin/discover/${encodeURIComponent(mediaType)}/tmdb/${encodeURIComponent(tmdbId)}/extras`
+	);
+}
+
+export interface DiscoverPerson {
+	name: string;
+	library_id: string | null;
+	image_url: string | null;
+	bio: string | null;
+	birth_date: string | null;
+	death_date: string | null;
+	place_of_birth: string | null;
+	known_for_department: string | null;
+	credits: PersonFilmographyCredit[];
+}
+
+export async function getDiscoverPerson(tmdbId: string): Promise<DiscoverPerson> {
+	return request(`/api/v1/admin/discover/person/tmdb/${encodeURIComponent(tmdbId)}`);
 }
 
 export interface RecommendationTitle {

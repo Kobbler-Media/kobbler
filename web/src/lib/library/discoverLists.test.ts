@@ -5,16 +5,25 @@ vi.mock('$app/paths', () => ({
 		id.replace(/\[(\w+)\]/g, (_, k) => params[k])
 }));
 
-const { discoverList, listParams } = await import('./discoverLists.js');
+const { discoverList, listParams, rowParams } = await import('./discoverLists.js');
 const { readState } = await import('./list/query.js');
 
 const services = [{ id: 8, name: 'Netflix' }];
+const filters = {
+	genres: [],
+	services,
+	networks: [{ id: 49, name: 'HBO' }],
+	studios: [{ id: 41077, name: 'A24' }],
+	languages: [{ id: 'ko', name: 'Korean' }],
+	certificates: ['PG', 'R'],
+	hides_owned: true
+};
 const both = new Set(['movies', 'tv']);
 const set = (o: object) => Object.fromEntries(Object.entries(o).filter(([, v]) => v !== undefined));
 
 describe('listParams', () => {
-	const { spec } = discoverList('new', { genres: [], services }, both);
-	const plain = { sort: 'newest', days: '90', min_votes: '10' };
+	const { spec } = discoverList('new', filters, both);
+	const plain = { sort: 'newest', days: '90', min_votes: '10', owned: 'hide' };
 	it.each([
 		['', plain],
 		['filter=movie&sort=rating', { ...plain, type: 'movie', sort: 'rating' }],
@@ -22,7 +31,32 @@ describe('listParams', () => {
 			'days=365&score=7&votes=0&service=8&genre=Horror',
 			{ ...plain, days: '365', min_score: '7', min_votes: '0', service: '8', genre: 'Horror' }
 		],
-		['service=99&score=lots&sort=rating,popular', plain]
+		['service=x&score=lots&sort=rating,popular', plain],
+		[
+			'service=8,9&keywords=5,6&without_keywords=7&language=ko&runtime_min=60&runtime_max=120&owned=show',
+			{
+				...plain,
+				service: '8,9',
+				keywords: '5,6',
+				without_keywords: '7',
+				language: 'ko',
+				runtime_min: '60',
+				runtime_max: '120',
+				owned: 'show'
+			}
+		],
+		[
+			'filter=movie&studio=41077&certificate=R&network=49&status=ended',
+			{ ...plain, type: 'movie', studio: '41077', certificate: 'R' }
+		],
+		[
+			'filter=tv&studio=41077&certificate=R&network=49&status=ended',
+			{ ...plain, type: 'tv', network: '49', status: 'ended' }
+		],
+		[
+			'from=2020-01-01&to=2020-12-31',
+			{ sort: 'newest', min_votes: '10', owned: 'hide', from: '2020-01-01', to: '2020-12-31' }
+		]
 	])('%s', (qs, want) =>
 		expect(
 			set(listParams(readState(new URLSearchParams(qs), spec), { limit: 100, cursor: '20.3' }))
@@ -40,11 +74,13 @@ it.each([
 		'filter=movie&genre=Horror&score=6',
 		{ type: 'movie', genre: 'Horror', min_score: '6' }
 	],
-	['trending', 'service=8&sort=rating', {}]
+	['trending', 'service=8&sort=rating&runtime_min=60', {}],
+	['trending', 'window=day&language=ko', { window: 'day', language: 'ko' }]
 ] as const)('%s opened with "%s"', (name, qs, want) => {
-	const { spec } = discoverList(name, { genres: [], services }, both);
+	const { spec } = discoverList(name, filters, both);
 	expect(set(listParams(readState(new URLSearchParams(qs), spec), { limit: 100 }))).toEqual({
 		...want,
+		owned: 'hide',
 		limit: 100
 	});
 });
@@ -54,13 +90,11 @@ it.each([
 	['films alone', new Set(['movies']), ['all']],
 	['shows alone', new Set(['tv']), ['all']]
 ])('offers a choice of kind with %s in the menu', (_, shown, want) =>
-	expect(
-		discoverList('new', { genres: [], services }, shown).spec.filters.map((f) => f.id)
-	).toEqual(want)
+	expect(discoverList('new', filters, shown).spec.filters.map((f) => f.id)).toEqual(want)
 );
 
 it('a card says when it came out and how it is rated, and marks what you have', () => {
-	const section = discoverList('new', { genres: [], services }, both);
+	const section = discoverList('new', filters, both);
 	const tile = section.tile(
 		{
 			id: 'movie:9',
@@ -75,9 +109,22 @@ it('a card says when it came out and how it is rated, and marks what you have', 
 		readState(new URLSearchParams(), section.spec)
 	);
 	expect([tile.meta, tile.score, tile.status, section.badge]).toEqual([
-		'8 Dec',
+		'8 Dec 2020',
 		7.66,
 		'library',
 		'discover'
 	]);
+});
+
+it('a Home row keeps what the list is narrowed by, not whether titles you have are hidden', () => {
+	const { spec } = discoverList('popular', filters, both);
+	const s = readState(new URLSearchParams('filter=movie&studio=41077&owned=show'), spec);
+	expect(rowParams(s)).toEqual({ type: 'movie', sort: 'popular', studio: '41077' });
+});
+
+it('a menu with films alone offers nothing only shows have', () => {
+	const { spec } = discoverList('popular', filters, new Set(['movies']));
+	expect(Object.keys(spec.extras ?? {})).toEqual(expect.arrayContaining(['studio', 'certificate']));
+	expect(Object.keys(spec.extras ?? {})).not.toEqual(expect.arrayContaining(['network']));
+	expect(Object.keys(spec.extras ?? {})).not.toEqual(expect.arrayContaining(['status']));
 });

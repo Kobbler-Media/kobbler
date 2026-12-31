@@ -29,6 +29,28 @@ const spec: ListSpec = {
 		}
 	}
 };
+const more: ListSpec = {
+	...spec,
+	filters: [
+		{ id: 'all', label: 'All' },
+		{ id: 'movie', label: 'Movies' },
+		{ id: 'tv', label: 'TV shows' }
+	],
+	extras: {
+		from: { label: 'From', kind: 'date' },
+		longest: { label: 'Longest', kind: 'number' },
+		keywords: { label: 'About', kind: 'ids', from: [] },
+		studio: { label: 'Studio', kind: 'ids', from: [], only: 'movie' },
+		status: {
+			label: 'Status',
+			only: 'tv',
+			options: [
+				{ id: 'any', label: 'Any' },
+				{ id: 'ended', label: 'Ended' }
+			]
+		}
+	}
+};
 const read = (qs: string, s = spec) => readState(new URLSearchParams(qs), s);
 const base = { filter: 'all', sort: 'title', genre: '', q: '', extras: { format: 'ebook' } };
 
@@ -52,6 +74,27 @@ describe('urlQuery', () => {
 		'round-trips %s',
 		(qs) => expect(viewKey(read(qs), spec)).toBe('/books?' + qs)
 	);
+});
+
+describe('typed choices', () => {
+	const nothing = { from: '', longest: '', keywords: '', studio: '', status: 'any' };
+	it.each([
+		['', nothing],
+		[
+			'from=2020-01-31&longest=90&keywords=12,7',
+			{ ...nothing, from: '2020-01-31', longest: '90', keywords: '12,7' }
+		],
+		['from=soon&longest=-4&keywords=1,,2', nothing],
+		['filter=movie&studio=3&status=ended', { ...nothing, studio: '3' }],
+		['filter=tv&studio=3&status=ended', { ...nothing, status: 'ended' }],
+		['studio=3', { ...nothing, studio: '3' }]
+	])('%s', (qs, want) => expect(read(qs, more).extras).toEqual(want));
+
+	it('leaves out of the URL what the chosen kind has no use for', () => {
+		const s = { ...read('studio=3&keywords=5', more), filter: 'tv' };
+		expect(viewKey(s, more)).toBe('/books?filter=tv&keywords=5');
+		expect(narrowedBy(s, more)).toBe(1);
+	});
 });
 
 describe('what counts as filtered', () => {

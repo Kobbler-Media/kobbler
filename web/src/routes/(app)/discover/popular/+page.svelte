@@ -1,11 +1,12 @@
 <script lang="ts">
-	import LibraryPage from '#lib/library/list/LibraryPage.svelte';
+	import DiscoverListPage from '#lib/library/DiscoverListPage.svelte';
 
 	let { data } = $props();
 </script>
 
-<LibraryPage title="Popular" section={data.section} data={data.list}>
-	{#snippet empty()}
-		<p>Nothing popular to show right now.</p>
-	{/snippet}
-</LibraryPage>
+<DiscoverListPage
+	name="popular"
+	title="Popular"
+	nothing="Nothing popular to show right now."
+	{data}
+/>
