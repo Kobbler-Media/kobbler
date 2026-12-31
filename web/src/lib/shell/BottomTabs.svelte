@@ -44,7 +44,7 @@
 			</a>
 		{:else}
 			<button aria-haspopup="dialog" onclick={() => ui.openPalette()}>
-				<t.icon size={22} strokeWidth={1.8} aria-hidden="true" />
+				<span class="icon"><t.icon size={22} strokeWidth={1.8} aria-hidden="true" /></span>
 				{t.label}
 			</button>
 		{/if}

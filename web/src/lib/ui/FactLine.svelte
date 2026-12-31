@@ -24,8 +24,9 @@
 <style>
 	.chip {
 		padding: 1px 7px;
-		border: 1px solid color-mix(in srgb, var(--text-hi) 42%, transparent);
+		border: 1px solid color-mix(in srgb, var(--text-hi) 55%, transparent);
 		border-radius: 5px;
+		background: rgba(12, 10, 8, 0.45);
 		font-size: 0.86em;
 		font-weight: 600;
 		line-height: 1.4;

@@ -207,11 +207,27 @@
 		inset: -5px 0;
 	}
 	.content {
+		--text-md: color-mix(in srgb, var(--text-hi) 84%, transparent);
+		position: relative;
 		width: 100%;
 		display: flex;
 		flex-direction: column;
 		gap: 14px;
 		text-shadow: var(--hero-shadow);
+	}
+	/* The tint can be light and the art anything, so the words bring their own dark. */
+	.content::before {
+		content: '';
+		position: absolute;
+		inset: -48px auto -28px calc(-1 * var(--gutter));
+		z-index: -1;
+		width: min(1040px, 100% + 2 * var(--gutter));
+		background: rgba(12, 10, 8, 0.62);
+		mask-image:
+			linear-gradient(to right, black 62%, transparent),
+			linear-gradient(to bottom, transparent, black 64px, black 55%, transparent);
+		mask-composite: intersect;
+		pointer-events: none;
 	}
 	.title,
 	.heading,
@@ -274,14 +290,15 @@
 		flex: 1;
 		font-weight: 700;
 	}
-	.pills:not(:has(:global(*))) {
-		display: none;
-	}
 	.pills {
 		display: flex;
 		gap: 8px;
 		flex-wrap: wrap;
 		text-shadow: none;
+	}
+	/* After .pills, which weighs the same. */
+	.pills:not(:has(:global(*))) {
+		display: none;
 	}
 	.overview {
 		color: var(--text-md);

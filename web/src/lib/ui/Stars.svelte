@@ -199,7 +199,7 @@
 		position: relative;
 		font-size: inherit;
 		line-height: inherit;
-		color: var(--text-md);
+		color: var(--text-hi);
 	}
 	.yours :global(svg) {
 		display: inline;
@@ -212,9 +212,6 @@
 		content: '';
 		position: absolute;
 		inset: -12px -4px;
-	}
-	.yours.rated {
-		color: var(--text-hi);
 	}
 	.yours.rated :global(svg) {
 		color: var(--action);

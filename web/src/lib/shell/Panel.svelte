@@ -3,7 +3,7 @@
 	import X from '@lucide/svelte/icons/x';
 	import { registerOverlay, unregisterOverlay } from '@koblibs/ui';
 
-	/** What a top bar button opens: a popover under the button, or a sheet from the bottom on a phone.
+	/** Opened by a button: a popover under it, or a sheet from the bottom on a phone.
 	 *  Its parent must be positioned and hold the button too, so pressing the button again closes it. */
 	let {
 		title,

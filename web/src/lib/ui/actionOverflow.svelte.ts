@@ -17,6 +17,8 @@ export class ActionOverflow {
 	hidden = $state.raw<HiddenAction[]>([]);
 	/** The page has a More of its own. */
 	hosted = $state(false);
+	#over: HTMLElement[] = [];
+	#drawn: string[] = [];
 
 	watch = (row: HTMLElement) => {
 		const measure = () => this.#measure(row);
@@ -55,13 +57,20 @@ export class ActionOverflow {
 					);
 		const over = buttons.slice(shown);
 		for (const b of over) b.hidden = true;
-		const next = over.map((b) => ({
+		const now = over.map((b) => b.innerHTML);
+		// Drawing the list changes the row, which measures again: only a real change may redraw it.
+		if (
+			over.every((b, i) => b === this.#over[i] && now[i] === this.#drawn[i]) &&
+			over.length === this.#over.length
+		)
+			return;
+		this.#over = over;
+		this.#drawn = now;
+		this.hidden = over.map((b) => ({
 			label: b.textContent.trim(),
 			icon: b.querySelector('svg'),
 			run: () => b.click()
 		}));
-		if (next.map((a) => a.label).join() !== this.hidden.map((a) => a.label).join())
-			this.hidden = next;
 	}
 }
 
