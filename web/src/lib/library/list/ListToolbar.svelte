@@ -520,6 +520,7 @@
 		height: 34px;
 	}
 	.under {
+		--control-h: 38px;
 		margin-bottom: 12px;
 	}
 	.add {
