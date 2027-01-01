@@ -916,6 +916,17 @@ async fn titles_are_in_the_servers_language_unless_another_is_asked_for() {
                 assert_eq!(&titles(row), want, "{browse} with {usual:?}: {row}");
             }
         }
+        // What a studio, network or subject has is wanted as it is, whatever the usual language.
+        for (named, want) in [
+            ("studio=10342", &both),
+            ("keywords=210024", &both),
+            ("studio=10342&language=ja", &japanese),
+            ("studio=10342&language=en", &english),
+            ("without_keywords=210024", unasked),
+        ] {
+            let body = list_at(&client, POPULAR, named).await;
+            assert_eq!(&titles(&body), want, "{named} with {usual:?}");
+        }
         sync(&server).await;
         let home: Value = client.get("/api/v1/admin/discover").await.json();
         let rows = home["sections"].as_array().unwrap();

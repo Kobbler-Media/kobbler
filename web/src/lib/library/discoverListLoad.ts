@@ -1,13 +1,13 @@
 import { findStudios, getDiscoverListFilters, type DiscoverListName } from '#lib/api/discover.js';
 import { must } from '#lib/api/load.js';
 import { auth } from '#lib/state/auth.svelte.js';
-import { discoverList, listTitle, rowParams } from './discoverLists.js';
+import { discoverList, filtersFor, listTitle, rowParams } from './discoverLists.js';
 import { loadList } from './list/section.js';
 
 export const loadDiscoverList =
 	(name: DiscoverListName) =>
 	async ({ url }: { url: URL }) => {
-		const filters = await must(getDiscoverListFilters());
+		const filters = filtersFor(await must(getDiscoverListFilters()), url.searchParams);
 		const section = discoverList(name, filters, auth.shown);
 		const list = await loadList(section, url);
 		const { studio } = list.state.extras;

@@ -201,6 +201,12 @@ const BETWEEN: Record<string, Extra> = {
 	to: { label: 'Until', section: WHEN, kind: 'date' }
 };
 
+const SOURCES = ['studio', 'network', 'keywords'];
+
+/** The server leaves the language open for a list of a studio, a network or a subject. */
+export const filtersFor = (f: DiscoverListFilters, asked: URLSearchParams): DiscoverListFilters =>
+	SOURCES.some((name) => asked.get(name)) ? { ...f, default_language: 'any' } : f;
+
 /** What the server does unasked comes first, as that is what a list opens on. */
 function languages(f: DiscoverListFilters): Option[] {
 	const all = orAny('Any language', options(f.languages));

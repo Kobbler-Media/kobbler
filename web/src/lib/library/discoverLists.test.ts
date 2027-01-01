@@ -6,7 +6,7 @@ vi.mock('$app/paths', () => ({
 		id.replace(/\[(\w+)\]/g, (_, k) => params[k])
 }));
 
-const { browseSpec, discoverList, listParams, listTitle, narrowed, rowParams } =
+const { browseSpec, discoverList, filtersFor, listParams, listTitle, narrowed, rowParams } =
 	await import('./discoverLists.js');
 const { readState, urlQuery } = await import('./list/query.js');
 const { filterSections, said } = await import('./list/sections.js');
@@ -131,6 +131,16 @@ it.each([
 		expect(said(heading!.fields, s.extras)).toBe(says);
 	}
 });
+
+it.each([
+	['', 'en'],
+	['genre=Horror&without_keywords=3', 'en'],
+	['filter=movie&studio=41077', 'any'],
+	['filter=tv&network=49', 'any'],
+	['keywords=5', 'any']
+])('"%s" is usually in %s', (qs, want) =>
+	expect(filtersFor(filters, new URLSearchParams(qs)).default_language).toBe(want)
+);
 
 describe('genres that only films or only shows have', () => {
 	const f = {

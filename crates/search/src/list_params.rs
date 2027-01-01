@@ -174,6 +174,13 @@ impl ListParams {
         serde_json::from_value(Value::Object(both)).ok()
     }
 
+    /// A studio, a network or a subject.
+    fn names_a_source(&self) -> bool {
+        [&self.studio, &self.network, &self.keywords]
+            .into_iter()
+            .any(|v| text(v).is_some())
+    }
+
     pub fn filter(
         &self,
         list: TitleList,
@@ -207,7 +214,11 @@ impl ListParams {
             services: ids("service", &self.service)?,
             keywords: ids("keywords", &self.keywords)?,
             without_keywords: ids("without_keywords", &self.without_keywords)?,
-            language: usual.language(text(&self.language))?,
+            language: match text(&self.language) {
+                // Whoever picks a studio from Japan means its films as they are.
+                None if self.names_a_source() => None,
+                asked => usual.language(asked)?,
+            },
             runtime_min: number("runtime_min", &self.runtime_min)?,
             runtime_max: number("runtime_max", &self.runtime_max)?,
             studio: number("studio", &self.studio)?,
