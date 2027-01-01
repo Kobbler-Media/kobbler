@@ -6,6 +6,7 @@
 		getIptvUnmatched
 	} from '#lib/api/iptv.js';
 	import type { IptvUnmatchedSource } from '#lib/api/types.js';
+	import { addPage } from '#lib/state/addPage.js';
 	import ChannelLogo from '#lib/livetv/ChannelLogo.svelte';
 	import MoreMenu from '#lib/manage/MoreMenu.svelte';
 	import { toasts, SectionCard } from '@koblibs/ui';
@@ -77,8 +78,7 @@
 		loadingMore = true;
 		try {
 			const page = await getIptvUnmatched(UNMATCHED_PAGE, items.length);
-			const seen = new Set(items.map((s) => s.id));
-			items = [...items, ...page.items.filter((s) => !seen.has(s.id))];
+			items = addPage(items, page.items, (s) => s.id);
 			total = page.total;
 		} catch (e) {
 			toasts.error('Could not load more streams', e);

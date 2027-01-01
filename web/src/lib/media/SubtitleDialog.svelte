@@ -90,7 +90,7 @@
 		<p class="muted">No subtitles found. Check that a subtitle source is set up in Settings.</p>
 	{/if}
 	<ul>
-		{#each results as r (r.provider + r.id)}
+		{#each results as r, i (i)}
 			<li>
 				<div>
 					<strong>{languageName(r.language)}</strong>

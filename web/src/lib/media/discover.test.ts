@@ -280,3 +280,24 @@ it('New Releases dates and rates its titles, and a row with a whole list behind 
 	expect(netflix.ends).toEqual([{ label: 'See all', href: '/discover/popular?service=8&score=7' }]);
 	expect(trending.ends).toEqual([{ label: 'See all', href: '/discover/trending?filter=tv' }]);
 });
+
+it('shows a title the server lists twice once, since a repeat would take the page down', () => {
+	const item = {
+		provider: 'tmdb',
+		provider_id: '687163',
+		media_type: 'movie' as const,
+		title: 'Project Hail Mary'
+	};
+	const [row] = homeRows({
+		...empty,
+		sections: [
+			{
+				title: 'Popular',
+				section_key: 'popular_movies',
+				sort_order: 0,
+				items: [item, { ...item, provider_id: '1' }, item]
+			}
+		]
+	});
+	expect(row.tiles.map((t) => t.key)).toEqual(['d:movie:tmdb:687163', 'd:movie:tmdb:1']);
+});

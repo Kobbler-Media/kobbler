@@ -2,6 +2,7 @@
 	import { EmptyState, StatusPill, type Tone, toasts } from '@koblibs/ui';
 	import { onDestroy } from 'svelte';
 	import * as api from '#lib/api/index.js';
+	import { addPage } from '#lib/state/addPage.js';
 	import type { ActivityEvent, PaginatedResponse } from '#lib/api/types.js';
 	import Rows from './Rows.svelte';
 	import Endless from '#lib/ui/Endless.svelte';
@@ -67,7 +68,7 @@
 	async function more() {
 		if (!cursor) return;
 		const res = await api.getActivity(cursor, 50);
-		items = [...items, ...res.items];
+		items = addPage(items, res.items, (e) => e.id);
 		cursor = res.next_cursor;
 	}
 

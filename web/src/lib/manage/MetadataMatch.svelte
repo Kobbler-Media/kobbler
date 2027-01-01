@@ -66,7 +66,7 @@
 		<p class="muted">No matches. Try a shorter title or drop the author.</p>
 	{:else}
 		<ul class="results">
-			{#each results as r, i (r.provider + (r.external_id ?? i))}
+			{#each results as r, i (i)}
 				<li>
 					<span class="cover"><Art src={r.cover_url} alt="" seed={r.title} ratio="2 / 3" /></span>
 					<div class="info">

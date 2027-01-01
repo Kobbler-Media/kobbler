@@ -5,7 +5,7 @@ vi.mock('$app/paths', () => ({
 	resolve: (id: string, params: Record<string, string> = {}) =>
 		id.replace(/\[(\w+)\]/g, (_, k) => params[k])
 }));
-const { excludeNext, historyHref, historyMeta, stremioVisible, titlesOf } =
+const { excludeNext, historyHref, historyMeta, keyOf, stremioVisible, titlesOf } =
 	await import('./history.js');
 
 const item = (p: Partial<WatchHistoryItem>): WatchHistoryItem => ({
@@ -35,6 +35,14 @@ describe('historyMeta', () => {
 			'2021 · Series · Watched here and Stremio'
 		);
 	});
+});
+
+it('tells apart titles of one name that TMDB has no id for', () => {
+	const unknown = { media_type: 'movie' as const, tmdb_id: null };
+	const keys = [item({ ...unknown, movie_id: 'a' }), item({ ...unknown, movie_id: 'b' })].map(
+		keyOf
+	);
+	expect(new Set(keys).size).toBe(2);
 });
 
 describe('titlesOf', () => {

@@ -1,4 +1,5 @@
 import { link, route } from '#lib/shell/link.js';
+import { addPage } from '#lib/state/addPage.js';
 import { recentList } from '#lib/library/recent.js';
 import type {
 	DiscoverBrowse,
@@ -241,9 +242,10 @@ export const browseRows = (d: DiscoverBrowse): HomeRow[] => [
 function listRows(sections: DiscoverSection[]): HomeRow[] {
 	const rows: HomeRow[] = [];
 	for (const s of [...sections].sort((a, b) => a.sort_order - b.sort_order)) {
-		const tiles = s.items
+		const listed = s.items
 			.filter((i) => i.media_type !== 'book')
 			.map((i) => discoverTile(i, s.title));
+		const tiles = addPage([], listed, (t) => t.key);
 		if (tiles.length)
 			rows.push({
 				key: s.section_key,

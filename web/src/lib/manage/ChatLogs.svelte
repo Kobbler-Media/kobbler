@@ -1,6 +1,7 @@
 <script lang="ts">
 	import { EmptyState, StatusPill } from '@koblibs/ui';
 	import * as api from '#lib/api/index.js';
+	import { addPage } from '#lib/state/addPage.js';
 	import type { ChatLogsQuery, ChatLogsResponse, ChatTurnLogEntry } from '#lib/api/chat.js';
 	import type { UserSummary } from '#lib/api/types.js';
 	import Rows from './Rows.svelte';
@@ -36,7 +37,7 @@
 
 	async function more() {
 		const res = await api.getChatLogs({ ...filters, offset: logs.length });
-		logs = [...logs, ...res.logs];
+		logs = addPage(logs, res.logs, (l) => l.id);
 		ended = !res.logs.length || logs.length >= res.total;
 	}
 

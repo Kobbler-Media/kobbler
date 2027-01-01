@@ -1,6 +1,7 @@
 <script lang="ts">
 	import { onMount } from 'svelte';
 	import { getIptvAlwaysOn, type IptvAlwaysOn } from '#lib/api/iptv.js';
+	import { addPage } from '#lib/state/addPage.js';
 	import { watchChannelHref } from './links.js';
 	import ShowCard from './ShowCard.svelte';
 
@@ -13,6 +14,8 @@
 	let failed = $state(false);
 	let busy = false;
 
+	const keyOf = (s: IptvAlwaysOn) => s.channels[0]?.id ?? s.title;
+
 	async function more() {
 		if (busy || (total !== null && items.length >= total)) return;
 		busy = true;
@@ -22,7 +25,7 @@
 				limit: PAGE,
 				offset: items.length
 			});
-			items = [...items, ...r.items];
+			items = addPage(items, r.items, keyOf);
 			// A short page ends the list even if the count has moved on.
 			total = r.items.length ? r.total : items.length;
 			failed = false;
@@ -52,7 +55,7 @@
 			</p>
 		{/if}
 		<div class={['wall', { short: (total ?? 0) < 12 }]} {onscroll}>
-			{#each items as s (s.channels[0]?.id ?? s.title)}
+			{#each items as s (keyOf(s))}
 				<ShowCard
 					title={s.title}
 					image={s.image_url ?? s.poster_url}

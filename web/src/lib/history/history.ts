@@ -22,8 +22,8 @@ const SOURCE_LABEL: Record<WatchHistorySource, string> = {
 };
 const KIND = { movie: 'Movie', tv: 'Series' } as const;
 
-export const keyOf = (i: Pick<WatchHistoryItem, 'media_type' | 'tmdb_id' | 'title'>) =>
-	`${i.media_type}:${i.tmdb_id ?? i.title}`;
+export const keyOf = (i: WatchHistoryItem) =>
+	`${i.media_type}:${i.tmdb_id ?? i.movie_id ?? i.show_id ?? i.title}`;
 
 /** Only titles with a TMDB id can be hidden or removed; the API addresses them by it. */
 export const selectable = (i: Pick<WatchHistoryItem, 'tmdb_id'>) => i.tmdb_id != null;

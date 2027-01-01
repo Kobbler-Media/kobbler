@@ -121,7 +121,7 @@
 	{:else if !results}
 		<p role="status">Looking for subtitles</p>
 	{:else}
-		{#each results as r (r.provider + r.id)}
+		{#each results as r, i (i)}
 			<button
 				class="result"
 				data-row

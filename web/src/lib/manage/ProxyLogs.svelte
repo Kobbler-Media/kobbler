@@ -3,6 +3,7 @@
 	import { onDestroy } from 'svelte';
 	import { invalidateAll } from '$app/navigation';
 	import * as api from '#lib/api/index.js';
+	import { addPage } from '#lib/state/addPage.js';
 	import type { ProxyLogEntry, ProxyLogsQuery, ProxyLogsResponse } from '#lib/api/ops.js';
 	import Rows from './Rows.svelte';
 	import Row from './Row.svelte';
@@ -55,7 +56,7 @@
 	async function more() {
 		try {
 			const res = await api.getProxyLogs({ ...query, offset: logs.length });
-			logs = [...logs, ...res.logs];
+			logs = addPage(logs, res.logs, (l) => l.id);
 			total = res.total;
 		} catch (e) {
 			toasts.error('Could not load more', e);

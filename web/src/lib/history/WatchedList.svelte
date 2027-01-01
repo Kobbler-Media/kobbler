@@ -7,6 +7,7 @@
 		type WatchHistoryItem,
 		type WatchHistorySource
 	} from '#lib/api/discover.js';
+	import { addPage } from '#lib/state/addPage.js';
 	import Rows from '#lib/manage/Rows.svelte';
 	import Row from '#lib/manage/Row.svelte';
 	import Segmented from '#lib/manage/Segmented.svelte';
@@ -49,7 +50,7 @@
 			limit: PAGE,
 			offset
 		});
-		items = offset ? [...items, ...res.items] : res.items;
+		items = addPage(offset ? items : [], res.items, keyOf);
 		total = res.total;
 	}
 

@@ -146,7 +146,7 @@
 		</p>
 	{:else if results.length}
 		<ul class="list">
-			{#each results as r (r.guid ?? r.title)}
+			{#each results as r, i (i)}
 				{const s = $derived(score(r))}
 				<li>
 					<div class="main">
