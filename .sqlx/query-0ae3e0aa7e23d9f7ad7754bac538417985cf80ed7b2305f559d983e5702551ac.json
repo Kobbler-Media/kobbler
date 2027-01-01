@@ -1,0 +1,26 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "\n        DELETE FROM books\n        WHERE want_status = 'none'\n          AND updated_at < NOW() - INTERVAL '30 minutes'\n          AND NOT EXISTS (SELECT 1 FROM book_files bf WHERE bf.book_id = books.id)\n          AND NOT EXISTS (SELECT 1 FROM audiobook_files af WHERE af.book_id = books.id)\n          AND NOT EXISTS (\n              SELECT 1 FROM media_root_files mrf\n              WHERE mrf.entity_id = books.id AND mrf.entity_type = 'book'\n          )\n          AND user_edited_at IS NULL\n          AND NOT EXISTS (SELECT 1 FROM shelf_items si WHERE si.book_id = books.id)\n          AND NOT EXISTS (\n              SELECT 1 FROM user_book_data ubd\n              WHERE ubd.book_id = books.id\n                AND (ubd.rating IS NOT NULL OR ubd.reading_status IS NOT NULL)\n          )\n        RETURNING id\n        ",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "id",
+        "type_info": "Uuid",
+        "origin": {
+          "Table": {
+            "table": "books",
+            "name": "id"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Left": []
+    },
+    "nullable": [
+      false
+    ]
+  },
+  "hash": "0ae3e0aa7e23d9f7ad7754bac538417985cf80ed7b2305f559d983e5702551ac"
+}

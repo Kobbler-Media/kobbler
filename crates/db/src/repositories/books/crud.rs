@@ -904,7 +904,8 @@ where
 }
 
 /// Delete orphaned books: no files (ebook or audiobook), not wanted, no media
-/// root file pointing to them, and not recently updated (grace period for
+/// root file pointing to them, nothing a person did with them (a shelf, a rating,
+/// a reading status, an edit), and not recently updated (grace period for
 /// in-progress jobs).
 /// Returns IDs of deleted books for search index cleanup.
 pub async fn delete_orphaned_books<'e, E>(exec: E) -> Result<Vec<Uuid>>
@@ -921,6 +922,13 @@ where
           AND NOT EXISTS (
               SELECT 1 FROM media_root_files mrf
               WHERE mrf.entity_id = books.id AND mrf.entity_type = 'book'
+          )
+          AND user_edited_at IS NULL
+          AND NOT EXISTS (SELECT 1 FROM shelf_items si WHERE si.book_id = books.id)
+          AND NOT EXISTS (
+              SELECT 1 FROM user_book_data ubd
+              WHERE ubd.book_id = books.id
+                AND (ubd.rating IS NOT NULL OR ubd.reading_status IS NOT NULL)
           )
         RETURNING id
         "#,
