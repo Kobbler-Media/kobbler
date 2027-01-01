@@ -9,7 +9,7 @@ vi.mock('$app/paths', () => ({
 const { browseSpec, discoverList, listParams, listTitle, narrowed, rowParams } =
 	await import('./discoverLists.js');
 const { readState, urlQuery } = await import('./list/query.js');
-const { filterSections } = await import('./list/sections.js');
+const { filterSections, said } = await import('./list/sections.js');
 
 const services = [{ id: 8, name: 'Netflix' }];
 const filters = {
@@ -125,9 +125,10 @@ it.each([
 	for (const spec of [browseSpec(f, both), discoverList('trending', f, both).spec]) {
 		const s = readState(new URLSearchParams(qs), spec);
 		expect(narrowed(s, f).language).toBe(want);
-		const { language } = spec.extras!;
-		const offered = 'options' in language ? language.options : [];
-		expect(offered.find((o) => o.id === s.extras.language)?.label).toBe(says);
+		const heading = filterSections(Object.entries(spec.extras!)).find(
+			(h) => h.title === 'Language'
+		);
+		expect(said(heading!.fields, s.extras)).toBe(says);
 	}
 });
 

@@ -212,7 +212,6 @@ function languages(f: DiscoverListFilters): Option[] {
 const anyList = (f: DiscoverListFilters): Record<string, Extra> => ({
 	language: {
 		label: 'Language',
-		section: DETAILS,
 		options: languages(f)
 	},
 	...BETWEEN,
