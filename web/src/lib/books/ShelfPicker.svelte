@@ -5,10 +5,17 @@
 	import type { ShelfSummary } from '#lib/api/types.js';
 
 	let {
-		bookIds,
+		bookIds = [],
+		put = (shelfId) => api.addToShelf(shelfId, bookIds),
 		onClose,
 		onDone
-	}: { bookIds: string[]; onClose: () => void; onDone?: () => void } = $props();
+	}: {
+		bookIds?: string[];
+		/** For a book that has no id until it is put somewhere. */
+		put?: (shelfId: string) => Promise<unknown>;
+		onClose: () => void;
+		onDone?: () => void;
+	} = $props();
 
 	let shelves = $state<ShelfSummary[] | null>(null);
 	let loadError = $state('');
@@ -23,12 +30,12 @@
 		}
 	});
 
-	const what = $derived(bookIds.length === 1 ? 'the book' : `${bookIds.length} books`);
+	const what = $derived(bookIds.length > 1 ? `${bookIds.length} books` : 'the book');
 
 	async function add(shelfId: string, shelfName: string) {
 		busy = true;
 		try {
-			await api.addToShelf(shelfId, bookIds);
+			await put(shelfId);
 			toasts.show(`Added ${what} to ${shelfName}`);
 			onDone?.();
 			onClose();
@@ -101,6 +108,7 @@
 	li button {
 		width: 100%;
 		display: flex;
+		align-items: center;
 		justify-content: space-between;
 		gap: 12px;
 		min-height: var(--hit);

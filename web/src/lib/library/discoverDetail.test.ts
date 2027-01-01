@@ -7,15 +7,17 @@ vi.mock('$app/paths', () => ({
 const api = vi.hoisted(() => ({
 	addDiscoverTitle: vi.fn(),
 	addDiscoverToWatchlist: vi.fn(),
+	addToShelf: vi.fn(),
 	bulkUpdateSeasonWatchState: vi.fn(),
 	bulkUpdateShowWatchState: vi.fn(),
 	updateEpisodeWatchState: vi.fn(),
 	updateMovieWatchState: vi.fn(),
+	updateReadingData: vi.fn(),
 	updateTvShowRating: vi.fn(),
-	createBook: vi.fn(),
 	createMovie: vi.fn(),
 	createTvShow: vi.fn(),
 	setTvShowAutoWant: vi.fn(),
+	wantBook: vi.fn(),
 	wantDiscoverEpisode: vi.fn(),
 	wantDiscoverSeason: vi.fn(),
 	wantMovie: vi.fn()
@@ -117,14 +119,6 @@ describe('wantTitle', () => {
 		expect(await m.wantTitle('tv', t)).toBe('/tv/s1');
 		expect(api.setTvShowAutoWant).toHaveBeenCalledWith('s1', 'all');
 	});
-	it('creates a wanted book', async () => {
-		api.createBook.mockResolvedValue({ id: 'b1' });
-		expect(await m.wantTitle('book', m.parseDiscoverDetail(bookDetail))).toBe('/books/b1');
-		expect(api.createBook.mock.calls[0][0]).toMatchObject({
-			want: true,
-			authors: [{ name: 'Frank Herbert' }]
-		});
-	});
 });
 
 describe('watchlist and episode wants', () => {
@@ -164,12 +158,18 @@ describe('what needs a place in the library first', () => {
 	};
 	const show = { kind: 'tv', provider: 'tmdb', providerId: '5', title: t } as const;
 	const film = { ...show, kind: 'movie' } as const;
+	const book = {
+		kind: 'book',
+		provider: 'openlibrary',
+		providerId: '/works/OL1W',
+		title: m.parseDiscoverDetail(bookDetail)
+	} as const;
 	const sent = () => api.addDiscoverTitle.mock.calls[0][0];
 
 	beforeEach(() => {
 		api.addDiscoverTitle.mockImplementation(
 			async (p: { media_type: string; seasons: number[] }) => ({
-				media_type: p.media_type === 'tv' ? 'show' : 'movie',
+				media_type: p.media_type === 'tv' ? 'show' : p.media_type,
 				media_id: 'id',
 				seasons: p.seasons.map((n) => ({
 					season_id: `s${n}`,
@@ -200,12 +200,47 @@ describe('what needs a place in the library first', () => {
 			'a film',
 			film,
 			() => expect(api.updateMovieWatchState).toHaveBeenCalledWith('id', { rating: 4 })
-		]
+		],
+		['a book', book, () => expect(api.updateReadingData).toHaveBeenCalledWith('id', { rating: 4 })]
 	])('%s is rated', async (_, which, check) => {
 		await m.rateTitle(which, 4);
 		expect(sent().seasons).toEqual([]);
 		check();
 	});
+
+	it.each([
+		['wanted', () => m.wantBookTitle(book), () => expect(api.wantBook).toHaveBeenCalledWith('id')],
+		[
+			'finished',
+			() => m.finishedBook(book),
+			() => expect(api.updateReadingData).toHaveBeenCalledWith('id', { status: 'finished' })
+		],
+		[
+			'put on a shelf',
+			() => m.shelvedBook(book, 'shelf'),
+			() => expect(api.addToShelf).toHaveBeenCalledWith('shelf', ['id'])
+		]
+	])('a book is %s, and its library page opens', async (_, act, check) => {
+		expect(await act()).toBe('/books/id');
+		expect(sent()).toMatchObject({
+			media_type: 'book',
+			provider: 'openlibrary',
+			provider_id: '/works/OL1W',
+			title: 'Dune',
+			poster_url: '/c',
+			authors: ['Frank Herbert'],
+			page_count: 605
+		});
+		check();
+	});
+
+	it.each([
+		['a show', show, '/tv/id'],
+		['a film', film, '/movies/id'],
+		['a book', book, '/books/id']
+	])('%s opens on its Manage tab', async (_, which, page) =>
+		expect(await m.manageTitle(which)).toBe(`${page}?tab=manage`)
+	);
 
 	it('one season is marked watched, and its page opens on it', async () => {
 		expect(await m.watchedSeason(show, 1)).toBe('/tv/id?season=1');

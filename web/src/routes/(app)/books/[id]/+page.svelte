@@ -5,7 +5,9 @@
 	import BookOpen from '@lucide/svelte/icons/book-open';
 	import ListPlus from '@lucide/svelte/icons/list-plus';
 	import Headphones from '@lucide/svelte/icons/headphones';
-	import Ellipsis from '@lucide/svelte/icons/ellipsis';
+	import Bookmark from '@lucide/svelte/icons/bookmark';
+	import Check from '@lucide/svelte/icons/check';
+	import RotateCcw from '@lucide/svelte/icons/rotate-ccw';
 	import * as api from '#lib/api/index.js';
 	import BookHero from '#lib/books/BookHero.svelte';
 	import ReadingCard from '#lib/books/ReadingCard.svelte';
@@ -25,10 +27,11 @@
 	import { membershipsOf } from '#lib/books/memberships.js';
 	import ProviderLinks from '#lib/books/ProviderLinks.svelte';
 	import { readingLabel, readLabel } from '#lib/books/reading.js';
-	import { Tabs, Menu, Confirm, StatusPill, toasts } from '@koblibs/ui';
+	import { Tabs, Confirm, StatusPill, toasts } from '@koblibs/ui';
 	import { genreLinks } from '#lib/media/genres.js';
 	import FactGrid from '#lib/ui/FactGrid.svelte';
 	import { facts, longDate } from '#lib/ui/facts.js';
+	import MoreMenu from '#lib/ui/MoreMenu.svelte';
 	import Rail from '#lib/ui/Rail.svelte';
 	import PosterCard from '#lib/ui/PosterCard.svelte';
 	import EndTile from '#lib/ui/EndTile.svelte';
@@ -48,14 +51,12 @@
 	// A primitive, so a reload of the same book (invalidateAll) doesn't reset the tab.
 	const bookId = $derived(b.id);
 	let tab = $state('overview');
-	let menuOpen = $state(false);
 	let dialog = $state<'' | 'delete' | 'releases' | 'shelf' | 'devices' | 'edit' | 'match'>('');
 
 	$effect(() => {
 		void bookId;
 		untrack(() => {
 			tab = page.url.searchParams.get('tab') ?? 'overview';
-			menuOpen = false;
 			dialog = '';
 		});
 	});
@@ -173,51 +174,40 @@
 		{/snippet}
 		{#snippet actions()}
 			{#if readable}
-				<a class="btn btn-primary big" href={readHref}>
+				<a class="btn btn-primary" href={readHref}>
 					<BookOpen size={18} />
 					{readLabel(data.reading)}
 				</a>
 			{:else if b.has_audiobook}
-				<a class="btn btn-primary big" href={route('/audiobooks/[id]', { id: b.id })}>
+				<a class="btn btn-primary" href={route('/audiobooks/[id]', { id: b.id })}>
 					<Headphones size={18} /> Listen
 				</a>
 			{:else if auth.canManage && !inLibrary && !wanted}
-				<button class="btn btn-primary big" onclick={want}>Add to Wanted</button>
+				<button class="btn btn-primary" onclick={want}><Bookmark size={18} /> Want</button>
 			{:else if canReleases && !inLibrary}
-				<button class="btn btn-primary big" onclick={() => (dialog = 'releases')}>
+				<button class="btn btn-primary" onclick={() => (dialog = 'releases')}>
 					Search releases
 				</button>
 			{/if}
 			{#if readable && b.has_audiobook}
-				<a class="btn btn-ghost big" href={route('/audiobooks/[id]', { id: b.id })}>
+				<a class="btn btn-ghost" href={route('/audiobooks/[id]', { id: b.id })}>
 					<Headphones size={18} /> Listen
 				</a>
 			{/if}
-			{#if inLibrary}
-				<button class="btn btn-ghost big" onclick={() => (dialog = 'shelf')}>
-					<ListPlus size={18} /> Add to shelf
+			<button class="btn btn-ghost" onclick={() => (dialog = 'shelf')}>
+				<ListPlus size={18} /> Add to shelf
+			</button>
+			{#if data.reading?.status === 'finished'}
+				<button class="btn btn-ghost" onclick={() => setStatus('', 'Marked as not read')}>
+					<RotateCcw size={18} /> Mark as not read
+				</button>
+			{:else}
+				<button class="btn btn-ghost" onclick={() => setStatus('finished', 'Marked as finished')}>
+					<Check size={18} /> Mark as finished
 				</button>
 			{/if}
-			<div class="more">
-				<button
-					class="icon-btn ringed big-icon"
-					aria-label="More actions"
-					aria-haspopup="menu"
-					aria-expanded={menuOpen}
-					onclick={() => (menuOpen = !menuOpen)}
-				>
-					<Ellipsis size={22} />
-				</button>
-				<Menu open={menuOpen} onClose={() => (menuOpen = false)} label="More actions" align="start">
-					{#if data.reading?.status === 'finished'}
-						<button role="menuitem" onclick={() => setStatus('', 'Marked as not read')}>
-							Mark as not read
-						</button>
-					{:else}
-						<button role="menuitem" onclick={() => setStatus('finished', 'Marked as finished')}>
-							Mark as finished
-						</button>
-					{/if}
+			{#if inLibrary || auth.canManage}
+				<MoreMenu>
 					{#if readable}
 						<a role="menuitem" href={api.getBookFileUrl(b.id)} download>Download the book</a>
 					{/if}
@@ -232,7 +222,7 @@
 						<button role="menuitem" onclick={() => (dialog = 'edit')}>Edit details…</button>
 						<button role="menuitem" onclick={() => (dialog = 'match')}>Fix match…</button>
 						<button role="menuitem" onclick={() => (tab = 'manage')}>
-							Manage files and devices
+							{inLibrary ? 'Manage files and devices' : 'Manage'}
 						</button>
 						{#if auth.isAdmin}
 							<hr />
@@ -241,8 +231,8 @@
 							</button>
 						{/if}
 					{/if}
-				</Menu>
-			</div>
+				</MoreMenu>
+			{/if}
 		{/snippet}
 	</BookHero>
 
@@ -332,18 +322,6 @@
 	.detail {
 		padding-bottom: 64px;
 	}
-	.big {
-		min-height: 48px;
-		padding: 0 24px;
-		font-size: var(--fs-lg);
-	}
-	.big-icon {
-		width: 48px;
-		height: 48px;
-	}
-	.more {
-		position: relative;
-	}
 	.series {
 		display: block;
 		font-size: var(--fs-md);
@@ -369,11 +347,6 @@
 	.rail {
 		margin-top: 40px;
 		padding-left: var(--gutter);
-	}
-	@media (max-width: 700px) {
-		.big {
-			padding: 0 18px;
-		}
 	}
 	@media (max-width: 900px) {
 		.overview {
