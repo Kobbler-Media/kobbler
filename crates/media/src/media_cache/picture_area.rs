@@ -2,11 +2,16 @@
 //! (a scope film inside 1920x1080, 4:3 inside 16:9) read from the trickplay thumbnails the
 //! analyze pipeline already wrote, so nothing is decoded for it.
 
+use super::keyframes::KeyframeReader;
 use image::GrayImage;
 use kobbler_db::media_types::{MediaType, PictureArea};
 use kobbler_db::repositories::file_pictures::PictureCheckFile;
 use kobbler_db::repositories::{episode_skip_segments, file_pictures, movie_skip_segments};
 use std::path::Path;
+use std::sync::Arc;
+use std::sync::atomic::{AtomicUsize, Ordering};
+use std::time::Duration;
+use tokio::sync::mpsc;
 use uuid::Uuid;
 
 /// Brighter than this is picture. A baked-in bar is true black — its thumbnails measure 0–2
@@ -27,76 +32,84 @@ const MIN_FRAMES: usize = 12;
 const SAMPLES: usize = 24;
 /// Clear of most cold opens, title cards and credits, which a sample cannot be told from.
 const SAMPLED_SPAN: (f64, f64) = (0.08, 0.88);
-const SAMPLE_WIDTH: u32 = 320;
+const SAMPLE_WIDTH: i32 = 320;
 const GRABS_AT_ONCE: usize = 3;
-const GRAB_TIMEOUT: std::time::Duration = std::time::Duration::from_secs(20);
+const GRAB_TIMEOUT: Duration = Duration::from_secs(20);
+/// Bars of two frames within this of each other are the same bar.
+const SAME_BAR: f64 = 0.012;
 
+type Insets = [f64; 4];
+
+/// Every other one first, so the first half already spans the whole film.
 fn sample_times(duration_secs: f64) -> Vec<f64> {
     let (from, to) = SAMPLED_SPAN;
     (0..SAMPLES)
+        .step_by(2)
+        .chain((1..SAMPLES).step_by(2))
         .map(|i| duration_secs * (from + (to - from) * i as f64 / (SAMPLES - 1) as f64))
         .collect()
 }
 
-async fn grab(source: &str, at: f64) -> Option<GrayImage> {
-    let source = source.to_string();
-    let run = tokio::task::spawn_blocking(move || grab_frame(&source, at));
-    tokio::time::timeout(GRAB_TIMEOUT, run).await.ok()?.ok()?
-}
-
-/// The frame at `at`, scaled to [`SAMPLE_WIDTH`]. A URL is read with a timeout: the
-/// blocking thread outlives [`GRAB_TIMEOUT`], and only the read timeout ends a stalled one.
-fn grab_frame(source: &str, at: f64) -> Option<GrayImage> {
-    use kob_ffmpeg::format::input::InputContext;
-    let input = if source.contains("://") {
-        let rw_timeout = GRAB_TIMEOUT.as_micros().to_string();
-        InputContext::open_with_options(source, &[("rw_timeout", rw_timeout.as_str())])
-    } else {
-        // A path may name one playlist of a disc, which only the path opener reads.
-        InputContext::open_path(Path::new(source))
+/// Works through `times` with the others sharing `next`, until nobody listens.
+fn read_samples(
+    source: &str,
+    times: &[f64],
+    next: &AtomicUsize,
+    found: &mpsc::UnboundedSender<Option<Insets>>,
+) {
+    let mut reader = None;
+    while let Some(&at) = times.get(next.fetch_add(1, Ordering::Relaxed)) {
+        if reader.is_none() {
+            reader = KeyframeReader::open(source, SAMPLE_WIDTH, GRAB_TIMEOUT).ok();
+        }
+        let frame = reader.as_mut().map(|reader| reader.at(at));
+        if !matches!(frame, Some(Ok(_))) {
+            reader = None;
+        }
+        let insets = frame
+            .and_then(|f| f.ok().flatten())
+            .as_ref()
+            .and_then(frame_insets);
+        if found.send(insets).is_err() {
+            return;
+        }
     }
-    .ok()?;
-    // One grid slot in the second after `at`: the first frame decoded from there.
-    let frame = kob_ffmpeg::thumbnails::extract_frames_sequential_from(
-        input,
-        at,
-        1.0,
-        0.5,
-        Some(SAMPLE_WIDTH as i32),
-        4,
-        true,
-        None,
-    )
-    .ok()?
-    .into_iter()
-    .next()?;
-    image::load_from_memory_with_format(&frame.jpeg_data, image::ImageFormat::Jpeg)
-        .ok()
-        .map(|frame| frame.to_luma8())
 }
 
 /// The same measurement for a file nothing has analysed, a debrid stream above all: a few
-/// frames are read from across it, by seeking, at a path or a URL. `None` when it cannot say.
+/// frames are read from across it, by seeking, at a path or a URL, and no more of them than
+/// it takes to be sure. `None` when it cannot say.
 pub async fn check_source(source: &str, duration_secs: f64) -> Option<PictureArea> {
-    use futures::StreamExt;
     if duration_secs <= 0.0 {
         return None;
     }
-    let frames: Vec<(f64, GrayImage)> = futures::stream::iter(sample_times(duration_secs))
-        .map(|at| async move { grab(source, at).await.map(|frame| (at, frame)) })
-        .buffer_unordered(GRABS_AT_ONCE)
-        .filter_map(|frame| async move { frame })
-        .collect()
-        .await;
-    tokio::task::spawn_blocking(move || detect(&frames, &[]))
-        .await
-        .ok()
-        .flatten()
+    let times = Arc::new(sample_times(duration_secs));
+    let next = Arc::new(AtomicUsize::new(0));
+    let (found, mut samples) = mpsc::unbounded_channel();
+    for _ in 0..GRABS_AT_ONCE {
+        let (source, times, next, found) = (
+            source.to_string(),
+            times.clone(),
+            next.clone(),
+            found.clone(),
+        );
+        tokio::task::spawn_blocking(move || read_samples(&source, &times, &next, &found));
+    }
+    drop(found);
+
+    let mut insets = Vec::new();
+    while let Ok(Some(sample)) = tokio::time::timeout(GRAB_TIMEOUT, samples.recv()).await {
+        insets.extend(sample);
+        if let Some(area) = agreed(&insets) {
+            return Some(area);
+        }
+    }
+    usual(&insets)
 }
 
 /// `None` when too few frames could be read to say; [`PictureArea::FULL`] when there are no bars.
 pub fn detect(frames: &[(f64, GrayImage)], exclude: &[(f64, f64)]) -> Option<PictureArea> {
-    let insets: Vec<[f64; 4]> = frames
+    let insets: Vec<Insets> = frames
         .iter()
         .filter(|(at, _)| {
             !exclude
@@ -105,26 +118,48 @@ pub fn detect(frames: &[(f64, GrayImage)], exclude: &[(f64, f64)]) -> Option<Pic
         })
         .filter_map(|(_, frame)| frame_insets(frame))
         .collect();
+    usual(&insets)
+}
+
+fn usual(insets: &[Insets]) -> Option<PictureArea> {
     if insets.len() < MIN_FRAMES {
         return None;
     }
     let edge = |i: usize| {
         let mut values: Vec<f64> = insets.iter().map(|e| e[i]).collect();
         values.sort_by(f64::total_cmp);
-        let bar = values[(values.len() as f64 * BAR_PERCENTILE) as usize];
-        if bar < MIN_BAR { 0.0 } else { bar }
+        values[(values.len() as f64 * BAR_PERCENTILE) as usize]
     };
-    let [top, bottom, left, right] = [edge(0), edge(1), edge(2), edge(3)];
-    Some(PictureArea {
+    Some(inside([edge(0), edge(1), edge(2), edge(3)]))
+}
+
+/// What the samples so far settle without waiting for the rest: bars no frame reaches into and
+/// at least half show exactly. One taller frame, or mostly dark edges, and it takes them all.
+fn agreed(insets: &[Insets]) -> Option<PictureArea> {
+    if insets.len() < MIN_FRAMES {
+        return None;
+    }
+    let least: Insets =
+        std::array::from_fn(|i| insets.iter().map(|e| e[i]).fold(f64::INFINITY, f64::min));
+    let settled = (0..4).all(|i| {
+        let same = insets.iter().filter(|e| e[i] - least[i] <= SAME_BAR);
+        same.count() * 2 >= insets.len()
+    });
+    settled.then(|| inside(least))
+}
+
+fn inside(bars: Insets) -> PictureArea {
+    let [top, bottom, left, right] = bars.map(|bar| if bar < MIN_BAR { 0.0 } else { bar });
+    PictureArea {
         x: left,
         y: top,
         width: 1.0 - left - right,
         height: 1.0 - top - bottom,
-    })
+    }
 }
 
 /// Top, bottom, left and right bars of one frame as fractions of it.
-fn frame_insets(frame: &GrayImage) -> Option<[f64; 4]> {
+fn frame_insets(frame: &GrayImage) -> Option<Insets> {
     let (w, h) = frame.dimensions();
     if w == 0 || h == 0 {
         return None;
@@ -353,6 +388,70 @@ mod tests {
             detect(&timed((0..30).map(stage).collect()), &[]).unwrap(),
             PictureArea::FULL
         );
+    }
+
+    /// Serves the letterboxed fixture and counts how often it is read from its first byte.
+    async fn served() -> (String, std::sync::Arc<std::sync::atomic::AtomicUsize>) {
+        use axum::http::{HeaderMap, StatusCode, header};
+        use axum::response::IntoResponse;
+        use std::sync::atomic::{AtomicUsize, Ordering};
+
+        const FILM: &[u8] =
+            include_bytes!("../../../../api/tests/fixtures/picture/letterboxed.mkv");
+        let opens = std::sync::Arc::new(AtomicUsize::new(0));
+        let counted = opens.clone();
+        let film = move |headers: HeaderMap| {
+            let counted = counted.clone();
+            async move {
+                let from = headers
+                    .get(header::RANGE)
+                    .and_then(|r| r.to_str().ok()?.strip_prefix("bytes=")?.split('-').next())
+                    .and_then(|from| from.parse::<usize>().ok())
+                    .unwrap_or(0);
+                if from == 0 {
+                    counted.fetch_add(1, Ordering::Relaxed);
+                }
+                let range = format!("bytes {from}-{}/{}", FILM.len() - 1, FILM.len());
+                let headers = [
+                    (header::CONTENT_RANGE, range),
+                    (header::ACCEPT_RANGES, "bytes".to_string()),
+                ];
+                (StatusCode::PARTIAL_CONTENT, headers, &FILM[from..]).into_response()
+            }
+        };
+        let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+        let url = format!("http://{}/film.mkv", listener.local_addr().unwrap());
+        let app = axum::Router::new().route("/film.mkv", axum::routing::get(film));
+        tokio::spawn(async move { axum::serve(listener, app).await.unwrap() });
+        (url, opens)
+    }
+
+    #[tokio::test]
+    async fn a_stream_is_opened_once_a_reader_not_once_a_frame() {
+        let (url, opens) = served().await;
+        let area = check_source(&url, 40.0).await.unwrap();
+        assert!(
+            close(area.y, 52.0 / 240.0) && close(area.height, 136.0 / 240.0),
+            "{area:?}"
+        );
+        let opens = opens.load(std::sync::atomic::Ordering::Relaxed);
+        assert!(opens <= GRABS_AT_ONCE, "opened {opens} times");
+    }
+
+    #[test]
+    fn half_the_samples_settle_it_only_when_they_agree() {
+        let bars = [0.1, 0.1, 0.0, 0.0];
+        let tall = [0.0; 4];
+        let dark_floor = [0.1, 0.4, 0.0, 0.0];
+        let barred = |n: usize, rest: Insets| [vec![bars; n], vec![rest; 12 - n]].concat();
+
+        let area = agreed(&barred(12, bars)).unwrap();
+        assert!(close(area.y, 0.1) && close(area.height, 0.8), "{area:?}");
+        assert_eq!(agreed(&barred(8, dark_floor)), Some(area));
+        assert_eq!(agreed(&barred(5, dark_floor)), None, "mostly dark edges");
+        assert_eq!(agreed(&barred(11, tall)), None, "one frame opens up");
+        assert_eq!(agreed(&barred(4, tall)), Some(PictureArea::FULL));
+        assert_eq!(agreed(&vec![bars; 11]), None, "too few");
     }
 
     #[test]
