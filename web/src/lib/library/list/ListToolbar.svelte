@@ -329,11 +329,11 @@
 				<SlidersHorizontal size={16} />
 				Filters{narrowed ? ` (${narrowed})` : ''}
 			</button>{/if}
-		{#if add && (phone.current || spec.searchable !== false)}
+		{#if add && spec.searchable !== false}
 			<button type="button" class="icon-btn" aria-label={add.label} onclick={add.run}>
 				<Plus size={22} />
 			</button>
-		{:else if add}{@render addButton(add)}{/if}
+		{:else if add && !phone.current}{@render addButton(add)}{/if}
 	{:else}
 		{@render controls()}
 		{#if behind.length}
@@ -353,6 +353,9 @@
 		{#if add}{@render addButton(add)}{/if}
 	{/if}
 </div>
+{#if add && phone.current && spec.searchable === false}
+	<div class="under">{@render addButton(add)}</div>
+{/if}
 
 {#if moreOpen && !compact}
 	<Modal
@@ -515,6 +518,9 @@
 		right: 0;
 		width: 34px;
 		height: 34px;
+	}
+	.under {
+		margin-bottom: 12px;
 	}
 	.add {
 		min-height: var(--control-h);
