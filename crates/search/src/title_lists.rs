@@ -11,10 +11,11 @@ use serde::{Deserialize, Serialize};
 use serde_json::json;
 use sqlx::PgPool;
 use std::cmp::Ordering;
+use std::collections::HashSet;
 use time::{Date, Duration, OffsetDateTime};
 use tracing::warn;
 
-use crate::discover_items::{DiscoverItem, movie_to_discover_item, tv_to_discover_item};
+use crate::discover_items::{DiscoverItem, movie_to_discover_item, title_key, tv_to_discover_item};
 
 pub const NEW_RELEASES: &str = "new_releases";
 const CACHE_PROVIDER: &str = "title_lists";
@@ -284,6 +285,8 @@ async fn deal(
     movie_next: impl Fn(usize, &DiscoverItem, &DiscoverItem) -> bool,
 ) -> Result<Vec<DiscoverItem>, VideoProviderError> {
     let mut items = Vec::with_capacity(limit);
+    // TMDB reorders its lists between pages, so a title can turn up on two of them.
+    let mut dealt = HashSet::new();
     loop {
         // Also after the last title, so the cursor knows whether anything is left.
         tokio::try_join!(movies.advance(), shows.advance())?;
@@ -296,11 +299,12 @@ async fn deal(
             (None, Some(_)) => false,
             (None, None) => return Ok(items),
         };
-        items.extend(if from_movies {
+        let next = if from_movies {
             movies.take()
         } else {
             shows.take()
-        });
+        };
+        items.extend(next.filter(|item| dealt.insert(title_key(item))));
     }
 }
 

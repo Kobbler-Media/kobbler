@@ -924,6 +924,51 @@ async fn titles_on_disk_are_left_out_unless_asked_for() {
 }
 
 #[tokio::test]
+async fn a_title_that_moves_to_the_next_page_while_reading_is_listed_once() {
+    let (server, tmdb) = server_with_tmdb().await;
+    type Title = fn(i64, i64, f64) -> Value;
+    for (media, title) in [("movie", movie as Title), ("tv", show as Title)] {
+        for (page, ids) in [(1, 1..=20), (2, 19..=37)] {
+            Mock::given(path_regex(format!(
+                "^/(discover/{media}|trending/{media}/.*)$"
+            )))
+            .and(query_param("page", page.to_string()))
+            .respond_with(ResponseTemplate::new(200).set_body_json(json!({
+                "total_pages": 2,
+                "results": ids.map(|i| title(i, 1, 7.0)).collect::<Vec<_>>()
+            })))
+            .mount(&tmdb)
+            .await;
+        }
+    }
+    own(&server, "movie", "1", true).await;
+    let client = server.admin_client();
+    sync(&server).await;
+
+    let mut lists = vec![];
+    for at in [LIST, POPULAR, TRENDING] {
+        // The short page loses the owned film and reads on to fill its place.
+        for limit in [20, 60] {
+            let body = list_at(&client, at, &format!("type=movie&limit={limit}")).await;
+            lists.push((format!("{at} {limit}"), titles(&body), limit.min(36)));
+        }
+    }
+    for (at, rows) in [
+        ("/api/v1/admin/discover", "sections"),
+        ("/api/v1/admin/discover/browse", "rows"),
+    ] {
+        let body: Value = client.get(at).await.json();
+        for row in body[rows].as_array().unwrap() {
+            lists.push((format!("{at} {}", row["section_key"]), titles(row), 20));
+        }
+    }
+    for (at, shown, len) in lists {
+        let once: BTreeSet<&String> = shown.iter().collect();
+        assert_eq!((shown.len(), once.len()), (len, len), "{at}: {shown:?}");
+    }
+}
+
+#[tokio::test]
 async fn keywords_and_studios_are_found_by_name_and_named_by_id() {
     let (server, tmdb) = server_with_tmdb().await;
     for (at, body) in [

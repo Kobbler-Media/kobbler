@@ -137,14 +137,17 @@ async fn rows_can_be_reordered_hidden_and_added() {
 #[tokio::test]
 async fn what_you_have_leaves_the_rows_and_others_take_its_place() {
     let (server, tmdb) = server_with_tmdb().await;
-    Mock::given(path("/discover/movie"))
-        .and(query_param("sort_by", "popularity.desc"))
-        .respond_with(ResponseTemplate::new(200).set_body_json(json!({
-            "total_pages": 3,
-            "results": (0..20).map(|i| json!({ "id": i, "title": format!("M{i}") })).collect::<Vec<_>>()
-        })))
-        .mount(&tmdb)
-        .await;
+    for (page, ids) in [(1, 0..20), (2, 20..30)] {
+        Mock::given(path("/discover/movie"))
+            .and(query_param("sort_by", "popularity.desc"))
+            .and(query_param("page", page.to_string()))
+            .respond_with(ResponseTemplate::new(200).set_body_json(json!({
+                "total_pages": 2,
+                "results": ids.map(|i| json!({ "id": i, "title": format!("M{i}") })).collect::<Vec<_>>()
+            })))
+            .mount(&tmdb)
+            .await;
+    }
     Mock::given(method("GET"))
         .respond_with(ResponseTemplate::new(200).set_body_json(json!({ "results": [] })))
         .with_priority(10)

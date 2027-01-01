@@ -11,7 +11,7 @@ use kobbler_metadata::video_metadata::VideoProviderError;
 use kobbler_metadata::video_metadata::tmdb::TmdbProvider;
 use kobbler_metadata::video_metadata::tmdb::title_lists::{NamedKind, TitleList};
 use kobbler_search::browse_choices::{LANGUAGES, NETWORKS, STUDIOS};
-use kobbler_search::discover_items::{LeaveOut, attach_status};
+use kobbler_search::discover_items::{DiscoverItem, LeaveOut, attach_status, title_key};
 use kobbler_search::genre_art;
 use kobbler_search::list_params::{self, CERTIFICATES, ListParams};
 use kobbler_search::title_lists::{self, Cursor, Filter, GENRES, Releases};
@@ -151,12 +151,15 @@ pub(crate) async fn read(
     limit: usize,
     leave_out: LeaveOut,
 ) -> Result<Releases, VideoProviderError> {
-    let mut items = Vec::with_capacity(limit);
+    let mut items: Vec<DiscoverItem> = Vec::with_capacity(limit);
     let mut next = None;
     for _ in 0..FILL_ROUNDS {
         let room = limit - items.len();
         let mut found = title_lists::list(pool, tmdb, filter, from, room).await?;
         leave_out.apply(pool, &mut found.items).await;
+        found
+            .items
+            .retain(|new| items.iter().all(|held| title_key(held) != title_key(new)));
         items.extend(found.items);
         next = found.next;
         match next {
