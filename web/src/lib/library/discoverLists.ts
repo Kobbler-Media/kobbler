@@ -258,14 +258,14 @@ export function rowParams(s: ListState): ListNarrowing {
 	return Object.fromEntries(said.map(([k, v]) => [API_NAMES[k] ?? k, v]));
 }
 
-export const LIST_TITLES: Record<DiscoverListName, string> = {
-	new: 'New releases',
-	popular: 'Popular',
-	trending: 'Trending',
-	upcoming: 'Upcoming'
+const LIST_TITLES: Record<DiscoverListName, { of: string; alone: string }> = {
+	new: { of: 'New', alone: 'New releases' },
+	popular: { of: 'Popular', alone: '' },
+	trending: { of: 'Trending', alone: 'Trending' },
+	upcoming: { of: 'Upcoming', alone: 'Upcoming' }
 };
 
-const OF_KIND: Record<string, string> = { movie: ' films', tv: ' shows' };
+const OF_KIND: Record<string, string> = { movie: 'movies', tv: 'shows' };
 
 /** What a list is called: by the genre, network or studio it was opened from, when there is one.
  *  Popular is only the order such a list comes in, so its name goes; the others keep theirs. */
@@ -278,10 +278,11 @@ export function listTitle(
 		from.find((x) => String(x.id) === id)?.name;
 	const what = [
 		named(f.networks, s.extras.network) ?? named(f.studios, s.extras.studio),
-		s.genre && s.genre + (OF_KIND[s.filter] ?? '')
+		s.genre && [s.genre, OF_KIND[s.filter]].filter(Boolean).join(' ')
 	].filter(Boolean);
-	if (!what.length) return LIST_TITLES[name];
-	return [...(name === 'popular' ? [] : [LIST_TITLES[name]]), ...what].join(' · ');
+	const { of, alone } = LIST_TITLES[name];
+	if (!what.length) return `${of} ${OF_KIND[s.filter] ?? 'movies and shows'}`;
+	return [alone, ...what].filter(Boolean).join(' · ');
 }
 
 /** What to ask the server for. Titles you have are its own business until someone says otherwise:

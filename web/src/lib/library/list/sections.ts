@@ -1,4 +1,4 @@
-import type { Extra } from './query.js';
+import { unset, type Extra } from './query.js';
 
 export interface FilterSection {
 	title: string;
@@ -17,3 +17,21 @@ export function filterSections(extras: readonly (readonly [string, Extra])[]): F
 	}
 	return sections;
 }
+
+function saidOf(x: Extra, value: string): string {
+	if ('options' in x) return x.options.find((o) => o.id === value)?.label ?? '';
+	if (x.kind !== 'ids') return [x.label, value, x.hint].filter(Boolean).join(' ');
+	const ids = value.split(',');
+	if ('find' in x) return `${ids.length} chosen`;
+	return x.from
+		.filter((o) => ids.includes(o.id))
+		.map((o) => o.label)
+		.join(', ');
+}
+
+/** What a folded section is set to; empty when it narrows nothing. */
+export const said = (fields: FilterSection['fields'], values: Record<string, string>): string =>
+	fields
+		.filter(([key, x]) => values[key] && values[key] !== unset(x))
+		.map(([key, x]) => saidOf(x, values[key]))
+		.join(', ');

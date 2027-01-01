@@ -138,17 +138,21 @@ describe('genres that only films or only shows have', () => {
 });
 
 it.each([
-	['popular', '', 'Popular'],
+	['popular', '', 'Popular movies and shows'],
+	['popular', 'filter=movie', 'Popular movies'],
 	['popular', 'genre=Comedy', 'Comedy'],
-	['popular', 'genre=Comedy&filter=movie', 'Comedy films'],
+	['popular', 'genre=Comedy&filter=movie', 'Comedy movies'],
 	['popular', 'genre=Comedy&filter=tv', 'Comedy shows'],
 	['popular', 'filter=tv&network=49', 'HBO'],
 	['popular', 'filter=movie&studio=41077', 'A24'],
 	['popular', 'filter=tv&network=49&genre=Drama', 'HBO · Drama shows'],
-	['popular', 'filter=tv', 'Popular'],
-	['popular', 'filter=tv&network=1', 'Popular'],
-	['trending', '', 'Trending'],
-	['new', 'genre=Horror', 'New releases · Horror']
+	['popular', 'filter=tv', 'Popular shows'],
+	['popular', 'filter=tv&network=1', 'Popular shows'],
+	['trending', '', 'Trending movies and shows'],
+	['upcoming', 'filter=movie', 'Upcoming movies'],
+	['new', '', 'New movies and shows'],
+	['new', 'genre=Horror', 'New releases · Horror'],
+	['new', 'genre=Horror&filter=movie', 'New releases · Horror movies']
 ] as const)('%s with "%s" is called %s', (name, qs, want) => {
 	const { spec } = discoverList(name, filters, both);
 	expect(listTitle(name, readState(new URLSearchParams(qs), spec), filters)).toBe(want);

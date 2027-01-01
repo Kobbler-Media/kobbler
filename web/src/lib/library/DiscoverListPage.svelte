@@ -2,7 +2,7 @@
 	import type { DiscoverListName } from '#lib/api/discover.js';
 	import { auth } from '#lib/state/auth.svelte.js';
 	import AddHomeRow from './AddHomeRow.svelte';
-	import { LIST_TITLES, rowParams, type ListedTitle } from './discoverLists.js';
+	import { rowParams, type ListedTitle } from './discoverLists.js';
 	import LibraryPage from './list/LibraryPage.svelte';
 	import type { ListData, Section } from './list/section.js';
 
@@ -19,7 +19,6 @@
 
 	let adding = $state(false);
 	const view = $derived(data.list.state);
-	const kind = $derived(data.section.spec.filters.find((f) => f.id === view.filter)?.label ?? '');
 </script>
 
 <LibraryPage
@@ -37,9 +36,7 @@
 {#if adding}
 	<AddHomeRow
 		row={{ list: name, params: rowParams(view) }}
-		suggested={[LIST_TITLES[name], view.genre, view.filter === 'all' ? '' : kind]
-			.filter(Boolean)
-			.join(' ')}
+		suggested={data.title}
 		onclose={() => (adding = false)}
 	/>
 {/if}

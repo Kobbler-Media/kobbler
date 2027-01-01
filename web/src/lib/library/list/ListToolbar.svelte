@@ -10,7 +10,7 @@
 	import ExtraField from './ExtraField.svelte';
 	import FilterSection from './FilterSection.svelte';
 	import PillChoice from './PillChoice.svelte';
-	import { filterSections } from './sections.js';
+	import { filterSections, said } from './sections.js';
 	import {
 		isFiltered,
 		narrowedBy,
@@ -198,7 +198,8 @@
 
 {#snippet fields(some: typeof extras)}
 	{#each filterSections(some) as section (section.title)}
-		<FilterSection title={section.title}>
+		{const value = $derived(said(section.fields, view.extras))}
+		<FilterSection title={section.title} value={value || 'Any'} on={!!value}>
 			{#each section.fields as [key, extra] (key)}
 				<ExtraField
 					{extra}
@@ -213,7 +214,7 @@
 
 {#snippet everything()}
 	{#if spec.genres && (genres.length || view.genre)}
-		<FilterSection title="Genre">
+		<FilterSection title="Genre" value={view.genre || 'Any'} on={!!view.genre}>
 			{#if genreOptions.length > MANY}
 				<Choice
 					label="Genre"
@@ -233,7 +234,11 @@
 		</FilterSection>
 	{/if}
 	{#if sorts.length > 1 && !view.q}
-		<FilterSection title="Sort by">
+		<FilterSection
+			title="Sort by"
+			value={sorts.find((o) => o.id === keys[0])?.label ?? ''}
+			on={view.sort !== spec.sorts[0].id}
+		>
 			<PillChoice
 				label="Sort"
 				options={sorts}
@@ -252,6 +257,13 @@
 		</FilterSection>
 	{/if}
 	{@render fields(extras)}
+{/snippet}
+
+{#snippet addButton(a: NonNullable<typeof add>)}
+	<button type="button" class="btn btn-quiet add" onclick={a.run}>
+		<Plus size={17} />
+		{a.label}
+	</button>
 {/snippet}
 
 {#snippet filterBox()}
@@ -307,19 +319,18 @@
 		{#if !phone.current && spec.searchable !== false}{@render filterBox()}{/if}
 		{#if adjustable}<button
 				type="button"
-				class={['icon-btn tune', { on: narrowed > 0 }]}
+				class={['more', { on: narrowed > 0 }]}
 				aria-haspopup="dialog"
-				aria-label="Filter and sort{narrowed ? `, ${narrowed} set` : ''}"
 				onclick={() => (sheet = true)}
 			>
-				<SlidersHorizontal size={20} />
-				{#if narrowed}<span class="n">{narrowed}</span>{/if}
+				<SlidersHorizontal size={16} />
+				Filters{narrowed ? ` (${narrowed})` : ''}
 			</button>{/if}
-		{#if add}
+		{#if add && (phone.current || spec.searchable !== false)}
 			<button type="button" class="icon-btn" aria-label={add.label} onclick={add.run}>
 				<Plus size={22} />
 			</button>
-		{/if}
+		{:else if add}{@render addButton(add)}{/if}
 	{:else}
 		{@render controls()}
 		{#if behind.length}
@@ -336,12 +347,7 @@
 		<span class="count" aria-live="polite">{counted}</span>
 		<span class="grow"></span>
 		{#if spec.searchable !== false}{@render filterBox()}{/if}
-		{#if add}
-			<button type="button" class="btn btn-quiet add" onclick={add.run}>
-				<Plus size={17} />
-				{add.label}
-			</button>
-		{/if}
+		{#if add}{@render addButton(add)}{/if}
 	{/if}
 </div>
 
@@ -539,27 +545,11 @@
 		padding: 3px;
 		mask-image: none;
 	}
+	.phone .more {
+		padding: 0 8px;
+		font-weight: 600;
+	}
 	.phone .icon-btn {
 		flex: none;
-	}
-	.tune {
-		position: relative;
-	}
-	.tune.on {
-		color: var(--action);
-	}
-	.n {
-		position: absolute;
-		top: 4px;
-		right: 3px;
-		min-width: 16px;
-		height: 16px;
-		border-radius: 8px;
-		background: var(--action);
-		color: var(--on-action);
-		font-size: 10px;
-		font-weight: 700;
-		line-height: 16px;
-		text-align: center;
 	}
 </style>

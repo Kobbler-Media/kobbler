@@ -22,7 +22,7 @@ for (const path of LISTS) {
 		isMobile
 	}) => {
 		await openList(page, path);
-		const sheet = page.getByRole('button', { name: /^Filter and sort/ });
+		const sheet = page.getByRole('button', { name: /^Filters/ });
 		if (isMobile) await sheet.click();
 		await page.getByRole('button', { name: /^Sort/ }).click();
 		await page.getByRole('option', { name: 'Recently added' }).click();
