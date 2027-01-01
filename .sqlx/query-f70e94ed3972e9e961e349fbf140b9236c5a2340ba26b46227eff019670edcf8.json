@@ -1,0 +1,26 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "\n        DELETE FROM movies\n        WHERE want_status = 'none'\n          AND streamed_at IS NULL\n          AND updated_at < NOW() - INTERVAL '30 minutes'\n          AND NOT EXISTS (SELECT 1 FROM movie_files mf WHERE mf.movie_id = movies.id AND mf.available = true)\n          AND NOT EXISTS (\n              SELECT 1 FROM media_root_files mrf\n              WHERE mrf.entity_id = movies.id AND mrf.entity_type = 'movie' AND mrf.available = true\n          )\n          AND user_edited_at IS NULL\n          AND NOT EXISTS (\n              SELECT 1 FROM watchlist_items w WHERE w.media_type = 'movie' AND w.media_id = movies.id\n          )\n          AND NOT EXISTS (\n              SELECT 1 FROM movie_watch_states ws\n              WHERE ws.movie_id = movies.id AND (ws.watched OR ws.rating IS NOT NULL)\n          )\n        RETURNING id\n        ",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "id",
+        "type_info": "Uuid",
+        "origin": {
+          "Table": {
+            "table": "movies",
+            "name": "id"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Left": []
+    },
+    "nullable": [
+      false
+    ]
+  },
+  "hash": "f70e94ed3972e9e961e349fbf140b9236c5a2340ba26b46227eff019670edcf8"
+}

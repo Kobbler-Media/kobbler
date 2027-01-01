@@ -270,6 +270,91 @@ async fn test_tv_show_kept_while_anything_holds_it() {
 }
 
 #[tokio::test]
+async fn a_movie_without_a_file_is_kept_while_somebody_has_done_something_with_it() {
+    let server = TestServer::start_api_only().await;
+    let user_id = create_user(&server, "viewer@test.com").await;
+
+    for (why, hold, kept) in [
+        (
+            "opened and left alone",
+            "INSERT INTO movie_watch_states (movie_id, user_id) VALUES ($1, $2)",
+            false,
+        ),
+        (
+            "watched",
+            "INSERT INTO movie_watch_states (movie_id, user_id, watched) VALUES ($1, $2, true)",
+            true,
+        ),
+        (
+            "rated",
+            "INSERT INTO movie_watch_states (movie_id, user_id, rating) VALUES ($1, $2, 4)",
+            true,
+        ),
+        (
+            "on a watchlist",
+            "INSERT INTO watchlist_items (media_id, user_id, media_type) VALUES ($1, $2, 'movie')",
+            true,
+        ),
+        (
+            "edited",
+            "UPDATE movies SET user_edited_at = NOW() WHERE id = $1 AND $2::uuid IS NOT NULL",
+            true,
+        ),
+    ] {
+        let id = create_unwanted_movie(&server, why).await;
+        sqlx::query(sqlx::AssertSqlSafe(hold))
+            .bind(id)
+            .bind(user_id)
+            .execute(&server.pool)
+            .await
+            .unwrap();
+
+        let deleted = movies::delete_orphaned_movies(&server.pool).await.unwrap();
+        assert_eq!(!deleted.contains(&id), kept, "{why}");
+    }
+}
+
+#[tokio::test]
+async fn a_show_without_a_file_is_kept_while_somebody_has_done_something_with_it() {
+    let server = TestServer::start_api_only().await;
+    let user_id = create_user(&server, "viewer@test.com").await;
+
+    for (why, hold, kept) in [
+        (
+            "an episode opened and left alone",
+            "INSERT INTO tv_watch_states (episode_id, user_id) SELECT e.id, $2 FROM tv_episodes e JOIN tv_seasons s ON s.id = e.season_id WHERE s.show_id = $1",
+            false,
+        ),
+        (
+            "a watched episode",
+            "INSERT INTO tv_watch_states (episode_id, user_id, watched) SELECT e.id, $2, true FROM tv_episodes e JOIN tv_seasons s ON s.id = e.season_id WHERE s.show_id = $1",
+            true,
+        ),
+        (
+            "a rated episode",
+            "INSERT INTO tv_watch_states (episode_id, user_id, rating) SELECT e.id, $2, 4 FROM tv_episodes e JOIN tv_seasons s ON s.id = e.season_id WHERE s.show_id = $1",
+            true,
+        ),
+        (
+            "a rated show",
+            "INSERT INTO tv_show_ratings (show_id, user_id, rating) VALUES ($1, $2, 4)",
+            true,
+        ),
+    ] {
+        let (show_id, _, _) = create_unwanted_tv_chain(&server, why).await;
+        sqlx::query(sqlx::AssertSqlSafe(hold))
+            .bind(show_id)
+            .bind(user_id)
+            .execute(&server.pool)
+            .await
+            .unwrap();
+
+        let deleted = tv_shows::delete_orphaned(&server.pool).await.unwrap();
+        assert_eq!(!deleted.contains(&show_id), kept, "{why}");
+    }
+}
+
+#[tokio::test]
 async fn a_book_without_a_file_is_kept_while_somebody_has_done_something_with_it() {
     let server = TestServer::start_api_only().await;
     let user_id = create_user(&server, "reader@test.com").await;

@@ -617,8 +617,9 @@ where
 }
 
 /// Delete orphaned movies: no *available* files, not wanted, no *available*
-/// media root file pointing to them, not debrid-streamed, and not recently
-/// updated (grace period for in-progress jobs).
+/// media root file pointing to them, not debrid-streamed, nothing a person did
+/// with them (watched, a rating, a watchlist, an edit), and not recently updated
+/// (grace period for in-progress jobs).
 /// Returns IDs of deleted movies for search index cleanup.
 pub async fn delete_orphaned_movies<'e, E>(exec: E) -> Result<Vec<Uuid>>
 where
@@ -634,6 +635,14 @@ where
           AND NOT EXISTS (
               SELECT 1 FROM media_root_files mrf
               WHERE mrf.entity_id = movies.id AND mrf.entity_type = 'movie' AND mrf.available = true
+          )
+          AND user_edited_at IS NULL
+          AND NOT EXISTS (
+              SELECT 1 FROM watchlist_items w WHERE w.media_type = 'movie' AND w.media_id = movies.id
+          )
+          AND NOT EXISTS (
+              SELECT 1 FROM movie_watch_states ws
+              WHERE ws.movie_id = movies.id AND (ws.watched OR ws.rating IS NOT NULL)
           )
         RETURNING id
         "#,

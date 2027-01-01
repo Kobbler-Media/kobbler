@@ -1024,7 +1024,8 @@ where
 }
 
 /// Delete shows nobody has any use for: no available file for any episode, no
-/// want at any level, on nobody's watchlist and never streamed. Their seasons
+/// want at any level, on nobody's watchlist, never streamed and nothing in them
+/// watched or rated. Their seasons
 /// and episodes go with them. Within a kept show the episodes stay whole — they
 /// are the listing the refresh keeps current, not leftovers.
 ///
@@ -1044,6 +1045,7 @@ where
           AND NOT EXISTS (
               SELECT 1 FROM watchlist_items w WHERE w.media_type = 'show' AND w.media_id = sh.id
           )
+          AND NOT EXISTS (SELECT 1 FROM tv_show_ratings r WHERE r.show_id = sh.id)
           AND NOT EXISTS (
               SELECT 1 FROM tv_seasons s
               WHERE s.show_id = sh.id AND s.auto_want_mode NOT IN ('inherit', 'none')
@@ -1067,6 +1069,10 @@ where
                     OR EXISTS (
                         SELECT 1 FROM debrid_stream_sessions dss
                         WHERE dss.media_id = e.id AND dss.media_type = 'episode'
+                    )
+                    OR EXISTS (
+                        SELECT 1 FROM tv_watch_states ws
+                        WHERE ws.episode_id = e.id AND (ws.watched OR ws.rating IS NOT NULL)
                     )
                 )
           )
