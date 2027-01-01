@@ -4,7 +4,7 @@ use axum::http::StatusCode;
 use axum::response::{IntoResponse, Response};
 use futures::{StreamExt, TryStreamExt, stream};
 use serde::{Deserialize, Serialize};
-use serde_json::{Value, json};
+use serde_json::{Map, Value, json};
 use uuid::Uuid;
 
 use super::discover::{
@@ -12,9 +12,12 @@ use super::discover::{
     sync_episodes,
 };
 use super::discover_watchlist::{enqueue_movie_enrich, ensure_discover_movie};
+use super::library::insert_book;
+use super::library::types::{AuthorInput, BookCreateRequest};
 use kobbler_app::request_auth::AuthUser;
 use kobbler_app::state::AppState;
 use kobbler_core::events::LibraryEvent;
+use kobbler_db::library_status::book_status;
 use kobbler_db::repositories::watchlist;
 use kobbler_metadata::video_metadata::{EpisodeDetails, VideoProviderError};
 
@@ -30,6 +33,17 @@ pub struct AddRequest {
     /// Seasons whose episodes have to exist by the time this answers.
     #[serde(default)]
     seasons: Vec<u32>,
+    #[serde(flatten)]
+    book: BookSpec,
+}
+
+/// What only a book has.
+#[derive(Debug, Deserialize)]
+struct BookSpec {
+    #[serde(default)]
+    authors: Vec<String>,
+    publisher: Option<String>,
+    page_count: Option<i32>,
 }
 
 #[derive(Debug, Serialize)]
@@ -55,7 +69,7 @@ struct AddedEpisode {
 /// POST /api/v1/admin/discover/add
 ///
 /// Gives a title from Discover a place in the library, wanting nothing, so that what needs one
-/// (watched, a rating, a download) can be done to it next. Safe to repeat.
+/// (watched, a rating, a shelf, a download) can be done to it next. Safe to repeat.
 pub async fn add_discover_title(
     State(state): State<AppState>,
     auth: AuthUser,
@@ -67,9 +81,10 @@ pub async fn add_discover_title(
     let added = match body.media_type.as_str() {
         "tv" => add_show(&state, &body.spec, &body.seasons).await,
         "movie" => add_movie(&state, &body.spec).await,
+        "book" => add_book(&state, body.spec, body.book).await,
         other => Err(error(
             StatusCode::BAD_REQUEST,
-            format!("Invalid media_type: {other}. Must be 'tv' or 'movie'."),
+            format!("Invalid media_type: {other}. Must be 'tv', 'movie' or 'book'."),
         )),
     };
     added.map(Json).into_response()
@@ -87,6 +102,58 @@ async fn add_movie(state: &AppState, spec: &DiscoverShowSpec) -> Result<Added, F
     }
     Ok(Added {
         media_type: watchlist::MOVIE,
+        media_id,
+        seasons: vec![],
+    })
+}
+
+async fn add_book(
+    state: &AppState,
+    spec: DiscoverShowSpec,
+    book: BookSpec,
+) -> Result<Added, Failure> {
+    let mut identifiers = match spec.identifiers {
+        Some(Value::Object(map)) => map,
+        _ => Map::new(),
+    };
+    let provider_id = match identifiers.get(&spec.provider).and_then(Value::as_str) {
+        Some(id) => id.to_string(),
+        None => {
+            identifiers.insert(spec.provider.clone(), json!(spec.provider_id));
+            spec.provider_id
+        }
+    };
+    let media_id = match book_status(&state.pool, &spec.provider, &provider_id).await {
+        Some(found) => found.id,
+        None => insert_book(
+            state,
+            &BookCreateRequest {
+                title: spec.title,
+                authors: Some(
+                    book.authors
+                        .into_iter()
+                        .map(|name| AuthorInput {
+                            name,
+                            hardcover_id: None,
+                        })
+                        .collect(),
+                ),
+                description: spec.description,
+                publisher: book.publisher,
+                identifiers: Some(identifiers.into()),
+                genres: spec.genres,
+                page_count: book.page_count,
+                rating: spec.rating,
+                rating_count: spec.rating_count,
+                cover_url: spec.poster_url,
+                ..Default::default()
+            },
+        )
+        .await
+        .map_err(failed)?,
+    };
+    Ok(Added {
+        media_type: "book",
         media_id,
         seasons: vec![],
     })

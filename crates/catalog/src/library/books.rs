@@ -1454,6 +1454,47 @@ pub async fn create_book(
         return (StatusCode::BAD_REQUEST, "title required").into_response();
     }
 
+    let book_id = match insert_book(&state, &payload).await {
+        Ok(id) => id,
+        Err(e) => {
+            tracing::error!(error = %e, "Failed to create book");
+            return (StatusCode::INTERNAL_SERVER_ERROR, "failed to create book").into_response();
+        }
+    };
+
+    if payload.want
+        && let Err(e) = kobbler_db::queue::enqueue(
+            &state.pool,
+            state.nats.publisher(),
+            "book_want",
+            serde_json::json!({ "book_id": book_id }),
+            nats_jobs::JobContext::for_entity("book", book_id, format!("Searching for: {title}")),
+        )
+        .await
+    {
+        tracing::warn!(book_id = %book_id, error = %e, "Failed to enqueue book_want job");
+    }
+
+    // Clean up Kobload watch pattern if this book entered the library (not wanted)
+    if !payload.want {
+        kobbler_acquire::wanted::on_book_acquired(
+            &state.runtime_config,
+            &state.library_events,
+            book_id,
+        )
+        .await;
+    }
+
+    AxumJson(serde_json::json!({ "id": book_id })).into_response()
+}
+
+/// Creates the book with its authors, series, genres and cover. Searches for nothing.
+pub(crate) async fn insert_book(
+    state: &AppState,
+    payload: &BookCreateRequest,
+) -> kobbler_db::repositories::Result<Uuid> {
+    let title = payload.title.trim();
+
     // Get author IDs first (needed for series overlap detection)
     let mut author_ids = Vec::new();
     if let Some(ref author_list) = payload.authors {
@@ -1555,14 +1596,7 @@ pub async fn create_book(
             narrator: payload.narrator.clone(),
             want_format: payload.want_format.clone(),
         };
-        match books::create_discovered_book(&state.pool, input).await {
-            Ok(id) => id,
-            Err(e) => {
-                tracing::error!(error = %e, "Failed to create wanted book");
-                return (StatusCode::INTERNAL_SERVER_ERROR, "failed to create book")
-                    .into_response();
-            }
-        }
+        books::create_discovered_book(&state.pool, input).await?
     } else {
         // Create as library book without files
         let input = books::BookInput {
@@ -1581,14 +1615,7 @@ pub async fn create_book(
             want_format: payload.want_format.clone(),
             is_abridged: payload.is_abridged,
         };
-        match books::upsert_library_book(&state.pool, input).await {
-            Ok(id) => id,
-            Err(e) => {
-                tracing::error!(error = %e, "Failed to create library book");
-                return (StatusCode::INTERNAL_SERVER_ERROR, "failed to create book")
-                    .into_response();
-            }
-        }
+        books::upsert_library_book(&state.pool, input).await?
     };
 
     // Link to series via junction table
@@ -1633,27 +1660,14 @@ pub async fn create_book(
     // Download cover from URL if provided
     if let Some(ref url) = payload.cover_url
         && !url.is_empty()
-        && let Err(e) = crate::library::covers::save_cover_from_url(&state, book_id, url).await
+        && let Err(e) = crate::library::covers::save_cover_from_url(state, book_id, url).await
     {
         tracing::warn!(error = %e, book_id = %book_id, "Failed to download cover from URL");
     }
 
-    if payload.want
-        && let Err(e) = kobbler_db::queue::enqueue(
-            &state.pool,
-            state.nats.publisher(),
-            "book_want",
-            serde_json::json!({ "book_id": book_id }),
-            nats_jobs::JobContext::for_entity("book", book_id, format!("Searching for: {title}")),
-        )
-        .await
-    {
-        tracing::warn!(book_id = %book_id, error = %e, "Failed to enqueue book_want job");
-    }
-
     // Record event
     record_event(
-        &state,
+        state,
         "book.create",
         Some(book_id),
         "ok",
@@ -1667,15 +1681,5 @@ pub async fn create_book(
         .library_events
         .send(LibraryEvent::library_updated(Some(book_id)));
 
-    // Clean up Kobload watch pattern if this book entered the library (not wanted)
-    if !payload.want {
-        kobbler_acquire::wanted::on_book_acquired(
-            &state.runtime_config,
-            &state.library_events,
-            book_id,
-        )
-        .await;
-    }
-
-    AxumJson(serde_json::json!({ "id": book_id })).into_response()
+    Ok(book_id)
 }

@@ -365,8 +365,8 @@ pub async fn list_shelf_items(
                 cover_url: book_cover_url(&row.images, row.id),
                 extracted_cover_url: extracted_cover_url(&row.images, row.id),
                 identifiers: row.identifiers,
-                is_in_library: None, // Only returned when requested via include_not_owned
-                want_status: None,
+                is_in_library: Some(row.is_in_library),
+                want_status: Some(row.want_status),
                 page_count: row.page_count,
                 rating: row.rating,
                 rating_count: row.rating_count,
