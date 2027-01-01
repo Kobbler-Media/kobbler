@@ -69,3 +69,18 @@ it('keeps the same two buttons out on a wide row, and leaves the progress bar al
 	expect(overflow.hidden.map((h) => h.label)).not.toContain('Watchlist');
 	expect(el.querySelector<HTMLElement>('[role=presentation]')!.hidden).toBe(false);
 });
+
+it('keeps two under the lead on a phone, and says where the middle of the lead is', async () => {
+	const el = document.createElement('div');
+	el.style.flexWrap = 'wrap';
+	el.innerHTML =
+		'<a>Stream</a><button>Want</button><button>Watchlist</button><button>Trailer</button>';
+	document.body.append(el);
+	const overflow = new ActionOverflow();
+	stop = overflow.watch(el);
+	el.append(document.createElement('i'));
+	await vi.waitFor(() => expect(overflow.hidden.map((h) => h.label)).toContain('Trailer'));
+	expect(overflow.hidden.map((h) => h.label)).not.toContain('Watchlist');
+	expect(el.style.getPropertyValue('--lead')).toBe('100px');
+	el.remove();
+});

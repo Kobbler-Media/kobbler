@@ -5,10 +5,9 @@ const KEY = Symbol('action overflow');
 const MORE = ':scope > .more';
 /** The round button, before there is one to measure. */
 const MORE_WIDTH = 48;
-/** Beside the lead; past these a row stops being something to read at a glance. */
+/** Beside the lead, or under it on a phone; past these a row stops being something to read at a
+ *  glance. */
 const MOST = 2;
-/** On a phone, as captioned icons under the lead. */
-const MOST_UNDER = 3;
 
 export interface HiddenAction {
 	label: string;
@@ -45,13 +44,14 @@ export class ActionOverflow {
 				el instanceof HTMLElement && el !== more && el.role !== 'presentation'
 		);
 		if (!lead) return;
+		row.style.setProperty('--lead', `${lead.offsetWidth}px`);
 		for (const b of buttons) b.hidden = false;
 		const style = getComputedStyle(row);
 		// The row is only as wide as what it shows, so what holds it says how much room there is.
 		const room = (row.parentElement ?? row).clientWidth;
 		const shown =
 			style.flexWrap === 'wrap'
-				? Math.min(MOST_UNDER, buttons.length)
+				? Math.min(MOST, buttons.length)
 				: howManyFit(
 						{
 							lead: lead.offsetWidth,

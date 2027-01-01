@@ -116,7 +116,8 @@
 		border-radius: 0 var(--pill) var(--pill) 0;
 		border-left: 1px solid color-mix(in srgb, var(--bg) 22%, transparent);
 	}
-	.dots:hover {
+	.dots:hover,
+	.dots[aria-expanded='true'] {
 		background: color-mix(in srgb, var(--bg) 14%, transparent);
 	}
 </style>

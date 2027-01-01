@@ -5,7 +5,6 @@
 	import Eye from '@lucide/svelte/icons/eye';
 	import EyeOff from '@lucide/svelte/icons/eye-off';
 	import Bookmark from '@lucide/svelte/icons/bookmark';
-	import Info from '@lucide/svelte/icons/info';
 	import ListVideo from '@lucide/svelte/icons/list-video';
 	import { longpress, Menu } from '@koblibs/ui';
 	import Art from '#lib/ui/Art.svelte';
@@ -91,15 +90,17 @@
 		<span class="still">{@render still()}</span>
 	{/if}
 
-	{#if e.description || !e.details}
+	{#if e.details}
+		<a class="text" href={e.details}>{@render words()}</a>
+	{:else if e.description}
 		<button class="text" aria-expanded={open} onclick={() => (open = !open)}>
 			{@render words()}
 		</button>
 	{:else}
-		<a class="text" href={e.details}>{@render words()}</a>
+		<span class="text">{@render words()}</span>
 	{/if}
 
-	{#if onwatched || wantable || streams || e.details}
+	{#if onwatched || wantable || streams}
 		<div class="end">
 			<button
 				class="icon-btn"
@@ -127,9 +128,6 @@
 						{#if e.watched}<EyeOff size={18} />{:else}<Eye size={18} />{/if}
 						{e.watched ? 'Mark as unwatched' : 'Mark as watched'}
 					</button>
-				{/if}
-				{#if e.details}
-					<a role="menuitem" href={e.details}><Info size={18} /> About this {e.noun}</a>
 				{/if}
 			</Menu>
 		</div>
@@ -301,6 +299,10 @@
 	}
 	.end > .icon-btn {
 		color: var(--text-lo);
+	}
+	.end > .icon-btn[aria-expanded='true'] {
+		background: var(--elev2);
+		color: var(--text-hi);
 	}
 	@media (hover: none) {
 		.play {

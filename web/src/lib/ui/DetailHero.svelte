@@ -275,7 +275,7 @@
 		flex: none;
 	}
 	.actions > :global([hidden]) {
-		display: none;
+		display: none !important;
 	}
 	.actions :global(.btn) {
 		white-space: nowrap;
@@ -337,8 +337,8 @@
 	.actions > .progress {
 		position: absolute;
 		top: calc(100% + 12px);
-		left: 50%;
-		width: 180px;
+		left: calc(var(--lead) / 2);
+		width: min(180px, var(--lead) - 32px);
 		translate: -50%;
 		height: 4px;
 		border-radius: 2px;
@@ -464,6 +464,12 @@
 			border-color: transparent;
 			background: transparent;
 			color: var(--text-md);
+		}
+		.actions :global(.icon-btn.ringed[aria-expanded='true']) {
+			min-width: 72px;
+			border-radius: var(--r3);
+			background: color-mix(in srgb, var(--text-hi) 14%, transparent);
+			color: var(--text-hi);
 		}
 		.actions > :global(*) :global(svg),
 		.actions > :global(.btn) :global(svg) {

@@ -501,3 +501,16 @@ for (const width of [390, 1440]) {
 		});
 	});
 }
+
+test.describe('on a phone', () => {
+	test.use({ viewport: { width: 390, height: 620 }, isMobile: true });
+
+	test('a menu with no room under its button stays on the screen', async ({ page }) => {
+		await fakeServer(page);
+		await page.goto('/movies/m2');
+		await button(page, 'More actions').click();
+		const menu = await box(page.getByRole('menu'));
+		expect(menu.top).toBeGreaterThanOrEqual(0);
+		expect(menu.bottom).toBeLessThanOrEqual(620);
+	});
+});

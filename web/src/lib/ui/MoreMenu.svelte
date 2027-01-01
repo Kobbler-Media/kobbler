@@ -50,6 +50,10 @@
 	.icon {
 		display: grid;
 	}
+	.icon-btn[aria-expanded='true'] {
+		background: color-mix(in srgb, var(--text-hi) 18%, transparent);
+		color: var(--text-hi);
+	}
 	@media (min-width: 701px) {
 		.icon-btn {
 			width: 48px;
