@@ -1,8 +1,8 @@
 <script lang="ts">
-	import type { DiscoverListName } from '#lib/api/discover.js';
+	import type { DiscoverListName, ListNarrowing } from '#lib/api/discover.js';
 	import { auth } from '#lib/state/auth.svelte.js';
 	import AddHomeRow from './AddHomeRow.svelte';
-	import { rowParams, type ListedTitle } from './discoverLists.js';
+	import type { ListedTitle } from './discoverLists.js';
 	import LibraryPage from './list/LibraryPage.svelte';
 	import type { ListData, Section } from './list/section.js';
 
@@ -14,11 +14,15 @@
 		name: DiscoverListName;
 		/** What to say when the whole list is empty. */
 		nothing: string;
-		data: { section: Section<ListedTitle>; list: ListData<ListedTitle>; title: string };
+		data: {
+			section: Section<ListedTitle>;
+			list: ListData<ListedTitle>;
+			params: ListNarrowing;
+			title: string;
+		};
 	} = $props();
 
 	let adding = $state(false);
-	const view = $derived(data.list.state);
 </script>
 
 <LibraryPage
@@ -35,7 +39,7 @@
 
 {#if adding}
 	<AddHomeRow
-		row={{ list: name, params: rowParams(view) }}
+		row={{ list: name, params: data.params }}
 		suggested={data.title}
 		onclose={() => (adding = false)}
 	/>

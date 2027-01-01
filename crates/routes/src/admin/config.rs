@@ -99,6 +99,20 @@ pub async fn update_config(
                 }
             }
 
+            if (&config.discover_language, &config.discover_region)
+                != (&old_config.discover_language, &old_config.discover_region)
+                && let Err(e) = kobbler_db::queue::enqueue(
+                    &state.pool,
+                    state.nats.publisher(),
+                    "discover_sync",
+                    serde_json::json!({}),
+                    kobbler_db::queue::JobContext::new("Refreshing the rows of Home"),
+                )
+                .await
+            {
+                error!(error = %e, "Failed to enqueue discover sync");
+            }
+
             if config.disabled_sections != old_config.disabled_sections {
                 let _ = state
                     .library_events

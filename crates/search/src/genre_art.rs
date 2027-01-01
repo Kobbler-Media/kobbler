@@ -11,7 +11,7 @@ use sqlx::PgPool;
 use time::{Duration, OffsetDateTime};
 
 use crate::discover_items::DiscoverItem;
-use crate::list_params::ListParams;
+use crate::list_params::{ListParams, Usual};
 use crate::title_lists::{self, Cursor, GENRES, Genre};
 
 const PROVIDER: &str = "genre_art";
@@ -33,12 +33,12 @@ pub async fn sources(pool: &PgPool) -> BTreeMap<String, String> {
 }
 
 /// Finds a picture for the genres without one. Returns what went wrong.
-pub async fn refresh(pool: &PgPool, tmdb: &TmdbProvider, region: &str) -> Vec<String> {
+pub async fn refresh(pool: &PgPool, tmdb: &TmdbProvider, usual: &Usual) -> Vec<String> {
     let held = sources(pool).await;
     let mut taken: HashSet<String> = held.values().cloned().collect();
     let mut errors = vec![];
     for genre in GENRES.iter().filter(|g| !held.contains_key(g.name)) {
-        match popular(pool, tmdb, region, genre).await {
+        match popular(pool, tmdb, usual, genre).await {
             Ok(titles) => {
                 let Some(src) = picture(genre, &titles, &taken) else {
                     continue;
@@ -60,14 +60,14 @@ pub async fn refresh(pool: &PgPool, tmdb: &TmdbProvider, region: &str) -> Vec<St
 async fn popular(
     pool: &PgPool,
     tmdb: &TmdbProvider,
-    region: &str,
+    usual: &Usual,
     genre: &Genre,
 ) -> Result<Vec<DiscoverItem>, String> {
     let params = ListParams {
         genre: Some(genre.name.into()),
         ..Default::default()
     };
-    let filter = params.filter(TitleList::Popular, region.into(), SectionSet::ALL)?;
+    let filter = params.filter(TitleList::Popular, usual, SectionSet::ALL)?;
     title_lists::list(pool, tmdb, &filter, Cursor::START, TITLES_READ)
         .await
         .map(|found| found.items)

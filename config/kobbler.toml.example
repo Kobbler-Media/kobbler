@@ -302,6 +302,8 @@ livetv_transcode_height = 720
 preferred_audio_language = "english"
 preferred_subtitle_language = "english"
 discover_region = "US"
+# Original language of the titles in the discover rows and lists: two letters, or "any".
+discover_language = "en"
 discover_streaming_services = []
 # Leave titles there is a file of out of the discover rows and lists.
 discover_hide_owned = true

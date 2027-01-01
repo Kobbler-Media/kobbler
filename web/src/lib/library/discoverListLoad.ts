@@ -1,7 +1,7 @@
 import { findStudios, getDiscoverListFilters, type DiscoverListName } from '#lib/api/discover.js';
 import { must } from '#lib/api/load.js';
 import { auth } from '#lib/state/auth.svelte.js';
-import { discoverList, listTitle } from './discoverLists.js';
+import { discoverList, listTitle, rowParams } from './discoverLists.js';
 import { loadList } from './list/section.js';
 
 export const loadDiscoverList =
@@ -14,5 +14,5 @@ export const loadDiscoverList =
 		const listed = !studio || filters.studios.some((s) => String(s.id) === studio);
 		const studios = listed ? filters.studios : await findStudios({ ids: studio }).catch(() => []);
 		const title = listTitle(name, list.state, { ...filters, studios });
-		return { section, list, title, barTitle: title };
+		return { section, list, params: rowParams(list.state, filters), title, barTitle: title };
 	};

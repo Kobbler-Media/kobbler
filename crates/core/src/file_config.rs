@@ -211,6 +211,8 @@ pub struct FileConfig {
     // Discover preferences
     #[serde(default = "default_discover_region")]
     pub discover_region: String,
+    #[serde(default = "default_discover_language")]
+    pub discover_language: String,
     #[serde(default)]
     pub discover_streaming_services: Vec<DiscoverStreamingService>,
     #[serde(default = "default_true")]
@@ -305,6 +307,9 @@ fn default_semantic_search_ratio() -> f64 {
 fn default_discover_region() -> String {
     "US".to_string()
 }
+fn default_discover_language() -> String {
+    "en".to_string()
+}
 fn default_livetv_buffer_policy() -> String {
     "tune_in".to_string()
 }
@@ -398,6 +403,7 @@ impl Default for FileConfig {
             livetv_deinterlace_web: true,
             livetv_transcode_height: default_livetv_transcode_height(),
             discover_region: default_discover_region(),
+            discover_language: default_discover_language(),
             discover_streaming_services: vec![],
             discover_hide_owned: true,
             cast_receiver_app_id: None,
@@ -635,6 +641,7 @@ impl FileConfig {
 
                     // Discover
                     doc["discover_region"] = toml_edit::value(&self.discover_region);
+                    doc["discover_language"] = toml_edit::value(&self.discover_language);
                     let mut services_arr = toml_edit::Array::new();
                     for svc in &self.discover_streaming_services {
                         let mut tbl = toml_edit::InlineTable::new();
@@ -1156,6 +1163,13 @@ impl FileConfig {
         );
         output.push_str("# Region code for streaming service discover (e.g. US, GB, AU)\n");
         output.push_str(&format!("discover_region = {:?}\n", self.discover_region));
+        output.push_str(
+            "# Original language of the titles in the discover rows and lists (e.g. en, ja, any)\n",
+        );
+        output.push_str(&format!(
+            "discover_language = {:?}\n",
+            self.discover_language
+        ));
         output.push_str("# Leave titles there is a file of out of the discover rows and lists\n");
         output.push_str(&format!(
             "discover_hide_owned = {}\n",
@@ -1423,6 +1437,7 @@ impl FileConfig {
             preferred_subtitle_language: self.preferred_subtitle_language.clone(),
             mkv_cue_trim_enabled: self.mkv_cue_trim_enabled,
             discover_region: self.discover_region.clone(),
+            discover_language: self.discover_language.clone(),
             discover_streaming_services: self.discover_streaming_services.clone(),
             discover_hide_owned: self.discover_hide_owned,
             cast_receiver_app_id: self.cast_receiver_app_id.clone(),
@@ -1490,6 +1505,7 @@ impl FileConfig {
             preferred_subtitle_language: config.preferred_subtitle_language.clone(),
             mkv_cue_trim_enabled: config.mkv_cue_trim_enabled,
             discover_region: config.discover_region.clone(),
+            discover_language: config.discover_language.clone(),
             discover_streaming_services: config.discover_streaming_services.clone(),
             discover_hide_owned: config.discover_hide_owned,
             cast_receiver_app_id: config.cast_receiver_app_id.clone(),

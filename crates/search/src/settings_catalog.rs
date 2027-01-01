@@ -213,6 +213,27 @@ mod tests {
     }
 
     #[test]
+    fn the_discover_language_offers_what_lists_do() {
+        let raw: serde_json::Value = serde_json::from_str(RAW).unwrap();
+        let field = raw["groups"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .flat_map(|g| g["sections"].as_array().unwrap())
+            .flat_map(|s| s["fields"].as_array().into_iter().flatten())
+            .find(|f| f["key"] == "discover_language")
+            .unwrap();
+        let offered: Vec<_> = field["options"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .map(|o| (o["value"].as_str().unwrap(), o["label"].as_str().unwrap()))
+            .collect();
+        let any = (kobbler_core::runtime_config::ANY_LANGUAGE, "Any language");
+        assert_eq!(offered, [crate::browse_choices::LANGUAGES, &[any]].concat());
+    }
+
+    #[test]
     fn fallback_hides_admin_settings_from_members() {
         assert!(
             fallback_search("transcode", true, SectionSet::ALL, 50)

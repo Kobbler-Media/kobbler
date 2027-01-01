@@ -11,6 +11,7 @@ const filters = {
 	networks: [{ id: 49, name: 'HBO' }],
 	studios: [{ id: 41077, name: 'A24' }],
 	languages: [],
+	default_language: 'en',
 	certificates: [],
 	hides_owned: true
 };

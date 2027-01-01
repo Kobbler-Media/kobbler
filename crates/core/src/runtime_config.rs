@@ -12,6 +12,14 @@ use std::str::FromStr;
 use std::sync::Arc;
 use tokio::sync::RwLock;
 
+/// What `discover_language` and a list's own `language` say for titles in every language.
+pub const ANY_LANGUAGE: &str = "any";
+
+/// Two letters, as TMDB names languages.
+pub fn is_language_code(s: &str) -> bool {
+    s.len() == 2 && s.bytes().all(|b| b.is_ascii_lowercase())
+}
+
 /// A streaming service for discover recommendations.
 #[derive(Debug, Clone, Serialize, Deserialize, Default)]
 pub struct DiscoverStreamingService {
@@ -204,6 +212,8 @@ pub struct RuntimeConfig {
     pub mkv_cue_trim_enabled: bool,
     /// ISO region code for streaming service discover (e.g. US, GB, AU)
     pub discover_region: String,
+    /// Original language of the titles in the discover rows and lists: two letters, or `ANY_LANGUAGE`
+    pub discover_language: String,
     /// Streaming services to include in discover recommendations
     pub discover_streaming_services: Vec<DiscoverStreamingService>,
     /// Leave titles there is a file of out of the discover rows and lists
@@ -289,6 +299,7 @@ impl Default for RuntimeConfig {
             preferred_subtitle_language: "english".to_string(),
             mkv_cue_trim_enabled: true,
             discover_region: "US".to_string(),
+            discover_language: "en".to_string(),
             discover_streaming_services: vec![],
             discover_hide_owned: true,
             cast_receiver_app_id: None,
@@ -376,6 +387,7 @@ pub struct RuntimeConfigUpdate {
     pub preferred_subtitle_language: Option<String>,
     pub mkv_cue_trim_enabled: Option<bool>,
     pub discover_region: Option<String>,
+    pub discover_language: Option<String>,
     pub discover_streaming_services: Option<Vec<DiscoverStreamingService>>,
     pub discover_hide_owned: Option<bool>,
     pub cast_receiver_app_id: Option<String>,
@@ -644,6 +656,14 @@ impl RuntimeConfigManager {
             return Err(RuntimeConfigError::Validation(
                 "max_page_size must be > 0".to_string(),
             ));
+        }
+        if let Some(ref v) = updates.discover_language
+            && v != ANY_LANGUAGE
+            && !is_language_code(v)
+        {
+            return Err(RuntimeConfigError::Validation(format!(
+                "discover_language must be a two-letter code or '{ANY_LANGUAGE}'"
+            )));
         }
         if let Some(v) = updates.media_root_scan_interval_seconds
             && !(60..=86400).contains(&v)
@@ -940,6 +960,9 @@ impl RuntimeConfigManager {
         }
         if let Some(v) = updates.discover_region {
             config.discover_region = if v.is_empty() { "US".to_string() } else { v };
+        }
+        if let Some(v) = updates.discover_language {
+            config.discover_language = v;
         }
         if let Some(v) = updates.discover_streaming_services {
             config.discover_streaming_services = v;

@@ -17,7 +17,11 @@ const filters = {
 	services,
 	networks: [{ id: 49, name: 'HBO' }],
 	studios: [{ id: 41077, name: 'A24' }],
-	languages: [{ id: 'ko', name: 'Korean' }],
+	languages: [
+		{ id: 'en', name: 'English' },
+		{ id: 'ko', name: 'Korean' }
+	],
+	default_language: 'en',
 	certificates: ['PG', 'R'],
 	hides_owned: true
 };
@@ -108,6 +112,25 @@ it.each([
 		expect(narrowed(readState(new URLSearchParams(qs), spec), f).owned).toBe(want);
 });
 
+it.each([
+	['en', '', undefined, 'English'],
+	['en', 'language=any', 'any', 'Any language'],
+	['en', 'language=ko', 'ko', 'Korean'],
+	['ko', '', undefined, 'Korean'],
+	['ko', 'language=en', 'en', 'English'],
+	['any', '', undefined, 'Any language'],
+	['any', 'language=en', 'en', 'English']
+])('with %s as the usual language, "%s" asks for %s', (default_language, qs, want, says) => {
+	const f = { ...filters, default_language };
+	for (const spec of [browseSpec(f, both), discoverList('trending', f, both).spec]) {
+		const s = readState(new URLSearchParams(qs), spec);
+		expect(narrowed(s, f).language).toBe(want);
+		const { language } = spec.extras!;
+		const offered = 'options' in language ? language.options : [];
+		expect(offered.find((o) => o.id === s.extras.language)?.label).toBe(says);
+	}
+});
+
 describe('genres that only films or only shows have', () => {
 	const f = {
 		...filters,
@@ -193,7 +216,7 @@ it('a card says when it came out and how it is rated, and marks what you have', 
 it('a Home row keeps what the list is narrowed by, not whether titles you have are hidden', () => {
 	const { spec } = discoverList('popular', filters, both);
 	const s = readState(new URLSearchParams('filter=movie&studio=41077&owned=show'), spec);
-	expect(rowParams(s)).toEqual({ type: 'movie', sort: 'popular', studio: '41077' });
+	expect(rowParams(s, filters)).toEqual({ type: 'movie', sort: 'popular', studio: '41077' });
 });
 
 it('the Discover page takes one set of filters and leaves each row its own order', () => {
@@ -201,7 +224,7 @@ it('the Discover page takes one set of filters and leaves each row its own order
 		new URLSearchParams('filter=movie&genre=Horror&score=7&service=8&sort=rating&days=30'),
 		browseSpec(filters, both)
 	);
-	expect(rowParams(s)).toEqual({
+	expect(rowParams(s, filters)).toEqual({
 		type: 'movie',
 		genre: 'Horror',
 		min_score: '7',

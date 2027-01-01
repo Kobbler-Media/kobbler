@@ -261,6 +261,104 @@
 					],
 					"fields": [
 						{
+							"key": "discover_language",
+							"label": "Language",
+							"help": "Discover and the rows on Home show titles originally in this language. The Language filter on a list can still ask for others.",
+							"kind": "select",
+							"options": [
+								{
+									"value": "en",
+									"label": "English"
+								},
+								{
+									"value": "ar",
+									"label": "Arabic"
+								},
+								{
+									"value": "zh",
+									"label": "Chinese"
+								},
+								{
+									"value": "da",
+									"label": "Danish"
+								},
+								{
+									"value": "nl",
+									"label": "Dutch"
+								},
+								{
+									"value": "fr",
+									"label": "French"
+								},
+								{
+									"value": "de",
+									"label": "German"
+								},
+								{
+									"value": "hi",
+									"label": "Hindi"
+								},
+								{
+									"value": "it",
+									"label": "Italian"
+								},
+								{
+									"value": "ja",
+									"label": "Japanese"
+								},
+								{
+									"value": "ko",
+									"label": "Korean"
+								},
+								{
+									"value": "no",
+									"label": "Norwegian"
+								},
+								{
+									"value": "pl",
+									"label": "Polish"
+								},
+								{
+									"value": "pt",
+									"label": "Portuguese"
+								},
+								{
+									"value": "es",
+									"label": "Spanish"
+								},
+								{
+									"value": "sv",
+									"label": "Swedish"
+								},
+								{
+									"value": "ta",
+									"label": "Tamil"
+								},
+								{
+									"value": "te",
+									"label": "Telugu"
+								},
+								{
+									"value": "th",
+									"label": "Thai"
+								},
+								{
+									"value": "tr",
+									"label": "Turkish"
+								},
+								{
+									"value": "any",
+									"label": "Any language"
+								}
+							],
+							"aliases": [
+								"foreign",
+								"anime",
+								"original language",
+								"english"
+							]
+						},
+						{
 							"key": "discover_hide_owned",
 							"label": "Hide titles you have",
 							"help": "Leaves films and shows with a file on disk out of the discover rows. Wanted titles are always left out. Lists can still show both.",

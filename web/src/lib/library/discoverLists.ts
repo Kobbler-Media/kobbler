@@ -201,12 +201,19 @@ const BETWEEN: Record<string, Extra> = {
 	to: { label: 'Until', section: WHEN, kind: 'date' }
 };
 
+/** What the server does unasked comes first, as that is what a list opens on. */
+function languages(f: DiscoverListFilters): Option[] {
+	const all = orAny('Any language', options(f.languages));
+	const usual = all.filter((o) => o.id === f.default_language);
+	return [...usual, ...all.filter((o) => !usual.includes(o))];
+}
+
 /** What every list can be narrowed by. */
 const anyList = (f: DiscoverListFilters): Record<string, Extra> => ({
 	language: {
 		label: 'Language',
 		section: DETAILS,
-		options: orAny('Any language', options(f.languages))
+		options: languages(f)
 	},
 	...BETWEEN,
 	owned: { label: 'Titles you have', options: f.hides_owned ? OWNED : OWNED.toReversed() }
@@ -251,8 +258,11 @@ const API_NAMES = Object.fromEntries(Object.entries(URL_NAMES).map(([api, url]) 
 const UNSAID = new Set(['', 'any', 'week', OWN_ORDER.id]);
 
 /** What a Home row keeps of a list. Whether titles you have are hidden is one setting for all. */
-export function rowParams(s: ListState): ListNarrowing {
-	const { owned: _, ...extras } = s.extras;
+export function rowParams(
+	s: ListState,
+	f: Pick<DiscoverListFilters, 'default_language'>
+): ListNarrowing {
+	const { owned: _, language, ...extras } = s.extras;
 	const dated = extras.from || extras.to;
 	const said = Object.entries({
 		filter: s.filter === 'all' ? '' : s.filter,
@@ -261,7 +271,10 @@ export function rowParams(s: ListState): ListNarrowing {
 		...extras,
 		days: dated ? '' : (extras.days ?? '')
 	}).filter(([, v]) => !UNSAID.has(v));
-	return Object.fromEntries(said.map(([k, v]) => [API_NAMES[k] ?? k, v]));
+	return {
+		...Object.fromEntries(said.map(([k, v]) => [API_NAMES[k] ?? k, v])),
+		...(language && language !== f.default_language && { language })
+	};
 }
 
 const LIST_TITLES: Record<DiscoverListName, { of: string; alone: string }> = {
@@ -295,15 +308,15 @@ export function listTitle(
  *  "show" would also bring back the wanted ones it leaves out. */
 export function narrowed(
 	s: ListState,
-	f: Pick<DiscoverListFilters, 'hides_owned'>
+	f: Pick<DiscoverListFilters, 'hides_owned' | 'default_language'>
 ): DiscoverListParams {
 	const usual = f.hides_owned ? 'hide' : 'show';
-	return { ...rowParams(s), owned: s.extras.owned === usual ? undefined : s.extras.owned };
+	return { ...rowParams(s, f), owned: s.extras.owned === usual ? undefined : s.extras.owned };
 }
 
 export function listParams(
 	s: ListState,
-	f: Pick<DiscoverListFilters, 'hides_owned'>,
+	f: Pick<DiscoverListFilters, 'hides_owned' | 'default_language'>,
 	page: PageRequest
 ): DiscoverListParams {
 	return { ...narrowed(s, f), cursor: page.cursor, limit: page.limit };

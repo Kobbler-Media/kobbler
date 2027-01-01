@@ -255,6 +255,7 @@ pub async fn row(
     pool: &PgPool,
     tmdb: &TmdbProvider,
     region: &str,
+    language: Option<String>,
 ) -> Result<Vec<DiscoverItem>, VideoProviderError> {
     let until = OffsetDateTime::now_utc().date();
     let query = |min_votes| TitleQuery {
@@ -266,7 +267,10 @@ pub async fn row(
         min_votes,
         min_score: None,
         genre_id: None,
-        narrow: Narrow::default(),
+        narrow: Narrow {
+            language: language.clone(),
+            ..Default::default()
+        },
     };
     let source = Source { pool, tmdb };
     let (movies, shows) = ([query(ROW_MOVIE_VOTES)], [query(ROW_TV_VOTES)]);

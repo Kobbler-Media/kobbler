@@ -7,6 +7,7 @@ use kobbler_search::discover_items::{
 };
 use kobbler_search::genre_art;
 use kobbler_search::home_rows::{self, CUSTOM_PREFIX, SERVICE_PREFIX};
+use kobbler_search::list_params::Usual;
 use kobbler_search::title_lists::{self, Cursor};
 use serde_json::{Value, json};
 use sqlx::PgPool;
@@ -89,18 +90,18 @@ impl DiscoverSyncHandler {
         &self,
         tmdb: &TmdbProvider,
         row: &home_rows::Row,
-        region: &str,
+        usual: &Usual,
     ) -> Result<Vec<DiscoverItem>, String> {
         if row.id == title_lists::NEW_RELEASES {
-            return title_lists::row(&self.pool, tmdb, region)
+            let language = usual.language(None)?;
+            return title_lists::row(&self.pool, tmdb, &usual.region, language)
                 .await
                 .map_err(|e| e.to_string());
         }
-        let filter = row.see_all.params.filter(
-            row.see_all.title_list(),
-            region.to_string(),
-            SectionSet::ALL,
-        )?;
+        let filter = row
+            .see_all
+            .params
+            .filter(row.see_all.title_list(), usual, SectionSet::ALL)?;
         title_lists::list(
             &self.pool,
             tmdb,
@@ -154,7 +155,8 @@ impl DiscoverSyncHandler {
         let expires = OffsetDateTime::now_utc() + time::Duration::seconds(CACHE_TTL_SECS);
 
         let rt_config = self.config.get().await;
-        let region = &rt_config.discover_region;
+        let usual = Usual::from(&rt_config);
+        let region = &usual.region;
         let services = &rt_config.discover_streaming_services;
 
         // Rows that are no longer wanted go before new ones are written.
@@ -174,7 +176,7 @@ impl DiscoverSyncHandler {
             }
         };
         for (i, row) in rows.into_iter().filter(|r| !r.hidden).enumerate() {
-            let items = match self.row_items(&tmdb, &row, region).await {
+            let items = match self.row_items(&tmdb, &row, &usual).await {
                 Ok(items) => items,
                 Err(e) => {
                     errors.push(format!("TMDB {}: {e}", row.id));
@@ -269,7 +271,7 @@ impl DiscoverSyncHandler {
             }
         }
 
-        errors.extend(genre_art::refresh(&self.pool, &tmdb, region).await);
+        errors.extend(genre_art::refresh(&self.pool, &tmdb, &usual).await);
 
         let (related, related_errors) =
             kobbler_search::for_you::refresh_related(&self.pool, &tmdb).await;

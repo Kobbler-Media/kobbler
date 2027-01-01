@@ -10,7 +10,7 @@ use sqlx::PgPool;
 use std::collections::HashSet;
 use uuid::Uuid;
 
-use crate::list_params::{ListParams, list_named};
+use crate::list_params::{ListParams, Usual, list_named};
 use crate::title_lists::NEW_RELEASES;
 
 pub const CUSTOM_PREFIX: &str = "custom_";
@@ -200,7 +200,7 @@ pub fn arrange(
             let list = row.list.unwrap_or_default();
             let named = list_named(&list).ok_or(format!("Unknown list: {list}"))?;
             let params = row.params.unwrap_or_default();
-            params.filter(named, String::new(), SectionSet::ALL)?;
+            params.filter(named, &Usual::default(), SectionSet::ALL)?;
             HomeRow {
                 id: row
                     .id

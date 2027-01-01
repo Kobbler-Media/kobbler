@@ -59,7 +59,8 @@ async fn rows_can_be_reordered_hidden_and_added() {
     Mock::given(method("GET"))
         .respond_with(ResponseTemplate::new(200).set_body_json(json!({
             "total_pages": 1,
-            "results": [{ "id": 5, "title": "Any", "name": "Any", "release_date": "2020-01-01" }]
+            "results": [{ "id": 5, "title": "Any", "name": "Any", "release_date": "2020-01-01",
+                          "original_language": "en" }]
         })))
         .with_priority(10)
         .mount(&tmdb)

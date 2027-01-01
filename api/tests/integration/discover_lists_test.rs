@@ -16,6 +16,7 @@ use wiremock::{Mock, MockServer, ResponseTemplate};
 const LIST: &str = "/api/v1/admin/discover/new";
 const POPULAR: &str = "/api/v1/admin/discover/popular";
 const TRENDING: &str = "/api/v1/admin/discover/trending";
+const UPCOMING: &str = "/api/v1/admin/discover/upcoming";
 
 fn day(days_ago: i64) -> String {
     (OffsetDateTime::now_utc().date() - Duration::days(days_ago)).to_string()
@@ -23,12 +24,12 @@ fn day(days_ago: i64) -> String {
 
 fn movie(id: i64, days_ago: i64, score: f64) -> Value {
     json!({ "id": id, "title": format!("Movie {id}"), "release_date": day(days_ago),
-            "vote_average": score, "vote_count": 100 })
+            "original_language": "en", "vote_average": score, "vote_count": 100 })
 }
 
 fn show(id: i64, days_ago: i64, score: f64) -> Value {
     json!({ "id": id, "name": format!("Show {id}"), "first_air_date": day(days_ago),
-            "vote_average": score, "vote_count": 100 })
+            "original_language": "en", "vote_average": score, "vote_count": 100 })
 }
 
 async fn mount(tmdb: &MockServer, media: &str, page: u32, total_pages: u32, results: Vec<Value>) {
@@ -441,8 +442,8 @@ async fn popular_opens_on_what_its_row_shows_and_narrows_from_there() {
     for (_, q) in asked(&tmdb).await {
         assert_eq!(q["sort_by"], "popularity.desc");
         assert_eq!(q["vote_count.gte"], "0");
+        assert_eq!(q["with_original_language"], "en");
         for unasked in [
-            "with_original_language",
             "with_release_type",
             "primary_release_date.gte",
             "first_air_date.gte",
@@ -847,6 +848,107 @@ async fn a_genre_has_the_picture_of_a_title_that_is_mostly_that() {
         json!({ "Horror": art(2), "Thriller": art(1) }),
         "no title stands for two genres"
     );
+}
+
+#[tokio::test]
+async fn titles_are_in_the_servers_language_unless_another_is_asked_for() {
+    let (server, tmdb) = server_with_tmdb().await;
+    let (en, ja) = (movie(1, 1, 7.0), {
+        let mut ja = movie(2, 1, 7.0);
+        ja["original_language"] = json!("ja");
+        ja
+    });
+    let listed = |results: Vec<&Value>| {
+        ResponseTemplate::new(200).set_body_json(json!({ "total_pages": 1, "results": results }))
+    };
+    for (language, found) in [("en", &en), ("ja", &ja)] {
+        Mock::given(path("/discover/movie"))
+            .and(query_param("with_original_language", language))
+            .respond_with(listed(vec![found]))
+            .with_priority(1)
+            .mount(&tmdb)
+            .await;
+    }
+    // TMDB can't narrow what is trending.
+    Mock::given(path_regex("^/(discover|trending)/movie"))
+        .respond_with(listed(vec![&en, &ja]))
+        .mount(&tmdb)
+        .await;
+    Mock::given(path_regex("^/(discover|trending)/tv"))
+        .respond_with(listed(vec![]))
+        .mount(&tmdb)
+        .await;
+    let client = server.admin_client();
+    let set = async |language: &str| {
+        client
+            .patch_json(
+                "/api/v1/admin/config",
+                &json!({ "discover_language": language }),
+            )
+            .await
+    };
+    let (english, japanese) = (vec!["Movie 1"], vec!["Movie 2"]);
+    let both = vec!["Movie 1", "Movie 2"];
+
+    for (usual, unasked) in [
+        (None, &english),
+        (Some("ja"), &japanese),
+        (Some("any"), &both),
+    ] {
+        if let Some(usual) = usual {
+            set(usual).await.assert_ok();
+        }
+        let filters: Value = client.get(&format!("{LIST}/filters")).await.json();
+        assert_eq!(filters["default_language"], usual.unwrap_or("en"));
+        for (query, want) in [
+            ("", unasked),
+            ("language=en", &english),
+            ("language=ja", &japanese),
+            ("language=any", &both),
+        ] {
+            for at in [LIST, POPULAR, TRENDING, UPCOMING] {
+                let body = list_at(&client, at, query).await;
+                assert_eq!(&titles(&body), want, "{at}?{query} with {usual:?}");
+            }
+            let browse = format!("/api/v1/admin/discover/browse?{query}");
+            let rows: Value = client.get(&browse).await.json();
+            for row in rows["rows"].as_array().unwrap() {
+                assert_eq!(&titles(row), want, "{browse} with {usual:?}: {row}");
+            }
+        }
+        sync(&server).await;
+        let home: Value = client.get("/api/v1/admin/discover").await.json();
+        let rows = home["sections"].as_array().unwrap();
+        assert!(!rows.is_empty());
+        for row in rows {
+            assert_eq!(&titles(row), unasked, "Home with {usual:?}: {row}");
+        }
+    }
+
+    assert_eq!(set("English").await.status, StatusCode::BAD_REQUEST);
+}
+
+#[tokio::test]
+async fn a_new_language_or_country_fills_the_rows_of_home_again() {
+    let server = TestServer::start_api_only().await;
+    let client = server.admin_client();
+    for (change, syncs) in [
+        (json!({ "discover_language": "ja" }), 1),
+        (json!({ "discover_language": "ja" }), 1),
+        (json!({ "discover_hide_owned": false }), 1),
+        (json!({ "discover_region": "JP" }), 2),
+    ] {
+        client
+            .patch_json("/api/v1/admin/config", &change)
+            .await
+            .assert_ok();
+        let queued: i64 =
+            sqlx::query_scalar("SELECT COUNT(*) FROM job_status WHERE job_type = 'discover_sync'")
+                .fetch_one(&server.pool)
+                .await
+                .unwrap();
+        assert_eq!(queued, syncs, "{change}");
+    }
 }
 
 async fn sync(server: &TestServer) {

@@ -77,6 +77,7 @@ export interface SystemConfig {
 	preferred_subtitle_language: string;
 	mkv_cue_trim_enabled: boolean;
 	discover_region: string;
+	discover_language: string;
 	discover_hide_owned: boolean;
 	discover_streaming_services: Array<{ id: number; name: string }>;
 	cast_receiver_app_id: string | null;
@@ -157,6 +158,7 @@ export interface SystemConfigUpdate {
 	preferred_subtitle_language?: string;
 	mkv_cue_trim_enabled?: boolean;
 	discover_region?: string;
+	discover_language?: string;
 	discover_hide_owned?: boolean;
 	discover_streaming_services?: Array<{ id: number; name: string }>;
 	cast_receiver_app_id?: string | null;

@@ -85,12 +85,6 @@ impl ShowStatus {
     }
 }
 
-impl Narrow {
-    fn language(&self) -> &str {
-        self.language.as_deref().unwrap_or("en")
-    }
-}
-
 fn any_of(ids: &[u32]) -> String {
     let ids: Vec<String> = ids.iter().map(u32::to_string).collect();
     ids.join("%7C")
@@ -187,8 +181,8 @@ impl TitleQuery {
                 any_of(&n.without_keywords)
             ));
         }
-        if n.language.is_some() || self.list == TitleList::New {
-            path.push_str(&format!("&with_original_language={}", n.language()));
+        if let Some(language) = &n.language {
+            path.push_str(&format!("&with_original_language={language}"));
         }
         if let Some(minutes) = n.runtime_min {
             path.push_str(&format!("&with_runtime.gte={minutes}"));

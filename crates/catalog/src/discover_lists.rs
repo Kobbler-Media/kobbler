@@ -13,7 +13,7 @@ use kobbler_metadata::video_metadata::tmdb::title_lists::{NamedKind, TitleList};
 use kobbler_search::browse_choices::{LANGUAGES, NETWORKS, STUDIOS};
 use kobbler_search::discover_items::{DiscoverItem, LeaveOut, attach_status, title_key};
 use kobbler_search::genre_art;
-use kobbler_search::list_params::{self, CERTIFICATES, ListParams};
+use kobbler_search::list_params::{self, CERTIFICATES, ListParams, Usual};
 use kobbler_search::title_lists::{self, Cursor, Filter, GENRES, Releases};
 use serde::Deserialize;
 use serde_json::json;
@@ -115,7 +115,7 @@ async fn list(
         return not_for_kids();
     }
     let config = state.runtime_config.get().await;
-    let filter = match params.filter(list, config.discover_region, auth.sections) {
+    let filter = match params.filter(list, &Usual::from(&config), auth.sections) {
         Ok(filter) => filter,
         Err(message) => return refuse(StatusCode::BAD_REQUEST, message),
     };
@@ -249,6 +249,7 @@ pub async fn filters(State(state): State<AppState>, auth: AuthUser) -> Response 
         "networks": NETWORKS.iter().map(|&(id, name)| json!({ "id": id, "name": name })).collect::<Vec<_>>(),
         "studios": STUDIOS.iter().map(|&(id, name)| json!({ "id": id, "name": name })).collect::<Vec<_>>(),
         "languages": LANGUAGES.iter().map(|&(id, name)| json!({ "id": id, "name": name })).collect::<Vec<_>>(),
+        "default_language": config.discover_language,
         "certificates": CERTIFICATES,
         "hides_owned": config.discover_hide_owned,
     }))

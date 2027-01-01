@@ -1,5 +1,6 @@
 //! How a list is asked for: in a URL, and as kept for a row people made.
 
+use kobbler_core::runtime_config::{ANY_LANGUAGE, RuntimeConfig, is_language_code};
 use kobbler_core::sections::SectionSet;
 use kobbler_metadata::video_metadata::tmdb::title_lists::{
     Narrow, ReleaseOrder, ShowStatus, TitleList,
@@ -20,6 +21,34 @@ const MIN_VOTES: u32 = 10;
 
 /// US film ratings, the ones the library's own ratings are in.
 pub const CERTIFICATES: &[&str] = &["G", "PG", "PG-13", "R", "NC-17"];
+
+/// The server's settings for what a list doesn't say itself.
+#[derive(Debug, Clone, Default)]
+pub struct Usual {
+    pub region: String,
+    /// A code, or `ANY_LANGUAGE`.
+    pub language: String,
+}
+
+impl Usual {
+    /// The language to narrow by, `asked` being what a list says; `None` is every language.
+    pub fn language(&self, asked: Option<&str>) -> Result<Option<String>, String> {
+        match asked.unwrap_or(&self.language) {
+            "" | ANY_LANGUAGE => Ok(None),
+            code if is_language_code(code) => Ok(Some(code.to_string())),
+            other => Err(format!("Invalid language: {other}")),
+        }
+    }
+}
+
+impl From<&RuntimeConfig> for Usual {
+    fn from(config: &RuntimeConfig) -> Self {
+        Self {
+            region: config.discover_region.clone(),
+            language: config.discover_language.clone(),
+        }
+    }
+}
 
 /// All text, as a query string has it. Several ids go in one value with commas between.
 #[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
@@ -124,6 +153,8 @@ impl ListParams {
             let held = match name.as_str() {
                 _ if own.is_empty() || own == wanted => wanted,
                 "days" | "from" | "to" => wanted,
+                "language" if wanted == ANY_LANGUAGE => own.to_string(),
+                "language" if own == ANY_LANGUAGE => wanted,
                 "min_score" | "min_votes" | "runtime_min" => stricter(own, &wanted, f64::max)?,
                 "runtime_max" => stricter(own, &wanted, f64::min)?,
                 "service" => {
@@ -146,7 +177,7 @@ impl ListParams {
     pub fn filter(
         &self,
         list: TitleList,
-        region: String,
+        usual: &Usual,
         sections: SectionSet,
     ) -> Result<Filter, String> {
         let (movies, shows) = match text(&self.title_type) {
@@ -176,14 +207,7 @@ impl ListParams {
             services: ids("service", &self.service)?,
             keywords: ids("keywords", &self.keywords)?,
             without_keywords: ids("without_keywords", &self.without_keywords)?,
-            language: text(&self.language)
-                .map(|code| {
-                    let known = code.len() == 2 && code.bytes().all(|b| b.is_ascii_lowercase());
-                    known
-                        .then(|| code.to_string())
-                        .ok_or(format!("Invalid language: {code}"))
-                })
-                .transpose()?,
+            language: usual.language(text(&self.language))?,
             runtime_min: number("runtime_min", &self.runtime_min)?,
             runtime_max: number("runtime_max", &self.runtime_max)?,
             studio: number("studio", &self.studio)?,
@@ -234,7 +258,7 @@ impl ListParams {
             list,
             movies: movies && !shows_only && sections.has_title("movie"),
             shows: shows && !films_only && sections.has_title("tv"),
-            region,
+            region: usual.region.clone(),
             days,
             from: date("from", &self.from)?,
             to: date("to", &self.to)?,

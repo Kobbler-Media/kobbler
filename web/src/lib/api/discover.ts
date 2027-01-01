@@ -262,6 +262,8 @@ export interface DiscoverListFilters {
 	networks: Named[];
 	studios: Named[];
 	languages: Named<string>[];
+	/** The language titles are in unless asked for: an id, or `any`. */
+	default_language: string;
 	certificates: string[];
 	/** Whether titles there is a file of are left out unless asked for. */
 	hides_owned: boolean;

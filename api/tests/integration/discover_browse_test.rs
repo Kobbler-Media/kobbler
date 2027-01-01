@@ -44,7 +44,7 @@ fn found(titles: Value) -> ResponseTemplate {
 
 fn title(id: i64, name: &str) -> Value {
     json!({ "id": id, "title": name, "name": name, "release_date": today(-5),
-            "first_air_date": today(-5), "genre_ids": [27], "vote_average": 7.0, "vote_count": 90 })
+            "first_air_date": today(-5), "original_language": "en", "genre_ids": [27], "vote_average": 7.0, "vote_count": 90 })
 }
 
 /// Every list finds one title; what is still to come is a film of its own.

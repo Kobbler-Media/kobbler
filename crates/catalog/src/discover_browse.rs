@@ -7,11 +7,12 @@ use axum::response::{IntoResponse, Response};
 use futures::StreamExt;
 use kobbler_app::request_auth::AuthUser;
 use kobbler_app::state::AppState;
+use kobbler_core::runtime_config::ANY_LANGUAGE;
 use kobbler_metadata::video_metadata::tmdb::title_lists::TitleList;
 use kobbler_search::discover_items::{LeaveOut, attach_status, title_key};
 use kobbler_search::for_you::{ForYouItem, for_you};
 use kobbler_search::home_rows::{self, SeeAll};
-use kobbler_search::list_params::ListParams;
+use kobbler_search::list_params::{ListParams, Usual};
 use kobbler_search::title_filter::TitleFilterParams;
 use kobbler_search::title_lists::Cursor;
 use serde_json::json;
@@ -39,7 +40,8 @@ pub async fn browse(
     let config = state.runtime_config.get().await;
     // Each row keeps its own order.
     params.sort = None;
-    if let Err(message) = params.filter(TitleList::Popular, String::new(), auth.sections) {
+    let usual = Usual::from(&config);
+    if let Err(message) = params.filter(TitleList::Popular, &usual, auth.sections) {
         return refuse(StatusCode::BAD_REQUEST, message);
     }
     let tmdb = match tmdb(&state).await {
@@ -60,9 +62,7 @@ pub async fn browse(
     let narrowed = rows.into_iter().filter_map(|row| {
         let list = row.see_all.title_list();
         let params = row.see_all.params.within(&params)?;
-        let filter = params
-            .filter(list, config.discover_region.clone(), auth.sections)
-            .ok()?;
+        let filter = params.filter(list, &usual, auth.sections).ok()?;
         let see_all = SeeAll {
             list: row.see_all.list,
             params,
@@ -116,6 +116,7 @@ async fn narrowed_for_you(
         title_type: params.title_type.clone(),
         genre: params.genre.clone(),
         min_score: params.min_score.clone(),
+        language: params.language.clone().filter(|l| l == ANY_LANGUAGE),
         ..Default::default()
     };
     let titles = TitleFilterParams {
