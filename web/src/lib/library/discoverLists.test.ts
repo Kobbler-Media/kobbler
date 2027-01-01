@@ -9,6 +9,7 @@ vi.mock('$app/paths', () => ({
 const { browseSpec, discoverList, listParams, listTitle, narrowed, rowParams } =
 	await import('./discoverLists.js');
 const { readState, urlQuery } = await import('./list/query.js');
+const { filterSections } = await import('./list/sections.js');
 
 const services = [{ id: 8, name: 'Netflix' }];
 const filters = {
@@ -213,4 +214,12 @@ it('a menu with films alone offers nothing only shows have', () => {
 	expect(Object.keys(spec.extras ?? {})).toEqual(expect.arrayContaining(['studio', 'certificate']));
 	expect(Object.keys(spec.extras ?? {})).not.toEqual(expect.arrayContaining(['network']));
 	expect(Object.keys(spec.extras ?? {})).not.toEqual(expect.arrayContaining(['status']));
+});
+
+it('the page and its lists have their filters in one order', () => {
+	const order = (spec: ReturnType<typeof browseSpec>) =>
+		filterSections(Object.entries(spec.extras ?? {})).map((s) => s.title);
+	expect(order(browseSpec(filters, both))).toEqual(
+		order(discoverList('popular', filters, both).spec)
+	);
 });

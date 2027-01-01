@@ -10,7 +10,7 @@
 	import ExtraField from './ExtraField.svelte';
 	import FilterSection from './FilterSection.svelte';
 	import PillChoice from './PillChoice.svelte';
-	import { filterSections, said } from './sections.js';
+	import { filterSections, isSet, said } from './sections.js';
 	import {
 		isFiltered,
 		narrowedBy,
@@ -198,8 +198,11 @@
 
 {#snippet fields(some: typeof extras)}
 	{#each filterSections(some) as section (section.title)}
-		{const value = $derived(said(section.fields, view.extras))}
-		<FilterSection title={section.title} value={value || 'Any'} on={!!value}>
+		<FilterSection
+			title={section.title}
+			value={said(section.fields, view.extras)}
+			on={isSet(section.fields, view.extras)}
+		>
 			{#each section.fields as [key, extra] (key)}
 				<ExtraField
 					{extra}

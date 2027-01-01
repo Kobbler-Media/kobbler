@@ -1,6 +1,6 @@
 import { expect, it } from 'vitest';
 import type { Extra } from './query.js';
-import { filterSections, said } from './sections.js';
+import { filterSections, isSet, said } from './sections.js';
 
 const x = (label: string, section?: string): Extra => ({ label, section, options: [] });
 
@@ -36,7 +36,16 @@ const service: Extra = {
 const about: Extra = { label: 'About', kind: 'ids', hint: '', find: async () => [] };
 
 it.each([
-	['nothing', [['days', days]], { days: 'any' }, ''],
+	['what a lone choice starts on', [['days', days]], { days: 'any' }, 'Any time'],
+	[
+		'nothing when none of several is set',
+		[
+			['days', days],
+			['service', service]
+		],
+		{ days: 'any', service: '' },
+		'Any'
+	],
 	['a choice', [['days', days]], { days: '30' }, 'Past month'],
 	['names it has', [['service', service]], { service: '8,9' }, 'Netflix, Prime'],
 	['a count of names it has to ask for', [['about', about]], { about: '4,5' }, '2 chosen'],
@@ -59,3 +68,8 @@ it.each([
 	'a folded section says %s',
 	(_, fields, values, want) => expect(said(fields, values)).toBe(want)
 );
+
+it('is set once something differs from what it starts on', () => {
+	expect(isSet([['days', days]], { days: 'any' })).toBe(false);
+	expect(isSet([['days', days]], { days: '30' })).toBe(true);
+});

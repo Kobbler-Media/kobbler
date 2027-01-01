@@ -196,6 +196,11 @@ function spec(
 	});
 }
 
+const BETWEEN: Record<string, Extra> = {
+	from: { label: 'From', section: WHEN, kind: 'date' },
+	to: { label: 'Until', section: WHEN, kind: 'date' }
+};
+
 /** What every list can be narrowed by. */
 const anyList = (f: DiscoverListFilters): Record<string, Extra> => ({
 	language: {
@@ -203,14 +208,15 @@ const anyList = (f: DiscoverListFilters): Record<string, Extra> => ({
 		section: DETAILS,
 		options: orAny('Any language', options(f.languages))
 	},
-	from: { label: 'From', section: WHEN, kind: 'date' },
-	to: { label: 'Until', section: WHEN, kind: 'date' },
+	...BETWEEN,
 	owned: { label: 'Titles you have', options: f.hides_owned ? OWNED : OWNED.toReversed() }
 });
 
 /** The Discover page: one set of filters over all of its rows. */
 export const browseSpec = (f: DiscoverListFilters, shown: ReadonlySet<string>): ListSpec =>
 	videoSpec('/discover', [OWN_ORDER], f, shown, {
+		// First here too, as in the lists.
+		...behindMore(BETWEEN),
 		score: SCORE,
 		...behindMore({ ...narrowing(f), ...anyList(f) })
 	});

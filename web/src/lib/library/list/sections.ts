@@ -29,9 +29,17 @@ function saidOf(x: Extra, value: string): string {
 		.join(', ');
 }
 
-/** What a folded section is set to; empty when it narrows nothing. */
-export const said = (fields: FilterSection['fields'], values: Record<string, string>): string =>
-	fields
-		.filter(([key, x]) => values[key] && values[key] !== unset(x))
-		.map(([key, x]) => saidOf(x, values[key]))
-		.join(', ');
+type Fields = FilterSection['fields'];
+
+const setIn = (fields: Fields, values: Record<string, string>) =>
+	fields.filter(([key, x]) => values[key] && values[key] !== unset(x));
+
+export const isSet = (fields: Fields, values: Record<string, string>) =>
+	setIn(fields, values).length > 0;
+
+/** What a folded section is set to. A choice that stands alone says what it starts on too, as that
+ *  need not be "any". */
+export function said(fields: Fields, values: Record<string, string>): string {
+	const shown = fields.length === 1 ? fields : setIn(fields, values);
+	return shown.map(([key, x]) => values[key] && saidOf(x, values[key])).join(', ') || 'Any';
+}
