@@ -8,17 +8,19 @@
 		scale,
 		count,
 		mine,
-		onrate
+		onrate,
+		rating = $bindable(false)
 	}: {
 		community?: number | null;
 		scale: number;
 		count?: number | null;
 		mine?: number | null;
 		onrate?: (stars: number | null) => void;
+		/** The stars to pick from are out. */
+		rating?: boolean;
 	} = $props();
 
 	const tone = $derived(ratingTone(community, scale));
-	let open = $state(false);
 	let root = $state<HTMLElement>();
 	const label = $derived(
 		[
@@ -34,10 +36,10 @@
 
 <svelte:window
 	onpointerdown={(e) => {
-		if (open && !root?.contains(e.target as Node)) open = false;
+		if (rating && !root?.contains(e.target as Node)) rating = false;
 	}}
 	onkeydown={(e) => {
-		if (open && e.key === 'Escape') open = false;
+		if (rating && e.key === 'Escape') rating = false;
 	}}
 />
 
@@ -58,20 +60,20 @@
 			<button
 				class="chip"
 				aria-label="{label || 'Not rated yet'}. Rate it"
-				aria-expanded={open}
-				onclick={() => (open = !open)}
+				aria-expanded={rating}
+				onclick={() => (rating = !rating)}
 			>
 				{@render face()}
 			</button>
 		{:else}
 			<span class="chip" aria-label={label}>{@render face()}</span>
 		{/if}
-		{#if open && onrate}
+		{#if rating && onrate}
 			<StarPicker
 				{mine}
 				onrate={(n) => {
 					onrate(n);
-					open = false;
+					rating = false;
 				}}
 			/>
 		{/if}

@@ -42,6 +42,7 @@ pub use availability::{
 };
 
 // Books
+pub(crate) use books::insert_book;
 pub use books::{
     available_letters, create_book, delete_book, delete_book_file, facets, first_by_letter,
     get_book, get_book_files, list_books, move_book_file, set_book_primary_series, touch_books,

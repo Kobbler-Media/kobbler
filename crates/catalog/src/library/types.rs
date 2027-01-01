@@ -251,7 +251,7 @@ pub struct SeriesMembershipInput {
 }
 
 /// Request for creating a new book (wanted or library book without files)
-#[derive(Deserialize)]
+#[derive(Default, Deserialize)]
 pub struct BookCreateRequest {
     pub title: String,
     pub authors: Option<Vec<AuthorInput>>,

@@ -1,6 +1,7 @@
 <script lang="ts">
 	import type { Snippet } from 'svelte';
 	import ChevronLeft from '@lucide/svelte/icons/chevron-left';
+	import ActionRow from '#lib/ui/ActionRow.svelte';
 	import Art from '#lib/ui/Art.svelte';
 	import FactLine from '#lib/ui/FactLine.svelte';
 	import { factGroups, type FactLine as Facts } from '#lib/ui/facts.js';
@@ -78,7 +79,7 @@
 				{/if}
 			{/if}
 			{@render links?.()}
-			{#if actions}<div class="actions">{@render actions()}</div>{/if}
+			{#if actions}<ActionRow>{@render actions()}</ActionRow>{/if}
 		</div>
 	</div>
 </section>
@@ -192,13 +193,6 @@
 		color: var(--text-hi);
 		min-height: 32px;
 	}
-	.actions {
-		display: flex;
-		flex-wrap: wrap;
-		align-items: center;
-		gap: 12px;
-		margin-top: 8px;
-	}
 	@media (max-width: 700px) {
 		/* The top bar's arrow is the way back on phones. */
 		.back {
@@ -215,8 +209,7 @@
 		.text {
 			align-items: center;
 		}
-		.pills,
-		.actions {
+		.pills {
 			justify-content: center;
 		}
 		.more {

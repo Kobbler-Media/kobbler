@@ -1,15 +1,17 @@
 import {
 	addDiscoverTitle,
 	addDiscoverToWatchlist,
+	addToShelf,
 	bulkUpdateSeasonWatchState,
 	bulkUpdateShowWatchState,
-	createBook,
 	createMovie,
 	createTvShow,
 	setTvShowAutoWant,
 	updateEpisodeWatchState,
 	updateMovieWatchState,
+	updateReadingData,
 	updateTvShowRating,
+	wantBook,
 	wantDiscoverEpisode,
 	wantDiscoverSeason,
 	wantMovie,
@@ -121,11 +123,12 @@ export function seasonLabel(s: Pick<DiscoverSeason, 'season_number'>): string {
 	return s.season_number === 0 ? 'Specials' : `Season ${s.season_number}`;
 }
 
+const PAGES = { movie: '/movies/[id]', tv: '/tv/[id]', book: '/books/[id]' } as const;
+
+const hasPage = (mediaType: string): mediaType is keyof typeof PAGES => mediaType in PAGES;
+
 export function libraryHref(mediaType: string, id: string): string | null {
-	if (mediaType === 'movie') return route('/movies/[id]', { id });
-	if (mediaType === 'tv') return route('/tv/[id]', { id });
-	if (mediaType === 'book') return route('/books/[id]', { id });
-	return null;
+	return hasPage(mediaType) ? route(PAGES[mediaType], { id }) : null;
 }
 
 /** What creating a show or movie from this page sends, as web v1's autoCreateFor. */
@@ -146,7 +149,7 @@ export function showSpec(t: DiscoverTitle) {
 }
 
 /** Adds the title as wanted; resolves to its new library page. */
-export async function wantTitle(mediaType: string, t: DiscoverTitle): Promise<string> {
+export async function wantTitle(mediaType: 'movie' | 'tv', t: DiscoverTitle): Promise<string> {
 	if (mediaType === 'movie') {
 		const { id } = await createMovie({
 			title: t.title,
@@ -163,33 +166,18 @@ export async function wantTitle(mediaType: string, t: DiscoverTitle): Promise<st
 		await wantMovie(id);
 		return route('/movies/[id]', { id });
 	}
-	if (mediaType === 'tv') {
-		const { id } = await createTvShow({
-			title: t.title,
-			year: t.year,
-			description: t.description,
-			poster_url: t.posterUrl,
-			backdrop_url: t.backdropUrl,
-			identifiers: t.identifiers,
-			genres: t.genres,
-			network: t.network
-		});
-		await setTvShowAutoWant(id, 'all');
-		return route('/tv/[id]', { id });
-	}
-	const { id } = await createBook({
+	const { id } = await createTvShow({
 		title: t.title,
-		authors: t.authors.map((name) => ({ name })),
+		year: t.year,
 		description: t.description,
-		cover_url: t.posterUrl,
+		poster_url: t.posterUrl,
+		backdrop_url: t.backdropUrl,
 		identifiers: t.identifiers,
-		publisher: t.publisher,
-		page_count: t.pageCount,
-		rating: t.rating,
-		rating_count: t.ratingCount,
-		want: true
+		genres: t.genres,
+		network: t.network
 	});
-	return route('/books/[id]', { id });
+	await setTvShowAutoWant(id, 'all');
+	return route('/tv/[id]', { id });
 }
 
 /** On the caller's watchlist, in the library but not wanted. */
@@ -251,9 +239,9 @@ export function seasonWantMessage(
 	return `Wanted ${r.newly_wanted} episode${r.newly_wanted === 1 ? '' : 's'} of ${label}`;
 }
 
-/** A film or show on its Discover page. */
+/** A title on its Discover page. */
 export interface Listed {
-	kind: 'movie' | 'tv';
+	kind: 'movie' | 'tv' | 'book';
 	provider: string;
 	providerId: string;
 	title: DiscoverTitle;
@@ -264,6 +252,11 @@ export interface Listed {
 const addFirst = ({ kind, provider, providerId, title }: Listed, seasons: number[] = []) =>
 	addDiscoverTitle({
 		...showSpec(title),
+		...(kind === 'book' && {
+			authors: title.authors,
+			publisher: title.publisher ?? undefined,
+			page_count: title.pageCount ?? undefined
+		}),
 		media_type: kind,
 		provider,
 		provider_id: providerId,
@@ -271,7 +264,7 @@ const addFirst = ({ kind, provider, providerId, title }: Listed, seasons: number
 	});
 
 const pageOf = (kind: Listed['kind'], id: string, query?: Record<string, string>) =>
-	route(kind === 'tv' ? '/tv/[id]' : '/movies/[id]', { id }, query);
+	route(PAGES[kind], { id }, query);
 
 const nowWatched = () => ({
 	watched: true,
@@ -296,9 +289,24 @@ export async function watchedTitle(t: Listed): Promise<string> {
 export async function rateTitle(t: Listed, stars: number): Promise<string> {
 	const { media_id: id } = await addFirst(t);
 	if (t.kind === 'tv') await updateTvShowRating(id, stars);
+	else if (t.kind === 'book') await updateReadingData(id, { rating: stars });
 	else await updateMovieWatchState(id, { rating: stars });
 	return pageOf(t.kind, id);
 }
+
+async function withBook(t: Listed, act: (id: string) => Promise<unknown>): Promise<string> {
+	const { media_id: id } = await addFirst(t);
+	await act(id);
+	return pageOf('book', id);
+}
+
+export const wantBookTitle = (t: Listed) => withBook(t, wantBook);
+
+export const finishedBook = (t: Listed) =>
+	withBook(t, (id) => updateReadingData(id, { status: 'finished' }));
+
+export const shelvedBook = (t: Listed, shelfId: string) =>
+	withBook(t, (id) => addToShelf(shelfId, [id]));
 
 async function addSeason(t: Listed, number: number) {
 	const { media_id, seasons } = await addFirst(t, [number]);

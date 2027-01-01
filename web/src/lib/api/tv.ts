@@ -183,7 +183,7 @@ export async function addDiscoverToWatchlist(
 }
 
 export interface AddedTitle {
-	media_type: WatchlistMediaType;
+	media_type: WatchlistMediaType | 'book';
 	media_id: string;
 	seasons: {
 		season_id: string;
@@ -196,6 +196,9 @@ export async function addDiscoverTitle(
 	params: DiscoverWatchlistParams & {
 		/** Seasons whose episodes have to exist once this answers. */
 		seasons: number[];
+		authors?: string[];
+		publisher?: string;
+		page_count?: number;
 	}
 ): Promise<AddedTitle> {
 	return request('/api/v1/admin/discover/add', {

@@ -1,7 +1,7 @@
 //! Tests for database cleanup orphan deletion queries.
 
 use crate::common::*;
-use kobbler_db::repositories::{movies, tv_shows};
+use kobbler_db::repositories::{books, movies, tv_shows};
 use serde_json::{Value, json};
 use uuid::Uuid;
 
@@ -266,6 +266,71 @@ async fn test_tv_show_kept_while_anything_holds_it() {
         assert!(!deleted.contains(&show_id), "{why}");
         assert!(season_exists(&server.pool, season_id).await, "{why}");
         assert!(episode_exists(&server.pool, bare_episode).await, "{why}");
+    }
+}
+
+#[tokio::test]
+async fn a_book_without_a_file_is_kept_while_somebody_has_done_something_with_it() {
+    let server = TestServer::start_api_only().await;
+    let user_id = create_user(&server, "reader@test.com").await;
+    sqlx::query("INSERT INTO shelves (id, user_id, name) VALUES ($1, $2, 'Holiday')")
+        .bind(Uuid::now_v7())
+        .bind(user_id)
+        .execute(&server.pool)
+        .await
+        .unwrap();
+
+    for (why, hold, kept) in [
+        ("nothing", None, false),
+        (
+            "opened and left alone",
+            Some("INSERT INTO user_book_data (book_id, user_id) VALUES ($1, $2)"),
+            false,
+        ),
+        (
+            "finished",
+            Some(
+                "INSERT INTO user_book_data (book_id, user_id, reading_status) VALUES ($1, $2, 'finished')",
+            ),
+            true,
+        ),
+        (
+            "rated",
+            Some("INSERT INTO user_book_data (book_id, user_id, rating) VALUES ($1, $2, 4)"),
+            true,
+        ),
+        (
+            "on a shelf",
+            Some(
+                "INSERT INTO shelf_items (book_id, shelf_id) SELECT $1, id FROM shelves WHERE user_id = $2",
+            ),
+            true,
+        ),
+        (
+            "edited",
+            Some("UPDATE books SET user_edited_at = NOW() WHERE id = $1 AND $2::uuid IS NOT NULL"),
+            true,
+        ),
+    ] {
+        let id = create_book(&server, why).await;
+        if let Some(sql) = hold {
+            sqlx::query(sqlx::AssertSqlSafe(sql))
+                .bind(id)
+                .bind(user_id)
+                .execute(&server.pool)
+                .await
+                .unwrap();
+        }
+        sqlx::query(
+            "UPDATE books SET want_status = 'none', updated_at = NOW() - INTERVAL '1 hour' WHERE id = $1",
+        )
+        .bind(id)
+        .execute(&server.pool)
+        .await
+        .unwrap();
+
+        let deleted = books::delete_orphaned_books(&server.pool).await.unwrap();
+        assert_eq!(!deleted.contains(&id), kept, "{why}");
     }
 }
 

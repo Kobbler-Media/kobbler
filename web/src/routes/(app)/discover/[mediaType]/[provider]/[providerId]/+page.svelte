@@ -18,5 +18,5 @@
 		online={data.online}
 	/>
 {:else}
-	<DiscoverBook {title} />
+	<DiscoverBook provider={data.provider} providerId={data.providerId} {title} />
 {/if}
