@@ -182,6 +182,28 @@ export async function addDiscoverToWatchlist(
 	});
 }
 
+export interface AddedTitle {
+	media_type: WatchlistMediaType;
+	media_id: string;
+	seasons: {
+		season_id: string;
+		season_number: number;
+		episodes: { episode_id: string; episode_number: number }[];
+	}[];
+}
+
+export async function addDiscoverTitle(
+	params: DiscoverWatchlistParams & {
+		/** Seasons whose episodes have to exist once this answers. */
+		seasons: number[];
+	}
+): Promise<AddedTitle> {
+	return request('/api/v1/admin/discover/add', {
+		method: 'POST',
+		body: JSON.stringify(params)
+	});
+}
+
 export async function removeFromWatchlist(
 	mediaType: WatchlistMediaType,
 	mediaId: string

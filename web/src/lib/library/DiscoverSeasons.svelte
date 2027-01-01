@@ -2,6 +2,8 @@
 	import { untrack } from 'svelte';
 	import { SvelteMap } from 'svelte/reactivity';
 	import Bookmark from '@lucide/svelte/icons/bookmark';
+	import Eye from '@lucide/svelte/icons/eye';
+	import FolderCog from '@lucide/svelte/icons/folder-cog';
 	import { goto } from '$app/navigation';
 	import { toasts } from '@koblibs/ui';
 	import { getDiscoverSeason, unwantEpisode, type DiscoverEpisode } from '#lib/api/index.js';
@@ -13,11 +15,15 @@
 	import SeasonPicker from '#lib/tv/SeasonPicker.svelte';
 	import {
 		listedSeasons,
+		manageSeason,
 		seasonLabel,
 		seasonWantMessage,
 		wantEpisode,
 		wantSeason,
-		type DiscoverTitle
+		watchedEpisode,
+		watchedSeason,
+		type DiscoverTitle,
+		type Listed
 	} from './discoverDetail.js';
 
 	/** The episodes of a show that isn't in the library: the same list, streamed or wanted from here. */
@@ -28,7 +34,8 @@
 		season,
 		streaming,
 		canWant,
-		onseason
+		onseason,
+		ondo
 	}: {
 		provider: string;
 		providerId: string;
@@ -37,6 +44,8 @@
 		streaming: boolean;
 		canWant: boolean;
 		onseason: (n: number) => void;
+		/** Does what needs a place in the library, and goes to the page it names. */
+		ondo: (run: (t: Listed) => Promise<string>, failed: string) => void;
 	} = $props();
 
 	const seasons = $derived(listedSeasons(title.seasons));
@@ -98,7 +107,20 @@
 </script>
 
 {#snippet menu()}
+	<button
+		role="menuitem"
+		onclick={() => ondo((t) => watchedSeason(t, season), `Could not mark ${label} as watched`)}
+	>
+		<Eye size={18} /> Mark season watched
+	</button>
+	<hr />
 	<button role="menuitem" onclick={wantAll}><Bookmark size={18} /> Want {label}</button>
+	<button
+		role="menuitem"
+		onclick={() => ondo((t) => manageSeason(t, season), `Could not open ${label}`)}
+	>
+		<FolderCog size={18} /> Manage season
+	</button>
 {/snippet}
 
 {#if !seasons.length}
@@ -133,6 +155,13 @@
 						fallbackArt: title.backdropUrl ?? title.posterUrl
 					})}
 					onwant={canWant ? (v) => toggle(e.episode_number, v) : undefined}
+					onwatched={canWant
+						? () =>
+								ondo(
+									(t) => watchedEpisode(t, season, e.episode_number),
+									`Could not mark S${season} E${e.episode_number} as watched`
+								)
+						: undefined}
 				/>
 			{/each}
 		</EpisodeGrid>

@@ -5,7 +5,13 @@ vi.mock('$app/paths', () => ({
 		id.replace(/\[(\w+)\]/g, (_, k) => params[k])
 }));
 const api = vi.hoisted(() => ({
+	addDiscoverTitle: vi.fn(),
 	addDiscoverToWatchlist: vi.fn(),
+	bulkUpdateSeasonWatchState: vi.fn(),
+	bulkUpdateShowWatchState: vi.fn(),
+	updateEpisodeWatchState: vi.fn(),
+	updateMovieWatchState: vi.fn(),
+	updateTvShowRating: vi.fn(),
 	createBook: vi.fn(),
 	createMovie: vi.fn(),
 	createTvShow: vi.fn(),
@@ -149,4 +155,80 @@ describe('watchlist and episode wants', () => {
 			'Nothing new to want in Season 1: 4 in your library, 2 already wanted'
 		]
 	])('season message %#', (r, want) => expect(m.seasonWantMessage('Season 1', r)).toBe(want));
+});
+
+describe('what needs a place in the library first', () => {
+	const t = {
+		...m.parseDiscoverDetail(movieDetail),
+		seasons: [{ season_number: 0 }, { season_number: 1 }]
+	};
+	const show = { kind: 'tv', provider: 'tmdb', providerId: '5', title: t } as const;
+	const film = { ...show, kind: 'movie' } as const;
+	const sent = () => api.addDiscoverTitle.mock.calls[0][0];
+
+	beforeEach(() => {
+		api.addDiscoverTitle.mockImplementation(
+			async (p: { media_type: string; seasons: number[] }) => ({
+				media_type: p.media_type === 'tv' ? 'show' : 'movie',
+				media_id: 'id',
+				seasons: p.seasons.map((n) => ({
+					season_id: `s${n}`,
+					season_number: n,
+					episodes: [{ episode_id: `e${n}-1`, episode_number: 1 }]
+				}))
+			})
+		);
+	});
+
+	it('a show is marked watched with every season it lists', async () => {
+		expect(await m.watchedTitle(show)).toBe('/tv/id');
+		expect(sent()).toMatchObject({ media_type: 'tv', provider_id: '5', seasons: [1, 0] });
+		expect(api.bulkUpdateShowWatchState).toHaveBeenCalledWith('id', true);
+	});
+
+	it('a film is marked watched', async () => {
+		expect(await m.watchedTitle(film)).toBe('/movies/id');
+		expect(api.updateMovieWatchState).toHaveBeenCalledWith(
+			'id',
+			expect.objectContaining({ watched: true })
+		);
+	});
+
+	it.each([
+		['a show', show, () => expect(api.updateTvShowRating).toHaveBeenCalledWith('id', 4)],
+		[
+			'a film',
+			film,
+			() => expect(api.updateMovieWatchState).toHaveBeenCalledWith('id', { rating: 4 })
+		]
+	])('%s is rated', async (_, which, check) => {
+		await m.rateTitle(which, 4);
+		expect(sent().seasons).toEqual([]);
+		check();
+	});
+
+	it('one season is marked watched, and its page opens on it', async () => {
+		expect(await m.watchedSeason(show, 1)).toBe('/tv/id?season=1');
+		expect(sent().seasons).toEqual([1]);
+		expect(api.bulkUpdateSeasonWatchState).toHaveBeenCalledWith('s1', true);
+	});
+
+	it('one episode is marked watched', async () => {
+		expect(await m.watchedEpisode(show, 1, 1)).toBe('/tv/id?season=1');
+		expect(api.updateEpisodeWatchState).toHaveBeenCalledWith(
+			'e1-1',
+			expect.objectContaining({ watched: true })
+		);
+	});
+
+	it('an episode the provider has dropped is an error, not a silent nothing', async () => {
+		await expect(m.watchedEpisode(show, 1, 9)).rejects.toThrow();
+		expect(api.updateEpisodeWatchState).not.toHaveBeenCalled();
+	});
+
+	it('nothing follows an add that failed', async () => {
+		api.addDiscoverTitle.mockRejectedValue(new Error('down'));
+		await expect(m.watchedTitle(show)).rejects.toThrow('down');
+		expect(api.bulkUpdateShowWatchState).not.toHaveBeenCalled();
+	});
 });

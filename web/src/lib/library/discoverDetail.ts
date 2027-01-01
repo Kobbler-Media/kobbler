@@ -1,9 +1,15 @@
 import {
+	addDiscoverTitle,
 	addDiscoverToWatchlist,
+	bulkUpdateSeasonWatchState,
+	bulkUpdateShowWatchState,
 	createBook,
 	createMovie,
 	createTvShow,
 	setTvShowAutoWant,
+	updateEpisodeWatchState,
+	updateMovieWatchState,
+	updateTvShowRating,
 	wantDiscoverEpisode,
 	wantDiscoverSeason,
 	wantMovie,
@@ -243,4 +249,77 @@ export function seasonWantMessage(
 	if (!r.newly_wanted)
 		return `Nothing new to want in ${label}: ${r.already_have} in your library, ${r.already_wanted} already wanted`;
 	return `Wanted ${r.newly_wanted} episode${r.newly_wanted === 1 ? '' : 's'} of ${label}`;
+}
+
+/** A film or show on its Discover page. */
+export interface Listed {
+	kind: 'movie' | 'tv';
+	provider: string;
+	providerId: string;
+	title: DiscoverTitle;
+}
+
+/** Gives the title a place in the library, wanting nothing, for what can only be done to one that
+ *  has a place. */
+const addFirst = ({ kind, provider, providerId, title }: Listed, seasons: number[] = []) =>
+	addDiscoverTitle({
+		...showSpec(title),
+		media_type: kind,
+		provider,
+		provider_id: providerId,
+		seasons
+	});
+
+const pageOf = (kind: Listed['kind'], id: string, query?: Record<string, string>) =>
+	route(kind === 'tv' ? '/tv/[id]' : '/movies/[id]', { id }, query);
+
+const nowWatched = () => ({
+	watched: true,
+	watched_at: new Date().toISOString(),
+	position_seconds: null
+});
+
+/* Each of these resolves to the library page that shows what it did. */
+
+export async function manageTitle(t: Listed): Promise<string> {
+	return pageOf(t.kind, (await addFirst(t)).media_id, { tab: 'manage' });
+}
+
+export async function watchedTitle(t: Listed): Promise<string> {
+	const seasons = listedSeasons(t.title.seasons).map((s) => s.season_number);
+	const { media_id: id } = await addFirst(t, t.kind === 'tv' ? seasons : []);
+	if (t.kind === 'tv') await bulkUpdateShowWatchState(id, true);
+	else await updateMovieWatchState(id, nowWatched());
+	return pageOf(t.kind, id);
+}
+
+export async function rateTitle(t: Listed, stars: number): Promise<string> {
+	const { media_id: id } = await addFirst(t);
+	if (t.kind === 'tv') await updateTvShowRating(id, stars);
+	else await updateMovieWatchState(id, { rating: stars });
+	return pageOf(t.kind, id);
+}
+
+async function addSeason(t: Listed, number: number) {
+	const { media_id, seasons } = await addFirst(t, [number]);
+	return { season: seasons[0], href: pageOf('tv', media_id, { season: String(number) }) };
+}
+
+export async function watchedSeason(t: Listed, number: number): Promise<string> {
+	const { season, href } = await addSeason(t, number);
+	await bulkUpdateSeasonWatchState(season.season_id, true);
+	return href;
+}
+
+export async function manageSeason(t: Listed, number: number): Promise<string> {
+	const { season } = await addSeason(t, number);
+	return route('/tv/seasons/[id]', { id: season.season_id }, { tab: 'manage' });
+}
+
+export async function watchedEpisode(t: Listed, number: number, episode: number): Promise<string> {
+	const { season, href } = await addSeason(t, number);
+	const added = season.episodes.find((e) => e.episode_number === episode);
+	if (!added) throw new Error('The episode is no longer listed');
+	await updateEpisodeWatchState(added.episode_id, nowWatched());
+	return href;
 }

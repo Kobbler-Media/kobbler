@@ -2,10 +2,14 @@
 	import { goto } from '$app/navigation';
 	import { page } from '$app/state';
 	import Bookmark from '@lucide/svelte/icons/bookmark';
+	import Eye from '@lucide/svelte/icons/eye';
+	import FolderCog from '@lucide/svelte/icons/folder-cog';
 	import Plus from '@lucide/svelte/icons/plus';
+	import Star from '@lucide/svelte/icons/star';
 	import { toasts } from '@koblibs/ui';
 	import FactGrid from '#lib/ui/FactGrid.svelte';
 	import { facts, longDate } from '#lib/ui/facts.js';
+	import MoreMenu from '#lib/ui/MoreMenu.svelte';
 	import PeopleRail from '#lib/ui/PeopleRail.svelte';
 	import Scores from '#lib/ui/Scores.svelte';
 	import TitlePage from '#lib/ui/TitlePage.svelte';
@@ -24,9 +28,13 @@
 	import {
 		castHref,
 		listedSeasons,
+		manageTitle,
+		rateTitle,
 		wantTitle,
+		watchedTitle,
 		watchlistTitle,
-		type DiscoverTitle
+		type DiscoverTitle,
+		type Listed
 	} from './discoverDetail.js';
 	import { canStream, streamingKnown } from './streaming.js';
 
@@ -63,7 +71,8 @@
 		return asked !== null && listed.includes(Number(asked)) ? Number(asked) : (listed[0] ?? 1);
 	});
 
-	let busy = $state<'want' | 'list' | null>(null);
+	let busy = $state<'want' | 'list' | 'other' | null>(null);
+	let rating = $state(false);
 
 	async function add(which: 'want' | 'list') {
 		busy = which;
@@ -84,6 +93,21 @@
 		}
 	}
 
+	async function run(what: (t: Listed) => Promise<string>, failed: string) {
+		if (busy) return;
+		busy = 'other';
+		try {
+			await goto(await what({ kind, provider, providerId, title: t }), {
+				replace: true,
+				reset: false
+			});
+		} catch (e) {
+			toasts.error(failed, e);
+		} finally {
+			busy = null;
+		}
+	}
+
 	function pickSeason(n: number) {
 		const url = new URL(page.url.href);
 		url.searchParams.set('season', String(n));
@@ -92,7 +116,15 @@
 </script>
 
 {#snippet scores()}
-	<Scores tmdb={t.rating} votes={t.ratingCount} scores={online.current?.scores} />
+	<Scores
+		tmdb={t.rating}
+		votes={t.ratingCount}
+		scores={online.current?.scores}
+		onrate={auth.canManage
+			? (stars) => stars && run((x) => rateTitle(x, stars), 'Could not save your rating')
+			: undefined}
+		bind:rating
+	/>
 {/snippet}
 
 <TitlePage
@@ -106,7 +138,7 @@
 		about: [t.network, t.genres.join(', '), release],
 		overview: t.description
 	}}
-	scores={t.rating || online.current?.scores ? scores : undefined}
+	scores={auth.canManage || t.rating || online.current?.scores ? scores : undefined}
 	tabs={tv
 		? [
 				{ id: 'episodes', label: 'Episodes' },
@@ -141,6 +173,22 @@
 			</button>
 		{/if}
 		{#if online.current?.trailer}<TrailerButton trailer={online.current.trailer} />{/if}
+		{#if auth.canManage}
+			<MoreMenu>
+				<button
+					role="menuitem"
+					onclick={() => run(watchedTitle, `Could not mark ${t.title} as watched`)}
+				>
+					<Eye size={18} /> Mark {tv ? 'all ' : ''}as watched
+				</button>
+				<button role="menuitem" onclick={() => (rating = true)}><Star size={18} /> Rate…</button>
+				<hr />
+				<button role="menuitem" onclick={() => run(manageTitle, `Could not open ${t.title}`)}>
+					<FolderCog size={18} />
+					{tv ? 'Manage wanting, seasons and art' : 'Manage files and access'}
+				</button>
+			</MoreMenu>
+		{/if}
 	{/snippet}
 
 	{#if tab === 'episodes'}
@@ -153,6 +201,7 @@
 				streaming={canStream()}
 				canWant={auth.canManage}
 				onseason={pickSeason}
+				ondo={run}
 			/>
 		</div>
 	{:else}
