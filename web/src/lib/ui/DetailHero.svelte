@@ -1,10 +1,9 @@
 <script lang="ts">
 	import type { Snippet } from 'svelte';
 	import ChevronLeft from '@lucide/svelte/icons/chevron-left';
+	import ActionRow from './ActionRow.svelte';
 	import Art from './Art.svelte';
 	import FactLine from './FactLine.svelte';
-	import MoreMenu from './MoreMenu.svelte';
-	import { provideOverflow } from './actionOverflow.svelte.js';
 	import { factGroups, type FactLine as Facts } from './facts.js';
 	import { tintOf } from '#lib/media/tint.js';
 	import { shell } from '#lib/state/shell.svelte.js';
@@ -47,7 +46,6 @@
 
 	const hasFacts = $derived(factGroups(facts).length > 0);
 	const hasAbout = $derived(factGroups(about).length > 0);
-	const overflow = provideOverflow();
 	let failedLogo = $state<string>();
 
 	$effect(() => shell.showBack(back ?? null));
@@ -108,15 +106,7 @@
 			{/if}
 		{/if}
 		{#if actions}
-			<div class="act">
-				<div class={['actions', { started: progress }]} {@attach overflow.watch}>
-					{@render actions()}
-					{#if overflow.hidden.length && !overflow.hosted}<MoreMenu />{/if}
-					{#if progress}<div class="progress" role="presentation">
-							<span style:width="{progress}%"></span>
-						</div>{/if}
-				</div>
-			</div>
+			<ActionRow {progress}>{@render actions()}</ActionRow>
 		{/if}
 	</div>
 </section>
@@ -271,25 +261,6 @@
 	.facts :global(a) {
 		position: relative;
 	}
-	.actions > :global(*) {
-		flex: none;
-	}
-	.actions > :global([hidden]) {
-		display: none !important;
-	}
-	.actions :global(.btn) {
-		white-space: nowrap;
-		min-height: 48px;
-		padding: 0 24px;
-		font-size: var(--fs-lg);
-	}
-	.actions :global(.lead) {
-		display: flex;
-	}
-	.actions :global(.lead .main) {
-		flex: 1;
-		font-weight: 700;
-	}
 	.pills {
 		display: flex;
 		gap: 8px;
@@ -318,37 +289,6 @@
 		font-weight: 650;
 		font-size: var(--fs-sm);
 		margin-top: -8px;
-	}
-	.act {
-		margin-top: 4px;
-	}
-	.actions {
-		position: relative;
-		display: flex;
-		gap: 12px;
-		align-items: center;
-		width: fit-content;
-		max-width: 100%;
-		text-shadow: none;
-	}
-	.actions.started {
-		margin-bottom: 16px;
-	}
-	.actions > .progress {
-		position: absolute;
-		top: calc(100% + 12px);
-		left: calc(var(--lead) / 2);
-		width: min(180px, var(--lead) - 32px);
-		translate: -50%;
-		height: 4px;
-		border-radius: 2px;
-		background: var(--progress-track);
-		overflow: hidden;
-	}
-	.progress span {
-		display: block;
-		height: 100%;
-		background: var(--action);
 	}
 	@media (max-width: 700px) {
 		/* The whole picture at the top, and the words where it has faded into the page. */
@@ -393,97 +333,9 @@
 		.back {
 			display: none;
 		}
-		/* Phone: the primary action takes the row; the rest become a quiet icon row under it. */
-		.actions {
-			flex-wrap: wrap;
-			width: auto;
-			gap: 10px 4px;
-		}
-		.actions.started {
-			margin-bottom: 0;
-		}
-		.actions > .progress {
-			position: static;
-			flex: 0 0 60%;
-			margin: 0 20%;
-			translate: none;
-			order: 1;
-		}
-		.actions > :global(*) {
-			order: 2;
-		}
-		.actions > :global(.lead) {
-			order: 0;
-		}
-		.actions > :global(.btn-primary),
-		.actions > :global(.lead) {
-			flex: 1 1 100%;
-		}
-		.actions > :global(.btn-primary),
-		.actions > :global(.lead) :global(.btn) {
-			min-height: var(--hit);
-			font-size: var(--fs-md);
-		}
 		.facts {
 			gap: 6px 11px;
 			font-size: var(--fs-sm);
-		}
-		/* A text-only secondary (no icon to stand on) stays a button and takes the row. */
-		.actions > :global(.btn:not(.btn-primary):not(:has(svg))) {
-			flex: 1 1 100%;
-		}
-		.actions > :global(.btn:not(.btn-primary):has(svg)),
-		.actions > :global(div:has(> .icon-btn)) {
-			flex: 1 1 0;
-			display: flex;
-			justify-content: center;
-		}
-		.actions > :global(.btn:not(.btn-primary):has(svg)) {
-			flex-direction: column;
-			justify-content: center;
-			height: 60px;
-			padding: 0;
-			gap: 4px;
-			line-height: 1.2;
-			border: 0;
-			background: transparent;
-			font-size: var(--fs-xs);
-			color: var(--text-md);
-		}
-		.actions :global(.icon-btn.ringed) {
-			width: auto;
-			min-width: var(--hit);
-			height: 60px;
-			padding: 0;
-			display: flex;
-			flex-direction: column;
-			align-items: center;
-			justify-content: center;
-			gap: 4px;
-			line-height: 1.2;
-			border-color: transparent;
-			background: transparent;
-			color: var(--text-md);
-		}
-		.actions :global(.icon-btn.ringed[aria-expanded='true']) {
-			min-width: 72px;
-			border-radius: var(--r3);
-			background: color-mix(in srgb, var(--text-hi) 14%, transparent);
-			color: var(--text-hi);
-		}
-		.actions > :global(*) :global(svg),
-		.actions > :global(.btn) :global(svg) {
-			width: 22px;
-			height: 22px;
-		}
-		.actions :global([role='menuitem'] svg) {
-			width: 18px;
-			height: 18px;
-		}
-		.actions :global(.icon-btn.ringed)::after {
-			content: 'More';
-			font-size: var(--fs-xs);
-			font-weight: 600;
 		}
 	}
 </style>
