@@ -139,12 +139,11 @@
 		overview: t.description
 	}}
 	scores={auth.canManage || t.rating || online.current?.scores ? scores : undefined}
-	tabs={tv
-		? [
-				{ id: 'episodes', label: 'Episodes' },
-				{ id: 'overview', label: 'Overview' }
-			]
-		: [{ id: 'overview', label: 'Overview' }]}
+	tabs={[
+		...(tv ? [{ id: 'episodes', label: 'Episodes' }] : []),
+		{ id: 'overview', label: 'Overview' },
+		...(auth.canManage ? [{ id: 'manage', label: 'Manage' }] : [])
+	]}
 	bind:tab
 	label={tv ? 'Show sections' : 'Movie sections'}
 >
@@ -183,7 +182,7 @@
 				</button>
 				<button role="menuitem" onclick={() => (rating = true)}><Star size={18} /> Rate…</button>
 				<hr />
-				<button role="menuitem" onclick={() => run(manageTitle, `Could not open ${t.title}`)}>
+				<button role="menuitem" onclick={() => (tab = 'manage')}>
 					<FolderCog size={18} />
 					{tv ? 'Manage wanting, seasons and art' : 'Manage files and access'}
 				</button>
@@ -203,6 +202,20 @@
 				onseason={pickSeason}
 				ondo={run}
 			/>
+		</div>
+	{:else if tab === 'manage' && auth.canManage}
+		<div class="pad manage">
+			<p class="muted">
+				{tv ? 'Which episodes to want, artwork and' : 'Files, artwork and'} who can see it are set on
+				its page in your library. Adding it there downloads nothing.
+			</p>
+			<button
+				class="btn btn-quiet"
+				disabled={busy !== null}
+				onclick={() => run(manageTitle, `Could not add ${t.title}`)}
+			>
+				<FolderCog size={18} />{busy === 'other' ? 'Adding…' : 'Add to library and manage'}
+			</button>
 		</div>
 	{:else}
 		<div class="pad">
@@ -228,3 +241,12 @@
 	{/if}
 	<ExtraRails extras={online.current} />
 </TitlePage>
+
+<style>
+	.manage {
+		display: grid;
+		justify-items: start;
+		gap: 16px;
+		max-width: 60ch;
+	}
+</style>
