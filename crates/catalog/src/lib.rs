@@ -4,6 +4,7 @@ pub mod calendar;
 pub mod credits_import;
 pub mod dashboard;
 pub mod discover;
+pub mod discover_add;
 pub mod discover_book;
 pub mod discover_browse;
 pub mod discover_lists;

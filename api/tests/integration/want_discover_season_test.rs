@@ -16,7 +16,7 @@ use wiremock::{Mock, MockServer, ResponseTemplate};
 // =============================================================================
 
 /// A four-episode TMDB season, one of which TVMaze would give a time for.
-fn season_payload(episodes: u32) -> Value {
+pub fn season_payload(episodes: u32) -> Value {
     let eps: Vec<Value> = (1..=episodes)
         .map(|n| {
             json!({
@@ -42,7 +42,7 @@ fn season_payload(episodes: u32) -> Value {
     })
 }
 
-async fn configure_tmdb(server: &TestServer, mock: &MockServer) {
+pub async fn configure_tmdb(server: &TestServer, mock: &MockServer) {
     sqlx::query(
         r#"
         UPDATE video_metadata_providers

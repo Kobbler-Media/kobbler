@@ -89,7 +89,7 @@ pub async fn add_discover_to_watchlist(
         .into_response()
 }
 
-async fn ensure_discover_movie(
+pub(super) async fn ensure_discover_movie(
     pool: &sqlx::PgPool,
     spec: &DiscoverShowSpec,
 ) -> kobbler_db::repositories::Result<(Uuid, bool)> {
@@ -119,7 +119,7 @@ async fn ensure_discover_movie(
     Ok((id, true))
 }
 
-async fn enqueue_movie_enrich(state: &AppState, movie_id: Uuid, title: &str) {
+pub(super) async fn enqueue_movie_enrich(state: &AppState, movie_id: Uuid, title: &str) {
     let display = jobs::fetch_job_display(&state.pool, "movie", movie_id).await;
     let context = JobContext::for_entity("movie", movie_id, format!("Enriching '{title}'"))
         .with_display_opt(display);

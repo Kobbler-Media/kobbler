@@ -88,6 +88,7 @@ mod debrid_session_reuse_test;
 mod debrid_stream_test;
 mod deterministic_selection_test;
 mod diagnostics_test;
+mod discover_add_test;
 mod discover_art_test;
 mod discover_book_test;
 mod discover_browse_test;

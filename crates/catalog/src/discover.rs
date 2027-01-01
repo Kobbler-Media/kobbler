@@ -27,7 +27,9 @@ use kobbler_db::repositories::{
     ACTIVE_WANT_STATUSES, media_roots, metadata_cache, tv_episodes, tv_seasons, tv_shows,
 };
 use kobbler_metadata::discover_art::art_url;
-use kobbler_metadata::video_metadata::MovieDetails;
+use kobbler_metadata::video_metadata::{
+    EpisodeDetails, MovieDetails, VideoProviderError, VideoProviderRegistry,
+};
 use kobbler_search::discover_items::{DISCOVER_PROVIDER, DiscoverSection, LeaveOut};
 use kobbler_search::for_you::ForYouItem;
 use kobbler_search::home_rows::{self, SeeAll};
@@ -329,7 +331,7 @@ async fn get_video_detail(
     provider_id: &str,
     region: &str,
 ) -> axum::response::Response {
-    let registry = kobbler_metadata::video_metadata::VideoProviderRegistry::new(pool.clone());
+    let registry = VideoProviderRegistry::new(pool.clone());
 
     match media_type {
         "movie" => match registry.get_movie(provider, provider_id).await {
@@ -394,7 +396,7 @@ pub async fn get_discover_season(
     _auth: AuthUser,
     Path((provider, provider_id, season_number)): Path<(String, String, u32)>,
 ) -> impl IntoResponse {
-    let registry = kobbler_metadata::video_metadata::VideoProviderRegistry::new(state.pool.clone());
+    let registry = VideoProviderRegistry::new(state.pool.clone());
 
     match registry
         .get_season(&provider, &provider_id, season_number)
@@ -452,7 +454,7 @@ struct ResolvedSeason {
     season_id: Uuid,
     title: String,
     season_number: u32,
-    provider_episodes: Vec<kobbler_metadata::video_metadata::EpisodeDetails>,
+    provider_episodes: Vec<EpisodeDetails>,
 }
 
 fn internal(msg: String) -> (StatusCode, Json<Value>) {
@@ -525,6 +527,54 @@ impl DiscoverShowSpec {
     }
 }
 
+pub(super) async fn ensure_season(
+    pool: &sqlx::PgPool,
+    show_id: Uuid,
+    season_number: u32,
+) -> kobbler_db::repositories::Result<Uuid> {
+    let season_identifier = season_number.to_string();
+    let seasons = tv_seasons::list_by_show(pool, show_id).await?;
+    if let Some(s) = seasons
+        .iter()
+        .find(|s| s.season_identifier == season_identifier)
+    {
+        return Ok(s.id);
+    }
+    tv_seasons::create(
+        pool,
+        tv_seasons::SeasonInput {
+            show_id,
+            season_identifier,
+            season_sort_order: season_number as i32,
+            title: None,
+            description: None,
+            images: None,
+            air_date: None,
+            episode_count: None,
+            is_special: false,
+            auto_want_mode: "none".to_string(),
+        },
+    )
+    .await
+}
+
+pub(super) async fn provider_episodes(
+    pool: &sqlx::PgPool,
+    spec: &DiscoverShowSpec,
+    season_number: u32,
+) -> Result<Vec<EpisodeDetails>, VideoProviderError> {
+    let identifiers = spec.identifiers.clone().unwrap_or_else(|| json!({}));
+    Ok(VideoProviderRegistry::new(pool.clone())
+        .get_season_merged(
+            &spec.provider,
+            &spec.provider_id,
+            season_number,
+            &identifiers,
+        )
+        .await?
+        .episodes)
+}
+
 /// Find or create the show, find or create the season, and fetch the season's
 /// episode list from the metadata provider.
 async fn resolve_discover_season(
@@ -536,52 +586,15 @@ async fn resolve_discover_season(
     let (show_id, _) = ensure_discover_show(pool, &spec)
         .await
         .map_err(|e| internal(format!("Failed to resolve show: {e}")))?;
-
-    let season_str = season_number.to_string();
-    let season_id = {
-        let seasons = tv_seasons::list_by_show(pool, show_id)
-            .await
-            .map_err(|e| internal(format!("Failed to list seasons: {e}")))?;
-
-        match seasons.iter().find(|s| s.season_identifier == season_str) {
-            Some(s) => s.id,
-            None => tv_seasons::create(
-                pool,
-                tv_seasons::SeasonInput {
-                    show_id,
-                    season_identifier: season_str,
-                    season_sort_order: season_number as i32,
-                    title: None,
-                    description: None,
-                    images: None,
-                    air_date: None,
-                    episode_count: None,
-                    is_special: false,
-                    auto_want_mode: "none".to_string(),
-                },
-            )
-            .await
-            .map_err(|e| internal(format!("Failed to create season: {e}")))?,
-        }
-    };
-
-    let registry = kobbler_metadata::video_metadata::VideoProviderRegistry::new(pool.clone());
-    let identifiers = spec.identifiers.clone().unwrap_or_else(|| json!({}));
-    let provider_episodes = match registry
-        .get_season_merged(
-            &spec.provider,
-            &spec.provider_id,
-            season_number,
-            &identifiers,
-        )
+    let season_id = ensure_season(pool, show_id, season_number)
         .await
-    {
-        Ok(details) => details.episodes,
-        Err(e) => {
+        .map_err(|e| internal(format!("Failed to resolve season: {e}")))?;
+    let provider_episodes = provider_episodes(pool, &spec, season_number)
+        .await
+        .unwrap_or_else(|e| {
             warn!(error = %e, "Failed to fetch season from provider, continuing without it");
             vec![]
-        }
-    };
+        });
 
     Ok(ResolvedSeason {
         show_id,
@@ -595,7 +608,7 @@ async fn resolve_discover_season(
 fn episode_input(
     season_id: Uuid,
     number: u32,
-    provider_ep: Option<&kobbler_metadata::video_metadata::EpisodeDetails>,
+    provider_ep: Option<&EpisodeDetails>,
 ) -> tv_episodes::EpisodeInput {
     tv_episodes::EpisodeInput {
         season_id,
@@ -628,6 +641,18 @@ fn episode_input(
         identifiers: json!({}),
         country: provider_ep.and_then(|e| e.country.clone()),
     }
+}
+
+pub(super) async fn sync_episodes(
+    pool: &sqlx::PgPool,
+    season_id: Uuid,
+    episodes: &[EpisodeDetails],
+) -> kobbler_db::repositories::Result<Vec<Uuid>> {
+    let inputs = episodes
+        .iter()
+        .map(|ep| episode_input(season_id, ep.episode_number, Some(ep)))
+        .collect();
+    tv_episodes::bulk_upsert(pool, season_id, inputs).await
 }
 
 /// Enqueue the catch-up enrichment that fills in the rest of the show.
@@ -785,15 +810,8 @@ pub async fn want_discover_season(
     };
     let pool = &state.pool;
 
-    if !resolved.provider_episodes.is_empty() {
-        let inputs: Vec<tv_episodes::EpisodeInput> = resolved
-            .provider_episodes
-            .iter()
-            .map(|ep| episode_input(resolved.season_id, ep.episode_number, Some(ep)))
-            .collect();
-        if let Err(e) = tv_episodes::bulk_upsert(pool, resolved.season_id, inputs).await {
-            return internal(format!("Failed to sync season episodes: {e}")).into_response();
-        }
+    if let Err(e) = sync_episodes(pool, resolved.season_id, &resolved.provider_episodes).await {
+        return internal(format!("Failed to sync season episodes: {e}")).into_response();
     }
 
     let all = match tv_episodes::list_for_season(pool, resolved.season_id).await {
