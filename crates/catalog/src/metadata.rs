@@ -17,6 +17,7 @@ use kobbler_metadata::metadata::types::{Capability, ConfigFieldType, UpdateProvi
 use kobbler_metadata::metadata::{
     MetadataQuery, MetadataResult, ProviderRegistry, SeriesQuery, SeriesSearchResult,
 };
+use kobbler_metadata::patience::WATCHED;
 // tracking providers are created via kobbler_acquire::tracking::create_tracking_provider()
 
 // ============================================================================
@@ -90,7 +91,7 @@ pub async fn search_metadata(
             .into_response();
     }
 
-    let registry = ProviderRegistry::new(state.pool.clone());
+    let registry = ProviderRegistry::new(state.pool.clone()).patience(WATCHED);
     let outcome = registry.search(&query, params.provider.as_deref()).await;
 
     let mut ids_by_provider: HashMap<String, Vec<String>> = HashMap::new();

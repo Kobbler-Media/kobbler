@@ -810,6 +810,55 @@ async fn test_get_queue_item_cover_not_found() {
 
 use kobbler_metadata::metadata::{MetadataQuery, ProviderRegistry, ProviderUrls, SeriesQuery};
 
+#[tokio::test]
+async fn a_book_source_that_hangs_costs_a_search_only_its_own_books() {
+    let quick = MockServer::start().await;
+    Mock::given(path_regex(r"/books/v1/volumes.*"))
+        .respond_with(ResponseTemplate::new(200).set_body_json(json!({
+            "totalItems": 1,
+            "items": [{"id": "abc", "volumeInfo": {"title": "Hyperion", "authors": ["Dan Simmons"]}}]
+        })))
+        .mount(&quick)
+        .await;
+    let stuck = MockServer::start().await;
+    Mock::given(method("GET"))
+        .respond_with(ResponseTemplate::new(200).set_delay(std::time::Duration::from_secs(20)))
+        .mount(&stuck)
+        .await;
+
+    let server = TestServer::start_api_only().await;
+    sqlx::query(
+        "UPDATE metadata_providers SET enabled = provider_type IN ('googlebooks', 'openlibrary')",
+    )
+    .execute(&server.pool)
+    .await
+    .unwrap();
+    let registry = ProviderRegistry::with_urls(
+        server.pool.clone(),
+        ProviderUrls {
+            openlibrary: Some(stuck.uri()),
+            googlebooks: Some(quick.uri()),
+            hardcover: None,
+            audnexus: None,
+        },
+    )
+    .patience(std::time::Duration::from_millis(1500));
+
+    let query = MetadataQuery {
+        isbn: None,
+        title: Some("Hyperion".to_string()),
+        authors: vec![],
+        asin: None,
+        free_text: None,
+    };
+    let asked = std::time::Instant::now();
+    let found = registry.search(&query, None).await.results;
+
+    assert!(asked.elapsed() < std::time::Duration::from_secs(10));
+    assert_eq!(found.len(), 1);
+    assert_eq!(found[0].title, "Hyperion");
+}
+
 /// Test OpenLibrary provider with mocked responses
 #[tokio::test]
 async fn test_openlibrary_provider_search_by_isbn() {

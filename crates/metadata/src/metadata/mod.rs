@@ -11,6 +11,9 @@ use async_trait::async_trait;
 use kobbler_core::http::SendError;
 use sqlx::PgPool;
 use std::collections::HashMap;
+use std::time::Duration;
+
+use crate::patience::{Answer, gather, within};
 
 pub use cache::MetadataCache;
 pub use types::{
@@ -135,6 +138,7 @@ pub struct ProviderRegistry {
     http_client: reqwest::Client,
     cache: MetadataCache,
     pool: PgPool,
+    patience: Option<Duration>,
 }
 
 /// Configuration for provider base URLs (used for testing with mock servers)
@@ -181,7 +185,14 @@ impl ProviderRegistry {
             http_client,
             cache,
             pool,
+            patience: None,
         }
+    }
+
+    /// Goes on without any source that takes longer than this to answer a search.
+    pub fn patience(mut self, patience: Duration) -> Self {
+        self.patience = Some(patience);
+        self
     }
 
     /// Get information about all registered providers
@@ -194,99 +205,76 @@ impl ProviderRegistry {
         self.factories.get(provider_type).map(|f| f.info())
     }
 
-    /// Search enabled providers and aggregate results
-    /// If `provider_filter` is Some, only query that specific provider
+    /// Asks every enabled provider at once, or only `provider_filter`.
     pub async fn search(
         &self,
         query: &MetadataQuery,
         provider_filter: Option<&str>,
     ) -> SearchOutcome {
-        // Get enabled providers from database, ordered by priority
         let enabled = self.get_enabled_providers().await;
-
-        let mut all_results = Vec::new();
         let cache_key = query.cache_key();
-        let mut any_api_called = false;
+        let only_free_text = query.free_text.is_some()
+            && query.isbn.is_none()
+            && query.title.is_none()
+            && query.asin.is_none();
 
-        for stored in enabled {
-            // If provider filter is set, skip providers that don't match
-            if let Some(filter) = provider_filter
-                && stored.provider_type != filter
-            {
+        let mut asks = Vec::new();
+        for stored in &enabled {
+            if provider_filter.is_some_and(|only| stored.provider_type != only) {
                 continue;
             }
-
-            // Get factory for this provider type
             let Some(factory) = self.factories.get(stored.provider_type.as_str()) else {
                 tracing::warn!("Unknown provider type: {}", stored.provider_type);
                 continue;
             };
-
-            // If query is free-text only, skip providers without FreeTextSearch capability
-            if query.free_text.is_some()
-                && query.isbn.is_none()
-                && query.title.is_none()
-                && query.asin.is_none()
-                && !factory.info().capabilities.has(Capability::FreeTextSearch)
-            {
-                tracing::debug!(
-                    "Provider {} does not support free-text search, skipping",
-                    stored.provider_type
-                );
+            if only_free_text && !factory.info().capabilities.has(Capability::FreeTextSearch) {
                 continue;
             }
-
-            // Check cache first
-            if let Ok(Some(cached)) = self.cache.get(&stored.provider_type, &cache_key).await {
-                tracing::debug!(
-                    "Cache hit for {} query: {}",
-                    stored.provider_type,
-                    cache_key
-                );
-                all_results.extend(cached);
-                continue;
-            }
-
-            // Create provider instance with config
-            let provider = factory.create(self.http_client.clone(), &stored.config);
-
-            // Query provider
-            any_api_called = true;
-            match provider.search(query).await {
-                Ok(results) => {
-                    tracing::debug!(
-                        "Provider {} returned {} results",
-                        stored.provider_type,
-                        results.len()
-                    );
-
-                    // Cache results (errors are not cached, so missing API key etc. won't be cached)
-                    if let Err(e) = self
-                        .cache
-                        .set(&stored.provider_type, &cache_key, &results)
-                        .await
-                    {
-                        tracing::warn!("Failed to cache results: {}", e);
-                    }
-
-                    all_results.extend(results);
-                }
-                Err(e) => {
-                    tracing::warn!("Provider {} error: {}", stored.provider_type, e);
-                }
-            }
+            asks.push(within(
+                self.patience,
+                &stored.provider_type,
+                self.ask(stored, factory.as_ref(), query, &cache_key),
+            ));
         }
+        let (mut results, all_cached) = gather(futures::future::join_all(asks).await);
 
-        // Sort by confidence (descending)
-        all_results.sort_by(|a, b| {
+        results.sort_by(|a, b| {
             b.confidence
                 .partial_cmp(&a.confidence)
                 .unwrap_or(std::cmp::Ordering::Equal)
         });
-
         SearchOutcome {
-            results: all_results,
-            all_cached: !any_api_called,
+            results,
+            all_cached,
+        }
+    }
+
+    async fn ask(
+        &self,
+        stored: &StoredProvider,
+        factory: &dyn ProviderFactory,
+        query: &MetadataQuery,
+        cache_key: &str,
+    ) -> Answer<MetadataResult> {
+        if let Ok(Some(cached)) = self.cache.get(&stored.provider_type, cache_key).await {
+            return Answer::cached(cached);
+        }
+        let provider = factory.create(self.http_client.clone(), &stored.config);
+        match provider.search(query).await {
+            Ok(results) => {
+                if let Err(e) = self
+                    .cache
+                    .set(&stored.provider_type, cache_key, &results)
+                    .await
+                {
+                    tracing::warn!("Failed to cache results: {}", e);
+                }
+                Answer::fresh(results)
+            }
+            Err(e) => {
+                tracing::warn!("Provider {} error: {}", stored.provider_type, e);
+                Answer::fresh(Vec::new())
+            }
         }
     }
 

@@ -11,6 +11,7 @@ use kobbler_app::request_auth::AuthUser;
 use kobbler_app::state::AppState;
 use kobbler_core::secret_mask;
 use kobbler_db::library_status::{LibraryStatus, batch_movie_status, batch_tv_status};
+use kobbler_metadata::patience::WATCHED;
 use kobbler_metadata::video_metadata::types::{
     UpdateVideoProviderRequest, VideoCapability, VideoConfigFieldType, VideoIdentifiers,
 };
@@ -222,7 +223,7 @@ pub async fn search_movies(
         year: params.year,
     };
 
-    let registry = VideoProviderRegistry::new(state.pool.clone());
+    let registry = VideoProviderRegistry::new(state.pool.clone()).patience(WATCHED);
     let mut outcome = registry
         .search_movies(&query, params.provider.as_deref())
         .await;
@@ -291,7 +292,7 @@ pub async fn search_tv(
         ..Default::default()
     };
 
-    let registry = VideoProviderRegistry::new(state.pool.clone());
+    let registry = VideoProviderRegistry::new(state.pool.clone()).patience(WATCHED);
     let mut outcome = registry.search_tv(&query, params.provider.as_deref()).await;
     if let Some(titles) = &titles {
         outcome

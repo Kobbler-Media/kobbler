@@ -7,6 +7,7 @@ pub mod identify;
 pub mod llm;
 pub mod media_interpreter;
 pub mod metadata;
+pub mod patience;
 pub mod programme_art;
 pub mod sidecar;
 pub mod source_cache;

@@ -13,8 +13,13 @@ pub mod worldsbk;
 
 use async_trait::async_trait;
 use kobbler_core::http::SendError;
+use serde::{Serialize, de::DeserializeOwned};
 use sqlx::PgPool;
 use std::collections::HashMap;
+use std::future::Future;
+use std::time::Duration;
+
+use crate::patience::{Answer, gather, within};
 
 pub use types::{
     EpisodeCredits, EpisodeDetails, MovieDetails, MovieQuery, MovieResult, MovieSearchOutcome,
@@ -247,6 +252,7 @@ pub struct VideoProviderRegistry {
     factories: HashMap<&'static str, Box<dyn VideoProviderFactory>>,
     http_client: reqwest::Client,
     pool: PgPool,
+    patience: Option<Duration>,
 }
 
 impl VideoProviderRegistry {
@@ -268,7 +274,14 @@ impl VideoProviderRegistry {
             factories,
             http_client,
             pool,
+            patience: None,
         }
+    }
+
+    /// Goes on without any source that takes longer than this to answer a search.
+    pub fn patience(mut self, patience: Duration) -> Self {
+        self.patience = Some(patience);
+        self
     }
 
     /// Get information about all registered providers.
@@ -281,153 +294,109 @@ impl VideoProviderRegistry {
         self.factories.get(provider_type).map(|f| f.info())
     }
 
-    /// Search enabled providers for movies.
+    /// Asks every enabled provider for films at once, or only `provider_filter`.
     pub async fn search_movies(
         &self,
         query: &MovieQuery,
         provider_filter: Option<&str>,
     ) -> MovieSearchOutcome {
         let enabled = self.get_enabled_providers().await;
-        let mut all_results = Vec::new();
         let cache_key = query.cache_key();
-        let mut any_api_called = false;
-
-        for stored in enabled {
-            if let Some(filter) = provider_filter
-                && stored.provider_type != filter
-            {
-                continue;
-            }
-
-            let Some(factory) = self.factories.get(stored.provider_type.as_str()) else {
-                tracing::warn!("Unknown video provider type: {}", stored.provider_type);
-                continue;
-            };
-
-            if !factory
-                .info()
-                .capabilities
-                .has(types::VideoCapability::MovieSearch)
-            {
-                continue;
-            }
-
-            // Check cache
-            if let Ok(Some(cached)) = self.cache_get(&stored.provider_type, &cache_key).await
-                && let Ok(results) = serde_json::from_value::<Vec<MovieResult>>(cached)
-            {
-                tracing::debug!(
-                    "Cache hit for {} movie query: {}",
-                    stored.provider_type,
-                    cache_key
-                );
-                all_results.extend(results);
-                continue;
-            }
-
-            let provider = factory.create(self.http_client.clone(), &stored.config);
-            any_api_called = true;
-            match provider.search_movies(query).await {
-                Ok(results) => {
-                    tracing::debug!(
-                        "Video provider {} returned {} movie results",
-                        stored.provider_type,
-                        results.len()
-                    );
-                    // Only cache non-empty results to avoid caching transient API failures
-                    if !results.is_empty()
-                        && let Ok(json) = serde_json::to_value(&results)
-                    {
-                        let _ = self
-                            .cache_set(&stored.provider_type, &cache_key, &json)
-                            .await;
-                    }
-                    all_results.extend(results);
-                }
-                Err(e) => {
-                    tracing::warn!("Video provider {} error: {}", stored.provider_type, e);
-                }
-            }
+        let mut asks = Vec::new();
+        for (stored, provider) in self.able(
+            &enabled,
+            provider_filter,
+            types::VideoCapability::MovieSearch,
+        ) {
+            let cache_key = &cache_key;
+            asks.push(within(self.patience, &stored.provider_type, async move {
+                self.ask(stored, cache_key, provider.search_movies(query))
+                    .await
+            }));
         }
-
+        let (results, all_cached) = gather(futures::future::join_all(asks).await);
         MovieSearchOutcome {
-            results: all_results,
-            all_cached: !any_api_called,
+            results,
+            all_cached,
         }
     }
 
-    /// Search enabled providers for TV shows.
+    /// Asks every enabled provider for shows at once, or only `provider_filter`.
     pub async fn search_tv(
         &self,
         query: &TvQuery,
         provider_filter: Option<&str>,
     ) -> TvSearchOutcome {
         let enabled = self.get_enabled_providers().await;
-        let mut all_results = Vec::new();
         let cache_key = query.cache_key();
-        let mut any_api_called = false;
+        let mut asks = Vec::new();
+        for (stored, provider) in
+            self.able(&enabled, provider_filter, types::VideoCapability::TvSearch)
+        {
+            let cache_key = &cache_key;
+            asks.push(within(self.patience, &stored.provider_type, async move {
+                self.ask(stored, cache_key, provider.search_tv(query)).await
+            }));
+        }
+        let (results, all_cached) = gather(futures::future::join_all(asks).await);
+        TvSearchOutcome {
+            results,
+            all_cached,
+        }
+    }
 
+    fn able<'a>(
+        &self,
+        enabled: &'a [StoredVideoProvider],
+        only: Option<&str>,
+        capability: types::VideoCapability,
+    ) -> Vec<(&'a StoredVideoProvider, Box<dyn VideoMetadataProvider>)> {
+        let mut able = Vec::new();
         for stored in enabled {
-            if let Some(filter) = provider_filter
-                && stored.provider_type != filter
-            {
+            if only.is_some_and(|only| stored.provider_type != only) {
                 continue;
             }
-
             let Some(factory) = self.factories.get(stored.provider_type.as_str()) else {
                 tracing::warn!("Unknown video provider type: {}", stored.provider_type);
                 continue;
             };
-
-            if !factory
-                .info()
-                .capabilities
-                .has(types::VideoCapability::TvSearch)
-            {
-                continue;
-            }
-
-            // Check cache
-            if let Ok(Some(cached)) = self.cache_get(&stored.provider_type, &cache_key).await
-                && let Ok(results) = serde_json::from_value::<Vec<TvShowResult>>(cached)
-            {
-                tracing::debug!(
-                    "Cache hit for {} TV query: {}",
-                    stored.provider_type,
-                    cache_key
-                );
-                all_results.extend(results);
-                continue;
-            }
-
-            let provider = factory.create(self.http_client.clone(), &stored.config);
-            any_api_called = true;
-            match provider.search_tv(query).await {
-                Ok(results) => {
-                    tracing::debug!(
-                        "Video provider {} returned {} TV results",
-                        stored.provider_type,
-                        results.len()
-                    );
-                    // Only cache non-empty results to avoid caching transient API failures
-                    if !results.is_empty()
-                        && let Ok(json) = serde_json::to_value(&results)
-                    {
-                        let _ = self
-                            .cache_set(&stored.provider_type, &cache_key, &json)
-                            .await;
-                    }
-                    all_results.extend(results);
-                }
-                Err(e) => {
-                    tracing::warn!("Video provider {} error: {}", stored.provider_type, e);
-                }
+            if factory.info().capabilities.has(capability) {
+                able.push((
+                    stored,
+                    factory.create(self.http_client.clone(), &stored.config),
+                ));
             }
         }
+        able
+    }
 
-        TvSearchOutcome {
-            results: all_results,
-            all_cached: !any_api_called,
+    async fn ask<T: Serialize + DeserializeOwned>(
+        &self,
+        stored: &StoredVideoProvider,
+        cache_key: &str,
+        search: impl Future<Output = Result<Vec<T>, VideoProviderError>>,
+    ) -> Answer<T> {
+        if let Ok(Some(cached)) = self.cache_get(&stored.provider_type, cache_key).await
+            && let Ok(results) = serde_json::from_value(cached)
+        {
+            return Answer::cached(results);
+        }
+        match search.await {
+            Ok(results) => {
+                // An empty answer may be a passing failure, so it is not kept.
+                if !results.is_empty()
+                    && let Ok(json) = serde_json::to_value(&results)
+                {
+                    let _ = self
+                        .cache_set(&stored.provider_type, cache_key, &json)
+                        .await;
+                }
+                Answer::fresh(results)
+            }
+            Err(e) => {
+                tracing::warn!("Video provider {} error: {}", stored.provider_type, e);
+                Answer::fresh(Vec::new())
+            }
         }
     }
 
