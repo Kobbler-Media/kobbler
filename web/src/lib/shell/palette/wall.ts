@@ -1,4 +1,4 @@
-import type { SearchHit, WallEntry } from '#lib/api/search.js';
+import type { WallEntry } from '#lib/api/search.js';
 import { discoverHref } from '#lib/media/discover.js';
 import { MEMBER, type Access } from './pages.js';
 import { foldTitle, ownStatus, toItem, type ResultItem } from './results.js';
@@ -51,16 +51,8 @@ function known(item: Extract<WallEntry, { from: 'catalogue' }>['item']): ResultI
 
 export function wallOf(entries: WallEntry[], access: Access = MEMBER): Wall {
 	const items = entries.map((e) => (e.from === 'library' ? toItem(e.hit, access) : known(e.item)));
-	const shows = new Set(
-		entries.flatMap((e) => (e.from === 'library' && e.hit.type === 'tv_show' ? [e.hit.id] : []))
-	);
-	// Every season and episode carries its show's name, so a show that is listed stands for them.
-	const stands = (h: SearchHit) => 'show_id' in h && shows.has(h.show_id);
 	const pick = (types: HitType[]) =>
-		items.filter((i, n): i is ResultItem => {
-			const e = entries[n];
-			return !!i && types.includes(itemType(i)) && !(e.from === 'library' && stands(e.hit));
-		});
+		items.filter((i): i is ResultItem => !!i && types.includes(itemType(i)));
 	return { titles: pick(WALL_TYPES), parts: pick(PART_TYPES) };
 }
 

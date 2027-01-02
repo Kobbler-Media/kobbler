@@ -55,7 +55,7 @@ const wall = wallOf([
 ]);
 
 describe('wallOf', () => {
-	it('keeps the order it was ranked in, with episodes apart and none of a listed show', () => {
+	it('keeps the order it was ranked in, with episodes apart', () => {
 		expect(keys(wall.titles)).toEqual([
 			'movie:m1',
 			'find:tv:tmdb:4',
@@ -63,7 +63,7 @@ describe('wallOf', () => {
 			'tv_show:s1',
 			'person:p1'
 		]);
-		expect(keys(wall.parts)).toEqual(['tv_episode:e2']);
+		expect(keys(wall.parts)).toEqual(['tv_episode:e1', 'tv_episode:e2']);
 	});
 
 	it('opens a held title in the library, and offers to add one that is not', () => {
@@ -80,7 +80,7 @@ describe('wallOf', () => {
 describe('within', () => {
 	it.each([
 		['movies', ['movie:m1']],
-		['tv', ['find:tv:tmdb:4', 'tv_show:s1', 'tv_episode:e2']],
+		['tv', ['find:tv:tmdb:4', 'tv_show:s1', 'tv_episode:e1', 'tv_episode:e2']],
 		['books', ['find:book:hardcover:5']],
 		['people', ['person:p1']]
 	] as const)('%s', (scope, want) => {
