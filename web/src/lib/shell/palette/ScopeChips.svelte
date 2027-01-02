@@ -1,8 +1,18 @@
 <script lang="ts">
 	import type { Scope, ScopeDef } from './scopes.js';
 
-	let { scopes, value, onpick }: { scopes: ScopeDef[]; value: Scope; onpick: (s: Scope) => void } =
-		$props();
+	let {
+		scopes,
+		value,
+		counts = {},
+		onpick
+	}: {
+		scopes: ScopeDef[];
+		value: Scope;
+		/** How many of each were found. */
+		counts?: Partial<Record<Scope, number>>;
+		onpick: (s: Scope) => void;
+	} = $props();
 
 	let el = $state<HTMLDivElement>();
 	$effect(() => {
@@ -31,7 +41,7 @@
 			title={s.hint ? `Or type ${s.hint}` : undefined}
 			onclick={() => onpick(s.id)}
 		>
-			{s.label}
+			{s.label}{#if counts[s.id]}<small>{counts[s.id]}</small>{/if}
 		</button>
 	{/each}
 </div>
@@ -58,6 +68,11 @@
 		font-size: var(--fs-sm);
 		font-weight: 600;
 		white-space: nowrap;
+	}
+	small {
+		margin-left: 6px;
+		font-size: var(--fs-xs);
+		opacity: 0.7;
 	}
 	button::after {
 		content: '';

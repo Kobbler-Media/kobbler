@@ -10,6 +10,8 @@ export interface ResultItem {
 	kind: string;
 	title: string;
 	detail?: string;
+	/** A title's year, or its authors: with its name, what tells it from another. */
+	by?: string;
 	thumb?: string | null;
 	round?: boolean;
 	/** Channel logos are shown whole instead of cropped to a poster. */
@@ -45,6 +47,7 @@ export function toItem(h: SearchHit, access: Access = MEMBER, listen = false): R
 				kind: 'Movie',
 				title: h.title,
 				detail: h.year?.toString(),
+				by: h.year?.toString(),
 				thumb: h.poster_url,
 				href: route('/movies/[id]', { id: h.id }),
 				status: ownStatus(h.is_in_library, h.want_status)
@@ -55,6 +58,7 @@ export function toItem(h: SearchHit, access: Access = MEMBER, listen = false): R
 				kind: 'TV series',
 				title: h.title,
 				detail: [h.year, h.network].filter(Boolean).join(' · '),
+				by: h.year?.toString(),
 				thumb: h.poster_url,
 				href: route('/tv/[id]', { id: h.id })
 			};
@@ -84,6 +88,7 @@ export function toItem(h: SearchHit, access: Access = MEMBER, listen = false): R
 				kind: audio ? 'Audiobook' : 'Book',
 				title: h.title,
 				detail: h.authors.join(', '),
+				by: h.authors.join(', '),
 				thumb: h.cover_url,
 				href: audio ? route('/audiobooks/[id]', { id: h.id }) : route('/books/[id]', { id: h.id }),
 				status: ownStatus(h.is_in_library, h.want_status)
@@ -221,7 +226,7 @@ function inScope(h: SearchHit, scope: LibraryScope): boolean {
 	return scope === 'audiobooks' ? h.has_audiobook : !audioOnly(h);
 }
 
-const fold = (s: string) =>
+export const foldTitle = (s: string) =>
 	s
 		.normalize('NFD')
 		.replace(/\p{M}/gu, '')
@@ -231,8 +236,8 @@ const fold = (s: string) =>
 
 /** Whether a title really is what was typed, rather than a typo-tolerant or cast-list match. */
 export function titleMatches(title: string, q: string): boolean {
-	const want = fold(q);
-	return !!want && ` ${fold(title)}`.includes(` ${want}`);
+	const want = foldTitle(q);
+	return !!want && ` ${foldTitle(title)}`.includes(` ${want}`);
 }
 
 const hitsOf = (res: UnifiedSearchResponse | null) =>
@@ -282,27 +287,6 @@ export function sections(
 	}).filter((s) => s.items.length);
 	const strong = (s: ResultSection) => s.items.some((i) => titleMatches(i.title, q));
 	return [...out.filter(strong), ...out.filter((s) => !strong(s))];
-}
-
-/** The best title from each section whose titles match, so a film, its show and its book are all in
- *  reach without scrolling. Nothing is listed twice; one kind alone needs no summary. */
-export function topOfEach(
-	all: ResultSection[],
-	q: string
-): { top: ResultItem[]; rest: ResultSection[] } {
-	const best = new Map<ResultSection, ResultItem>();
-	for (const s of all) {
-		const match = s.items.filter((i) => titleMatches(i.title, q));
-		const pick = match.find((i) => fold(i.title) === fold(q)) ?? match[0];
-		if (pick) best.set(s, pick);
-	}
-	if (best.size < 2) return { top: [], rest: all };
-	return {
-		top: [...best.values()],
-		rest: all
-			.map((s) => ({ ...s, items: s.items.filter((i) => i !== best.get(s)) }))
-			.filter((s) => s.items.length)
-	};
 }
 
 /** Everything found in one scope, best first. */

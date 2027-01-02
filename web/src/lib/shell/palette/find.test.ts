@@ -11,8 +11,8 @@ const api = vi.hoisted(() => ({
 }));
 vi.mock('#lib/api/index.js', () => api);
 
-const { findTitles, notInLibrary, wantsMore } = await import('./find.js');
-import type { ResultItem, ResultSection } from './results.js';
+const { findTitles, takeTurns } = await import('./find.js');
+import type { ResultItem } from './results.js';
 
 const movie = (external_id: string, title: string, extra = {}) => ({
 	provider: 'tmdb',
@@ -91,39 +91,10 @@ describe('findTitles', () => {
 	});
 });
 
-describe('wantsMore', () => {
-	const section = (scope: ResultSection['scope'], titles: string[]): ResultSection => ({
-		scope,
-		label: '',
-		more: false,
-		total: null,
-		items: titles.map((t) => item(t, undefined, t))
-	});
-	it.each([
-		['nothing found', [], true],
-		['one match', [section('movies', ['Dune'])], true],
-		[
-			'enough matches',
-			[section('movies', ['Dune', 'Dune: Part Two']), section('books', ['Dune'])],
-			false
-		],
-		['only loose matches', [section('movies', ['Dunkirk', 'Down', 'Duel'])], true],
-		['people do not count', [section('people', ['Dune A', 'Dune B', 'Dune C'])], true]
-	])('%s', (_, s, want) => expect(wantsMore(s, 'dune')).toBe(want));
-});
-
-describe('notInLibrary', () => {
-	it('gives each kind a turn and drops what is owned or already on screen', () => {
-		const f = {
-			errors: [],
-			groups: [
-				{
-					kind: 'movie' as const,
-					items: [item('/m/own', 'library'), item('/m/1'), item('/m/2'), item('/m/3')]
-				},
-				{ kind: 'book' as const, items: [item('/b/shown', 'wanted'), item('/b/1', 'wanted')] }
-			]
-		};
-		expect(notInLibrary(f, ['/b/shown'], 3).map((i) => i.href)).toEqual(['/m/1', '/b/1', '/m/2']);
-	});
+it('gives each kind a turn', () => {
+	const groups = [
+		{ kind: 'movie' as const, items: [item('/m/1'), item('/m/2'), item('/m/3')] },
+		{ kind: 'tv' as const, items: [item('/t/1')] }
+	];
+	expect(takeTurns(groups).map((i) => i.href)).toEqual(['/m/1', '/t/1', '/m/2', '/m/3']);
 });

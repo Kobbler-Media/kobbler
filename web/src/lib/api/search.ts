@@ -2,6 +2,7 @@
 // Ported from the old web's src/lib/api/client.ts.
 
 import { buildQueryString, request } from './client.js';
+import type { DiscoverItem } from './discover.js';
 import type { MediaScope } from './types.js';
 import type { TranscriptSearchResult } from './audiobooks.js';
 
@@ -265,6 +266,22 @@ export async function unifiedSearch(
 	return request(
 		`/api/v1/admin/search${buildQueryString({ q: query, limit, types: types.join(','), offset: offset || undefined, ...narrow })}`
 	);
+}
+
+/** Something the library holds, or a title the server knows from TMDB or Hardcover. */
+export type WallEntry =
+	{ from: 'library'; hit: SearchHit } | { from: 'catalogue'; item: DiscoverItem };
+
+/** The library and known titles ranked as one. No provider is asked, so it is quick. */
+export async function searchWall(
+	q: string,
+	limit: number,
+	narrow: TitleNarrowing = {}
+): Promise<WallEntry[]> {
+	const r = await request<{ items: WallEntry[] }>(
+		`/api/v1/admin/search/wall${buildQueryString({ q, limit, ...narrow })}`
+	);
+	return r.items;
 }
 
 /** A settings group, section or field from the API's settings catalogue. */

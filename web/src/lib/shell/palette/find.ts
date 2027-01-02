@@ -5,7 +5,7 @@ import type { MovieSearchResult, TvSearchResult } from '#lib/api/types.js';
 import { discoverHref } from '#lib/media/discover.js';
 import { joinMeta } from '#lib/media/format.js';
 import { errorText } from '@koblibs/ui';
-import { ownStatus, titleMatches, type ResultItem, type ResultSection } from './results.js';
+import { ownStatus, titleMatches, type ResultItem } from './results.js';
 
 /** Searching the metadata providers (TMDB, Hardcover and so on) for titles the library may not have. */
 export type FindKind = 'movie' | 'tv' | 'book';
@@ -47,6 +47,7 @@ function row(
 		kind: KIND[kind],
 		title: r.title,
 		detail: joinMeta(year, detail),
+		by: (kind === 'book' ? detail : year?.toString()) ?? undefined,
 		thumb,
 		href: discoverHref({
 			media_type: kind,
@@ -119,21 +120,8 @@ export async function findTitles(
 	return { groups: groups.filter((g) => g.items.length), errors };
 }
 
-/** Too little in the library to be what they meant, so it's worth asking the providers. */
-export function wantsMore(sections: ResultSection[], q: string): boolean {
-	const media = sections.filter((s) => ['movies', 'tv', 'books', 'audiobooks'].includes(s.scope));
-	const hits = media.flatMap((s) => s.items).filter((i) => titleMatches(i.title, q));
-	return hits.length < 3;
-}
-
-/** The short "Not in your library" list: every kind gets a turn, nothing already shown or owned. */
-export function notInLibrary(f: Found, shown: string[], limit = 5): ResultItem[] {
-	const seen = new Set(shown);
-	const queues = f.groups.map((g) =>
-		g.items.filter((i) => i.status !== 'library' && !seen.has(i.href))
-	);
-	const out: ResultItem[] = [];
-	for (let n = 0; out.length < limit && queues.some((s) => s.length > n); n++)
-		for (const list of queues) if (list[n]) out.push(list[n]);
-	return out.slice(0, limit);
+/** The kinds found, taking turns so each one's best comes early. */
+export function takeTurns(groups: Found['groups']): ResultItem[] {
+	const longest = Math.max(0, ...groups.map((g) => g.items.length));
+	return Array.from({ length: longest }, (_, n) => groups.flatMap((g) => g.items[n] ?? [])).flat();
 }

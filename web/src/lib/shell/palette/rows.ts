@@ -18,6 +18,8 @@ export interface RowSection {
 	rows: Row[];
 	/** Short links side by side instead of a list. */
 	tiles?: boolean;
+	/** Titles as posters. */
+	posters?: boolean;
 	/** Also say which titles are in the library; a library search only marks the missing ones. */
 	showOwned?: boolean;
 	/** The rows are of different kinds, so each says which. */

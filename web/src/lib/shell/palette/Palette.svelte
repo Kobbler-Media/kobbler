@@ -5,7 +5,6 @@
 	import ArrowUp from '@lucide/svelte/icons/arrow-up';
 	import ChevronLeft from '@lucide/svelte/icons/chevron-left';
 	import Compass from '@lucide/svelte/icons/compass';
-	import Telescope from '@lucide/svelte/icons/telescope';
 	import X from '@lucide/svelte/icons/x';
 	import { goto } from '$app/navigation';
 	import { registerOverlay, unregisterOverlay } from '@koblibs/ui';
@@ -14,25 +13,31 @@
 	import { getDiscoverListFilters, type DiscoverListFilters } from '#lib/api/discover.js';
 	import { chat } from '#lib/state/chat.svelte.js';
 	import { link } from '#lib/shell/link.js';
-	import { FIND_KINDS, findKinds, notInLibrary, type FindKind } from './find.js';
+	import { FIND_KINDS, findKinds, takeTurns, type FindKind } from './find.js';
 	import { forgetRecents, loadRecents, remember } from './recents.js';
 	import { browseMatches } from './browse.js';
 	import { canNarrow, discoverNarrowed, isNarrowed, narrowParams, NO_NARROW } from './narrow.js';
 	import NarrowBar from './NarrowBar.svelte';
-	import { hasMore, scoped, sections, topOfEach, type ResultItem } from './results.js';
+	import { hasMore, scoped, sections, type ResultItem } from './results.js';
 	import { isLink, namesKinds, type Row, type RowSection } from './rows.js';
 	import { scopeDef, scopesFor, stepScope, takePrefix, type Scope } from './scopes.js';
 	import { PaletteSearch } from './search.svelte.js';
 	import { QUESTIONS, quickJumps, recentsIn } from './start.js';
+	import { step, type Direction } from './step.js';
+	import { beyond, onWall, WALL_SCOPES, wallOf, withArt, within } from './wall.js';
 	import AskPanel from './AskPanel.svelte';
 	import FindBar from './FindBar.svelte';
 	import PaletteRow from './PaletteRow.svelte';
+	import PaletteTile from './PaletteTile.svelte';
 	import ScopeChips from './ScopeChips.svelte';
+	import TitleChips from './TitleChips.svelte';
 
 	let dialog = $state<HTMLDialogElement>();
 	let input = $state<HTMLInputElement>();
 	let list = $state<HTMLDivElement>();
 	let sel = $state(0);
+	/** The arrows have left the box for the results, so left and right are theirs too. */
+	let inResults = $state(false);
 	let kind = $state<FindKind | null>(null);
 	let provider = $state('');
 	let recents = $state.raw<ResultItem[]>([]);
@@ -73,6 +78,7 @@
 		untrack(() => {
 			recents = loadRecents(user);
 			narrow = NO_NARROW;
+			search.added = {};
 			// Search works without them, so a failure only leaves the filters out.
 			if (!choices && !auth.isKids)
 				getDiscoverListFilters().then(
@@ -92,6 +98,7 @@
 		void [q, scope, kind, provider, held, ui.paletteOpen];
 		untrack(() => {
 			sel = q ? 0 : -1;
+			inResults = false;
 			list?.scrollTo({ top: 0 });
 		});
 	});
@@ -187,63 +194,111 @@
 		return out;
 	});
 
+	const late = $derived(
+		search.late.map((l) => ({ kinds: l.kinds, items: takeTurns(l.found.groups) }))
+	);
+	const wall = $derived.by(() => {
+		const known = withArt(
+			wallOf(search.wall, access),
+			late.flatMap((l) => l.items)
+		);
+		return { ...known, titles: known.titles.map((i) => search.added[i.key] ?? i) };
+	});
+	const counts = $derived(
+		q && !asking
+			? Object.fromEntries(
+					WALL_SCOPES.map((s) => {
+						const w = within(wall, s);
+						return [s, w.titles.length + w.parts.length];
+					})
+				)
+			: {}
+	);
+
+	const onThisWall = $derived.by<RowSection[]>(() => {
+		if (!q || !onWall(scope)) return [];
+		const { titles, parts } = within(wall, scope as 'all');
+		const shown = scope === 'all' ? parts.slice(0, 4) : parts;
+		const out: RowSection[] = [];
+		if (titles.length)
+			out.push({
+				key: 'wall',
+				posters: true,
+				rows: titles,
+				action:
+					search.wallCut && scope !== 'all'
+						? {
+								label: search.loadingMore ? 'Loading' : 'Show more',
+								run: () => search.loadingMore || void search.moreWall(q)
+							}
+						: undefined
+			});
+		if (shown.length)
+			out.push({
+				key: 'parts',
+				label: 'Seasons and episodes',
+				mixed: true,
+				rows: shown,
+				action:
+					parts.length > shown.length
+						? { label: `See all ${parts.length}`, run: () => setScope('tv') }
+						: undefined
+			});
+		return out;
+	});
+
 	const inLibrary = $derived.by<RowSection[]>(() => {
 		if (scope === 'find' || scope === 'ask') return [];
 		const opts = { access, settings: search.settings };
-		if (scope === 'all') {
-			const { top, rest } = topOfEach(sections(search.library, { ...opts, q }), q);
-			const best = top.length ? [{ key: 'top', label: 'Top results', mixed: true, rows: top }] : [];
-			return [
-				...best,
-				...rest.map((s) => ({
-					key: s.scope,
-					label: s.label,
-					rows: s.items,
-					action: s.more
-						? {
-								label: s.total ? `See all ${s.total.toLocaleString('en-GB')}` : 'See all',
-								run: () => setScope(s.scope)
-							}
-						: undefined
-				}))
-			];
-		}
-		const within = scope;
-		const rows: Row[] = scoped(search.library, within, opts);
-		if (rows.length && !search.searching && hasMore(search.library, within))
+		const passages = search.passages.length
+			? [{ key: 'passages', label: 'Lines in your books', rows: search.passages }]
+			: [];
+		if (scope === 'all')
+			return sections(search.library, { ...opts, q }).map((s) => ({
+				key: s.scope,
+				label: s.label,
+				rows: s.items,
+				action: s.more
+					? {
+							label: s.total ? `See all ${s.total.toLocaleString('en-GB')}` : 'See all',
+							run: () => setScope(s.scope)
+						}
+					: undefined
+			}));
+		if (onWall(scope)) return passages;
+		const listed = scope;
+		const rows: Row[] = scoped(search.library, listed, opts);
+		if (rows.length && !search.searching && hasMore(search.library, listed))
 			rows.push({
 				key: 'more',
 				title: search.loadingMore ? 'Loading' : 'Show more',
-				run: () => search.loadingMore || void search.more(q, within)
+				run: () => search.loadingMore || void search.more(q, listed)
 			});
-		return [
-			...(rows.length ? [{ key: scope, rows }] : []),
-			...(search.passages.length
-				? [{ key: 'passages', label: 'Lines in your books', rows: search.passages }]
-				: [])
-		];
+		return [...(rows.length ? [{ key: scope, rows }] : []), ...passages];
 	});
 
 	const fromProviders = $derived.by<RowSection[]>(() => {
-		const f = search.found;
-		if (!f) return [];
 		if (scope !== 'find') {
-			const shown = inLibrary.flatMap((s) => s.rows).flatMap((r) => (isLink(r) ? [r.href] : []));
-			const rows = notInLibrary(f, shown);
-			if (!rows.length) return [];
-			return [
-				{
-					key: 'new',
-					label: 'Not in your library',
-					mixed: true,
-					rows,
-					action: { label: 'Find more', run: () => setScope('find') }
-				}
-			];
+			// An audiobook search has no wall, and its books were asked for by the same name.
+			return late.flatMap(({ kinds, items }) => {
+				const rows = beyond(wall, items).filter((i) => i.status !== 'library' || onWall(scope));
+				const books = kinds.includes('book');
+				return rows.length
+					? [
+							{
+								key: books ? 'late-books' : 'late-videos',
+								label: books ? 'More books' : 'More movies and shows',
+								posters: true,
+								rows
+							}
+						]
+					: [];
+			});
 		}
-		return f.groups.map((g) => ({
+		const f = search.found;
+		return (f?.groups ?? []).map((g) => ({
 			key: 'find-' + g.kind,
-			label: f.groups.length > 1 ? FIND_KINDS.find((k) => k.id === g.kind)?.label : undefined,
+			label: f!.groups.length > 1 ? FIND_KINDS.find((k) => k.id === g.kind)?.label : undefined,
 			rows: kind ? g.items : g.items.slice(0, 6),
 			showOwned: true,
 			action:
@@ -252,27 +307,6 @@
 					: undefined
 		}));
 	});
-
-	const completions = $derived<RowSection[]>(
-		search.suggestions.length
-			? [
-					{
-						key: 'titles',
-						label: 'Finish the title',
-						rows: search.suggestions.map((s) => ({
-							key: 'title:' + s.title,
-							title: s.title,
-							hint: s.kind,
-							icon: SearchIcon,
-							run: () => {
-								ui.paletteQuery = s.title;
-								input?.focus();
-							}
-						}))
-					}
-				]
-			: []
-	);
 
 	const browse = $derived.by<RowSection[]>(() => {
 		if (scope !== 'all' && scope !== 'find') return [];
@@ -289,13 +323,6 @@
 	const elsewhere = $derived.by<RowSection[]>(() => {
 		if (scope !== 'all') return [];
 		const rows: Row[] = [];
-		if (canFind && !search.finding && !fromProviders.length)
-			rows.push({
-				key: 'find',
-				title: `Find "${q}" outside your library`,
-				icon: Telescope,
-				run: () => setScope('find')
-			});
 		if (chat.available && !auth.isKids)
 			rows.push({
 				key: 'ask',
@@ -306,8 +333,9 @@
 		return rows.length ? [{ key: 'elsewhere', rows }] : [];
 	});
 
+	// What the providers add comes last: it is late, and nothing already there may move for it.
 	const view = $derived(
-		q ? [...inLibrary, ...browse, ...completions, ...fromProviders, ...elsewhere] : start
+		q ? [...onThisWall, ...inLibrary, ...browse, ...elsewhere, ...fromProviders] : start
 	);
 	const flat = $derived(view.flatMap((s) => s.rows));
 	const none = $derived(
@@ -316,7 +344,10 @@
 			!search.failed &&
 			!search.searching &&
 			!search.loadingMore &&
-			!(scope === 'find' ? search.finding || fromProviders.length : inLibrary.length)
+			!search.finding &&
+			!onThisWall.length &&
+			!inLibrary.length &&
+			!fromProviders.length
 	);
 
 	/** Links opened from here are remembered; a click with a modifier still opens a tab. */
@@ -334,10 +365,22 @@
 		else void goto(href);
 	}
 
-	function move(by: 1 | -1) {
-		sel = Math.max(0, Math.min(flat.length - 1, sel + by));
+	function move(to: Direction) {
+		const boxes = flat.map((_, i) => {
+			const box = document.getElementById('pi-' + i)?.getBoundingClientRect();
+			return { x: box?.left ?? 0, y: Math.round(box?.top ?? 0) };
+		});
+		inResults = true;
+		sel = step(boxes, sel, to);
 		document.getElementById('pi-' + sel)?.scrollIntoView({ block: 'nearest' });
 	}
+
+	function finish(title: string) {
+		ui.paletteQuery = title;
+		input?.focus();
+	}
+
+	const atEnd = () => input?.selectionStart === ui.paletteQuery.length;
 
 	function onKeydown(e: KeyboardEvent) {
 		if (e.isComposing) return;
@@ -349,8 +392,12 @@
 		else if (asking) {
 			if (e.key !== 'Enter') return;
 			ask();
-		} else if (e.key === 'ArrowDown') move(1);
-		else if (e.key === 'ArrowUp') move(-1);
+		} else if (e.key === 'ArrowDown') move('down');
+		else if (e.key === 'ArrowUp') move('up');
+		else if (inResults && e.key === 'ArrowRight') move('right');
+		else if (inResults && e.key === 'ArrowLeft') move('left');
+		else if (e.key === 'ArrowRight' && atEnd() && search.suggestions.length)
+			finish(search.suggestions[0].title);
 		else if (e.key === 'Enter') {
 			const row = flat[sel];
 			if (!row || search.searching) return e.preventDefault();
@@ -410,7 +457,7 @@
 				{/if}
 				<button class="esc" onclick={() => ui.closePalette()}>Esc</button>
 			</div>
-			<ScopeChips {scopes} value={scope} onpick={setScope} />
+			<ScopeChips {scopes} value={scope} {counts} onpick={setScope} />
 			{#if scope === 'find'}
 				<FindBar
 					{kind}
@@ -426,6 +473,8 @@
 				<NarrowBar genres={choices.genres} value={narrow} onchange={(n) => (narrow = n)} />
 			{/if}
 
+			{#if q && !asking}<TitleChips titles={search.suggestions} onpick={finish} />{/if}
+
 			{#if asking}
 				<AskPanel onask={ask} onnavigate={go} />
 			{:else}
@@ -440,10 +489,7 @@
 						<p class="note err" role="alert">Search isn't responding. Try again in a moment.</p>
 					{:else if none}
 						<p class="note">
-							{scope === 'find' ? 'No matches' : 'Nothing in your library matches'} "{q}"{scope ===
-							'find'
-								? ' from your metadata sources.'
-								: '.'}
+							Nothing matches "{q}".
 						</p>
 					{:else if !q && scope !== 'all' && !start.length}
 						<p class="note">
@@ -468,29 +514,38 @@
 									{/if}
 								</div>
 							{/if}
-							<div class={{ tiles: s.tiles }}>
+							<div class={{ tiles: s.tiles, posters: s.posters }}>
 								{#each s.rows as row (row.key)}
 									{const i = $derived(flat.indexOf(row))}
-									<PaletteRow
-										{row}
-										{q}
-										id="pi-{i}"
-										selected={sel === i}
-										showOwned={s.showOwned}
-										showKind={namesKinds(s)}
-										tile={s.tiles}
-										onpoint={() => (sel = i)}
-										onopen={(e) => openRow(row, e)}
-										adding={search.adding.includes(row.key)}
-										onadd={auth.canManage && isLink(row) ? () => search.want(row) : undefined}
-									/>
+									{#if s.posters && isLink(row)}
+										<PaletteTile
+											item={row}
+											id="pi-{i}"
+											selected={sel === i}
+											onopen={(e) => openRow(row, e)}
+											adding={search.adding.includes(row.key)}
+											onadd={auth.canManage ? () => search.want(row) : undefined}
+										/>
+									{:else}<PaletteRow
+											{row}
+											{q}
+											id="pi-{i}"
+											selected={sel === i}
+											showOwned={s.showOwned}
+											showKind={namesKinds(s)}
+											tile={s.tiles}
+											onpoint={() => (sel = i)}
+											onopen={(e) => openRow(row, e)}
+											adding={search.adding.includes(row.key)}
+											onadd={auth.canManage && isLink(row) ? () => search.want(row) : undefined}
+										/>{/if}
 								{/each}
 							</div>
 						</div>
 					{/each}
 					{#if q && search.finding}
 						<p class="note looking" role="status">
-							{scope === 'find' ? 'Searching' : 'Looking outside your library'}
+							{scope === 'find' ? 'Searching' : 'Looking further'}
 						</p>
 					{/if}
 				</div>
@@ -502,7 +557,12 @@
 				{:else}
 					<span><kbd>↑</kbd><kbd>↓</kbd> move</span>
 					<span><kbd>↵</kbd> open</span>
-					{#if scope === 'find' && auth.canManage}<span><kbd>Shift ↵</kbd> add as wanted</span>{/if}
+					{#if search.suggestions.length && !inResults}<span>
+							<kbd>→</kbd> finish the title
+						</span>{/if}
+					{#if q && auth.canManage && scope !== 'settings' && scope !== 'live'}<span>
+							<kbd>Shift ↵</kbd> add as wanted
+						</span>{/if}
 				{/if}
 				<span><kbd>Tab</kbd> next section</span>
 			</footer>
@@ -512,10 +572,10 @@
 
 <style>
 	dialog {
-		width: min(800px, calc(100vw - 32px));
+		width: min(1040px, calc(100vw - 32px));
 		max-width: none;
 		max-height: none;
-		margin: 9vh auto 0;
+		margin: 7vh auto 0;
 		padding: 0;
 		border: 0;
 		background: none;
@@ -527,7 +587,7 @@
 	.palette {
 		display: flex;
 		flex-direction: column;
-		max-height: 80vh;
+		height: 86vh;
 		border-radius: var(--r4);
 		background: var(--elev1);
 		border: 1px solid var(--line);
@@ -623,6 +683,12 @@
 		gap: 6px;
 		padding: 2px 4px 6px;
 	}
+	.posters {
+		display: grid;
+		grid-template-columns: repeat(auto-fill, minmax(132px, 1fr));
+		gap: 12px;
+		padding: 6px 8px 10px;
+	}
 	.note {
 		padding: 16px 12px;
 		color: var(--text-lo);
@@ -658,7 +724,6 @@
 		}
 		.palette {
 			height: 100%;
-			max-height: none;
 			border: 0;
 			border-radius: 0;
 			background: var(--bg);
@@ -676,6 +741,10 @@
 		.esc,
 		footer {
 			display: none;
+		}
+		.posters {
+			grid-template-columns: repeat(auto-fill, minmax(104px, 1fr));
+			gap: 10px;
 		}
 		.results {
 			padding-bottom: calc(16px + env(safe-area-inset-bottom, 0px));
