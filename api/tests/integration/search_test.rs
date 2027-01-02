@@ -625,7 +625,7 @@ async fn create_test_movie(server: &TestServer, title: &str) -> uuid::Uuid {
 }
 
 /// Helper to create a TV show via API and return its UUID.
-async fn create_test_tv_show(server: &TestServer, title: &str) -> uuid::Uuid {
+pub async fn create_test_tv_show(server: &TestServer, title: &str) -> uuid::Uuid {
     let resp = server
         .admin_client()
         .post_json(

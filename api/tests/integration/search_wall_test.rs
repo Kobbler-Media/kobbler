@@ -1,7 +1,7 @@
 use crate::common::*;
 use crate::kids_mode_test::{kids_client, seed_movie};
-use crate::search_test::{letters_only_token, test_meili};
-use kobbler_search::search::index_movie;
+use crate::search_test::{create_test_tv_show, letters_only_token, test_meili};
+use kobbler_search::search::{index_movie, index_tv_show_children};
 use reqwest::StatusCode;
 use serde_json::Value;
 use uuid::Uuid;
@@ -145,6 +145,51 @@ async fn the_wall_ranks_the_library_with_known_titles_and_lists_each_once() {
         .is_empty(),
         "a narrowed wall keeps to the library, whose score and genres are known",
     );
+}
+
+#[tokio::test]
+async fn seasons_and_episodes_come_after_every_title() {
+    let Rig { server, token, .. } = rig().await;
+    let show = create_test_tv_show(&server, "Somewhere Else").await;
+    let season = Uuid::new_v4();
+    sqlx::query(
+        "INSERT INTO tv_seasons (id, show_id, season_identifier, season_sort_order, is_special)
+         VALUES ($1, $2, '1', 1, false)",
+    )
+    .bind(season)
+    .bind(show)
+    .execute(&server.pool)
+    .await
+    .unwrap();
+    sqlx::query(
+        "INSERT INTO tv_episodes (season_id, episode_identifier, episode_sort_order, title)
+         VALUES ($1, '1', 1, $2)",
+    )
+    .bind(season)
+    .bind(&token)
+    .execute(&server.pool)
+    .await
+    .unwrap();
+    index_tv_show_children(test_meili().await.as_ref(), &server.pool, show)
+        .await
+        .unwrap();
+
+    let client = server.admin_client();
+    let mut kinds = Vec::new();
+    for _ in 0..150 {
+        let wall = client.get(&format!("{WALL}?q={token}")).await;
+        kinds = wall.json::<Value>()["items"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .map(|entry| entry["hit"]["type"].as_str().unwrap_or("known").to_string())
+            .collect();
+        if kinds.iter().any(|kind| kind == "tv_episode") {
+            break;
+        }
+        tokio::time::sleep(std::time::Duration::from_millis(100)).await;
+    }
+    assert_eq!(kinds, ["movie", "known", "known", "known", "tv_episode"]);
 }
 
 #[tokio::test]

@@ -90,6 +90,7 @@ fn to_item(title: CatalogueTitle) -> DiscoverItem {
 /// starts, then whatever else the library's search found. Within each, the library's films and
 /// shows, other films and shows, the library's books and people, and other books take turns,
 /// the earlier ones more often. Neither source has a score the other's could be held against.
+/// Seasons and episodes follow every title, for a client to show apart.
 pub fn arrange(
     query: &str,
     hits: Vec<SearchHit>,
@@ -114,6 +115,10 @@ pub fn arrange(
                 .iter()
                 .any(|a| owned_books.contains(&(plain(&t.item.title), plain(a))))
     });
+
+    let (parts, hits): (Vec<_>, Vec<_>) = hits
+        .into_iter()
+        .partition(|hit| matches!(hit, SearchHit::TvSeason(_) | SearchHit::TvEpisode(_)));
 
     let mut turns = Turns::default();
     let mut ranked: Vec<(Rank, WallEntry)> = Vec::new();
@@ -148,7 +153,14 @@ pub fn arrange(
         ));
     }
     ranked.sort_by_key(|(rank, _)| *rank);
-    ranked.into_iter().map(|(_, entry)| entry).collect()
+    let parts = parts
+        .into_iter()
+        .map(|hit| WallEntry::Library { hit: Box::new(hit) });
+    ranked
+        .into_iter()
+        .map(|(_, entry)| entry)
+        .chain(parts)
+        .collect()
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]

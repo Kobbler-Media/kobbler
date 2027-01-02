@@ -14,13 +14,15 @@ use kobbler_search::wall;
 use super::search::visible_hits;
 
 /// Each kind on the wall, and the catalogue that knows more of it.
-const KINDS: [(&str, Option<&str>); 6] = [
+const KINDS: [(&str, Option<&str>); 8] = [
     ("movie", Some("movie")),
     ("tv_show", Some("tv")),
     ("book", Some("book")),
     ("author", None),
     ("series", None),
     ("person", None),
+    ("tv_season", None),
+    ("tv_episode", None),
 ];
 
 #[derive(Debug, Deserialize)]
