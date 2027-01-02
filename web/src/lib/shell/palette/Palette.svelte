@@ -338,6 +338,7 @@
 		q ? [...onThisWall, ...inLibrary, ...browse, ...elsewhere, ...fromProviders] : start
 	);
 	const flat = $derived(view.flatMap((s) => s.rows));
+	const lateFound = $derived(scope === 'find' ? [] : fromProviders.flatMap((s) => s.rows));
 	const none = $derived(
 		!!q &&
 			!asking &&
@@ -373,6 +374,12 @@
 		inResults = true;
 		sel = step(boxes, sel, to);
 		document.getElementById('pi-' + sel)?.scrollIntoView({ block: 'nearest' });
+	}
+
+	function toLate() {
+		inResults = true;
+		sel = flat.indexOf(lateFound[0]);
+		document.getElementById('pi-' + sel)?.scrollIntoView({ block: 'center' });
 	}
 
 	function finish(title: string) {
@@ -473,7 +480,14 @@
 				<NarrowBar genres={choices.genres} value={narrow} onchange={(n) => (narrow = n)} />
 			{/if}
 
-			{#if q && !asking}<TitleChips titles={search.suggestions} onpick={finish} />{/if}
+			{#if q && !asking}<TitleChips
+					titles={search.suggestions}
+					checking={search.finding}
+					found={lateFound.length}
+					failed={search.late.some((l) => l.found.errors.length > 0)}
+					onpick={finish}
+					onjump={toLate}
+				/>{/if}
 
 			{#if asking}
 				<AskPanel onask={ask} onnavigate={go} />
@@ -545,7 +559,11 @@
 					{/each}
 					{#if q && search.finding}
 						<p class="note looking" role="status">
-							{scope === 'find' ? 'Searching' : 'Looking further'}
+							{scope === 'find'
+								? 'Searching'
+								: flat.some(isLink)
+									? 'Checking for more'
+									: `Nothing yet for "${q}". Still checking other sources`}
 						</p>
 					{/if}
 				</div>
