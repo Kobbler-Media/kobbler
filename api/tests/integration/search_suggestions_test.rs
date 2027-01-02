@@ -240,17 +240,6 @@ async fn kids_suggestions_include_export_titles_but_not_library_titles_hidden_fr
     );
 }
 
-async fn enable_book_titles(server: &TestServer) {
-    server
-        .runtime_config
-        .update(kobbler_core::runtime_config::RuntimeConfigUpdate {
-            book_title_suggestions_enabled: Some(true),
-            ..Default::default()
-        })
-        .await
-        .unwrap();
-}
-
 async fn seed_books(server: &TestServer) {
     create_book_with_author(server, "Dune Messiah", "Frank Herbert").await;
     create_book_with_author(server, "The Way of Kings", "Brandon Sanderson").await;
@@ -275,12 +264,6 @@ async fn book_suggestions_put_library_books_and_authors_before_hardcover_titles(
     let admin = server.admin_client();
     let kids = kids_client(&server, "kid@test.com").await;
     let path = "/api/v1/admin/search/suggestions";
-
-    assert_eq!(
-        suggestions(&admin.get(&format!("{path}?q=dune&media=book")).await),
-        vec![s("Dune Messiah", "book", "library")],
-    );
-    enable_book_titles(&server).await;
 
     for client in [&admin, &kids] {
         assert_eq!(
@@ -313,32 +296,45 @@ async fn book_suggestions_put_library_books_and_authors_before_hardcover_titles(
 }
 
 #[tokio::test]
-async fn all_media_suggestions_interleave_tmdb_and_hardcover_by_rank() {
+async fn films_and_shows_lead_books_which_never_repeat_their_titles() {
     let server = TestServer::start_api_only().await;
     seed_books(&server).await;
-    enable_book_titles(&server).await;
     sqlx::query(
         "INSERT INTO tmdb_titles (media_type, tmdb_id, original_title, title, popularity) VALUES
            ('movie', 1, 'Dune: Part Two', NULL, 90.0),
-           ('movie', 2, 'Dune', NULL, 80.0)",
+           ('movie', 2, 'Dune', NULL, 80.0),
+           ('tv', 3, 'Dune: Prophecy', NULL, 70.0),
+           ('movie', 4, 'Dune Drifter', NULL, 2.0),
+           ('movie', 5, 'The Sand-Man', NULL, 1.0)",
     )
     .execute(&server.pool)
     .await
     .unwrap();
+    let client = server.admin_client();
+    let path = "/api/v1/admin/search/suggestions";
 
     assert_eq!(
         suggestions(
-            &server
-                .admin_client()
-                .get("/api/v1/admin/search/suggestions?q=dune&media=movie,tv,book")
+            &client
+                .get(&format!("{path}?q=dune&media=movie,tv,book"))
                 .await
         ),
         vec![
-            s("Dune Messiah", "book", "library"),
             s("Dune: Part Two", "movie", "tmdb"),
-            s("Dune", "book", "hardcover"),
+            s("Dune", "movie", "tmdb"),
+            s("Dune: Prophecy", "tv", "tmdb"),
+            s("Dune Messiah", "book", "library"),
+            s("Dune Drifter", "movie", "tmdb"),
             s("Sand Dunes", "book", "hardcover"),
         ],
+    );
+    assert_eq!(
+        suggestions(
+            &client
+                .get(&format!("{path}?q=the%20sand&media=movie,tv,book"))
+                .await
+        ),
+        vec![s("The Sand-Man", "movie", "tmdb")],
     );
 }
 

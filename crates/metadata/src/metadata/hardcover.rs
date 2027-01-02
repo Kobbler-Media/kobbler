@@ -1349,6 +1349,8 @@ query MostReadTitles($offset: Int!, $limit: Int!) {
     id
     title
     users_count
+    image { url }
+    release_year
     contributions { contribution author { name } }
   }
 }

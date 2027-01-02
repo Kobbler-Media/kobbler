@@ -1,7 +1,6 @@
 use std::time::Duration as StdDuration;
 
 use crate::common::*;
-use kobbler_core::runtime_config::RuntimeConfigUpdate;
 use kobbler_db::queue::worker::JobHandler;
 use kobbler_jobs::handlers::hardcover_titles_sync::HardcoverTitlesSyncHandler;
 use kobbler_metadata::hardcover_titles::{OffPeak, SyncPlan, TitleLimits};
@@ -54,23 +53,7 @@ async fn configure(server: &TestServer, config: Value, enabled: bool) {
     .unwrap();
 }
 
-async fn enable(server: &TestServer) {
-    server
-        .runtime_config
-        .update(RuntimeConfigUpdate {
-            book_title_suggestions_enabled: Some(true),
-            ..Default::default()
-        })
-        .await
-        .unwrap();
-}
-
 async fn configure_mock(server: &TestServer, mock: &MockServer) {
-    enable(server).await;
-    configure_key(server, mock).await;
-}
-
-async fn configure_key(server: &TestServer, mock: &MockServer) {
     configure(
         server,
         json!({ "api_key": "hc-key", "base_url": mock.uri() }),
@@ -80,7 +63,7 @@ async fn configure_key(server: &TestServer, mock: &MockServer) {
 }
 
 fn handler(server: &TestServer, plan: SyncPlan) -> HardcoverTitlesSyncHandler {
-    HardcoverTitlesSyncHandler::new(server.pool.clone(), server.runtime_config.clone(), plan)
+    HardcoverTitlesSyncHandler::new(server.pool.clone(), plan)
 }
 
 async fn run_with(
@@ -233,7 +216,6 @@ async fn a_failed_page_leaves_the_previous_titles_in_place_and_waits_a_day_to_re
 async fn sync_skips_without_an_enabled_hardcover_key() {
     let server = TestServer::start_api_only().await;
     let mock = MockServer::start().await;
-    enable(&server).await;
     for (config, enabled) in [
         (json!({ "base_url": mock.uri() }), true),
         (json!({ "api_key": "", "base_url": mock.uri() }), true),
@@ -249,17 +231,33 @@ async fn sync_skips_without_an_enabled_hardcover_key() {
 }
 
 #[tokio::test]
-async fn sync_is_off_by_default_so_hardcover_is_never_asked() {
+async fn sync_keeps_each_books_cover_and_year() {
     let server = TestServer::start_api_only().await;
     let mock = MockServer::start().await;
-    configure_key(&server, &mock).await;
+    configure_mock(&server, &mock).await;
+    let mut dune = book(1, "Dune", 50, json!([]));
+    dune["image"] = json!({ "url": "https://img.example/dune.jpg" });
+    dune["release_year"] = json!(1965);
+    let mut emma = book(2, "Emma", 40, json!([]));
+    emma["image"] = Value::Null;
+    serve_page(&mock, 0, vec![dune, emma]).await;
+    serve_page(&mock, 2, vec![]).await;
 
-    let result = run(&server).await.unwrap();
+    run(&server).await.unwrap();
 
-    assert_eq!(result["status"], "skipped");
-    assert_eq!(result["reason"], "disabled");
-    assert!(mock.received_requests().await.unwrap().is_empty());
-    assert!(titles(&server).await.is_empty());
+    let art: Vec<(i32, Option<String>, Option<i32>)> = sqlx::query_as(
+        "SELECT hardcover_id, cover_url, year FROM hardcover_titles ORDER BY hardcover_id",
+    )
+    .fetch_all(&server.pool)
+    .await
+    .unwrap();
+    assert_eq!(
+        art,
+        vec![
+            (1, Some("https://img.example/dune.jpg".into()), Some(1965)),
+            (2, None, None),
+        ]
+    );
 }
 
 #[tokio::test]

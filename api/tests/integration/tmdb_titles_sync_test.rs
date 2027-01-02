@@ -219,7 +219,7 @@ async fn english_titles_come_from_bounded_weekly_discover_sweeps() {
         .and(query_param("with_original_language", "ko|ja|zh|cn|hi|ta|te|ml|kn|bn|mr|th|ru|uk|ar|fa|he|el|ka|hy|ur|pa|gu|my|km|bg|sr|mk|kk|mn"))
         .respond_with(ResponseTemplate::new(200).set_body_json(json!({
             "page": 1, "total_pages": 1,
-            "results": [{ "id": 6, "title": "Parasite", "original_title": "기생충", "popularity": 41.0 }]
+            "results": [{ "id": 6, "title": "Parasite", "original_title": "기생충", "popularity": 41.0, "poster_path": "/parasite.jpg", "release_date": "2019-05-30" }]
         })))
         .expect(1)
         .mount(&tmdb)
@@ -230,7 +230,7 @@ async fn english_titles_come_from_bounded_weekly_discover_sweeps() {
             "page": 1, "total_pages": 1,
             "results": [
                 { "id": 1, "title": "Parasite Hunters", "original_title": "Parasite Hunters", "popularity": 5.0 },
-                { "id": 77, "title": "Brand New", "original_title": "Ganz Neu", "popularity": 9.0 }
+                { "id": 77, "title": "Brand New", "original_title": "Ganz Neu", "popularity": 9.0, "poster_path": null, "release_date": "" }
             ]
         })))
         .expect(1)
@@ -240,7 +240,7 @@ async fn english_titles_come_from_bounded_weekly_discover_sweeps() {
         .and(path("/discover/tv"))
         .respond_with(ResponseTemplate::new(200).set_body_json(json!({
             "page": 1, "total_pages": 1,
-            "results": [{ "id": 10, "name": "Bluey", "original_name": "Bluey", "popularity": 30.0 }]
+            "results": [{ "id": 10, "name": "Bluey", "original_name": "Bluey", "popularity": 30.0, "poster_path": "/bluey.jpg", "first_air_date": "2018-10-01" }]
         })))
         .expect(2)
         .mount(&tmdb)
@@ -256,6 +256,21 @@ async fn english_titles_come_from_bounded_weekly_discover_sweeps() {
             row("movie", 77, "Ganz Neu", Some("Brand New")),
             row("movie", 1, "Parasite Hunters", None),
             row("tv", 10, "Bluey", None),
+        ]
+    );
+    let art: Vec<(i32, Option<String>, Option<i32>)> = sqlx::query_as(
+        "SELECT tmdb_id, poster_path, year FROM tmdb_titles ORDER BY popularity DESC",
+    )
+    .fetch_all(&server.pool)
+    .await
+    .unwrap();
+    assert_eq!(
+        art,
+        vec![
+            (6, Some("/parasite.jpg".into()), Some(2019)),
+            (10, Some("/bluey.jpg".into()), Some(2018)),
+            (77, None, None),
+            (1, None, None),
         ]
     );
 }

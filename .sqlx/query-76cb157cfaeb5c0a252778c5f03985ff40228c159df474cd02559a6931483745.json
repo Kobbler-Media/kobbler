@@ -1,0 +1,20 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "\n        INSERT INTO tmdb_titles\n            (media_type, tmdb_id, original_title, title, popularity, poster_path, year)\n        SELECT $1, t.id, COALESCE(NULLIF(t.original_title, ''), t.title),\n               NULLIF(t.title, COALESCE(NULLIF(t.original_title, ''), t.title)), t.popularity,\n               t.poster_path, t.year\n        FROM UNNEST($2::int[], $3::text[], $4::text[], $5::real[], $6::text[], $7::int[])\n             AS t(id, title, original_title, popularity, poster_path, year)\n        ON CONFLICT (media_type, tmdb_id) DO UPDATE\n        SET title = NULLIF(EXCLUDED.title, tmdb_titles.original_title),\n            poster_path = EXCLUDED.poster_path,\n            year = EXCLUDED.year\n        WHERE (tmdb_titles.title, tmdb_titles.poster_path, tmdb_titles.year)\n              IS DISTINCT FROM (NULLIF(EXCLUDED.title, tmdb_titles.original_title),\n                                EXCLUDED.poster_path, EXCLUDED.year)\n        ",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Text",
+        "Int4Array",
+        "TextArray",
+        "TextArray",
+        "Float4Array",
+        "TextArray",
+        "Int4Array"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "76cb157cfaeb5c0a252778c5f03985ff40228c159df474cd02559a6931483745"
+}

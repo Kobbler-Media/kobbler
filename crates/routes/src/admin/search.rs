@@ -204,7 +204,6 @@ pub async fn suggestions(
         kids: auth.is_kids,
         live_tv: auth.require_contributor().is_ok(),
         iptv_languages,
-        book_titles: config.book_title_suggestions_enabled,
         limit: query.limit.clamp(1, 20),
     };
     match search_suggestions::suggest(&state.pool, &request).await {

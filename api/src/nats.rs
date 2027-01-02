@@ -505,7 +505,6 @@ pub async fn start_nats_worker(
     worker.register_handler(HandlerAdapter::new(
         kobbler_jobs::handlers::hardcover_titles_sync::HardcoverTitlesSyncHandler::new(
             pool.clone(),
-            runtime_config.clone(),
             kobbler_metadata::hardcover_titles::SyncPlan::default(),
         ),
     ));

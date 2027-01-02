@@ -20,7 +20,6 @@ export interface SystemConfig {
 	default_page_size: number;
 	max_page_size: number;
 	media_root_scan_interval_seconds: number;
-	book_title_suggestions_enabled: boolean;
 	wanted_min_score: number | null;
 	kobload_base_url: string | null;
 	kobload_api_key: string | null;
@@ -107,7 +106,6 @@ export interface SystemConfigUpdate {
 	default_page_size?: number;
 	max_page_size?: number;
 	media_root_scan_interval_seconds?: number;
-	book_title_suggestions_enabled?: boolean;
 	wanted_min_score?: number | null;
 	kobload_base_url?: string | null;
 	kobload_api_key?: string | null;

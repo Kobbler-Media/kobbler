@@ -47,8 +47,6 @@ pub struct FileConfig {
     #[serde(default = "default_media_root_scan_interval")]
     pub media_root_scan_interval_seconds: i32,
     #[serde(default)]
-    pub book_title_suggestions_enabled: bool,
-    #[serde(default)]
     pub rewrite_kobo_urls: bool,
     #[serde(default)]
     pub wanted_min_score: Option<f64>,
@@ -342,7 +340,6 @@ impl Default for FileConfig {
             max_page_size: default_max_page_size(),
             enrichment_enabled: false,
             media_root_scan_interval_seconds: default_media_root_scan_interval(),
-            book_title_suggestions_enabled: false,
             rewrite_kobo_urls: false,
             wanted_min_score: None,
             kobload_base_url: None,
@@ -495,9 +492,8 @@ impl FileConfig {
                     doc["enrichment_enabled"] = toml_edit::value(self.enrichment_enabled);
                     doc["media_root_scan_interval_seconds"] =
                         toml_edit::value(self.media_root_scan_interval_seconds as i64);
-                    doc["book_title_suggestions_enabled"] =
-                        toml_edit::value(self.book_title_suggestions_enabled);
                     doc["rewrite_kobo_urls"] = toml_edit::value(self.rewrite_kobo_urls);
+                    doc.remove("book_title_suggestions_enabled");
                     doc.remove("watcher_enabled");
                     doc.remove("watcher_scan_interval_seconds");
                     doc.remove("metadata_providers_enabled");
@@ -868,20 +864,6 @@ impl FileConfig {
         ));
 
         // Metadata Providers section
-        output.push_str(
-            "# =============================================================================\n",
-        );
-        output.push_str("# Metadata Providers\n");
-        output.push_str(
-            "# =============================================================================\n\n",
-        );
-        output.push_str("# Suggest the 100,000 most-read Hardcover books while typing a search.\n");
-        output
-            .push_str("# Needs a Hardcover API key; fetched weekly, off-peak, in ~100 requests.\n");
-        output.push_str(&format!(
-            "book_title_suggestions_enabled = {}\n\n",
-            self.book_title_suggestions_enabled
-        ));
 
         // URL Rewriting section
         output.push_str(
@@ -1238,7 +1220,6 @@ impl FileConfig {
             max_page_size: self.max_page_size,
             enrichment_enabled: self.enrichment_enabled,
             media_root_scan_interval_seconds: self.media_root_scan_interval_seconds,
-            book_title_suggestions_enabled: self.book_title_suggestions_enabled,
             rewrite_kobo_urls: self.rewrite_kobo_urls,
             wanted_min_score: self.wanted_min_score,
             kobload_base_url,
@@ -1471,7 +1452,6 @@ impl FileConfig {
             max_page_size: config.max_page_size,
             enrichment_enabled: config.enrichment_enabled,
             media_root_scan_interval_seconds: config.media_root_scan_interval_seconds,
-            book_title_suggestions_enabled: config.book_title_suggestions_enabled,
             rewrite_kobo_urls: config.rewrite_kobo_urls,
             wanted_min_score: config.wanted_min_score,
             kobload_base_url: config.kobload_base_url.clone(),

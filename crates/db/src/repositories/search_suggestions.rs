@@ -16,7 +16,6 @@ pub struct SuggestionRequest<'a> {
     pub kids: bool,
     pub live_tv: bool,
     pub iptv_languages: Option<&'a [String]>,
-    pub book_titles: bool,
     pub limit: i64,
 }
 
@@ -25,9 +24,9 @@ pub struct SuggestionRequest<'a> {
 /// rank by TMDB popularity, so a popular show the query is half of beats an obscure library
 /// film it spells out. Everything without a popularity, and books, which have no comparable
 /// one, keep source order: the library's own titles, authors and channel lineups; then the
-/// shelves and the live guide by soonest airing; then the export and, when enabled,
-/// Hardcover's most-read books and authors. The two pools interleave rank by rank. A blank
-/// query seeds from the shelves alone.
+/// shelves and the live guide by soonest airing; then the export and Hardcover's most-read
+/// books and authors. Three of the first pool go before each of the second, and a title both
+/// have is the film or show. A blank query seeds from the shelves alone.
 ///
 /// Sports leagues are library TV shows suggested as `sports`, never as `tv`; nothing outside
 /// the library knows them.
@@ -164,7 +163,7 @@ where
                 SELECT * FROM (
                     SELECT h.title, 'book' AS media_type, h.users_count AS users
                     FROM hardcover_titles h
-                    WHERE $1 <> '' AND 'book' = ANY($2) AND $9
+                    WHERE $1 <> '' AND 'book' = ANY($2)
                       AND (lower(h.title) LIKE lower($3) OR lower(h.title) LIKE lower($4))
                     ORDER BY h.users_count DESC
                     LIMIT $6::bigint * 4
@@ -173,7 +172,7 @@ where
                 SELECT * FROM (
                     SELECT min(h.author), 'author', max(h.users_count)
                     FROM hardcover_titles h
-                    WHERE $1 <> '' AND 'book' = ANY($2) AND $9
+                    WHERE $1 <> '' AND 'book' = ANY($2)
                       AND (lower(h.author) LIKE lower($3) OR lower(h.author) LIKE lower($4))
                     GROUP BY lower(h.author)
                     ORDER BY 3 DESC
@@ -186,15 +185,20 @@ where
                    max(popularity) OVER (PARTITION BY lower(title), media_type) AS popularity
             FROM candidates
         ),
-        deduped AS (
-            SELECT DISTINCT ON (lower(title)) title, media_type, source, shelf, pos, popularity,
-                   CASE WHEN $1 = '' OR title ILIKE $3 THEN 0 ELSE 1 END AS tier,
-                   media_type IN ('movie', 'tv', 'sports') AS video
+        keyed AS (
+            SELECT *, media_type IN ('movie', 'tv', 'sports') AS video,
+                   COALESCE(NULLIF(regexp_replace(lower(title), '[[:punct:][:space:]]+', '', 'g'), ''),
+                            title) AS key
             FROM scored
-            ORDER BY lower(title), shelf, pos
+        ),
+        deduped AS (
+            SELECT DISTINCT ON (key) title, media_type, source, shelf, pos, popularity, video,
+                   CASE WHEN $1 = '' OR title ILIKE $3 THEN 0 ELSE 1 END AS tier
+            FROM keyed
+            ORDER BY key, video DESC, shelf, pos
         ),
         ranked AS (
-            SELECT title, media_type, source, shelf, pos, tier,
+            SELECT title, media_type, source, shelf, pos, tier, video,
                    row_number() OVER (
                        PARTITION BY tier, video
                        ORDER BY popularity DESC NULLS LAST, shelf, pos, lower(title)
@@ -203,7 +207,7 @@ where
         )
         SELECT title, media_type, source
         FROM ranked
-        ORDER BY tier, place, shelf, pos, lower(title)
+        ORDER BY tier, CASE WHEN video THEN place ELSE place * 4 - 0.5 END, shelf, pos, lower(title)
         LIMIT $6
         "#,
     )
@@ -215,7 +219,6 @@ where
     .bind(request.limit)
     .bind(request.live_tv && !request.kids)
     .bind(request.iptv_languages)
-    .bind(request.book_titles)
     .persistent(false)
     .fetch_all(exec)
     .await?;

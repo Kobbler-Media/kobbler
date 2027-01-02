@@ -1,0 +1,19 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "\n        INSERT INTO hardcover_titles (hardcover_id, title, author, users_count, cover_url, year)\n        SELECT * FROM UNNEST($1::int[], $2::text[], $3::text[], $4::int[], $5::text[], $6::int[])\n        ON CONFLICT (hardcover_id) DO NOTHING\n        ",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Int4Array",
+        "TextArray",
+        "TextArray",
+        "Int4Array",
+        "TextArray",
+        "Int4Array"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "675ab8ecd172be9c2f6f302de9220c011553edb95bd9156d243d62ce962dc09e"
+}

@@ -53,8 +53,6 @@ pub struct RuntimeConfig {
     /// Default interval (seconds) between periodic media-root filesystem scans.
     /// Per-root overrides live on `media_roots.scan_interval_seconds`.
     pub media_root_scan_interval_seconds: i32,
-    /// Off by default: the weekly sync spends ~100 Hardcover requests of the key's daily budget.
-    pub book_title_suggestions_enabled: bool,
     /// Whether to rewrite external Kobo URLs to go through our proxy
     /// Useful for debugging but may not be needed in production
     pub rewrite_kobo_urls: bool,
@@ -239,7 +237,6 @@ impl Default for RuntimeConfig {
             max_page_size: 200,
             enrichment_enabled: false,
             media_root_scan_interval_seconds: 1800,
-            book_title_suggestions_enabled: false,
             rewrite_kobo_urls: false,
             wanted_min_score: None,
             kobload_base_url: None,
@@ -326,7 +323,6 @@ pub struct RuntimeConfigUpdate {
     pub max_page_size: Option<i64>,
     pub enrichment_enabled: Option<bool>,
     pub media_root_scan_interval_seconds: Option<i32>,
-    pub book_title_suggestions_enabled: Option<bool>,
     pub rewrite_kobo_urls: Option<bool>,
     pub wanted_min_score: Option<f64>,
     pub kobload_base_url: Option<String>,
@@ -783,9 +779,6 @@ impl RuntimeConfigManager {
         }
         if let Some(v) = updates.media_root_scan_interval_seconds {
             config.media_root_scan_interval_seconds = v;
-        }
-        if let Some(v) = updates.book_title_suggestions_enabled {
-            config.book_title_suggestions_enabled = v;
         }
         if let Some(v) = updates.rewrite_kobo_urls {
             config.rewrite_kobo_urls = v;

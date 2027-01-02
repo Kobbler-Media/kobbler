@@ -6,7 +6,6 @@ use tokio_util::sync::CancellationToken;
 use tracing::info;
 use uuid::Uuid;
 
-use kobbler_core::runtime_config::RuntimeConfigManager;
 use kobbler_db::queue::JobResult;
 use kobbler_db::queue::worker::JobHandler;
 use kobbler_db::repositories::{hardcover_titles as repo, metadata_providers};
@@ -21,17 +20,12 @@ const RETRY_AFTER: Duration = Duration::days(1);
 /// attempt and sync times are what actually pace the work.
 pub struct HardcoverTitlesSyncHandler {
     pool: PgPool,
-    runtime_config: RuntimeConfigManager,
     plan: SyncPlan,
 }
 
 impl HardcoverTitlesSyncHandler {
-    pub fn new(pool: PgPool, runtime_config: RuntimeConfigManager, plan: SyncPlan) -> Self {
-        Self {
-            pool,
-            runtime_config,
-            plan,
-        }
+    pub fn new(pool: PgPool, plan: SyncPlan) -> Self {
+        Self { pool, plan }
     }
 }
 
@@ -51,14 +45,6 @@ impl JobHandler for HardcoverTitlesSyncHandler {
         _payload: Value,
         cancel: CancellationToken,
     ) -> JobResult<Value> {
-        if !self
-            .runtime_config
-            .get()
-            .await
-            .book_title_suggestions_enabled
-        {
-            return Ok(json!({ "status": "skipped", "reason": "disabled" }));
-        }
         let hardcover = metadata_providers::get_config(&self.pool, "hardcover")
             .await?
             .map(|config| HardcoverProvider::from_config(kobbler_core::http::new_client(), &config))

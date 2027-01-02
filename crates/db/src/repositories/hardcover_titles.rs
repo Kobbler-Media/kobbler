@@ -51,6 +51,8 @@ pub async fn replace(pool: &PgPool, titles: &[MostReadTitle]) -> Result<()> {
     let names: Vec<String> = titles.iter().map(|t| t.title.clone()).collect();
     let authors: Vec<Option<String>> = titles.iter().map(|t| t.author.clone()).collect();
     let users: Vec<i32> = titles.iter().map(|t| t.users_count).collect();
+    let covers: Vec<Option<String>> = titles.iter().map(|t| t.cover_url.clone()).collect();
+    let years: Vec<Option<i32>> = titles.iter().map(|t| t.year).collect();
 
     let mut tx = pool.begin().await?;
     sqlx::query!("DELETE FROM hardcover_titles")
@@ -58,14 +60,16 @@ pub async fn replace(pool: &PgPool, titles: &[MostReadTitle]) -> Result<()> {
         .await?;
     sqlx::query!(
         r#"
-        INSERT INTO hardcover_titles (hardcover_id, title, author, users_count)
-        SELECT * FROM UNNEST($1::int[], $2::text[], $3::text[], $4::int[])
+        INSERT INTO hardcover_titles (hardcover_id, title, author, users_count, cover_url, year)
+        SELECT * FROM UNNEST($1::int[], $2::text[], $3::text[], $4::int[], $5::text[], $6::int[])
         ON CONFLICT (hardcover_id) DO NOTHING
         "#,
         &ids,
         &names,
         &authors as &[Option<String>],
         &users,
+        &covers as &[Option<String>],
+        &years as &[Option<i32>],
     )
     .execute(&mut *tx)
     .await?;
@@ -85,6 +89,8 @@ pub struct MostReadTitle {
     pub title: String,
     pub author: Option<String>,
     pub users_count: i32,
+    pub cover_url: Option<String>,
+    pub year: Option<i32>,
 }
 
 impl MostReadTitle {
@@ -110,6 +116,8 @@ impl MostReadTitle {
             title,
             author,
             users_count: book.users_count.unwrap_or(0),
+            cover_url: book.image.and_then(|i| i.url),
+            year: book.release_year,
         })
     }
 }
@@ -119,8 +127,15 @@ pub struct MostReadBook {
     id: i32,
     title: Option<String>,
     users_count: Option<i32>,
+    image: Option<MostReadImage>,
+    release_year: Option<i32>,
     #[serde(default)]
     contributions: Vec<MostReadContribution>,
+}
+
+#[derive(Debug, Deserialize)]
+pub struct MostReadImage {
+    url: Option<String>,
 }
 
 #[derive(Debug, Deserialize)]

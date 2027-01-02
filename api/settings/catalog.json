@@ -89,23 +89,6 @@
 						"Google Books",
 						"Covers",
 						"Posters"
-					],
-					"fields": [
-						{
-							"key": "book_title_suggestions_enabled",
-							"label": "Suggest popular book titles",
-							"help": "Downloads the most-read books list weekly. Needs a Hardcover key.",
-							"needs": [
-								"books",
-								"audiobooks"
-							],
-							"kind": "toggle",
-							"aliases": [
-								"autocomplete",
-								"search suggestions",
-								"hardcover titles"
-							]
-						}
 					]
 				},
 				{

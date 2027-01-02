@@ -82,14 +82,6 @@ activity_limit = 200
 default_page_size = 50
 max_page_size = 200
 
-# =============================================================================
-# Metadata Providers
-# =============================================================================
-
-# Suggest the 100,000 most-read Hardcover books while typing a search.
-# Needs a Hardcover API key; fetched weekly, off-peak, in ~100 requests.
-book_title_suggestions_enabled = false
-
 rewrite_kobo_urls = false
 
 # =============================================================================

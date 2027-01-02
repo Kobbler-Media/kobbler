@@ -75,7 +75,7 @@ pub async fn replace_export(
     Ok(())
 }
 
-/// English titles from TMDB's discover lists. A title the exports have not reached yet is
+/// English titles, posters and years from TMDB's discover lists. A title the exports have not reached yet is
 /// added with discover's popularity; the next export decides whether it stays.
 pub async fn apply_english_titles(
     pool: &PgPool,
@@ -90,24 +90,34 @@ pub async fn apply_english_titles(
         .map(|t| t.original_title.trim().to_string())
         .collect();
     let popularity: Vec<f32> = titles.iter().map(|t| t.popularity).collect();
+    let posters: Vec<Option<String>> = titles.iter().map(|t| t.poster_path.clone()).collect();
+    let years: Vec<Option<i32>> = titles.iter().map(TmdbTitle::year).collect();
 
     let mut tx = pool.begin().await?;
     sqlx::query!(
         r#"
-        INSERT INTO tmdb_titles (media_type, tmdb_id, original_title, title, popularity)
+        INSERT INTO tmdb_titles
+            (media_type, tmdb_id, original_title, title, popularity, poster_path, year)
         SELECT $1, t.id, COALESCE(NULLIF(t.original_title, ''), t.title),
-               NULLIF(t.title, COALESCE(NULLIF(t.original_title, ''), t.title)), t.popularity
-        FROM UNNEST($2::int[], $3::text[], $4::text[], $5::real[])
-             AS t(id, title, original_title, popularity)
+               NULLIF(t.title, COALESCE(NULLIF(t.original_title, ''), t.title)), t.popularity,
+               t.poster_path, t.year
+        FROM UNNEST($2::int[], $3::text[], $4::text[], $5::real[], $6::text[], $7::int[])
+             AS t(id, title, original_title, popularity, poster_path, year)
         ON CONFLICT (media_type, tmdb_id) DO UPDATE
-        SET title = NULLIF(EXCLUDED.title, tmdb_titles.original_title)
-        WHERE tmdb_titles.title IS DISTINCT FROM NULLIF(EXCLUDED.title, tmdb_titles.original_title)
+        SET title = NULLIF(EXCLUDED.title, tmdb_titles.original_title),
+            poster_path = EXCLUDED.poster_path,
+            year = EXCLUDED.year
+        WHERE (tmdb_titles.title, tmdb_titles.poster_path, tmdb_titles.year)
+              IS DISTINCT FROM (NULLIF(EXCLUDED.title, tmdb_titles.original_title),
+                                EXCLUDED.poster_path, EXCLUDED.year)
         "#,
         media.as_str(),
         &ids,
         &english,
         &originals,
         &popularity,
+        &posters as &[Option<String>],
+        &years as &[Option<i32>],
     )
     .execute(&mut *tx)
     .await?;
@@ -157,4 +167,13 @@ pub struct TmdbTitle {
     pub original_title: String,
     #[serde(default)]
     pub popularity: f32,
+    pub poster_path: Option<String>,
+    #[serde(alias = "first_air_date")]
+    pub release_date: Option<String>,
+}
+
+impl TmdbTitle {
+    fn year(&self) -> Option<i32> {
+        self.release_date.as_deref()?.get(..4)?.parse().ok()
+    }
 }
