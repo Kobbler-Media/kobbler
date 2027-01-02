@@ -11,8 +11,8 @@
 //! does not need, and `bot_token` is the only field this does not need on its own.
 //!
 //! An import is announced once, quietly kept current after that:
-//! - **One message per item.** The item's name (linked), its resolution, an embed with
-//!   the episode or movie's own details, and the release name in small grey text. The
+//! - **One message per item.** The item's name, its resolution and the release name as
+//!   plain text, and an embed with the link and the episode or movie's own details. The
 //!   message id is kept in `discord_message_map`.
 //! - **Replacements edit, never re-announce.** A file that replaces one already in the
 //!   library (an upgrade, a repack, a re-download) edits the item's message in place —
@@ -33,8 +33,8 @@ use async_trait::async_trait;
 use super::{NotificationAgent, NotificationAgentFactory, NotificationError};
 
 use kobbler_core::notification_types::{
-    ConfigFieldType, NotificationAgentInfo, NotificationConfigField, NotificationPayload,
-    NotificationTrigger,
+    ConfigFieldType, ItemDetails, NotificationAgentInfo, NotificationConfigField,
+    NotificationPayload, NotificationTrigger,
 };
 use kobbler_db::repositories::discord;
 use sqlx::PgPool;
@@ -210,7 +210,7 @@ impl DiscordAgent {
                     .await
                 {
                     Some((message_id, thread_id)) => {
-                        self.bump_card(show_id, entity_id, &name, &thread_id, &content, embed)
+                        self.bump_card(show_id, entity_id, &thread_id, &content, embed)
                             .await;
                         (message_id, thread_id)
                     }
@@ -258,9 +258,9 @@ impl DiscordAgent {
                         discord::get_card(&self.pool, self.agent_id, show_id).await
                     && card_entity == entity_id
                 {
-                    let card = render_card(&thread_name(payload), &channel_id, content);
+                    let embed = Some(card_embed(embed, &channel_id));
                     if let Err(e) = self
-                        .edit_message(&self.channel_id, &card_id, &card, embed)
+                        .edit_message(&self.channel_id, &card_id, content, embed)
                         .await
                     {
                         tracing::info!(show_id = %show_id, error = %e, "Discord: replacement could not edit the show card");
@@ -367,9 +367,8 @@ impl DiscordAgent {
         &self,
         show_id: Uuid,
         entity_id: Uuid,
-        thread_name: &str,
         thread_id: &str,
-        item: &str,
+        content: &str,
         embed: Option<serde_json::Value>,
     ) {
         // Two releases landing together must not both delete the same old card and
@@ -380,8 +379,8 @@ impl DiscordAgent {
             .await
             .ok()
             .flatten();
-        let content = render_card(thread_name, thread_id, item);
-        let new_id = match self.post_content(&self.channel_id, &content, embed).await {
+        let embed = Some(card_embed(embed, thread_id));
+        let new_id = match self.post_content(&self.channel_id, content, embed).await {
             Ok((id, _)) => id,
             Err(e) => {
                 tracing::warn!(show_id = %show_id, error = %e, "Discord: failed to post show card");
@@ -555,19 +554,15 @@ fn thread_name(payload: &NotificationPayload) -> String {
     }
 }
 
-/// An item's message: its name (linked) and resolution, then the release name in
-/// Discord's small grey subtext — there for whoever wants to check the file, easy
-/// for everyone else to skip. The embed carries the rest.
+/// An item's message: its name and resolution, then the release name.
+///
+/// Plain text, like every message here: a phone's notification shows the markdown
+/// source, and Discord has no separate field for notification text. Links and
+/// formatting go in the embed.
 fn render_release(payload: &NotificationPayload) -> String {
-    let name = payload
-        .entity_name
-        .as_deref()
-        .filter(|n| !n.is_empty())
-        .unwrap_or(payload.title.as_str());
-    let mut out = match payload.external_url() {
-        Some(url) => format!("**{}**", masked_link(name, &url)),
-        None => format!("**{name}**"),
-    };
+    let mut out = entity_name(payload)
+        .unwrap_or(payload.title.as_str())
+        .to_string();
     if payload.stream_for.is_some() {
         out.push_str(" · ready to stream");
     }
@@ -576,10 +571,13 @@ fn render_release(payload: &NotificationPayload) -> String {
         out.push_str(&format!(" · {quality}"));
     }
     if let Some(file) = file {
-        // Backticks stop a release name's underscores turning into italics.
-        out.push_str(&format!("\n-# `{}`", file.release_name.replace('`', "'")));
+        out.push_str(&format!("\n{}", file.release_name));
     }
     clamp(out)
+}
+
+fn entity_name(payload: &NotificationPayload) -> Option<&str> {
+    payload.entity_name.as_deref().filter(|n| !n.is_empty())
 }
 
 /// Discord rejects an over-long message rather than trimming it, and a notification
@@ -591,65 +589,42 @@ fn clamp(out: String) -> String {
     }
 }
 
-/// The show's channel card: its name and a link to its thread (`<#id>` renders as a
-/// clickable thread link, and pings nobody), then a copy of the item's message.
-fn render_card(thread_name: &str, thread_id: &str, item: &str) -> String {
-    let name: String = thread_name.chars().take(200).collect();
-    clamp(format!("📺 **{name}** · <#{thread_id}>\n{item}"))
+/// The embed of a show's channel card: the item's own, plus a link to the show's thread
+/// (`<#id>` renders as the thread's name, and only in a description, not a title).
+fn card_embed(embed: Option<serde_json::Value>, thread_id: &str) -> serde_json::Value {
+    let mut embed = embed.unwrap_or_else(|| serde_json::json!({}));
+    let link = format!("📺 <#{thread_id}>");
+    let description = match embed["description"].as_str() {
+        Some(summary) => format!("{summary}\n\n{link}"),
+        None => link,
+    };
+    embed["description"] = description.into();
+    embed
 }
 
-/// Discord renders markdown, so the title is bolded and the item's name, where the
-/// message mentions it, is a link — not a bare URL dumped on its own line.
-///
-/// The link is [`NotificationPayload::external_url`], never `url` — a relative path is
-/// what web push wants and is unopenable from a phone.
+/// A one-off notice: its title, then its message.
 fn render(payload: &NotificationPayload) -> String {
-    let mut out = format!("**{}**", payload.title);
-    let url = payload.external_url();
-    let name = payload.entity_name.as_deref().filter(|n| !n.is_empty());
-    let mut linked = false;
-    if !payload.message.is_empty() {
-        out.push('\n');
-        match (&url, name) {
-            (Some(url), Some(name)) if payload.message.contains(name) => {
-                out.push_str(&payload.message.replacen(name, &masked_link(name, url), 1));
-                linked = true;
-            }
-            _ => out.push_str(&payload.message),
-        }
+    match payload.message.is_empty() {
+        true => clamp(payload.title.clone()),
+        false => clamp(format!("{}\n{}", payload.title, payload.message)),
     }
-    if let Some(url) = &url
-        && !linked
-    {
-        out.push('\n');
-        out.push_str(&masked_link(name.unwrap_or("Open in Kobbler"), url));
-    }
-    clamp(out)
-}
-
-/// `[text](<url>)` — the angle brackets stop Discord unfurling a preview of our own
-/// page, and brackets in the text would end the link early.
-fn masked_link(text: &str, url: &str) -> String {
-    let text = text.replace('[', "(").replace(']', ")");
-    format!("[{text}](<{url}>)")
 }
 
 const AIR_DATE_FORMAT: &[time::format_description::BorrowedFormatItem<'_>] =
     time::macros::format_description!("[day padding:none] [month repr:short] [year]");
 
-/// The embed under a notification: the episode's (or movie's) own title, its air
-/// date, a summary and the TMDB artwork. `None` when there is nothing to add beyond
-/// the message line — a season pack, a book, a test notification.
+/// The embed under a notification: a title linking to the item, its air date, a summary
+/// and the TMDB artwork. `None` when there is nothing to add beyond the message — no
+/// link and no details, as in a test notification.
+///
+/// The link is [`NotificationPayload::external_url`], never `url` — a relative path is
+/// what web push wants and is unopenable from a phone.
 fn render_embed(payload: &NotificationPayload, today: time::Date) -> Option<serde_json::Value> {
-    let details = payload.details.as_ref()?;
+    let no_details = ItemDetails::default();
+    let details = payload.details.as_ref().unwrap_or(&no_details);
+    let url = payload.external_url();
     let mut embed = serde_json::Map::new();
 
-    if let Some(title) = &details.title {
-        embed.insert("title".into(), truncate(title, 256).into());
-        if let Some(url) = payload.external_url() {
-            embed.insert("url".into(), url.into());
-        }
-    }
     if let Some(summary) = &details.summary {
         embed.insert("description".into(), truncate(summary, 400).into());
     }
@@ -668,8 +643,19 @@ fn render_embed(payload: &NotificationPayload, today: time::Date) -> Option<serd
     if let Some(image) = &details.image_url {
         embed.insert("thumbnail".into(), serde_json::json!({ "url": image }));
     }
-    if embed.is_empty() {
+    if embed.is_empty() && url.is_none() && details.title.is_none() {
         return None;
+    }
+    let title = details
+        .title
+        .as_deref()
+        .or(entity_name(payload))
+        .or(url.as_ref().map(|_| "Open in Kobbler"));
+    if let Some(title) = title {
+        embed.insert("title".into(), truncate(title, 256).into());
+    }
+    if let Some(url) = url {
+        embed.insert("url".into(), url.into());
     }
     let color = match payload.trigger {
         NotificationTrigger::OnImport => 0x2ecc71,
@@ -704,7 +690,7 @@ pub const API_BASE: &str = "https://discord.com/api/v10";
 #[cfg(test)]
 mod tests {
     use super::*;
-    use kobbler_core::notification_types::{FileDetails, ItemDetails};
+    use kobbler_core::notification_types::FileDetails;
     use uuid::Uuid;
 
     fn payload(url: Option<&str>, public: Option<&str>) -> NotificationPayload {
@@ -727,63 +713,82 @@ mod tests {
         }
     }
 
+    /// The text is what a phone's notification shows, raw.
     #[test]
-    fn a_relative_url_becomes_absolute_against_the_public_url() {
-        let text = render(&payload(Some("/movies/1"), Some("https://kob.example.com")));
-        assert!(text.contains("https://kob.example.com/movies/1"), "{text}");
-    }
-
-    /// Without a public URL there is nothing openable, so the notification says its
-    /// piece and omits the link rather than printing a path nobody can follow.
-    #[test]
-    fn a_relative_url_with_no_public_url_is_omitted() {
-        let text = render(&payload(Some("/movies/1"), None));
-        assert!(!text.contains("/movies/1"), "{text}");
-        assert!(text.contains("Added someFilm"));
-    }
-
-    #[test]
-    fn a_card_names_the_show_links_the_thread_and_carries_the_item() {
-        let text = render_card("Ludwig (2024)", "42", "**Ludwig 2x03**\n✅ Added");
-        assert_eq!(
-            text,
-            "📺 **Ludwig (2024)** · <#42>\n**Ludwig 2x03**\n✅ Added"
-        );
-    }
-
-    /// Name and resolution on one line; the release name tiny underneath.
-    #[test]
-    fn a_release_is_its_name_quality_and_a_tiny_release_name() {
-        let mut p = payload(Some("/tv/episodes/1"), Some("https://kob.example.com"));
-        p.entity_name = Some("The Simpsons 38x01".to_string());
+    fn the_message_text_has_no_markup_or_link() {
+        let mut p = payload(Some("/movies/1"), Some("https://kob.example.com"));
+        p.message = "someFilm was added".to_string();
         p.details = Some(ItemDetails {
             file: Some(FileDetails {
-                release_name: "The.Simpsons.S38E01.1080p.DSNP.WEB-DL.H.264-FLUX".to_string(),
+                release_name: "someFilm.2026.1080p.WEB-DL-GRP".to_string(),
                 width: Some(1920),
                 height: Some(1080),
                 hdr: None,
             }),
             ..Default::default()
         });
+        assert_eq!(render(&p), "Added someFilm\nsomeFilm was added");
         assert_eq!(
             render_release(&p),
-            "**[The Simpsons 38x01](<https://kob.example.com/tv/episodes/1>)** · 1080p\n\
-             -# `The.Simpsons.S38E01.1080p.DSNP.WEB-DL.H.264-FLUX`"
+            "someFilm · 1080p\nsomeFilm.2026.1080p.WEB-DL-GRP"
         );
+    }
+
+    #[test]
+    fn the_embed_title_is_the_link() {
+        let base = Some("https://kob.example.com");
+        let cases = [
+            (Some("The Ceilidh"), Some("Ludwig 2x03"), "The Ceilidh"),
+            (None, Some("someFilm"), "someFilm"),
+            (None, None, "Open in Kobbler"),
+        ];
+        for (title, name, expected) in cases {
+            let mut p = payload(Some("/movies/1"), base);
+            p.entity_name = name.map(String::from);
+            p.details = title.map(|t| ItemDetails {
+                title: Some(t.to_string()),
+                ..Default::default()
+            });
+            let embed = render_embed(&p, time::Date::MIN).expect("embed");
+            assert_eq!(embed["title"], expected);
+            assert_eq!(embed["url"], "https://kob.example.com/movies/1");
+        }
+    }
+
+    /// A path nobody can open from Discord is left out.
+    #[test]
+    fn a_relative_url_with_no_public_url_is_omitted() {
+        let mut p = payload(Some("/movies/1"), None);
+        p.details = Some(ItemDetails {
+            summary: Some("A film.".to_string()),
+            ..Default::default()
+        });
+        let embed = render_embed(&p, time::Date::MIN).expect("embed");
+        assert_eq!(embed["title"], "someFilm");
+        assert!(embed.get("url").is_none());
+    }
+
+    #[test]
+    fn a_card_links_the_thread_under_the_items_own_embed() {
+        let item = serde_json::json!({ "title": "The Ceilidh", "description": "John spins." });
+        let card = card_embed(Some(item), "42");
+        assert_eq!(card["title"], "The Ceilidh");
+        assert_eq!(card["description"], "John spins.\n\n📺 <#42>");
+        assert_eq!(card_embed(None, "42")["description"], "📺 <#42>");
     }
 
     #[test]
     fn a_release_without_a_file_is_just_its_name() {
         let mut p = payload(None, None);
         p.entity_name = Some("Some Season Pack".to_string());
-        assert_eq!(render_release(&p), "**Some Season Pack**");
+        assert_eq!(render_release(&p), "Some Season Pack");
     }
 
     #[test]
     fn a_stream_says_there_is_no_file() {
         let mut p = payload(None, None);
         p.stream_for = Some(vec![Uuid::nil()]);
-        assert_eq!(render_release(&p), "**someFilm** · ready to stream");
+        assert_eq!(render_release(&p), "someFilm · ready to stream");
     }
 
     #[test]
