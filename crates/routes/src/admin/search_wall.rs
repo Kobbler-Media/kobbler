@@ -96,13 +96,20 @@ pub async fn search_wall(
                 semantic: semantic.as_ref(),
                 sections: auth.sections,
                 titles: titles.as_ref(),
+                posters: true,
             },
         )
         .await
     };
     let (hits, catalogue) = tokio::join!(
         hits,
-        wall::catalogue(&state.pool, &query.q, &catalogues, limit as i64)
+        wall::catalogue(
+            &state.pool,
+            state.search.as_ref(),
+            &query.q,
+            &catalogues,
+            limit
+        )
     );
     let hits = match hits {
         Ok(hits) => hits,
@@ -118,6 +125,5 @@ pub async fn search_wall(
         tracing::warn!(error = %e, "Known titles could not be searched");
         Vec::new()
     });
-    let hits = hits.top_hits.into_iter().chain(hits.remaining).collect();
     Json(json!({ "items": wall::arrange(&query.q, hits, catalogue) })).into_response()
 }

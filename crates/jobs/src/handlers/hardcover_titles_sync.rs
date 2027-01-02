@@ -1,3 +1,5 @@
+use std::sync::Arc;
+
 use async_trait::async_trait;
 use serde_json::{Value, json};
 use sqlx::PgPool;
@@ -12,6 +14,9 @@ use kobbler_db::repositories::{hardcover_titles as repo, metadata_providers};
 use kobbler_metadata::hardcover_titles;
 use kobbler_metadata::hardcover_titles::SyncPlan;
 use kobbler_metadata::metadata::hardcover::HardcoverProvider;
+use kobbler_search::search::SearchBackend;
+
+use super::search_index::index_known_titles;
 
 const SYNC_EVERY: Duration = Duration::days(7);
 const RETRY_AFTER: Duration = Duration::days(1);
@@ -20,12 +25,13 @@ const RETRY_AFTER: Duration = Duration::days(1);
 /// attempt and sync times are what actually pace the work.
 pub struct HardcoverTitlesSyncHandler {
     pool: PgPool,
+    search: Arc<dyn SearchBackend>,
     plan: SyncPlan,
 }
 
 impl HardcoverTitlesSyncHandler {
-    pub fn new(pool: PgPool, plan: SyncPlan) -> Self {
-        Self { pool, plan }
+    pub fn new(pool: PgPool, search: Arc<dyn SearchBackend>, plan: SyncPlan) -> Self {
+        Self { pool, search, plan }
     }
 }
 
@@ -68,6 +74,7 @@ impl JobHandler for HardcoverTitlesSyncHandler {
             hardcover_titles::most_read(&self.pool, &hardcover, self.plan, &cancel).await?;
         repo::replace(&self.pool, &titles).await?;
         info!(titles = titles.len(), "Imported Hardcover most-read titles");
+        index_known_titles(self.search.as_ref(), &self.pool).await?;
         Ok(json!({ "status": "imported", "titles": titles.len() }))
     }
 }

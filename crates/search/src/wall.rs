@@ -1,7 +1,7 @@
 //! One ranked list of what the library holds and what TMDB and Hardcover are known to, answered
 //! without asking either of them.
 
-use std::collections::HashSet;
+use std::collections::{HashMap, HashSet};
 
 use kobbler_db::library_status::{batch_book_status, batch_movie_status, batch_tv_status};
 use kobbler_db::repositories::title_catalogue::{self, CatalogueTitle};
@@ -11,7 +11,7 @@ use serde_json::json;
 use sqlx::PgPool;
 
 use crate::discover_items::{DiscoverItem, DiscoverItemWithStatus, with_status};
-use crate::search::SearchHit;
+use crate::search::{KnownTitle, SearchBackend, SearchHit, UnifiedSearchResponse};
 
 #[derive(Debug, Serialize)]
 #[serde(tag = "from", rename_all = "snake_case")]
@@ -20,18 +20,40 @@ pub enum WallEntry {
     Catalogue { item: Box<DiscoverItemWithStatus> },
 }
 
+/// A film or show that is ours over one that isn't and answers the query as well.
+const OWNED: f32 = 0.05;
+/// A title that is the whole query, over a better known one that goes on after it.
+const NAMED: f32 = 0.1;
+/// A book that isn't ours, next to a film or show of the same name.
+const OTHER_BOOK: f32 = 0.95;
+
+/// A title from elsewhere, and how well it answers the query.
+pub struct Known {
+    item: DiscoverItemWithStatus,
+    score: f32,
+}
+
 pub async fn catalogue(
     pool: &PgPool,
+    search: &dyn SearchBackend,
     query: &str,
     media_types: &[String],
-    limit: i64,
-) -> kobbler_db::repositories::Result<Vec<DiscoverItemWithStatus>> {
-    let found = title_catalogue::find(pool, query, media_types, limit).await?;
+    limit: usize,
+) -> kobbler_db::repositories::Result<Vec<Known>> {
+    let found = match search.known_titles(query, media_types, limit).await {
+        Ok(found) => found,
+        Err(e) => {
+            tracing::debug!(error = %e, "Known titles come from the database");
+            let titles = title_catalogue::find(pool, query, media_types, limit as i64).await?;
+            let unscored = |title| KnownTitle { title, score: 0.0 };
+            titles.into_iter().map(unscored).collect()
+        }
+    };
     let ids = |media: &str| -> Vec<String> {
         found
             .iter()
-            .filter(|t| t.media_type == media)
-            .map(|t| t.provider_id.to_string())
+            .filter(|t| t.title.media_type == media)
+            .map(|t| t.title.provider_id.to_string())
             .collect()
     };
     let (movie_ids, show_ids, book_ids) = (ids("movie"), ids("tv"), ids("book"));
@@ -42,7 +64,7 @@ pub async fn catalogue(
     );
     Ok(found
         .into_iter()
-        .map(|title| {
+        .map(|KnownTitle { title, score }| {
             let book = (title.media_type == "book")
                 .then(|| books.get(&title.provider_id.to_string()))
                 .flatten();
@@ -52,7 +74,7 @@ pub async fn catalogue(
                 item.want_status = book.want_status.clone();
                 item.is_in_library = book.is_in_library;
             }
-            item
+            Known { item, score }
         })
         .collect())
 }
@@ -86,18 +108,26 @@ fn to_item(title: CatalogueTitle) -> DiscoverItem {
     }
 }
 
-/// Titles named outright come first, then those the query starts, then those with a word it
-/// starts, then whatever else the library's search found. Within each, the library's films and
-/// shows, other films and shows, the library's books and people, and other books take turns,
-/// the earlier ones more often. Neither source has a score the other's could be held against.
-/// Seasons and episodes follow every title, for a client to show apart.
-pub fn arrange(
-    query: &str,
-    hits: Vec<SearchHit>,
-    catalogue: Vec<DiscoverItemWithStatus>,
-) -> Vec<WallEntry> {
-    let query = plain(query);
-    let held: HashSet<String> = hits.iter().filter_map(hit_id).map(str::to_string).collect();
+/// Everything by how well it answers the query, which Meilisearch scores the same way for the
+/// library and for the known titles. Seasons and episodes follow every title, for a client to
+/// show apart.
+pub fn arrange(query: &str, found: UnifiedSearchResponse, known: Vec<Known>) -> Vec<WallEntry> {
+    let UnifiedSearchResponse {
+        top_hits,
+        remaining,
+        scores,
+        ..
+    } = found;
+    let hits: Vec<SearchHit> = top_hits.into_iter().chain(remaining).collect();
+    let score_of = |hit: &SearchHit| {
+        let score = hit.id().and_then(|id| scores.get(id));
+        score.copied().unwrap_or_default()
+    };
+    let held: HashSet<String> = hits
+        .iter()
+        .filter_map(|hit| hit.id())
+        .map(str::to_string)
+        .collect();
     let owned_books: HashSet<(String, String)> = hits
         .iter()
         .filter_map(|hit| match hit {
@@ -106,101 +136,105 @@ pub fn arrange(
         })
         .flat_map(|b| b.authors.iter().map(|a| (plain(&b.title), plain(a))))
         .collect();
-    let catalogue = catalogue.into_iter().filter(|t| {
-        t.library_id
-            .is_none_or(|id| !held.contains(&id.to_string()))
-            && !t
-                .item
-                .authors
-                .iter()
-                .any(|a| owned_books.contains(&(plain(&t.item.title), plain(a))))
-    });
 
-    let (parts, hits): (Vec<_>, Vec<_>) = hits
+    let (mut parts, hits): (Vec<_>, Vec<_>) = hits
         .into_iter()
         .partition(|hit| matches!(hit, SearchHit::TvSeason(_) | SearchHit::TvEpisode(_)));
+    keep_parts_asked_for(query, &hits, &mut parts);
+    parts.sort_by(|a, b| score_of(b).total_cmp(&score_of(a)));
 
-    let mut turns = Turns::default();
-    let mut ranked: Vec<(Rank, WallEntry)> = Vec::new();
-    for hit in hits {
-        let pool = match hit {
-            SearchHit::Movie(_) | SearchHit::TvShow(_) => Pool::LibraryVideo,
-            _ => Pool::LibraryOther,
-        };
-        let rank = turns.take(match_tier(hit_name(&hit), &query), pool);
-        ranked.push((rank, WallEntry::Library { hit: Box::new(hit) }));
-    }
-    for item in catalogue {
-        let pool = if item.item.media_type == "book" {
-            Pool::OtherBook
+    let query = plain(query);
+    let named = |name: &str| if is_named(name, &query) { NAMED } else { 0.0 };
+    let mut ranked: Vec<(f32, WallEntry)> = hits
+        .into_iter()
+        .map(|hit| {
+            let score = score_of(&hit) + OWNED + named(hit_name(&hit));
+            (score, WallEntry::Library { hit: Box::new(hit) })
+        })
+        .collect();
+    for Known { item, score } in known {
+        let title = &item.item;
+        let listed = item
+            .library_id
+            .is_some_and(|id| held.contains(&id.to_string()))
+            || title
+                .authors
+                .iter()
+                .any(|a| owned_books.contains(&(plain(&title.title), plain(a))));
+        if listed {
+            continue;
+        }
+        let weight = if title.media_type == "book" {
+            OTHER_BOOK
         } else {
-            Pool::OtherVideo
+            1.0
         };
-        let tier = item
-            .item
-            .authors
-            .iter()
-            .map(|author| match_tier(author, &query))
-            .chain([match_tier(&item.item.title, &query)])
-            .min()
-            .unwrap_or(Tier::Other);
-        let rank = turns.take(tier, pool);
         ranked.push((
-            rank,
+            score * weight + named(&title.title),
             WallEntry::Catalogue {
                 item: Box::new(item),
             },
         ));
     }
-    ranked.sort_by_key(|(rank, _)| *rank);
-    let parts = parts
-        .into_iter()
-        .map(|hit| WallEntry::Library { hit: Box::new(hit) });
+    ranked.sort_by(|(a, _), (b, _)| b.total_cmp(a));
     ranked
         .into_iter()
         .map(|(_, entry)| entry)
-        .chain(parts)
+        .chain(
+            parts
+                .into_iter()
+                .map(|hit| WallEntry::Library { hit: Box::new(hit) }),
+        )
         .collect()
 }
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
-enum Tier {
-    Named,
-    Starts,
-    Word,
-    Other,
-}
-
-#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
-enum Pool {
-    LibraryVideo,
-    OtherVideo,
-    LibraryOther,
-    OtherBook,
-}
-
-impl Pool {
-    fn spacing(self) -> u32 {
-        match self {
-            Self::LibraryVideo => 2,
-            Self::OtherVideo => 3,
-            Self::LibraryOther => 4,
-            Self::OtherBook => 8,
-        }
+/// Every season and episode answers to its show's name. Where the show is listed, only those
+/// stay that the rest of the query is about: "severance s01e02", "severance half loop".
+fn keep_parts_asked_for(query: &str, titles: &[SearchHit], parts: &mut Vec<SearchHit>) {
+    let query = plain(query);
+    let shows: HashMap<&str, String> = titles
+        .iter()
+        .filter_map(|hit| match hit {
+            SearchHit::TvShow(show) => Some((show.id.as_str(), plain(&show.title))),
+            _ => None,
+        })
+        .collect();
+    let about = |part: &SearchHit| -> Option<(String, usize)> {
+        let (show_id, own) = match part {
+            SearchHit::TvSeason(s) => (
+                &s.show_id,
+                format!(
+                    "season {} {} {}",
+                    s.season_identifier,
+                    s.season_code,
+                    s.season_title.as_deref().unwrap_or_default()
+                ),
+            ),
+            SearchHit::TvEpisode(e) => (
+                &e.show_id,
+                format!(
+                    "{} {}",
+                    e.episode_code,
+                    e.episode_title.as_deref().unwrap_or_default()
+                ),
+            ),
+            _ => return None,
+        };
+        let show = shows.get(show_id.as_str())?;
+        let own = plain(&own);
+        let starts_one = |text: &str, word: &str| text.split(' ').any(|w| w.starts_with(word));
+        let matched = query
+            .split(' ')
+            .filter(|word| !starts_one(show, word) && starts_one(&own, word))
+            .count();
+        Some((show_id.clone(), matched))
+    };
+    let mut best: HashMap<String, usize> = HashMap::new();
+    for (show, matched) in parts.iter().filter_map(about) {
+        let most = best.entry(show).or_insert(1);
+        *most = matched.max(*most);
     }
-}
-
-type Rank = (Tier, u32, Pool);
-
-#[derive(Default)]
-struct Turns([[u32; 4]; 4]);
-
-impl Turns {
-    fn take(&mut self, tier: Tier, pool: Pool) -> Rank {
-        let taken = &mut self.0[tier as usize][pool as usize];
-        *taken += 1;
-        (tier, *taken * pool.spacing(), pool)
-    }
+    parts.retain(|part| about(part).is_none_or(|(show, matched)| matched >= best[&show]));
 }
 
 fn plain(text: &str) -> String {
@@ -218,18 +252,9 @@ fn without_article(text: &str) -> &str {
         .unwrap_or(text)
 }
 
-fn match_tier(name: &str, query: &str) -> Tier {
+fn is_named(name: &str, query: &str) -> bool {
     let name = plain(name);
-    let bare = without_article(&name);
-    if name == query || bare == query {
-        Tier::Named
-    } else if name.starts_with(query) || bare.starts_with(query) {
-        Tier::Starts
-    } else if name.contains(&format!(" {query}")) {
-        Tier::Word
-    } else {
-        Tier::Other
-    }
+    name == query || without_article(&name) == query
 }
 
 fn hit_name(hit: &SearchHit) -> &str {
@@ -244,19 +269,10 @@ fn hit_name(hit: &SearchHit) -> &str {
     }
 }
 
-fn hit_id(hit: &SearchHit) -> Option<&str> {
-    match hit {
-        SearchHit::Book(b) => Some(&b.id),
-        SearchHit::Movie(m) => Some(&m.id),
-        SearchHit::TvShow(s) => Some(&s.id),
-        _ => None,
-    }
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::search::SeriesDocument;
+    use crate::search::{SeriesDocument, TvEpisodeDocument, TvSeasonDocument};
 
     fn series(name: &str) -> SearchHit {
         SearchHit::Series(SeriesDocument {
@@ -267,31 +283,87 @@ mod tests {
         })
     }
 
-    fn known(media_type: &str, title: &str, author: Option<&str>) -> DiscoverItemWithStatus {
-        DiscoverItemWithStatus {
-            item: to_item(CatalogueTitle {
-                media_type: media_type.into(),
-                provider_id: 1,
-                title: title.into(),
-                author: author.map(Into::into),
-                art: None,
-                year: None,
-            }),
-            library_id: None,
-            want_status: None,
-            is_in_library: None,
+    fn show(title: &str) -> SearchHit {
+        let doc = json!({
+            "id": title, "title": title, "year": null, "genres": [], "poster_url": null,
+            "status": null, "network": null, "first_letter": "S", "rating": null,
+            "total_episodes": 0, "available_episode_count": 0, "kind": "tv", "wanting": false,
+            "description": null, "runtime": null, "content_rating": null,
+        });
+        SearchHit::TvShow(serde_json::from_value(doc).unwrap())
+    }
+
+    fn season(show: &str, number: u32) -> SearchHit {
+        SearchHit::TvSeason(TvSeasonDocument {
+            id: format!("S{number}"),
+            show_id: show.into(),
+            show_title: show.into(),
+            display_title: format!("{show} Season {number}"),
+            season_title: None,
+            season_identifier: number.to_string(),
+            season_code: format!("S{number:02}"),
+            poster_url: None,
+            episode_count: 1,
+            is_special: false,
+        })
+    }
+
+    fn episode(show: &str, code: &str, title: &str) -> SearchHit {
+        SearchHit::TvEpisode(TvEpisodeDocument {
+            id: code.into(),
+            show_id: show.into(),
+            season_id: String::new(),
+            show_title: show.into(),
+            display_title: format!("{show} {code} {title}"),
+            episode_title: Some(title.into()),
+            episode_code: code.into(),
+            still_url: None,
+            is_in_library: true,
+            want_status: "none".into(),
+            air_date: None,
+            air_date_ts: None,
+            season_sort_order: 1,
+            episode_sort_order: 1,
+            runtime: None,
+            description: None,
+        })
+    }
+
+    fn known(media_type: &str, title: &str, score: f32) -> Known {
+        Known {
+            item: DiscoverItemWithStatus {
+                item: to_item(CatalogueTitle {
+                    media_type: media_type.into(),
+                    provider_id: 1,
+                    title: title.into(),
+                    author: None,
+                    art: None,
+                    year: None,
+                }),
+                library_id: None,
+                want_status: None,
+                is_in_library: None,
+            },
+            score,
         }
     }
 
-    fn names(
-        query: &str,
-        hits: Vec<SearchHit>,
-        titles: Vec<DiscoverItemWithStatus>,
-    ) -> Vec<String> {
-        arrange(query, hits, titles)
+    fn names(query: &str, hits: Vec<(SearchHit, f32)>, titles: Vec<Known>) -> Vec<String> {
+        let found = UnifiedSearchResponse {
+            scores: hits
+                .iter()
+                .map(|(hit, score)| (hit.id().unwrap().to_string(), *score))
+                .collect(),
+            remaining: hits.into_iter().map(|(hit, _)| hit).collect(),
+            ..Default::default()
+        };
+        arrange(query, found, titles)
             .iter()
             .map(|entry| match entry {
-                WallEntry::Library { hit } => format!("own {}", hit_name(hit)),
+                WallEntry::Library { hit } => match hit.as_ref() {
+                    SearchHit::TvSeason(_) | SearchHit::TvEpisode(_) => hit.id().unwrap().into(),
+                    hit => format!("own {}", hit_name(hit)),
+                },
                 WallEntry::Catalogue { item } => {
                     format!("{} {}", item.item.media_type, item.item.title)
                 }
@@ -304,57 +376,62 @@ mod tests {
         assert_eq!(
             names(
                 "office",
-                vec![series("Box Office"), series("Officer")],
+                vec![(series("Box Office"), 0.96), (series("Officer"), 0.5)],
                 vec![
-                    known("tv", "The Office", None),
-                    known("movie", "Office Space", None),
-                    known("book", "Box Office Poison", None),
+                    known("movie", "Office Space", 1.04),
+                    known("tv", "The Office", 1.0),
+                    known("book", "Office", 1.0),
                 ],
             ),
             [
                 "tv The Office",
+                "book Office",
                 "movie Office Space",
-                "own Officer",
                 "own Box Office",
-                "book Box Office Poison",
+                "own Officer",
             ],
         );
     }
 
     #[test]
-    fn films_take_more_turns_than_books() {
-        let films = ["Dune One", "Dune Two", "Dune Three"];
+    fn ours_comes_before_one_that_matches_as_well() {
         assert_eq!(
             names(
                 "dune",
-                vec![],
-                films
-                    .iter()
-                    .map(|t| known("movie", t, None))
-                    .chain([known("book", "Dune Messiah", None)])
-                    .collect(),
+                vec![(series("Dune Saga"), 0.99)],
+                vec![known("movie", "Dune Two", 0.99)]
             ),
-            [
-                "movie Dune One",
-                "movie Dune Two",
-                "book Dune Messiah",
-                "movie Dune Three",
-            ],
+            ["own Dune Saga", "movie Dune Two"],
         );
     }
 
     #[test]
-    fn an_authors_name_brings_their_books() {
-        assert_eq!(
-            names(
-                "gaiman",
-                vec![],
-                vec![
-                    known("book", "Stardust", Some("Neil Gaiman")),
-                    known("movie", "Dream Dangerously: Gaiman", None),
-                ],
-            ),
-            ["movie Dream Dangerously: Gaiman", "book Stardust"],
-        );
+    fn a_listed_shows_parts_are_there_when_asked_for() {
+        let show_title = "Severance";
+        for (query, expected) in [
+            ("severance", vec![]),
+            ("sevrance", vec![]),
+            ("severance s01", vec!["S1", "S01E01", "S01E02"]),
+            ("sevrance s01e02", vec!["S01E02"]),
+            ("severance season 2", vec!["S2"]),
+            ("severance half loop", vec!["S01E02"]),
+        ] {
+            let hits = vec![
+                (show(show_title), 1.3),
+                (season(show_title, 1), 0.8),
+                (season(show_title, 2), 0.79),
+                (episode(show_title, "S01E01", "Good News About Hell"), 0.7),
+                (episode(show_title, "S01E02", "Half Loop"), 0.69),
+            ];
+            let mut wanted = vec!["own Severance".to_string()];
+            wanted.extend(expected.into_iter().map(String::from));
+            assert_eq!(names(query, hits, vec![]), wanted, "{query}");
+        }
+    }
+
+    #[test]
+    fn a_part_whose_show_is_not_listed_stays() {
+        let hits = vec![(episode("Severance", "S01E02", "Half Loop"), 0.7)];
+        assert_eq!(names("loops", hits, vec![]), ["S01E02"]);
     }
 }

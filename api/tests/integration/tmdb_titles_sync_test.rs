@@ -6,6 +6,7 @@ use flate2::write::GzEncoder;
 use kobbler_db::queue::worker::JobHandler;
 use kobbler_jobs::handlers::tmdb_titles_sync::TmdbTitlesSyncHandler;
 use kobbler_metadata::tmdb_titles::export::ExportLimits;
+use kobbler_search::search::SearchBackend;
 use serde_json::{Value, json};
 use time::{Date, Duration, OffsetDateTime};
 use tokio_util::sync::CancellationToken;
@@ -71,7 +72,16 @@ async fn set_tmdb(server: &TestServer, config: Value, enabled: bool) {
 }
 
 async fn run(server: &TestServer, exports: &MockServer) -> Value {
-    TmdbTitlesSyncHandler::new(server.pool.clone(), exports.uri(), LIMITS)
+    let search = std::sync::Arc::new(kobbler_search::search::SqlFallbackBackend::new());
+    run_into(server, search, exports).await
+}
+
+async fn run_into(
+    server: &TestServer,
+    search: std::sync::Arc<dyn SearchBackend>,
+    exports: &MockServer,
+) -> Value {
+    TmdbTitlesSyncHandler::new(server.pool.clone(), search, exports.uri(), LIMITS)
         .execute(Uuid::now_v7(), json!({}), CancellationToken::new())
         .await
         .unwrap()
@@ -125,6 +135,24 @@ async fn export_keeps_the_most_popular_watchable_titles_once_a_day() {
     );
     assert_eq!(export_date(&server, "movie").await, Some(today()));
     assert_eq!(export_date(&server, "tv").await, Some(today()));
+}
+
+#[tokio::test]
+async fn an_import_is_searchable_at_once() {
+    let _alone = crate::search_wall_test::KNOWN_TITLES.write().await;
+    let meili = crate::search_test::test_meili().await;
+    let server = TestServer::start_api_only_with_search(meili.clone()).await;
+    let exports = MockServer::start().await;
+    serve_export(&exports, "movie_ids", today(), MOVIES).await;
+    serve_export(&exports, "tv_series_ids", today(), SHOWS).await;
+
+    run_into(&server, meili.clone(), &exports).await;
+
+    let found = meili
+        .known_titles("parasit huntrs", &["movie".into()], 5)
+        .await
+        .unwrap();
+    assert_eq!(found[0].title.title, "Parasite Hunters");
 }
 
 #[tokio::test]

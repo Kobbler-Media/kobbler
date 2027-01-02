@@ -4,6 +4,7 @@ mod backend;
 mod federated;
 mod indexing;
 pub mod kids;
+mod known_titles;
 mod meili;
 pub mod sections;
 mod selection;
@@ -17,6 +18,7 @@ pub use backend::{
     SqlFallbackBackend, TvShowSearchFilters, UnifiedSearchRequest,
 };
 
+pub use known_titles::{KnownTitle, KnownTitleDocument};
 pub use selection::SearchBackendChoice;
 
 // Re-export the MeiliSearch implementation
@@ -31,7 +33,7 @@ pub use indexing::{
     fetch_all_tv_show_docs, fetch_iptv_epg_docs_page, index_author, index_book, index_iptv_channel,
     index_livetv_channel, index_media_root_file, index_movie, index_person, index_series,
     index_transcript_segments_for_book, index_tv_episode, index_tv_season, index_tv_show,
-    index_tv_show_children, reindex_iptv_epg,
+    index_tv_show_children, reindex_iptv_epg, reindex_known_titles,
 };
 
 use serde::{Deserialize, Serialize};
@@ -100,7 +102,8 @@ use sqlx::PgPool;
 /// - 46: Settings documents come from the web app's settings catalogue, carry
 ///   `admin_only` (filterable) and left unified search for their own endpoint.
 /// - 47: Added the Discover static page.
-pub const SEARCH_SCHEMA_VERSION: i32 = 47;
+/// - 48: Added known_titles, and numbers as synonyms ("2", "two", "ii").
+pub const SEARCH_SCHEMA_VERSION: i32 = 48;
 
 /// Result of checking if search reindex is needed on startup.
 #[derive(Debug)]
@@ -236,6 +239,7 @@ pub mod indexes {
     pub const LIVETV_CHANNELS: &str = "livetv_channels";
     pub const LIVETV_GUIDE: &str = "livetv_guide";
     pub const SETTINGS: &str = "settings";
+    pub const KNOWN_TITLES: &str = "known_titles";
 }
 
 /// Compute the first letter for alphabet bar from a title.
@@ -653,6 +657,21 @@ pub enum SearchHit {
 }
 
 impl SearchHit {
+    /// Only for what has a page of its own in the library.
+    pub fn id(&self) -> Option<&str> {
+        match self {
+            SearchHit::Book(doc) => Some(&doc.id),
+            SearchHit::Author(doc) => Some(&doc.id),
+            SearchHit::Series(doc) => Some(&doc.id),
+            SearchHit::Movie(doc) => Some(&doc.id),
+            SearchHit::TvShow(doc) => Some(&doc.id),
+            SearchHit::TvSeason(doc) => Some(&doc.id),
+            SearchHit::TvEpisode(doc) => Some(&doc.id),
+            SearchHit::Person(doc) => Some(&doc.id),
+            _ => None,
+        }
+    }
+
     /// Get the type name for grouping.
     ///
     /// Books with `ingest_status` set return "ingest" so they get their own
@@ -704,6 +723,9 @@ pub struct UnifiedSearchResponse {
     /// How many of each type the words match, by Meilisearch's estimate.
     #[serde(default)]
     pub totals: std::collections::BTreeMap<String, usize>,
+    /// How well each hit answers the query, by its id.
+    #[serde(skip)]
+    pub scores: std::collections::HashMap<String, f32>,
 }
 
 /// Legacy unified search result (kept for backward compatibility during migration).

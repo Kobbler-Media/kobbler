@@ -433,6 +433,27 @@ async fn title_queries_become_hybrid_and_weak_artwork_matches_are_dropped() {
 }
 
 #[tokio::test]
+async fn the_wall_finds_titles_by_their_poster_too() {
+    let rig = rig().await;
+    rig.enable().await;
+    embedder_embeds_text(&rig.embedder).await;
+    meili_answers_search(&rig.meili, vec![]).await;
+
+    rig.server
+        .admin_client()
+        .get("/api/v1/admin/search/wall?q=space%20adventure")
+        .await
+        .assert_ok();
+
+    let queries = rig.multi_search_queries().await;
+    let by_poster = queries
+        .iter()
+        .filter(|q| q["hybrid"]["embedder"] == "poster")
+        .count();
+    assert_eq!(by_poster, 3, "{queries:?}");
+}
+
+#[tokio::test]
 async fn the_semantic_ratio_setting_reaches_the_query() {
     let rig = rig().await;
     rig.enable().await;

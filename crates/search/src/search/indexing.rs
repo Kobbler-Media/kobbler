@@ -10,6 +10,15 @@ use super::{
 use sqlx::PgPool;
 use uuid::Uuid;
 
+pub async fn reindex_known_titles(
+    search: &dyn SearchBackend,
+    pool: &PgPool,
+) -> Result<usize, Box<dyn std::error::Error + Send + Sync>> {
+    let titles = kobbler_db::repositories::title_catalogue::all(pool).await?;
+    let docs = titles.into_iter().map(Into::into).collect();
+    Ok(search.reindex_all_known_titles(docs).await?)
+}
+
 /// Index a single book by ID.
 ///
 /// Fetches the book data from the database and indexes it using the search backend.

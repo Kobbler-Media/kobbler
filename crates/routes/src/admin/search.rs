@@ -92,6 +92,7 @@ pub async fn search(
         semantic: semantic.as_ref(),
         sections: auth.sections,
         titles: titles.as_ref(),
+        posters: kinds.is_empty(),
     };
     match visible_hits(&state, &auth, request).await {
         Ok(result) => Json(result).into_response(),

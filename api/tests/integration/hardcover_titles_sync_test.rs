@@ -63,7 +63,11 @@ async fn configure_mock(server: &TestServer, mock: &MockServer) {
 }
 
 fn handler(server: &TestServer, plan: SyncPlan) -> HardcoverTitlesSyncHandler {
-    HardcoverTitlesSyncHandler::new(server.pool.clone(), plan)
+    HardcoverTitlesSyncHandler::new(
+        server.pool.clone(),
+        std::sync::Arc::new(kobbler_search::search::SqlFallbackBackend::new()),
+        plan,
+    )
 }
 
 async fn run_with(

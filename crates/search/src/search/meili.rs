@@ -7,7 +7,7 @@ use std::collections::HashMap;
 use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::time::Duration;
-use tokio::sync::RwLock;
+use tokio::sync::{Mutex, RwLock};
 use tracing::{error, info};
 use url::Url;
 use uuid::Uuid;
@@ -20,10 +20,11 @@ use super::backend::{
 };
 use super::{
     AuthorDocument, BookDocument, CommandDocument, GenreDocument, IptvChannelDocument,
-    IptvEpgDocument, LivetvChannelDocument, LivetvGuideDocument, MediaRootFileDocument,
-    MovieDocument, PageDocument, PersonDocument, SearchHit, SeriesDocument, SettingDocument,
-    TranscriptSegmentDocument, TvEpisodeDocument, TvSeasonDocument, TvShowDocument,
-    UnifiedSearchResponse, UnifiedSearchResult, federated, indexes, semantic,
+    IptvEpgDocument, KnownTitle, KnownTitleDocument, LivetvChannelDocument, LivetvGuideDocument,
+    MediaRootFileDocument, MovieDocument, PageDocument, PersonDocument, SearchHit, SeriesDocument,
+    SettingDocument, TranscriptSegmentDocument, TvEpisodeDocument, TvSeasonDocument,
+    TvShowDocument, UnifiedSearchResponse, UnifiedSearchResult, federated, indexes, known_titles,
+    semantic,
 };
 use kobbler_db::repositories::ACTIVE_WANT_STATUSES;
 use kobbler_db::repositories::library_facets::{FacetBucket, LibraryFacets};
@@ -32,7 +33,7 @@ use kobbler_db::repositories::library_facets::{FacetBucket, LibraryFacets};
 /// documents that held a runtime worker long enough to trip the watchdog.
 const UPLOAD_CHUNK: usize = 2_000;
 
-async fn upload_in_chunks<T: serde::Serialize + Send + Sync>(
+pub(super) async fn upload_in_chunks<T: serde::Serialize + Send + Sync>(
     index: &meilisearch_sdk::indexes::Index,
     docs: &[T],
 ) -> Result<(), SearchError> {
@@ -77,6 +78,33 @@ struct MeiliInner {
 pub struct MeiliState {
     inner: Arc<RwLock<MeiliInner>>,
     semantic: Arc<AtomicBool>,
+    rebuilding_known_titles: Arc<Mutex<()>>,
+}
+
+/// So "&" and "and" find each other ("Law & Order"), and so do "Part 2", "Part Two" and
+/// "Part II". The numerals that are also words or initials are left out.
+fn synonyms() -> HashMap<&'static str, Vec<&'static str>> {
+    const SAME: [&[&str]; 11] = [
+        &["&", "and"],
+        &["1", "one"],
+        &["2", "two", "ii"],
+        &["3", "three", "iii"],
+        &["4", "four", "iv"],
+        &["5", "five"],
+        &["6", "six", "vi"],
+        &["7", "seven", "vii"],
+        &["8", "eight", "viii"],
+        &["9", "nine", "ix"],
+        &["10", "ten"],
+    ];
+    SAME.iter()
+        .flat_map(|same| {
+            same.iter().map(|word| {
+                let others = same.iter().copied().filter(|other| other != word);
+                (*word, others.collect())
+            })
+        })
+        .collect()
 }
 
 /// Build a Meilisearch client from user-supplied settings.
@@ -108,6 +136,7 @@ impl MeiliState {
                 url: url.to_string(),
             })),
             semantic: Arc::new(AtomicBool::new(false)),
+            rebuilding_known_titles: Arc::default(),
         })
     }
 
@@ -1194,6 +1223,27 @@ impl SearchBackend for MeiliState {
         Ok(count)
     }
 
+    async fn known_titles(
+        &self,
+        query: &str,
+        media_types: &[String],
+        limit: usize,
+    ) -> Result<Vec<KnownTitle>, SearchError> {
+        let (client, _url) = self.get_client().await;
+        known_titles::find(&client, query, media_types, limit).await
+    }
+
+    async fn reindex_all_known_titles(
+        &self,
+        docs: Vec<KnownTitleDocument>,
+    ) -> Result<usize, SearchError> {
+        let _alone = self.rebuilding_known_titles.lock().await;
+        let (client, _url) = self.get_client().await;
+        known_titles::rebuild(&client, &docs, synonyms()).await?;
+        info!(count = docs.len(), "Reindexed all known titles");
+        Ok(docs.len())
+    }
+
     async fn reindex_all_pages(&self, docs: Vec<PageDocument>) -> Result<usize, SearchError> {
         let count = docs.len();
         if count > 0 {
@@ -1571,10 +1621,7 @@ impl SearchBackend for MeiliState {
         let series_index = client.index(indexes::SERIES);
         let genres_index = client.index(indexes::GENRES);
 
-        // Synonyms so "&" and "and" are interchangeable in searches
-        // (e.g. "Law & Order" ↔ "Law and Order", "Simon & Schuster")
-        let synonyms: HashMap<&str, Vec<&str>> =
-            HashMap::from([("&", vec!["and"]), ("and", vec!["&"])]);
+        let synonyms = synonyms();
 
         // Configure books index
         // IDs are filterable (not searchable) for exact UUID lookups
@@ -2048,6 +2095,11 @@ impl SearchBackend for MeiliState {
             task_uid = livetv_guide_task.task_uid,
             "Live TV guide index settings updated"
         );
+
+        client
+            .index(indexes::KNOWN_TITLES)
+            .set_settings(&known_titles::settings(synonyms))
+            .await?;
 
         Ok(())
     }

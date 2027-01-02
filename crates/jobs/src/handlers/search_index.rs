@@ -154,6 +154,18 @@ impl JobHandler for SearchIndexHandler {
     }
 }
 
+pub(super) async fn index_known_titles(
+    search: &dyn SearchBackend,
+    pool: &PgPool,
+) -> JobResult<usize> {
+    search::reindex_known_titles(search, pool)
+        .await
+        .map_err(|e| {
+            error!(error = %e, "Failed to reindex known titles");
+            JobError::retryable(format!("Failed to reindex known titles: {e}"))
+        })
+}
+
 pub struct SearchReindexHandler {
     pool: PgPool,
     search: Arc<dyn SearchBackend>,
@@ -335,6 +347,11 @@ impl JobHandler for SearchReindexHandler {
                 JobError::retryable(format!("Failed to reindex people: {}", e))
             })?;
             info!(count = people_count, "Reindexed people");
+        }
+
+        let mut known_titles_count = 0usize;
+        if should_index_all || types.iter().any(|t| t == "known_titles") {
+            known_titles_count = index_known_titles(self.search.as_ref(), &self.pool).await?;
         }
 
         // Reindex media root files
@@ -549,6 +566,7 @@ impl JobHandler for SearchReindexHandler {
             tv_seasons = tv_seasons_count,
             tv_episodes = tv_episodes_count,
             people = people_count,
+            known_titles = known_titles_count,
             media_root_files = media_root_files_count,
             iptv_channels = iptv_channels_count,
             iptv_epg = iptv_epg_count,
@@ -573,6 +591,7 @@ impl JobHandler for SearchReindexHandler {
             "tv_seasons_count": tv_seasons_count,
             "tv_episodes_count": tv_episodes_count,
             "people_count": people_count,
+            "known_titles_count": known_titles_count,
             "media_root_files_count": media_root_files_count,
             "iptv_channels_count": iptv_channels_count,
             "iptv_epg_count": iptv_epg_count,

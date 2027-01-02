@@ -8,10 +8,10 @@ use uuid::Uuid;
 use super::semantic::SemanticQuery;
 use super::{
     AuthorDocument, BookDocument, CommandDocument, GenreDocument, IptvChannelDocument,
-    IptvEpgDocument, LivetvChannelDocument, LivetvGuideDocument, MediaRootFileDocument,
-    MovieDocument, PageDocument, PersonDocument, SeriesDocument, SettingDocument,
-    TranscriptSegmentDocument, TvEpisodeDocument, TvSeasonDocument, TvShowDocument,
-    UnifiedSearchResponse, UnifiedSearchResult,
+    IptvEpgDocument, KnownTitle, KnownTitleDocument, LivetvChannelDocument, LivetvGuideDocument,
+    MediaRootFileDocument, MovieDocument, PageDocument, PersonDocument, SeriesDocument,
+    SettingDocument, TranscriptSegmentDocument, TvEpisodeDocument, TvSeasonDocument,
+    TvShowDocument, UnifiedSearchResponse, UnifiedSearchResult,
 };
 use crate::title_filter::TitleFilter;
 
@@ -186,6 +186,9 @@ pub struct UnifiedSearchRequest<'a> {
     pub sections: SectionSet,
     /// Holds films and shows to this, and leaves every other kind out.
     pub titles: Option<&'a TitleFilter>,
+    /// With `semantic`, also finds titles by their poster alone. A title found both ways costs
+    /// a row, so not for a search read in pages.
+    pub posters: bool,
 }
 
 /// Trait for search backend implementations.
@@ -203,6 +206,14 @@ pub trait SearchBackend: Send + Sync {
         &self,
         request: UnifiedSearchRequest<'_>,
     ) -> Result<UnifiedSearchResponse, SearchError>;
+
+    /// The best `limit` of each medium among the titles known from TMDB and Hardcover.
+    async fn known_titles(
+        &self,
+        query: &str,
+        media_types: &[String],
+        limit: usize,
+    ) -> Result<Vec<KnownTitle>, SearchError>;
 
     /// Legacy search across all entity types (grouped by type).
     /// Deprecated: Use `unified_search` for relevance-ranked results.
@@ -504,6 +515,12 @@ pub trait SearchBackend: Send + Sync {
         docs: Vec<MediaRootFileDocument>,
     ) -> Result<usize, SearchError>;
 
+    /// Replaces the known titles, which can be searched all the while.
+    async fn reindex_all_known_titles(
+        &self,
+        docs: Vec<KnownTitleDocument>,
+    ) -> Result<usize, SearchError>;
+
     /// Reindex all pages (clears and rebuilds).
     async fn reindex_all_pages(&self, docs: Vec<PageDocument>) -> Result<usize, SearchError>;
 
@@ -635,6 +652,24 @@ impl SearchBackend for SqlFallbackBackend {
         _request: UnifiedSearchRequest<'_>,
     ) -> Result<UnifiedSearchResponse, SearchError> {
         Ok(UnifiedSearchResponse::default())
+    }
+
+    async fn known_titles(
+        &self,
+        _query: &str,
+        _media_types: &[String],
+        _limit: usize,
+    ) -> Result<Vec<KnownTitle>, SearchError> {
+        Err(SearchError::Backend(
+            "Meilisearch not configured: falling back to SQL".to_string(),
+        ))
+    }
+
+    async fn reindex_all_known_titles(
+        &self,
+        docs: Vec<KnownTitleDocument>,
+    ) -> Result<usize, SearchError> {
+        Ok(docs.len())
     }
 
     async fn search(

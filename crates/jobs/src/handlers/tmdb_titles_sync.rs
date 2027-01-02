@@ -1,3 +1,5 @@
+use std::sync::Arc;
+
 use async_trait::async_trait;
 use serde_json::{Value, json};
 use sqlx::PgPool;
@@ -13,6 +15,9 @@ use kobbler_db::repositories::{tmdb_titles, video_metadata_providers};
 use kobbler_metadata::tmdb_titles::export::ExportLimits;
 use kobbler_metadata::tmdb_titles::{export, localize};
 use kobbler_metadata::video_metadata::tmdb::TmdbProvider;
+use kobbler_search::search::SearchBackend;
+
+use super::search_index::index_known_titles;
 
 const LOCALIZE_EVERY: Duration = Duration::days(7);
 
@@ -20,14 +25,21 @@ const LOCALIZE_EVERY: Duration = Duration::days(7);
 /// the stored export date and localization time are what actually pace the work.
 pub struct TmdbTitlesSyncHandler {
     pool: PgPool,
+    search: Arc<dyn SearchBackend>,
     exports_url: String,
     limits: ExportLimits,
 }
 
 impl TmdbTitlesSyncHandler {
-    pub fn new(pool: PgPool, exports_url: String, limits: ExportLimits) -> Self {
+    pub fn new(
+        pool: PgPool,
+        search: Arc<dyn SearchBackend>,
+        exports_url: String,
+        limits: ExportLimits,
+    ) -> Self {
         Self {
             pool,
+            search,
             exports_url,
             limits,
         }
@@ -113,16 +125,21 @@ impl JobHandler for TmdbTitlesSyncHandler {
             .then(|| TmdbProvider::from_config(kobbler_core::http::new_client(), &config));
 
         let mut result = serde_json::Map::new();
+        let mut changed = false;
         for media in TitleMedia::ALL {
             let exported = self.import_export(media, &cancel).await?;
             let localized = match &tmdb {
                 Some(tmdb) => self.localize(tmdb, media, &cancel).await?,
                 None => json!({ "status": "skipped", "reason": "no_api_key" }),
             };
+            changed |= exported["status"] == "imported" || localized["status"] == "localized";
             result.insert(
                 media.as_str().into(),
                 json!({ "export": exported, "localize": localized }),
             );
+        }
+        if changed {
+            index_known_titles(self.search.as_ref(), &self.pool).await?;
         }
         Ok(Value::Object(result))
     }

@@ -1,9 +1,10 @@
+use serde::{Deserialize, Serialize};
 use sqlx::{Executor, Postgres};
 
 use super::Result;
 
 /// A title known from TMDB's export or Hardcover's most-read list, in the library or not.
-#[derive(Debug, Clone, sqlx::FromRow)]
+#[derive(Debug, Clone, sqlx::FromRow, Serialize, Deserialize)]
 pub struct CatalogueTitle {
     /// `movie`, `tv` or `book`.
     pub media_type: String,
@@ -15,7 +16,43 @@ pub struct CatalogueTitle {
     pub year: Option<i32>,
 }
 
-/// Titles, and books by an author, with a word starting `query`; each medium's best known
+#[derive(Debug, Clone, sqlx::FromRow)]
+pub struct RatedTitle {
+    #[sqlx(flatten)]
+    pub title: CatalogueTitle,
+    pub original_title: Option<String>,
+    /// How well known it is among its medium's, from 0 to 1.
+    pub fame: f32,
+}
+
+/// Every title there is.
+pub async fn all<'e, E>(exec: E) -> Result<Vec<RatedTitle>>
+where
+    E: Executor<'e, Database = Postgres>,
+{
+    let rows = sqlx::query_as::<_, RatedTitle>(
+        r#"
+        SELECT media_type, tmdb_id AS provider_id, COALESCE(title, original_title) AS title,
+               NULL::text AS author, poster_path AS art, year,
+               CASE WHEN title IS NOT NULL THEN original_title END AS original_title,
+               COALESCE(ln(1 + GREATEST(popularity, 0))
+                        / NULLIF(ln(1 + max(GREATEST(popularity, 0)) OVER (PARTITION BY media_type)), 0),
+                        0)::real AS fame
+        FROM tmdb_titles
+        UNION ALL
+        SELECT 'book', hardcover_id, title, author, cover_url, year, NULL,
+               COALESCE(ln(1 + GREATEST(users_count, 0))
+                        / NULLIF(ln(1 + max(GREATEST(users_count, 0)) OVER ()), 0),
+                        0)::real
+        FROM hardcover_titles
+        "#,
+    )
+    .fetch_all(exec)
+    .await?;
+    Ok(rows)
+}
+
+/// For a server without Meilisearch: titles, and books by an author, with a word starting `query`; each medium's best known
 /// first, up to `limit` of each.
 ///
 /// Repeats the trigram indexes' expressions verbatim, and is planned against each query's own
@@ -59,7 +96,7 @@ where
                    OR lower(h.author) LIKE $1 OR lower(h.author) LIKE $2)
         ) found
         WHERE place <= $4
-        ORDER BY media_type, place
+        ORDER BY place, media_type = 'book', media_type
         "#,
     )
     .bind(format!("{escaped}%"))

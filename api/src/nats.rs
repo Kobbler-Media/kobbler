@@ -498,6 +498,7 @@ pub async fn start_nats_worker(
     worker.register_handler(HandlerAdapter::new(
         kobbler_jobs::handlers::tmdb_titles_sync::TmdbTitlesSyncHandler::new(
             pool.clone(),
+            search.clone(),
             kobbler_metadata::tmdb_titles::export::EXPORTS_URL.to_string(),
             kobbler_metadata::tmdb_titles::export::ExportLimits::default(),
         ),
@@ -505,6 +506,7 @@ pub async fn start_nats_worker(
     worker.register_handler(HandlerAdapter::new(
         kobbler_jobs::handlers::hardcover_titles_sync::HardcoverTitlesSyncHandler::new(
             pool.clone(),
+            search.clone(),
             kobbler_metadata::hardcover_titles::SyncPlan::default(),
         ),
     ));

@@ -248,9 +248,8 @@ async fn run(
         main_query(&index, request.query, filter.as_deref(), semantic),
         kind.weight,
     );
-    // Finding a title by both its queries costs a row of the page, so pages would not line up.
     if let Some(semantic) = semantic
-        && request.kinds.is_empty()
+        && request.posters
     {
         search.with_search_query_and_weight(
             poster_query(&index, request.query, filter.as_deref(), semantic),
@@ -370,6 +369,7 @@ fn merge(found: Vec<Found>, quota: usize, room: usize) -> UnifiedSearchResponse 
     ranked.sort_by(|a, b| b.1.score.total_cmp(&a.1.score));
 
     let mut kept: HashMap<&'static str, usize> = HashMap::new();
+    let mut scores = HashMap::new();
     let mut top_hits = Vec::new();
     let mut remaining = Vec::new();
     for (kind, scored) in ranked {
@@ -384,6 +384,9 @@ fn merge(found: Vec<Found>, quota: usize, room: usize) -> UnifiedSearchResponse 
             spare -= 1;
         }
         *count += 1;
+        if let Some(id) = scored.hit.id() {
+            scores.insert(id.to_string(), scored.score);
+        }
         if *count == 1 {
             top_hits.push(scored.hit);
         } else {
@@ -395,6 +398,7 @@ fn merge(found: Vec<Found>, quota: usize, room: usize) -> UnifiedSearchResponse 
         remaining,
         has_more: has_more.into_iter().map(str::to_string).collect(),
         totals,
+        scores,
     }
 }
 

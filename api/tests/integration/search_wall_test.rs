@@ -1,9 +1,13 @@
 use crate::common::*;
 use crate::kids_mode_test::{kids_client, seed_movie};
 use crate::search_test::{create_test_tv_show, letters_only_token, test_meili};
-use kobbler_search::search::{index_movie, index_tv_show_children};
+use kobbler_db::repositories::title_catalogue;
+use kobbler_search::search::{
+    KnownTitleDocument, MeiliState, index_movie, index_tv_show_children, reindex_known_titles,
+};
 use reqwest::StatusCode;
 use serde_json::Value;
+use tokio::sync::{RwLock, RwLockReadGuard};
 use uuid::Uuid;
 
 const WALL: &str = "/api/v1/admin/search/wall";
@@ -30,75 +34,128 @@ fn entries(resp: &TestResponse) -> Vec<(String, String, Option<String>)> {
         .collect()
 }
 
+/// Every test shares one Meilisearch, and a rebuild leaves it only the titles of its own.
+pub static KNOWN_TITLES: RwLock<()> = RwLock::const_new(());
+
 struct Rig {
     server: TestServer,
     token: String,
     owned: Uuid,
+    _not_rebuilt: RwLockReadGuard<'static, ()>,
+}
+
+/// Adds this server's known titles to the index, beside those of other tests.
+async fn add_known_titles(meili: &MeiliState, server: &TestServer) {
+    let titles = title_catalogue::all(&server.pool).await.unwrap();
+    let docs: Vec<KnownTitleDocument> = titles.into_iter().map(Into::into).collect();
+    let (client, _) = meili.get_client().await;
+    client
+        .index("known_titles")
+        .add_or_update(&docs, Some("id"))
+        .await
+        .unwrap();
+}
+
+async fn add_tmdb_title(
+    server: &TestServer,
+    (media, id, title): (&str, i32, &str),
+    popularity: f32,
+    poster: Option<&str>,
+    year: Option<i32>,
+) {
+    sqlx::query(
+        "INSERT INTO tmdb_titles (media_type, tmdb_id, original_title, popularity, poster_path, year)
+         VALUES ($1, $2, $3, $4, $5, $6)",
+    )
+    .bind(media)
+    .bind(id)
+    .bind(title)
+    .bind(popularity)
+    .bind(poster)
+    .bind(year)
+    .execute(&server.pool)
+    .await
+    .unwrap();
+}
+
+/// Ids are shared by every test's titles too, so each takes its own.
+fn first_id() -> i32 {
+    (Uuid::new_v4().as_u128() % 2_000_000_000) as i32
+}
+
+/// The wall for `query` once `ready`; indexing takes a moment.
+async fn wall_when(
+    client: &TestClient,
+    query: &str,
+    ready: impl Fn(&[(String, String, Option<String>)]) -> bool,
+) -> TestResponse {
+    for _ in 0..150 {
+        let wall = client.get(&format!("{WALL}?q={query}")).await;
+        if ready(&entries(&wall)) {
+            return wall;
+        }
+        tokio::time::sleep(std::time::Duration::from_millis(100)).await;
+    }
+    panic!("the wall for {query} never got ready");
 }
 
 /// A film in the library and the index, TMDB titles among which is that film, and two books.
 async fn rig() -> Rig {
+    let not_rebuilt = KNOWN_TITLES.read().await;
     let meili = test_meili().await;
     let server = TestServer::start_api_only_with_search(meili.clone()).await;
     let token = letters_only_token();
+    let id = first_id();
     let owned = seed_movie(&server, &token, Some("PG"), &[], None).await;
-    sqlx::query("UPDATE movies SET identifiers = '{\"tmdb_id\":\"1\"}' WHERE id = $1")
-        .bind(owned)
-        .execute(&server.pool)
-        .await
-        .unwrap();
+    sqlx::query(
+        "UPDATE movies SET identifiers = jsonb_build_object('tmdb_id', $2::text) WHERE id = $1",
+    )
+    .bind(owned)
+    .bind(id.to_string())
+    .execute(&server.pool)
+    .await
+    .unwrap();
     index_movie(meili.as_ref(), &server.pool, owned)
         .await
         .unwrap();
-    for (media, id, title, popularity, poster, year) in [
-        ("movie", 1, token.clone(), 9.0, Some("/own.jpg"), Some(2021)),
-        (
-            "movie",
-            2,
-            format!("{token} Two"),
-            5.0,
-            Some("/two.jpg"),
-            Some(2024),
-        ),
-        ("tv", 3, format!("The {token}"), 2.0, None, None),
-    ] {
-        sqlx::query(
-            "INSERT INTO tmdb_titles (media_type, tmdb_id, original_title, popularity, poster_path, year)
-             VALUES ($1, $2, $3, $4, $5, $6)",
-        )
-        .bind(media)
-        .bind(id)
-        .bind(title)
-        .bind(popularity)
-        .bind(poster)
-        .bind(year)
-        .execute(&server.pool)
-        .await
-        .unwrap();
-    }
+    let (two, show) = (format!("{token} Two"), format!("The {token}"));
+    add_tmdb_title(
+        &server,
+        ("movie", id, &token),
+        9.0,
+        Some("/own.jpg"),
+        Some(2021),
+    )
+    .await;
+    add_tmdb_title(
+        &server,
+        ("movie", id + 1, &two),
+        5.0,
+        Some("/two.jpg"),
+        Some(2024),
+    )
+    .await;
+    add_tmdb_title(&server, ("tv", id, &show), 2.0, None, None).await;
     sqlx::query(
         "INSERT INTO hardcover_titles (hardcover_id, title, author, users_count, cover_url, year)
-         VALUES (7, 'Unrelated', $1, 50, 'https://img.example/7.jpg', 1990)",
+         VALUES ($1, 'Unrelated', $2, 50, 'https://img.example/7.jpg', 1990)",
     )
+    .bind(id)
     .bind(format!("Ann {token}"))
     .execute(&server.pool)
     .await
     .unwrap();
+    add_known_titles(&meili, &server).await;
 
-    let client = server.admin_client();
-    for _ in 0..150 {
-        if entries(&client.get(&format!("{WALL}?q={token}")).await)
-            .iter()
-            .any(|(from, _, _)| from == "library")
-        {
-            break;
-        }
-        tokio::time::sleep(std::time::Duration::from_millis(100)).await;
-    }
+    wall_when(&server.admin_client(), &token, |found| {
+        found.len() == 4 && found.iter().any(|(from, _, _)| from == "library")
+    })
+    .await;
     Rig {
         server,
         token,
         owned,
+        _not_rebuilt: not_rebuilt,
     }
 }
 
@@ -108,6 +165,7 @@ async fn the_wall_ranks_the_library_with_known_titles_and_lists_each_once() {
         server,
         token,
         owned,
+        ..
     } = rig().await;
     let client = server.admin_client();
 
@@ -225,11 +283,78 @@ async fn a_held_title_the_library_search_missed_links_to_its_page() {
 }
 
 #[tokio::test]
+async fn a_misspelled_or_numbered_title_is_found_best_known_first() {
+    let _not_rebuilt = KNOWN_TITLES.read().await;
+    let meili = test_meili().await;
+    let server = TestServer::start_api_only_with_search(meili.clone()).await;
+    let token = letters_only_token();
+    let id = first_id();
+    for (n, title, popularity) in [
+        (0, format!("{token} Nights"), 3.0),
+        (1, format!("{token}: Part Two"), 90.0),
+    ] {
+        add_tmdb_title(&server, ("movie", id + n, &title), popularity, None, None).await;
+    }
+    add_known_titles(&meili, &server).await;
+    let client = server.admin_client();
+    wall_when(&client, &token, |found| found.len() == 2).await;
+
+    let mut misspelled = token.clone();
+    misspelled.remove(10);
+    for (query, expected) in [
+        (token.clone(), vec!["Part Two", "Nights"]),
+        (misspelled, vec!["Part Two", "Nights"]),
+        (format!("{token} part 2"), vec!["Part Two"]),
+        (format!("{token} nihgts"), vec!["Nights", "Part Two"]),
+    ] {
+        let found = entries(&client.get(&format!("{WALL}?q={query}")).await);
+        let titles: Vec<&str> = found
+            .iter()
+            .map(|(_, title, _)| title[token.len()..].trim_start_matches([':', ' ']))
+            .collect();
+        assert_eq!(titles, expected, "{query}");
+    }
+}
+
+#[tokio::test]
+async fn a_rebuild_replaces_the_known_titles() {
+    let _alone = KNOWN_TITLES.write().await;
+    let meili = test_meili().await;
+    let server = TestServer::start_api_only_with_search(meili.clone()).await;
+    let client = server.admin_client();
+    let (gone, kept) = (letters_only_token(), letters_only_token());
+    let id = first_id();
+    add_tmdb_title(&server, ("tv", id, &gone), 1.0, None, None).await;
+    assert_eq!(
+        reindex_known_titles(meili.as_ref(), &server.pool)
+            .await
+            .unwrap(),
+        1
+    );
+    wall_when(&client, &gone, |found| found.len() == 1).await;
+
+    sqlx::query("UPDATE tmdb_titles SET original_title = $1, tmdb_id = tmdb_id + 1")
+        .bind(&kept)
+        .execute(&server.pool)
+        .await
+        .unwrap();
+    reindex_known_titles(meili.as_ref(), &server.pool)
+        .await
+        .unwrap();
+    assert!(entries(&client.get(&format!("{WALL}?q={gone}")).await).is_empty());
+    assert_eq!(
+        entries(&client.get(&format!("{WALL}?q={kept}")).await).len(),
+        1
+    );
+}
+
+#[tokio::test]
 async fn kids_see_only_the_library_on_the_wall() {
     let Rig {
         server,
         token,
         owned,
+        ..
     } = rig().await;
     let kids = kids_client(&server, "kid@test.com").await;
     assert_eq!(
