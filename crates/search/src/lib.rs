@@ -10,3 +10,4 @@ pub mod static_pages;
 pub mod title_extras;
 pub mod title_filter;
 pub mod title_lists;
+pub mod wall;

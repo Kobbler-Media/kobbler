@@ -9,7 +9,7 @@ use crate::admin::{
     library_delete, live_follows, livetv, livetv_play, livetv_recordings, livetv_series_rules,
     livetv_watch, menu, migration, movie_extras, notification_prefs, notifications,
     offline_exports, pin_login, plex, progressive_stream, proxy_logs, reader, reader_pack, reading,
-    recents, search, sessions, skip_segment_edit, stremio_account, stremio_history,
+    recents, search, search_wall, sessions, skip_segment_edit, stremio_account, stremio_history,
     subtitle_providers, subtitles, tokens, tts_cast, users, watch_history,
 };
 use crate::{
@@ -487,6 +487,7 @@ pub fn router(state: &AppState) -> Router<AppState> {
         )
         // Search (command palette)
         .route("/api/v1/admin/search", get(search::search))
+        .route("/api/v1/admin/search/wall", get(search_wall::search_wall))
         .route("/api/v1/admin/search/suggestions", get(search::suggestions))
         .route("/api/v1/admin/search/status", get(search::search_status))
         .route(

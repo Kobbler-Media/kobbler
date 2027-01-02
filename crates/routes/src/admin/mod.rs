@@ -53,6 +53,7 @@ pub mod reader_pack;
 pub mod reading;
 pub mod recents;
 pub mod search;
+pub mod search_wall;
 pub mod sessions;
 pub mod skip_segment_edit;
 pub mod stremio_account;

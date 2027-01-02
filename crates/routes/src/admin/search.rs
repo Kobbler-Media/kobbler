@@ -11,7 +11,7 @@ use kobbler_app::request_auth::AuthUser;
 use kobbler_app::state::AppState;
 use kobbler_core::sections::SectionSet;
 use kobbler_db::repositories::search_suggestions;
-use kobbler_search::search::{UnifiedSearchRequest, sections};
+use kobbler_search::search::{UnifiedSearchRequest, UnifiedSearchResponse, sections};
 use kobbler_search::settings_catalog;
 use kobbler_search::static_pages::{SearchReindexPayload, get_static_commands, get_static_pages};
 use kobbler_search::title_filter::TitleFilterParams;
@@ -93,33 +93,42 @@ pub async fn search(
         sections: auth.sections,
         titles: titles.as_ref(),
     };
-    match state.search.unified_search(request).await {
-        Ok(mut result) => {
-            if auth.is_kids
-                && let Err(e) =
-                    kobbler_search::search::kids::filter_search(&state.pool, &mut result).await
-            {
-                tracing::error!(error = %e, "Kids search filter failed");
-                return StatusCode::INTERNAL_SERVER_ERROR.into_response();
-            }
-            let on = SectionSet::ALL.without(state.runtime_config.disabled_sections().await);
-            if let Err(e) =
-                sections::filter_search(&state.pool, auth.sections, on, &mut result).await
-            {
-                tracing::error!(error = %e, "Section search filter failed");
-                return StatusCode::INTERNAL_SERVER_ERROR.into_response();
-            }
-            Json(result).into_response()
-        }
-        Err(e) => {
-            tracing::error!(error = %e, "Search query failed");
-            (
-                StatusCode::INTERNAL_SERVER_ERROR,
-                Json(serde_json::json!({ "error": "Search failed" })),
-            )
-                .into_response()
-        }
+    match visible_hits(&state, &auth, request).await {
+        Ok(result) => Json(result).into_response(),
+        Err(message) => (
+            StatusCode::INTERNAL_SERVER_ERROR,
+            Json(serde_json::json!({ "error": message })),
+        )
+            .into_response(),
     }
+}
+
+/// What the library's search finds of what this person may see.
+pub(super) async fn visible_hits(
+    state: &AppState,
+    auth: &AuthUser,
+    request: UnifiedSearchRequest<'_>,
+) -> Result<UnifiedSearchResponse, &'static str> {
+    let mut result = state.search.unified_search(request).await.map_err(|e| {
+        tracing::error!(error = %e, "Search query failed");
+        "Search failed"
+    })?;
+    if auth.is_kids {
+        kobbler_search::search::kids::filter_search(&state.pool, &mut result)
+            .await
+            .map_err(|e| {
+                tracing::error!(error = %e, "Kids search filter failed");
+                "Search failed"
+            })?;
+    }
+    let on = SectionSet::ALL.without(state.runtime_config.disabled_sections().await);
+    sections::filter_search(&state.pool, auth.sections, on, &mut result)
+        .await
+        .map_err(|e| {
+            tracing::error!(error = %e, "Section search filter failed");
+            "Search failed"
+        })?;
+    Ok(result)
 }
 
 #[derive(Debug, Deserialize)]

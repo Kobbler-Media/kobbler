@@ -225,6 +225,7 @@ mod search_backend_test;
 mod search_facets_test;
 mod search_suggestions_test;
 mod search_test;
+mod search_wall_test;
 mod season_episode_people_test;
 mod sections_test;
 mod seekhead_order_test;

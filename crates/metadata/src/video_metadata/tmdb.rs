@@ -280,7 +280,7 @@ impl TmdbProvider {
         Ok((movie_ids, tv_ids))
     }
 
-    fn poster_url(path: Option<&str>) -> Option<String> {
+    pub fn poster_url(path: Option<&str>) -> Option<String> {
         path.filter(|p| !p.is_empty())
             .map(|p| format!("{IMAGE_BASE}w500{p}"))
     }

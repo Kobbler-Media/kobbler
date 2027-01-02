@@ -816,7 +816,7 @@ async fn seed_show_of_kind(server: &TestServer, title: &str, kind: &str) -> uuid
     id
 }
 
-fn letters_only_token() -> String {
+pub fn letters_only_token() -> String {
     uuid::Uuid::new_v4()
         .simple()
         .to_string()
@@ -845,7 +845,7 @@ async fn test_fetch_all_tv_show_docs_carry_kind() {
     assert_eq!(kind_of(drama), "tv");
 }
 
-async fn test_meili() -> std::sync::Arc<kobbler_search::search::MeiliState> {
+pub async fn test_meili() -> std::sync::Arc<kobbler_search::search::MeiliState> {
     let url =
         std::env::var("MEILI_URL_TEST").unwrap_or_else(|_| "http://localhost:7701".to_string());
     let meili = std::sync::Arc::new(

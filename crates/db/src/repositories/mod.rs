@@ -136,6 +136,7 @@ pub mod stremio_plays;
 pub mod subtitle_providers;
 pub mod subtitle_tracks;
 pub mod sync_log;
+pub mod title_catalogue;
 pub mod tmdb_titles;
 pub mod tv_episode_cast;
 pub mod tv_episode_file_summaries;
